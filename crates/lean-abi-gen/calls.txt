@@ -869,7 +869,7 @@ Lean.Parser.Tactic.Doc
 Lean.Elab.Tactic.Doc
 Lean.Data.EditDistance
 Lean.Util.FoldConsts
-# Elab-do track (slean-elab-do): the do elaborator's own modules, and what its ports call:
+# The do elaborator (slean-elab-decl's do_ and builtin_do, the former slean-elab-do crate): the do elaborator's own modules, and what its ports call:
 Lean.Elab.Do.Basic
 Lean.Elab.Do.Control
 Lean.Elab.Do.ForwardSyntax

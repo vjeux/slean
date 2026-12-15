@@ -2121,10 +2121,11 @@ fn write_exports(
             // `Lean.Meta.Tactic.BVDecide.*` (pre-SymM) and `Lean.Compiler.LCNF.ToLCNF` (51 diffs
             // in 4.35 vs 4.34) and `slean-lake` (106 drifted Lake decls; compiled `libLake.a`
             // runs via `lake_main`) run as compiled originals on <= v4.34 (spec 036 FR4).
-            // So does `slean-elab-do`: v4.35 reworked the `do` elaborator (erased projections,
-            // loop invariants, `MutVar` state, forwarders); 32 of its ports differ in v4.34.1 (31
-            // in v4.33.1), 20 are gone, and Rust callers reach the changed ones from nearly every
-            // other module of the crate (port-drift --base 4.36, --callers).
+            // So does the `do` elaborator (slean-elab-decl's Lean.Elab.Do and Lean.Elab.BuiltinDo, the
+            // former slean-elab-do): v4.35 reworked it (erased projections, loop invariants, `MutVar`
+            // state, forwarders); 32 of its ports differ in v4.34.1 (31 in v4.33.1), 20 are gone, and
+            // Rust callers reach the changed ones from nearly every other `do` module (port-drift
+            // --base 4.36, --callers).
             let skip_34: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
@@ -2137,7 +2138,7 @@ fn write_exports(
                                 "Lean.Server.InfoUtils" | "Lean.Server.Requests"
                             ))
                         || krate == "slean-lake"
-                        || krate == "slean-elab-do"
+                        || (krate == "slean-elab-decl" && is_do_elaborator_module(m))
                 })
                 .cloned()
                 .collect();
@@ -8370,3 +8371,11 @@ const TYPES_USED: &str = "crates/lean-abi-gen/types-used.txt";
 /// spec 016 FR60: the functional updates the workspace calls (written by `abi-gen --safe
 /// --prune-types`).
 const WITH_USED: &str = "crates/lean-abi-gen/with-used.txt";
+
+/// spec 036 FR4: the modules of Lean's `do` elaborator (`Lean.Elab.Do`, `Lean.Elab.BuiltinDo` and
+/// their submodules), which run as compiled originals on <= v4.34.
+fn is_do_elaborator_module(m: &str) -> bool {
+    ["Lean.Elab.Do", "Lean.Elab.BuiltinDo"]
+        .iter()
+        .any(|p| m == *p || m.strip_prefix(p).is_some_and(|r| r.starts_with('.')))
+}

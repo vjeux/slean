@@ -478,7 +478,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-core",
-    "slean-elab-do",
     "slean-grind",
     "slean-lake",
     // spec 031 FR25: Lake's exported functions through lean_obj::import! only.

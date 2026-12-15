@@ -473,7 +473,7 @@ pub fn control_info_idbg(
 ) -> R<lean_types::lean::elab::r#do::infer_control_info::ControlInfo> {
     use lean_types::init::prelude::InhabitedApi;
     Ok(
-        slean_elab_do::lean_globals::lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
+        crate::lean_globals::lean::elab::r#do::infer_control_info::INST_INHABITED_CONTROL_INFO
             .get()
             .default()
             .clone(),
@@ -523,8 +523,8 @@ pub fn elab_do_idbg(
             let tk = arg(&raw, 0);
             let e = arg(&raw, 1);
             let result_type = m.ctx().do_block_result_type().clone();
-            let m_ty = slean_elab_do::do_::basic::mk_monad_app(m, result_type)?;
-            let dec = slean_elab_do::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
+            let m_ty = crate::do_::basic::mk_monad_app(m, result_type)?;
+            let dec = crate::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
             let (e2, raw2) = (e.clone(), raw.clone());
             let (k, _scope_k) =
                 slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
@@ -546,7 +546,7 @@ pub fn elab_do_idbg(
                 slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
                     0,
                     move |m, _| {
-                        slean_elab_do::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
+                        crate::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
                             .map(Value::into_obj)
                             .map_err(|e| e.into_obj())
                     },

@@ -3,15 +3,35 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+    fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+    pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabdescr_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0___boxed" / 9;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep1_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default___lam__0___boxed" / 10;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0___boxed" / 8;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1___boxed" / 11;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_2_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2___boxed" / 7;
     pap fn p_l_lean_elab_command_instinhabitedinductiveelabstep2_default_lam_4_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4___boxed" / 10;
+    pap fn p_l_lean_elab_do_instinhabiteddoelemcont_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoElemCont_default___lam__0___boxed" / 8;
+    pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__0___boxed" / 10;
+    pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__1___boxed" / 12;
+    pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__2" / 1;
+    pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__3___boxed" / 8;
+    pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__4___boxed" / 9;
+    pap fn p_l_lean_elab_do_insttomessagedatamutvar_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instToMessageDataMutVar___lam__0" / 3;
+    pap fn p_l_lean_meta_instmonadlctxmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadLCtxMetaM___lam__0___boxed" / 5;
+    pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+    pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
 }
 
 lean_obj::global! {
@@ -207,25 +227,228 @@ fn c_l_lean_elab_command_reprove_closed_6() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Elab.Do.instInhabitedContInfo`
+pub fn c_l_lean_elab_do_instinhabitedcontinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_do_instinhabitedcontinfo_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedContInfo.default`
+pub fn c_l_lean_elab_do_instinhabitedcontinfo_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v33_x_1 = lean_obj::Obj::boxed(0);
+        let v33_x_2 = c_l_lean_elab_do_instinhabitedreturncont_default();
+        lean_obj::Obj::new_ctor(0, [v33_x_2.clone(), v33_x_1.clone(), v33_x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoElemCont`
+pub fn c_l_lean_elab_do_instinhabiteddoelemcont() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_do_instinhabiteddoelemcont_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoElemCont.default`
+pub fn c_l_lean_elab_do_instinhabiteddoelemcont_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v37_x_1 = 0u8;
+        let v37_x_2 = lean_obj::Value::into_obj(
+            p_l_lean_elab_do_instinhabiteddoelemcont_default_lam_0_boxed_0(),
+        );
+        let v37_x_3 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
+        let v37_x_4 = lean_obj::Obj::boxed(0);
+        lean_obj::Obj::new_ctor(0, [v37_x_4.clone(), v37_x_3.clone(), v37_x_2.clone()], 1)
+            .u8(0, v37_x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoElemCont.default._closed_3`
+fn c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let v36_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("_inhabitedExprDummy"));
+        let x_2 = f_l_lean_name_mkstr1(v36_x_1.clone());
+        f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoOps`
+pub fn c_l_lean_elab_do_instinhabiteddoops() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_do_instinhabiteddoops_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoOps.default`
+pub fn c_l_lean_elab_do_instinhabiteddoops_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v42_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
+        let v42_x_2 =
+            lean_obj::Value::into_obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0());
+        let v42_x_3 =
+            lean_obj::Value::into_obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0());
+        let v42_x_4 =
+            lean_obj::Value::into_obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0());
+        let v42_x_5 =
+            lean_obj::Value::into_obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0());
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                v42_x_5.clone(),
+                v42_x_4.clone(),
+                v42_x_3.clone(),
+                v42_x_2.clone(),
+                v42_x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedDoOps.default._closed_4`
+fn c_l_lean_elab_do_instinhabiteddoops_default_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedReturnCont`
+pub fn c_l_lean_elab_do_instinhabitedreturncont() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_elab_do_instinhabitedreturncont_default());
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instInhabitedReturnCont.default`
+pub fn c_l_lean_elab_do_instinhabitedreturncont_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v43_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
+        let v43_x_2 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
+        lean_obj::Obj::new_ctor(0, [v43_x_2.clone(), v43_x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Do.instToMessageDataMutVar`
+pub fn c_l_lean_elab_do_insttomessagedatamutvar() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v45_x_1 = f_l_instmonadeio_redarg();
+        let x_1 = f_l_statereft_x27_instmonad_redarg(v45_x_1.clone());
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0());
+        let x_8 = lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0());
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0());
+        let x_28 = lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0());
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_40 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_40.clone();
+        let x_39 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_39.clone();
+        let x_37 = lean_obj::Value::into_obj(p_l_lean_meta_instmonadlctxmetam_lam_0_boxed_0());
+        lean_obj::Value::into_obj(p_l_lean_elab_do_insttomessagedatamutvar_lam_0_2(
+            x_36.clone(),
+            x_37.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.Term.Do.ToTerm.instInhabitedKind`
+pub fn c_l_lean_elab_term_do_toterm_instinhabitedkind() -> u8 {
+    0u8
+}
+
 /// `Lean.testExternCmd`
 pub fn c_l_lean_testexterncmd() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v44_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v43_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term"));
-        let v44_x_2 = f_l_lean_name_mkstr1(v43_x_1.clone());
-        let v35_x_1 = lean_obj::Obj::new_ctor(7, [v44_x_2.clone(), v44_x_1.clone()], 0).finish();
-        let v41_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("test_extern "));
-        let v35_x_2 = lean_obj::Obj::new_ctor(5, [v41_x_1.clone()], 0).finish();
-        let v39_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
-        let v35_x_3 = f_l_lean_name_mkstr1(v39_x_1.clone());
-        let v36_x_1 =
-            lean_obj::Obj::new_ctor(2, [v35_x_3.clone(), v35_x_2.clone(), v35_x_1.clone()], 0)
+        let v62_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v61_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term"));
+        let v62_x_2 = f_l_lean_name_mkstr1(v61_x_1.clone());
+        let v53_x_1 = lean_obj::Obj::new_ctor(7, [v62_x_2.clone(), v62_x_1.clone()], 0).finish();
+        let v59_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("test_extern "));
+        let v53_x_2 = lean_obj::Obj::new_ctor(5, [v59_x_1.clone()], 0).finish();
+        let v57_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
+        let v53_x_3 = f_l_lean_name_mkstr1(v57_x_1.clone());
+        let v54_x_1 =
+            lean_obj::Obj::new_ctor(2, [v53_x_3.clone(), v53_x_2.clone(), v53_x_1.clone()], 0)
                 .finish();
-        let v36_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
-        let v37_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("testExternCmd"));
-        let v37_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
-        let v36_x_3 = f_l_lean_name_mkstr2(v37_x_2.clone(), v37_x_1.clone());
-        lean_obj::Obj::new_ctor(3, [v36_x_3.clone(), v36_x_2.clone(), v36_x_1.clone()], 0).finish()
+        let v54_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let v55_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("testExternCmd"));
+        let v55_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Lean"));
+        let v54_x_3 = f_l_lean_name_mkstr2(v55_x_2.clone(), v55_x_1.clone());
+        lean_obj::Obj::new_ctor(3, [v54_x_3.clone(), v54_x_2.clone(), v54_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
