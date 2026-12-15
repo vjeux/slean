@@ -856,7 +856,13 @@ pub fn whnf(
     f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::imports::MetaResult<Expr>,
 ) -> crate::imports::MetaResult<Expr> {
     tick();
-    if !enabled() || !e.has_fvar() || e.has_expr_mvar() || e.has_level_mvar() || !unlimited(m) {
+    if !enabled()
+        || !e.has_fvar()
+        || e.has_expr_mvar()
+        || e.has_level_mvar()
+        || !unlimited(m)
+        || m.context().track_zeta_delta()
+    {
         return f(m, e);
     }
     let custom = slean_version::if_else_ge_4_34!({
@@ -1125,6 +1131,7 @@ pub fn is_def_eq(
         || s.has_expr_mvar()
         || s.has_level_mvar()
         || !unlimited(m)
+        || m.context().track_zeta_delta()
     {
         return f(m, t, s);
     }
