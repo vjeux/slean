@@ -588,6 +588,8 @@ pub(crate) struct Vk<
     wide_sets: Vec<Box<[u64]>>,
     wide_index: FxHashMap<Box<[u64]>, u32>,
     wide_of: FxHashMap<u32, u32>,
+    /// The frames [`Vk::trim_wide`] built, by support set and the values in its slots.
+    wide_frames: FxHashMap<(u32, SmallVec<[V; 8]>), u32>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
@@ -927,6 +929,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             wide_sets: Vec::new(),
             wide_index: FxHashMap::default(),
             wide_of: FxHashMap::default(),
+            wide_frames: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: MemoMap::with_capacity(1 << 8),
@@ -1051,6 +1054,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
+        self.wide_frames.clear();
         for c in self.support_cache.iter_mut() {
             if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
                 *c = (u32::MAX, 0);
@@ -1149,6 +1153,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
+        map(&mut self.wide_frames, entries);
         vec(&mut self.wide_sets, entries);
         map(&mut self.loaded_consts, entries);
         map(&mut self.own_consts, entries);
@@ -1229,6 +1234,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
+            + map(&self.wide_frames)
             + map(&self.arg_masks)
             + map(&self.pi_typed_ty)
             + map(&self.const_ty)
@@ -2253,6 +2259,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if ce == env.0 && cm == key {
             return EnvId(cr);
         }
+        // The frame is the set's and the values in its slots: found by them (a lookup per slot
+        // read) before one of all `k` slots is built (lean-bench recursion-match: 575 k frames of
+        // about 162 slots holding 8 values, spec 014 FR24).
+        let mut live: SmallVec<[V; 8]> = SmallVec::new();
+        for (w, &word) in set.iter().enumerate() {
+            let mut m = word;
+            while m != 0 {
+                let i = (w as u32) * 64 + m.trailing_zeros();
+                m &= m - 1;
+                match self.env_get(env, i) {
+                    Ok(v) => live.push(v),
+                    // A loose variable beyond the environment: keep it so the error surfaces.
+                    Err(_) => return env,
+                }
+            }
+        }
+        let wkey = (s, live);
+        if let Some(&id) = self.wide_frames.get(&wkey) {
+            self.trim_cache[slot] = (env.0, key, id);
+            return EnvId(id);
+        }
         let start = self.frame_vals.len();
         let mut c = (env, 0);
         for i in 0..k {
@@ -2268,6 +2295,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.trim_pushes += k as usize);
         let out = self.frame_at(start);
         self.trim_cache[slot] = (env.0, key, out.0);
+        self.wide_frames.insert(wkey, out.0);
         out
     }
 
