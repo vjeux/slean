@@ -822,6 +822,32 @@ impl std::ops::Deref for ReadOnlyMap {
     }
 }
 
+impl ReadOnlyMap {
+    /// Gives back the resident pages wholly inside `range` (`MADV_DONTNEED`): a later read faults
+    /// them in again from the file (slean-db's proof blobs, read once). Nothing elsewhere.
+    pub fn release(&self, range: std::ops::Range<usize>) {
+        #[cfg(unix)]
+        {
+            const PAGE: usize = 4096;
+            let (lo, hi) = (
+                range.start.next_multiple_of(PAGE),
+                range.end.min(self.0.len()) / PAGE * PAGE,
+            );
+            if lo < hi {
+                // SAFETY: a read-only private mapping of a file never modified under its readers
+                // ([`map_readonly`]): dropping its pages only makes the next read fault them in
+                // again from the file.
+                let _ = unsafe {
+                    self.0
+                        .unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, lo, hi - lo)
+                };
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = range;
+    }
+}
+
 /// The file at `path` mapped read-only, whole (`None` when it cannot be opened or mapped, or is
 /// empty), for a file its writers replace only by renaming a new one into place: spec 017 FR22's
 /// validated-record index, read by every process, binary-searched over a few of its pages.

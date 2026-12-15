@@ -40,7 +40,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root, binaries included, says `#![forbid(unsafe_code)]`; every crate is on exactly one of its lists); xtask tests `every_crate_is_on_one_list`, `crate_roots_include_binaries` | CI |
-| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating; SAFETY.md's tier-1 crate list against TIER1_BUDGETS), `safety_md_lists_exactly_the_tier1_crates` (xtask) | CI |
+| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating; SAFETY.md's tier-1 crate list against TIER1_BUDGETS), `safety_md_lists_exactly_the_tier1_crates` (xtask); `plain_records_round_trip_in_place` (slean-olean's plain records, the cast that let slean-db forbid unsafe code) | CI, unit |
 | FR3 | `cargo xtask unsafe-report --check` (GLUE: lean-obj macro invocations only); `glue_files_hold_macro_invocations_only` | CI, unit |
 | FR4 | `constructors_take_exactly_their_arguments_references` | unit |
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |

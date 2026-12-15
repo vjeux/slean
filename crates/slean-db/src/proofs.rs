@@ -34,10 +34,10 @@ pub mod kind {
     pub const COMPANION: u32 = 2;
 }
 
+slean_olean::plain_record! {
 /// The proof tier's descriptor (`PROOF_META`), in the database file and in a companion file,
 /// which names the database it belongs to by `interface_id`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(C)]
 pub struct ProofMetaRec {
     pub kind: u32,
     /// The number of proofs (theorem records' `value` indices are below it).
@@ -50,16 +50,18 @@ pub struct ProofMetaRec {
     /// Fingerprint of the proof sections ([`proofs_id`]).
     pub proofs_id: u128,
 }
+}
 
+slean_olean::plain_record! {
 /// A compressed block: the blobs `first..` up to the next block's `first` (or the last proof),
 /// compressed into `PROOFS_Z[zoff..zoff + zlen]`.
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct BlockRec {
     pub first: u32,
     pub _pad: u32,
     pub zoff: u64,
     pub zlen: u64,
+}
 }
 
 const _: () = assert!(std::mem::size_of::<ProofMetaRec>() == 48);

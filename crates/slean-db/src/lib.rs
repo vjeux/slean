@@ -2,6 +2,8 @@
 //! closure, with interfaces, proofs (loaded on demand), and per-module data, resolving
 //! environments exactly as Lean's `importModules` does. See DATABASE.md.
 
+#![forbid(unsafe_code)]
+
 pub mod build;
 pub mod compact;
 pub mod dtree;
@@ -31,7 +33,7 @@ use std::sync::Arc;
 
 /// The bytes of a database: a file mapping, or an owned buffer (tests).
 enum Bytes {
-    Mapped(Mmap),
+    Mapped(slean_olean::archive::ReadOnlyMap),
     /// Owned bytes in an anonymous (page-aligned) mapping, and their length: never advised away
     /// (nothing would fault them back in).
     Owned(Mmap, usize),
@@ -51,28 +53,24 @@ impl proofs::Backing for Bytes {
         #[cfg(unix)]
         {
             let Bytes::Mapped(m) = self else { return };
-            const PAGE: usize = 4096;
-            let (lo, hi) = (range.start.next_multiple_of(PAGE), range.end / PAGE * PAGE);
-            if lo < hi {
-                // SAFETY: a read-only shared mapping of a file that does not change while it is open:
-                // dropping its pages only makes the next read fault them back in from the file.
-                #[allow(unsafe_code)]
-                let _ = unsafe {
-                    m.unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, lo, hi - lo)
-                };
-            }
+            m.release(range);
         }
         #[cfg(not(unix))]
         let _ = range;
     }
 }
 
-/// Map a file read-only.
+/// Map a file read-only (slean-olean's mapping: a database is written to a temporary file and
+/// renamed into place, never modified under its readers).
 fn map_file(path: &Path) -> Result<Bytes> {
-    let f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
-    // SAFETY: read-only map; the file must not change while it is open (as with .olean).
-    #[allow(unsafe_code)]
-    let m = unsafe { Mmap::map(&f) }.map_err(|e| Error::Io(path.to_path_buf(), e))?;
+    // Opened first, for the error a missing or unreadable file gives.
+    std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
+    let m = slean_olean::archive::map_readonly(path).ok_or_else(|| {
+        Error::Io(
+            path.to_path_buf(),
+            std::io::Error::new(std::io::ErrorKind::InvalidData, "empty or unmappable file"),
+        )
+    })?;
     Ok(Bytes::Mapped(m))
 }
 

@@ -179,9 +179,9 @@ pub fn section_name(id: u32) -> &'static str {
     }
 }
 
+slean_olean::plain_record! {
 /// A module.
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct ModuleRec {
     pub name: u32,
     pub imports_off: u32,
@@ -190,6 +190,7 @@ pub struct ModuleRec {
     pub consts_len: u32,
     /// Bit 0: `ModuleData.isModule`.
     pub flags: u32,
+}
 }
 
 /// Constant kinds (`ConstantInfo` constructor order).
@@ -220,6 +221,7 @@ pub mod vis {
     pub const EXPORTED: u8 = 2;
 }
 
+slean_olean::plain_record! {
 /// A constant (one version of it: a module's exported and private parts can differ).
 ///
 /// `extra` points into the `EXTRA` section: the universe parameter names
@@ -229,7 +231,6 @@ pub mod vis {
 /// - constructor: `induct, cidx, numParams, numFields`
 /// - recursor: `n, all..., numParams, numIndices, numMotives, numMinors, n, (ctor, nfields, rhs)...`
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct ConstRec {
     /// `NameId`.
     pub name: u32,
@@ -250,6 +251,7 @@ pub struct ConstRec {
     pub misc: u8,
     pub vis: u8,
 }
+}
 
 const _: () = assert!(std::mem::size_of::<ConstRec>() == 32);
 const _: () = assert!(std::mem::size_of::<ModuleRec>() == 24);
@@ -262,23 +264,14 @@ pub fn put_u64(out: &mut Vec<u8>, v: u64) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
-/// Raw bytes of plain `#[repr(C)]` records.
-pub fn records_bytes<T: Copy>(v: &[T]) -> Vec<u8> {
-    let size = std::mem::size_of_val(v);
-    // SAFETY: `T` is a padding-free `#[repr(C)]` record of integers (asserted sizes).
-    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, size) }.to_vec()
+/// Raw bytes of plain records ([`slean_olean::plain_record!`]).
+pub fn records_bytes<T: slean_olean::plain::Plain>(v: &[T]) -> Vec<u8> {
+    slean_olean::plain::bytes_of(v).to_vec()
 }
 
-/// View `b` as records of `T`.
-pub fn records<T: Copy>(b: &[u8]) -> Result<&[T]> {
-    let size = std::mem::size_of::<T>();
-    if !b.len().is_multiple_of(size)
-        || !(b.as_ptr() as usize).is_multiple_of(std::mem::align_of::<T>())
-    {
-        return Err(Error::Corrupt("misaligned record section".into()));
-    }
-    // SAFETY: aligned, in bounds, and every bit pattern is a valid `T` (integers only).
-    Ok(unsafe { std::slice::from_raw_parts(b.as_ptr() as *const T, b.len() / size) })
+/// View `b` as records of `T`, in place.
+pub fn records<T: slean_olean::plain::Plain>(b: &[u8]) -> Result<&[T]> {
+    slean_olean::plain::view(b).ok_or_else(|| Error::Corrupt("misaligned record section".into()))
 }
 
 /// Assemble a database file from its sections, every one [`codec::RAW`].
@@ -420,9 +413,9 @@ pub fn parse_header(b: &[u8]) -> Result<Header> {
     })
 }
 
+slean_olean::plain_record! {
 /// An instance entry (`InstanceEntry`, with its module and position).
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct InstRec {
     pub module: u32,
     /// Position among the module's entries of the extension.
@@ -445,10 +438,11 @@ pub struct InstRec {
     pub _pad: u16,
     pub _pad2: u32,
 }
+}
 
+slean_olean::plain_record! {
 /// A default instance (`DefaultInstanceEntry`, with its module and position).
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct DefaultRec {
     pub module: u32,
     pub index: u32,
@@ -457,13 +451,14 @@ pub struct DefaultRec {
     pub priority: u32,
     pub vis: u32,
 }
+}
 
 const _: () = assert!(std::mem::size_of::<InstRec>() == 48);
 const _: () = assert!(std::mem::size_of::<DefaultRec>() == 24);
 
+slean_olean::plain_record! {
 /// A simp set: its extension's name, its entries, and the root ranges of its tries.
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct SimpSetRec {
     pub name: u32,
     pub first: u32,
@@ -473,6 +468,7 @@ pub struct SimpSetRec {
     pub post_roots: u32,
     pub npost: u32,
     pub _pad: u32,
+}
 }
 
 /// `SimpRec::kind`.
@@ -493,11 +489,11 @@ pub mod simp_flag {
     pub const ORIGIN_INV: u8 = 32;
 }
 
+slean_olean::plain_record! {
 /// A simp entry (`SimpEntry`). Theorems: proof, priority, flags, origin (kind 0 decl, 1 fvar,
 /// 3 other; `name` is its name), keys, universe parameters in `extra`. `toUnfold`: `name`.
 /// `toUnfoldThms`: `name` and the theorems in `extra`.
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct SimpRec {
     pub set: u32,
     pub module: u32,
@@ -515,15 +511,16 @@ pub struct SimpRec {
     pub extra: u32,
     pub nextra: u32,
 }
+}
 
 const _: () = assert!(std::mem::size_of::<SimpSetRec>() == 32);
 const _: () = assert!(std::mem::size_of::<SimpRec>() == 48);
 
+slean_olean::plain_record! {
 /// One module's entries of one extension (`count` of them): `hash` is `fp::ext_entries_fp` of
 /// their fingerprints; for an indexed extension (instances, simp sets) they are
 /// `EXT_FPS[first..first + count]`, for any other `first` is `NONE` (not stored).
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct ExtArrayRec {
     pub module: u32,
     /// Index into `EXT_NAMES`.
@@ -531,6 +528,7 @@ pub struct ExtArrayRec {
     pub first: u32,
     pub count: u32,
     pub hash: u128,
+}
 }
 
 const _: () = assert!(std::mem::size_of::<ExtArrayRec>() == 32);

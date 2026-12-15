@@ -71,9 +71,8 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-image` | import images: mapping, relocation, and the fork of the background save |
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads |
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
-| `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`) and image files' mapping |
+| `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
 | `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
-| `slean-db` | the database file's mapping and `MADV_DONTNEED` advice, and its `#[repr(C)]` record sections read and written in place |
 | `slean-ndjson` | the export reader's bulk expression-store writes and reads (its `read` module; the codec modules forbid unsafe code) |
 | `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
 <!-- tier1-crates:end -->

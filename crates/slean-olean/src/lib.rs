@@ -29,6 +29,7 @@ pub mod header;
 pub mod image;
 pub mod layout;
 pub mod module;
+pub mod plain;
 pub mod prevalidate;
 pub mod print;
 pub mod summary;

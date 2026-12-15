@@ -306,11 +306,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // by every process.
     // +5 (windows-port, spec 035 FR11): #[cfg(windows)] VirtualAlloc/CreateFileMappingW/
     // MapViewOfFileEx/VirtualQuery/UnmapViewOfFile region mapping and Win32 process-exit check.
-    ("slean-olean", 12),
-    // spec 003 DEC-4 (Dec 12, olean/db's OK): the database file's mapping and its DONTNEED advice,
-    // and the record sections read and written in place (`#[repr(C)]` integer records); the owned
-    // buffer became an anonymous mapping.
-    ("slean-db", 4),
+    // +3 (olean/db, Dec 15, vjeux's unsafe cleanup): slean-db's 4 moved here and slean-db forbids
+    // unsafe code: `plain::bytes_of` and `plain::view` (plain `#[repr(C)]` records read and written
+    // in place, declared with `plain_record!`), `ReadOnlyMap::release` (`MADV_DONTNEED`); its file
+    // mapping is `archive::map_readonly`.
+    ("slean-olean", 15),
     // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
     // native calls (SAFETY.md tier 1: JIT/AOT execution).
     // +1 (perf-jit, spec 002 FR30): capi::slean_cold_tail_hit reads the symbol the traced object
@@ -413,6 +413,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-hash",
     // olean/db: omega's elimination over flat integers (spec 001 FR2).
     "slean-omega",
+    // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
+    "slean-db",
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.
     "slean-init",
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).

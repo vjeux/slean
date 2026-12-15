@@ -23,6 +23,8 @@
 //!
 //! Commands that read proofs attach `--proofs=<file>`, or the database's companion proofs file.
 
+#![forbid(unsafe_code)]
+
 mod values_par;
 use rayon::prelude::*;
 use slean_db::{BuildOptions, Db, ProofsMode, build_with, format, summary};

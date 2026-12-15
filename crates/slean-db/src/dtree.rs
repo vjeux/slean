@@ -16,12 +16,12 @@ use slean_term::hash::{lean_mix_hash, lean_string_hash};
 use slean_term::{Frozen, NameId, NameView, NatId, StrId, Terms};
 use std::cmp::Ordering;
 
+slean_olean::plain_record! {
 /// A `DiscrTree.Key` (16 bytes). `kind` is the constructor index (0 star, 1 other, 2 lit,
 /// 3 fvar, 4 const, 5 arrow, 6 proj). Literals: `lit` 0 natural number below 2^64 in `a`
 /// (low) and `b` (high), 1 larger natural number (`NatId` in `a`), 2 string (`StrId` in `a`).
 /// fvar/const: name in `a`, arity in `b`; proj: structure in `a`, index in `b`, arity in `c`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[repr(C)]
 pub struct KeyRec {
     pub kind: u8,
     pub lit: u8,
@@ -29,6 +29,7 @@ pub struct KeyRec {
     pub a: u32,
     pub b: u32,
     pub c: u32,
+}
 }
 
 pub const K_STAR: u8 = 0;
@@ -39,9 +40,9 @@ pub const K_CONST: u8 = 4;
 pub const K_ARROW: u8 = 5;
 pub const K_PROJ: u8 = 6;
 
+slean_olean::plain_record! {
 /// A trie node (40 bytes): its key, and ranges into the children, values and modules arrays.
 #[derive(Clone, Copy, Debug, Default)]
-#[repr(C)]
 pub struct NodeRec {
     pub key: KeyRec,
     pub children: u32,
@@ -50,6 +51,7 @@ pub struct NodeRec {
     pub nvalues: u32,
     pub mods: u32,
     pub nmods: u32,
+}
 }
 
 const _: () = assert!(std::mem::size_of::<KeyRec>() == 16);
