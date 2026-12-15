@@ -55,6 +55,7 @@ mod lint_exceptions;
 mod lsp_replay;
 mod merge_lines;
 mod merge_queue;
+mod module_ab;
 mod nightly;
 mod oracle;
 mod originals;
@@ -169,6 +170,7 @@ fn usage() -> String {
         edit_replay::USAGE,
         lsp_replay::USAGE,
         ide_smoke::USAGE,
+        module_ab::USAGE,
         lsp_replay::OPEN_USAGE,
         record_report::USAGE,
         kimina::USAGE,
@@ -277,6 +279,7 @@ fn main() {
         Some("daemon-check") => daemon_check::run_cmd(args),
         Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
