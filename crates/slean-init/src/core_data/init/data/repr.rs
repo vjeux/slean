@@ -1,12 +1,11 @@
 //! Init/Data/Repr.lean (Lean 4, Apache 2.0): character and string literals (`Char.quote`,
 //! `String.quote`), natural numbers' decimal and superscript strings (spec 002 FR29).
 
-use crate::core_data::init::data::format::basic::{bracket, paren};
+use crate::core_data::init::data::format::basic::paren;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::data::repr::{Repr, ReprApi, ReprTuple, ReprTupleApi};
-use lean_types::{List, ListApi, ProdApi};
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::data::repr::{Repr, ReprApi};
 
 /// `Nat.digitChar n`: `0`-`9`, `a`-`f`, else `*`.
 fn digit_char(n: u32) -> char {
@@ -89,41 +88,4 @@ fn repr_prec_with(inst: &Obj, a: Obj, prec: u64) -> Format {
 /// `repr a`: `reprPrec a 0`.
 pub fn repr(inst: Repr<Obj>, a: Obj) -> Format {
     repr_prec_with(inst.as_obj(), a, 0)
-}
-
-/// `instReprTupleOfRepr`: `reprTuple a xs := repr a :: xs`.
-pub fn inst_repr_tuple_of_repr(inst: Repr<Obj>) -> ReprTuple<Obj> {
-    let f = Closure::from_fn_with(vec![inst.into_obj()], 2, |caps, mut args| {
-        let xs = List::<Format>::from_obj(args.remove(1));
-        let a = args.remove(0);
-        List::cons(repr_prec_with(&caps[0], a, 0), xs).into_obj()
-    });
-    ReprTuple::mk(f.into_obj())
-}
-
-/// `instReprProdOfReprTuple`: `Prod.repr`, `(a, b, ...)` from the components' `reprTuple`.
-pub fn inst_repr_prod_of_repr_tuple(
-    inst_a: Repr<Obj>,
-    inst_b: ReprTuple<Obj>,
-) -> Repr<lean_types::Prod<Obj, Obj>> {
-    let caps = vec![inst_a.into_obj(), inst_b.into_obj()];
-    let f = Closure::from_fn_with(caps, 2, |caps, mut args| {
-        let p = lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0));
-        let first = List::cons(repr_prec_with(&caps[0], p.fst().clone(), 0), List::nil());
-        let tuple = ReprTuple::<Obj>::cast_ref(&caps[1]);
-        let parts = List::<Format>::from_obj(
-            Closure::cast_ref(tuple.repr_tuple()).apply2(p.snd().clone(), first.into_obj()),
-        );
-        let parts: Vec<Format> = parts.iter().cloned().collect();
-        let sep = Format::append(Format::text(LString::new(",")), Format::line());
-        let mut it = parts.into_iter().rev();
-        let body = match it.next() {
-            None => Format::nil(),
-            Some(x) => it.fold(x, |acc, y| {
-                Format::append(Format::append(acc, sep.clone()), y)
-            }),
-        };
-        bracket(LString::new("("), body, LString::new(")")).into_obj()
-    });
-    Repr::mk(f.into_obj())
 }

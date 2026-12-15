@@ -1,15 +1,13 @@
 //! Init/Data/Format/Syntax.lean (Lean 4, Apache 2.0): `Syntax` as a `Format` and a `String`
 //! (spec 002 FR29).
 
-use crate::core_data::init::data::format::basic::{paren, pretty, sbracket};
+use crate::core_data::init::data::format::basic::{paren, sbracket};
 use crate::core_data::init::data::repr::string_quote;
 use crate::core_data::init::data::to_string::name::name_to_string;
 use crate::core_data::init::meta::defs::name_replace_prefix;
 use crate::core_data::init::prelude::null_kind;
-use lean_obj::closure::Closure;
-use lean_obj::{LString, LeanLazy, Nat, Value};
+use lean_obj::{LString, LeanLazy, Nat};
 use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::data::to_string::basic::{ToString, ToStringApi};
 use lean_types::init::prelude::{
     Name, NameApi, PosRaw, PosRawApi, SourceInfo, SourceInfoView, SubstringRaw, SubstringRawApi,
     Syntax, SyntaxView,
@@ -140,17 +138,4 @@ fn format_stx_aux(max_depth: Option<&Nat>, show_info: bool, depth: &Nat, stx: &S
 /// `Lean.Syntax.formatStx stx maxDepth showInfo`.
 pub fn syntax_format_stx(stx: Syntax, max_depth: LOption<Nat>, show_info: bool) -> Format {
     format_stx_aux(max_depth.get(), show_info, &Nat::small(0), &stx)
-}
-
-static INST_TO_STRING: LeanLazy<ToString<Syntax>> = LeanLazy::new(|| {
-    let f = Closure::from_fn(1, |args| {
-        let f = format_stx_aux(None, false, &Nat::small(0), Syntax::cast_ref(&args[0]));
-        pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0)).into_obj()
-    });
-    ToString::mk(f.into_obj())
-});
-
-/// `Lean.Syntax.instToString`: `toString (formatStx stx)`, rendered at the default width.
-pub fn syntax_inst_to_string() -> ToString<Syntax> {
-    INST_TO_STRING.get().clone()
 }

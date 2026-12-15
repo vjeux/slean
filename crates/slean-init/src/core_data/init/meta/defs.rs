@@ -18,8 +18,7 @@ use crate::core_data::init::prelude::{
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::data::repr::{Repr, ReprApi};
-use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi, Quote, QuoteApi};
+use lean_types::init::meta::defs::{MonadNameGenerator, MonadNameGeneratorApi};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{
     Context as MacroContext, ContextApi, Exception as MacroException, ExceptionApi,
@@ -1629,31 +1628,6 @@ pub fn name_repr_prec(n: Name, prec: &Nat) -> Format {
         }
         _ => text("Lean.Name.anonymous"),
     }
-}
-
-static NAME_INST_REPR: LeanLazy<Repr<Name>> = LeanLazy::new(|| {
-    let f = Closure::from_fn(2, |mut args| {
-        let prec = Nat::from_obj(args.remove(1));
-        name_repr_prec(Name::from_obj(args.remove(0)), &prec).into_obj()
-    });
-    Repr::mk(f.into_obj())
-});
-
-/// `Lean.Name.instRepr`: `⟨Name.reprPrec⟩`.
-pub fn name_inst_repr() -> Repr<Name> {
-    NAME_INST_REPR.get().clone()
-}
-
-static INST_QUOTE_NAME: LeanLazy<Quote<Name>> = LeanLazy::new(|| {
-    let f = Closure::from_fn(1, |mut args| {
-        quote_name_mk(Name::from_obj(args.remove(0))).into_obj()
-    });
-    Quote::mk(f.into_obj())
-});
-
-/// `Lean.instQuoteNameMkStr1`: `⟨quoteNameMk⟩`.
-pub fn inst_quote_name_mk_str1() -> Quote<Name> {
-    INST_QUOTE_NAME.get().clone()
 }
 
 /// `Lean.mkFreshId`: the generator's current name, the generator advanced
