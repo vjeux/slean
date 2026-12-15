@@ -95,6 +95,28 @@ lean_structure! {
     }
 }
 
+lean_structure! {
+    "_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup" WorkGroup WorkGroupView WorkGroupApi []
+    tag 0 shape(2, 1)
+    mk "_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup.mk" [0 [fla, items] 1 [(flb as u8, u8, 0)]]
+    {
+        "fla" fla: obj(crate::init::data::format::basic::FlattenAllowability, 0);
+        "flb" flb: enm(crate::init::data::format::basic::FlattenBehavior, u8, u8, 0);
+        "items" items: obj(crate::List<crate::init::data::format::basic::WorkItem>, 1) with with_items;
+    }
+}
+
+lean_structure! {
+    "_private.Init.Data.Format.Basic.0.Std.Format.WorkItem" WorkItem WorkItemView WorkItemApi []
+    tag 0 shape(3, 0)
+    mk "_private.Init.Data.Format.Basic.0.Std.Format.WorkItem.mk" [0 [f, indent, active_tags] 0 []]
+    {
+        "f" f: obj(crate::init::data::format::basic::Format, 0) with with_f;
+        "indent" indent: obj(lean_obj::Int, 1);
+        "activeTags" active_tags: obj(lean_obj::Nat, 2);
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::Inhabited)]
@@ -123,4 +145,6 @@ pub mod kinds {
     #[lean(field = "foundFlattenedHardLine", get = found_flattened_hard_line, ty = bool)]
     #[lean(field = "space", get = space, ty = lean_obj::Nat)]
     pub struct SpaceResult;
+    pub struct WorkGroup;
+    pub struct WorkItem;
 }

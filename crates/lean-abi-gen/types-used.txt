@@ -1924,6 +1924,8 @@ ToBool
 ToString
 TypeName
 Vector
+_private.Init.Data.Format.Basic.0.Std.Format.WorkGroup
+_private.Init.Data.Format.Basic.0.Std.Format.WorkItem
 _private.Lake.Build.Module.0.Lake.ModuleDeps
 _private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord
 _private.Lake.CLI.Check.0.Lake.Check.ModuleKind

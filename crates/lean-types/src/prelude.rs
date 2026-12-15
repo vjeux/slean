@@ -35,6 +35,8 @@ pub use crate::generated::init::data::format::basic::FormatApi as _;
 pub use crate::generated::init::data::format::basic::MonadPrettyFormatApi as _;
 pub use crate::generated::init::data::format::basic::SpaceResultApi as _;
 pub use crate::generated::init::data::format::basic::ToFormatApi as _;
+pub use crate::generated::init::data::format::basic::WorkGroupApi as _;
+pub use crate::generated::init::data::format::basic::WorkItemApi as _;
 pub use crate::generated::init::data::int::linear::ExprApi as _;
 pub use crate::generated::init::data::int::linear::PolyApi as _;
 pub use crate::generated::init::data::iterators::basic::FinitenessRelationApi as _;
