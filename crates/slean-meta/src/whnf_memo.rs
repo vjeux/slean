@@ -13,7 +13,7 @@
 //! those two, with no cache replaced wholesale.
 //!
 //! An entry is keyed by the term (structural equality), the Meta and core contexts (configuration,
-//! `zetaDeltaSet`, local instances, `defEqCtx?`, `synthPendingDepth`, options) by object, all held
+//! `zetaDeltaSet`, local instances, `synthPendingDepth`, options) by object, all held
 //! so that their addresses stay theirs, and dies at each new environment (an `addDecl`). The local
 //! context is checked through the declarations the call could read: those of the term's free
 //! variables, closed over their types and values, each the very object recorded, whatever else
@@ -46,6 +46,11 @@ const CAP: usize = 300_000;
 
 /// The most entries one key keeps (the same term under different local declarations).
 const PER_KEY: usize = 4;
+
+/// The most cache inserts a recorded call may make (nested calls' included): past it, the call
+/// and every call around it go unrecorded, so that the inserts of a large unification (millions,
+/// each frame copying its callees') are not held.
+const MAX_INSERTS: usize = 1024;
 
 /// The fewest nanoseconds a call must take to be recorded (`SLEAN_TUNE=whnf-memo-min-ns`): a
 /// cheaper call costs less than recording it and checking its entry. Time, not heartbeats: the
@@ -234,7 +239,8 @@ fn decls_match(lctx: &lean_types::lean::local_context::LocalContext, decls: &[(O
 thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
     /// The inserts of the calls being recorded, innermost last.
-    static LOG: RefCell<Vec<Vec<Insert>>> = const { RefCell::new(Vec::new()) };
+    /// `None`: more than [`MAX_INSERTS`] (the call is not recorded, nor any call around it).
+    static LOG: RefCell<Vec<Option<Vec<Insert>>>> = const { RefCell::new(Vec::new()) };
     /// Wholesale replacements of the Meta cache on this thread.
     static REPLACED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -252,11 +258,14 @@ pub fn log_insert(field: usize, key: &Obj, value: &Obj) {
     }
     LOG.with(|l| {
         if let Some(top) = l.borrow_mut().last_mut() {
-            top.push(Insert {
-                field,
-                key: key.clone(),
-                value: value.clone(),
-            });
+            match top {
+                Some(v) if v.len() < MAX_INSERTS => v.push(Insert {
+                    field,
+                    key: key.clone(),
+                    value: value.clone(),
+                }),
+                _ => *top = None,
+            }
         }
     });
 }
@@ -368,8 +377,7 @@ fn replay_insert(m: &mut MetaM<'_>, ins: &Insert) {
 }
 
 /// What a `whnf` call reads of its contexts, as numbers, with the objects they name. Meta's: the
-/// configuration's key, `zetaDeltaSet`, the local instances, `defEqCtx?` and `synthPendingDepth`
-/// by object, and its flags (`trackZetaDelta`, `univApprox`, `inTypeClassResolution`,
+/// configuration's key, `zetaDeltaSet`, the local instances and `synthPendingDepth` by object, and its flags (`trackZetaDelta`, `univApprox`, `inTypeClassResolution`,
 /// `cacheInferType`). Core's: its cold part (options, limits, file) by object, its option flags and
 /// the two booleans. Not `ref` (only a normal return is recorded, and it logs nothing). The local
 /// context and `currRecDepth` are checked apart (`Entry::decls`, `Entry::depth`).
@@ -382,8 +390,10 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     parts[0] = mc.keyed_config().key();
     if let Some(c) = o.ctor().filter(|c| c.num_objs() > 5) {
         for i in 1..=5 {
-            // Not the local context (field 2): the entry names the declarations it read.
-            if i == 2 {
+            // Not the local context (field 2): the entry names the declarations it read. Nor
+            // `defEqCtx?` (field 4): a unification makes one per question, and only postponing a
+            // universe constraint reads it, which changes `postponed` and is never recorded.
+            if i == 2 || i == 4 {
                 continue;
             }
             parts[i] = c.field(i).addr() as u64;
@@ -524,14 +534,19 @@ pub fn whnf(
     let before = snap(m);
     let hb = crate::exact_index::heartbeats();
     let t0 = std::time::Instant::now();
-    LOG.with(|l| l.borrow_mut().push(Vec::new()));
+    LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
     let held = e.clone();
     let r = f(m, e);
     let inserts = LOG.with(|l| {
         let mut l = l.borrow_mut();
-        let mine = l.pop().unwrap_or_default();
+        let mine = l.pop().flatten();
         if let Some(parent) = l.last_mut() {
-            parent.extend(mine.iter().cloned());
+            match (&mut *parent, &mine) {
+                (Some(p), Some(v)) if p.len() + v.len() <= MAX_INSERTS => {
+                    p.extend(v.iter().cloned())
+                }
+                _ => *parent = None,
+            }
         }
         mine
     });
@@ -541,7 +556,9 @@ pub fn whnf(
             let delta = crate::exact_index::heartbeats().saturating_sub(hb);
             let took = t0.elapsed().as_nanos() as u64;
             note_cost(data, took);
-            let pure = replayable(&before, &after, &inserts);
+            let pure = inserts
+                .as_ref()
+                .is_some_and(|ins| replayable(&before, &after, ins));
             let cheap = took < min_cost();
             if pure && cheap {
                 MEMO.with(|memo| memo.borrow_mut().stats.cheap += 1);
@@ -591,7 +608,7 @@ pub fn whnf(
                         result: result.clone(),
                         ngen: after.idx - before.idx,
                         heartbeats: delta,
-                        inserts,
+                        inserts: inserts.unwrap_or_default(),
                     });
                     memo.young_len += 1;
                 });
@@ -622,8 +639,16 @@ fn dump() {
         }
         memo.last_dump = Some(now);
         let s = &memo.stats;
+        let d = DEFEQ.with(|d| {
+            let d = d.borrow();
+            let t = &d.stats;
+            format!(
+                "isDefEq: {} lookups, {} hits, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries",
+                t.lookups, t.hits, t.stores, t.not_ok, t.impure, t.cheap, t.clears, d.young_len
+            )
+        });
         to.write(&format!(
-            "whnf-memo: thread {:?}: {} lookups, {} hits, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries\n",
+            "whnf-memo: thread {:?}: whnf: {} lookups, {} hits, {} stores, {} not ok, {} impure, {} cheap, {} generations, {} young entries; {}\n",
             std::thread::current().id(),
             s.lookups,
             s.hits,
@@ -633,6 +658,274 @@ fn dump() {
             s.cheap,
             s.clears,
             memo.young_len,
+            d,
         ));
     });
+}
+
+// ---------------------------------------------------------------------------------------------
+// spec 027 FR13: `isExprDefEqAux` of two terms with free variables and no metavariables.
+
+/// A recorded `isExprDefEqAux t s`.
+struct DefEqEntry {
+    t: Expr,
+    s: Expr,
+    parts: [u64; 12],
+    _held: Vec<Obj>,
+    decls: Vec<(Obj, Obj)>,
+    depth: u64,
+    result: bool,
+    ngen: u64,
+    heartbeats: u64,
+    inserts: Vec<Insert>,
+}
+
+#[derive(Default)]
+struct DefEqMemo {
+    env: usize,
+    map: HashMap<[u64; 2], Vec<DefEqEntry>>,
+    old: HashMap<[u64; 2], Vec<DefEqEntry>>,
+    young_len: usize,
+    stats: Stats,
+}
+
+thread_local! {
+    static DEFEQ: RefCell<DefEqMemo> = RefCell::new(DefEqMemo::default());
+}
+
+/// [`replayable`] for a unification problem: its own caches (`defEqTrans`, `defEqPerm`) may have
+/// changed too, and are not replayed: a later question they would have answered is asked again
+/// and answered the same (spec 001's semantic equivalence: names it mints then may differ).
+fn replayable_def_eq(a: &Snap, b: &Snap, inserts: &[Insert]) -> bool {
+    use crate::imports::{CACHE_DEF_EQ_PERM, CACHE_DEF_EQ_TRANS, CACHE_INFER_TYPE, CACHE_WHNF};
+    let ngen_field = a.core.iter().position(|&x| x == a.ngen_obj);
+    let core_same = a.core.len() == b.core.len()
+        && (0..a.core.len()).all(|i| a.core[i] == b.core[i] || Some(i) == ngen_field);
+    let meta_same =
+        a.meta.len() == b.meta.len() && (0..a.meta.len()).all(|i| i == 1 || a.meta[i] == b.meta[i]);
+    let logged = |f: usize| inserts.iter().any(|i| i.field == f);
+    let cache_same = a.cache.len() == b.cache.len()
+        && (0..a.cache.len()).all(|i| {
+            a.cache[i] == b.cache[i]
+                || i == CACHE_DEF_EQ_TRANS
+                || i == CACHE_DEF_EQ_PERM
+                || ((i == CACHE_WHNF || i == CACHE_INFER_TYPE) && logged(i))
+        });
+    a.prefix == b.prefix
+        && b.idx >= a.idx
+        && core_same
+        && meta_same
+        && cache_same
+        && a.replaced == b.replaced
+        && inserts
+            .iter()
+            .all(|i| i.field == CACHE_WHNF || i.field == CACHE_INFER_TYPE)
+}
+
+/// The cost-table key of a pair (apart from single terms').
+fn pair_data(t: &Expr, s: &Expr) -> u64 {
+    t.data().rotate_left(17) ^ s.data().wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0x5bd1_e995
+}
+
+/// `isExprDefEqAux t s` through the memo (spec 027 FR13): `f` is the body.
+pub fn is_def_eq(
+    m: &mut MetaM<'_>,
+    t: Expr,
+    s: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
+) -> crate::imports::MetaResult<bool> {
+    if !enabled()
+        || !(t.has_fvar() || s.has_fvar())
+        || t.has_expr_mvar()
+        || t.has_level_mvar()
+        || s.has_expr_mvar()
+        || s.has_level_mvar()
+        || !unlimited(m)
+    {
+        return f(m, t, s);
+    }
+    let custom = slean_version::if_else_ge_4_34!({
+        m.context().custom_can_unfold_predicate_q().get().is_some()
+    } else {
+        m.context().can_unfold_q().get().is_some()
+    });
+    if custom {
+        return f(m, t, s);
+    }
+    // A pair first seen, or last seen cheap: decide it, noting what it took.
+    let data = pair_data(&t, &s);
+    if known_cost(data).is_none_or(|c| c < min_cost()) {
+        let t0 = std::time::Instant::now();
+        let r = f(m, t, s);
+        note_cost(data, t0.elapsed().as_nanos() as u64);
+        return r;
+    }
+    let env = m.inner().with_state(|st| st.env().as_obj().addr());
+    let (parts, held_ctx) = context_parts(m);
+    let depth = {
+        use lean_types::lean::core_m::ContextApi as _;
+        m.inner()
+            .ctx()
+            .curr_rec_depth()
+            .to_u64()
+            .unwrap_or(u64::MAX)
+    };
+    let key = [data, hash_parts(&parts)];
+    let found = DEFEQ.with(|memo| {
+        let mut memo = memo.borrow_mut();
+        let memo = &mut *memo;
+        if memo.env != env {
+            memo.map.clear();
+            memo.old.clear();
+            memo.young_len = 0;
+            memo.env = env;
+        }
+        memo.stats.lookups += 1;
+        let lctx = m.lctx();
+        let fits = |en: &DefEqEntry| {
+            en.parts == parts
+                && depth <= en.depth
+                && slean_leanobj::expr_eq::expr_equal(&en.t, &t)
+                && slean_leanobj::expr_eq::expr_equal(&en.s, &s)
+                && decls_match(lctx, &en.decls)
+        };
+        let hit = |en: &DefEqEntry| (en.result, en.ngen, en.heartbeats, en.inserts.clone());
+        if let Some(en) = memo
+            .map
+            .get(&key)
+            .and_then(|v| v.iter().find(|en| fits(en)))
+        {
+            return Some(hit(en));
+        }
+        let pos = memo
+            .old
+            .get(&key)
+            .and_then(|v| v.iter().position(|en| fits(en)))?;
+        let v = memo.old.get_mut(&key).expect("found");
+        let en = v.swap_remove(pos);
+        if v.is_empty() {
+            memo.old.remove(&key);
+        }
+        let r = hit(&en);
+        memo.young_len += 1;
+        memo.map.entry(key).or_default().push(en);
+        Some(r)
+    });
+    if let Some((result, ngen, heartbeats, inserts)) = found {
+        m.inner_mut().state().update(|st| {
+            let ng = st.ngen().clone();
+            let idx = ng.idx().to_u64().unwrap_or(0).saturating_add(ngen);
+            st.with_ngen(NameGenerator::mk(
+                ng.name_prefix().clone(),
+                Nat::from_u64(idx),
+            ))
+        });
+        crate::exact_index::set_heartbeats(
+            crate::exact_index::heartbeats().saturating_add(heartbeats),
+        );
+        for ins in &inserts {
+            replay_insert(m, ins);
+        }
+        DEFEQ.with(|memo| memo.borrow_mut().stats.hits += 1);
+        dump();
+        return Ok(result);
+    }
+    // A recorded call.
+    let before = snap(m);
+    let hb = crate::exact_index::heartbeats();
+    let t0 = std::time::Instant::now();
+    LOG.with(|l| l.borrow_mut().push(Some(Vec::new())));
+    let (held_t, held_s) = (t.clone(), s.clone());
+    let r = f(m, t, s);
+    let inserts = LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        let mine = l.pop().flatten();
+        if let Some(parent) = l.last_mut() {
+            match (&mut *parent, &mine) {
+                (Some(p), Some(v)) if p.len() + v.len() <= MAX_INSERTS => {
+                    p.extend(v.iter().cloned())
+                }
+                _ => *parent = None,
+            }
+        }
+        mine
+    });
+    match &r {
+        Ok(result) => {
+            let after = snap(m);
+            let delta = crate::exact_index::heartbeats().saturating_sub(hb);
+            let took = t0.elapsed().as_nanos() as u64;
+            note_cost(data, took);
+            let pure = inserts
+                .as_ref()
+                .is_some_and(|ins| replayable_def_eq(&before, &after, ins));
+            let cheap = took < min_cost();
+            if pure && cheap {
+                DEFEQ.with(|memo| memo.borrow_mut().stats.cheap += 1);
+            }
+            let decls = if pure && !cheap {
+                fvar_closure(m.lctx(), &held_t).and_then(|mut a| {
+                    let b = fvar_closure(m.lctx(), &held_s)?;
+                    for x in b {
+                        if !a.iter().any(|y| y.1.addr() == x.1.addr()) {
+                            a.push(x);
+                        }
+                    }
+                    Some(a)
+                })
+            } else {
+                None
+            };
+            if let Some(decls) = decls {
+                let result = *result;
+                DEFEQ.with(|memo| {
+                    let mut memo = memo.borrow_mut();
+                    let memo = &mut *memo;
+                    if memo.young_len >= CAP / 2 {
+                        memo.old = std::mem::take(&mut memo.map);
+                        memo.young_len = 0;
+                        memo.stats.clears += 1;
+                    }
+                    memo.stats.stores += 1;
+                    let v = memo.map.entry(key).or_default();
+                    if let Some(en) = v.iter_mut().find(|en| {
+                        en.parts == parts
+                            && en.decls.len() == decls.len()
+                            && en
+                                .decls
+                                .iter()
+                                .zip(&decls)
+                                .all(|(a, b)| a.1.addr() == b.1.addr())
+                            && slean_leanobj::expr_eq::expr_equal(&en.t, &held_t)
+                            && slean_leanobj::expr_eq::expr_equal(&en.s, &held_s)
+                    }) {
+                        en.depth = en.depth.max(depth);
+                        return;
+                    }
+                    if v.len() >= PER_KEY {
+                        v.remove(0);
+                        memo.young_len -= 1;
+                    }
+                    v.push(DefEqEntry {
+                        t: held_t,
+                        s: held_s,
+                        parts,
+                        _held: held_ctx,
+                        decls,
+                        depth,
+                        result,
+                        ngen: after.idx - before.idx,
+                        heartbeats: delta,
+                        inserts: inserts.unwrap_or_default(),
+                    });
+                    memo.young_len += 1;
+                });
+            } else if !pure {
+                DEFEQ.with(|memo| memo.borrow_mut().stats.impure += 1);
+            }
+        }
+        Err(_) => DEFEQ.with(|memo| memo.borrow_mut().stats.not_ok += 1),
+    }
+    dump();
+    r
 }

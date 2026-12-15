@@ -3409,8 +3409,13 @@ fn whnf_core_at_def_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     }
 }
 
-/// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`).
+/// `isExprDefEqAuxImpl t s` (`@[export lean_is_expr_def_eq]`), through the replay memo of
+/// problems with free variables (spec 027 FR13).
 pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
+    crate::whnf_memo::is_def_eq(m, t, s, is_expr_def_eq_aux_impl_go)
+}
+
+fn is_expr_def_eq_aux_impl_go(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     m.with_inc_rec_depth(|m| {
         trace_node_before(
             m,
