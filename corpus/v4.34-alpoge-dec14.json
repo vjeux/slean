@@ -1,0 +1,141 @@
+{
+  "description": "Lean v4.34.1: the 15 Alpöge–Anonymous–Claude Lean proof projects of Deicyde/alpoge-dec14 (an unmodified mirror of the files Andrew Sutherland posted; credit to Levent Alpöge, an anonymous collaborator and Claude; verification by Andrew Sutherland), one package per project, each pinned to Lean v4.34.1 and Mathlib d13f23b723. Run with `corpus run --manifest corpus/v4.34-alpoge-dec14.json --allow-other-reference --reference <stock v4.34.1> --slean <slean for v4.34.1>` (spec 041 FR20).",
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "packages": [
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-12",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "3283 Lean files, 623017 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-13",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "3176 Lean files, 499039 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-11",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "3435 Lean files, 482646 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-10",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "4077 Lean files, 547413 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-09",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "4236 Lean files, 638837 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-08",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "4667 Lean files, 651473 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-07",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "4787 Lean files, 641402 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-06",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "6154 Lean files, 798337 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-zeros",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "6525 Lean files, 927579 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-05",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "7093 Lean files, 1044790 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-04",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "7806 Lean files, 1177322 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-03",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "8043 Lean files, 1145993 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-02",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "11459 Lean files, 1642304 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-zilber-pink",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "12611 Lean files, 1886881 lines"
+    },
+    {
+      "name": "Deicyde/alpoge-dec14",
+      "url": "https://github.com/Deicyde/alpoge-dec14",
+      "rev": "e4d4ff2f8631c051f6ddfc27bb8e47996bd4ff92",
+      "subdir": "Arithmetic/project-01",
+      "category": "industry-alpoge",
+      "pinned_toolchain": "leanprover/lean4:v4.34.1",
+      "notes": "13129 Lean files, 1881898 lines"
+    }
+  ]
+}

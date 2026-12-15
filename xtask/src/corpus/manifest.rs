@@ -316,6 +316,28 @@ mod tests {
         assert!(tier_path(&root, "nope").is_err());
     }
 
+    /// spec 041 FR1, FR20: every checked-in manifest under `corpus/` is valid, the other Lean
+    /// versions' too (`v4.35-tier1`, `v4.34-alpoge-dec14`): pinned, public, one toolchain.
+    #[test]
+    fn checked_in_manifests_are_valid() {
+        let dir = crate::util::repo_root().join("corpus");
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let p = entry.unwrap().path();
+            if p.extension().is_some_and(|e| e == "json") {
+                let m = load(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+                assert!(
+                    m.toolchain.starts_with("leanprover/lean4:v4."),
+                    "{}",
+                    p.display()
+                );
+                assert!(!m.packages.is_empty(), "{}", p.display());
+                seen += 1;
+            }
+        }
+        assert!(seen >= 2);
+    }
+
     /// spec 041 FR1: `import` keeps the filtered entries with full commits and public URLs, once.
     #[test]
     fn import_keeps_verified_pinned_entries() {
