@@ -159,21 +159,16 @@ pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()>
                         continue;
                     };
                     // Lean adds a mutual block at once (`add_mutual`): definitions of the same
-                    // safety and universe parameters, of that block (spec 014 FR20).
-                    match &m {
-                        ConstantInfo::Defn(md)
-                            if md.safety == d.safety
-                                && md.cval.level_params == d.cval.level_params
-                                && md.all == d.all =>
-                        {
-                            block.push(m)
-                        }
-                        _ => {
-                            return tc::reject(format!(
-                                "invalid mutual definition, '{}' is not a definition of the same block, safety and universe parameters",
-                                tc.st.name_to_string(n)
-                            ));
-                        }
+                    // safety and universe parameters, of that block (spec 014 FR20). Any other name
+                    // of `all` is not of the block: the kernel does not read `all` (Lean's replay
+                    // adds each definition alone), and Mathlib's `compile_inductive` gives its
+                    // partial definitions their inductive types' `all`.
+                    if let ConstantInfo::Defn(md) = &m
+                        && md.safety == d.safety
+                        && md.cval.level_params == d.cval.level_params
+                        && md.all == d.all
+                    {
+                        block.push(m);
                     }
                 }
             }
