@@ -1,3 +1,8 @@
+# v4.37: registerInitAttrUnsafe checks the initializer's deprecation (`Core.checkDeprecatedAt`), and its
+# held original is what registers `[init]` and `[builtin_init]` only when their initializers are held too
+# (they call the Rust port directly).
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.3980671908._hygCtx._hyg.2 = hold
+>=4.37 _private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.1632222590._hygCtx._hyg.2 = hold
 
 # ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 >=4.37 Lean.Compiler.CSimp.add = pending
