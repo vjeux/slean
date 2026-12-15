@@ -44,6 +44,7 @@ syn = "3"
 tar = { version = "0.4", default-features = false }
 toml = "1"
 wait4 = "0.2"
+windows-sys = "0.61"
 xxhash-rust = "0.8"
 yaml_serde = "0.10"
 zstd = { version = "0.13", default-features = false }

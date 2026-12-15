@@ -8,6 +8,9 @@
 //! Tier 1 (SAFETY.md): the C entries Lean's compiled code and the IR interpreter call, reading
 //! Lean's objects through the runtime's `lean.h` functions.
 
+#[cfg(windows)]
+use crate::win_bridge::ffi;
+#[cfg(unix)]
 use cadical_sys::bridge::ffi;
 use cxx::UniquePtr;
 use slean_rt::lean::{

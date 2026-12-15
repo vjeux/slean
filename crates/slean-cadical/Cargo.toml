@@ -11,11 +11,23 @@ repository.workspace = true
 # `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.
 lean-obj = { path = "../lean-obj" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
+cxx = "1"
+
+[target.'cfg(unix)'.dependencies]
 # CaDiCaL 2.1.2, the solver Lean v4.36.0 links, compiled from the crate's bundled source
 # (byte-identical to the source Lean builds) by its build script, offline; its C++ API through cxx
 # (spec 028 DEC-3).
 cadical-sys = "=0.4.1"
-cxx = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Win32 `CreateFileW` temporary delete-on-close handles in place of `fmemopen`/`open_memstream`.
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(windows)'.build-dependencies]
+# spec 028 DEC-3 / spec 035 FR11: compile CaDiCaL 2.1.2 directly on Windows (skipping POSIX-only
+# `mobical.cpp` and adding `<cstdlib>` to the cxx bridge header).
+cxx-build = "1"
+sha2 = { workspace = true }
 
 [dev-dependencies]
 # The runtime's C entries (`lean_register_external_class`, ...), which the binary gets from

@@ -266,7 +266,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
-    ("slean-cadical", 44),
+    ("slean-cadical", 47),
     // spec 003 DEC-4 (Dec 12, coordinator's decision): the pthread stack-bounds read of the
     // kernel's stack check (`interrupt::stack_threshold`), C FFI.
     ("slean-kernel-lean", 1),

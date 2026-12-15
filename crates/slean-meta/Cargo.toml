@@ -10,8 +10,6 @@ repository.workspace = true
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }
-# Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
-nix = { workspace = true, features = ["signal"] }
 smallvec = { workspace = true }
 slean-config = { path = "../slean-config" }
 slean-version = { path = "../slean-version" }
@@ -27,6 +25,10 @@ lean-containers = { path = "../lean-containers" }
 slean-data = { path = "../slean-data" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+
+[target.'cfg(unix)'.dependencies]
+# Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
+nix = { workspace = true, features = ["signal"] }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

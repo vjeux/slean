@@ -19,6 +19,9 @@ use super::{
     CFile, CSolver, fclose, solver_close_proof_trace, solver_read_dimacs, solver_terminate,
     solver_trace_proof,
 };
+#[cfg(windows)]
+use crate::win_bridge::ffi;
+#[cfg(unix)]
 use cadical_sys::bridge::ffi;
 use cxx::UniquePtr;
 use std::ffi::{CString, c_char, c_int};

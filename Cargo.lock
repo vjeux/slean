@@ -1117,8 +1117,11 @@ version = "0.0.0"
 dependencies = [
  "cadical-sys",
  "cxx",
+ "cxx-build",
  "lean-obj",
+ "sha2",
  "slean-rt-core",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

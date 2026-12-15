@@ -15,6 +15,8 @@
 
 pub mod app;
 pub mod binding;
+#[cfg(windows)]
+mod win_bridge;
 
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -36,23 +38,32 @@ unsafe extern "C" {
     fn solver_configure(s: *mut CSolver, name: *const c_char) -> bool;
     #[link_name = "_ZN7CaDiCaL6Solver15set_long_optionEPKc"]
     fn solver_set_long_option(s: *mut CSolver, arg: *const c_char) -> bool;
-    // `FILE` mangles as glibc's `struct _IO_FILE`, and as Darwin's `struct __sFILE` (spec 035 FR7).
+    // `FILE` mangles as glibc's `struct _IO_FILE`, Darwin's `struct __sFILE` (spec 035 FR7),
+    // and UCRT's `struct _iobuf` on Windows LLVM-MinGW (spec 035 FR11).
     #[cfg_attr(
-        not(target_vendor = "apple"),
+        not(any(target_vendor = "apple", target_os = "windows")),
         link_name = "_ZN7CaDiCaL6Solver11trace_proofEP8_IO_FILEPKc"
     )]
     #[cfg_attr(
         target_vendor = "apple",
         link_name = "_ZN7CaDiCaL6Solver11trace_proofEP7__sFILEPKc"
     )]
+    #[cfg_attr(
+        target_os = "windows",
+        link_name = "_ZN7CaDiCaL6Solver11trace_proofEP6_iobufPKc"
+    )]
     fn solver_trace_proof(s: *mut CSolver, file: *mut CFile, name: *const c_char) -> bool;
     #[cfg_attr(
-        not(target_vendor = "apple"),
+        not(any(target_vendor = "apple", target_os = "windows")),
         link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP8_IO_FILEPKcRii"
     )]
     #[cfg_attr(
         target_vendor = "apple",
         link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP7__sFILEPKcRii"
+    )]
+    #[cfg_attr(
+        target_os = "windows",
+        link_name = "_ZN7CaDiCaL6Solver11read_dimacsEP6_iobufPKcRii"
     )]
     fn solver_read_dimacs(
         s: *mut CSolver,
@@ -72,20 +83,99 @@ unsafe extern "C" {
     #[link_name = "_ZN7CaDiCaL6Solver9signatureEv"]
     fn solver_signature() -> *const c_char;
 
+    #[cfg(unix)]
     fn fmemopen(buf: *mut c_void, size: usize, mode: *const c_char) -> *mut CFile;
+    #[cfg(unix)]
     fn open_memstream(ptr: *mut *mut c_char, size: *mut usize) -> *mut CFile;
-    fn fclose(f: *mut CFile) -> c_int;
+    #[cfg(unix)]
     fn free(p: *mut c_void);
+    #[cfg(windows)]
+    fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
+    #[cfg(windows)]
+    fn _fdopen(fd: c_int, mode: *const c_char) -> *mut CFile;
+    #[cfg(windows)]
+    fn _close(fd: c_int) -> c_int;
+    #[cfg(windows)]
+    fn fwrite(ptr: *const c_void, size: usize, nmemb: usize, stream: *mut CFile) -> usize;
+    #[cfg(windows)]
+    fn fread(ptr: *mut c_void, size: usize, nmemb: usize, stream: *mut CFile) -> usize;
+    #[cfg(windows)]
+    fn fflush(stream: *mut CFile) -> c_int;
+    #[cfg(windows)]
+    fn rewind(stream: *mut CFile);
+    #[cfg(windows)]
+    fn _fseeki64(stream: *mut CFile, offset: i64, origin: c_int) -> c_int;
+    #[cfg(windows)]
+    fn _ftelli64(stream: *mut CFile) -> i64;
+    fn fclose(f: *mut CFile) -> c_int;
 }
 
-/// A proof trace being written to memory (`open_memstream`): the stream and the buffer it grows.
+/// On Windows, opens a temporary `FILE *` backed by a delete-on-close Win32 handle marked
+/// `FILE_ATTRIBUTE_TEMPORARY` so the cache manager keeps small buffers in RAM and removes the file
+/// automatically when `fclose` closes the stream (spec 028 DEC-3, spec 035 FR11).
+#[cfg(windows)]
+fn open_win_temp_stream() -> *mut CFile {
+    use std::os::windows::ffi::OsStrExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        CREATE_ALWAYS, CreateFileW, FILE_ATTRIBUTE_TEMPORARY, FILE_FLAG_DELETE_ON_CLOSE,
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    const O_BINARY: c_int = 0x8000;
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let name = format!(
+        "slean-cadical-{}-{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    );
+    let wide: Vec<u16> = std::env::temp_dir()
+        .join(name)
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: `wide` is a NUL-terminated UTF-16 path; on any failure after `CreateFileW`, the
+    // handle or CRT descriptor is closed before returning null, so no resource leaks.
+    unsafe {
+        let handle = CreateFileW(
+            wide.as_ptr(),
+            GENERIC_READ | GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            CREATE_ALWAYS,
+            FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
+            std::ptr::null_mut(),
+        );
+        if handle == INVALID_HANDLE_VALUE {
+            return std::ptr::null_mut();
+        }
+        let fd = _open_osfhandle(handle as isize, O_BINARY);
+        if fd < 0 {
+            CloseHandle(handle);
+            return std::ptr::null_mut();
+        }
+        let fp = _fdopen(fd, c"w+b".as_ptr());
+        if fp.is_null() {
+            _close(fd);
+        }
+        fp
+    }
+}
+
+/// A proof trace being written to memory (`open_memstream` on Unix; temporary delete-on-close
+/// stream on Windows): the stream and, on Unix, the buffer it grows.
 struct MemStream {
     file: *mut CFile,
     /// Where `open_memstream` stores the buffer and its size; boxed so the addresses stay put.
+    #[cfg(unix)]
     buf: Box<(*mut c_char, usize)>,
 }
 
 impl MemStream {
+    #[cfg(unix)]
     fn open() -> Option<MemStream> {
         let mut buf = Box::new((std::ptr::null_mut(), 0usize));
         // SAFETY: both out-pointers point into `buf`, which outlives the stream (it is closed in
@@ -94,7 +184,14 @@ impl MemStream {
         (!file.is_null()).then_some(MemStream { file, buf })
     }
 
+    #[cfg(windows)]
+    fn open() -> Option<MemStream> {
+        let file = open_win_temp_stream();
+        (!file.is_null()).then_some(MemStream { file })
+    }
+
     /// Closes the stream (flushing it) and returns its bytes.
+    #[cfg(unix)]
     fn finish(mut self) -> Vec<u8> {
         self.close();
         let (p, n) = *self.buf;
@@ -106,9 +203,35 @@ impl MemStream {
         v
     }
 
+    /// Reads the stream's bytes and closes it (deleting the temporary file).
+    #[cfg(windows)]
+    fn finish(mut self) -> Vec<u8> {
+        const SEEK_END: c_int = 2;
+        let mut out = Vec::new();
+        if !self.file.is_null() {
+            // SAFETY: `self.file` is an open read/write binary stream; we flush, measure its size,
+            // rewind and read up to that many bytes before `self.close()` closes it.
+            unsafe {
+                fflush(self.file);
+                if _fseeki64(self.file, 0, SEEK_END) == 0 {
+                    let len = _ftelli64(self.file);
+                    if len > 0 {
+                        let len = len as usize;
+                        rewind(self.file);
+                        out.resize(len, 0);
+                        let got = fread(out.as_mut_ptr() as *mut c_void, 1, len, self.file);
+                        out.truncate(got);
+                    }
+                }
+            }
+            self.close();
+        }
+        out
+    }
+
     fn close(&mut self) {
         if !self.file.is_null() {
-            // SAFETY: a stream `open_memstream` returned, closed once (then nulled).
+            // SAFETY: a stream opened by `MemStream::open`, closed once (then nulled).
             unsafe { fclose(self.file) };
             self.file = std::ptr::null_mut();
         }
@@ -118,8 +241,11 @@ impl MemStream {
 impl Drop for MemStream {
     fn drop(&mut self) {
         self.close();
+        #[cfg(unix)]
         // SAFETY: the buffer `open_memstream` allocated with `malloc` (or null), freed once.
-        unsafe { free(self.buf.0 as *mut c_void) };
+        unsafe {
+            free(self.buf.0 as *mut c_void);
+        }
     }
 }
 
@@ -236,10 +362,31 @@ impl Solver {
             // `fmemopen` needs a non-empty buffer; a DIMACS problem has at least its header.
             return Err("empty DIMACS problem".into());
         }
+        #[cfg(unix)]
         let mut copy = dimacs.to_vec();
-        let mode = cstring("r");
-        // SAFETY: `copy` outlives the stream (closed below); read-only mode.
-        let file = unsafe { fmemopen(copy.as_mut_ptr() as *mut c_void, copy.len(), mode.as_ptr()) };
+        #[cfg(unix)]
+        let file = {
+            let mode = cstring("r");
+            // SAFETY: `copy` outlives the stream (closed below); read-only mode.
+            unsafe { fmemopen(copy.as_mut_ptr() as *mut c_void, copy.len(), mode.as_ptr()) }
+        };
+        #[cfg(windows)]
+        let file = {
+            let f = open_win_temp_stream();
+            if !f.is_null() {
+                // SAFETY: `f` is an open read/write binary stream; write `dimacs` and rewind it
+                // for CaDiCaL's reader, closing on short write.
+                unsafe {
+                    let wrote = fwrite(dimacs.as_ptr() as *const c_void, 1, dimacs.len(), f);
+                    if wrote != dimacs.len() || fflush(f) != 0 {
+                        fclose(f);
+                        return Err("can not write the DIMACS problem in memory".into());
+                    }
+                    rewind(f);
+                }
+            }
+            f
+        };
         if file.is_null() {
             return Err("can not open the DIMACS problem in memory".into());
         }
