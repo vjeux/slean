@@ -1555,6 +1555,222 @@ pub fn segment_count() -> usize {
     SEGMENT_COUNT.load(Ordering::Relaxed)
 }
 
+/// spec 010 FR34: one heap's memory (or the segment pool's), in bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HeapUse {
+    /// Blocks handed out: live Lean objects and the Rust allocations this heap serves, plus the
+    /// blocks other threads freed into its pages that its thread has not collected yet.
+    pub live: usize,
+    /// The rest of the pages that hold blocks: free blocks, never used ones, and the bytes past a
+    /// page's last block.
+    pub free_in_pages: usize,
+    /// Wholly free pages whose memory is resident (used, not given back yet).
+    pub free_pages: usize,
+    /// Wholly free pages whose memory is not resident (given back, or never touched).
+    pub purged: usize,
+    /// Segments (4 MiB each, page headers included).
+    pub segments: usize,
+}
+
+impl HeapUse {
+    fn add(&mut self, o: &HeapUse) {
+        self.live += o.live;
+        self.free_in_pages += o.free_in_pages;
+        self.free_pages += o.free_pages;
+        self.purged += o.purged;
+        self.segments += o.segments;
+    }
+
+    /// The memory these segments may hold resident: everything but the purged pages.
+    pub fn resident(&self) -> usize {
+        self.live + self.free_in_pages + self.free_pages + self.segments * SEG_HEADER
+    }
+}
+
+/// spec 010 FR34: one heap of [`HeapStats`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HeapLine {
+    /// The id of the thread that owns it; 0 for a heap an exited thread abandoned (until another
+    /// thread adopts it).
+    pub tid: usize,
+    /// Whether it is the calling thread's.
+    pub mine: bool,
+    pub usage: HeapUse,
+}
+
+/// spec 010 FR34: the C library's heap (glibc's `mallinfo2`): the runtime's blocks above
+/// `MEDIUM_MAX`, the Rust allocations it does not serve, and the C library's own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MallocUse {
+    /// Bytes the arenas took from the system (`arena`).
+    pub arena: usize,
+    /// Bytes of the blocks mapped one by one (`hblkhd`).
+    pub mmapped: usize,
+    /// Bytes of the arenas in use (`uordblks`) and free (`fordblks`).
+    pub in_use: usize,
+    pub free: usize,
+}
+
+/// spec 010 FR34: a census of the memory of the small-object allocator, per heap, and of the C
+/// library's heap.
+#[derive(Clone, Debug, Default)]
+pub struct HeapStats {
+    pub heaps: Vec<HeapLine>,
+    /// The empty segments no heap holds (`sweep_heap` pools them for any heap's next growth).
+    pub pool: HeapUse,
+    /// Every heap's and the pool's.
+    pub total: HeapUse,
+    /// glibc's `mallinfo2`, where the C library has it.
+    pub malloc: Option<MallocUse>,
+}
+
+impl core::fmt::Display for HeapStats {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let mib = |b: usize| b as f64 / (1 << 20) as f64;
+        let line = |f: &mut core::fmt::Formatter<'_>, what: &str, u: &HeapUse| {
+            writeln!(
+                f,
+                "{what}: live {:.1} MiB, free in pages {:.1} MiB, free pages {:.1} MiB, purged {:.1} MiB, {} segments",
+                mib(u.live),
+                mib(u.free_in_pages),
+                mib(u.free_pages),
+                mib(u.purged),
+                u.segments
+            )
+        };
+        line(f, "heaps", &self.total)?;
+        for h in &self.heaps {
+            let who = match (h.tid, h.mine) {
+                (0, _) => "  heap (abandoned)".to_string(),
+                (t, true) => format!("  heap {t:#x} (this thread)"),
+                (t, false) => format!("  heap {t:#x}"),
+            };
+            line(f, &who, &h.usage)?;
+        }
+        line(f, "  pool", &self.pool)?;
+        if let Some(m) = &self.malloc {
+            writeln!(
+                f,
+                "malloc: arenas {:.1} MiB ({:.1} MiB in use, {:.1} MiB free), mapped blocks {:.1} MiB",
+                mib(m.arena),
+                mib(m.in_use),
+                mib(m.free),
+                mib(m.mmapped)
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// spec 010 FR34: a census of this allocator's memory: per heap (its thread's, and the heaps exited
+/// threads abandoned), the segment pool and their total; with glibc, `mallinfo2`'s. For
+/// diagnostics: the segments are walked under the registry's lock (the pool's held too), but the
+/// counts of the pages other threads own are read as they are (a busy heap reads as a mix of
+/// before and after). It allocates nothing while it holds the locks.
+pub fn heap_stats() -> HeapStats {
+    let me = TLS.with(|t| t.heap.get()) as usize;
+    // One entry per segment, gathered under the locks into storage reserved before them (an
+    // allocation could need a new segment, whose registration takes the registry's lock).
+    let mut per_seg: Vec<(usize, usize, HeapUse)> = Vec::new();
+    loop {
+        per_seg.reserve(segment_count() + 16);
+        let head = SEGMENTS.lock();
+        let _pool = SEGMENT_POOL.lock();
+        if segment_count() > per_seg.capacity() {
+            continue;
+        }
+        let mut seg = head.get() as *mut Segment;
+        while !seg.is_null() {
+            // SAFETY: I1: the registry, walked under its lock, links live segments whose page
+            // headers stay mapped; a segment's heap changes under the registry's lock (held) and a
+            // heap is never freed (I3). The pages' counts are plain fields their owners write:
+            // read volatile, as a census.
+            unsafe {
+                let heap = (*seg).heap as usize;
+                let tid = if heap == 0 {
+                    0
+                } else {
+                    (&raw const (*(heap as *const Heap)).tid).read_volatile()
+                };
+                let mut u = HeapUse {
+                    segments: 1,
+                    ..HeapUse::default()
+                };
+                for i in 0..PAGES_PER_SEG {
+                    let pg = &raw const (*seg).pages[i];
+                    let span = if i == 0 {
+                        PAGE_SIZE - SEG_HEADER
+                    } else {
+                        PAGE_SIZE
+                    };
+                    if (&raw const (*pg).assigned).read_volatile() {
+                        let used = (&raw const (*pg).used).read_volatile() as usize;
+                        let bsize = (&raw const (*pg).block_size).read_volatile() as usize;
+                        let live = used.saturating_mul(bsize).min(span);
+                        u.live += live;
+                        u.free_in_pages += span - live;
+                    } else if (&raw const (*pg).purged).read_volatile() {
+                        u.purged += span;
+                    } else {
+                        u.free_pages += span;
+                    }
+                }
+                if per_seg.len() < per_seg.capacity() {
+                    per_seg.push((heap, tid, u));
+                }
+                seg = (*seg).registered_next;
+            }
+        }
+        break;
+    }
+    let mut stats = HeapStats::default();
+    let mut index: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
+    for (heap, tid, u) in &per_seg {
+        stats.total.add(u);
+        if *heap == 0 {
+            stats.pool.add(u);
+            continue;
+        }
+        let i = *index.entry(*heap).or_insert_with(|| {
+            stats.heaps.push(HeapLine {
+                tid: *tid,
+                mine: *heap == me,
+                usage: HeapUse::default(),
+            });
+            stats.heaps.len() - 1
+        });
+        stats.heaps[i].usage.add(u);
+    }
+    stats.malloc = malloc_use();
+    stats
+}
+
+/// glibc's `mallinfo2` (looked up at run time: glibc 2.33 and later), `None` elsewhere.
+fn malloc_use() -> Option<MallocUse> {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // SAFETY: glibc's `mallinfo2`, found by its NUL-terminated name: no argument, the struct
+        // returned by value, each arena read under its lock.
+        let m = unsafe {
+            let f = crate::os::lookup_process_symbol(c"mallinfo2");
+            if f.is_null() {
+                return None;
+            }
+            std::mem::transmute::<*mut core::ffi::c_void, unsafe extern "C" fn() -> libc::mallinfo2>(
+                f,
+            )()
+        };
+        Some(MallocUse {
+            arena: m.arena,
+            mmapped: m.hblkhd,
+            in_use: m.uordblks,
+            free: m.fordblks,
+        })
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    None
+}
+
 slean_version::if_ge_4_37! {
     /// `lean_alloc_memory` (Lean v4.37's object.cpp): `sz` bytes as `lean_alloc_object` takes them (this
     /// heap up to `MEDIUM_MAX`, the C library past it; 8-byte aligned), so `lean_dealloc` frees
