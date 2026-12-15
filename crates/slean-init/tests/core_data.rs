@@ -1553,3 +1553,72 @@ fn configs_append_and_monadic_defaults() {
     let (v, log) = run(d0.into_obj());
     assert_eq!((nat_of(&v), log), (9, vec![]));
 }
+
+/// spec 002 FR29: `List.get?Internal` and `List.lengthTRAux`, and a bucket's `AssocList.get?`,
+/// `contains` and `foldlM` (entries in list order) and `Raw₀.insert` (`HashMap.insert`'s
+/// insertion), as Lean defines them.
+#[test]
+fn list_lookups_and_buckets_match_lean() {
+    use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
+        AssocList, AssocListApi,
+    };
+    use slean_init::core_data::init::get_elem::list_get_q_internal;
+    use slean_init::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic as al;
+    use slean_init::core_data::lean_std::data::d_hash_map::internal::defs::raw0_insert;
+    let l = List::from_vec([7u64, 8, 9].map(|n| Nat::from_u64(n).into_obj()).to_vec());
+    let get = |i: Nat| match list_get_q_internal(&l, i).get() {
+        Some(x) => Some(nat_of(x)),
+        None => None,
+    };
+    assert_eq!(get(Nat::small(1)), Some(8));
+    assert_eq!(get(Nat::small(3)), None);
+    assert_eq!(get(Nat::from_u64(u64::MAX).add(&Nat::small(1))), None);
+    assert_eq!(p::list_length_tr_aux(&l, Nat::small(4)).to_string(), "7");
+
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    let bucket = AssocList::<lean_obj::Obj, lean_obj::Obj>::cons(
+        n(1),
+        n(10),
+        AssocList::cons(n(2), n(20), AssocList::cons(n(1), n(30), AssocList::nil())),
+    );
+    let got = |k: u64| {
+        al::assoc_list_get_q(nat_beq(), n(k), bucket.clone())
+            .get()
+            .map(nat_of)
+    };
+    assert_eq!((got(1), got(2), got(3)), (Some(10), Some(20), None));
+    assert!(al::assoc_list_contains(nat_beq(), n(2), bucket.clone()));
+    assert!(!al::assoc_list_contains(nat_beq(), n(5), bucket.clone()));
+    // foldlM: `d + k * v` after logging each key, in list order.
+    let f = Closure::from_fn(3, |a| {
+        let (d, k, v) = (nat_of(&a[0]), nat_of(&a[1]), nat_of(&a[2]));
+        tell(k, Nat::from_u64(d + k * v).into_obj())
+    });
+    let (v, log) = run(al::assoc_list_foldl_m(
+        writer(),
+        f.into_obj(),
+        n(5),
+        bucket.clone(),
+    ));
+    assert_eq!((nat_of(&v), log), (5 + 10 + 40 + 30, vec![1, 2, 1]));
+
+    // Raw₀.insert is HashMap.insert's insertion: the same buckets entry for entry.
+    let (beq, hash) = (nat_beq(), nat_hashable());
+    let mut m = hm::hash_map_empty_with_capacity(&beq, &hash, &Nat::small(4));
+    let mut r = m.clone().into_obj();
+    for (i, k) in [5u64, 3, 5, 9, 12, 3, 40, 41, 42].iter().enumerate() {
+        m = hm::hash_map_insert(beq.clone(), hash.clone(), m, n(*k), n(i as u64));
+        r = raw0_insert(beq.clone(), hash.clone(), r, n(*k), n(i as u64));
+    }
+    let pairs = |x: lean_obj::Obj| -> Vec<(u64, u64)> {
+        hm::hash_map_to_list(
+            &beq,
+            &hash,
+            lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(x),
+        )
+        .iter()
+        .map(|p| (nat_of(p.fst()), nat_of(p.snd())))
+        .collect()
+    };
+    assert_eq!(pairs(r), pairs(m.into_obj()));
+}

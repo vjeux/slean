@@ -265,6 +265,7 @@ Lean.Syntax.matchesIdent = core_data::init::prelude::syntax_matches_ident
 Lean.instInhabitedName = core_data::init::prelude::inst_inhabited_name
 Lean.instInhabitedSyntax = core_data::init::prelude::inst_inhabited_syntax
 instInhabitedOfMonad = core_data::init::prelude::inst_inhabited_of_monad
+List.lengthTRAux = core_data::init::prelude::list_length_tr_aux
 panic = core_data::init::prelude::panic
 ByteArray.empty = core_data::init::prelude::byte_array_empty
 Lean.withRef = core_data::init::prelude::with_ref
@@ -648,6 +649,15 @@ Std.HashSet.toArray = core_data::lean_std::data::hash_set::basic::hash_set_to_ar
 Std.HashSet.fold = core_data::lean_std::data::hash_set::basic::hash_set_fold
 Std.HashSet.filter = core_data::lean_std::data::hash_set::basic::hash_set_filter
 Std.HashSet.ofArray = core_data::lean_std::data::hash_set::basic::hash_set_of_array
+
+# Init.GetElem (Init/GetElem.lean)
+List.get?Internal = core_data::init::get_elem::list_get_q_internal
+
+# Std.Data.DHashMap.Internal.AssocList.Basic and Std.Data.DHashMap.Internal.Defs (a bucket's operations)
+Std.DHashMap.Internal.AssocList.foldlM = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m
+Std.DHashMap.Internal.AssocList.get? = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_get_q
+Std.DHashMap.Internal.AssocList.contains = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_contains
+Std.DHashMap.Internal.Raw₀.insert = core_data::lean_std::data::d_hash_map::internal::defs::raw0_insert
 
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
@@ -1586,6 +1596,11 @@ instLTUSize = gen_constants::c_l_instltusize
 # pending (generated constants, off until their landing gate): instSubUInt32 = gen_constants::c_l_instsubuint32
 # pending (generated constants, off until their landing gate): instSubUSize = gen_constants::c_l_instsubusize
 _private.Init.Dynamic.0.DynamicPointed = gen_constants::c_l_private_init_dynamic_0_dynamicpointed
+# pending (generated constants, off until their landing gate): Lean.Syntax.instGetElemNatTrue = gen_constants::c_l_lean_syntax_instgetelemnattrue
+LawfulGetElem.getElem!_def._autoParam = gen_constants::c_l_lawfulgetelem_getelem_x21_def_autoparam
+LawfulGetElem.getElem?_def._autoParam = gen_constants::c_l_lawfulgetelem_getelem_x3f_def_autoparam
+outOfBounds._redArg = gen_constants::d_l_outofbounds_redarg
+List.get!Internal._redArg = gen_constants::d_l_list_get_x21internal_redarg
 Lean.Grind.AC.hugeFuel = gen_constants::c_l_lean_grind_ac_hugefuel
 # pending (generated constants, off until their landing gate): Lean.Grind.CommRing.hugeFuel = gen_constants::c_l_lean_grind_commring_hugefuel
 # pending (generated constants, off until their landing gate): Lean.Name.instRepr = gen_constants::c_l_lean_name_instrepr
@@ -1760,6 +1775,8 @@ System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1 = gen_constan
 System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1
 System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1
 System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1
+Std.DHashMap.Internal.Raw₀.Const.get?._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_redarg
+Std.DHashMap.Internal.Raw₀.Const.getD._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg
 # pending (generated constants, off until their landing gate): Std.Internal.Parsec.instToStringError = gen_constants::c_l_std_internal_parsec_insttostringerror
 # pending (generated constants, off until their landing gate): Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat = gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat
 # pending (generated constants, off until their landing gate): Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw = gen_constants::c_l_std_internal_parsec_string_instinputsigmastringposcharraw
