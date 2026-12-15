@@ -1647,7 +1647,7 @@ impl Plan {
     /// modules), for the shared libraries Lake built (here, by Lean's Lake, or in a downloaded
     /// archive whose traces and hashes unpacking keeps): each one's hash, from its `.hash` file. A
     /// natively precompiled library has no shared library, and native precompilation leaves it
-    /// out. `Err` when a shared library Lake built has no hash.
+    /// out, as it leaves out one Lake has not built.
     fn compute_import_dynlibs(&mut self) -> Result<(), String> {
         let built: Vec<bool> = self
             .ws
@@ -1693,17 +1693,17 @@ impl Plan {
                 if !built[pk] {
                     continue;
                 }
+                // A shared library Lake has not built (a library's own, which Lake links only for
+                // an importer outside it: a release archive often lacks it) is left out, as native
+                // precompilation leaves out its own: the importer's trace is slean's then, and the
+                // importer is built natively when it must be.
                 let hash_file = PathBuf::from(format!("{}.hash", file.display()));
-                let hash = std::fs::read_to_string(&hash_file)
+                let Some(hash) = std::fs::read_to_string(&hash_file)
                     .ok()
                     .and_then(|s| Hash::from_hex(s.trim()))
-                    .ok_or_else(|| {
-                        format!(
-                            "{}: a shared library Lake built has no hash ({})",
-                            m.name,
-                            hash_file.display()
-                        )
-                    })?;
+                else {
+                    continue;
+                };
                 trace = trace.mix(BuildTrace::of_hash(hash, file.display().to_string()));
                 used.insert((pk, lb));
                 any = true;
@@ -1720,8 +1720,7 @@ impl Plan {
     /// spec 031 FR29: the build caches Lake's `extraDep` job of each package the plan reaches would
     /// fetch first (`Package.maybeFetchBuildCache`: a dependency without a build directory that
     /// prefers its GitHub release or has a Reservoir scope), fetched at once, each in a thread of
-    /// its own as Lake's jobs run; a package left to Lake (an archive of precompiled libraries)
-    /// keeps the plan Lake's. A GitHub release that fails to fetch warns in `extraDep`, which
+    /// its own as Lake's jobs run. A GitHub release that fails to fetch warns in `extraDep`, which
     /// `--wfail` makes a failure: Lake's build reports it.
     fn fetch_build_caches(&mut self, f: &FetchOpts) -> Result<(), String> {
         let no_cache = std::env::var("LAKE_NO_CACHE")
@@ -1756,21 +1755,23 @@ impl Plan {
                 .collect();
             handles
                 .into_iter()
-                .map(|(p, h)| (p, h.join().unwrap_or(None)))
+                .map(|(p, h)| (p, h.join().ok()))
                 .collect()
         });
         for (p, ft) in fetched {
-            if let Some(ft) = &ft
-                && !ft.ok
-                && ft.release
-                && f.wfail
-            {
+            let Some(ft) = ft else {
+                return Err(format!(
+                    "{}: its build cache fetch panicked",
+                    self.ws.packages[p].pretty_name()
+                ));
+            };
+            if !ft.ok && ft.release && f.wfail {
                 return Err(format!(
                     "{}: a GitHub release that failed to fetch, with --wfail",
                     self.ws.packages[p].pretty_name()
                 ));
             }
-            self.ws.packages[p].build_cache = ft;
+            self.ws.packages[p].build_cache = Some(ft);
         }
         Ok(())
     }

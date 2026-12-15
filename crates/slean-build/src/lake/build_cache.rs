@@ -198,22 +198,11 @@ const RESERVOIR_HEADERS: [&str; 2] = [
     "X-Lake-Registry-Api-Version:0.1.0",
 ];
 
-/// Whether a package's libraries are precompiled (`precompileModules`, `precompileLibrary`,
-/// `precompileImports`): an archive of one leaves its build to Lake ("from a downloaded build
-/// archive"), so the native path leaves its fetch to Lake too.
-pub fn has_precompiled_libs(p: &Package) -> bool {
-    p.config.precompile_modules
-        || p.config.lean.precompile_imports
-        || p.config
-            .lean_libs
-            .iter()
-            .any(|l| l.precompile_modules || l.precompile_library || l.lean.precompile_imports)
-}
-
-/// The build cache fetch of package `p` (`Package.optGitHubRelease` or `optReservoirBarrel`), or
-/// `None` to leave it to Lake: a package with precompiled libraries whose archive could be
-/// downloaded (its URL resolves). `target` is `System.Platform.target`, `toolchain` Lake's.
-pub fn fetch(p: &Package, target: &str, toolchain: &str) -> Option<Fetched> {
+/// The build cache fetch of package `p` (`Package.optGitHubRelease` or `optReservoirBarrel`).
+/// `target` is `System.Platform.target`, `toolchain` Lake's. An archive of precompiled libraries
+/// is fetched too: their shared libraries, stripped (FR18), stand in their importers' traces for
+/// the hashes the archive recorded (spec 015 FR21).
+pub fn fetch(p: &Package, target: &str, toolchain: &str) -> Fetched {
     let release = p.config.prefer_release_build;
     let caption = format!(
         "{}:{}",
@@ -241,19 +230,16 @@ pub fn fetch(p: &Package, target: &str, toolchain: &str) -> Option<Fetched> {
                 level: "error".into(),
                 message: e,
             });
-            return Some(f);
+            return f;
         }
     };
-    if has_precompiled_libs(p) {
-        return None;
-    }
     let (archive, headers): (PathBuf, &[&str]) = if release {
         (lake_dir(p).join(build_archive(p, target)), &[])
     } else {
         (lake_dir(p).join("build.barrel"), &RESERVOIR_HEADERS)
     };
     f.ok = fetch_build_archive(p, &url, &archive, headers, &mut f);
-    Some(f)
+    f
 }
 
 /// `Package.fetchBuildArchive`: the archive downloaded unless its `.trace` records this URL and it

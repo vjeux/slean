@@ -1857,6 +1857,87 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
     }
+    // A dependency whose library precompiles its modules, its release built by Lake's own build
+    // (per-module `.so` files and their hashes, no library-level one): fetched, stripped and
+    // marked natively too, its modules replayed (their traces Lake's, the recorded hashes standing
+    // for the stripped libraries, spec 015 FR21), the root's built natively.
+    let pc_dep = bc.join("dep2");
+    self::write(
+        &pc_dep.join("lakefile.toml"),
+        &format!(
+            "name = \"dep2\"\ndefaultTargets = [\"Dep2\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep2\"\nprecompileModules = true\n",
+            bc.join("repo2").display()
+        ),
+    )?;
+    self::write(&pc_dep.join("Dep2.lean"), "import Dep2.A\ndef d2 := a2\n")?;
+    self::write(&pc_dep.join("Dep2/A.lean"), "def a2 := 1\n")?;
+    for args in [&["init", "-q"][..], &["add", "-A"], &commit, &["tag", "v1"]] {
+        git(&pc_dep, args)?;
+    }
+    let pc_own_build = run_in(
+        &pc_dep,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+    )?;
+    let pc_release = bc
+        .join("repo2/releases/download/v1")
+        .join(format!("dep2-{}.tar.gz", lean_target()));
+    std::fs::create_dir_all(pc_release.parent().unwrap()).map_err(|e| e.to_string())?;
+    let tar = Command::new("tar")
+        .arg("-czf")
+        .arg(&pc_release)
+        .arg("-C")
+        .arg(pc_dep.join(".lake/build"))
+        .arg(".")
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !tar.success() {
+        return Err(format!("tar: {tar}"));
+    }
+    let pc_root = bc.join("precompiled").join("root");
+    self::write(
+        &pc_root.join("lakefile.toml"),
+        &format!(
+            "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep2\"\ngit = \"{}\"\nrev = \"v1\"\n\n[[lean_lib]]\nname = \"R\"\n",
+            pc_dep.display()
+        ),
+    )?;
+    self::write(&pc_root.join("R.lean"), "import Dep2\ndef r := d2\n")?;
+    run_in(&pc_root, &lake, &["update"], &native_env)?;
+    let _ = std::fs::remove_file(&bc_log);
+    let pc = run_in(
+        &pc_root,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_LOG", bc_log_arg.as_str())],
+    )?;
+    let pc_path = std::fs::read_to_string(&bc_log).unwrap_or_default();
+    let pc_build = pc_root.join(".lake/packages/dep2/.lake/build");
+    let pc_stripped = pc_build.join(".slean-archive").is_file()
+        && pc_build.join("lib/lean").read_dir().is_ok_and(|rd| {
+            let names: Vec<String> = rd
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            names.iter().any(|n| n.ends_with(".so.hash"))
+                && !names.iter().any(|n| n.ends_with(".so"))
+        });
+    if pc_own_build.code != 0
+        || pc.code != 0
+        || !pc_path
+            .lines()
+            .last()
+            .is_some_and(|l| l.starts_with("native:"))
+        || count(&pc, "Built Dep2") != 0
+        || count(&pc, "Built R") != 1
+        || !pc_stripped
+    {
+        bc_wrong.push(format!(
+            "precompiled release (its own build exit {}): {pc_path}stripped and marked {pc_stripped}\nnative exit {}:\n{}{}",
+            pc_own_build.code, pc.code, pc.out, pc.err
+        ));
+    }
     step(
         35,
         "a dependency's build cache fetched natively, as Lake's own build fetches it (FR29)",
