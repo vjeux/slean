@@ -647,7 +647,7 @@ fn add_decl_core_body(
     }
     let all_private = slean_data::vocab::declaration::get_top_level_names(decl.clone())
         .iter()
-        .all(lean_calls::lean::private_name::is_private_name);
+        .all(slean_core::private_name::is_private_name);
     if all_private {
         exported = if slean_data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false) {
             ad_trace_text(m, "private decl under `privateInPublic`, exporting as is")?;
