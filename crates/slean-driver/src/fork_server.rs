@@ -167,7 +167,7 @@ fn preload_walk(preload: &Path) -> Result<usize, String> {
 }
 
 fn io_error(e: lean_types::init::system::io_error::Error) -> String {
-    lean_calls::init::system::io_error::to_string(e)
+    slean_init::system::init::system::io_error::to_string(e)
         .as_str()
         .to_owned()
 }

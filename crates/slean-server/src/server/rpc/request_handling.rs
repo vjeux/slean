@@ -66,7 +66,9 @@ fn find_user(env: lean_types::lean::environment::LeanEnvironment, method: &Name)
         .async_mode()
         .clone();
     ext_calls::find_q(
-        lean_calls::init::prelude::INST_INHABITED_NAME.get().clone(),
+        slean_init::lean_globals::init::prelude::INST_INHABITED_NAME
+            .get()
+            .clone(),
         ext,
         env,
         method.clone(),
@@ -350,12 +352,15 @@ pub fn eval_rpc_procedure_unsafe(
 /// `quote n` for a name: the name literal when it can be written, else `quoteNameMk n`.
 fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
-    match lean_calls::init::meta::defs::get_escaped_name_parts_q(lean_types::List::nil(), n.clone())
-        .get()
+    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
+        lean_types::List::nil(),
+        n.clone(),
+    )
+    .get()
     {
         Some(parts) => {
             let s: Vec<String> = parts.iter().map(|p| p.as_str().to_string()).collect();
-            let lit = lean_calls::init::meta::defs::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", s.join("."))),
                 SourceInfo::none(),
             );
@@ -365,7 +370,9 @@ fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
                 lean_obj::LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
             )
         }
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+        None => Syntax::from_obj(
+            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
+        ),
     }
 }
 
@@ -413,7 +420,9 @@ pub fn register_rpc_procedure(
         .async_mode()
         .clone();
     if slean_core::rt::compat::map_ext_contains(
-        lean_calls::init::prelude::INST_INHABITED_NAME.get().clone(),
+        slean_init::lean_globals::init::prelude::INST_INHABITED_NAME
+            .get()
+            .clone(),
         ext,
         env,
         method.clone(),
@@ -424,8 +433,10 @@ pub fn register_rpc_procedure(
             MessageData::compose(err_msg, text(": already registered")),
         );
     }
-    let wrapped_name =
-        lean_calls::init::prelude::name_append(method.clone(), support::name(&["_rpc_wrapped"]));
+    let wrapped_name = slean_init::core_data::init::prelude::name_append(
+        method.clone(),
+        support::name(&["_rpc_wrapped"]),
+    );
     let proc_t = slean_data::vocab::expr::mk_const(
         support::name(&["Lean", "Server", "RpcProcedure"]),
         lean_types::List::nil(),
@@ -473,7 +484,8 @@ pub fn register_rpc_procedure(
                         hole.clone(),
                         hole,
                         lean_types::init::prelude::Syntax::from_obj(
-                            lean_calls::init::meta::defs::lean_mk_ident(meth.clone()).into_obj(),
+                            slean_init::core_data::init::meta::defs::mk_ident(meth.clone())
+                                .into_obj(),
                         ),
                     ]),
                 ],

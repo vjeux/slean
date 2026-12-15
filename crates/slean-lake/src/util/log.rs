@@ -431,7 +431,7 @@ pub fn logger_io_inst_monad_lift_io() -> Obj {
 /// (`ReaderT _ (EIO Unit)`) and its logger's lifted `logEntry`.
 pub fn logger_io_inst_monad_lift_log_io() -> Obj {
     let m = lean_calls::init::prelude::reader_t_inst_monad(
-        lean_calls::init::system::io::inst_monad_eio(),
+        slean_init::system::init::system::io::inst_monad_eio(),
     )
     .into_obj();
     logger_io_replay_log_pap(
@@ -1452,7 +1452,7 @@ fn replay_entries(monad: &Obj, step: Obj, log: Obj) -> Obj {
     if n == 0 {
         return pure_unit(monad);
     }
-    lean_calls::init::data::array::basic::foldl_m_unsafe_fold(
+    slean_init::core_data::init::data::array::basic::array_foldl_m_unsafe_fold(
         MonadInst::from_obj(monad.clone()),
         step,
         entries,

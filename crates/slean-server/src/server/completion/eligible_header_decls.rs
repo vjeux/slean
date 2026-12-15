@@ -249,14 +249,13 @@ pub fn for_eligible_decls_m(
             let d = slean_data::monad::Dict::of(&c[0]);
             let beq = lean_calls::init::prelude::INST_B_EQ.get().clone();
             let hash = lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone();
-            let header =
-                lean_calls::lean_std::data::hash_map::basic::for_m::<Name, EligibleDecl, Obj>(
-                    &beq,
-                    &hash,
-                    Value::from_obj(c[0].clone()),
-                    c[1].clone(),
-                    EligibleHeaderDecls::from_obj(decls),
-                );
+            let header = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_for_m(
+                ::lean_obj::retype_ref(&beq),
+                ::lean_obj::retype_ref(&hash),
+                Value::from_obj(c[0].clone()),
+                c[1].clone(),
+                ::lean_obj::retype(EligibleHeaderDecls::from_obj(decls)),
+            );
             d.bind_with(header, c.to_vec(), |c, _| {
                 // `map₂` holds the current file's declarations. The action, environment and
                 // monad instance are the closure's captures (spec 003 FR13).

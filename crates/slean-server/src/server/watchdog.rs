@@ -849,7 +849,7 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
                 if !slean_data::data::name::is_prefix_of(namespace, &decl) {
                     continue;
                 }
-                let namespaced = lean_calls::init::meta::defs::replace_prefix(
+                let namespaced = slean_init::core_data::init::meta::defs::name_replace_prefix(
                     decl.clone(),
                     namespace,
                     &Name::anonymous(),
@@ -1900,7 +1900,8 @@ pub fn call_hierarchy_item_of_q(refs: References, ident: RefIdent) -> LOption<Ca
             module_name,
             ident_name,
         } => {
-            let definition_name = lean_calls::init::meta::defs::string_to_name(ident_name.clone());
+            let definition_name =
+                slean_init::core_data::init::meta::defs::string_to_name(ident_name.clone());
             LOption::some(CallHierarchyItem::mk(
                 user_label(&definition_name),
                 SymbolKind::Constant,
@@ -1910,7 +1911,7 @@ pub fn call_hierarchy_item_of_q(refs: References, ident: RefIdent) -> LOption<Ca
                 definition_location.range().clone(),
                 definition_location.range().clone(),
                 LOption::some(call_hierarchy_data_json(
-                    lean_calls::init::meta::defs::string_to_name(module_name.clone()),
+                    slean_init::core_data::init::meta::defs::string_to_name(module_name.clone()),
                     definition_name,
                 )),
             ))
@@ -1920,7 +1921,7 @@ pub fn call_hierarchy_item_of_q(refs: References, ident: RefIdent) -> LOption<Ca
                 return LOption::none();
             };
             let parent_decl_name =
-                lean_calls::init::meta::defs::string_to_name(parent.name().clone());
+                slean_init::core_data::init::meta::defs::string_to_name(parent.name().clone());
             LOption::some(CallHierarchyItem::mk(
                 user_label(&parent_decl_name),
                 SymbolKind::Constant,
@@ -2024,7 +2025,7 @@ pub fn handle_module_hierarchy_imported_by(
     p: lean_types::lean::data::lsp::extra::LeanModuleHierarchyImportedByParams,
     ctx: &ReferenceRequestContext,
 ) -> Result<lean_obj::LArray<LeanImport>, IoError> {
-    let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
+    let module = slean_init::core_data::init::meta::defs::string_to_name(p.module().name().clone());
     let imported_by =
         crate::server::references::references_imported_by(ctx.references().clone(), &module);
     let imported_by = sort_module_imports(imported_by);
@@ -2067,7 +2068,7 @@ pub fn handle_did_open(
     let module = crate::server::utils::module_from_document_uri(doc.uri().clone())?;
     // LSP refers to characters by (line, column): converting CRLF to LF keeps both.
     let text = slean_data::data::position::string_to_file_map(
-        lean_calls::init::data::string::extra::crlf_to_lf(doc.text()),
+        slean_init::core_data::init::data::string::extra::string_crlf_to_lf(doc.text()),
     );
     let mode = p
         .dependency_build_mode_q()
@@ -3827,7 +3828,7 @@ pub mod hashed {
 
     /// `Name.toString n`.
     pub(crate) fn wd_name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
 
     /// `xs.groupByKey key` (compiled), then `grouped.toArray` in its iteration order.
@@ -3899,7 +3900,7 @@ pub mod hashed {
                     location.range().clone(),
                 ),
             };
-            let parent_decl_name = lean_calls::init::meta::defs::string_to_name(name_s);
+            let parent_decl_name = slean_init::core_data::init::meta::defs::string_to_name(name_s);
             let label = slean_core::private_name::private_to_user_name_q(parent_decl_name.clone())
                 .get()
                 .cloned()
@@ -3973,7 +3974,7 @@ pub mod hashed {
                         None => false,
                         Some(pd) => lean_calls::init::prelude::name_beq(
                             item_data.name(),
-                            &lean_calls::init::meta::defs::string_to_name(pd.clone()),
+                            &slean_init::core_data::init::meta::defs::string_to_name(pd.clone()),
                         ),
                     },
                 )
@@ -4078,7 +4079,8 @@ pub mod hashed {
         use lean_types::lean::server::references::{
             DirectImportsApi, ModuleImport, ModuleImportApi,
         };
-        let module = lean_calls::init::meta::defs::string_to_name(p.module().name().clone());
+        let module =
+            slean_init::core_data::init::meta::defs::string_to_name(p.module().name().clone());
         let direct: LArray<ModuleImport> =
             match crate::server::references::references_get_direct_imports_q(
                 ctx.references(),
@@ -4093,13 +4095,12 @@ pub mod hashed {
         let key = crate::support::closure_fn(1, |a| {
             ModuleImport::cast_ref(&a[0]).module().clone().into_obj()
         });
-        let grouped =
-            lean_calls::lean_std::data::hash_map::basic::array_group_by_key::<Name, ModuleImport>(
-                lean_calls::init::prelude::INST_B_EQ.get().clone(),
-                lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
-                key.into_obj(),
-                direct,
-            );
+        let grouped = slean_init::core_data::lean_std::data::hash_map::basic::array_group_by_key(
+            ::lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
+            ::lean_obj::retype(lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()),
+            key.into_obj(),
+            ::lean_obj::retype(direct),
+        );
         let values: Vec<LArray<ModuleImport>> =
             lean_containers::hash_map::raw::fold(grouped.obj(), Vec::new(), |mut acc, _, v| {
                 acc.push(LArray::<ModuleImport>::from_obj(v.clone()));
@@ -4151,7 +4152,7 @@ pub mod hashed {
         };
         let new_name = p.new_name().clone();
         if matches!(
-            lean_calls::init::meta::defs::string_to_name(new_name.clone()).view(),
+            slean_init::core_data::init::meta::defs::string_to_name(new_name.clone()).view(),
             lean_types::init::prelude::NameView::Anonymous
         ) {
             return Err(IoError::user_error(LString::new(&format!(

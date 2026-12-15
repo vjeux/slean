@@ -25,7 +25,7 @@ pub fn target_repr(x: Obj, prec: &Nat) -> Format {
         Format::nest(Int::from_i64(indent), ctor),
         FlattenBehavior::AllOrNone,
     );
-    lean_calls::init::data::repr::add_app_paren(f, prec)
+    slean_init::core_data::init::data::repr::repr_add_app_paren(f, prec)
 }
 
 /// `Lake.Target.repr._redArg` (raw objects): `Target.repr`.

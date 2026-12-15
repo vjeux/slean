@@ -198,7 +198,7 @@ fn collect_fvars_aux(e: &Expr, out: &mut std::collections::HashSet<String>) {
 }
 
 fn name_key(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), false)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
         .as_str()
         .to_string()
 }

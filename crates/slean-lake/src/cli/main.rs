@@ -441,7 +441,7 @@ fn name_map_insert(m: Obj, k: Name, v: Obj) -> Obj {
 
 /// `String.toName`.
 fn to_name(s: &str) -> Name {
-    lean_calls::init::meta::defs::string_to_name(LString::new(s))
+    slean_init::core_data::init::meta::defs::string_to_name(LString::new(s))
 }
 
 /// `Lake.setConfigOpt kvPair` (private): `key[=value]` into the configuration options.
@@ -2448,8 +2448,8 @@ lean_obj::global! {
 /// `Format.pretty f` at the default width.
 fn pretty(f: Obj) -> String {
     let f = lean_types::init::data::format::basic::Format::from_obj(f);
-    let w = lean_calls::init::data::format::basic::DEF_WIDTH.get();
-    lean_calls::init::data::format::basic::pretty(f, w, Nat::from_u64(0), Nat::from_u64(0))
+    let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
+    slean_init::core_data::init::data::format::basic::pretty(f, w, Nat::from_u64(0), Nat::from_u64(0))
         .as_str()
         .to_string()
 }
@@ -2662,7 +2662,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
             })
             .cloned()
             .collect();
-        let name = lean_calls::init::data::to_string::name::to_string(
+        let name = slean_init::core_data::init::data::to_string::name::name_to_string(
             Name::cast_ref(field(&pkg, 1)).clone(),
             true,
         );
@@ -2837,7 +2837,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
 
 /// `toString n` of a name (escaped).
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -4035,7 +4035,7 @@ fn repr_option(x: Obj, prec: &Nat, repr: fn(Obj) -> Obj) -> Obj {
         Some(c) => {
             let inner = <Format as lean_obj::Value>::from_obj(repr(c.field(0).clone()));
             let f = Format::append(Format::text(lean_obj::LString::new("some ")), inner);
-            lean_calls::init::data::repr::add_app_paren(f, prec).into_obj()
+            slean_init::core_data::init::data::repr::repr_add_app_paren(f, prec).into_obj()
         }
     }
 }

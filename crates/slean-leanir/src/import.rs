@@ -192,7 +192,11 @@ pub(crate) fn run(
     else {
         return Err(user_error(&format!(
             "module '{}' not found",
-            lean_calls::init::data::to_string::name::to_string(mod_name.clone(), true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                mod_name.clone(),
+                true
+            )
+            .as_str()
         )));
     };
     let env = crate::exts::add_extern_sigs(env, &mod_idx);
@@ -207,7 +211,7 @@ pub(crate) fn run(
         FilePath::mk(LString::new(ir_file)),
         &LString::new("sig"),
     );
-    let main_ir = lean_calls::init::prelude::name_append(
+    let main_ir = slean_init::core_data::init::prelude::name_append(
         slean_env::environment::main_module(&env),
         Name::str(Name::anonymous(), LString::new("ir")),
     );
@@ -274,7 +278,7 @@ pub(crate) fn core_run<R>(
         init_heartbeats,
         slean_env::core_m::get_max_heartbeats(opts),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         lean_types::Option::none(),

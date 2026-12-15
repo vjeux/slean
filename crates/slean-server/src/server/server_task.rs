@@ -287,13 +287,15 @@ pub fn wait_any_auto_1() -> lean_types::init::prelude::Syntax {
         )
     };
     let atom = |s: &str| {
-        Syntax::from_obj(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(s)).into_obj())
+        Syntax::from_obj(
+            slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new(s)).into_obj(),
+        )
     };
     let ident = Syntax::ident(
         SourceInfo::none(),
-        lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(
-            "Nat.zero_lt_succ",
-        )),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+            lean_obj::LString::new("Nat.zero_lt_succ"),
+        ),
         crate::support::name(&["Nat", "zero_lt_succ"]),
         lean_types::List::nil(),
     );

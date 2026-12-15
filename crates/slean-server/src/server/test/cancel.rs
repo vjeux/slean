@@ -153,8 +153,8 @@ fn kind(last: &str) -> lean_types::init::prelude::Name {
 
 /// The string literal `stx[1]` (`TSyntax.getString`).
 fn label_of(stx: &Syntax) -> LString {
-    let l = lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(1));
-    lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(l.into_obj()))
+    let l = slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(1));
+    slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(l.into_obj()))
 }
 
 /// `testTasksRef.get |>.get? label`.
@@ -173,7 +173,7 @@ fn wait_resolved(t: Obj) -> bool {
 
 /// `unblock`: sets the shared token.
 pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticUnblock")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx, &kind("tacticUnblock")) {
         return unsupported_syntax();
     }
     // `dbg_trace "unblocking!"`
@@ -184,7 +184,10 @@ pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
 
 /// `wait_for_test_task label`: waits for the task registered under `label`.
 pub fn elab_wait_for_test_task(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind("tacticWait_for_test_task_")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &kind("tacticWait_for_test_task_"),
+    ) {
         return unsupported_syntax();
     }
     let label = label_of(&stx);
@@ -213,7 +216,10 @@ pub fn elab_wait_for_test_task(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj>
 
 /// `wait_for_sync label`: waits for the sync promise registered under `label`.
 pub fn elab_wait_for_sync(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind("tacticWait_for_sync_")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &kind("tacticWait_for_sync_"),
+    ) {
         return unsupported_syntax();
     }
     let lbl = label_of(&stx);
@@ -233,7 +239,10 @@ pub fn elab_wait_for_sync(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
 /// `block_until_cancelled label`: registers a test task under `label` and blocks until the
 /// elaboration is cancelled (resolving the task then), or waits for the registered one.
 pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind("tacticBlock_until_cancelled_")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx.clone(),
+        &kind("tacticBlock_until_cancelled_"),
+    ) {
         return unsupported_syntax();
     }
     let lbl = label_of(&stx);
@@ -464,7 +473,10 @@ fn log_async(core: &mut CoreM<'_>, act: Obj, cancel_tk: CancelToken) -> TResult<
 /// "cancelled!"; later uses wait for that.
 pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_cancel_once_1";
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_cancel_once")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx,
+        &kind("tacticWait_for_cancel_once"),
+    ) {
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
@@ -494,7 +506,10 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
 /// `wait_for_unblock`: sends "blocked" and waits for `unblock`; complains if cancelled first.
 pub fn elab_wait_for_unblock(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_unblock_1";
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_unblock")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx,
+        &kind("tacticWait_for_unblock"),
+    ) {
         return unsupported_syntax();
     }
     let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
@@ -531,7 +546,10 @@ fn eprintln_term(m: &mut TermM<'_>, s: &'static str) -> TResult<()> {
 /// `wait_for_unblock_async`: a snapshot task that waits for `unblock`, then "blocked".
 pub fn elab_wait_for_unblock_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_unblock_async_1";
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_unblock_async")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx,
+        &kind("tacticWait_for_unblock_async"),
+    ) {
         return unsupported_syntax();
     }
     let cancel_tk = tk::new();
@@ -611,7 +629,10 @@ fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closu
 /// task's own cancellation.
 pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_cancel_once_async_1";
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_cancel_once_async")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx,
+        &kind("tacticWait_for_cancel_once_async"),
+    ) {
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
@@ -641,7 +662,10 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
 /// thread's token.
 pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "tacticWait_for_main_cancel_once_async_1";
-    if !lean_calls::init::prelude::is_of_kind(stx, &kind("tacticWait_for_main_cancel_once_async")) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+        stx,
+        &kind("tacticWait_for_main_cancel_once_async"),
+    ) {
         return unsupported_syntax();
     }
     let prom: Promise<Obj> = pr::new();
@@ -672,7 +696,7 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
 /// `wait_for_cancel_once_command n`: the command form, in `liftCoreM`.
 pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> TResult<Obj> {
     const ELAB: &str = "commandWait_for_cancel_once_command__1";
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &kind("commandWait_for_cancel_once_command_"),
     ) {

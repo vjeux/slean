@@ -18,7 +18,7 @@ fn parts(g: &Obj) -> (u8, &Name) {
 /// `Lake.Glob.toString`: the name (escaped), then `.+` or `.*`.
 pub fn to_string_port(g: Obj) -> LString {
     let (t, n) = parts(&g);
-    let s = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true);
     LString::new(&format!(
         "{}{}",
         s.as_str(),

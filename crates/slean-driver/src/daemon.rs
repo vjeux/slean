@@ -1060,9 +1060,12 @@ impl Engine for LeanEngine {
         let options_key = req.args.options_key();
         let canonical =
             std::fs::canonicalize(&file_name).unwrap_or_else(|_| req.cwd.join(&file_name));
-        let module = lean_calls::init::meta::defs::to_string(main_module_name.clone(), false)
-            .as_str()
-            .to_string();
+        let module = slean_init::core_data::init::meta::defs::name_internal_meta_to_string(
+            main_module_name.clone(),
+            false,
+        )
+        .as_str()
+        .to_string();
         let file_key = FileKey {
             file: canonical,
             module,

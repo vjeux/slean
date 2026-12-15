@@ -80,13 +80,13 @@ pub(crate) fn name_ext_state_of(
 /// `quote n` of a natural number: a numeric literal with no info.
 pub(crate) fn quote_nat(n: &Obj) -> Syntax {
     let s = Nat::cast_ref(n).to_string();
-    let lit = lean_calls::init::meta::defs::mk_num_lit(LString::new(&s), quote::none_info());
+    let lit = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(LString::new(&s), quote::none_info());
     Syntax::from_obj(lit.into_obj())
 }
 
 /// `Syntax.mkCApp f args`.
 pub(crate) fn mk_c_app(f: &str, args: Vec<Syntax>) -> Syntax {
-    let app = lean_calls::init::meta::defs::mk_c_app(name(f), LArray::from_vec(args).into_obj());
+    let app = slean_init::core_data::init::meta::defs::syntax_mk_c_app(name(f), LArray::from_vec(args).into_obj());
     Syntax::from_obj(app.into_obj())
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn quote_from(r: &Syntax, n: Name) -> Syntax {
 
 /// `mkIdentFrom src val` (not canonical).
 fn mk_ident_from(src: &Syntax, val: Name) -> Syntax {
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(src, val, false).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident_from(src, val, false).into_obj())
 }
 
 /// `{f₁ := v₁, …}`: a structure instance of the fields.
@@ -215,7 +215,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     };
     let cfg = quote::arg(&stx, 4);
     // `withRef kw`
-    let r = lean_calls::init::prelude::replace_ref(&kw, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&kw, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
     m.with_ctx(&ctx, |m| {
         let q = command_quot(m);
@@ -379,7 +379,7 @@ fn expand_post_update_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         };
         let q = mctx.quot();
         let kw_atom = Syntax::atom(
-            lean_calls::init::prelude::from_ref(&kw, true),
+            slean_init::core_data::init::prelude::source_info_from_ref(&kw, true),
             LString::new("post_update"),
         );
         let body = q.node(&name("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);

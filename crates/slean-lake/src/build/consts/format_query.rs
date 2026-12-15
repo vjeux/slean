@@ -39,7 +39,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `Name.toString n escape`.
 fn name_str(n: &Obj, escape: bool) -> LString {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), escape)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), escape)
 }
 
 /// `arrayToLines as f`: each line and a newline, the last newline dropped.

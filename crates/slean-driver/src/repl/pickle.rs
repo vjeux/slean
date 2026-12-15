@@ -38,7 +38,7 @@ pub fn default_command_context() -> CommandContext {
     let pos = <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
         Nat::small(0),
     );
-    let scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let scope = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone();
     // v4.37 adds `checkDeprecated := .all`, the field's default.

@@ -44,7 +44,7 @@ fn table(t: Obj) -> Obj {
 
 /// `toToml n` of a name: its escaped string.
 fn name_value(n: Name) -> Obj {
-    string(lean_calls::init::data::to_string::name::to_string(n, true))
+    string(slean_init::core_data::init::data::to_string::name::name_to_string(n, true))
 }
 
 /// `Table.insert k v t`.

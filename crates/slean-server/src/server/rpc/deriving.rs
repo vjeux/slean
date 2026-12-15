@@ -22,7 +22,7 @@ type Result<T> = core::result::Result<T, Exception>;
 
 /// `Lean.Server.RpcEncodable.isOptField n`: whether the field's name ends in `?`.
 pub fn is_opt_field(n: Name) -> bool {
-    lean_calls::init::data::to_string::name::to_string(n, true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
         .as_str()
         .ends_with('?')
 }
@@ -200,7 +200,7 @@ pub fn derive_structure_instance(
             );
         }
         let fid = Syntax::from_obj(
-            lean_calls::init::meta::defs::lean_mk_ident(field_name.clone()).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident(field_name.clone()).into_obj(),
         );
         field_ids.push(fid.clone());
         if is_opt_field(field_name.clone()) {
@@ -234,7 +234,7 @@ pub fn derive_structure_instance(
         let d = slean_meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), p)?;
         let user_name = slean_data::vocab::local_context::user_name(&d);
         param_ids.push(Syntax::from_obj(
-            lean_calls::init::meta::defs::lean_mk_ident(user_name).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident(user_name).into_obj(),
         ));
     }
     let q = quot(m);
@@ -347,8 +347,8 @@ fn struct_inst(q: &Quot, fields: Vec<Syntax>, ascription: Option<&Syntax>) -> Sy
 
 /// `mkSepArray xs (mkAtom ",")`: the separators carry no source information.
 fn sep_by_comma(xs: &[Syntax]) -> Vec<Syntax> {
-    let sep = lean_calls::init::prelude::mk_atom(LString::new(","));
-    lean_calls::init::meta::defs::mk_sep_array(&LArray::from_vec(xs.to_vec()), sep)
+    let sep = slean_init::core_data::init::prelude::mk_atom(LString::new(","));
+    slean_init::core_data::init::meta::defs::mk_sep_array(&LArray::from_vec(xs.to_vec()), sep)
         .iter()
         .cloned()
         .collect()
@@ -580,12 +580,14 @@ fn rpc_encodable_type(q: &Quot, ind_name: &Name, param_ids: &[Syntax]) -> Syntax
                             q.node(
                                 term("explicit"),
                                 vec![
-                                    q.atom("@"),
-                                    Syntax::from_obj(
-                                        lean_calls::init::meta::defs::mk_c_ident(ind_name.clone())
+                                        q.atom("@"),
+                                        Syntax::from_obj(
+                                            slean_init::core_data::init::meta::defs::mk_c_ident(
+                                                ind_name.clone(),
+                                            )
                                             .into_obj(),
-                                    ),
-                                ],
+                                        ),
+                                    ],
                             ),
                             q.null(param_ids.to_vec()),
                         ],
@@ -630,11 +632,11 @@ fn mk_fresh_binder_name(m: &mut TermM<'_>) -> Name {
     let next = fresh.clone().add(&Nat::small(1));
     core.state().update(|s| s.with_next_macro_scope(next));
     let main_module = core.ctx().to_cold().quot_context().clone();
-    lean_calls::init::prelude::lean_add_macro_scope(main_module, name(&["x"]), fresh)
+    slean_init::core_data::init::prelude::add_macro_scope(main_module, name(&["x"]), fresh)
 }
 
 fn mk_ident(n: Name) -> Syntax {
-    Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj())
 }
 
 /// `(← <f> $nm)`.
@@ -901,7 +903,8 @@ pub fn derive_inductive_instance(
                 vec![
                     q.atom("@"),
                     Syntax::from_obj(
-                        lean_calls::init::meta::defs::mk_c_ident(ind_name.clone()).into_obj(),
+                        slean_init::core_data::init::meta::defs::mk_c_ident(ind_name.clone())
+                            .into_obj(),
                     ),
                 ],
             ),

@@ -57,12 +57,12 @@ fn elab_expansion(m: &mut TermM<'_>, stx: Syntax, exp: Syntax, expected: Obj) ->
 
 /// `mkCIdentFrom ref c` (not canonical).
 fn mk_c_ident_from(r: &Syntax, c: &str) -> Syntax {
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident_from(r, name(c), false).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_c_ident_from(r, name(c), false).into_obj())
 }
 
 /// `Syntax.mkApp f args`.
 fn mk_app(f: Syntax, args: Vec<Syntax>) -> Syntax {
-    let app = lean_calls::init::meta::defs::mk_app(
+    let app = slean_init::core_data::init::meta::defs::syntax_mk_app(
         lean_types::init::prelude::TSyntax::from_obj(f.into_obj()),
         LArray::from_vec(args).into_obj(),
     );
@@ -71,7 +71,7 @@ fn mk_app(f: Syntax, args: Vec<Syntax>) -> Syntax {
 
 /// `Syntax.mkStrLit s info`.
 fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax {
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_str_lit(s, info).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(s, info).into_obj())
 }
 
 /// `_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst` (`@[builtin_term_elab nameConst]`):
@@ -98,7 +98,7 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
     let (idx, pkg_name) = name_ext_state_of(env);
     let name_stx = if pkg_name.as_obj().unbox() == Some(0) {
         let n = Name::str(package_decl_name(), LString::new("origName"));
-        Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj())
+        Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj())
     } else {
         quote_from(&stx, pkg_name)
     };
@@ -121,7 +121,7 @@ pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<
     let exp = match dir.ctor().filter(|c| c.tag() == 1) {
         Some(c) => {
             let s = LString::cast_ref(c.field(0)).clone();
-            let lit = mk_str_lit(s, lean_calls::init::prelude::from_ref(&stx, false));
+            let lit = mk_str_lit(s, slean_init::core_data::init::prelude::source_info_from_ref(&stx, false));
             mk_app(mk_c_ident_from(&stx, "System.FilePath.mk"), vec![lit])
         }
         None => mk_app(
@@ -151,7 +151,7 @@ const CONFIG_OPEN: &[&str] = &["Lake.DSL", "Lean.Elab.Term", "Lean.Elab", "Lean"
 
 /// `quote n` of a name: `` `n `` when its parts need no escaping, else the `Name.mkStr…` term.
 pub(crate) fn quote_name(n: Name) -> Syntax {
-    let parts: Obj = lean_calls::init::meta::defs::get_escaped_name_parts_q(
+    let parts: Obj = slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
         {
             use lean_types::ListApi;
             lean_types::List::nil()
@@ -167,13 +167,13 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
             let joined: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
             let lit = format!("`{}", joined.join("."));
             let name_lit =
-                lean_calls::init::meta::defs::mk_name_lit(LString::new(&lit), quote::none_info());
+                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&lit), quote::none_info());
             quote::mk_node(
                 &name("Lean.Parser.Term.quotedName"),
                 vec![Syntax::from_obj(name_lit.into_obj())],
             )
         }
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n).into_obj()),
+        None => Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj()),
     }
 }
 

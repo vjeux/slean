@@ -11,7 +11,7 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorV
 /// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.
 pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
     match crate::util::path_ops::parent(path.to_string().as_str()) {
-        Some(dir) => lean_calls::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))
+        Some(dir) => slean_init::system::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))
             .map(|_| ()),
         None => Ok(()),
     }
@@ -29,7 +29,7 @@ pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
 /// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
 pub fn resolve_path(path: FilePath) -> FilePath {
     match lean_calls::init::system::io::real_path(path) {
-        Ok(p) if lean_calls::init::system::io::path_exists(&p) => {
+        Ok(p) if slean_init::system::init::system::io::path_exists(&p) => {
             crate::util::path_ops::normalize(p)
         }
         _ => FilePath::mk(LString::new("")),
@@ -138,7 +138,7 @@ pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
         let name = ent.file_name().as_str();
         let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
         let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));
-        if lean_calls::init::system::io::is_dir(&sp) {
+        if slean_init::system::init::system::io::is_dir(&sp) {
             copy_dir_all(sp, dp)?;
         } else {
             copy_file(&sp, &dp)?;

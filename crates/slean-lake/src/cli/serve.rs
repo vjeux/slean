@@ -209,7 +209,7 @@ pub fn slean_probes(ws: &Obj, request: &str) -> LString {
 
 /// A library's name as `Name.toString` writes it (escaped).
 fn lib_name_string(lib: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(
+    slean_init::core_data::init::data::to_string::name::name_to_string(
         lean_types::init::prelude::Name::cast_ref(field(lib, 1)).clone(),
         true,
     )

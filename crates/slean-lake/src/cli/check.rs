@@ -427,7 +427,7 @@ pub fn safe_lake_build(
     let names: Vec<String> = targets
         .iter()
         .map(|n| {
-            lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
                 .as_str()
                 .to_string()
         })
@@ -515,7 +515,7 @@ fn names(ctx: &Obj, i: usize) -> LArray<Name> {
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -534,7 +534,7 @@ fn name_lit(s: &str) -> Name {
 }
 
 fn string_to_name(s: &LString) -> Name {
-    lean_calls::init::meta::defs::string_to_name(s.clone())
+    slean_init::core_data::init::meta::defs::string_to_name(s.clone())
 }
 
 fn eprintln(s: &str) -> Result<(), IoError> {

@@ -161,9 +161,14 @@ impl ProofSnapshot {
 
 /// `toString f` for a `Format`: `Format.pretty f 120`.
 pub fn format_string(f: lean_types::init::data::format::basic::Format) -> String {
-    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        &Nat::small(120),
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .as_str()
+    .to_string()
 }
 
 /// An exception's message, as `CoreM.toIO` turns it into an `IO` error.

@@ -81,16 +81,17 @@ pub fn compute_id_query_q(
     stx: &Syntax,
     id: &Name,
 ) -> Option<Query> {
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
         .get()
         .cloned()?;
-    let tail_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+    let tail_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, true)
         .get()
         .cloned()?;
     let cctx = ctx.to_command_context_info();
     let curr_ns = cctx.curr_namespace().clone();
     let open_decls = cctx.open_decls().clone();
-    let identifier = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+    let identifier =
+        slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true);
     let open_namespaces = LArray::from_vec(collect_open_namespaces(&curr_ns, &open_decls));
     let text = doc.to_editable_document_core().meta().text().clone();
     // `determineInsertion decl`: the namespace, open declarations, file map and positions are
@@ -119,8 +120,10 @@ pub fn compute_id_query_q(
                     lean_types::init::prelude::PosRaw::cast_ref(&caps[4]).clone(),
                 ),
             );
-            let new_text =
-                lean_calls::init::data::to_string::name::to_string(minimized.clone(), true);
+            let new_text = slean_init::core_data::init::data::to_string::name::name_to_string(
+                minimized.clone(),
+                true,
+            );
             let edit = TextEdit::mk(
                 range,
                 new_text,
@@ -188,13 +191,13 @@ pub fn compute_dot_query_q(
     use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, TermInfoApi as _};
     let text = doc.to_editable_document_core().meta().text().clone();
     let stx = ti.to_elab_info().stx();
-    let Some(pos) = lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+    let Some(pos) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
         .get()
         .cloned()
     else {
         return Ok(None);
     };
-    let Some(tail_pos) = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+    let Some(tail_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, true)
         .get()
         .cloned()
     else {
@@ -258,13 +261,13 @@ pub fn compute_dot_id_query_q(
     lctx: &lean_types::lean::local_context::LocalContext,
     expected_type_q: Option<lean_types::lean::expr::Expr>,
 ) -> Result<Option<Query>, lean_types::init::system::io_error::Error> {
-    let Some(pos) = lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+    let Some(pos) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
         .get()
         .cloned()
     else {
         return Ok(None);
     };
-    let Some(tail_pos) = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+    let Some(tail_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, true)
         .get()
         .cloned()
     else {
@@ -296,7 +299,8 @@ pub fn compute_dot_id_query_q(
         return Ok(None);
     }
     let text = doc.to_editable_document_core().meta().text().clone();
-    let identifier = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+    let identifier =
+        slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true);
     Ok(Some(Query::mk(
         LeanModuleQuery::mk(identifier, all_except(&type_names)),
         ctx.clone(),
@@ -628,7 +632,8 @@ pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let mut text = format!(
         "import {}\n",
-        lean_calls::init::data::to_string::name::to_string(module.clone(), true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(module.clone(), true)
+            .as_str()
     );
     if let Some(parent_decl) = ctx.parent_decl_q().get() {
         let env = ctx.to_command_context_info().env().clone();
@@ -708,8 +713,11 @@ fn import_insertion_range(doc: &EditableDocument) -> lean_types::lean::data::lsp
     use lean_types::lean::language::lean::types::HeaderParsedSnapshotApi as _;
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
-    let pos = match lean_calls::init::prelude::syntax_get_tail_pos_q(core.init_snap().stx(), false)
-        .get()
+    let pos = match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+        core.init_snap().stx(),
+        false,
+    )
+    .get()
     {
         Some(tail) => {
             let p = slean_data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, tail);
@@ -770,7 +778,7 @@ fn code_action(
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

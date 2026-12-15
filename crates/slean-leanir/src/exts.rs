@@ -319,7 +319,7 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
     )
     .u8(0, 1)
     .finish();
-    let next = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let next = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone()
         .add(&Nat::from_u64(1));

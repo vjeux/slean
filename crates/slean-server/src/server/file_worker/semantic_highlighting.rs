@@ -61,10 +61,10 @@ pub fn compute_absolute_lsp_semantic_tokens(
     for tok in tokens.iter() {
         let stx = tok.stx();
         let (Some(pos), Some(tail_pos)) = (
-            lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+            slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
                 .get()
                 .cloned(),
-            lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false)
+            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
                 .get()
                 .cloned(),
         ) else {
@@ -1159,9 +1159,9 @@ pub fn dbg_show_tokens(
         let items: Vec<String> = vals
             .iter()
             .map(|(c1, c2, tok)| {
-                let stx = lean_calls::init::data::format::basic::pretty(
-                    lean_calls::init::data::format::syntax::format_stx(tok.stx().clone(), LOption::none(), false),
-                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                let stx = slean_init::core_data::init::data::format::basic::pretty(
+                    slean_init::core_data::init::data::format::syntax::syntax_format_stx(tok.stx().clone(), LOption::none(), false),
+                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                     Nat::small(0),
                     Nat::small(0),
                 );

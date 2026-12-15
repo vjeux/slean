@@ -89,7 +89,7 @@ fn lint_only(args: &Obj) -> bool {
 
 /// `toString n` of a name.
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -169,7 +169,7 @@ pub fn lean_opt_overrides(args: &Obj) -> Obj {
         acc.push((k.clone(), v.clone()));
         acc
     }) {
-        let name = lean_calls::init::prelude::name_append(weak.clone(), n);
+        let name = slean_init::core_data::init::prelude::name_append(weak.clone(), n);
         // `.ofBool b` (constructor 1, a byte)
         let value = Obj::new_ctor(1, [], 1)
             .u8(0, u8::from(b.unbox() == Some(1)))
@@ -212,7 +212,7 @@ pub fn collect_recorded_code_quality(
     m: &Name,
     collected: Obj,
 ) -> Obj {
-    let root = lean_calls::init::meta::defs::get_root(m);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(m);
     let mut collected =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(collected);
     let mut acc = Vec::new();
@@ -535,7 +535,7 @@ pub fn run_text_linters(
     env: &Obj,
     m: &Name,
 ) -> Result<Obj, IoError> {
-    let root = lean_calls::init::meta::defs::get_root(m);
+    let root = slean_init::core_data::init::meta::defs::name_get_root(m);
     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
     let mut groups: Vec<(Name, Vec<Obj>)> = collect_text_lints(env, &root)
         .iter()
@@ -832,7 +832,7 @@ pub fn run_environment_linters(
             sp.get().clone(),
             m.get().clone(),
         );
-        let root = lean_calls::init::meta::defs::get_root(&m);
+        let root = slean_init::core_data::init::meta::defs::name_get_root(&m);
         let decls = get_decls_in_package(cm, &root)?;
         let opts = if lint_only(&args) {
             lean_types::Option::some(linter_opts.clone()).into_obj()
@@ -982,7 +982,7 @@ pub fn run_package_code_quality_checks(sp: Obj, env: Obj, m: Name) -> Result<Obj
         for e in errors.iter() {
             let fmt = message_data_format(e.clone(), Obj::boxed(0));
             core_io(eprintln(
-                lean_calls::init::data::format::basic::pretty(
+                slean_init::core_data::init::data::format::basic::pretty(
                     lean_types::init::data::format::basic::Format::from_obj(fmt),
                     &Nat::from_u64(120),
                     Nat::from_u64(0),
@@ -1187,7 +1187,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 any_failed = true;
             }
         } else {
-            let root = lean_calls::init::meta::defs::get_root(m);
+            let root = slean_init::core_data::init::meta::defs::name_get_root(m);
             let r = run_deferred_checks(
                 &args,
                 &linter_opts,

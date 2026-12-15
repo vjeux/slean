@@ -439,7 +439,7 @@ pub fn atom_formatter(m: &mut FormatterM<'_>, _p: &Obj, _trailing_fn: &Obj) -> F
         _ => {
             let cls = b::name(&["PrettyPrinter", "format", "backtrack"]);
             slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
-                let f = lean_calls::init::data::format::syntax::format_stx(
+                let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     stx.clone(),
                     lean_types::Option::none(),
                     false,
@@ -693,13 +693,13 @@ pub fn dynamic_node(p: Obj) -> Parser {
 
 /// `Lake.Toml.dynamicNode.formatter`: the formatter of the current syntax's kind.
 pub fn dynamic_node_formatter(m: &mut FormatterM<'_>, _p: &Obj) -> FResult<Obj> {
-    let kind = lean_calls::init::prelude::get_kind(slean_pp::formatter::get_cur(m));
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(slean_pp::formatter::get_cur(m));
     lean_calls::lean::pretty_printer::formatter::formatter_for_kind_unsafe(m, kind)
 }
 
 /// `Lake.Toml.dynamicNode.parenthesizer`: the parenthesizer of the current syntax's kind.
 pub fn dynamic_node_parenthesizer(m: &mut ParenthesizerM<'_>, _p: &Obj) -> FResult<Obj> {
-    let kind = lean_calls::init::prelude::get_kind(slean_pp::parenthesizer::get_cur(m));
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(slean_pp::parenthesizer::get_cur(m));
     lean_calls::lean::pretty_printer::parenthesizer::parenthesizer_for_kind_unsafe(m, kind)
 }
 

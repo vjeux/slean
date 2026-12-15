@@ -291,7 +291,7 @@ fn imports_string(imps: &[Import]) -> String {
 
 /// `toString n`.
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -672,7 +672,7 @@ fn explanations_visit_expr(
         }
         for ind in s.indirect_uses(&c) {
             if s.trans_deps[i].has(k, ind) {
-                let indirect = lean_calls::init::prelude::name_append(
+                let indirect = slean_init::core_data::init::prelude::name_append(
                     Name::str(Name::anonymous(), LString::new("_indirect")),
                     c.clone(),
                 );
@@ -815,7 +815,7 @@ pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHe
         return user_error("parse errors in file");
     }
     // The insertion point for `add` is the first newline after the imports.
-    let tail = lean_calls::init::prelude::syntax_get_tail_pos_q(
+    let tail = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
         lean_types::init::prelude::Syntax::cast_ref(&header),
         false,
     );
@@ -861,7 +861,7 @@ fn syntax(o: &Obj) -> &lean_types::init::prelude::Syntax {
 }
 
 fn arg(o: &Obj, i: u64) -> Obj {
-    lean_calls::init::prelude::get_arg(syntax(o), &Nat::from_u64(i)).into_obj()
+    slean_init::core_data::init::prelude::syntax_get_arg(syntax(o), &Nat::from_u64(i)).into_obj()
 }
 
 fn kind_name(s: &str) -> Name {
@@ -870,14 +870,14 @@ fn kind_name(s: &str) -> Name {
 }
 
 fn is_of_kind(o: &Obj, k: &str) -> bool {
-    lean_calls::init::prelude::is_of_kind(syntax(o).clone(), &kind_name(k))
+    slean_init::core_data::init::prelude::syntax_is_of_kind(syntax(o).clone(), &kind_name(k))
 }
 
 /// The optional `$[x]?` at a node: `None` for an empty one, the inner node for one argument.
 fn optional(o: &Obj) -> Option<Option<Obj>> {
-    if lean_calls::init::meta::defs::is_none(syntax(o)) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(syntax(o)) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(syntax(o).clone(), &Nat::from_u64(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(syntax(o).clone(), &Nat::from_u64(1)) {
         Some(Some(arg(o, 0)))
     } else {
         None
@@ -909,7 +909,7 @@ pub fn decode_header(stx: &Obj) -> (Option<Obj>, Option<Obj>, Vec<Obj>) {
                 Some(arg(&n, 0))
             }
         };
-        let imports = lean_calls::init::prelude::get_args(syntax(&arg(stx, 2)))
+        let imports = slean_init::core_data::init::prelude::syntax_get_args(syntax(&arg(stx, 2)))
             .iter()
             .map(|s| s.as_obj().clone())
             .collect();
@@ -929,12 +929,12 @@ pub fn decode_header(stx: &Obj) -> (Option<Obj>, Option<Obj>, Vec<Obj>) {
 
 /// The syntax formatted (`toString stx`: `formatStx` at the default width).
 fn syntax_string(stx: &Obj) -> String {
-    let f = lean_calls::init::data::format::syntax::format_stx(
+    let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
         syntax(stx).clone(),
         LOption::none(),
         false,
     );
-    lean_calls::init::data::format::basic::pretty(
+    slean_init::core_data::init::data::format::basic::pretty(
         f,
         &Nat::from_u64(120),
         Nat::from_u64(0),
@@ -983,11 +983,11 @@ pub fn decode_import(stx: &Obj) -> Import {
         {
             return None;
         }
-        if !lean_calls::init::prelude::matches_null(syntax(&arg(stx, 5)).clone(), &Nat::from_u64(0))
+        if !slean_init::core_data::init::prelude::syntax_matches_null(syntax(&arg(stx, 5)).clone(), &Nat::from_u64(0))
         {
             return None;
         }
-        let id = lean_calls::init::prelude::get_id(syntax(&arg(stx, 4)));
+        let id = slean_init::core_data::init::prelude::syntax_get_id(syntax(&arg(stx, 4)));
         Some(Import {
             module: id,
             import_all: all.is_some(),
@@ -1015,7 +1015,7 @@ pub fn decode_import(stx: &Obj) -> Import {
 /// Whether a syntax's trailing whitespace contains a marker (`stx.getTrailing?.any
 /// (·.toString.contains marker)`).
 fn trailing_contains(stx: &Obj, marker: &str) -> bool {
-    match lean_calls::init::meta::defs::get_trailing_q(syntax(stx)).get() {
+    match slean_init::core_data::init::meta::defs::syntax_get_trailing_q(syntax(stx)).get() {
         Some(ss) => substring_string(ss.as_obj()).contains(marker),
         None => false,
     }
@@ -1472,7 +1472,7 @@ pub fn visit_module(
     }
     if args.explain {
         let sanitize = |n: &Name| -> String {
-            if lean_calls::init::prelude::has_macro_scopes(n) {
+            if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
                 // `(sanitizeName n).run' { options := {} }`
                 let st = Obj::new_ctor(
                     0,
@@ -1599,7 +1599,7 @@ fn github_warnings(
     let (_, _, imports) = decode_header(&h.header);
     for stx in &imports {
         if to_remove.iter().any(|imp| *imp == decode_import(stx)) {
-            let p = lean_calls::init::prelude::syntax_get_pos_q(syntax(stx), false)
+            let p = slean_init::core_data::init::prelude::syntax_get_pos_q(syntax(stx), false)
                 .get()
                 .cloned()
                 .expect("a position");
@@ -1830,9 +1830,9 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
 /// A syntax's start (`getPos?`) or end (`getTailPos?`) byte position.
 fn syntax_pos(stx: &Obj, tail: bool) -> usize {
     let p = if tail {
-        lean_calls::init::prelude::syntax_get_tail_pos_q(syntax(stx), false)
+        slean_init::core_data::init::prelude::syntax_get_tail_pos_q(syntax(stx), false)
     } else {
-        lean_calls::init::prelude::syntax_get_pos_q(syntax(stx), false)
+        slean_init::core_data::init::prelude::syntax_get_pos_q(syntax(stx), false)
     };
     p.get()
         .and_then(|p| Nat::cast_ref(p.as_obj()).to_u64())
@@ -2093,7 +2093,7 @@ pub fn needs_kind_meta_pub() -> Obj {
 pub fn import_key_lam(imp: Obj) -> Obj {
     let c = imp.ctor().expect("an Import");
     let exported = c.u8(1) != 0;
-    let module = lean_calls::init::data::to_string::name::to_string(
+    let module = slean_init::core_data::init::data::to_string::name::name_to_string(
         lean_types::init::prelude::Name::cast_ref(c.field(0)).clone(),
         true,
     );

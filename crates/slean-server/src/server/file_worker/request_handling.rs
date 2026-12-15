@@ -102,14 +102,16 @@ fn end_parts(stx: &Syntax) -> Option<Nat> {
         return None;
     }
     let a = arg(stx, 1);
-    if lean_calls::init::meta::defs::is_none(&a) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&a) {
         return Some(Nat::small(1));
     }
     if !p::matches_null(a.clone(), &Nat::small(2)) {
         return None;
     }
     let tail = arg(&a, 1);
-    if !lean_calls::init::meta::defs::is_none(&tail) && !p::matches_null(tail, &Nat::small(2)) {
+    if !slean_init::core_data::init::meta::defs::syntax_is_none(&tail)
+        && !p::matches_null(tail, &Nat::small(2))
+    {
         return None;
     }
     Some(num_parts(&arg(&a, 0)))
@@ -511,7 +513,7 @@ pub mod handlers {
 
     /// `toString f` for a `Format` (`f.pretty` at the default width 120).
     pub(crate) fn format_to_string(f: Format) -> LString {
-        lean_calls::init::data::format::basic::pretty(
+        slean_init::core_data::init::data::format::basic::pretty(
             f,
             &Nat::small(120),
             Nat::small(0),
@@ -547,7 +549,9 @@ pub mod handlers {
 
     /// `Id`'s `Monad` instance.
     pub(crate) fn id_monad() -> lean_types::init::prelude::Monad<Obj> {
-        lean_calls::init::control::id::INST_MONAD.get().clone()
+        slean_init::lean_globals::init::control::id::INST_MONAD
+            .get()
+            .clone()
     }
 
     /// `hoverableInfoAtM?`'s default filter at `Id`: `fun _ _ _ results => pure results`.
@@ -563,7 +567,7 @@ pub mod handlers {
         filter: Obj,
     ) -> Result<LOption<InfoWithCtx>, IoError> {
         let act: Obj = slean_elab::info_tree::util::hoverable_info_at_m_q(
-            lean_calls::init::system::io::inst_monad_eio(),
+            slean_init::system::init::system::io::inst_monad_eio(),
             t,
             hover_pos,
             include_stop,
@@ -1563,12 +1567,15 @@ pub mod handlers {
         stx: &Syntax,
     ) -> Option<DocumentHighlight> {
         let kind_text = || LOption::some(lean_types::Boxed::new(DocumentHighlightKind::Text));
-        if lean_calls::init::prelude::is_of_kind(stx.clone(), DO_RETURN.get()) {
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), DO_RETURN.get()) {
             // `` `(doElem|return%$i $e) ``
-            let arg1 = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-            if lean_calls::init::prelude::matches_null(arg1.clone(), &Nat::small(1)) {
-                let i = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
-                let e = lean_calls::init::prelude::get_arg(&arg1, &Nat::small(0));
+            let arg1 = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
+            if slean_init::core_data::init::prelude::syntax_matches_null(
+                arg1.clone(),
+                &Nat::small(1),
+            ) {
+                let i = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
+                let e = slean_init::core_data::init::prelude::syntax_get_arg(&arg1, &Nat::small(0));
                 if let Some(range) = slean_data::vocab::syntax::get_range_q(&i, false).get()
                     && range_contains(range, pos, false)
                 {
@@ -1583,10 +1590,13 @@ pub mod handlers {
                 }
                 return highlight_return_q(text, pos, do_range, &e);
             }
-        } else if lean_calls::init::prelude::is_of_kind(stx.clone(), DO_KIND.get()) {
+        } else if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            stx.clone(),
+            DO_KIND.get(),
+        ) {
             // `` `(do%$i $elems) ``
-            let i = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
-            let elems = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
+            let i = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
+            let elems = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
             let range = match slean_data::vocab::syntax::get_range_q(&i, false).get() {
                 Some(r) => r.clone(),
                 None => option_get_panic(default_range()),
@@ -1595,7 +1605,7 @@ pub mod handlers {
             return highlight_return_q(text, pos, Some(r), &elems);
         }
         // `stx.getArgs.findSome? (highlightReturn? doRange?)`
-        let args = lean_calls::init::prelude::get_args(stx);
+        let args = slean_init::core_data::init::prelude::syntax_get_args(stx);
         args.iter()
             .find_map(|a| highlight_return_q(text, pos, do_range.clone(), a))
     }
@@ -1700,7 +1710,7 @@ pub mod handlers {
         };
         let range = match end_stx {
             Some(end_stx) => {
-                let n = lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
+                let n = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
                     entry.stx.clone(),
                     end_stx.clone(),
                 ]));
@@ -1716,13 +1726,13 @@ pub mod handlers {
         // `name.foldr (fun x y => y ++ x) Name.anonymous`
         let mut name = Name::from_obj(Obj::boxed(0));
         for x in entry.name.iter().rev() {
-            name = lean_calls::init::prelude::name_append(name, x.clone());
+            name = slean_init::core_data::init::prelude::name_append(name, x.clone());
         }
         let is_section = matches!(name.view(), lean_types::init::prelude::NameView::Str { pre, str } if matches!(pre.view(), lean_types::init::prelude::NameView::Anonymous) && str.as_str().is_empty());
         let label = if is_section {
             LString::new("<section>")
         } else {
-            lean_calls::init::data::to_string::name::to_string(name, true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
         };
         let selection_range = slean_data::vocab::syntax::get_range_q(&entry.selection, false)
             .get()
@@ -1784,7 +1794,8 @@ pub mod handlers {
             // `` `(namespace $id) ``
             if is_of_kind(stx.clone(), DS_NAMESPACE.get()) {
                 let id = arg(stx, 1);
-                let name = components_rev(&lean_calls::init::prelude::get_id(&id));
+                let name =
+                    components_rev(&slean_init::core_data::init::prelude::syntax_get_id(&id));
                 let prev = std::mem::take(&mut syms);
                 stack.insert(
                     0,
@@ -1802,11 +1813,13 @@ pub mod handlers {
                 && is_of_kind(arg(stx, 0), DS_SECTION_HEADER.get())
             {
                 // `$(id)?` splices `stx[2].getOptional?`: this alternative always matches.
-                let id = lean_calls::init::prelude::get_optional_q(&arg(stx, 2))
+                let id = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(stx, 2))
                     .get()
                     .cloned();
                 let name = match &id {
-                    Some(id) => components_rev(&lean_calls::init::prelude::get_id(id)),
+                    Some(id) => {
+                        components_rev(&slean_init::core_data::init::prelude::syntax_get_id(id))
+                    }
                     None => vec![anonymous_section_name()],
                 };
                 let selection = id.clone().unwrap_or_else(|| stx.clone());
@@ -1833,7 +1846,7 @@ pub mod handlers {
                         let id = arg(&a1, 0);
                         Some(
                             slean_data::data::name::get_num_parts(
-                                &lean_calls::init::prelude::get_id(&id),
+                                &slean_init::core_data::init::prelude::syntax_get_id(&id),
                             )
                             .to_u64()
                             .unwrap_or(0) as usize,
@@ -1923,8 +1936,8 @@ pub mod handlers {
         let arg = |s: &Syntax, i: usize| get_arg(s, &Nat::small(i));
         let is_none = |s: &Syntax| matches_null(s.clone(), &Nat::small(0));
         let id_to_string = |id: &Syntax| {
-            lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::get_id(id),
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                slean_init::core_data::init::prelude::syntax_get_id(id),
                 true,
             )
         };
@@ -1992,7 +2005,7 @@ pub mod handlers {
             return (id_to_string(&id), id);
         }
         let stx10 = arg(&arg(stx, 1), 0);
-        let name = lean_calls::init::meta::defs::is_id_or_atom_q(stx10.clone())
+        let name = slean_init::core_data::init::meta::defs::syntax_is_id_or_atom_q(stx10.clone())
             .get()
             .cloned()
             .unwrap_or_else(|| LString::new("<unknown>"));
@@ -2037,15 +2050,16 @@ pub mod handlers {
 
     /// `findGoalsAt?.getPositions stx`: the canonical start, tail and trailing-tail positions.
     pub(crate) fn find_goals_get_positions(stx: &Syntax) -> Option<(PosRaw, PosRaw, PosRaw)> {
-        let pos = lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+        let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, true)
             .get()
             .cloned()?;
-        let tail_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+        let tail_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, true)
             .get()
             .cloned()?;
-        let trailing_pos = lean_calls::init::meta::defs::get_trailing_tail_pos_q(stx, true)
-            .get()
-            .cloned()?;
+        let trailing_pos =
+            slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q(stx, true)
+                .get()
+                .cloned()?;
         Some((pos, tail_pos, trailing_pos))
     }
 

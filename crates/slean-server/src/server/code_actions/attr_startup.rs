@@ -439,10 +439,9 @@ pub fn hole_attr_add_l(
 
 /// `args.mapM realizeGlobalConstNoOverloadWithInfo` over the attribute's `$args*`.
 fn realize_args(m: &mut CoreM<'_>, stx: &Syntax) -> CoreResult<LArray<Name>> {
-    let args = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
-        stx,
-        &lean_obj::Nat::small(1),
-    ));
+    let args = slean_init::core_data::init::prelude::syntax_get_args(
+        &slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(1)),
+    );
     let mut out = Vec::with_capacity(args.len());
     for a in args.iter() {
         out.push(
@@ -482,7 +481,7 @@ pub fn cmd_attr_add_l(
         AttributeKind::from_repr(kind),
     )?;
     let k = syntax_kind(&lean, &kind_name);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &k) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &k) {
         return Ok(Obj::boxed(0));
     }
     let args = realize_args(m, &stx)?;
@@ -536,7 +535,7 @@ pub fn builtin_cmd_attr_add_l(
         );
     }
     let k = syntax_kind(&lean, &kind_name);
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &k) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &k) {
         return slean_core::rt::monad_env::throw_error(
             m,
             slean_core::rt::message::of_str("Unexpected `command_code_action` attribute syntax"),
@@ -586,7 +585,7 @@ pub fn add_builtin(m: &mut CoreM<'_>, decl: Name, args: LArray<Name>) -> CoreRes
             mk_const(decl.clone(), lean_types::List::nil()),
         ]),
     );
-    let declare = lean_calls::init::prelude::name_append(decl, name(&["declare"]));
+    let declare = slean_init::core_data::init::prelude::name_append(decl, name(&["declare"]));
     let init_decl = slean_env::core_m_ops::mk_fresh_user_name(m, declare)?;
     slean_compiler_ir::compiler::init_attr::declare_builtin(m, init_decl, val)
 }

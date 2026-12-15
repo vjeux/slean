@@ -59,7 +59,7 @@ pub(crate) fn decl_ns(n: &str) -> List<Preresolved> {
 /// `mkIdentFromRef n` (not canonical).
 fn mk_ident_from_ref(m: &mut CommandM<'_>, n: Name) -> Syntax {
     let r = m.ctx().r#ref().clone();
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_ident_from(&r, n, false).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident_from(&r, n, false).into_obj())
 }
 
 /// `` `(Term.attrInstance| $attrId:ident) ``.
@@ -263,7 +263,7 @@ fn mk_config_decl_def_s(
 /// `Syntax.mkCApp` of a name.
 fn mk_c_app_name(f: Name, args: Vec<Syntax>) -> Syntax {
     let app =
-        lean_calls::init::meta::defs::mk_c_app(f, lean_obj::LArray::from_vec(args).into_obj());
+        slean_init::core_data::init::meta::defs::syntax_mk_c_app(f, lean_obj::LArray::from_vec(args).into_obj());
     Syntax::from_obj(app.into_obj())
 }
 
@@ -297,7 +297,7 @@ fn elab_target_command(
         return bad(m);
     };
     let cfg = quote::arg(&stx, 4);
-    let r = lean_calls::init::prelude::replace_ref(&kw, m.ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(&kw, m.ctx().r#ref());
     let ctx = m.ctx().clone().with_ref(r);
     m.with_ctx(&ctx, |m| {
         let cmd = mk_config_decl_def_s(
@@ -401,10 +401,10 @@ pub fn elab_input_dir_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 /// `n.modifyBase (.str · s)`: `s` appended to the name under its macro scopes.
 fn modify_base_str(n: Name, s: &str) -> Name {
     use lean_types::init::prelude::{MacroScopesViewApi, NameApi};
-    if lean_calls::init::prelude::has_macro_scopes(&n) {
-        let view = lean_calls::init::prelude::extract_macro_scopes(n);
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
+        let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
         let name = Name::str(view.name().clone(), lean_obj::LString::new(s));
-        lean_calls::init::prelude::review(view.with_name(name))
+        slean_init::core_data::init::prelude::macro_scopes_view_review(view.with_name(name))
     } else {
         Name::str(n, lean_obj::LString::new(s))
     }
@@ -481,7 +481,7 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
     let facet = quote_from(&id, id_name.clone());
     let decl_id_name = modify_base_str(id_name, spec.suffix);
     let decl_ident = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(&id, decl_id_name, false).into_obj(),
+        slean_init::core_data::init::meta::defs::mk_ident_from(&id, decl_id_name, false).into_obj(),
     );
     let r = super::decl_util::expand_opt_simple_binder_s(lean_opt(arg), &c, state);
     let rc = r.ctor().expect("an EStateM.Result");
@@ -934,7 +934,7 @@ fn expand_extern_lib_command_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let id_name = tsyntax_get_id(&id);
     // `id.getId.modifyBase (· ++ `static)`
     let target_id = Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_ident_from(
+        slean_init::core_data::init::meta::defs::mk_ident_from(
             &id,
             modify_base_str(id_name.clone(), "static"),
             false,
@@ -1141,7 +1141,7 @@ fn register_fetch(
 /// `BuildInfo.facet key kind data (kind ++ facet)`.
 fn facet_info(key: Obj, kind_name: Name, data: Obj, facet: Obj) -> Obj {
     let facet_name =
-        lean_calls::init::prelude::name_append(kind_name.clone(), Name::from_obj(facet));
+        slean_init::core_data::init::prelude::name_append(kind_name.clone(), Name::from_obj(facet));
     Obj::new_ctor(
         1,
         [key, kind_name.into_obj(), data, facet_name.into_obj()],
@@ -1265,7 +1265,7 @@ fn facet_decl(
     .u8(0, 1)
     .u8(1, 1)
     .finish();
-    let name = lean_calls::init::prelude::name_append(kind_name, facet);
+    let name = slean_init::core_data::init::prelude::name_append(kind_name, facet);
     Obj::new_ctor(0, [name.into_obj(), cfg], 0).finish()
 }
 

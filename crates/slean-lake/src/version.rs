@@ -27,7 +27,7 @@ pub fn is_release() -> u8 {
 /// `version.specialDesc`: `src+<githash's first 7 characters>` for a release built from a known
 /// commit, else `src`.
 pub fn special_desc() -> LString {
-    let githash = lean_calls::init::meta::defs::GITHASH.get();
+    let githash = slean_init::lean_globals::init::meta::defs::GITHASH.get();
     if is_release() != 0 && !githash.as_str().is_empty() {
         let short: String = githash.as_str().chars().take(7).collect();
         LString::new(&format!("src+{short}"))
@@ -60,6 +60,6 @@ pub fn ui_version_string() -> LString {
     LString::new(&format!(
         "Lake version {} (Lean version {})",
         version_string().as_str(),
-        lean_calls::init::meta::defs::VERSION_STRING.get().as_str()
+        slean_init::lean_globals::init::meta::defs::VERSION_STRING.get().as_str()
     ))
 }

@@ -74,7 +74,7 @@ pub(crate) fn core_state(env: Obj) -> Obj {
         Cache, CacheApi as _, DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
-    let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let next_macro_scope = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .clone()
         .add(&Nat::from_u64(1));
@@ -168,7 +168,7 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
             Nat::from_u64(0).into_obj(),
             max_heartbeats.into_obj(),
             Name::anonymous().into_obj(),
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
                 .clone()
                 .into_obj(),

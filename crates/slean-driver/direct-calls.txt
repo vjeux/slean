@@ -1,0 +1,15 @@
+# slean-driver's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-driver
+# --write --record` (only calls that compiled), read by the crate's generators.
+IO.Error.toString = slean_init::system::init::system::io_error::to_string
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.NameGenerator.mkChild = slean_init::core_data::init::meta::defs::name_generator_mk_child
+Lean.Syntax.formatStx = slean_init::core_data::init::data::format::syntax::syntax_format_stx
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getHeadInfo = slean_init::core_data::init::prelude::syntax_get_head_info
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.getPos? = slean_init::core_data::init::prelude::syntax_get_pos_q
+Lean.Syntax.getTailPos? = slean_init::core_data::init::prelude::syntax_get_tail_pos_q
+Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
+_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString = slean_init::core_data::init::meta::defs::name_internal_meta_to_string
+static init::prelude::FIRST_FRONTEND_MACRO_SCOPE = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE

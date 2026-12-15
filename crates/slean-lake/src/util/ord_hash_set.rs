@@ -187,7 +187,7 @@ pub fn foldl_m(
     if n == 0 {
         return pure_in(&inst, init);
     }
-    lean_calls::init::data::array::basic::foldl_m_unsafe_fold(inst, f, xs, 0, n, init)
+    slean_init::core_data::init::data::array::basic::array_foldl_m_unsafe_fold(inst, f, xs, 0, n, init)
 }
 
 /// `Lake.OrdHashSet.foldrM f init self`: `self.toArray.foldrM f init`.
@@ -204,14 +204,14 @@ pub fn foldr_m(
     if n == 0 {
         return pure_in(&inst, init);
     }
-    lean_calls::init::data::array::basic::foldr_m_unsafe_fold(inst, f, xs, n, 0, init)
+    slean_init::core_data::init::data::array::basic::array_foldr_m_unsafe_fold(inst, f, xs, n, 0, init)
 }
 
 /// `Lake.OrdHashSet.forM f self`: `self.toArray.forM f`.
 pub fn for_m(_hash: &Hashable<Obj>, _beq: &BEq<Obj>, inst: Monad<Obj>, f: Obj, self_: Obj) -> Obj {
     let xs = elems(&self_).clone();
     let n = Nat::from_u64(xs.len() as u64);
-    lean_calls::init::data::array::basic::for_m(inst, f, xs, &Nat::from_u64(0), &n)
+    slean_init::core_data::init::data::array::basic::array_for_m(inst, f, xs, &Nat::from_u64(0), &n)
 }
 
 /// `Lake.OrdHashSet.forM._redArg._lam_0`: `fun _ v => f v`.
@@ -230,7 +230,7 @@ pub fn for_in(
 ) -> Obj {
     let xs = elems(&self_).clone();
     let step = for_in_step_pap(f).into_obj();
-    lean_calls::init::data::array::basic::for_in_prime_unsafe(inst, xs, init, step)
+    slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe(inst, xs, init, step)
 }
 
 /// `Lake.OrdHashSet.forIn._redArg._lam_0`: `fun a _ b => f a b`.
@@ -251,7 +251,7 @@ pub fn inst_for_in_of_monad(
 pub fn inst_for_in_of_monad_lam_1(inst: Obj, self_: Obj, init: Obj, f: Obj) -> Obj {
     let xs = elems(&self_).clone();
     let step = inst_for_in_step_pap(f).into_obj();
-    lean_calls::init::data::array::basic::for_in_prime_unsafe(Monad::from_obj(inst), xs, init, step)
+    slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe(Monad::from_obj(inst), xs, init, step)
 }
 
 /// `Lake.OrdHashSet.instForInOfMonad._redArg._lam_0`: `fun a _ b => f a b`.

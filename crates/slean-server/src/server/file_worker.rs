@@ -2324,7 +2324,7 @@ pub fn init_and_run_worker(
         crate::server::utils::module_from_document_uri(item.uri().clone())?,
         item.version().clone(),
         slean_data::data::position::string_to_file_map(
-            lean_calls::init::data::string::extra::crlf_to_lf(item.text()),
+            slean_init::core_data::init::data::string::extra::string_crlf_to_lf(item.text()),
         ),
         param
             .dependency_build_mode_q()

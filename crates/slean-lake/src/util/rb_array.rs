@@ -183,7 +183,7 @@ pub fn foldl_m(
             .clone();
         return Closure::cast_ref(&pure).apply2(Obj::boxed(0), init);
     }
-    lean_calls::init::data::array::basic::foldl_m_unsafe_fold(
+    slean_init::core_data::init::data::array::basic::array_foldl_m_unsafe_fold(
         inst,
         f,
         LArray::<Obj>::from_obj(xs),
@@ -215,7 +215,7 @@ pub fn foldr_m(
             .clone();
         return Closure::cast_ref(&pure).apply2(Obj::boxed(0), init);
     }
-    lean_calls::init::data::array::basic::foldr_m_unsafe_fold(
+    slean_init::core_data::init::data::array::basic::array_foldr_m_unsafe_fold(
         inst,
         f,
         LArray::<Obj>::from_obj(xs),
@@ -229,7 +229,7 @@ pub fn foldr_m(
 pub fn for_m(_cmp: &Obj, inst: lean_types::init::prelude::Monad<Obj>, f: Obj, self_: Obj) -> Obj {
     let xs = LArray::<Obj>::from_obj(self_.ctor().expect("an RBArray").field(1).clone());
     let n = size_nat(&xs);
-    lean_calls::init::data::array::basic::for_m(inst, f, xs, &Nat::from_u64(0), &n)
+    slean_init::core_data::init::data::array::basic::array_for_m(inst, f, xs, &Nat::from_u64(0), &n)
 }
 
 /// `Lake.RBArray.forM._redArg._lam_0`: `fun _ v => f v` (`forM`'s step through `foldlM`).
@@ -244,7 +244,7 @@ fn for_in_values(
     init: Obj,
     step: Closure,
 ) -> Obj {
-    lean_calls::init::data::array::basic::for_in_prime_unsafe(inst, xs, init, step.into_obj())
+    slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe(inst, xs, init, step.into_obj())
 }
 
 /// `Lake.RBArray.forIn self init f`: `ForIn.forIn self.toArray init f`.

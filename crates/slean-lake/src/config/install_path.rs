@@ -424,7 +424,7 @@ fn concat(a: &Obj, b: &Obj) -> Obj {
 fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     use lean_calls::init::system::io::{output, path_exists};
     let githash = if collocated {
-        lean_calls::init::meta::defs::GITHASH.get().clone()
+        slean_init::lean_globals::init::meta::defs::GITHASH.get().clone()
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
         match output(args, &LOption::none()) {
@@ -859,7 +859,7 @@ pub fn inst_inhabited_lake_install() -> Obj {
     .finish();
     let lake_exe = slean_init::system::init::system::file_path::add_extension(
         FilePath::mk(LString::new("lake")),
-        lean_calls::init::system::file_path::EXE_EXTENSION.get(),
+        slean_init::lean_globals::init::system::file_path::EXE_EXTENSION.get(),
     );
     Obj::new_ctor(
         0,

@@ -223,7 +223,7 @@ fn module_kind(k: &str) -> Name {
 
 /// `$[k]?`: an absent optional, or one node of kind `Lean.Parser.Module.k`.
 fn optional_of_kind(stx: &lean_types::init::prelude::Syntax, k: &str) -> bool {
-    lean_calls::init::meta::defs::is_none(stx)
+    slean_init::core_data::init::meta::defs::syntax_is_none(stx)
         || (prelude_calls::matches_null(stx.clone(), &Nat::small(1))
             && prelude_calls::is_of_kind(
                 prelude_calls::get_arg(stx, &Nat::small(0)),
@@ -323,7 +323,7 @@ fn partial_import_at(
     }
     let import_id = arg(4);
     let trailing = arg(5);
-    if lean_calls::init::meta::defs::is_none(&trailing) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&trailing) {
         let tail = tail_pos(&import_id)?;
         if tail.byte_idx() != completion_pos.byte_idx() {
             return None;
@@ -362,11 +362,11 @@ pub fn compute_partial_import_completions(
         return LArray::new();
     };
     let mut completions: Vec<Name> =
-        trie_calls::matching_to_array::<Name>(available_imports, &complete_prefix)
+        slean_data::data::name_trie::matching_to_array(available_imports, &complete_prefix)
             .iter()
             .map(|n| {
-                lean_calls::init::meta::defs::replace_prefix(
-                    n.clone(),
+                slean_init::core_data::init::meta::defs::name_replace_prefix(
+                    ::lean_obj::retype(n.clone()),
                     &complete_prefix,
                     &Name::anonymous(),
                 )

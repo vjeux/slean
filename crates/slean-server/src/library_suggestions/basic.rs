@@ -462,7 +462,7 @@ pub fn pp_selector(
 ) -> R<LArray<Suggestion>> {
     let fmt = slean_meta::pp_goal::exports::pp_goal(m, g)?;
     // `toString` of a `Format`: `Format.pretty f defWidth`.
-    let s = lean_calls::init::data::format::basic::pretty(
+    let s = slean_init::core_data::init::data::format::basic::pretty(
         fmt,
         &Nat::small(120),
         Nat::small(0),
@@ -822,7 +822,7 @@ pub fn random(
     use lean_types::lean::library_suggestions::basic::ConfigApi as _;
     use slean_meta::basic::MetaOps as _;
     lean_obj::monad::LeanRef::<lean_types::init::data::random::StdGen>::new(
-        lean_calls::init::data::random::STD_GEN_REF.get().clone(),
+        slean_init::lean_globals::init::data::random::STD_GEN_REF.get().clone(),
     )
     .expect("an IO.Ref")
     .set(r_gen);
@@ -854,7 +854,7 @@ pub fn random(
     let size = Nat::from_u64(consts.len() as u64);
     let mut suggestions = Vec::new();
     while suggestions.len() < max {
-        let i = lean_calls::init::data::random::rand(&Nat::small(0), &size);
+        let i = slean_init::core_data::init::data::random::io_rand(&Nat::small(0), &size);
         // `consts[i]!` (`i` may be `consts.size`).
         let name = match i.to_u64().and_then(|i| consts.get(i as usize)) {
             Some(n) => n.clone(),
@@ -1057,13 +1057,13 @@ pub fn elab_set_library_suggestions(
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
 
     use slean_elab::quot::{Quot, name as qn};
-    if !lean_calls::init::prelude::is_of_kind(
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &qn(&["Lean", "setLibrarySuggestionsCmd"]),
     ) {
         return Err(slean_elab::exception::unsupported_syntax_exception());
     }
-    let selector = lean_calls::init::prelude::get_arg(&stx, &Nat::small(1));
+    let selector = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(1));
     let env = m.with_state(|s| s.env().clone());
     let basic = qn(&["Lean", "LibrarySuggestions", "Basic"]);
     let header = slean_env::environment::header(&env);
@@ -1087,7 +1087,7 @@ pub fn elab_set_library_suggestions(
         Some(q) => q.clone(),
         None => slean_env::environment::main_module(&env),
     };
-    let name = lean_calls::init::prelude::lean_add_macro_scope(
+    let name = slean_init::core_data::init::prelude::add_macro_scope(
         main_module.clone(),
         qn(&["_librarySuggestions"]),
         scp.clone(),
@@ -1130,7 +1130,7 @@ pub fn elab_set_library_suggestions(
         none_info.clone(),
         cmd("declId"),
         LArray::from_vec(vec![
-            Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(name).into_obj()),
+            Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(name).into_obj()),
             Syntax::node(
                 none_info,
                 slean_elab::quot::null_kind(),

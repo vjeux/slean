@@ -297,7 +297,7 @@ pub fn foldl_utf8(c: char, f: lean_obj::Obj, init: lean_obj::Obj) -> lean_obj::O
     use lean_obj::Value;
     let g = utf8_pure_k_pap(f).into_obj();
     foldl_utf8_m(
-        lean_calls::init::control::id::INST_MONAD.get().clone(),
+        slean_init::lean_globals::init::control::id::INST_MONAD.get().clone(),
         c,
         g,
         init,

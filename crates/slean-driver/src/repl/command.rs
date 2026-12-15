@@ -697,9 +697,12 @@ pub fn compute_tactics(
                     .used_constants
                     .iter()
                     .map(|n| {
-                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
-                            .as_str()
-                            .to_string()
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            n.clone(),
+                            true,
+                        )
+                        .as_str()
+                        .to_string()
                     })
                     .collect(),
                 local: rec.len() - 1,

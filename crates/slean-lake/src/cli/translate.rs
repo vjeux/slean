@@ -20,7 +20,7 @@ pub fn descope_syntax(stx: Syntax) -> Syntax {
         } => Syntax::ident(
             info.clone(),
             raw_val.clone(),
-            lean_calls::init::prelude::erase_macro_scopes(val),
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
             preresolved.clone(),
         ),
         SyntaxView::Node { info, kind, args } => {
@@ -112,9 +112,9 @@ fn lean_config_string(
         Ok(r) => {
             // `(fmt, _)`
             let fmt = r.ctor().expect("a pair").field(0).clone();
-            let text = lean_calls::init::data::format::basic::pretty(
+            let text = slean_init::core_data::init::data::format::basic::pretty(
                 Value::from_obj(fmt),
-                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                 Nat::small(0),
                 Nat::small(0),
             );

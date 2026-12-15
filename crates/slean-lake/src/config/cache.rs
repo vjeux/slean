@@ -1944,7 +1944,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
     let (kind, scope, infos, key) = config_parts(cfg);
     with_temp_file(lg, |h, cfg_path| {
         let q = |s: &str| {
-            lean_calls::init::data::repr::string_quote(LString::new(s))
+            slean_init::core_data::init::data::repr::string_quote(LString::new(s))
                 .as_str()
                 .to_string()
         };

@@ -163,7 +163,7 @@ pub(crate) fn expand_opt_simple_binder_s(
     let id = quote::arg(&b, 1);
     // `$[: $ty?]?`: none, or `:` and the type; anything else is no match (a hole).
     let opt = quote::arg(&b, 2);
-    let ty = if lean_calls::init::meta::defs::is_none(&opt) {
+    let ty = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         hole(&q)
     } else if matches_null(&opt, 2) {
         quote::arg(&opt, 1)
@@ -435,7 +435,7 @@ fn matches_null(stx: &Syntax, n: usize) -> bool {
 /// `$[$wds?:whereDecls]?` matched: `Some(None)` for none, `Some(Some(wds))` for the where
 /// declarations, `None` for anything else.
 fn where_decls(stx: &Syntax) -> Option<Option<Syntax>> {
-    if lean_calls::init::meta::defs::is_none(stx) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(stx) {
         return Some(None);
     }
     if !matches_null(stx, 1) {

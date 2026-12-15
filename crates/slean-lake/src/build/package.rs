@@ -218,7 +218,7 @@ pub fn package_rec_collect_default_modules(
 }
 
 fn name_s(n: &Obj) -> String {
-    lean_calls::init::data::to_string::name::to_string(Name::cast_ref(n).clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true)
         .as_str()
         .to_string()
 }

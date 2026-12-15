@@ -396,7 +396,7 @@ pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Refere
             let stx = slean_elab::info_tree::basic::info_stx(info);
             // Only original syntax: canonical syntax is not a reference.
             if matches!(
-                lean_calls::init::prelude::get_head_info(&stx).view(),
+                slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
                 SourceInfoView::Original { .. }
             ) {
                 refs.push(Reference::mk(
@@ -500,7 +500,7 @@ pub fn direct_imports_convert_import_infos(
 ) -> Result<DirectImports, IoError> {
     let mut ordered: Vec<ModuleImport> = Vec::new();
     for i in infos.iter() {
-        let module = lean_calls::init::meta::defs::string_to_name(i.module().clone());
+        let module = slean_init::core_data::init::meta::defs::string_to_name(i.module().clone());
         let Some(uri) = crate::server::utils::document_uri_from_module_q(module.clone())?
             .get()
             .cloned()
@@ -863,7 +863,7 @@ pub fn references_all_refs_for(this: References, ident: RefIdent) -> LArray<Refs
         }
         lean_types::lean::data::lsp::internal::RefIdentView::Fvar { module_name, .. } => {
             let ident_module_name =
-                lean_calls::init::meta::defs::string_to_name(module_name.clone());
+                slean_init::core_data::init::meta::defs::string_to_name(module_name.clone());
             match references_get_module_refs_q(this, &ident_module_name).get() {
                 None => Vec::new(),
                 Some(e) => vec![(ident_module_name, e.clone())],
@@ -1010,7 +1010,7 @@ pub fn references_definitions_matching(
             let Some(loc) = info.definition_q().get() else {
                 return;
             };
-            let name = lean_calls::init::meta::defs::string_to_name(ident_name.clone());
+            let name = slean_init::core_data::init::meta::defs::string_to_name(ident_name.clone());
             let v = LOption::<Obj>::from_obj(f.clone().apply1(name.into_obj()));
             let Some(v) = v.get() else {
                 return;
@@ -1275,8 +1275,10 @@ pub mod combine {
             }
         }
         // `trees.forM (·.visitM' (postNode := …))` in `StateT (HashMap RefIdent RefIdent) Id`.
-        let monad = lean_calls::init::control::state::inst_monad(
-            lean_calls::init::control::id::INST_MONAD.get().clone(),
+        let monad = slean_init::core_data::init::control::state::inst_monad(
+            slean_init::lean_globals::init::control::id::INST_MONAD
+                .get()
+                .clone(),
         );
         let pre = crate::support::closure_fn(4, |a| {
             Prod::<Obj, Obj>::new(support::of_bool(true), a[3].clone()).into_obj()
@@ -1324,7 +1326,7 @@ pub mod combine {
 
     /// `Name.toString n` (escaped).
     pub(crate) fn name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
 
     /// `combineIdents.useConstRepresentatives idMap`: every identifier of a class mapped to its

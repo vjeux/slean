@@ -286,10 +286,11 @@ pub mod popups {
                             LOption::some(pp_expr_for_popup(m, ti.expr().clone(), dti.explicit())?)
                         }
                         InfoView::OfFieldInfo { i: fi } => {
-                            let s = lean_calls::init::data::to_string::name::to_string(
-                                fi.field_name().clone(),
-                                true,
-                            );
+                            let s =
+                                slean_init::core_data::init::data::to_string::name::name_to_string(
+                                    fi.field_name().clone(),
+                                    true,
+                                );
                             LOption::some(TaggedText::text(s))
                         }
                         _ => LOption::none(),
@@ -725,7 +726,7 @@ pub mod popups {
                     ctx_opt,
                     trace_msg.clone(),
                 );
-                let s = lean_calls::init::data::format::basic::pretty(
+                let s = slean_init::core_data::init::data::format::basic::pretty(
                     fmt,
                     &Nat::small(120),
                     indent.clone(),
