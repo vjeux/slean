@@ -26,6 +26,8 @@ use super::{Jit, JitEnv};
 const PACKAGES: [&str; 2] = ["Init", "Std"];
 
 struct Resolver {
+    /// The IR of the packages' modules (registered: the closures its constants make find it).
+    env: std::sync::Arc<FileEnv>,
     jit: Jit,
     /// C symbol of each function of the packages, and the index of its module.
     index: HashMap<String, usize>,
@@ -35,11 +37,12 @@ struct Resolver {
     constants: HashMap<String, (usize, Name)>,
     /// Constants computed for a binary with no compiled original (persistent values).
     values: HashMap<String, usize>,
-    /// Originals compiled unregistered (their symbols stay the ports' for the interpreter).
-    originals: HashMap<String, usize>,
-    originals_compiled: HashSet<usize>,
-    compiled: HashSet<usize>,
+    /// The modules compiled (each once, whichever request came first), and why one failed.
+    compiled: HashMap<usize, Result<(), String>>,
+    /// The address of every function of the compiled modules, by C symbol.
     addresses: HashMap<String, usize>,
+    /// The symbols registered for the interpreter: the unported functions stubs asked for.
+    registered: HashSet<String>,
 }
 
 fn resolver(search: &[PathBuf]) -> &'static Mutex<Result<Resolver, String>> {
@@ -127,19 +130,22 @@ impl Resolver {
         let mut jit = Jit::new(env.clone(), env.clone())?;
         jit.compile_extern_boxed();
         Ok(Resolver {
+            env: env.clone(),
             jit,
             index,
             modules,
             constants,
             values: HashMap::new(),
-            originals: HashMap::new(),
-            originals_compiled: HashSet::new(),
-            compiled: HashSet::new(),
+            compiled: HashMap::new(),
             addresses: HashMap::new(),
+            registered: HashSet::new(),
         })
     }
 
-    fn resolve(&mut self, symbol: &str) -> Result<usize, String> {
+    /// The address of the function `symbol`, its module compiled (once, every function of it,
+    /// through the JIT's batch path; without registering its symbols, so that a ported module's
+    /// stay Rust's for the interpreter).
+    fn address(&mut self, symbol: &str) -> Result<usize, String> {
         if let Some(&a) = self.addresses.get(symbol) {
             return Ok(a);
         }
@@ -147,46 +153,37 @@ impl Resolver {
             .index
             .get(symbol)
             .ok_or_else(|| format!("{symbol}: no Init or Std function defines it"))?;
-        if self.compiled.insert(m) {
+        if !self.compiled.contains_key(&m) {
             let names = self.modules[m].1.clone();
-            let compiled = crate::interp::catch(|| Ok(self.jit.compile_addresses(&names)))
+            let r = crate::interp::catch(|| Ok(self.jit.compile_addresses_unregistered(&names)))
                 .and_then(|r| r)
-                .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
-            for (sym, addr) in compiled {
-                self.addresses.insert(sym, addr);
-            }
+                .map(|compiled| self.addresses.extend(compiled))
+                .map_err(|e| format!("{}: {e}", self.modules[m].0));
+            self.compiled.insert(m, r);
+        }
+        if let Some(Err(e)) = self.compiled.get(&m) {
+            return Err(e.clone());
         }
         self.addresses
             .get(symbol)
             .copied()
             .ok_or_else(|| format!("{symbol}: module {} compiled without it", self.modules[m].0))
     }
-}
 
-impl Resolver {
+    /// A stub's function (no port defines it): its address, registered for the interpreter.
+    fn resolve(&mut self, symbol: &str) -> Result<usize, String> {
+        let a = self.address(symbol)?;
+        if self.registered.insert(symbol.to_string()) {
+            crate::abi::register_symbol(symbol, a);
+        }
+        Ok(a)
+    }
+
     /// spec 002 FR30: for a binary with no compiled original of an Init/Std module (B0): the
-    /// address of the function `symbol` compiled from its IR without registering it (the ported
-    /// module's symbols stay Rust's for the interpreter).
+    /// address of the function `symbol` compiled from its IR, not registered (the ported module's
+    /// symbols stay Rust's for the interpreter).
     fn resolve_original(&mut self, symbol: &str) -> Result<usize, String> {
-        if let Some(&a) = self.originals.get(symbol) {
-            return Ok(a);
-        }
-        let &m = self
-            .index
-            .get(symbol)
-            .ok_or_else(|| format!("{symbol}: no Init or Std function defines it"))?;
-        if self.originals_compiled.insert(m) {
-            let names = self.modules[m].1.clone();
-            let compiled =
-                crate::interp::catch(|| Ok(self.jit.compile_addresses_unregistered(&names)))
-                    .and_then(|r| r)
-                    .map_err(|e| format!("{}: {e}", self.modules[m].0))?;
-            self.originals.extend(compiled);
-        }
-        self.originals
-            .get(symbol)
-            .copied()
-            .ok_or_else(|| format!("{symbol}: module {} compiled without it", self.modules[m].0))
+        self.address(symbol)
     }
 }
 
@@ -195,28 +192,34 @@ impl Resolver {
 /// links no compiled original of Init and Std (B0). A constant is computed by the interpreter
 /// without the resolver's lock held: computing it may compile other functions.
 pub fn resolve_for_original(symbol: &str, data: bool) -> Result<usize, String> {
-    let search = super::shim::search_path();
+    let search = resolver_search();
     let lock = resolver(&search);
     if !data {
         let mut g = lock.lock().unwrap_or_else(|e| e.into_inner());
         return match &mut *g {
-            Ok(r) => r.resolve_original(symbol),
+            Ok(r) => r.resolve_original(symbol).inspect(|_| log_resolved(symbol)),
             Err(e) => Err(e.clone()),
         };
     }
-    let (module, decl) = {
+    let (env, decl) = {
         let g = lock.lock().unwrap_or_else(|e| e.into_inner());
         let r = g.as_ref().map_err(|e| e.clone())?;
         if let Some(&v) = r.values.get(symbol) {
             return Ok(v);
         }
-        let (m, d) = r
+        let (_, d) = r
             .constants
             .get(symbol)
             .ok_or_else(|| format!("{symbol}: no Init or Std constant defines it"))?;
-        (r.modules[*m].0.to_string(), d.to_string())
+        (r.env.clone(), d.clone())
     };
-    let v = crate::interp::eval_constant_for_init(&module, &decl)?;
+    // Computed from the IR on the resolver's own search path (`SLEAN_INTERNAL_B0_IR` included),
+    // by the thread's interpreter over its environment.
+    crate::abi::load_process()?;
+    let env: std::sync::Arc<dyn crate::interp::Env> = env;
+    let f = crate::code::intern(&decl);
+    let v = crate::interp::with_interpreter(env, None, |i| i.catch(|| i.eval_body(f)))? as usize;
+    log_resolved(symbol);
     if !crate::abi::lean_is_scalar(v as crate::abi::Obj) {
         // SAFETY: an owned object the process keeps for good.
         unsafe { crate::abi::lean_mark_persistent(v as crate::abi::Obj) };
@@ -230,7 +233,7 @@ pub fn resolve_for_original(symbol: &str, data: bool) -> Result<usize, String> {
 /// in time with its whole module at the first request (later requests return the same address).
 /// The IR is the process's search path's (`LEAN_PATH`, then the toolchain's `lib/lean`).
 pub fn resolve_symbol(symbol: &str) -> Result<usize, String> {
-    resolve_symbol_in(&super::shim::search_path(), symbol)
+    resolve_symbol_in(&resolver_search(), symbol)
 }
 
 /// [`resolve_symbol`] with the IR on `search` (the first call's search path is the process's for
@@ -238,7 +241,7 @@ pub fn resolve_symbol(symbol: &str) -> Result<usize, String> {
 pub fn resolve_symbol_in(search: &[PathBuf], symbol: &str) -> Result<usize, String> {
     let mut g = resolver(search).lock().unwrap_or_else(|e| e.into_inner());
     match &mut *g {
-        Ok(r) => r.resolve(symbol),
+        Ok(r) => r.resolve(symbol).inspect(|_| log_resolved(symbol)),
         Err(e) => Err(e.clone()),
     }
 }
@@ -284,5 +287,73 @@ pub fn b0_fill_global(slot: usize) {
         // SAFETY: `slot` is the stub object's data word for `name`, a `lean_object*` global.
         Ok(v) => unsafe { *(slot as *mut usize) = v },
         Err(e) => eprintln!("slean: {name} (a global no port defines) from its IR: {e}"),
+    }
+}
+
+/// spec 002 FR30: the resolver's search path: the process's (`LEAN_PATH`, then the toolchain's
+/// `lib/lean`), then `SLEAN_INTERNAL_B0_IR`'s directories, an extra IR source the resolver alone
+/// reads (never imports): with the release's `lib/lean` there, a B0 run completes and
+/// `SLEAN_LOG=b0-resolve` lists everything it needed before its module existed.
+fn resolver_search() -> Vec<PathBuf> {
+    search_with(
+        super::shim::search_path(),
+        std::env::var_os("SLEAN_INTERNAL_B0_IR"),
+    )
+}
+
+/// `base`, then the directories of the path list `extra`.
+fn search_with(mut base: Vec<PathBuf>, extra: Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    if let Some(extra) = extra {
+        base.extend(std::env::split_paths(&extra));
+    }
+    base
+}
+
+/// spec 002 FR30: `SLEAN_LOG=b0-resolve=<file>`: each symbol B0 resolves (a stub's function, a
+/// data word, an original), once per process, as the cold-tail trace writes its hits
+/// (`symbol<TAB>CLOCK_REALTIME ns<TAB>pid<TAB>-`, after a `#<pid><TAB><argv>` header), so that
+/// `xtask link-check --hits` reads it.
+fn log_resolved(symbol: &str) {
+    static LOG: OnceLock<Option<slean_config::env::LogTarget>> = OnceLock::new();
+    static SEEN: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+    let Some(log) = LOG.get_or_init(|| {
+        let log = slean_config::env::log("b0-resolve");
+        if let Some(l) = &log {
+            let argv: Vec<String> = std::env::args().collect();
+            l.write(&format!("#{}\t{}\n", std::process::id(), argv.join(" ")));
+        }
+        log
+    }) else {
+        return;
+    };
+    {
+        let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+        if !seen
+            .get_or_insert_with(HashSet::new)
+            .insert(symbol.to_string())
+        {
+            return;
+        }
+    }
+    let ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    log.write(&format!("{symbol}\t{ns}\t{}\t-\n", std::process::id()));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    /// spec 002 FR30: `SLEAN_INTERNAL_B0_IR`'s directories come after the process's search path,
+    /// so a module the library build has made is read from there first.
+    #[test]
+    fn b0_ir_directories_come_last() {
+        let s = super::search_with(vec![PathBuf::from("/a")], Some("/x:/y".into()));
+        assert_eq!(s, ["/a", "/x", "/y"].map(PathBuf::from));
+        assert_eq!(
+            super::search_with(vec![PathBuf::from("/a")], None),
+            [PathBuf::from("/a")]
+        );
     }
 }

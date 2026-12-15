@@ -86,6 +86,10 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
+        "SLEAN_INTERNAL_B0_IR",
+        "Directories of IR (a path list) that B0's resolver alone reads after its search path, never imports (spec 002 FR30): a measuring run of the stage0-free bootstrap points it at a release's `lib/lean`.",
+    ),
+    e(
         "SLEAN_INTERNAL_MODULE_SUMMARIES",
         "The directory of the logs of module files' summaries (imports, module system) an import reads instead of the files' objects (spec 017 FR27): another directory, or `0` for none (tests).",
     ),
@@ -240,6 +244,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "import-bases",
         "A native `lake build`'s plan: each root module's dependency import prefix and the fork-server bases that would serve them (spec 030 FR28).",
+    ),
+    e(
+        "b0-resolve",
+        "Each symbol B0 (a slean linked without Init/Std C, spec 002 FR30) resolves from the IR, once per process: symbol, CLOCK_REALTIME ns, pid, `-`; each process first writes `#pid argv` (the cold-tail trace's format).",
     ),
     e(
         "cold-tail-trace",
