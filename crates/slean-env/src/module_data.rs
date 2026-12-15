@@ -1099,6 +1099,53 @@ impl Core<'_> {
         }
         Ok(())
     }
+    /// spec 017 FR28: the chains of region files of the module `i` names (its `.olean` parts, its
+    /// `.ir.sig` and `.ir`), for validation ahead of the walk; none for a module in a `.slean`.
+    fn part_chains(&self, i: &Import) -> Vec<Vec<String>> {
+        let strings = |fs: &LArray<FilePath>| -> Vec<String> {
+            fs.iter()
+                .map(|f| f.to_string().as_str().to_owned())
+                .collect()
+        };
+        let chains = match self.find_arts(i.module()) {
+            Some(a) if crate::native_slean::setup_slean(art(&a, 0, 0).as_ref()).is_some() => {
+                return Vec::new();
+            }
+            Some(a) => {
+                let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+                vec![
+                    strings(&import_artifacts_olean_parts(in_server, &a)),
+                    strings(&import_artifacts_ir_parts(&a)),
+                ]
+            }
+            None => {
+                let Ok(m_file) = slean_data::util::path::find_olean(i.module().clone()) else {
+                    return Vec::new();
+                };
+                let exists = |f: &FilePath| std::path::Path::new(f.to_string().as_str()).exists();
+                if !exists(&m_file) {
+                    return Vec::new();
+                }
+                let mut olean = vec![m_file.clone()];
+                for level in [OLeanLevel::Server, OLeanLevel::Private] {
+                    let f = adjust_file_name(m_file.clone(), level);
+                    if exists(&f) {
+                        olean.push(f);
+                    }
+                }
+                let ir: Vec<FilePath> = ["ir.sig", "ir"]
+                    .iter()
+                    .map(|x| slean_data::util::path::file_path_with_extension(&m_file, x))
+                    .take_while(exists)
+                    .collect();
+                vec![
+                    strings(&LArray::from_vec(olean)),
+                    strings(&LArray::from_vec(ir)),
+                ]
+            }
+        };
+        chains.into_iter().filter(|c| !c.is_empty()).collect()
+    }
     /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`.
     fn go(
         &self,
@@ -1109,6 +1156,16 @@ impl Core<'_> {
         needs_ir_trans: bool,
     ) -> Result<(), IoError> {
         let level = self.global_level as u8;
+        // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
+        // of this walk, which then finds them recorded.
+        if slean_olean::prevalidate::cold() {
+            let chains: Vec<Vec<String>> = imports
+                .iter()
+                .filter(|i| self.lookup(i.module()).is_none())
+                .flat_map(|i| self.part_chains(i))
+                .collect();
+            slean_olean::prevalidate::submit(chains);
+        }
         for i in imports.iter() {
             let needs_data = needs_data && (i.is_exported() || import_all);
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();

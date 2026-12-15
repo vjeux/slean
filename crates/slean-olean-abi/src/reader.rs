@@ -851,6 +851,9 @@ fn note_read(at_base: bool, walked: bool) {
     }
     if walked {
         READS[2].fetch_add(1, Relaxed);
+        // spec 017 FR28: a cold import; the import walk validates the files it discovers ahead.
+        slean_olean::prevalidate::set_validator(parts_validate);
+        slean_olean::prevalidate::note_walk();
     }
 }
 
