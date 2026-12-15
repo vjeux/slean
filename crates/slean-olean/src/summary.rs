@@ -667,6 +667,19 @@ pub fn flush() {
     }
 }
 
+/// This process's summary logs in memory (`SLEAN_LOG=import-census`): the bytes read, and the
+/// approximate bytes of the indexes and the summaries looked up or made.
+pub fn footprint() -> (usize, usize) {
+    let r = record().lock().unwrap();
+    let mut logs = 0;
+    let mut maps = 0;
+    for sh in r.shards.values() {
+        logs += sh.bytes.capacity() + sh.pending.capacity();
+        maps += sh.index.capacity() * (56 + 24 + 1) + sh.known.capacity() * (56 + 8 + 1);
+    }
+    (logs, maps)
+}
+
 /// Appends `entry` to the log in one write (a new or oversized log starts with the magic).
 fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;

@@ -116,6 +116,18 @@ fn stable(w: &Words) -> Words {
     s
 }
 
+/// The record's maps in this process (`SLEAN_LOG=import-census`), approximate bytes: the log entries
+/// read and the identities checked or noted (each shard's index is mapped from its file).
+pub fn footprint() -> usize {
+    (0..SHARDS)
+        .map(|i| {
+            let r = record(i).lock().unwrap();
+            r.sealed.capacity() * (std::mem::size_of::<(Words, Entry)>() + 1)
+                + r.known.capacity() * (std::mem::size_of::<Words>() + 1)
+        })
+        .sum()
+}
+
 /// The digest an entry records of a region file's bytes.
 pub fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()

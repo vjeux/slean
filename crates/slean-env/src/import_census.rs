@@ -254,6 +254,22 @@ pub fn census(env: &LeanEnvironment) -> String {
     for (n, (b, o)) in exts.iter().take(25) {
         let _ = writeln!(out, "      {n}: {} ({o} objects)", mb(*b));
     }
+    // slean's own maps of the files it read (olean/db's).
+    let (logs, maps) = slean_olean::summary::footprint();
+    let _ = writeln!(
+        out,
+        "  slean's maps: module summary logs {} and their maps {}, the validated record's maps {}, \
+         the files' identities {}",
+        mb(logs as u64),
+        mb(maps as u64),
+        mb(slean_olean::valid_cache::footprint() as u64),
+        mb(slean_olean::archive::identities_footprint() as u64)
+    );
+    // The allocators' own census (spec 010 FR34): the heap the environment does not reach, live
+    // blocks against free memory per thread heap.
+    for l in slean_rt::alloc::heap_stats().to_string().lines() {
+        let _ = writeln!(out, "  {l}");
+    }
     out
 }
 

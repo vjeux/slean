@@ -1634,3 +1634,10 @@ pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
     let (_, (end, path, id)) = r.range(..=addr).next_back()?;
     (addr < *end).then(|| (path.clone(), *id))
 }
+
+/// The paths and identities of the region files read (`SLEAN_LOG=import-census`), approximate bytes.
+pub fn identities_footprint() -> usize {
+    let m = read_identities().lock().unwrap();
+    m.capacity() * (std::mem::size_of::<(Box<[u8]>, FileId)>() + 1)
+        + m.keys().map(|k| k.len()).sum::<usize>()
+}
