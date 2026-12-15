@@ -1811,9 +1811,7 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
         compose(
             sm("Lean "),
             slean_data::vocab::message_format::string_to_message_data_port(
-                slean_init::lean_globals::init::meta::defs::VERSION_STRING
-                    .get()
-                    .clone(),
+                slean_init::core_data::init::meta::defs::version_string(),
             ),
         ),
         sm("\nTarget: "),

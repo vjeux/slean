@@ -424,7 +424,7 @@ fn concat(a: &Obj, b: &Obj) -> Obj {
 fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     use lean_calls::init::system::io::{output, path_exists};
     let githash = if collocated {
-        slean_init::lean_globals::init::meta::defs::GITHASH.get().clone()
+        slean_init::core_data::init::meta::defs::githash()
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
         match output(args, &LOption::none()) {

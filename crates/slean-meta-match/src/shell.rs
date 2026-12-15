@@ -381,11 +381,7 @@ fn process_core(
             return Err(0);
         }
         'g' => {
-            lift_io(println(
-                slean_init::lean_globals::init::meta::defs::GITHASH
-                    .get()
-                    .clone(),
-            ))?;
+            lift_io(println(slean_init::core_data::init::meta::defs::githash()))?;
             return Err(0);
         }
         'h' => {
@@ -1095,8 +1091,7 @@ pub fn version_header() -> LString {
     if !target.is_empty() {
         ver = format!("{ver}, {target}");
     }
-    let githash = slean_init::lean_globals::init::meta::defs::GITHASH
-        .get()
+    let githash = slean_init::core_data::init::meta::defs::githash()
         .as_str()
         .to_owned();
     if !githash.is_empty() {
