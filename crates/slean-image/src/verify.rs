@@ -438,6 +438,121 @@ pub fn exported_functions(exe: &std::path::Path) -> Result<(Vec<(u64, String)>, 
     Ok((out, pie))
 }
 
+/// A Mach-O image's exported Lean functions (see [`macho_exported_functions`]).
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MachoExports {
+    /// The defined functions named `l_…` that the image exports, by offset from its Mach-O header
+    /// (`n_value - __TEXT.vmaddr`: dyld maps the header at the image's load address).
+    pub functions: Vec<(u64, String)>,
+    /// The size of its `__TEXT` segment, which starts at the header: the image's code.
+    pub text_size: u64,
+}
+
+/// The Lean functions the Mach-O file `path` exports: the external symbols of its `LC_SYMTAB`
+/// defined in a section (`N_SECT | N_EXT`, without the C underscore), offsets from its header; of
+/// a universal file, the slice for `cputype`. Reads the header, the load commands and the symbol
+/// and string tables, not the whole file.
+pub fn macho_exported_functions(
+    path: &std::path::Path,
+    cputype: u32,
+) -> Result<MachoExports, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut read_at = |off: u64, len: usize| -> Result<Vec<u8>, String> {
+        let mut b = vec![0u8; len];
+        f.seek(SeekFrom::Start(off))
+            .and_then(|_| f.read_exact(&mut b))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(b)
+    };
+    let le32 = |b: &[u8], o: usize| -> Result<u32, String> {
+        b.get(o..o + 4)
+            .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
+            .ok_or_else(|| "truncated Mach-O".to_string())
+    };
+    let le64 = |b: &[u8], o: usize| -> Result<u64, String> {
+        b.get(o..o + 8)
+            .map(|x| u64::from_le_bytes(x.try_into().unwrap()))
+            .ok_or_else(|| "truncated Mach-O".to_string())
+    };
+    // A universal file: the offset of the slice for `cputype` (big-endian `fat_arch` entries).
+    let magic = read_at(0, 8)?;
+    let slice = if magic[..4] == [0xca, 0xfe, 0xba, 0xbe] {
+        let n = u32::from_be_bytes(magic[4..8].try_into().unwrap()) as usize;
+        let archs = read_at(8, n.checked_mul(20).ok_or("bad fat header")?)?;
+        archs
+            .chunks_exact(20)
+            .find(|a| u32::from_be_bytes(a[..4].try_into().unwrap()) == cputype)
+            .map(|a| u64::from(u32::from_be_bytes(a[8..12].try_into().unwrap())))
+            .ok_or("no slice for this CPU")?
+    } else {
+        0
+    };
+    let h = read_at(slice, 32)?;
+    if le32(&h, 0)? != 0xfeed_facf {
+        return Err("not a 64-bit Mach-O file".into());
+    }
+    let (ncmds, sizeofcmds) = (le32(&h, 16)? as usize, le32(&h, 20)? as usize);
+    let cmds = read_at(slice + 32, sizeofcmds)?;
+    let (mut symtab, mut text) = (None, None);
+    let mut at = 0usize;
+    for _ in 0..ncmds {
+        let (cmd, size) = (le32(&cmds, at)?, le32(&cmds, at + 4)? as usize);
+        match cmd {
+            // LC_SYMTAB: symoff, nsyms, stroff, strsize
+            0x2 => {
+                symtab = Some((
+                    le32(&cmds, at + 8)?,
+                    le32(&cmds, at + 12)?,
+                    le32(&cmds, at + 16)?,
+                    le32(&cmds, at + 20)?,
+                ))
+            }
+            // LC_SEGMENT_64: segname, vmaddr, vmsize, ...
+            0x19 if cmds
+                .get(at + 8..at + 24)
+                .is_some_and(|s| s.starts_with(b"__TEXT\0")) =>
+            {
+                text = Some((le64(&cmds, at + 24)?, le64(&cmds, at + 32)?))
+            }
+            _ => {}
+        }
+        if size < 8 {
+            return Err("bad load command size".into());
+        }
+        at += size;
+    }
+    let (symoff, nsyms, stroff, strsize) = symtab.ok_or("no LC_SYMTAB")?;
+    let (text_addr, text_size) = text.ok_or("no __TEXT segment")?;
+    let syms = read_at(
+        slice + u64::from(symoff),
+        (nsyms as usize).checked_mul(16).ok_or("bad symtab")?,
+    )?;
+    let strs = read_at(slice + u64::from(stroff), strsize as usize)?;
+    let mut functions = Vec::new();
+    for s in syms.chunks_exact(16) {
+        let (strx, ty, sect, value) = (le32(s, 0)? as usize, s[4], s[5], le64(s, 8)?);
+        // not a debugging entry, defined in a section, external
+        if ty & 0xe0 != 0 || ty & 0x0e != 0x0e || ty & 0x01 == 0 || sect == 0 || value < text_addr {
+            continue;
+        }
+        let Some(rest) = strs.get(strx..) else {
+            continue;
+        };
+        let n = &rest[..rest.iter().position(|&c| c == 0).unwrap_or(rest.len())];
+        if let Some(n) = n.strip_prefix(b"_")
+            && let Ok(n) = std::str::from_utf8(n)
+            && is_code_name(n)
+        {
+            functions.push((value - text_addr, n.to_string()));
+        }
+    }
+    Ok(MachoExports {
+        functions,
+        text_size,
+    })
+}
+
 /// A word of `data` at byte offset `o`.
 fn word(data: &[u8], o: usize) -> Result<u64, String> {
     data.get(o..o.checked_add(8).ok_or("offset overflow")?)
@@ -929,6 +1044,90 @@ impl Pointers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A 64-bit Mach-O dylib for arm64: a `__TEXT` segment at 0x1_0000_0000 and a symbol table
+    /// with an exported Lean function, a local one, an undefined one, an exported C function and a
+    /// debugging entry.
+    fn macho_image() -> Vec<u8> {
+        let syms: [(&str, u8, u8, u64); 5] = [
+            ("_l_Foo_bar", 0x0f, 1, 0x1_0000_1230),
+            ("_l_local", 0x0e, 1, 0x1_0000_1240),
+            ("_l_undef", 0x01, 0, 0),
+            ("_main", 0x0f, 1, 0x1_0000_1250),
+            ("_l_stab", 0x24, 1, 0x1_0000_1260),
+        ];
+        let mut strs = vec![0u8];
+        let mut strx = Vec::new();
+        for (n, ..) in syms {
+            strx.push(strs.len() as u32);
+            strs.extend_from_slice(n.as_bytes());
+            strs.push(0);
+        }
+        let (symoff, nsyms) = (32 + 72 + 24u32, syms.len() as u32);
+        let stroff = symoff + 16 * nsyms;
+        let mut b = Vec::new();
+        for w in [0xfeed_facfu32, 0x0100_000c, 0, 6, 2, 72 + 24, 0, 0] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        b.extend_from_slice(&0x19u32.to_le_bytes());
+        b.extend_from_slice(&72u32.to_le_bytes());
+        b.extend_from_slice(b"__TEXT\0\0\0\0\0\0\0\0\0\0");
+        for w in [0x1_0000_0000u64, 0x4000, 0, 0x4000] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        for w in [5u32, 5, 0, 0] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        for w in [0x2u32, 24, symoff, nsyms, stroff, strs.len() as u32] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        for (i, (_, ty, sect, value)) in syms.into_iter().enumerate() {
+            b.extend_from_slice(&strx[i].to_le_bytes());
+            b.extend_from_slice(&[ty, sect, 0, 0]);
+            b.extend_from_slice(&value.to_le_bytes());
+        }
+        b.extend_from_slice(&strs);
+        b
+    }
+
+    /// spec 003 FR14 (an import image names its closures' code; on macOS from the images' Mach-O
+    /// symbol tables): a Mach-O file's exported Lean functions, as offsets from its header, and the
+    /// size of its code; in a universal file, the slice for the CPU asked for.
+    #[test]
+    fn macho_exports_are_read_from_the_symbol_table() {
+        let dir = std::env::temp_dir().join(format!("slean-macho-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let thin = dir.join("thin.dylib");
+        std::fs::write(&thin, macho_image()).unwrap();
+        let want = MachoExports {
+            functions: vec![(0x1230, "l_Foo_bar".to_string())],
+            text_size: 0x4000,
+        };
+        assert_eq!(macho_exported_functions(&thin, 0x0100_000c).unwrap(), want);
+        // A universal file: an x86_64 slice of garbage at 4096, the arm64 image at 8192.
+        let mut fat = Vec::new();
+        for w in [0xcafe_babeu32, 2] {
+            fat.extend_from_slice(&w.to_be_bytes());
+        }
+        let image = macho_image();
+        for (cpu, off) in [(0x0100_0007u32, 4096u32), (0x0100_000c, 8192)] {
+            for w in [cpu, 0, off, image.len() as u32, 12] {
+                fat.extend_from_slice(&w.to_be_bytes());
+            }
+        }
+        fat.resize(4096, 0);
+        fat.extend_from_slice(&[0xab; 4096]);
+        fat.extend_from_slice(&image);
+        let universal = dir.join("universal.dylib");
+        std::fs::write(&universal, fat).unwrap();
+        assert_eq!(
+            macho_exported_functions(&universal, 0x0100_000c).unwrap(),
+            want
+        );
+        assert!(macho_exported_functions(&universal, 0x0000_0012).is_err());
+        assert!(macho_exported_functions(&universal, 0x0100_0007).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 011 FR16: an image whose range overlaps a dependency region is refused, by name: its
     /// pointers into the region could not be told from its own (an `import Mathlib` image refused
