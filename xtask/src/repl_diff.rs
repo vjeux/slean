@@ -31,7 +31,13 @@ pub const USAGE: &str = "\
       --sessions DIR2). Fails on any difference; outputs under OUT (default
       $TMPDIR/slean-repl-diff).
   repl inputs --out DIR
-      Writes the generated inputs (`repl diff`'s generated suite) as DIR/<name>.in.";
+      Writes the generated inputs (`repl diff`'s generated suite) as DIR/<name>.in.
+  repl serve-mem [--candidate 'PROGRAM ARGS…'] [--clients K] [--header TEXT]
+      spec 034 FR13: K clients (default 16) of one `slean repl --serve`, each sending a command
+      with the header (default `import Lean`) and commands on its environment, the sessions
+      forked and then on the server's tasks (SLEAN_OFF=repl-fork): every response compared
+      between the two, and the memory of the server's process tree while every session is open
+      (RSS, PSS, private, and the share of the RSS its processes share).";
 
 /// The generated inputs (spec 034 FR5): one REPL session each, so that an input ending the
 /// process (the reference REPL exits on input it cannot parse) does not hide the others.
@@ -433,6 +439,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "dump",
         "search-limit-ms",
         "server",
+        "header",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
     a.check(&[&with_values[..], &["verify-batch", "candidate-only"]].concat())?;
@@ -452,6 +459,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         Some("diff") => diff(&a, &out),
         Some("bench") => crate::repl_bench::run(&a),
+        Some("serve-mem") => crate::repl_serve_mem::run(&a),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }

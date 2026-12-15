@@ -82,6 +82,7 @@ mod release;
 mod remaining;
 mod repl_bench;
 mod repl_diff;
+mod repl_serve_mem;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
