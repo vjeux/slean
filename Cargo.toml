@@ -53,9 +53,14 @@ zstd = { version = "0.13", default-features = false }
 # thin LTO and no debug info. Line tables made bin/lean 3.75 GB and bin/lake 3.96 GB, and a cold
 # `--lto` build took 54 min at a 46 GB peak (Dec 12); the builds that want them take
 # `release-debug`.
+# A panic aborts (spec 009 DEC-2, vjeux Dec 14): slean's hook already aborts every panic outside a
+# deliberate catch, and without unwinding the binary carries no landing pads or exception tables.
+# The profiles we iterate and test with (dev, test, gate, xtask) keep unwinding, and so the
+# deliberate catches.
 [profile.release]
 lto = "thin"
 codegen-units = 16
+panic = "abort"
 
 # `release` with line tables, for reports that name source lines: `cargo xtask slean --lto
 # --debuginfo` (or `--pgo --debuginfo`), and the memcheck and asan builds.
@@ -81,6 +86,7 @@ lto = false
 debug = 0
 codegen-units = 256
 incremental = true
+panic = "unwind"
 
 # The xtask tools (`cargo xtask`, .cargo/config.toml): optimized (the oracle parses
 # multi-gigabyte exports and runs thousands of processes) but without LTO or debug info, so an edit
@@ -91,6 +97,7 @@ lto = "off"
 debug = 0
 codegen-units = 256
 incremental = true
+panic = "unwind"
 
 # The build benchmarks measure (`cargo xtask kbench-build`): one codegen unit and fat LTO,
 # slower to build than `release`.

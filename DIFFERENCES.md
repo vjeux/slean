@@ -50,6 +50,10 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 `maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command.
 
+## Errors in interpreted code called from compiled code
+
+Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
+
 ## Packaging and tools
 
 - **One binary.** A single multi-call binary provides `lean`, `lake`, `leanc`, `leanchecker`, `leanexport` and `leanir`, as well as `cadical`, the SAT solver `bv_decide` calls.
