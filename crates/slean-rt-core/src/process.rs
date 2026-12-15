@@ -743,3 +743,30 @@ mod tests {
         assert!(reaped, "the dropped child {pid} was not reaped");
     }
 }
+
+/// spec 010 FR28: points this process's standard output and error at `out` and `err` (a forked
+/// child's job pipes or files, after [`crate::task::fork_runtime`]). Every C stream (Lean's
+/// handles are C streams) and Rust's standard streams are flushed first, so that nothing written
+/// before lands in the new files; then `dup2` puts the new files on descriptors 1 and 2, where every
+/// writer writes (Lean's `IO.println`, Rust's `println!`, a panic's message, C code), and the
+/// originals are closed (a file already on its descriptor stays).
+pub fn redirect_stdio(out: std::os::fd::OwnedFd, err: std::os::fd::OwnedFd) -> std::io::Result<()> {
+    use std::io::Write as _;
+    use std::os::fd::{AsRawFd as _, IntoRawFd as _};
+    let _ = std::io::stdout().flush();
+    let _ = std::io::stderr().flush();
+    // SAFETY: `fflush(NULL)` flushes every open C stream, each under its own lock.
+    unsafe { libc::fflush(core::ptr::null_mut()) };
+    for (fd, target) in [(out, 1), (err, 2)] {
+        if fd.as_raw_fd() == target {
+            // already in place: keep it open
+            let _ = fd.into_raw_fd();
+            continue;
+        }
+        // SAFETY: `fd` is an open descriptor owned here; `dup2` replaces `target` atomically.
+        if unsafe { libc::dup2(fd.as_raw_fd(), target) } < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
