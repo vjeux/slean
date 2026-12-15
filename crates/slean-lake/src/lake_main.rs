@@ -39,7 +39,7 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
 }
 
 /// [`run`] with `main` in place of `Lake.cli`: Lake's modules initialized as for `lake`, then
-/// `main` (a warm daemon's server, spec 030 FR19).
+/// `main` (slean-lake-runner's entry, spec 031 FR25).
 pub fn run_with(args: Vec<std::ffi::CString>, main: fn(Obj) -> Result<Obj, Obj>) -> i32 {
     lean_obj::lean_main::run_lean_main_with_args(args, runtime_initialize_lake_main, main)
 }

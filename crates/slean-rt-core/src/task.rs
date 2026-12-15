@@ -128,7 +128,7 @@ static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::Atom
 
 /// spec 010 FR16: gives back what the heaps of the calling thread and of every standard task manager
 /// worker no longer use (`alloc::collect`): this thread at once, each idle worker as it wakes, and
-/// each busy one between its tasks. For a long-lived process between requests (the Lake daemon
+/// each busy one between its tasks. For a long-lived process between requests (a build daemon
 /// after a reply): its workers collect by themselves only after 100 ms without tasks, which
 /// back-to-back requests may never give them.
 ///

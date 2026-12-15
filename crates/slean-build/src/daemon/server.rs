@@ -29,11 +29,8 @@ use std::time::{Duration, Instant, SystemTime};
 /// One check, as the engine sees it: the process's working directory is the client's.
 pub struct CheckRequest<'a> {
     pub cwd: &'a Path,
-    /// `slean`'s command line parsed, when the engine takes it parsed ([`Engine::parses_args`]);
-    /// empty otherwise.
+    /// `slean`'s command line, parsed.
     pub args: &'a CheckArgs,
-    /// The command line as the client sent it.
-    pub raw: &'a [String],
 }
 
 /// How a check ended.
@@ -51,12 +48,6 @@ pub enum CheckResult {
 
 /// The warm frontend behind the daemon.
 pub trait Engine {
-    /// Whether the engine takes `slean`'s command lines, parsed into [`CheckArgs`] (a request whose
-    /// command line does not parse is declined before it runs), or command lines of its own
-    /// ([`CheckRequest::raw`]; `lake`'s, spec 030 FR19).
-    fn parses_args(&self) -> bool {
-        true
-    }
     /// Runs one check, printing to stdout and stderr what a cold `slean` would print.
     fn check(&mut self, req: &CheckRequest) -> CheckResult;
     /// Flushes buffered output (Lean's streams) before the client's output is detached.
@@ -495,16 +486,14 @@ fn check(
     let unsupported = |stream: &mut DaemonStream, why: &str| {
         let _ = protocol::write_frame(stream, protocol::UNSUPPORTED, why.as_bytes());
     };
-    let parsed = if state.engine.parses_args() {
-        match args::parse(args) {
-            Ok(p) => p,
-            Err(why) => {
-                unsupported(&mut stream, &why);
-                return None;
-            }
+    // `slean`'s command line, parsed (a request whose command line does not parse is declined
+    // before it runs).
+    let parsed = match args::parse(args) {
+        Ok(p) => p,
+        Err(why) => {
+            unsupported(&mut stream, &why);
+            return None;
         }
-    } else {
-        CheckArgs::default()
     };
     if let Err(e) = std::env::set_current_dir(cwd) {
         unsupported(&mut stream, &format!("working directory {cwd}: {e}"));
@@ -528,7 +517,6 @@ fn check(
     let result = state.engine.check(&CheckRequest {
         cwd: Path::new(cwd),
         args: &parsed,
-        raw: args,
     });
     let engine_time = t.elapsed();
     state.engine.flush_output();

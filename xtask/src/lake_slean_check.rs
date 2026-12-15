@@ -1318,8 +1318,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // fresh), with the output of the same no-op through slean-lake's CLI.
     let pr_entry = scratch.join("probe-entry");
     let pr_cli = scratch.join("probe-cli");
-    crate::daemon_check_lake::generate_custom(&pr_entry)?;
-    crate::daemon_check_lake::generate_custom(&pr_cli)?;
+    crate::lake_custom_check::generate_custom(&pr_entry)?;
+    crate::lake_custom_check::generate_custom(&pr_cli)?;
     let pr_log = scratch.join("probe-entry.log");
     let pr_log_arg = format!("lake-native={}", pr_log.to_string_lossy());
     let with_entry = [
@@ -1520,7 +1520,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ),
         (&cc, &[native_env[0]][..]),
     ] {
-        crate::daemon_check_lake::generate_custom(dir)?;
+        crate::lake_custom_check::generate_custom(dir)?;
         run_in(dir, &lake, &["build"], env)?;
         std::fs::write(dir.join("data.txt"), "two\n").map_err(|e| e.to_string())?;
     }

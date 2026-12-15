@@ -16,7 +16,6 @@ mod compiler_diff;
 mod core_selftest;
 mod corpus;
 mod daemon_check;
-mod daemon_check_lake;
 mod direct_calls;
 mod direct_calls_classify;
 mod direct_calls_unwrap;
@@ -43,6 +42,7 @@ mod kbench;
 mod kimina;
 mod lake_archive_check;
 mod lake_cdn_check;
+mod lake_custom_check;
 mod lake_precompile_check;
 mod lake_slean_check;
 mod lander;
@@ -167,7 +167,7 @@ fn usage() -> String {
         batch_check::USAGE,
         ci_watch::USAGE,
         daemon_check::USAGE,
-        daemon_check_lake::USAGE,
+        lake_custom_check::USAGE,
         edit_replay::USAGE,
         lsp_replay::USAGE,
         ide_smoke::USAGE,
@@ -287,6 +287,7 @@ fn main() {
         Some("record-report") => record_report::run_cmd(args),
         Some("kimina") => kimina::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
+        Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("import-orders") => import_orders::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),

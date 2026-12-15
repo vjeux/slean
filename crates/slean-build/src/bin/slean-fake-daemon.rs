@@ -4,8 +4,7 @@
 //! stderr, `exit <n>` sets the exit code, `read <file>` makes the result depend on a file,
 //! `exit-after` makes the engine ask for a new process after the check, `unsupported` declines
 //! the request, `crash` exits the daemon before printing, `crash-late` after printing. Its stats
-//! name the daemon's pid and its number of checks. Started as `slean-fake-daemon --slean-daemon`,
-//! it stands for `lake`'s daemon (spec 030 FR19): see [`Fake::raw`].
+//! name the daemon's pid and its number of checks.
 
 #![forbid(unsafe_code)]
 
@@ -16,35 +15,11 @@ use std::io::Write;
 struct Fake {
     checks: u64,
     exit_after: bool,
-    /// Started with `--slean-daemon`, as `lake`'s daemon is (spec 030 FR19): command lines are taken
-    /// unparsed, and a check prints `lake <arguments>` (`unsupported` declines it, `exit=<n>` sets
-    /// the exit code).
-    raw: bool,
 }
 
 impl Engine for Fake {
-    fn parses_args(&self) -> bool {
-        !self.raw
-    }
-
     fn check(&mut self, req: &CheckRequest) -> CheckResult {
         self.checks += 1;
-        if self.raw {
-            if req.raw.iter().any(|a| a == "unsupported") {
-                return CheckResult::Unsupported("asked to".into());
-            }
-            println!("lake {}", req.raw.join(" "));
-            let code = req
-                .raw
-                .iter()
-                .find_map(|a| a.strip_prefix("exit=")?.parse().ok())
-                .unwrap_or(0);
-            return CheckResult::Exit {
-                code,
-                stats: json!({"pid": std::process::id(), "checks": self.checks}),
-                read: Vec::new(),
-            };
-        }
         let Ok(text) = std::fs::read_to_string(&req.args.file) else {
             return CheckResult::Unsupported(format!("reading {}", req.args.file));
         };
@@ -100,9 +75,8 @@ impl Engine for Fake {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let raw = args.first().map(String::as_str) == Some("--slean-daemon");
-    if args.first().map(String::as_str) != Some("daemon") && !raw {
-        eprintln!("usage: slean-fake-daemon daemon|--slean-daemon --socket <path> [--detach]");
+    if args.first().map(String::as_str) != Some("daemon") {
+        eprintln!("usage: slean-fake-daemon daemon --socket <path> [--detach]");
         std::process::exit(2);
     }
     let mut socket = None;
@@ -125,7 +99,6 @@ fn main() {
         &mut Fake {
             checks: 0,
             exit_after: false,
-            raw,
         },
     ));
 }

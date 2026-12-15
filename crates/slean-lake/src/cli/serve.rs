@@ -131,9 +131,8 @@ fn json_mk_obj(kvs: Vec<(&str, Obj)>) -> Obj {
 
 /// The description of the loaded workspace `ws` (spec 031 FR14, FR25), as its JSON: the runner's
 /// (`slean_lake_runner::describe`, from Lake's exported functions), every target a `lakefile.toml`
-/// cannot express described as data. `quiet`: the load logged nothing (FR26). A warm daemon's
-/// `lake build` takes it in-process (spec 030 FR19), the child of `--slean-describe` through
-/// files ([`slean_describe`]).
+/// cannot express described as data. `quiet`: the load logged nothing (FR26). The child of
+/// `--slean-describe` writes it to files ([`slean_describe`]).
 pub fn slean_description(
     ws: &Obj,
     header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,

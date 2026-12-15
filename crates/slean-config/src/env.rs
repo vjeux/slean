@@ -59,7 +59,7 @@ pub const USER_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_DAEMON",
-        "`1`: `lean` and `lake build` are served by a build daemon.",
+        "`1`: `lean` is served by a build daemon (spec 030 FR11).",
     ),
     e(
         "SLEAN_REPL_SERVER",

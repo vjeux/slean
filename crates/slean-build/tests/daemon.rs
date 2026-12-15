@@ -2,9 +2,7 @@
 //! `slean-fake-daemon`'s engine in place of Lean's: routing, relayed output and exit codes,
 //! cold fallbacks, one daemon per environment, concurrent starts, stop and idle exit.
 
-use slean_build::daemon::client::{
-    ClientContext, LAKE_PART, Route, control, route_lake_with, route_with,
-};
+use slean_build::daemon::client::{ClientContext, Route, control, route_with};
 use slean_build::daemon::protocol::Request;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -474,44 +472,4 @@ fn daemons_read_images_without_writing_them() {
     };
     assert_eq!(images(&[]), "load");
     assert_eq!(images(&[("SLEAN_IMAGES", "0")]), "0");
-}
-
-/// spec 030 FR19: `lake`'s command lines go to a daemon of their own beside `slean`'s (the socket
-/// part `lake`), started with `--slean-daemon`, which takes them unparsed; the client relays the
-/// output and the exit code, and a command line the daemon declines runs cold, nothing printed.
-#[test]
-fn lake_command_lines_reach_a_lake_daemon() {
-    let d = tmp("lake");
-    std::fs::create_dir_all(d.join("sockets")).unwrap();
-    let mut c = ctx(&d, &[]);
-    c.daemon_args = vec!["--slean-daemon".into()];
-    let lake = |args: &[&str]| {
-        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = route_lake_with(&args, &c, &mut out, &mut err);
-        (
-            code,
-            String::from_utf8(out).unwrap(),
-            String::from_utf8(err).unwrap(),
-        )
-    };
-    assert_eq!(
-        lake(&["build", "Foo"]),
-        (Some(0), "lake build Foo\n".into(), "".into())
-    );
-    assert_eq!(
-        lake(&["build", "exit=3"]),
-        (Some(3), "lake build exit=3\n".into(), "".into())
-    );
-    assert_eq!(
-        lake(&["build", "unsupported"]),
-        (None, "".into(), "".into())
-    );
-    let socket = c.socket_for(LAKE_PART).unwrap();
-    assert!(socket.exists());
-    // `slean`'s daemon for the same binary and environment is another process, not started.
-    assert!(!c.socket().unwrap().exists());
-    let status = control(&socket, Request::Status).unwrap();
-    assert_eq!(status["engine"]["checks"], 3, "{status}");
-    let _ = control(&socket, Request::Stop);
 }

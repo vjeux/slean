@@ -345,8 +345,7 @@ fn offer_text(exe: &Path, args: &[String]) -> Result<(Offer, Option<String>), St
 }
 
 /// Reads a description as lean-patches/0071's `sleanDescribe` writes it (the child's
-/// `workspace.json`, or a warm daemon's in-process load, spec 030 FR19): the directories
-/// canonical.
+/// `workspace.json`): the directories canonical.
 pub fn parse_description(text: &str) -> Result<Description, String> {
     let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let canonical = |p: &str| std::fs::canonicalize(p).map_err(|e| format!("{p}: {e}"));

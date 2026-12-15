@@ -14,12 +14,6 @@ use slean_frontend as _;
 use slean_lake as _;
 use slean_leanexport as _;
 
-slean_version::if_ge_4_35! {
-    slean_version::if_lt_4_37! {
-        mod daemon;
-    }
-}
-
 /// Keeps the code Lake's compiled Lean calls in the link.
 #[cfg(slean_lake_linked)]
 fn keep_entry_points() {
@@ -58,31 +52,10 @@ fn run(args: Vec<CString>) -> i32 {
     slean_lake::lake_main::run(args)
 }
 
-/// Lake's modules initialized as for `lake`, then `main` (the warm daemon's, spec 030 FR19).
-#[cfg(slean_lake_linked)]
-fn run_with(main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) -> i32 {
-    keep_entry_points();
-    let program = std::env::args_os().next().unwrap_or_default();
-    #[cfg(unix)]
-    let arg = {
-        use std::os::unix::ffi::OsStrExt;
-        CString::new(program.as_bytes()).expect("no NUL")
-    };
-    #[cfg(not(unix))]
-    let arg = CString::new(program.to_string_lossy().as_bytes()).expect("no NUL");
-    let args = vec![arg];
-    slean_lake::lake_main::run_with(args, main)
-}
-
 #[cfg(not(slean_lake_linked))]
 fn run(_args: Vec<CString>) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
-}
-
-#[cfg(not(slean_lake_linked))]
-fn run_with(_main: fn(lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>) -> i32 {
-    run(Vec::new())
 }
 
 // The coverage hooks Lean's instrumented C calls (`cargo xtask slean --coverage`); linked only
@@ -107,22 +80,6 @@ pub fn main() -> ! {
             CString::new(a.to_string_lossy().as_bytes())
         }
     };
-    // The warm daemon (spec 030 FR19), started by a client with its own environment (v4.35-v4.36;
-    // on <= v4.34 and >= v4.37 Lake is Lean's compiled code).
-    slean_version::if_ge_4_35! {
-        slean_version::if_lt_4_37! {
-            if std::env::args_os()
-                .nth(1)
-                .is_some_and(|a| a == daemon::OPTION)
-            {
-                let rest: Vec<String> = std::env::args_os()
-                    .skip(2)
-                    .map(|a| a.to_string_lossy().into_owned())
-                    .collect();
-                std::process::exit(daemon::serve(&rest));
-            }
-        }
-    }
     // The oracle's convention (as `slean`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every invocation
     // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
     if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
@@ -168,21 +125,15 @@ pub fn main() -> ! {
         let status = cmd.args(rest).env("SLEAN_OLEAN", "1").status();
         std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
     }
-    // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
-    let mut no_cdn = false;
     // v4.33 and v4.34: Lake is Lean's compiled code, with no native path (spec 036 FR4).
     if let Some(mut utf8) = utf8.filter(|_| slean_version::LEAN_MINOR >= 35) {
         // `--olean` with `SLEAN_OLEAN=1` already set: nothing more to do.
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");
-        no_cdn = slean_build::lake::cdn::take_no_cdn(&mut utf8);
+        // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
+        slean_build::lake::cdn::take_no_cdn(&mut utf8);
         if utf8.len() != given {
             relayed = Some(utf8.clone());
-        }
-        // `lake build` through the warm daemon, when `SLEAN_DAEMON` asks (spec 030 FR19); not with
-        // `--no-cdn`, which only this process knows.
-        if !no_cdn && let Some(code) = slean_build::daemon::client::route_lake(&utf8) {
-            std::process::exit(code);
         }
         match slean_build::lake::native::try_lake(&utf8) {
             slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),

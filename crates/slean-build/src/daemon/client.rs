@@ -50,8 +50,7 @@ pub struct ClientContext {
     pub dir: PathBuf,
     /// Whether `SLEAN_DAEMON` asks for routing.
     pub enabled_by_env: bool,
-    /// The arguments that make `exe` a daemon, before `--socket` (`daemon` for `slean`;
-    /// `--slean-daemon` for `lake`, spec 030 FR19).
+    /// The arguments that make `exe` a daemon, before `--socket` (`daemon`).
     pub daemon_args: Vec<OsString>,
     /// Whether the client's stdout and stderr are one file (`2>&1`): the daemon then writes both
     /// through one channel, in the order the check wrote them (spec 030 FR11).
@@ -183,51 +182,6 @@ pub fn route_with(
         Some(code) => Route::Done(code),
         None => Route::Cold(cold),
     }
-}
-
-/// The part of the `lake` daemon's socket name (spec 030 FR19), beside `slean`'s import sets.
-pub const LAKE_PART: &str = "lake";
-
-/// `lake`'s command line `args` (without the program name) routed through a warm daemon when
-/// `SLEAN_DAEMON` asks (spec 030 FR19), for a `lake build` the daemon may serve
-/// ([`crate::lake::native::daemon_routable`]): the daemon's exit code, or `None` to run it cold.
-/// The daemon is this binary started as `lake` with `--slean-daemon` (the `lake` beside this
-/// executable: the multi-call binary's link, spec 004 FR26; else this executable), one per binary
-/// and environment (its socket's part [`LAKE_PART`]). Without `SLEAN_DAEMON`, nothing but that
-/// variable is read.
-pub fn route_lake(args: &[String]) -> Option<i32> {
-    let enabled = std::env::var("SLEAN_DAEMON")
-        .is_ok_and(|v| matches!(v.as_str(), "1" | "true" | "on" | "yes"));
-    if !enabled {
-        return None;
-    }
-    crate::lake::native::daemon_routable(args).ok()?;
-    let mut ctx = ClientContext::from_process().ok()?;
-    ctx.exe = crate::lake::offer::as_lake(&ctx.exe);
-    ctx.daemon_args = vec!["--slean-daemon".into()];
-    route_lake_with(
-        args,
-        &ctx,
-        &mut std::io::stdout().lock(),
-        &mut std::io::stderr().lock(),
-    )
-}
-
-/// [`route_lake`] once the command line qualifies, with an explicit context and output.
-pub fn route_lake_with(
-    args: &[String],
-    ctx: &ClientContext,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> Option<i32> {
-    let start = Instant::now();
-    let socket = ctx.socket_for(LAKE_PART).ok()?;
-    let req = Request::Check {
-        cwd: ctx.cwd.to_string_lossy().into_owned(),
-        args: args.to_vec(),
-        merged: ctx.merged,
-    };
-    send(ctx, &socket, &req, start, out, err)
 }
 
 /// Sends `req` to the daemon at `socket`: its exit code, or `None` when the request runs cold.

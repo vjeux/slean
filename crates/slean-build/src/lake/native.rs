@@ -16,15 +16,6 @@ fn all_packages_toml(dir: &std::path::Path) -> bool {
     })
 }
 
-/// Whether every package the manifest in `dir` lists is present, configured by `lakefile.lean` or
-/// `lakefile.toml`.
-fn all_packages_present(dir: &std::path::Path) -> bool {
-    manifest_packages(dir).is_some_and(|pkgs| {
-        pkgs.iter()
-            .all(|p| p.join("lakefile.toml").is_file() || p.join("lakefile.lean").is_file())
-    })
-}
-
 /// The directories of the packages the manifest in `dir` lists (`None` without a readable
 /// manifest, or with an entry naming no directory).
 fn manifest_packages(dir: &std::path::Path) -> Option<Vec<PathBuf>> {
@@ -52,106 +43,6 @@ pub enum Lake {
     /// Lean's compiled Lake runs it: with the original arguments, or with these when the native
     /// path already consumed input the arguments now carry (`setup-file -`'s header line).
     Delegate(Option<Vec<String>>),
-}
-
-// ----- `lake build` in a warm daemon (spec 030 FR19)
-
-/// Whether `lake <args>` may go to a warm daemon (spec 030 FR19), as far as can be told without
-/// loading the workspace: a `build` the native path takes (its options, slean's `lake` on, no
-/// terminal on standard output or error), of a workspace with its manifest and every package the
-/// manifest lists present, without Lake's artifact cache. Loading such a workspace fetches no
-/// dependency and writes no manifest; it writes only what a cold `lake` writes as it loads (a
-/// `lakefile.lean` elaborated into its `.olean`), so a request the daemon declines runs cold with
-/// the same result. `Err` names why not.
-pub fn daemon_routable(args: &[String]) -> Result<(), String> {
-    if slean_config::off("lake-native") {
-        return Err("SLEAN_OFF=lake-native".into());
-    }
-    if super::offer::is_child(args) {
-        return Err("--slean-describe".into());
-    }
-    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
-    if inv.command.as_deref() != Some("build") {
-        return Err("not a build".into());
-    }
-    inv.process_options().map_err(|_| "arguments")?;
-    if !inv.opts.other.is_empty() || inv.opts.wants_help || inv.opts.json {
-        return Err("options".into());
-    }
-    if inv.opts.config_file.is_some() {
-        return Err("option -f".into());
-    }
-    {
-        use std::io::IsTerminal;
-        if std::io::stdout().is_terminal() || std::io::stderr().is_terminal() {
-            return Err("terminal".into());
-        }
-    }
-    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    workspace_present(&dir)
-}
-
-/// [`daemon_routable`]'s conditions on the workspace in `dir`: configured (by `lakefile.lean` or
-/// `lakefile.toml`), with its manifest, every package it lists present, Lake's artifact cache
-/// unused.
-pub fn workspace_present(dir: &std::path::Path) -> Result<(), String> {
-    workspace_present_with(dir, &env_var)
-}
-
-/// [`workspace_present`] with `env_var` as the environment.
-fn workspace_present_with(
-    dir: &std::path::Path,
-    env_var: &dyn Fn(&str) -> Option<String>,
-) -> Result<(), String> {
-    if !dir.join("lakefile.toml").is_file() && !dir.join("lakefile.lean").is_file() {
-        return Err("no configuration file".into());
-    }
-    if !dir.join("lake-manifest.json").is_file() {
-        return Err("no manifest".into());
-    }
-    if !all_packages_present(dir) {
-        return Err("a dependency is missing".into());
-    }
-    if artifact_cache_in_use_with(dir, None, env_var) {
-        return Err("artifact cache".into());
-    }
-    Ok(())
-}
-
-/// A `lake build` planned from the workspace a warm daemon's Lake loaded (spec 030 FR19).
-pub struct Planned {
-    plan: Plan,
-    inv: Invocation,
-}
-
-/// Plans `lake <args>` from the workspace a warm daemon's Lake loaded, described as
-/// lean-patches/0071 describes it (`description`, its JSON), as [`build_through_lake`] plans a
-/// child's description: `probe` answers Lake's probes of the plan's libraries that need custom
-/// targets (spec 031 FR20), as JSON (`probes.json`'s). `Err` names why not; nothing is printed
-/// then.
-pub fn plan_described(
-    args: &[String],
-    description: &str,
-    probe: &mut dyn FnMut(&[(PathBuf, String)]) -> String,
-) -> Result<Planned, String> {
-    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
-    inv.process_options().map_err(|_| "arguments")?;
-    let desc = super::offer::parse_description(description)?;
-    let (ws, toolchain) = described_workspace(&desc)?;
-    if !inv.opts.no_build {
-        super::cdn::fill_workspace(&ws, &toolchain);
-    }
-    let mut plan = Plan::new(ws, toolchain, &inv.args).map_err(|e| format!("plan: {e}"))?;
-    probe_plan(&mut plan, &mut |libs| {
-        super::offer::parse_probes(&probe(libs))
-    })?;
-    Ok(Planned { plan, inv })
-}
-
-/// Builds what [`plan_described`] planned, with Lake's report: the exit code.
-pub fn run_planned(planned: &Planned, args: &[String]) -> i32 {
-    log_native(args);
-    run_build(&planned.plan, &planned.inv)
 }
 
 /// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
@@ -424,9 +315,8 @@ type Stamp = (u64, i64, i64, u64);
 static TOOLCHAIN: std::sync::Mutex<Option<(PathBuf, Stamp, Toolchain)>> =
     std::sync::Mutex::new(None);
 
-/// [`Toolchain::at_sysroot`], remembered while the sysroot's `lean` keeps its stamp: a warm
-/// daemon runs `lean --version` (most of a no-op's time) once, not for every request (spec 030
-/// FR19).
+/// [`Toolchain::at_sysroot`], remembered while the sysroot's `lean` keeps its stamp: `lean
+/// --version` (most of a no-op's time) runs once per process.
 fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
     let lean_name = if cfg!(windows) { "lean.exe" } else { "lean" };
     let stamp = std::fs::metadata(sysroot.join("bin").join(lean_name))
@@ -1277,41 +1167,6 @@ fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 030 FR19: a `lake build` goes to the warm daemon only for a workspace whose loading
-    /// fetches nothing and writes no manifest: configured (by `lakefile.lean` or `lakefile.toml`),
-    /// every package of its manifest present, the manifest there, Lake's artifact cache unused.
-    #[test]
-    fn the_lake_daemon_takes_present_workspaces() {
-        let d = std::env::temp_dir().join(format!("slean-lake-routable-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(d.join("dep")).unwrap();
-        let env = |_: &str| -> Option<String> { None };
-        let present = || workspace_present_with(&d, &env);
-        assert_eq!(present(), Err("no configuration file".into()));
-        std::fs::write(d.join("lakefile.toml"), "name = \"a\"\n").unwrap();
-        assert_eq!(present(), Err("no manifest".into()));
-        let manifest = r#"{"version": "1.1.0", "packagesDir": ".lake/packages", "packages": [{"type": "path", "name": "dep", "dir": "dep", "inherited": false, "scope": "", "manifestFile": "lake-manifest.json", "configFile": "lakefile.toml"}]}"#;
-        std::fs::write(d.join("lake-manifest.json"), manifest).unwrap();
-        assert_eq!(present(), Err("a dependency is missing".into()));
-        std::fs::write(d.join("dep/lakefile.lean"), "").unwrap();
-        assert_eq!(present(), Ok(()));
-        std::fs::remove_file(d.join("dep/lakefile.lean")).unwrap();
-        std::fs::write(d.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
-        assert_eq!(present(), Ok(()));
-        std::fs::create_dir_all(d.join(".lake/cache/artifacts")).unwrap();
-        std::fs::write(d.join(".lake/cache/artifacts/a"), "").unwrap();
-        assert_eq!(present(), Err("artifact cache".into()));
-        std::fs::remove_dir_all(d.join(".lake/cache")).unwrap();
-        std::fs::remove_file(d.join("lakefile.toml")).unwrap();
-        std::fs::write(d.join("lakefile.lean"), "").unwrap();
-        assert_eq!(present(), Ok(()));
-        // Not a build, or the child of an offer.
-        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(daemon_routable(&args(&["env"])), Err("not a build".into()));
-        assert!(daemon_routable(&args(&["--slean-describe=/d", "build"])).is_err());
-        let _ = std::fs::remove_dir_all(&d);
-    }
 
     /// spec 031 FR10: Lake's paths as release `lake env` prints them for these configurations.
     #[test]

@@ -1438,8 +1438,7 @@ pub(crate) fn report_snapshots_fast(
         );
         send_out(ctx, output_message_of_msg(msg));
         // spec 030 FR30: the version is reported; what its elaboration freed goes back to the
-        // system, the C library's heap included (spec 010 FR16, FR19), as the Lake daemon gives
-        // it back after each reply.
+        // system, the C library's heap included (spec 010 FR16, FR19).
         if !slean_config::off("server-collect") {
             slean_rt::task::collect_all();
         }
