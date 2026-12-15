@@ -3,7 +3,80 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 251a25bc9b0741e8
+//! ports.txt fingerprint: 6e613bfa0123a4f0
+
+lean_obj::export! {
+    module init_coe = "Init.Coe";
+    initializers runtime_initialize_Init_Coe, meta_initialize_Init_Coe, initialize_Init_Coe;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude] meta [runtime_initialize_Init_Prelude];
+    forward [
+        l_Lean_Internal_coeM(O, O, O, O, O, O) -> O; // Lean.Internal.coeM def (Erased, Erased, Erased, TObject, Object, TObject) : TObject
+        l_Lean_Internal_coeM___redArg(O, O, O) -> O; // Lean.Internal.coeM._redArg def (TObject, Object, TObject) : TObject
+        l_Lean_Internal_liftCoeM(O, O, O, O, O, O, O, O) -> O; // Lean.Internal.liftCoeM def (Erased, Erased, Erased, Erased, TObject, TObject, Object, TObject) : TObject
+        l_Lean_Internal_liftCoeM___redArg(O, O, O, O) -> O; // Lean.Internal.liftCoeM._redArg def (TObject, TObject, Object, TObject) : TObject
+        l_decPropToBool(O, u8) -> u8; // decPropToBool def (Erased, UInt8) : UInt8
+        l_decPropToBool___boxed(O, O) -> O; // decPropToBool (boxed)
+        l_decPropToBool___redArg(u8) -> u8; // decPropToBool._redArg def (UInt8) : UInt8
+        l_decPropToBool___redArg___boxed(O) -> O; // decPropToBool._redArg (boxed)
+        l_instCoeHTC(O) -> O; // instCoeHTC def (Erased) : TObject
+        l_instCoeHTCOfCoeHeadOfCoeOTC(O, O, O, O, O) -> O; // instCoeHTCOfCoeHeadOfCoeOTC def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instCoeHTCOfCoeHeadOfCoeOTC___redArg(O, O) -> O; // instCoeHTCOfCoeHeadOfCoeOTC._redArg def (TObject, TObject) : TObject
+        l_instCoeHTCOfCoeOTC(O, O, O) -> O; // instCoeHTCOfCoeOTC def (Erased, Erased, TObject) : TObject
+        l_instCoeHTCOfCoeOTC___redArg(O) -> O; // instCoeHTCOfCoeOTC._redArg def (TObject) : TObject
+        l_instCoeHTCT(O) -> O; // instCoeHTCT def (Erased) : TObject
+        l_instCoeHTCTOfCoeHTC(O, O, O) -> O; // instCoeHTCTOfCoeHTC def (Erased, Erased, TObject) : TObject
+        l_instCoeHTCTOfCoeHTC___redArg(O) -> O; // instCoeHTCTOfCoeHTC._redArg def (TObject) : TObject
+        l_instCoeHTCTOfCoeTailOfCoeHTC(O, O, O, O, O) -> O; // instCoeHTCTOfCoeTailOfCoeHTC def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instCoeHTCTOfCoeTailOfCoeHTC___redArg(O, O) -> O; // instCoeHTCTOfCoeTailOfCoeHTC._redArg def (TObject, TObject) : TObject
+        l_instCoeHTCT___redArg() -> O; // instCoeHTCT._redArg def (Void) : TObject
+        l_instCoeHTCT___redArg___boxed(O) -> O; // instCoeHTCT._redArg (boxed)
+        l_instCoeHTC___redArg() -> O; // instCoeHTC._redArg def (Void) : TObject
+        l_instCoeHTC___redArg___boxed(O) -> O; // instCoeHTC._redArg (boxed)
+        l_instCoeOTC(O) -> O; // instCoeOTC def (Erased) : TObject
+        l_instCoeOTCOfCoeOut(O, O, O, O, O) -> O; // instCoeOTCOfCoeOut def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instCoeOTCOfCoeOut___redArg(O, O) -> O; // instCoeOTCOfCoeOut._redArg def (TObject, TObject) : TObject
+        l_instCoeOTCOfCoeTC(O, O, O) -> O; // instCoeOTCOfCoeTC def (Erased, Erased, TObject) : TObject
+        l_instCoeOTCOfCoeTC___redArg(O) -> O; // instCoeOTCOfCoeTC._redArg def (TObject) : TObject
+        l_instCoeOTC___redArg() -> O; // instCoeOTC._redArg def (Void) : TObject
+        l_instCoeOTC___redArg___boxed(O) -> O; // instCoeOTC._redArg (boxed)
+        l_instCoeOutOfCoeFun(O, O, O) -> O; // instCoeOutOfCoeFun def (Erased, Erased, TObject) : TObject
+        l_instCoeOutOfCoeFun___redArg(O) -> O; // instCoeOutOfCoeFun._redArg def (TObject) : TObject
+        l_instCoeOutOfCoeSort(O, O, O) -> O; // instCoeOutOfCoeSort def (Erased, Erased, TObject) : TObject
+        l_instCoeOutOfCoeSort___redArg(O) -> O; // instCoeOutOfCoeSort._redArg def (TObject) : TObject
+        l_instCoeT(O, O) -> O; // instCoeT def (Erased, @& TObject) : TObject
+        l_instCoeTC(O) -> O; // instCoeTC def (Erased) : TObject
+        l_instCoeTCOfCoe(O, O, O, O, O) -> O; // instCoeTCOfCoe def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_instCoeTCOfCoe__1(O, O, O) -> O; // instCoeTCOfCoe_1 def (Erased, Erased, TObject) : TObject
+        l_instCoeTCOfCoe__1___redArg(O) -> O; // instCoeTCOfCoe_1._redArg def (TObject) : TObject
+        l_instCoeTCOfCoe___redArg(O, O) -> O; // instCoeTCOfCoe._redArg def (TObject, TObject) : TObject
+        l_instCoeTC___redArg() -> O; // instCoeTC._redArg def (Void) : TObject
+        l_instCoeTC___redArg___boxed(O) -> O; // instCoeTC._redArg (boxed)
+        l_instCoeTOfCoeDep(O, O, O, O) -> O; // instCoeTOfCoeDep def (Erased, @& TObject, Erased, @& TObject) : TObject
+        l_instCoeTOfCoeDep___boxed(O, O, O, O) -> O; // instCoeTOfCoeDep (boxed)
+        l_instCoeTOfCoeDep___redArg(O) -> O; // instCoeTOfCoeDep._redArg def (@& TObject) : TObject
+        l_instCoeTOfCoeDep___redArg___boxed(O) -> O; // instCoeTOfCoeDep._redArg (boxed)
+        l_instCoeTOfCoeHTCT(O, O, O, O) -> O; // instCoeTOfCoeHTCT def (Erased, Erased, TObject, TObject) : TObject
+        l_instCoeTOfCoeHTCT___redArg(O, O) -> O; // instCoeTOfCoeHTCT._redArg def (TObject, TObject) : TObject
+        l_instCoeT___boxed(O, O) -> O; // instCoeT (boxed)
+        l_instCoeT___redArg(O) -> O; // instCoeT._redArg def (@& TObject) : TObject
+        l_instCoeT___redArg___boxed(O) -> O; // instCoeT._redArg (boxed)
+        l_subtypeCoe(O, O) -> O; // subtypeCoe def (Erased, Erased) : TObject
+        l_subtypeCoe___redArg() -> O; // subtypeCoe._redArg def (Void) : TObject
+        l_subtypeCoe___redArg___boxed(O) -> O; // subtypeCoe._redArg (boxed)
+    ];
+    aliases [l_coeFunNotation, l_coeNotation, l_coeSortNotation];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_boolToProp "boolToProp", constant l_boolToSort "boolToSort"] meta [];
+    port "instCoeTCOfCoe_1._redArg._lam_0" = crate::core_data::init::coe::coe_apply_lam {
+        fn l_instCoeTCOfCoe__1___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_boolToProp = crate::gen_constants::c_l_booltoprop;
+    global l_boolToSort = crate::gen_constants::c_l_booltosort;
+}
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -1076,6 +1149,298 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_core = "Init.Core";
+    initializers runtime_initialize_Init_Core, meta_initialize_Init_Core, initialize_Init_Core;
+    imports [
+        Init_SizeOf: runtime_initialize_Init_SizeOf, initialize_Init_SizeOf;
+        Init_Tactics: runtime_initialize_Init_Tactics, initialize_Init_Tactics;
+    ];
+    phases runtime [runtime_initialize_Init_SizeOf, runtime_initialize_Init_Tactics] meta [];
+    forward [
+        l_And_elim(O, O, O, O, O) -> O; // And.elim def (Erased, Erased, Erased, TObject, Erased) : TObject
+        l_And_elim___redArg(O) -> O; // And.elim._redArg def (TObject) : TObject
+        l_DoResultBC_break_elim(O, O, O, O, O) -> O; // DoResultBC.break.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultBC_break_elim___redArg(O, O) -> O; // DoResultBC.break.elim._redArg def (Object, TObject) : TObject
+        l_DoResultBC_continue_elim(O, O, O, O, O) -> O; // DoResultBC.continue.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultBC_continue_elim___redArg(O, O) -> O; // DoResultBC.continue.elim._redArg def (Object, TObject) : TObject
+        l_DoResultBC_ctorElim(O, O, O, O, O, O) -> O; // DoResultBC.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_DoResultBC_ctorElim___boxed(O, O, O, O, O, O) -> O; // DoResultBC.ctorElim (boxed)
+        l_DoResultBC_ctorElim___redArg(O, O) -> O; // DoResultBC.ctorElim._redArg def (Object, TObject) : TObject
+        l_DoResultPRBC_break_elim(O, O, O, O, O, O, O) -> O; // DoResultPRBC.break.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPRBC_break_elim___redArg(O, O) -> O; // DoResultPRBC.break.elim._redArg def (Object, TObject) : TObject
+        l_DoResultPRBC_continue_elim(O, O, O, O, O, O, O) -> O; // DoResultPRBC.continue.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPRBC_continue_elim___redArg(O, O) -> O; // DoResultPRBC.continue.elim._redArg def (Object, TObject) : TObject
+        l_DoResultPRBC_ctorElim(O, O, O, O, O, O, O, O) -> O; // DoResultPRBC.ctorElim def (Erased, Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_DoResultPRBC_ctorElim___boxed(O, O, O, O, O, O, O, O) -> O; // DoResultPRBC.ctorElim (boxed)
+        l_DoResultPRBC_ctorElim___redArg(O, O) -> O; // DoResultPRBC.ctorElim._redArg def (Object, TObject) : TObject
+        l_DoResultPRBC_pure_elim(O, O, O, O, O, O, O) -> O; // DoResultPRBC.pure.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPRBC_pure_elim___redArg(O, O) -> O; // DoResultPRBC.pure.elim._redArg def (Object, TObject) : TObject
+        l_DoResultPRBC_return_elim(O, O, O, O, O, O, O) -> O; // DoResultPRBC.return.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPRBC_return_elim___redArg(O, O) -> O; // DoResultPRBC.return.elim._redArg def (Object, TObject) : TObject
+        l_DoResultPR_ctorElim(O, O, O, O, O, O, O, O) -> O; // DoResultPR.ctorElim def (Erased, Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_DoResultPR_ctorElim___boxed(O, O, O, O, O, O, O, O) -> O; // DoResultPR.ctorElim (boxed)
+        l_DoResultPR_ctorElim___redArg(O, O) -> O; // DoResultPR.ctorElim._redArg def (Object, TObject) : TObject
+        l_DoResultPR_pure_elim(O, O, O, O, O, O, O) -> O; // DoResultPR.pure.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPR_pure_elim___redArg(O, O) -> O; // DoResultPR.pure.elim._redArg def (Object, TObject) : TObject
+        l_DoResultPR_return_elim(O, O, O, O, O, O, O) -> O; // DoResultPR.return.elim def (Erased, Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultPR_return_elim___redArg(O, O) -> O; // DoResultPR.return.elim._redArg def (Object, TObject) : TObject
+        l_DoResultSBC_break_elim(O, O, O, O, O, O) -> O; // DoResultSBC.break.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultSBC_break_elim___redArg(O, O) -> O; // DoResultSBC.break.elim._redArg def (Object, TObject) : TObject
+        l_DoResultSBC_continue_elim(O, O, O, O, O, O) -> O; // DoResultSBC.continue.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultSBC_continue_elim___redArg(O, O) -> O; // DoResultSBC.continue.elim._redArg def (Object, TObject) : TObject
+        l_DoResultSBC_ctorElim(O, O, O, O, O, O, O) -> O; // DoResultSBC.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_DoResultSBC_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // DoResultSBC.ctorElim (boxed)
+        l_DoResultSBC_ctorElim___redArg(O, O) -> O; // DoResultSBC.ctorElim._redArg def (Object, TObject) : TObject
+        l_DoResultSBC_pureReturn_elim(O, O, O, O, O, O) -> O; // DoResultSBC.pureReturn.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_DoResultSBC_pureReturn_elim___redArg(O, O) -> O; // DoResultSBC.pureReturn.elim._redArg def (Object, TObject) : TObject
+        l_Eq_ndrecOn(O, O, O, O, O, O) -> O; // Eq.ndrecOn def (Erased, @& TObject, Erased, @& TObject, Erased, @& TObject) : TObject
+        l_Eq_ndrecOn___boxed(O, O, O, O, O, O) -> O; // Eq.ndrecOn (boxed)
+        l_Eq_ndrecOn___redArg(O) -> O; // Eq.ndrecOn._redArg def (@& TObject) : TObject
+        l_Eq_ndrecOn___redArg___boxed(O) -> O; // Eq.ndrecOn._redArg (boxed)
+        l_ForInStep_ctorElim(O, O, O, O, O, O) -> O; // ForInStep.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_ForInStep_ctorElim___boxed(O, O, O, O, O, O) -> O; // ForInStep.ctorElim (boxed)
+        l_ForInStep_ctorElim___redArg(O, O) -> O; // ForInStep.ctorElim._redArg def (Object, TObject) : TObject
+        l_ForInStep_done_elim(O, O, O, O, O) -> O; // ForInStep.done.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_ForInStep_done_elim___redArg(O, O) -> O; // ForInStep.done.elim._redArg def (Object, TObject) : TObject
+        l_ForInStep_yield_elim(O, O, O, O, O) -> O; // ForInStep.yield.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_ForInStep_yield_elim___redArg(O, O) -> O; // ForInStep.yield.elim._redArg def (Object, TObject) : TObject
+        l_Iff_elim(O, O, O, O, O) -> O; // Iff.elim def (Erased, Erased, Erased, TObject, Erased) : TObject
+        l_Iff_elim___redArg(O) -> O; // Iff.elim._redArg def (TObject) : TObject
+        l_Lean_opaqueId(O, O) -> O; // Lean.opaqueId def (Erased, @& TObject) : TObject
+        l_Lean_opaqueId___boxed(O, O) -> O; // Lean.opaqueId (boxed)
+        l_Lean_opaqueId___redArg(O) -> O; // Lean.opaqueId._redArg def (@& TObject) : TObject
+        l_Lean_opaqueId___redArg___boxed(O) -> O; // Lean.opaqueId._redArg (boxed)
+        l_Not_elim(O, O, O, O) -> O; // Not.elim def (Erased, Erased, Erased, Erased) : TObject
+        l_Not_elim___redArg() -> O; // Not.elim._redArg def (Void) : TObject
+        l_Not_elim___redArg___boxed(O) -> O; // Not.elim._redArg (boxed)
+        l_PSum_ctorElim(O, O, O, O, O, O, O) -> O; // PSum.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_PSum_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // PSum.ctorElim (boxed)
+        l_PSum_ctorElim___redArg(O, O) -> O; // PSum.ctorElim._redArg def (Object, TObject) : TObject
+        l_PSum_inhabitedLeft(O, O, O) -> O; // PSum.inhabitedLeft def (Erased, Erased, TObject) : Object
+        l_PSum_inhabitedLeft___redArg(O) -> O; // PSum.inhabitedLeft._redArg def (TObject) : Object
+        l_PSum_inhabitedRight(O, O, O) -> O; // PSum.inhabitedRight def (Erased, Erased, TObject) : Object
+        l_PSum_inhabitedRight___redArg(O) -> O; // PSum.inhabitedRight._redArg def (TObject) : Object
+        l_PSum_inl_elim(O, O, O, O, O, O) -> O; // PSum.inl.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_PSum_inl_elim___redArg(O, O) -> O; // PSum.inl.elim._redArg def (Object, TObject) : TObject
+        l_PSum_inr_elim(O, O, O, O, O, O) -> O; // PSum.inr.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_PSum_inr_elim___redArg(O, O) -> O; // PSum.inr.elim._redArg def (Object, TObject) : TObject
+        l_Prod_lexLtDec(O, O, O, O, O, O, O, O, O) -> u8; // Prod.lexLtDec def (Erased, Erased, Tagged, Tagged, Object, Object, Object, Object, Object) : UInt8
+        l_Prod_lexLtDec___boxed(O, O, O, O, O, O, O, O, O) -> O; // Prod.lexLtDec (boxed)
+        l_Prod_lexLtDec___redArg(O, O, O, O, O) -> u8; // Prod.lexLtDec._redArg def (Object, Object, Object, Object, Object) : UInt8
+        l_Prod_lexLtDec___redArg___boxed(O, O, O, O, O) -> O; // Prod.lexLtDec._redArg (boxed)
+        l_Prod_map(O, O, O, O, O, O, O) -> O; // Prod.map def (Erased, Erased, Erased, Erased, TObject, TObject, Object) : Object
+        l_Prod_map___redArg(O, O, O) -> O; // Prod.map._redArg def (TObject, TObject, Object) : Object
+        l_Quot_hrecOn(O, O, O, O, O, O) -> O; // Quot.hrecOn def (Erased, Erased, Erased, TObject, TObject, Erased) : TObject
+        l_Quot_hrecOn___redArg(O, O) -> O; // Quot.hrecOn._redArg def (TObject, TObject) : TObject
+        l_Quot_pliftOn(O, O, O, O, O, O) -> O; // Quot.pliftOn def (Erased, Erased, Erased, TObject, TObject, Erased) : TObject
+        l_Quot_pliftOn___redArg(O, O) -> O; // Quot.pliftOn._redArg def (TObject, TObject) : TObject
+        l_Quot_rec(O, O, O, O, O, O) -> O; // Quot.rec def (Erased, Erased, Erased, TObject, Erased, TObject) : TObject
+        l_Quot_recOn(O, O, O, O, O, O) -> O; // Quot.recOn def (Erased, Erased, Erased, TObject, TObject, Erased) : TObject
+        l_Quot_recOnSubsingleton(O, O, O, O, O, O) -> O; // Quot.recOnSubsingleton def (Erased, Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Quot_recOnSubsingleton___redArg(O, O) -> O; // Quot.recOnSubsingleton._redArg def (TObject, TObject) : TObject
+        l_Quot_recOn___redArg(O, O) -> O; // Quot.recOn._redArg def (TObject, TObject) : TObject
+        l_Quot_rec___redArg(O, O) -> O; // Quot.rec._redArg def (TObject, TObject) : TObject
+        l_Quotient_decidableEq(O, O, O, O, O) -> u8; // Quotient.decidableEq def (Erased, Tagged, Object, TObject, TObject) : UInt8
+        l_Quotient_decidableEq___boxed(O, O, O, O, O) -> O; // Quotient.decidableEq (boxed)
+        l_Quotient_decidableEq___redArg(O, O, O) -> u8; // Quotient.decidableEq._redArg def (Object, TObject, TObject) : UInt8
+        l_Quotient_decidableEq___redArg___boxed(O, O, O) -> O; // Quotient.decidableEq._redArg (boxed)
+        l_Quotient_hrecOn(O, O, O, O, O, O) -> O; // Quotient.hrecOn def (Erased, Tagged, Erased, TObject, TObject, Erased) : TObject
+        l_Quotient_hrecOn___redArg(O, O) -> O; // Quotient.hrecOn._redArg def (TObject, TObject) : TObject
+        l_Quotient_lift(O, O, O, O, O, O) -> O; // Quotient.lift def (Erased, Erased, Tagged, TObject, Erased, TObject) : TObject
+        l_Quotient_liftOn(O, O, O, O, O, O) -> O; // Quotient.liftOn def (Erased, Erased, Tagged, TObject, TObject, Erased) : TObject
+        l_Quotient_liftOn___redArg(O, O) -> O; // Quotient.liftOn._redArg def (TObject, TObject) : TObject
+        l_Quotient_liftOn_u2082(O, O, O, O, O, O, O, O, O) -> O; // Quotient.liftOn₂ def (Erased, Erased, Erased, Tagged, Tagged, TObject, TObject, TObject, Erased) : TObject
+        l_Quotient_liftOn_u2082___redArg(O, O, O) -> O; // Quotient.liftOn₂._redArg def (TObject, TObject, TObject) : TObject
+        l_Quotient_lift___redArg(O, O) -> O; // Quotient.lift._redArg def (TObject, TObject) : TObject
+        l_Quotient_lift_u2082(O, O, O, O, O, O, O, O, O) -> O; // Quotient.lift₂ def (Erased, Erased, Erased, Tagged, Tagged, TObject, Erased, TObject, TObject) : TObject
+        l_Quotient_lift_u2082___redArg(O, O, O) -> O; // Quotient.lift₂._redArg def (TObject, TObject, TObject) : TObject
+        l_Quotient_mk(O, O, O) -> O; // Quotient.mk def (Erased, Tagged, @& TObject) : TObject
+        l_Quotient_mk___boxed(O, O, O) -> O; // Quotient.mk (boxed)
+        l_Quotient_mk___redArg(O) -> O; // Quotient.mk._redArg def (@& TObject) : TObject
+        l_Quotient_mk___redArg___boxed(O) -> O; // Quotient.mk._redArg (boxed)
+        l_Quotient_mk_x27(O, O, O) -> O; // Quotient.mk' def (Erased, Tagged, @& TObject) : TObject
+        l_Quotient_mk_x27___boxed(O, O, O) -> O; // Quotient.mk' (boxed)
+        l_Quotient_mk_x27___redArg(O) -> O; // Quotient.mk'._redArg def (@& TObject) : TObject
+        l_Quotient_mk_x27___redArg___boxed(O) -> O; // Quotient.mk'._redArg (boxed)
+        l_Quotient_pliftOn(O, O, O, O, O, O) -> O; // Quotient.pliftOn def (Erased, Erased, Tagged, TObject, TObject, Erased) : TObject
+        l_Quotient_pliftOn___redArg(O, O) -> O; // Quotient.pliftOn._redArg def (TObject, TObject) : TObject
+        l_Quotient_rec(O, O, O, O, O, O) -> O; // Quotient.rec def (Erased, Tagged, Erased, TObject, Erased, TObject) : TObject
+        l_Quotient_recOn(O, O, O, O, O, O) -> O; // Quotient.recOn def (Erased, Tagged, Erased, TObject, TObject, Erased) : TObject
+        l_Quotient_recOnSubsingleton(O, O, O, O, O, O) -> O; // Quotient.recOnSubsingleton def (Erased, Tagged, Erased, Erased, TObject, TObject) : TObject
+        l_Quotient_recOnSubsingleton___redArg(O, O) -> O; // Quotient.recOnSubsingleton._redArg def (TObject, TObject) : TObject
+        l_Quotient_recOnSubsingleton_u2082(O, O, O, O, O, O, O, O, O) -> O; // Quotient.recOnSubsingleton₂ def (Erased, Erased, Tagged, Tagged, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Quotient_recOnSubsingleton_u2082___redArg(O, O, O) -> O; // Quotient.recOnSubsingleton₂._redArg def (TObject, TObject, TObject) : TObject
+        l_Quotient_recOn___redArg(O, O) -> O; // Quotient.recOn._redArg def (TObject, TObject) : TObject
+        l_Quotient_rec___redArg(O, O) -> O; // Quotient.rec._redArg def (TObject, TObject) : TObject
+        l_Setoid_trivial(O) -> O; // Setoid.trivial def (Erased) : Tagged
+        l_Setoid_trivial___redArg() -> O; // Setoid.trivial._redArg def (Void) : Tagged
+        l_Setoid_trivial___redArg___boxed(O) -> O; // Setoid.trivial._redArg (boxed)
+        l_Squash_lift(O, O, O, O, O) -> O; // Squash.lift def (Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Squash_lift___redArg(O, O) -> O; // Squash.lift._redArg def (TObject, TObject) : TObject
+        l_Squash_mk(O, O) -> O; // Squash.mk def (Erased, @& TObject) : TObject
+        l_Squash_mk___boxed(O, O) -> O; // Squash.mk (boxed)
+        l_Squash_mk___redArg(O) -> O; // Squash.mk._redArg def (@& TObject) : TObject
+        l_Squash_mk___redArg___boxed(O) -> O; // Squash.mk._redArg (boxed)
+        l_Subtype_instBEq(O, O, O) -> O; // Subtype.instBEq def (Erased, Erased, Object) : Object
+        l_Subtype_instBEq___redArg(O) -> O; // Subtype.instBEq._redArg def (Object) : Object
+        l_Subtype_instDecidableEq(O, O, O, O, O) -> u8; // Subtype.instDecidableEq def (Erased, Erased, Object, TObject, TObject) : UInt8
+        l_Subtype_instDecidableEq___boxed(O, O, O, O, O) -> O; // Subtype.instDecidableEq (boxed)
+        l_Subtype_instDecidableEq___redArg(O, O, O) -> u8; // Subtype.instDecidableEq._redArg def (Object, TObject, TObject) : UInt8
+        l_Subtype_instDecidableEq___redArg___boxed(O, O, O) -> O; // Subtype.instDecidableEq._redArg (boxed)
+        l_Sum_ctorElim(O, O, O, O, O, O, O) -> O; // Sum.ctorElim def (Erased, Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Sum_ctorElim___boxed(O, O, O, O, O, O, O) -> O; // Sum.ctorElim (boxed)
+        l_Sum_ctorElim___redArg(O, O) -> O; // Sum.ctorElim._redArg def (Object, TObject) : TObject
+        l_Sum_inhabitedLeft(O, O, O) -> O; // Sum.inhabitedLeft def (Erased, Erased, TObject) : Object
+        l_Sum_inhabitedLeft___redArg(O) -> O; // Sum.inhabitedLeft._redArg def (TObject) : Object
+        l_Sum_inhabitedRight(O, O, O) -> O; // Sum.inhabitedRight def (Erased, Erased, TObject) : Object
+        l_Sum_inhabitedRight___redArg(O) -> O; // Sum.inhabitedRight._redArg def (TObject) : Object
+        l_Sum_inl_elim(O, O, O, O, O, O) -> O; // Sum.inl.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Sum_inl_elim___redArg(O, O) -> O; // Sum.inl.elim._redArg def (Object, TObject) : TObject
+        l_Sum_inr_elim(O, O, O, O, O, O) -> O; // Sum.inr.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
+        l_Sum_inr_elim___redArg(O, O) -> O; // Sum.inr.elim._redArg def (Object, TObject) : TObject
+        l_Task_bind___boxed(O, O, O, O, O, O) -> O; // Task.bind (boxed)
+        l_Task_get___boxed(O, O) -> O; // Task.get (boxed)
+        l_Task_map___boxed(O, O, O, O, O, O) -> O; // Task.map (boxed)
+        l_Task_spawn___boxed(O, O, O) -> O; // Task.spawn (boxed)
+        l_Thunk_bind(O, O, O, O) -> O; // Thunk.bind def (Erased, Erased, Object, Object) : Object
+        l_Thunk_bind___redArg(O, O) -> O; // Thunk.bind._redArg def (Object, Object) : Object
+        l_Thunk_fnImpl(O, O, O) -> O; // Thunk.fnImpl def (Erased, @& Object, Tagged) : TObject
+        l_Thunk_fnImpl___boxed(O, O, O) -> O; // Thunk.fnImpl (boxed)
+        l_Thunk_fnImpl___redArg(O) -> O; // Thunk.fnImpl._redArg def (@& Object) : TObject
+        l_Thunk_fnImpl___redArg___boxed(O) -> O; // Thunk.fnImpl._redArg (boxed)
+        l_Thunk_get___boxed(O, O) -> O; // Thunk.get (boxed)
+        l_Thunk_map(O, O, O, O) -> O; // Thunk.map def (Erased, Erased, TObject, Object) : Object
+        l_Thunk_map___redArg(O, O) -> O; // Thunk.map._redArg def (TObject, Object) : Object
+        l_Thunk_mk___boxed(O, O) -> O; // Thunk.mk (boxed)
+        l_Thunk_pure___boxed(O, O) -> O; // Thunk.pure (boxed)
+        l_bne(O, O, O, O) -> u8; // bne def (Erased, Object, TObject, TObject) : UInt8
+        l_bne___boxed(O, O, O, O) -> O; // bne (boxed)
+        l_bne___redArg(O, O, O) -> u8; // bne._redArg def (Object, TObject, TObject) : UInt8
+        l_bne___redArg___boxed(O, O, O) -> O; // bne._redArg (boxed)
+        l_decidable__of__decidable__of__eq(O, O, u8, O) -> u8; // decidable_of_decidable_of_eq def (Erased, Erased, UInt8, Erased) : UInt8
+        l_decidable__of__decidable__of__eq___boxed(O, O, O, O) -> O; // decidable_of_decidable_of_eq (boxed)
+        l_decidable__of__decidable__of__eq___redArg(u8) -> u8; // decidable_of_decidable_of_eq._redArg def (UInt8) : UInt8
+        l_decidable__of__decidable__of__eq___redArg___boxed(O) -> O; // decidable_of_decidable_of_eq._redArg (boxed)
+        l_decidable__of__decidable__of__iff(O, O, u8, O) -> u8; // decidable_of_decidable_of_iff def (Erased, Erased, UInt8, Erased) : UInt8
+        l_decidable__of__decidable__of__iff___boxed(O, O, O, O) -> O; // decidable_of_decidable_of_iff (boxed)
+        l_decidable__of__decidable__of__iff___redArg(u8) -> u8; // decidable_of_decidable_of_iff._redArg def (UInt8) : UInt8
+        l_decidable__of__decidable__of__iff___redArg___boxed(O) -> O; // decidable_of_decidable_of_iff._redArg (boxed)
+        l_eagerReduce(O, O) -> O; // eagerReduce def (Erased, @& TObject) : TObject
+        l_eagerReduce___boxed(O, O) -> O; // eagerReduce (boxed)
+        l_eagerReduce___redArg(O) -> O; // eagerReduce._redArg def (@& TObject) : TObject
+        l_eagerReduce___redArg___boxed(O) -> O; // eagerReduce._redArg (boxed)
+        l_inline(O, O) -> O; // inline def (Erased, @& TObject) : TObject
+        l_inline___boxed(O, O) -> O; // inline (boxed)
+        l_inline___redArg(O) -> O; // inline._redArg def (@& TObject) : TObject
+        l_inline___redArg___boxed(O) -> O; // inline._redArg (boxed)
+        l_instBEqOption(O, O) -> O; // instBEqOption def (Erased, Object) : Object
+        l_instBEqOption___redArg(O) -> O; // instBEqOption._redArg def (Object) : Object
+        l_instBEqOption_beq(O, O, O, O) -> u8; // instBEqOption.beq def (Erased, Object, TObject, TObject) : UInt8
+        l_instBEqOption_beq___boxed(O, O, O, O) -> O; // instBEqOption.beq (boxed)
+        l_instBEqOption_beq___redArg(O, O, O) -> u8; // instBEqOption.beq._redArg def (Object, TObject, TObject) : UInt8
+        l_instBEqOption_beq___redArg___boxed(O, O, O) -> O; // instBEqOption.beq._redArg (boxed)
+        l_instBEqProd(O, O, O, O) -> O; // instBEqProd def (Erased, Erased, Object, Object) : Object
+        l_instBEqProd___redArg(O, O) -> O; // instBEqProd._redArg def (Object, Object) : Object
+        l_instDecidableDite(O, O, O, u8, O, O) -> u8; // instDecidableDite def (Erased, Erased, Erased, UInt8, Object, Object) : UInt8
+        l_instDecidableDite___boxed(O, O, O, O, O, O) -> O; // instDecidableDite (boxed)
+        l_instDecidableDite___redArg(u8, O, O) -> u8; // instDecidableDite._redArg def (UInt8, Object, Object) : UInt8
+        l_instDecidableDite___redArg___boxed(O, O, O) -> O; // instDecidableDite._redArg (boxed)
+        l_instDecidableEqEmpty(u8, u8) -> u8; // instDecidableEqEmpty def (UInt8, UInt8) : UInt8
+        l_instDecidableEqEmpty___boxed(O, O) -> O; // instDecidableEqEmpty (boxed)
+        l_instDecidableEqEmpty___redArg() -> u8; // instDecidableEqEmpty._redArg def (Void) : UInt8
+        l_instDecidableEqEmpty___redArg___boxed(O) -> O; // instDecidableEqEmpty._redArg (boxed)
+        l_instDecidableEqOfIff(O, O, u8) -> u8; // instDecidableEqOfIff def (Erased, Erased, UInt8) : UInt8
+        l_instDecidableEqOfIff___boxed(O, O, O) -> O; // instDecidableEqOfIff (boxed)
+        l_instDecidableEqOfIff___redArg(u8) -> u8; // instDecidableEqOfIff._redArg def (UInt8) : UInt8
+        l_instDecidableEqOfIff___redArg___boxed(O) -> O; // instDecidableEqOfIff._redArg (boxed)
+        l_instDecidableEqOfLawfulBEq(O, O, O, O, O) -> u8; // instDecidableEqOfLawfulBEq def (Erased, Object, Erased, TObject, TObject) : UInt8
+        l_instDecidableEqOfLawfulBEq___boxed(O, O, O, O, O) -> O; // instDecidableEqOfLawfulBEq (boxed)
+        l_instDecidableEqOfLawfulBEq___redArg(O, O, O) -> u8; // instDecidableEqOfLawfulBEq._redArg def (Object, TObject, TObject) : UInt8
+        l_instDecidableEqOfLawfulBEq___redArg___boxed(O, O, O) -> O; // instDecidableEqOfLawfulBEq._redArg (boxed)
+        l_instDecidableEqPEmpty(u8, u8) -> u8; // instDecidableEqPEmpty def (UInt8, UInt8) : UInt8
+        l_instDecidableEqPEmpty___boxed(O, O) -> O; // instDecidableEqPEmpty (boxed)
+        l_instDecidableEqPEmpty___redArg() -> u8; // instDecidableEqPEmpty._redArg def (Void) : UInt8
+        l_instDecidableEqPEmpty___redArg___boxed(O) -> O; // instDecidableEqPEmpty._redArg (boxed)
+        l_instDecidableEqPSigma(O, O, O, O, O, O) -> u8; // instDecidableEqPSigma def (Erased, Erased, Object, Object, Object, Object) : UInt8
+        l_instDecidableEqPSigma___boxed(O, O, O, O, O, O) -> O; // instDecidableEqPSigma (boxed)
+        l_instDecidableEqPSigma___redArg(O, O, O, O) -> u8; // instDecidableEqPSigma._redArg def (Object, Object, Object, Object) : UInt8
+        l_instDecidableEqPSigma___redArg___boxed(O, O, O, O) -> O; // instDecidableEqPSigma._redArg (boxed)
+        l_instDecidableEqPUnit(O, O) -> u8; // instDecidableEqPUnit def (Tagged, Tagged) : UInt8
+        l_instDecidableEqPUnit___boxed(O, O) -> O; // instDecidableEqPUnit (boxed)
+        l_instDecidableEqPUnit___redArg() -> u8; // instDecidableEqPUnit._redArg def (Void) : UInt8
+        l_instDecidableEqPUnit___redArg___boxed(O) -> O; // instDecidableEqPUnit._redArg (boxed)
+        l_instDecidableEqProd(O, O, O, O, O, O) -> u8; // instDecidableEqProd def (Erased, Erased, Object, Object, Object, Object) : UInt8
+        l_instDecidableEqProd___boxed(O, O, O, O, O, O) -> O; // instDecidableEqProd (boxed)
+        l_instDecidableEqProd___redArg(O, O, O, O) -> u8; // instDecidableEqProd._redArg def (Object, Object, Object, Object) : UInt8
+        l_instDecidableEqProd___redArg___boxed(O, O, O, O) -> O; // instDecidableEqProd._redArg (boxed)
+        l_instDecidableEqSigma(O, O, O, O, O, O) -> u8; // instDecidableEqSigma def (Erased, Erased, Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSigma___boxed(O, O, O, O, O, O) -> O; // instDecidableEqSigma (boxed)
+        l_instDecidableEqSigma___redArg(O, O, O, O) -> u8; // instDecidableEqSigma._redArg def (Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSigma___redArg___boxed(O, O, O, O) -> O; // instDecidableEqSigma._redArg (boxed)
+        l_instDecidableEqSum(O, O, O, O, O, O) -> u8; // instDecidableEqSum def (Erased, Erased, Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSum___boxed(O, O, O, O, O, O) -> O; // instDecidableEqSum (boxed)
+        l_instDecidableEqSum___redArg(O, O, O, O) -> u8; // instDecidableEqSum._redArg def (Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSum___redArg___boxed(O, O, O, O) -> O; // instDecidableEqSum._redArg (boxed)
+        l_instDecidableEqSum_decEq(O, O, O, O, O, O) -> u8; // instDecidableEqSum.decEq def (Erased, Erased, Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSum_decEq___boxed(O, O, O, O, O, O) -> O; // instDecidableEqSum.decEq (boxed)
+        l_instDecidableEqSum_decEq___redArg(O, O, O, O) -> u8; // instDecidableEqSum.decEq._redArg def (Object, Object, Object, Object) : UInt8
+        l_instDecidableEqSum_decEq___redArg___boxed(O, O, O, O) -> O; // instDecidableEqSum.decEq._redArg (boxed)
+        l_instDecidableIff(O, O, u8, u8) -> u8; // instDecidableIff def (Erased, Erased, UInt8, UInt8) : UInt8
+        l_instDecidableIff___boxed(O, O, O, O) -> O; // instDecidableIff (boxed)
+        l_instDecidableIff___redArg(u8, u8) -> u8; // instDecidableIff._redArg def (UInt8, UInt8) : UInt8
+        l_instDecidableIff___redArg___boxed(O, O) -> O; // instDecidableIff._redArg (boxed)
+        l_instHasEquivOfSetoid(O, O) -> O; // instHasEquivOfSetoid def (Erased, Tagged) : Tagged
+        l_instHasEquivOfSetoid___redArg() -> O; // instHasEquivOfSetoid._redArg def (Void) : Tagged
+        l_instHasEquivOfSetoid___redArg___boxed(O) -> O; // instHasEquivOfSetoid._redArg (boxed)
+        l_instInhabitedForInStep(O, O) -> O; // instInhabitedForInStep def (Erased, TObject) : Object
+        l_instInhabitedForInStep___redArg(O) -> O; // instInhabitedForInStep._redArg def (TObject) : Object
+        l_instInhabitedForInStep_default(O, O) -> O; // instInhabitedForInStep.default def (Erased, TObject) : Object
+        l_instInhabitedForInStep_default___redArg(O) -> O; // instInhabitedForInStep.default._redArg def (TObject) : Object
+        l_instInhabitedMProd(O, O, O, O) -> O; // instInhabitedMProd def (Erased, Erased, TObject, TObject) : Object
+        l_instInhabitedMProd___redArg(O, O) -> O; // instInhabitedMProd._redArg def (TObject, TObject) : Object
+        l_instInhabitedPProd(O, O, O, O) -> O; // instInhabitedPProd def (Erased, Erased, TObject, TObject) : Object
+        l_instInhabitedPProd___redArg(O, O) -> O; // instInhabitedPProd._redArg def (TObject, TObject) : Object
+        l_instInhabitedProd(O, O, O, O) -> O; // instInhabitedProd def (Erased, Erased, TObject, TObject) : Object
+        l_instInhabitedProd___redArg(O, O) -> O; // instInhabitedProd._redArg def (TObject, TObject) : Object
+        l_instInhabitedTask(O, O) -> O; // instInhabitedTask def (Erased, TObject) : Object
+        l_instInhabitedTask___redArg(O) -> O; // instInhabitedTask._redArg def (TObject) : Object
+        l_instInhabitedTask_default(O, O) -> O; // instInhabitedTask.default def (Erased, TObject) : Object
+        l_instInhabitedTask_default___redArg(O) -> O; // instInhabitedTask.default._redArg def (TObject) : Object
+        l_instInhabitedThunk(O, O) -> O; // instInhabitedThunk def (Erased, TObject) : Object
+        l_instInhabitedThunk___redArg(O) -> O; // instInhabitedThunk._redArg def (TObject) : Object
+        l_iteInduction(O, O, u8, O, O, O, O, O) -> O; // iteInduction def (Erased, Erased, UInt8, Erased, @& TObject, @& TObject, TObject, TObject) : TObject
+        l_iteInduction___boxed(O, O, O, O, O, O, O, O) -> O; // iteInduction (boxed)
+        l_iteInduction___redArg(u8, O, O) -> O; // iteInduction._redArg def (UInt8, TObject, TObject) : TObject
+        l_iteInduction___redArg___boxed(O, O, O) -> O; // iteInduction._redArg (boxed)
+        l_noConfusionEnum(O, O, O, O, O, O) -> O; // noConfusionEnum def (Erased, Object, Erased, TObject, TObject, Erased) : TObject
+        l_noConfusionEnum___redArg(O, O, O) -> O; // noConfusionEnum._redArg def (Object, TObject, TObject) : TObject
+        l_strictAnd___boxed(O, O) -> O; // strictAnd (boxed)
+        l_strictOr___boxed(O, O) -> O; // strictOr (boxed)
+        l_thunkCoe(O) -> O; // thunkCoe def (Erased) : Object
+        l_thunkCoe___redArg() -> O; // thunkCoe._redArg def (Void) : Object
+        l_thunkCoe___redArg___boxed(O) -> O; // thunkCoe._redArg (boxed)
+        l_toBoolUsing(O, u8) -> u8; // toBoolUsing def (Erased, UInt8) : UInt8
+        l_toBoolUsing___boxed(O, O) -> O; // toBoolUsing (boxed)
+        l_toBoolUsing___redArg(u8) -> u8; // toBoolUsing._redArg def (UInt8) : UInt8
+        l_toBoolUsing___redArg___boxed(O) -> O; // toBoolUsing._redArg (boxed)
+    ];
+    extern_boxed [
+        l_Task_pure___boxed = lean_task_pure(void, O) -> O; // Task.pure (boxed, over its extern symbol)
+    ];
+    aliases [l_term_u2205, l_term_x7b_x7d];
+    globals [l_Task_Priority_dedicated, l_Task_Priority_default, l_Task_Priority_max, l_instInhabitedNonScalar, l_instInhabitedNonScalar_default, l_instInhabitedPNonScalar, l_instInhabitedPNonScalar_default, l_instInhabitedPUnit, l_instInhabitedProp, l_instInhabitedTrue, l_instTransIff];
+    scalar_globals [l_instDecidableFalse: u8, l_instDecidableTrue: u8];
+    port "flip" = crate::core_data::init::core::flip {
+        fn l_flip(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_flip___redArg(x3, x4, x5);
+    }
+    port "instBEqProd._redArg._lam_0" = crate::core_data::init::core::inst_beq_prod_lam {
+        fn l_instBEqProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> u8;
+        boxed l_instBEqProd___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_data_ac = "Init.Data.AC";
     initializers runtime_initialize_Init_Data_AC, meta_initialize_Init_Data_AC, initialize_Init_Data_AC;
     imports [
@@ -1151,6 +1516,457 @@ lean_obj::export! {
         boxed l_Lean_Data_AC_norm___boxed;
         red_arg l_Lean_Data_AC_norm___redArg(x1, x2, x3 borrowed) boxed l_Lean_Data_AC_norm___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    module init_data_array_basic = "Init.Data.Array.Basic";
+    initializers runtime_initialize_Init_Data_Array_Basic, meta_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+    imports [
+        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Init_GetElem: runtime_initialize_Init_GetElem, initialize_Init_GetElem;
+        Init_Data_List_ToArrayImpl: runtime_initialize_Init_Data_List_ToArrayImpl, initialize_Init_Data_List_ToArrayImpl;
+        Init_Data_Array_Set: runtime_initialize_Init_Data_Array_Set, initialize_Init_Data_Array_Set;
+        Init_WF: runtime_initialize_Init_WF, initialize_Init_WF;
+        Init_MetaTypes: runtime_initialize_Init_MetaTypes, initialize_Init_MetaTypes;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Init_GetElem, runtime_initialize_Init_Data_List_ToArrayImpl, runtime_initialize_Init_Data_Array_Set, runtime_initialize_Init_WF, runtime_initialize_Init_WFTactics] meta [runtime_initialize_Init_MetaTypes];
+    forward [
+        l_Array_all(O, O, O, O, O) -> u8; // Array.all def (Erased, Object, Object, @& TObject, TObject) : UInt8
+        l_Array_allDiff(O, O, O) -> u8; // Array.allDiff def (Erased, Object, @& Object) : UInt8
+        l_Array_allDiff___boxed(O, O, O) -> O; // Array.allDiff (boxed)
+        l_Array_allDiff___redArg(O, O) -> u8; // Array.allDiff._redArg def (Object, @& Object) : UInt8
+        l_Array_allDiff___redArg___boxed(O, O) -> O; // Array.allDiff._redArg (boxed)
+        l_Array_allM(O, O, O, O, O, O, O) -> O; // Array.allM def (Erased, Erased, Object, TObject, Object, @& TObject, TObject) : TObject
+        l_Array_allM___boxed(O, O, O, O, O, O, O) -> O; // Array.allM (boxed)
+        l_Array_allM___redArg(O, O, O, O, O) -> O; // Array.allM._redArg def (Object, TObject, Object, @& TObject, TObject) : TObject
+        l_Array_allM___redArg___boxed(O, O, O, O, O) -> O; // Array.allM._redArg (boxed)
+        l_Array_all___boxed(O, O, O, O, O) -> O; // Array.all (boxed)
+        l_Array_all___redArg(O, O, O, O) -> u8; // Array.all._redArg def (Object, Object, @& TObject, TObject) : UInt8
+        l_Array_all___redArg___boxed(O, O, O, O) -> O; // Array.all._redArg (boxed)
+        l_Array_any(O, O, O, O, O) -> u8; // Array.any def (Erased, Object, Object, @& TObject, TObject) : UInt8
+        l_Array_anyMUnsafe(O, O, O, O, O, O, O) -> O; // Array.anyMUnsafe def (Erased, Erased, Object, TObject, Object, @& TObject, TObject) : TObject
+        l_Array_anyMUnsafe___boxed(O, O, O, O, O, O, O) -> O; // Array.anyMUnsafe (boxed)
+        l_Array_anyMUnsafe___redArg(O, O, O, O, O) -> O; // Array.anyMUnsafe._redArg def (Object, TObject, Object, @& TObject, TObject) : TObject
+        l_Array_anyMUnsafe___redArg___boxed(O, O, O, O, O) -> O; // Array.anyMUnsafe._redArg (boxed)
+        l_Array_anyM_loop(O, O, O, O, O, O, O, O) -> O; // Array.anyM.loop def (Erased, Erased, Object, TObject, Object, TObject, Erased, TObject) : TObject
+        l_Array_anyM_loop___redArg(O, O, O, O, O) -> O; // Array.anyM.loop._redArg def (Object, TObject, Object, TObject, TObject) : TObject
+        l_Array_any___boxed(O, O, O, O, O) -> O; // Array.any (boxed)
+        l_Array_any___redArg(O, O, O, O) -> u8; // Array.any._redArg def (Object, Object, @& TObject, TObject) : UInt8
+        l_Array_any___redArg___boxed(O, O, O, O) -> O; // Array.any._redArg (boxed)
+        l_Array_appendList(O, O, O) -> O; // Array.appendList def (Erased, Object, TObject) : Object
+        l_Array_appendList___redArg(O, O) -> O; // Array.appendList._redArg def (Object, TObject) : Object
+        l_Array_back(O, O, O) -> O; // Array.back def (Erased, @& Object, Erased) : TObject
+        l_Array_back___boxed(O, O, O) -> O; // Array.back (boxed)
+        l_Array_back___redArg(O) -> O; // Array.back._redArg def (@& Object) : TObject
+        l_Array_back___redArg___boxed(O) -> O; // Array.back._redArg (boxed)
+        l_Array_back_x21(O, O, O) -> O; // Array.back! def (Erased, @& TObject, @& Object) : TObject
+        l_Array_back_x21___boxed(O, O, O) -> O; // Array.back! (boxed)
+        l_Array_back_x21___redArg(O, O) -> O; // Array.back!._redArg def (@& TObject, @& Object) : TObject
+        l_Array_back_x21___redArg___boxed(O, O) -> O; // Array.back!._redArg (boxed)
+        l_Array_back_x3f(O, O) -> O; // Array.back? def (Erased, @& Object) : TObject
+        l_Array_back_x3f___boxed(O, O) -> O; // Array.back? (boxed)
+        l_Array_back_x3f___redArg(O) -> O; // Array.back?._redArg def (@& Object) : TObject
+        l_Array_back_x3f___redArg___boxed(O) -> O; // Array.back?._redArg (boxed)
+        l_Array_contains(O, O, O, O) -> u8; // Array.contains def (Erased, Object, Object, TObject) : UInt8
+        l_Array_contains___boxed(O, O, O, O) -> O; // Array.contains (boxed)
+        l_Array_contains___redArg(O, O, O) -> u8; // Array.contains._redArg def (Object, Object, TObject) : UInt8
+        l_Array_contains___redArg___boxed(O, O, O) -> O; // Array.contains._redArg (boxed)
+        l_Array_count(O, O, O, O) -> O; // Array.count def (Erased, Object, TObject, Object) : TObject
+        l_Array_countP(O, O, O) -> O; // Array.countP def (Erased, Object, Object) : TObject
+        l_Array_countP___redArg(O, O) -> O; // Array.countP._redArg def (Object, Object) : TObject
+        l_Array_count___redArg(O, O, O) -> O; // Array.count._redArg def (Object, TObject, Object) : TObject
+        l_Array_drop(O, O, O) -> O; // Array.drop def (Erased, @& Object, TObject) : Object
+        l_Array_drop___boxed(O, O, O) -> O; // Array.drop (boxed)
+        l_Array_drop___redArg(O, O) -> O; // Array.drop._redArg def (@& Object, TObject) : Object
+        l_Array_drop___redArg___boxed(O, O) -> O; // Array.drop._redArg (boxed)
+        l_Array_elem(O, O, O, O) -> u8; // Array.elem def (Erased, Object, TObject, Object) : UInt8
+        l_Array_elem___boxed(O, O, O, O) -> O; // Array.elem (boxed)
+        l_Array_elem___redArg(O, O, O) -> u8; // Array.elem._redArg def (Object, TObject, Object) : UInt8
+        l_Array_elem___redArg___boxed(O, O, O) -> O; // Array.elem._redArg (boxed)
+        l_Array_erase(O, O, O, O) -> O; // Array.erase def (Erased, Object, Object, TObject) : Object
+        l_Array_eraseIdx(O, O, O, O) -> O; // Array.eraseIdx def (Erased, Object, TObject, Erased) : Object
+        l_Array_eraseIdx___redArg(O, O) -> O; // Array.eraseIdx._redArg def (Object, TObject) : Object
+        l_Array_eraseIdx_x21(O, O, O) -> O; // Array.eraseIdx! def (Erased, Object, TObject) : Object
+        l_Array_eraseIdx_x21___redArg(O, O) -> O; // Array.eraseIdx!._redArg def (Object, TObject) : Object
+        l_Array_eraseP(O, O, O) -> O; // Array.eraseP def (Erased, Object, Object) : Object
+        l_Array_eraseP___redArg(O, O) -> O; // Array.eraseP._redArg def (Object, Object) : Object
+        l_Array_eraseReps(O, O, O) -> O; // Array.eraseReps def (Erased, Object, Object) : Object
+        l_Array_eraseReps___redArg(O, O) -> O; // Array.eraseReps._redArg def (Object, Object) : Object
+        l_Array_erase___redArg(O, O, O) -> O; // Array.erase._redArg def (Object, Object, TObject) : Object
+        l_Array_filter(O, O, O, O, O) -> O; // Array.filter def (Erased, Object, Object, @& TObject, @& TObject) : Object
+        l_Array_filterMap(O, O, O, O, O, O) -> O; // Array.filterMap def (Erased, Erased, Object, Object, @& TObject, @& TObject) : Object
+        l_Array_filterMapM(O, O, O, O, O, O, O, O) -> O; // Array.filterMapM def (Erased, Erased, Erased, Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_filterMapM___boxed(O, O, O, O, O, O, O, O) -> O; // Array.filterMapM (boxed)
+        l_Array_filterMapM___redArg(O, O, O, O, O) -> O; // Array.filterMapM._redArg def (Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_filterMapM___redArg___boxed(O, O, O, O, O) -> O; // Array.filterMapM._redArg (boxed)
+        l_Array_filterMap___boxed(O, O, O, O, O, O) -> O; // Array.filterMap (boxed)
+        l_Array_filterMap___redArg(O, O, O, O) -> O; // Array.filterMap._redArg def (Object, Object, @& TObject, @& TObject) : TObject
+        l_Array_filterMap___redArg___boxed(O, O, O, O) -> O; // Array.filterMap._redArg (boxed)
+        l_Array_filterRevM(O, O, O, O, O, O, O) -> O; // Array.filterRevM def (Erased, Erased, Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_filterRevM___boxed(O, O, O, O, O, O, O) -> O; // Array.filterRevM (boxed)
+        l_Array_filterRevM___redArg(O, O, O, O, O) -> O; // Array.filterRevM._redArg def (Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_filterRevM___redArg___boxed(O, O, O, O, O) -> O; // Array.filterRevM._redArg (boxed)
+        l_Array_filter___boxed(O, O, O, O, O) -> O; // Array.filter (boxed)
+        l_Array_filter___redArg(O, O, O, O) -> O; // Array.filter._redArg def (Object, Object, @& TObject, @& TObject) : Object
+        l_Array_filter___redArg___boxed(O, O, O, O) -> O; // Array.filter._redArg (boxed)
+        l_Array_finIdxOf_x3f(O, O, O, O) -> O; // Array.finIdxOf? def (Erased, Object, @& Object, TObject) : TObject
+        l_Array_finIdxOf_x3f___boxed(O, O, O, O) -> O; // Array.finIdxOf? (boxed)
+        l_Array_finIdxOf_x3f___redArg(O, O, O) -> O; // Array.finIdxOf?._redArg def (Object, @& Object, TObject) : TObject
+        l_Array_finIdxOf_x3f___redArg___boxed(O, O, O) -> O; // Array.finIdxOf?._redArg (boxed)
+        l_Array_findFinIdx_x3f(O, O, O) -> O; // Array.findFinIdx? def (Erased, Object, @& Object) : TObject
+        l_Array_findFinIdx_x3f___boxed(O, O, O) -> O; // Array.findFinIdx? (boxed)
+        l_Array_findFinIdx_x3f___redArg(O, O) -> O; // Array.findFinIdx?._redArg def (Object, @& Object) : TObject
+        l_Array_findFinIdx_x3f___redArg___boxed(O, O) -> O; // Array.findFinIdx?._redArg (boxed)
+        l_Array_findIdx(O, O, O) -> O; // Array.findIdx def (Erased, Object, @& Object) : TObject
+        l_Array_findIdxM_x3f(O, O, O, O, O) -> O; // Array.findIdxM? def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_findIdxM_x3f___redArg(O, O, O) -> O; // Array.findIdxM?._redArg def (Object, TObject, Object) : TObject
+        l_Array_findIdx___boxed(O, O, O) -> O; // Array.findIdx (boxed)
+        l_Array_findIdx___redArg(O, O) -> O; // Array.findIdx._redArg def (Object, @& Object) : TObject
+        l_Array_findIdx___redArg___boxed(O, O) -> O; // Array.findIdx._redArg (boxed)
+        l_Array_findIdx_x3f(O, O, O) -> O; // Array.findIdx? def (Erased, Object, @& Object) : TObject
+        l_Array_findIdx_x3f___boxed(O, O, O) -> O; // Array.findIdx? (boxed)
+        l_Array_findIdx_x3f___redArg(O, O) -> O; // Array.findIdx?._redArg def (Object, @& Object) : TObject
+        l_Array_findIdx_x3f___redArg___boxed(O, O) -> O; // Array.findIdx?._redArg (boxed)
+        l_Array_findIdx_x3f_loop(O, O, O, O) -> O; // Array.findIdx?.loop def (Erased, Object, @& Object, TObject) : TObject
+        l_Array_findIdx_x3f_loop___boxed(O, O, O, O) -> O; // Array.findIdx?.loop (boxed)
+        l_Array_findIdx_x3f_loop___redArg(O, O, O) -> O; // Array.findIdx?.loop._redArg def (Object, @& Object, TObject) : TObject
+        l_Array_findIdx_x3f_loop___redArg___boxed(O, O, O) -> O; // Array.findIdx?.loop._redArg (boxed)
+        l_Array_findM_x3f(O, O, O, O, O) -> O; // Array.findM? def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_findM_x3f___redArg(O, O, O) -> O; // Array.findM?._redArg def (Object, TObject, Object) : TObject
+        l_Array_findRevM_x3f(O, O, O, O, O) -> O; // Array.findRevM? def (Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_findRevM_x3f___redArg(O, O, O) -> O; // Array.findRevM?._redArg def (Object, TObject, Object) : TObject
+        l_Array_findRev_x3f(O, O, O) -> O; // Array.findRev? def (Erased, Object, Object) : TObject
+        l_Array_findRev_x3f___redArg(O, O) -> O; // Array.findRev?._redArg def (Object, Object) : TObject
+        l_Array_findSomeM_x3f(O, O, O, O, O, O) -> O; // Array.findSomeM? def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_findSomeM_x3f___redArg(O, O, O) -> O; // Array.findSomeM?._redArg def (Object, TObject, Object) : TObject
+        l_Array_findSomeRevM_x3f(O, O, O, O, O, O) -> O; // Array.findSomeRevM? def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_findSomeRevM_x3f___redArg(O, O, O) -> O; // Array.findSomeRevM?._redArg def (Object, TObject, Object) : TObject
+        l_Array_findSomeRev_x3f(O, O, O, O) -> O; // Array.findSomeRev? def (Erased, Erased, Object, Object) : TObject
+        l_Array_findSomeRev_x3f___redArg(O, O) -> O; // Array.findSomeRev?._redArg def (Object, Object) : TObject
+        l_Array_findSome_x21(O, O, O, O, O) -> O; // Array.findSome! def (Erased, Erased, @& TObject, Object, Object) : TObject
+        l_Array_findSome_x21___boxed(O, O, O, O, O) -> O; // Array.findSome! (boxed)
+        l_Array_findSome_x21___redArg(O, O, O) -> O; // Array.findSome!._redArg def (@& TObject, Object, Object) : TObject
+        l_Array_findSome_x21___redArg___boxed(O, O, O) -> O; // Array.findSome!._redArg (boxed)
+        l_Array_findSome_x3f(O, O, O, O) -> O; // Array.findSome? def (Erased, Erased, Object, Object) : TObject
+        l_Array_findSome_x3f___redArg(O, O) -> O; // Array.findSome?._redArg def (Object, Object) : TObject
+        l_Array_find_x3f(O, O, O) -> O; // Array.find? def (Erased, Object, Object) : TObject
+        l_Array_find_x3f___redArg(O, O) -> O; // Array.find?._redArg def (Object, Object) : TObject
+        l_Array_firstM(O, O, O, O, O, O) -> O; // Array.firstM def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_firstM___redArg(O, O, O) -> O; // Array.firstM._redArg def (Object, TObject, Object) : TObject
+        l_Array_flatMap(O, O, O, O) -> O; // Array.flatMap def (Erased, Erased, Object, Object) : Object
+        l_Array_flatMapM(O, O, O, O, O, O) -> O; // Array.flatMapM def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_flatMapM___redArg(O, O, O) -> O; // Array.flatMapM._redArg def (Object, TObject, Object) : TObject
+        l_Array_flatMap___redArg(O, O) -> O; // Array.flatMap._redArg def (Object, Object) : Object
+        l_Array_flatten(O, O) -> O; // Array.flatten def (Erased, Object) : Object
+        l_Array_flatten___redArg(O) -> O; // Array.flatten._redArg def (Object) : Object
+        l_Array_foldl(O, O, O, O, O, O, O) -> O; // Array.foldl def (Erased, Erased, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldlMUnsafe(O, O, O, O, O, O, O, O, O) -> O; // Array.foldlMUnsafe def (Erased, Erased, Erased, Object, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldlMUnsafe___boxed(O, O, O, O, O, O, O, O, O) -> O; // Array.foldlMUnsafe (boxed)
+        l_Array_foldlMUnsafe___redArg(O, O, O, O, O, O) -> O; // Array.foldlMUnsafe._redArg def (Object, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldlMUnsafe___redArg___boxed(O, O, O, O, O, O) -> O; // Array.foldlMUnsafe._redArg (boxed)
+        l_Array_foldlM_loop(O, O, O, O, O, O, O, O, O, O, O) -> O; // Array.foldlM.loop def (Erased, Erased, Erased, Object, TObject, Object, TObject, Erased, @& TObject, TObject, TObject) : TObject
+        l_Array_foldlM_loop___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Array.foldlM.loop (boxed)
+        l_Array_foldlM_loop___redArg(O, O, O, O, O, O, O) -> O; // Array.foldlM.loop._redArg def (Object, TObject, Object, TObject, @& TObject, TObject, TObject) : TObject
+        l_Array_foldlM_loop___redArg___boxed(O, O, O, O, O, O, O) -> O; // Array.foldlM.loop._redArg (boxed)
+        l_Array_foldl___boxed(O, O, O, O, O, O, O) -> O; // Array.foldl (boxed)
+        l_Array_foldl___redArg(O, O, O, O, O) -> O; // Array.foldl._redArg def (TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldl___redArg___boxed(O, O, O, O, O) -> O; // Array.foldl._redArg (boxed)
+        l_Array_foldr(O, O, O, O, O, O, O) -> O; // Array.foldr def (Erased, Erased, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldrMUnsafe(O, O, O, O, O, O, O, O, O) -> O; // Array.foldrMUnsafe def (Erased, Erased, Erased, Object, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldrMUnsafe___boxed(O, O, O, O, O, O, O, O, O) -> O; // Array.foldrMUnsafe (boxed)
+        l_Array_foldrMUnsafe___redArg(O, O, O, O, O, O) -> O; // Array.foldrMUnsafe._redArg def (Object, TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldrMUnsafe___redArg___boxed(O, O, O, O, O, O) -> O; // Array.foldrMUnsafe._redArg (boxed)
+        l_Array_foldrM_fold(O, O, O, O, O, O, O, O, O, O) -> O; // Array.foldrM.fold def (Erased, Erased, Erased, Object, TObject, Object, TObject, @& TObject, Erased, TObject) : TObject
+        l_Array_foldrM_fold___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Array.foldrM.fold (boxed)
+        l_Array_foldrM_fold___redArg(O, O, O, O, O, O) -> O; // Array.foldrM.fold._redArg def (Object, TObject, Object, TObject, @& TObject, TObject) : TObject
+        l_Array_foldrM_fold___redArg___boxed(O, O, O, O, O, O) -> O; // Array.foldrM.fold._redArg (boxed)
+        l_Array_foldr___boxed(O, O, O, O, O, O, O) -> O; // Array.foldr (boxed)
+        l_Array_foldr___redArg(O, O, O, O, O) -> O; // Array.foldr._redArg def (TObject, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_foldr___redArg___boxed(O, O, O, O, O) -> O; // Array.foldr._redArg (boxed)
+        l_Array_forIn_x27_loop(O, O, O, O, O, O, O, O, O) -> O; // Array.forIn'.loop def (Erased, Erased, Erased, Object, Object, TObject, @& TObject, Erased, TObject) : TObject
+        l_Array_forIn_x27_loop___boxed(O, O, O, O, O, O, O, O, O) -> O; // Array.forIn'.loop (boxed)
+        l_Array_forIn_x27_loop___redArg(O, O, O, O, O) -> O; // Array.forIn'.loop._redArg def (Object, Object, TObject, @& TObject, TObject) : TObject
+        l_Array_forIn_x27_loop___redArg___boxed(O, O, O, O, O) -> O; // Array.forIn'.loop._redArg (boxed)
+        l_Array_forRevM(O, O, O, O, O, O, O) -> O; // Array.forRevM def (Erased, Erased, Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_forRevM___boxed(O, O, O, O, O, O, O) -> O; // Array.forRevM (boxed)
+        l_Array_forRevM___redArg(O, O, O, O, O) -> O; // Array.forRevM._redArg def (Object, TObject, Object, @& TObject, @& TObject) : TObject
+        l_Array_forRevM___redArg___boxed(O, O, O, O, O) -> O; // Array.forRevM._redArg (boxed)
+        l_Array_getEvenElems(O, O) -> O; // Array.getEvenElems def (Erased, Object) : Object
+        l_Array_getEvenElems___redArg(O) -> O; // Array.getEvenElems._redArg def (Object) : Object
+        l_Array_getMax_x3f(O, O, O) -> O; // Array.getMax? def (Erased, Object, Object) : TObject
+        l_Array_getMax_x3f___redArg(O, O) -> O; // Array.getMax?._redArg def (Object, Object) : TObject
+        l_Array_idxOf(O, O, O, O) -> O; // Array.idxOf def (Erased, Object, TObject, @& Object) : TObject
+        l_Array_idxOfAux(O, O, O, O, O) -> O; // Array.idxOfAux def (Erased, Object, @& Object, TObject, TObject) : TObject
+        l_Array_idxOfAux___boxed(O, O, O, O, O) -> O; // Array.idxOfAux (boxed)
+        l_Array_idxOfAux___redArg(O, O, O, O) -> O; // Array.idxOfAux._redArg def (Object, @& Object, TObject, TObject) : TObject
+        l_Array_idxOfAux___redArg___boxed(O, O, O, O) -> O; // Array.idxOfAux._redArg (boxed)
+        l_Array_idxOf___boxed(O, O, O, O) -> O; // Array.idxOf (boxed)
+        l_Array_idxOf___redArg(O, O, O) -> O; // Array.idxOf._redArg def (Object, TObject, @& Object) : TObject
+        l_Array_idxOf___redArg___boxed(O, O, O) -> O; // Array.idxOf._redArg (boxed)
+        l_Array_idxOf_x3f(O, O, O, O) -> O; // Array.idxOf? def (Erased, Object, @& Object, TObject) : TObject
+        l_Array_idxOf_x3f___boxed(O, O, O, O) -> O; // Array.idxOf? (boxed)
+        l_Array_idxOf_x3f___redArg(O, O, O) -> O; // Array.idxOf?._redArg def (Object, @& Object, TObject) : TObject
+        l_Array_idxOf_x3f___redArg___boxed(O, O, O) -> O; // Array.idxOf?._redArg (boxed)
+        l_Array_insertIdx(O, O, O, O, O) -> O; // Array.insertIdx def (Erased, Object, @& TObject, TObject, Erased) : Object
+        l_Array_insertIdxIfInBounds(O, O, O, O) -> O; // Array.insertIdxIfInBounds def (Erased, Object, @& TObject, TObject) : Object
+        l_Array_insertIdxIfInBounds___boxed(O, O, O, O) -> O; // Array.insertIdxIfInBounds (boxed)
+        l_Array_insertIdxIfInBounds___redArg(O, O, O) -> O; // Array.insertIdxIfInBounds._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_insertIdxIfInBounds___redArg___boxed(O, O, O) -> O; // Array.insertIdxIfInBounds._redArg (boxed)
+        l_Array_insertIdx___boxed(O, O, O, O, O) -> O; // Array.insertIdx (boxed)
+        l_Array_insertIdx___redArg(O, O, O) -> O; // Array.insertIdx._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_insertIdx___redArg___boxed(O, O, O) -> O; // Array.insertIdx._redArg (boxed)
+        l_Array_insertIdx_x21(O, O, O, O) -> O; // Array.insertIdx! def (Erased, Object, @& TObject, TObject) : Object
+        l_Array_insertIdx_x21___boxed(O, O, O, O) -> O; // Array.insertIdx! (boxed)
+        l_Array_insertIdx_x21___redArg(O, O, O) -> O; // Array.insertIdx!._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_insertIdx_x21___redArg___boxed(O, O, O) -> O; // Array.insertIdx!._redArg (boxed)
+        l_Array_instAppend(O) -> O; // Array.instAppend def (Erased) : Object
+        l_Array_instAppend___redArg() -> O; // Array.instAppend._redArg def (Void) : Object
+        l_Array_instAppend___redArg___boxed(O) -> O; // Array.instAppend._redArg (boxed)
+        l_Array_instBEq(O, O) -> O; // Array.instBEq def (Erased, Object) : Object
+        l_Array_instBEq___redArg(O) -> O; // Array.instBEq._redArg def (Object) : Object
+        l_Array_instBEq___redArg___lam__0___boxed(O, O, O) -> O; // Array.instBEq._redArg._lam_0 (boxed)
+        l_Array_instEmptyCollection(O) -> O; // Array.instEmptyCollection def (Erased) : Object
+        l_Array_instEmptyCollection___redArg() -> O; // Array.instEmptyCollection._redArg def (Void) : Object
+        l_Array_instEmptyCollection___redArg___boxed(O) -> O; // Array.instEmptyCollection._redArg (boxed)
+        l_Array_instForIn_x27InferInstanceMembershipOfMonad(O, O, O) -> O; // Array.instForIn'InferInstanceMembershipOfMonad def (Erased, Erased, Object) : TObject
+        l_Array_instForIn_x27InferInstanceMembershipOfMonad___redArg(O) -> O; // Array.instForIn'InferInstanceMembershipOfMonad._redArg def (Object) : TObject
+        l_Array_instForIn_x27InferInstanceMembershipOfMonad___redArg___lam__0(O, O, O, O, O) -> O; // Array.instForIn'InferInstanceMembershipOfMonad._redArg._lam_0 def (Object, Erased, Object, TObject, TObject) : TObject
+        l_Array_instForMOfMonad(O, O, O) -> O; // Array.instForMOfMonad def (Erased, Erased, Object) : TObject
+        l_Array_instForMOfMonad___redArg(O) -> O; // Array.instForMOfMonad._redArg def (Object) : TObject
+        l_Array_instGetElemUSizeLtNatToNatSize(O) -> O; // Array.instGetElemUSizeLtNatToNatSize def (Erased) : TObject
+        l_Array_instGetElemUSizeLtNatToNatSize___redArg() -> O; // Array.instGetElemUSizeLtNatToNatSize._redArg def (Void) : TObject
+        l_Array_instGetElemUSizeLtNatToNatSize___redArg___boxed(O) -> O; // Array.instGetElemUSizeLtNatToNatSize._redArg (boxed)
+        l_Array_instHAppendList(O) -> O; // Array.instHAppendList def (Erased) : Object
+        l_Array_instHAppendList___redArg() -> O; // Array.instHAppendList._redArg def (Void) : Object
+        l_Array_instHAppendList___redArg___boxed(O) -> O; // Array.instHAppendList._redArg (boxed)
+        l_Array_instInhabited(O) -> O; // Array.instInhabited def (Erased) : Object
+        l_Array_instInhabited___redArg() -> O; // Array.instInhabited._redArg def (Void) : Object
+        l_Array_instInhabited___redArg___boxed(O) -> O; // Array.instInhabited._redArg (boxed)
+        l_Array_instLE(O, O) -> O; // Array.instLE def (Erased, Tagged) : Tagged
+        l_Array_instLE___redArg() -> O; // Array.instLE._redArg def (Void) : Tagged
+        l_Array_instLE___redArg___boxed(O) -> O; // Array.instLE._redArg (boxed)
+        l_Array_instLT(O, O) -> O; // Array.instLT def (Erased, Tagged) : Tagged
+        l_Array_instLT___redArg() -> O; // Array.instLT._redArg def (Void) : Tagged
+        l_Array_instLT___redArg___boxed(O) -> O; // Array.instLT._redArg (boxed)
+        l_Array_instMembership(O) -> O; // Array.instMembership def (Erased) : Tagged
+        l_Array_instMembership___redArg() -> O; // Array.instMembership._redArg def (Void) : Tagged
+        l_Array_instMembership___redArg___boxed(O) -> O; // Array.instMembership._redArg (boxed)
+        l_Array_instRepr(O, O) -> O; // Array.instRepr def (Erased, Object) : Object
+        l_Array_instRepr___redArg(O) -> O; // Array.instRepr._redArg def (Object) : Object
+        l_Array_instRepr___redArg___lam__0___boxed(O, O, O) -> O; // Array.instRepr._redArg._lam_0 (boxed)
+        l_Array_isEmpty(O, O) -> u8; // Array.isEmpty def (Erased, @& Object) : UInt8
+        l_Array_isEmpty___boxed(O, O) -> O; // Array.isEmpty (boxed)
+        l_Array_isEmpty___redArg(O) -> u8; // Array.isEmpty._redArg def (@& Object) : UInt8
+        l_Array_isEmpty___redArg___boxed(O) -> O; // Array.isEmpty._redArg (boxed)
+        l_Array_isEqv(O, O, O, O) -> u8; // Array.isEqv def (Erased, @& Object, @& Object, Object) : UInt8
+        l_Array_isEqvAux(O, O, O, O, O, O, O) -> u8; // Array.isEqvAux def (Erased, @& Object, @& Object, Erased, Object, TObject, Erased) : UInt8
+        l_Array_isEqvAux___boxed(O, O, O, O, O, O, O) -> O; // Array.isEqvAux (boxed)
+        l_Array_isEqvAux___redArg(O, O, O, O) -> u8; // Array.isEqvAux._redArg def (@& Object, @& Object, Object, TObject) : UInt8
+        l_Array_isEqvAux___redArg___boxed(O, O, O, O) -> O; // Array.isEqvAux._redArg (boxed)
+        l_Array_isEqv___boxed(O, O, O, O) -> O; // Array.isEqv (boxed)
+        l_Array_isEqv___redArg(O, O, O) -> u8; // Array.isEqv._redArg def (@& Object, @& Object, Object) : UInt8
+        l_Array_isEqv___redArg___boxed(O, O, O) -> O; // Array.isEqv._redArg (boxed)
+        l_Array_isPrefixOf(O, O, O, O) -> u8; // Array.isPrefixOf def (Erased, Object, @& Object, @& Object) : UInt8
+        l_Array_isPrefixOfAux(O, O, O, O, O, O) -> u8; // Array.isPrefixOfAux def (Erased, Object, @& Object, @& Object, Erased, TObject) : UInt8
+        l_Array_isPrefixOfAux___boxed(O, O, O, O, O, O) -> O; // Array.isPrefixOfAux (boxed)
+        l_Array_isPrefixOfAux___redArg(O, O, O, O) -> u8; // Array.isPrefixOfAux._redArg def (Object, @& Object, @& Object, TObject) : UInt8
+        l_Array_isPrefixOfAux___redArg___boxed(O, O, O, O) -> O; // Array.isPrefixOfAux._redArg (boxed)
+        l_Array_isPrefixOf___boxed(O, O, O, O) -> O; // Array.isPrefixOf (boxed)
+        l_Array_isPrefixOf___redArg(O, O, O) -> u8; // Array.isPrefixOf._redArg def (Object, @& Object, @& Object) : UInt8
+        l_Array_isPrefixOf___redArg___boxed(O, O, O) -> O; // Array.isPrefixOf._redArg (boxed)
+        l_Array_leftpad(O, O, O, O) -> O; // Array.leftpad def (Erased, @& TObject, TObject, @& Object) : Object
+        l_Array_leftpad___boxed(O, O, O, O) -> O; // Array.leftpad (boxed)
+        l_Array_leftpad___redArg(O, O, O) -> O; // Array.leftpad._redArg def (@& TObject, TObject, @& Object) : Object
+        l_Array_leftpad___redArg___boxed(O, O, O) -> O; // Array.leftpad._redArg (boxed)
+        l_Array_map(O, O, O, O) -> O; // Array.map def (Erased, Erased, TObject, Object) : Object
+        l_Array_mapFinIdx(O, O, O, O) -> O; // Array.mapFinIdx def (Erased, Erased, Object, TObject) : Object
+        l_Array_mapFinIdxMUnsafe(O, O, O, O, O, O) -> O; // Array.mapFinIdxMUnsafe def (Erased, Erased, Erased, Object, Object, TObject) : TObject
+        l_Array_mapFinIdxMUnsafe___redArg(O, O, O) -> O; // Array.mapFinIdxMUnsafe._redArg def (Object, Object, TObject) : TObject
+        l_Array_mapFinIdxM_map(O, O, O, O, O, O, O, O, O, O) -> O; // Array.mapFinIdxM.map def (Erased, Erased, Erased, Object, Object, TObject, @& TObject, TObject, Erased, Object) : TObject
+        l_Array_mapFinIdxM_map___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Array.mapFinIdxM.map (boxed)
+        l_Array_mapFinIdxM_map___redArg(O, O, O, O, O, O) -> O; // Array.mapFinIdxM.map._redArg def (Object, Object, TObject, @& TObject, TObject, Object) : TObject
+        l_Array_mapFinIdxM_map___redArg___boxed(O, O, O, O, O, O) -> O; // Array.mapFinIdxM.map._redArg (boxed)
+        l_Array_mapFinIdx___redArg(O, O) -> O; // Array.mapFinIdx._redArg def (Object, TObject) : TObject
+        l_Array_mapIdx(O, O, O, O) -> O; // Array.mapIdx def (Erased, Erased, TObject, Object) : Object
+        l_Array_mapIdxM(O, O, O, O, O, O) -> O; // Array.mapIdxM def (Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Array_mapIdxM___redArg(O, O, O) -> O; // Array.mapIdxM._redArg def (Object, TObject, Object) : TObject
+        l_Array_mapIdx___redArg(O, O) -> O; // Array.mapIdx._redArg def (TObject, Object) : TObject
+        l_Array_mapM_map(O, O, O, O, O, O, O, O) -> O; // Array.mapM.map def (Erased, Erased, Erased, Object, TObject, Object, TObject, Object) : TObject
+        l_Array_mapM_map___redArg(O, O, O, O, O) -> O; // Array.mapM.map._redArg def (Object, TObject, Object, TObject, Object) : TObject
+        l_Array_map___redArg(O, O) -> O; // Array.map._redArg def (TObject, Object) : TObject
+        l_Array_markLinear___boxed(O, O) -> O; // Array.markLinear (boxed)
+        l_Array_modify(O, O, O, O) -> O; // Array.modify def (Erased, Object, @& TObject, TObject) : Object
+        l_Array_modifyMUnsafe(O, O, O, O, O, O) -> O; // Array.modifyMUnsafe def (Erased, Erased, Object, Object, TObject, TObject) : TObject
+        l_Array_modifyMUnsafe___redArg(O, O, O, O) -> O; // Array.modifyMUnsafe._redArg def (Object, Object, TObject, TObject) : TObject
+        l_Array_modifyOp(O, O, O, O) -> O; // Array.modifyOp def (Erased, Object, @& TObject, TObject) : Object
+        l_Array_modifyOp___boxed(O, O, O, O) -> O; // Array.modifyOp (boxed)
+        l_Array_modifyOp___redArg(O, O, O) -> O; // Array.modifyOp._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_modifyOp___redArg___boxed(O, O, O) -> O; // Array.modifyOp._redArg (boxed)
+        l_Array_modify___boxed(O, O, O, O) -> O; // Array.modify (boxed)
+        l_Array_modify___redArg(O, O, O) -> O; // Array.modify._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_modify___redArg___boxed(O, O, O) -> O; // Array.modify._redArg (boxed)
+        l_Array_ofFn(O, O, O) -> O; // Array.ofFn def (Erased, TObject, TObject) : Object
+        l_Array_ofFn___redArg(O, O) -> O; // Array.ofFn._redArg def (TObject, TObject) : Object
+        l_Array_ofFn_go(O, O, O, O, O, O) -> O; // Array.ofFn.go def (Erased, @& TObject, TObject, Object, TObject, Erased) : Object
+        l_Array_ofFn_go___boxed(O, O, O, O, O, O) -> O; // Array.ofFn.go (boxed)
+        l_Array_ofFn_go___redArg(O, O, O, O) -> O; // Array.ofFn.go._redArg def (@& TObject, TObject, Object, TObject) : Object
+        l_Array_ofFn_go___redArg___boxed(O, O, O, O) -> O; // Array.ofFn.go._redArg (boxed)
+        l_Array_partition(O, O, O) -> O; // Array.partition def (Erased, Object, Object) : Object
+        l_Array_partition___redArg(O, O) -> O; // Array.partition._redArg def (Object, Object) : Object
+        l_Array_popWhile(O, O, O) -> O; // Array.popWhile def (Erased, Object, Object) : Object
+        l_Array_popWhile___redArg(O, O) -> O; // Array.popWhile._redArg def (Object, Object) : Object
+        l_Array_pop___boxed(O, O) -> O; // Array.pop (boxed)
+        l_Array_prod(O, O, O, O) -> O; // Array.prod def (Erased, TObject, TObject, Object) : TObject
+        l_Array_prod___redArg(O, O, O) -> O; // Array.prod._redArg def (TObject, TObject, Object) : TObject
+        l_Array_propagateMark___boxed(O, O, O, O) -> O; // Array.propagateMark (boxed)
+        l_Array_range(O) -> O; // Array.range def (TObject) : Object
+        l_Array_range_x27(O, O, O) -> O; // Array.range' def (TObject, TObject, TObject) : Object
+        l_Array_reduceOption(O, O) -> O; // Array.reduceOption def (Erased, Object) : Object
+        l_Array_reduceOption___redArg(O) -> O; // Array.reduceOption._redArg def (Object) : TObject
+        l_Array_replace(O, O, O, O, O) -> O; // Array.replace def (Erased, Object, Object, TObject, TObject) : Object
+        l_Array_replace___redArg(O, O, O, O) -> O; // Array.replace._redArg def (Object, Object, TObject, TObject) : Object
+        l_Array_reverse(O, O) -> O; // Array.reverse def (Erased, Object) : Object
+        l_Array_reverse___redArg(O) -> O; // Array.reverse._redArg def (Object) : Object
+        l_Array_reverse_loop(O, O, O, O) -> O; // Array.reverse.loop def (Erased, Object, TObject, TObject) : Object
+        l_Array_reverse_loop___redArg(O, O, O) -> O; // Array.reverse.loop._redArg def (Object, TObject, TObject) : Object
+        l_Array_rightpad(O, O, O, O) -> O; // Array.rightpad def (Erased, @& TObject, TObject, Object) : Object
+        l_Array_rightpad___boxed(O, O, O, O) -> O; // Array.rightpad (boxed)
+        l_Array_rightpad___redArg(O, O, O) -> O; // Array.rightpad._redArg def (@& TObject, TObject, Object) : Object
+        l_Array_rightpad___redArg___boxed(O, O, O) -> O; // Array.rightpad._redArg (boxed)
+        l_Array_shrink(O, O, O) -> O; // Array.shrink def (Erased, Object, @& TObject) : Object
+        l_Array_shrink___boxed(O, O, O) -> O; // Array.shrink (boxed)
+        l_Array_shrink___redArg(O, O) -> O; // Array.shrink._redArg def (Object, @& TObject) : Object
+        l_Array_shrink___redArg___boxed(O, O) -> O; // Array.shrink._redArg (boxed)
+        l_Array_singleton(O, O) -> O; // Array.singleton def (Erased, TObject) : Object
+        l_Array_singleton___redArg(O) -> O; // Array.singleton._redArg def (TObject) : Object
+        l_Array_sum(O, O, O, O) -> O; // Array.sum def (Erased, TObject, TObject, Object) : TObject
+        l_Array_sum___redArg(O, O, O) -> O; // Array.sum._redArg def (TObject, TObject, Object) : TObject
+        l_Array_swapAt(O, O, O, O, O) -> O; // Array.swapAt def (Erased, Object, @& TObject, TObject, Erased) : Object
+        l_Array_swapAt___boxed(O, O, O, O, O) -> O; // Array.swapAt (boxed)
+        l_Array_swapAt___redArg(O, O, O) -> O; // Array.swapAt._redArg def (Object, @& TObject, TObject) : Object
+        l_Array_swapAt___redArg___boxed(O, O, O) -> O; // Array.swapAt._redArg (boxed)
+        l_Array_swapAt_x21(O, O, O, O) -> O; // Array.swapAt! def (Erased, Object, TObject, TObject) : Object
+        l_Array_swapAt_x21___redArg(O, O, O) -> O; // Array.swapAt!._redArg def (Object, TObject, TObject) : Object
+        l_Array_swapIfInBounds___boxed(O, O, O, O) -> O; // Array.swapIfInBounds (boxed)
+        l_Array_swap___boxed(O, O, O, O, O, O) -> O; // Array.swap (boxed)
+        l_Array_take(O, O, O) -> O; // Array.take def (Erased, @& Object, TObject) : Object
+        l_Array_takeWhile(O, O, O) -> O; // Array.takeWhile def (Erased, Object, @& Object) : Object
+        l_Array_takeWhile___boxed(O, O, O) -> O; // Array.takeWhile (boxed)
+        l_Array_takeWhile___redArg(O, O) -> O; // Array.takeWhile._redArg def (Object, @& Object) : Object
+        l_Array_takeWhile___redArg___boxed(O, O) -> O; // Array.takeWhile._redArg (boxed)
+        l_Array_take___boxed(O, O, O) -> O; // Array.take (boxed)
+        l_Array_take___redArg(O, O) -> O; // Array.take._redArg def (@& Object, TObject) : Object
+        l_Array_take___redArg___boxed(O, O) -> O; // Array.take._redArg (boxed)
+        l_Array_toListAppend(O, O, O) -> O; // Array.toListAppend def (Erased, Object, TObject) : TObject
+        l_Array_toListAppend___redArg(O, O) -> O; // Array.toListAppend._redArg def (Object, TObject) : TObject
+        l_Array_toListImpl___redArg(O) -> O; // Array.toListImpl._redArg def (@& Object) : TObject
+        l_Array_toListImpl___redArg___boxed(O) -> O; // Array.toListImpl._redArg (boxed)
+        l_Array_ugetBorrowed___boxed(O, O, O, O) -> O; // Array.ugetBorrowed (boxed)
+        l_Array_uget___boxed(O, O, O, O) -> O; // Array.uget (boxed)
+        l_Array_unzip(O, O, O) -> O; // Array.unzip def (Erased, Erased, @& Object) : Object
+        l_Array_unzip___boxed(O, O, O) -> O; // Array.unzip (boxed)
+        l_Array_unzip___redArg(O) -> O; // Array.unzip._redArg def (@& Object) : Object
+        l_Array_unzip___redArg___boxed(O) -> O; // Array.unzip._redArg (boxed)
+        l_Array_uset___boxed(O, O, O, O, O) -> O; // Array.uset (boxed)
+        l_Array_usize___boxed(O, O) -> O; // Array.usize (boxed)
+        l_Array_zip(O, O, O, O) -> O; // Array.zip def (Erased, Erased, @& Object, @& Object) : Object
+        l_Array_zipIdx(O, O, O) -> O; // Array.zipIdx def (Erased, Object, @& TObject) : Object
+        l_Array_zipIdx___boxed(O, O, O) -> O; // Array.zipIdx (boxed)
+        l_Array_zipIdx___redArg(O, O) -> O; // Array.zipIdx._redArg def (Object, @& TObject) : Object
+        l_Array_zipIdx___redArg___boxed(O, O) -> O; // Array.zipIdx._redArg (boxed)
+        l_Array_zipWith(O, O, O, O, O, O) -> O; // Array.zipWith def (Erased, Erased, Erased, TObject, Object, Object) : Object
+        l_Array_zipWithAll(O, O, O, O, O, O) -> O; // Array.zipWithAll def (Erased, Erased, Erased, TObject, @& Object, @& Object) : Object
+        l_Array_zipWithAll___boxed(O, O, O, O, O, O) -> O; // Array.zipWithAll (boxed)
+        l_Array_zipWithAll___redArg(O, O, O) -> O; // Array.zipWithAll._redArg def (TObject, @& Object, @& Object) : Object
+        l_Array_zipWithAll___redArg___boxed(O, O, O) -> O; // Array.zipWithAll._redArg (boxed)
+        l_Array_zipWithMAux(O, O, O, O, O, O, O, O, O, O) -> O; // Array.zipWithMAux def (Erased, Erased, Erased, Erased, Object, Object, Object, TObject, TObject, Object) : TObject
+        l_Array_zipWithMAux___redArg(O, O, O, O, O, O) -> O; // Array.zipWithMAux._redArg def (Object, Object, Object, TObject, TObject, Object) : TObject
+        l_Array_zipWith___redArg(O, O, O) -> O; // Array.zipWith._redArg def (TObject, Object, Object) : TObject
+        l_Array_zip___boxed(O, O, O, O) -> O; // Array.zip (boxed)
+        l_Array_zip___redArg(O, O) -> O; // Array.zip._redArg def (@& Object, @& Object) : Object
+        l_Array_zip___redArg___boxed(O, O) -> O; // Array.zip._redArg (boxed)
+        l_List_foldl___at___00Array_appendList_spec__0___redArg(O, O) -> O; // List.foldl._at_.Array.appendList.spec_0._redArg def (Object, TObject) : Object
+        l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any(O, O, O, O, O, usize, usize) -> O; // _private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any def (Erased, Erased, Object, TObject, Object, USize, USize) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___boxed(O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.anyMUnsafe.any (boxed)
+        l___private_Init_Data_Array_Basic_0__Array_findFinIdx_x3f_loop(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findFinIdx?.loop def (Erased, Object, @& Object, TObject) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_findFinIdx_x3f_loop___boxed(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findFinIdx?.loop (boxed)
+        l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find(O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find def (Erased, Erased, Erased, Object, TObject, Object, @& TObject, Erased) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___boxed(O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.findSomeRevM?.find (boxed)
+        l___private_Init_Data_Array_Basic_0__Array_firstM_go(O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.firstM.go def (Erased, Erased, Erased, Object, TObject, Object, TObject) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop(O, O, O, O, O, O, usize, usize, O) -> O; // _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop def (Erased, Erased, Erased, Object, Object, TObject, USize, USize, TObject) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop (boxed)
+        l___private_Init_Data_Array_Basic_0__Array_insertIdx_loop(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.insertIdx.loop def (Erased, @& TObject, Object, TObject) : Object
+        l___private_Init_Data_Array_Basic_0__Array_insertIdx_loop___boxed(O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.insertIdx.loop (boxed)
+        l___private_Init_Data_Array_Basic_0__Array_mapFinIdxMUnsafe_map(O, O, O, O, O, O, usize, usize, O) -> O; // _private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map def (Erased, Erased, Erased, Object, @& Object, TObject, USize, USize, Object) : TObject
+        l___private_Init_Data_Array_Basic_0__Array_mapFinIdxMUnsafe_map___boxed(O, O, O, O, O, O, O, O, O) -> O; // _private.Init.Data.Array.Basic.0.Array.mapFinIdxMUnsafe.map (boxed)
+    ];
+    extern_boxed [
+        l_Array_replicate___boxed = lean_mk_array(void, O, O) -> O; // Array.replicate (boxed, over its extern symbol)
+    ];
+    aliases [l_Array_instFunctor];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Array_swap___auto__1 "Array.swap._auto_1", constant l_Array_swap___auto__3 "Array.swap._auto_3", constant l_Array_back___auto__1 "Array.back._auto_1", constant l_Array_swapAt___auto__1 "Array.swapAt._auto_1", constant l_Array_eraseIdx___auto__1 "Array.eraseIdx._auto_1", constant l_Array_insertIdx___auto__1 "Array.insertIdx._auto_1"];
+    port "Array.append" = crate::core_data::init::data::array::basic::array_append {
+        fn l_Array_append(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: &lean_obj::LArray<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l_Array_append___boxed;
+        red_arg l_Array_append___redArg(x1, x2 borrowed) boxed l_Array_append___redArg___boxed;
+    }
+    port "Array.eraseIdxIfInBounds" = crate::core_data::init::data::array::basic::array_erase_idx_if_in_bounds {
+        fn l_Array_eraseIdxIfInBounds(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: lean_obj::Nat) -> lean_obj::LArray<lean_obj::Obj>;
+        red_arg l_Array_eraseIdxIfInBounds___redArg(x1, x2);
+    }
+    port "Array.filterM" = crate::core_data::init::data::array::basic::array_filter_m {
+        fn l_Array_filterM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_obj::Obj>, x5: &lean_obj::Nat, x6: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Array_filterM___boxed;
+        red_arg l_Array_filterM___redArg(x2, x3, x4, x5 borrowed, x6 borrowed) boxed l_Array_filterM___redArg___boxed;
+    }
+    port "Array.forIn'Unsafe" = crate::core_data::init::data::array::basic::array_for_in_prime_unsafe {
+        fn l_Array_forIn_x27Unsafe(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::LArray<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Array_forIn_x27Unsafe___redArg(x3, x4, x5, x6);
+    }
+    port "Array.forM" = crate::core_data::init::data::array::basic::array_for_m {
+        fn l_Array_forM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_obj::Obj>, x5: &lean_obj::Nat, x6: &lean_obj::Nat) -> lean_obj::Obj;
+        boxed l_Array_forM___boxed;
+        red_arg l_Array_forM___redArg(x2, x3, x4, x5 borrowed, x6 borrowed) boxed l_Array_forM___redArg___boxed;
+    }
+    port "Array.instFunctor._lam_1" = crate::core_data::init::data::array::basic::array_inst_functor_map_const_lam {
+        fn l_Array_instFunctor___lam__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.mapMUnsafe" = crate::core_data::init::data::array::basic::array_map_m_unsafe {
+        fn l_Array_mapMUnsafe(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Array_mapMUnsafe___redArg(x3, x4, x5);
+    }
+    port "Array.repr" = crate::core_data::init::data::array::basic::array_repr {
+        fn l_Array_repr(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::data::format::basic::Format;
+        red_arg l_Array_repr___redArg(x1, x2);
+    }
+    port "Array.zipWithM" = crate::core_data::init::data::array::basic::array_zip_with_m {
+        fn l_Array_zipWithM(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::LArray<lean_obj::Obj>, x7: lean_obj::LArray<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Array_zipWithM___redArg(x4, x5, x6, x7);
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold" = crate::core_data::init::data::array::basic::array_foldl_m_unsafe_fold {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___boxed;
+        red_arg l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___redArg(x3, x4, x5, x6, x7, x8) boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold" = crate::core_data::init::data::array::basic::array_foldr_m_unsafe_fold {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::LArray<lean_obj::Obj>, x6: usize, x7: usize, x8: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___boxed;
+        red_arg l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___redArg(x3, x4, x5, x6, x7, x8) boxed l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map" = crate::core_data::init::data::array::basic::array_map_m_unsafe_map {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: usize, x6: usize, x7: lean_obj::LArray<lean_types::init::core::NonScalar>) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___boxed;
+        red_arg l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg(x3, x4, x5, x6, x7) boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg___boxed;
+    }
+    global l_Array_back___auto__1 = crate::gen_constants::c_l_array_back_auto_1;
+    global l_Array_eraseIdx___auto__1 = crate::gen_constants::c_l_array_eraseidx_auto_1;
+    global l_Array_insertIdx___auto__1 = crate::gen_constants::c_l_array_insertidx_auto_1;
+    global l_Array_swapAt___auto__1 = crate::gen_constants::c_l_array_swapat_auto_1;
+    global l_Array_swap___auto__1 = crate::gen_constants::c_l_array_swap_auto_1;
+    global l_Array_swap___auto__3 = crate::gen_constants::c_l_array_swap_auto_3;
 }
 
 lean_obj::export! {
@@ -1523,6 +2339,55 @@ lean_obj::export! {
         fn l_BitVec_sub(x0: &lean_obj::Nat, x1: &lean_types::init::prelude::BitVec, x2: &lean_types::init::prelude::BitVec) -> lean_types::init::prelude::BitVec;
         boxed l_BitVec_sub___boxed;
     }
+}
+
+lean_obj::export! {
+    module init_data_bool = "Init.Data.Bool";
+    initializers runtime_initialize_Init_Data_Bool, meta_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+    imports [
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+    ];
+    phases runtime [runtime_initialize_Init_NotationExtra] meta [];
+    forward [
+        l_Bool_and_x27(u8, u8) -> u8; // Bool.and' def (UInt8, UInt8) : UInt8
+        l_Bool_and_x27___boxed(O, O) -> O; // Bool.and' (boxed)
+        l_Bool_instDecidableExistsOfDecidablePred(O, O) -> u8; // Bool.instDecidableExistsOfDecidablePred def (Erased, Object) : UInt8
+        l_Bool_instDecidableExistsOfDecidablePred___boxed(O, O) -> O; // Bool.instDecidableExistsOfDecidablePred (boxed)
+        l_Bool_instDecidableExistsOfDecidablePred___redArg(O) -> u8; // Bool.instDecidableExistsOfDecidablePred._redArg def (Object) : UInt8
+        l_Bool_instDecidableExistsOfDecidablePred___redArg___boxed(O) -> O; // Bool.instDecidableExistsOfDecidablePred._redArg (boxed)
+        l_Bool_instDecidableForallOfDecidablePred(O, O) -> u8; // Bool.instDecidableForallOfDecidablePred def (Erased, Object) : UInt8
+        l_Bool_instDecidableForallOfDecidablePred___boxed(O, O) -> O; // Bool.instDecidableForallOfDecidablePred (boxed)
+        l_Bool_instDecidableForallOfDecidablePred___redArg(O) -> u8; // Bool.instDecidableForallOfDecidablePred._redArg def (Object) : UInt8
+        l_Bool_instDecidableForallOfDecidablePred___redArg___boxed(O) -> O; // Bool.instDecidableForallOfDecidablePred._redArg (boxed)
+        l_Bool_instDecidableLe(u8, u8) -> u8; // Bool.instDecidableLe def (UInt8, UInt8) : UInt8
+        l_Bool_instDecidableLe___boxed(O, O) -> O; // Bool.instDecidableLe (boxed)
+        l_Bool_instDecidableLt(u8, u8) -> u8; // Bool.instDecidableLt def (UInt8, UInt8) : UInt8
+        l_Bool_instDecidableLt___boxed(O, O) -> O; // Bool.instDecidableLt (boxed)
+        l_Bool_not_x27(u8) -> u8; // Bool.not' def (UInt8) : UInt8
+        l_Bool_not_x27___boxed(O) -> O; // Bool.not' (boxed)
+        l_Bool_or_x27(u8, u8) -> u8; // Bool.or' def (UInt8, UInt8) : UInt8
+        l_Bool_or_x27___boxed(O, O) -> O; // Bool.or' (boxed)
+        l_Bool_toInt(u8) -> O; // Bool.toInt def (UInt8) : TObject
+        l_Bool_toInt___boxed(O) -> O; // Bool.toInt (boxed)
+        l_Bool_xor(u8, u8) -> u8; // Bool.xor def (UInt8, UInt8) : UInt8
+        l_Bool_xor___boxed(O, O) -> O; // Bool.xor (boxed)
+        l_boolPredToPred(O) -> O; // boolPredToPred def (Erased) : Erased
+        l_boolPredToPred___redArg() -> O; // boolPredToPred._redArg def (Void) : Erased
+        l_boolPredToPred___redArg___boxed(O) -> O; // boolPredToPred._redArg (boxed)
+        l_boolRelToRel(O) -> O; // boolRelToRel def (Erased) : Erased
+        l_boolRelToRel___redArg() -> O; // boolRelToRel._redArg def (Void) : Erased
+        l_boolRelToRel___redArg___boxed(O) -> O; // boolRelToRel._redArg (boxed)
+    ];
+    aliases [l_Bool_instMax, l_Bool_instMin];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Bool_instLE "Bool.instLE", constant l_Bool_instLT "Bool.instLT"] meta [];
+    port "Bool.toNat" = crate::core_data::init::data::bool::bool_to_nat {
+        fn l_Bool_toNat(x0: bool) -> lean_obj::Nat;
+        boxed l_Bool_toNat___boxed;
+    }
+    global l_Bool_instLE = crate::gen_constants::c_l_bool_instle;
+    global l_Bool_instLT = crate::gen_constants::c_l_bool_instlt;
 }
 
 lean_obj::export! {
@@ -2161,6 +3026,243 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_format_basic = "Init.Data.Format.Basic";
+    initializers runtime_initialize_Init_Data_Format_Basic, meta_initialize_Init_Data_Format_Basic, initialize_Init_Data_Format_Basic;
+    imports [
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
+        Init_Control_State: runtime_initialize_Init_Control_State, initialize_Init_Control_State;
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Control_State, runtime_initialize_Init_Data_Nat_Bitwise_Basic] meta [];
+    forward [
+        l_Std_Format_FlattenAllowability_allow_elim(O, O, O, O) -> O; // Std.Format.FlattenAllowability.allow.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Std_Format_FlattenAllowability_allow_elim___boxed(O, O, O, O) -> O; // Std.Format.FlattenAllowability.allow.elim (boxed)
+        l_Std_Format_FlattenAllowability_allow_elim___redArg(O, O) -> O; // Std.Format.FlattenAllowability.allow.elim._redArg def (@& TObject, TObject) : TObject
+        l_Std_Format_FlattenAllowability_allow_elim___redArg___boxed(O, O) -> O; // Std.Format.FlattenAllowability.allow.elim._redArg (boxed)
+        l_Std_Format_FlattenAllowability_ctorElim(O, O, O, O, O) -> O; // Std.Format.FlattenAllowability.ctorElim def (Erased, @& TObject, @& TObject, Erased, TObject) : TObject
+        l_Std_Format_FlattenAllowability_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Format.FlattenAllowability.ctorElim (boxed)
+        l_Std_Format_FlattenAllowability_ctorElim___redArg(O, O) -> O; // Std.Format.FlattenAllowability.ctorElim._redArg def (@& TObject, TObject) : TObject
+        l_Std_Format_FlattenAllowability_ctorElim___redArg___boxed(O, O) -> O; // Std.Format.FlattenAllowability.ctorElim._redArg (boxed)
+        l_Std_Format_FlattenAllowability_disallow_elim(O, O, O, O) -> O; // Std.Format.FlattenAllowability.disallow.elim def (Erased, @& TObject, Erased, TObject) : TObject
+        l_Std_Format_FlattenAllowability_disallow_elim___boxed(O, O, O, O) -> O; // Std.Format.FlattenAllowability.disallow.elim (boxed)
+        l_Std_Format_FlattenAllowability_disallow_elim___redArg(O, O) -> O; // Std.Format.FlattenAllowability.disallow.elim._redArg def (@& TObject, TObject) : TObject
+        l_Std_Format_FlattenAllowability_disallow_elim___redArg___boxed(O, O) -> O; // Std.Format.FlattenAllowability.disallow.elim._redArg (boxed)
+        l_Std_Format_FlattenAllowability_shouldFlatten(O) -> u8; // Std.Format.FlattenAllowability.shouldFlatten def (@& TObject) : UInt8
+        l_Std_Format_FlattenAllowability_shouldFlatten___boxed(O) -> O; // Std.Format.FlattenAllowability.shouldFlatten (boxed)
+        l_Std_Format_FlattenBehavior_allOrNone_elim(O, u8, O, O) -> O; // Std.Format.FlattenBehavior.allOrNone.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Format_FlattenBehavior_allOrNone_elim___boxed(O, O, O, O) -> O; // Std.Format.FlattenBehavior.allOrNone.elim (boxed)
+        l_Std_Format_FlattenBehavior_allOrNone_elim___redArg(O) -> O; // Std.Format.FlattenBehavior.allOrNone.elim._redArg def (@& TObject) : TObject
+        l_Std_Format_FlattenBehavior_allOrNone_elim___redArg___boxed(O) -> O; // Std.Format.FlattenBehavior.allOrNone.elim._redArg (boxed)
+        l_Std_Format_FlattenBehavior_ctorElim(O, O, u8, O, O) -> O; // Std.Format.FlattenBehavior.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Format_FlattenBehavior_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Format.FlattenBehavior.ctorElim (boxed)
+        l_Std_Format_FlattenBehavior_ctorElim___redArg(O) -> O; // Std.Format.FlattenBehavior.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Format_FlattenBehavior_ctorElim___redArg___boxed(O) -> O; // Std.Format.FlattenBehavior.ctorElim._redArg (boxed)
+        l_Std_Format_FlattenBehavior_fill_elim(O, u8, O, O) -> O; // Std.Format.FlattenBehavior.fill.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Format_FlattenBehavior_fill_elim___boxed(O, O, O, O) -> O; // Std.Format.FlattenBehavior.fill.elim (boxed)
+        l_Std_Format_FlattenBehavior_fill_elim___redArg(O) -> O; // Std.Format.FlattenBehavior.fill.elim._redArg def (@& TObject) : TObject
+        l_Std_Format_FlattenBehavior_fill_elim___redArg___boxed(O) -> O; // Std.Format.FlattenBehavior.fill.elim._redArg (boxed)
+        l_Std_Format_align_elim(O, O, O, O) -> O; // Std.Format.align.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_align_elim___redArg(O, O) -> O; // Std.Format.align.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_append_elim(O, O, O, O) -> O; // Std.Format.append.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_append_elim___redArg(O, O) -> O; // Std.Format.append.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_ctorElim(O, O, O, O, O) -> O; // Std.Format.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_Format_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Format.ctorElim (boxed)
+        l_Std_Format_ctorElim___redArg(O, O) -> O; // Std.Format.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_group_elim(O, O, O, O) -> O; // Std.Format.group.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_group_elim___redArg(O, O) -> O; // Std.Format.group.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_instBEqFlattenAllowability_beq(O, O) -> u8; // Std.Format.instBEqFlattenAllowability.beq def (@& TObject, @& TObject) : UInt8
+        l_Std_Format_instBEqFlattenAllowability_beq___boxed(O, O) -> O; // Std.Format.instBEqFlattenAllowability.beq (boxed)
+        l_Std_Format_instBEqFlattenBehavior_beq(u8, u8) -> u8; // Std.Format.instBEqFlattenBehavior.beq def (UInt8, UInt8) : UInt8
+        l_Std_Format_instBEqFlattenBehavior_beq___boxed(O, O) -> O; // Std.Format.instBEqFlattenBehavior.beq (boxed)
+        l_Std_Format_isEmpty(O) -> u8; // Std.Format.isEmpty def (@& TObject) : UInt8
+        l_Std_Format_isEmpty___boxed(O) -> O; // Std.Format.isEmpty (boxed)
+        l_Std_Format_isNil(O) -> u8; // Std.Format.isNil def (@& TObject) : UInt8
+        l_Std_Format_isNil___boxed(O) -> O; // Std.Format.isNil (boxed)
+        l_Std_Format_joinSep(O, O, O, O) -> O; // Std.Format.joinSep def (Erased, Object, TObject, TObject) : TObject
+        l_Std_Format_joinSep___redArg(O, O, O) -> O; // Std.Format.joinSep._redArg def (Object, TObject, TObject) : TObject
+        l_Std_Format_joinSuffix(O, O, O, O) -> O; // Std.Format.joinSuffix def (Erased, Object, TObject, TObject) : TObject
+        l_Std_Format_joinSuffix___redArg(O, O, O) -> O; // Std.Format.joinSuffix._redArg def (Object, TObject, TObject) : TObject
+        l_Std_Format_line_elim(O, O, O, O) -> O; // Std.Format.line.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_line_elim___redArg(O, O) -> O; // Std.Format.line.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_nest_elim(O, O, O, O) -> O; // Std.Format.nest.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_nest_elim___redArg(O, O) -> O; // Std.Format.nest.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_nil_elim(O, O, O, O) -> O; // Std.Format.nil.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_nil_elim___redArg(O, O) -> O; // Std.Format.nil.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_prettyM(O, O, O, O, O, O) -> O; // Std.Format.prettyM def (Erased, TObject, TObject, TObject, Object, Object) : TObject
+        l_Std_Format_prettyM___redArg(O, O, O, O, O) -> O; // Std.Format.prettyM._redArg def (TObject, TObject, TObject, Object, Object) : TObject
+        l_Std_Format_tag_elim(O, O, O, O) -> O; // Std.Format.tag.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_tag_elim___redArg(O, O) -> O; // Std.Format.tag.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Format_text_elim(O, O, O, O) -> O; // Std.Format.text.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Format_text_elim___redArg(O, O) -> O; // Std.Format.text.elim._redArg def (TObject, TObject) : TObject
+        l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27(O, O, O) -> O; // _private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine' def (TObject, TObject, TObject) : Object
+    ];
+    aliases [l_Std_Format_instAppend, l_Std_Format_instBEqFlattenAllowability, l_Std_Format_instBEqFlattenBehavior, l_Std_Format_instCoeString, l_Std_Format_instInhabitedSpaceResult_default, l_Std_instToFormatFormat, l_Std_instToFormatString];
+    globals [l_Std_Format_defIndent, l_Std_instInhabitedFormat, l_Std_instInhabitedFormat_default];
+    scalar_globals [l_Std_Format_defUnicode: u8, l_Std_Format_instInhabitedFlattenBehavior: u8, l_Std_Format_instInhabitedFlattenBehavior_default: u8];
+    port "Std.Format.bracket" = crate::core_data::init::data::format::basic::bracket {
+        fn l_Std_Format_bracket(x0: lean_obj::LString, x1: lean_types::init::data::format::basic::Format, x2: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.bracketFill" = crate::core_data::init::data::format::basic::bracket_fill {
+        fn l_Std_Format_bracketFill(x0: lean_obj::LString, x1: lean_types::init::data::format::basic::Format, x2: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
+    }
+    global l_Std_Format_defWidth = crate::core_data::init::data::format::basic::def_width;
+    port "Std.Format.fill" = crate::core_data::init::data::format::basic::fill {
+        fn l_Std_Format_fill(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.indentD" = crate::core_data::init::data::format::basic::indent_d {
+        fn l_Std_Format_indentD(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.instAppend._lam_0" = crate::core_data::init::data::format::basic::format_inst_append_lam {
+        fn l_Std_Format_instAppend___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.instCoeString._lam_0" = crate::core_data::init::data::format::basic::format_inst_coe_string_lam {
+        fn l_Std_Format_instCoeString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.join" = crate::core_data::init::data::format::basic::join {
+        fn l_Std_Format_join(x0: lean_types::List<lean_types::init::data::format::basic::Format>) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.nestD" = crate::core_data::init::data::format::basic::nest_d {
+        fn l_Std_Format_nestD(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.paren" = crate::core_data::init::data::format::basic::paren {
+        fn l_Std_Format_paren(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.Format.prefixJoin" = crate::core_data::init::data::format::basic::prefix_join {
+        fn l_Std_Format_prefixJoin(x0: _ O, x1: lean_types::init::data::format::basic::ToFormat<lean_obj::Obj>, x2: lean_types::init::data::format::basic::Format, x3: lean_types::List<lean_obj::Obj>) -> lean_types::init::data::format::basic::Format;
+        red_arg l_Std_Format_prefixJoin___redArg(x1, x2, x3);
+    }
+    port "Std.Format.pretty" = crate::core_data::init::data::format::basic::pretty {
+        fn l_Std_Format_pretty(x0: lean_types::init::data::format::basic::Format, x1: &lean_obj::Nat, x2: lean_obj::Nat, x3: lean_obj::Nat) -> lean_obj::LString;
+        boxed l_Std_Format_pretty___boxed;
+    }
+    port "Std.Format.sbracket" = crate::core_data::init::data::format::basic::sbracket {
+        fn l_Std_Format_sbracket(x0: lean_types::init::data::format::basic::Format) -> lean_types::init::data::format::basic::Format;
+    }
+    port "Std.instToFormatString._lam_0" = crate::core_data::init::data::format::basic::inst_to_format_string_lam {
+        fn l_Std_instToFormatString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.instToFormatFormat._lam_0" = crate::gen_constants::d_l_std_insttoformatformat_lam_0 {
+        fn l_Std_instToFormatFormat___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_instToFormatFormat___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_format_instances = "Init.Data.Format.Instances";
+    initializers runtime_initialize_Init_Data_Format_Instances, meta_initialize_Init_Data_Format_Instances, initialize_Init_Data_Format_Instances;
+    imports [
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
+    forward [
+        l_List_format(O, O, O) -> O; // List.format def (Erased, Object, TObject) : TObject
+        l_List_format___redArg(O, O) -> O; // List.format._redArg def (Object, TObject) : TObject
+        l_Option_format(O, O, O) -> O; // Option.format def (Erased, Object, TObject) : TObject
+        l_Option_format___redArg(O, O) -> O; // Option.format._redArg def (Object, TObject) : TObject
+        l_instToFormatArray(O, O) -> O; // instToFormatArray def (Erased, Object) : Object
+        l_instToFormatArray___redArg(O) -> O; // instToFormatArray._redArg def (Object) : Object
+        l_instToFormatList(O, O) -> O; // instToFormatList def (Erased, Object) : Object
+        l_instToFormatList___redArg(O) -> O; // instToFormatList._redArg def (Object) : Object
+        l_instToFormatOfToString(O, O) -> O; // instToFormatOfToString def (Erased, Object) : Object
+        l_instToFormatOfToString___redArg(O) -> O; // instToFormatOfToString._redArg def (Object) : Object
+        l_instToFormatOption(O, O) -> O; // instToFormatOption def (Erased, Object) : Object
+        l_instToFormatOption___redArg(O) -> O; // instToFormatOption._redArg def (Object) : Object
+        l_instToFormatProd(O, O, O, O) -> O; // instToFormatProd def (Erased, Erased, Object, Object) : Object
+        l_instToFormatProd___redArg(O, O) -> O; // instToFormatProd._redArg def (Object, Object) : Object
+    ];
+    aliases [l_instToFormatRaw];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "instToFormatRaw._lam_0" = crate::core_data::init::data::format::instances::inst_to_format_pos_raw_lam {
+        fn l_instToFormatRaw___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "String.toFormat" = crate::core_data::init::data::format::instances::string_to_format {
+        fn l_String_toFormat(x0: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
+    }
+}
+
+lean_obj::export! {
+    module init_data_format_syntax = "Init.Data.Format.Syntax";
+    initializers runtime_initialize_Init_Data_Format_Syntax, meta_initialize_Init_Data_Format_Syntax, initialize_Init_Data_Format_Syntax;
+    imports [
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Data_Format_Instances: runtime_initialize_Init_Data_Format_Instances, initialize_Init_Data_Format_Instances;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_Format_Instances, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+        l_Lean_Syntax_formatStxAux(O, u8, O, O) -> O; // Lean.Syntax.formatStxAux def (TObject, UInt8, @& TObject, TObject) : TObject
+        l_Lean_Syntax_formatStxAux___boxed(O, O, O, O) -> O; // Lean.Syntax.formatStxAux (boxed)
+        l_Lean_Syntax_instToFormatTSyntax(O) -> O; // Lean.Syntax.instToFormatTSyntax def (@& TObject) : Object
+        l_Lean_Syntax_instToFormatTSyntax___boxed(O) -> O; // Lean.Syntax.instToFormatTSyntax (boxed)
+        l_Lean_Syntax_instToFormatTSyntax___redArg() -> O; // Lean.Syntax.instToFormatTSyntax._redArg def (Void) : Object
+        l_Lean_Syntax_instToFormatTSyntax___redArg___boxed(O) -> O; // Lean.Syntax.instToFormatTSyntax._redArg (boxed)
+        l_Lean_Syntax_instToStringTSyntax(O) -> O; // Lean.Syntax.instToStringTSyntax def (@& TObject) : Object
+        l_Lean_Syntax_instToStringTSyntax___boxed(O) -> O; // Lean.Syntax.instToStringTSyntax (boxed)
+        l_Lean_Syntax_instToStringTSyntax___redArg() -> O; // Lean.Syntax.instToStringTSyntax._redArg def (Void) : Object
+        l_Lean_Syntax_instToStringTSyntax___redArg___boxed(O) -> O; // Lean.Syntax.instToStringTSyntax._redArg (boxed)
+    ];
+    aliases [l_Lean_Syntax_instToFormat, l_Lean_Syntax_instToString];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Syntax.formatStx" = crate::core_data::init::data::format::syntax::syntax_format_stx {
+        fn l_Lean_Syntax_formatStx(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_obj::Nat>, x2: bool) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Syntax_formatStx___boxed;
+    }
+    port "Lean.Syntax.instToFormat._lam_0" = crate::core_data::init::data::format::syntax::syntax_inst_to_format_lam {
+        fn l_Lean_Syntax_instToFormat___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Syntax.instToString._lam_0" = crate::core_data::init::data::format::syntax::syntax_inst_to_string_lam {
+        fn l_Lean_Syntax_instToString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    module init_data_hashable = "Init.Data.Hashable";
+    initializers runtime_initialize_Init_Data_Hashable, meta_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+    imports [
+        Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_UInt_Basic] meta [];
+    forward [
+        l_hash64(u64) -> u64; // hash64 def (UInt64) : UInt64
+        l_hash64___boxed(O) -> O; // hash64 (boxed)
+        l_instHashable(O) -> O; // instHashable def (Erased) : Object
+        l_instHashableArray(O, O) -> O; // instHashableArray def (Erased, Object) : Object
+        l_instHashableArray___redArg(O) -> O; // instHashableArray._redArg def (Object) : Object
+        l_instHashableBool___lam__0___boxed(O) -> O; // instHashableBool._lam_0 (boxed)
+        l_instHashableFin(O) -> O; // instHashableFin def (@& TObject) : Object
+        l_instHashableFin___boxed(O) -> O; // instHashableFin (boxed)
+        l_instHashableFin___redArg() -> O; // instHashableFin._redArg def (Void) : Object
+        l_instHashableFin___redArg___boxed(O) -> O; // instHashableFin._redArg (boxed)
+        l_instHashableList(O, O) -> O; // instHashableList def (Erased, Object) : Object
+        l_instHashableList___redArg(O) -> O; // instHashableList._redArg def (Object) : Object
+        l_instHashableOption(O, O) -> O; // instHashableOption def (Erased, Object) : Object
+        l_instHashableOption___redArg(O) -> O; // instHashableOption._redArg def (Object) : Object
+        l_instHashableProd(O, O, O, O) -> O; // instHashableProd def (Erased, Erased, Object, Object) : Object
+        l_instHashableProd___redArg(O, O) -> O; // instHashableProd._redArg def (Object, Object) : Object
+        l_instHashableUInt64___lam__0___boxed(O) -> O; // instHashableUInt64._lam_0 (boxed)
+        l_instHashable___redArg() -> O; // instHashable._redArg def (Void) : Object
+        l_instHashable___redArg___boxed(O) -> O; // instHashable._redArg (boxed)
+    ];
+    aliases [l_instHashableBool, l_instHashableChar, l_instHashableInt, l_instHashableNat, l_instHashablePEmpty, l_instHashablePUnit, l_instHashableUInt16, l_instHashableUInt32, l_instHashableUInt64, l_instHashableUInt8, l_instHashableUSize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "instHashableProd._redArg._lam_0" = crate::core_data::init::data::hashable::inst_hashable_prod_lam {
+        fn l_instHashableProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u64;
+        boxed l_instHashableProd___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module init_data_int_basic = "Init.Data.Int.Basic";
     initializers runtime_initialize_Init_Data_Int_Basic, meta_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
     imports [
@@ -2467,6 +3569,393 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_list_basic = "Init.Data.List.Basic";
+    initializers runtime_initialize_Init_Data_List_Basic, meta_initialize_Init_Data_List_Basic, initialize_Init_Data_List_Basic;
+    imports [
+        Init_Data_List_Notation: runtime_initialize_Init_Data_List_Notation, initialize_Init_Data_List_Notation;
+        Init_Data_Zero: runtime_initialize_Init_Data_Zero, initialize_Init_Data_Zero;
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_SimpLemmas: runtime_initialize_Init_SimpLemmas, initialize_Init_SimpLemmas;
+        Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_List_Notation, runtime_initialize_Init_Data_Zero, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_SimpLemmas, runtime_initialize_Init_Data_Nat_Basic] meta [];
+    forward [
+        l_List_all(O, O, O) -> u8; // List.all def (Erased, TObject, Object) : UInt8
+        l_List_all___boxed(O, O, O) -> O; // List.all (boxed)
+        l_List_all___redArg(O, O) -> u8; // List.all._redArg def (TObject, Object) : UInt8
+        l_List_all___redArg___boxed(O, O) -> O; // List.all._redArg (boxed)
+        l_List_and(O) -> u8; // List.and def (@& TObject) : UInt8
+        l_List_and___boxed(O) -> O; // List.and (boxed)
+        l_List_any(O, O, O) -> u8; // List.any def (Erased, TObject, Object) : UInt8
+        l_List_any___boxed(O, O, O) -> O; // List.any (boxed)
+        l_List_any___redArg(O, O) -> u8; // List.any._redArg def (TObject, Object) : UInt8
+        l_List_any___redArg___boxed(O, O) -> O; // List.any._redArg (boxed)
+        l_List_contains(O, O, O, O) -> u8; // List.contains def (Erased, Object, TObject, TObject) : UInt8
+        l_List_contains___boxed(O, O, O, O) -> O; // List.contains (boxed)
+        l_List_contains___redArg(O, O, O) -> u8; // List.contains._redArg def (Object, TObject, TObject) : UInt8
+        l_List_contains___redArg___boxed(O, O, O) -> O; // List.contains._redArg (boxed)
+        l_List_count(O, O, O, O) -> O; // List.count def (Erased, Object, TObject, TObject) : TObject
+        l_List_countP(O, O, O) -> O; // List.countP def (Erased, Object, TObject) : TObject
+        l_List_countP___redArg(O, O) -> O; // List.countP._redArg def (Object, TObject) : TObject
+        l_List_countP_go(O, O, O, O) -> O; // List.countP.go def (Erased, Object, TObject, TObject) : TObject
+        l_List_countP_go___redArg(O, O, O) -> O; // List.countP.go._redArg def (Object, TObject, TObject) : TObject
+        l_List_count___redArg(O, O, O) -> O; // List.count._redArg def (Object, TObject, TObject) : TObject
+        l_List_decidableBAll(O, O, O, O) -> u8; // List.decidableBAll def (Erased, Erased, Object, TObject) : UInt8
+        l_List_decidableBAll___boxed(O, O, O, O) -> O; // List.decidableBAll (boxed)
+        l_List_decidableBAll___redArg(O, O) -> u8; // List.decidableBAll._redArg def (Object, TObject) : UInt8
+        l_List_decidableBAll___redArg___boxed(O, O) -> O; // List.decidableBAll._redArg (boxed)
+        l_List_decidableBEx(O, O, O, O) -> u8; // List.decidableBEx def (Erased, Erased, Object, TObject) : UInt8
+        l_List_decidableBEx___boxed(O, O, O, O) -> O; // List.decidableBEx (boxed)
+        l_List_decidableBEx___redArg(O, O) -> u8; // List.decidableBEx._redArg def (Object, TObject) : UInt8
+        l_List_decidableBEx___redArg___boxed(O, O) -> O; // List.decidableBEx._redArg (boxed)
+        l_List_decidableLE(O, O, O, O, O, O) -> u8; // List.decidableLE def (Erased, Object, Tagged, Object, TObject, TObject) : UInt8
+        l_List_decidableLE___boxed(O, O, O, O, O, O) -> O; // List.decidableLE (boxed)
+        l_List_decidableLE___redArg(O, O, O, O) -> u8; // List.decidableLE._redArg def (Object, Object, TObject, TObject) : UInt8
+        l_List_decidableLE___redArg___boxed(O, O, O, O) -> O; // List.decidableLE._redArg (boxed)
+        l_List_decidableLT(O, O, O, O, O, O) -> u8; // List.decidableLT def (Erased, Object, Tagged, Object, TObject, TObject) : UInt8
+        l_List_decidableLT___boxed(O, O, O, O, O, O) -> O; // List.decidableLT (boxed)
+        l_List_decidableLT___redArg(O, O, O, O) -> u8; // List.decidableLT._redArg def (Object, Object, TObject, TObject) : UInt8
+        l_List_decidableLT___redArg___boxed(O, O, O, O) -> O; // List.decidableLT._redArg (boxed)
+        l_List_decidableLex(O, O, O, O, O, O) -> u8; // List.decidableLex def (Erased, Object, Erased, Object, TObject, TObject) : UInt8
+        l_List_decidableLex___boxed(O, O, O, O, O, O) -> O; // List.decidableLex (boxed)
+        l_List_decidableLex___redArg(O, O, O, O) -> u8; // List.decidableLex._redArg def (Object, Object, TObject, TObject) : UInt8
+        l_List_decidableLex___redArg___boxed(O, O, O, O) -> O; // List.decidableLex._redArg (boxed)
+        l_List_drop(O, O, O) -> O; // List.drop def (Erased, TObject, @& TObject) : TObject
+        l_List_dropLast(O, O) -> O; // List.dropLast def (Erased, TObject) : TObject
+        l_List_dropLast___redArg(O) -> O; // List.dropLast._redArg def (TObject) : TObject
+        l_List_dropWhile(O, O, O) -> O; // List.dropWhile def (Erased, Object, TObject) : TObject
+        l_List_dropWhile___redArg(O, O) -> O; // List.dropWhile._redArg def (Object, TObject) : TObject
+        l_List_drop___boxed(O, O, O) -> O; // List.drop (boxed)
+        l_List_drop___redArg(O, O) -> O; // List.drop._redArg def (TObject, @& TObject) : TObject
+        l_List_drop___redArg___boxed(O, O) -> O; // List.drop._redArg (boxed)
+        l_List_elem(O, O, O, O) -> u8; // List.elem def (Erased, Object, TObject, TObject) : UInt8
+        l_List_elem___boxed(O, O, O, O) -> O; // List.elem (boxed)
+        l_List_elem___redArg(O, O, O) -> u8; // List.elem._redArg def (Object, TObject, TObject) : UInt8
+        l_List_elem___redArg___boxed(O, O, O) -> O; // List.elem._redArg (boxed)
+        l_List_erase(O, O, O, O) -> O; // List.erase def (Erased, Object, TObject, TObject) : TObject
+        l_List_eraseDups(O, O, O) -> O; // List.eraseDups def (Erased, Object, TObject) : TObject
+        l_List_eraseDupsBy(O, O, O) -> O; // List.eraseDupsBy def (Erased, Object, TObject) : TObject
+        l_List_eraseDupsBy___redArg(O, O) -> O; // List.eraseDupsBy._redArg def (Object, TObject) : TObject
+        l_List_eraseDupsBy_loop(O, O, O, O) -> O; // List.eraseDupsBy.loop def (Erased, Object, TObject, TObject) : TObject
+        l_List_eraseDupsBy_loop___redArg(O, O, O) -> O; // List.eraseDupsBy.loop._redArg def (Object, TObject, TObject) : TObject
+        l_List_eraseDups___redArg(O, O) -> O; // List.eraseDups._redArg def (Object, TObject) : TObject
+        l_List_eraseIdx(O, O, O) -> O; // List.eraseIdx def (Erased, TObject, @& TObject) : TObject
+        l_List_eraseIdx___boxed(O, O, O) -> O; // List.eraseIdx (boxed)
+        l_List_eraseIdx___redArg(O, O) -> O; // List.eraseIdx._redArg def (TObject, @& TObject) : TObject
+        l_List_eraseIdx___redArg___boxed(O, O) -> O; // List.eraseIdx._redArg (boxed)
+        l_List_eraseP(O, O, O) -> O; // List.eraseP def (Erased, Object, TObject) : TObject
+        l_List_eraseP___redArg(O, O) -> O; // List.eraseP._redArg def (Object, TObject) : TObject
+        l_List_eraseReps(O, O, O) -> O; // List.eraseReps def (Erased, Object, TObject) : TObject
+        l_List_eraseRepsBy(O, O, O) -> O; // List.eraseRepsBy def (Erased, Object, TObject) : TObject
+        l_List_eraseRepsBy___redArg(O, O) -> O; // List.eraseRepsBy._redArg def (Object, TObject) : TObject
+        l_List_eraseRepsBy_loop(O, O, O, O, O) -> O; // List.eraseRepsBy.loop def (Erased, Object, TObject, TObject, TObject) : TObject
+        l_List_eraseRepsBy_loop___redArg(O, O, O, O) -> O; // List.eraseRepsBy.loop._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_eraseReps___redArg(O, O) -> O; // List.eraseReps._redArg def (Object, TObject) : TObject
+        l_List_erase___redArg(O, O, O) -> O; // List.erase._redArg def (Object, TObject, TObject) : TObject
+        l_List_extract(O, O, O, O) -> O; // List.extract def (Erased, @& TObject, TObject, @& TObject) : TObject
+        l_List_extract___boxed(O, O, O, O) -> O; // List.extract (boxed)
+        l_List_extract___redArg(O, O, O) -> O; // List.extract._redArg def (@& TObject, TObject, @& TObject) : TObject
+        l_List_extract___redArg___boxed(O, O, O) -> O; // List.extract._redArg (boxed)
+        l_List_filter(O, O, O) -> O; // List.filter def (Erased, Object, TObject) : TObject
+        l_List_filterTR(O, O, O) -> O; // List.filterTR def (Erased, Object, TObject) : TObject
+        l_List_filterTR___redArg(O, O) -> O; // List.filterTR._redArg def (Object, TObject) : TObject
+        l_List_filterTR_loop(O, O, O, O) -> O; // List.filterTR.loop def (Erased, Object, TObject, TObject) : TObject
+        l_List_filter___redArg(O, O) -> O; // List.filter._redArg def (Object, TObject) : TObject
+        l_List_finIdxOf_x3f(O, O, O, O) -> O; // List.finIdxOf? def (Erased, Object, TObject, TObject) : TObject
+        l_List_finIdxOf_x3f___redArg(O, O, O) -> O; // List.finIdxOf?._redArg def (Object, TObject, TObject) : TObject
+        l_List_findFinIdx_x3f(O, O, O) -> O; // List.findFinIdx? def (Erased, Object, TObject) : TObject
+        l_List_findFinIdx_x3f___redArg(O, O) -> O; // List.findFinIdx?._redArg def (Object, TObject) : TObject
+        l_List_findFinIdx_x3f_go(O, O, O, O, O, O) -> O; // List.findFinIdx?.go def (Erased, Object, @& TObject, TObject, TObject, Erased) : TObject
+        l_List_findFinIdx_x3f_go___boxed(O, O, O, O, O, O) -> O; // List.findFinIdx?.go (boxed)
+        l_List_findFinIdx_x3f_go___redArg(O, O, O) -> O; // List.findFinIdx?.go._redArg def (Object, TObject, TObject) : TObject
+        l_List_findIdx(O, O, O) -> O; // List.findIdx def (Erased, Object, TObject) : TObject
+        l_List_findIdx___redArg(O, O) -> O; // List.findIdx._redArg def (Object, TObject) : TObject
+        l_List_findIdx_go(O, O, O, O) -> O; // List.findIdx.go def (Erased, Object, TObject, TObject) : TObject
+        l_List_findIdx_go___redArg(O, O, O) -> O; // List.findIdx.go._redArg def (Object, TObject, TObject) : TObject
+        l_List_findIdx_x3f(O, O, O) -> O; // List.findIdx? def (Erased, Object, TObject) : TObject
+        l_List_findIdx_x3f___redArg(O, O) -> O; // List.findIdx?._redArg def (Object, TObject) : TObject
+        l_List_findIdx_x3f_go(O, O, O, O) -> O; // List.findIdx?.go def (Erased, Object, TObject, TObject) : TObject
+        l_List_findIdx_x3f_go___redArg(O, O, O) -> O; // List.findIdx?.go._redArg def (Object, TObject, TObject) : TObject
+        l_List_findRev_x3f(O, O, O) -> O; // List.findRev? def (Erased, Object, TObject) : TObject
+        l_List_findRev_x3f___redArg(O, O) -> O; // List.findRev?._redArg def (Object, TObject) : TObject
+        l_List_findSomeRev_x3f(O, O, O, O) -> O; // List.findSomeRev? def (Erased, Erased, Object, TObject) : TObject
+        l_List_findSomeRev_x3f___redArg(O, O) -> O; // List.findSomeRev?._redArg def (Object, TObject) : TObject
+        l_List_findSome_x3f(O, O, O, O) -> O; // List.findSome? def (Erased, Erased, Object, TObject) : TObject
+        l_List_findSome_x3f___redArg(O, O) -> O; // List.findSome?._redArg def (Object, TObject) : TObject
+        l_List_find_x3f(O, O, O) -> O; // List.find? def (Erased, Object, TObject) : TObject
+        l_List_find_x3f___redArg(O, O) -> O; // List.find?._redArg def (Object, TObject) : TObject
+        l_List_foldr(O, O, O, O, O) -> O; // List.foldr def (Erased, Erased, TObject, @& TObject, TObject) : TObject
+        l_List_foldr___boxed(O, O, O, O, O) -> O; // List.foldr (boxed)
+        l_List_foldr___redArg(O, O, O) -> O; // List.foldr._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_foldr___redArg___boxed(O, O, O) -> O; // List.foldr._redArg (boxed)
+        l_List_getLast(O, O, O) -> O; // List.getLast def (Erased, @& TObject, Erased) : TObject
+        l_List_getLastD(O, O, O) -> O; // List.getLastD def (Erased, @& TObject, @& TObject) : TObject
+        l_List_getLastD___boxed(O, O, O) -> O; // List.getLastD (boxed)
+        l_List_getLastD___redArg(O, O) -> O; // List.getLastD._redArg def (@& TObject, @& TObject) : TObject
+        l_List_getLastD___redArg___boxed(O, O) -> O; // List.getLastD._redArg (boxed)
+        l_List_getLast___boxed(O, O, O) -> O; // List.getLast (boxed)
+        l_List_getLast___redArg(O) -> O; // List.getLast._redArg def (@& TObject) : TObject
+        l_List_getLast___redArg___boxed(O) -> O; // List.getLast._redArg (boxed)
+        l_List_getLast_x3f(O, O) -> O; // List.getLast? def (Erased, @& TObject) : TObject
+        l_List_getLast_x3f___boxed(O, O) -> O; // List.getLast? (boxed)
+        l_List_getLast_x3f___redArg(O) -> O; // List.getLast?._redArg def (@& TObject) : TObject
+        l_List_getLast_x3f___redArg___boxed(O) -> O; // List.getLast?._redArg (boxed)
+        l_List_head(O, O, O) -> O; // List.head def (Erased, @& TObject, Erased) : TObject
+        l_List_headD(O, O, O) -> O; // List.headD def (Erased, @& TObject, @& TObject) : TObject
+        l_List_headD___boxed(O, O, O) -> O; // List.headD (boxed)
+        l_List_headD___redArg(O, O) -> O; // List.headD._redArg def (@& TObject, @& TObject) : TObject
+        l_List_headD___redArg___boxed(O, O) -> O; // List.headD._redArg (boxed)
+        l_List_head___boxed(O, O, O) -> O; // List.head (boxed)
+        l_List_head___redArg(O) -> O; // List.head._redArg def (@& TObject) : TObject
+        l_List_head___redArg___boxed(O) -> O; // List.head._redArg (boxed)
+        l_List_head_x3f(O, O) -> O; // List.head? def (Erased, @& TObject) : TObject
+        l_List_head_x3f___boxed(O, O) -> O; // List.head? (boxed)
+        l_List_head_x3f___redArg(O) -> O; // List.head?._redArg def (@& TObject) : TObject
+        l_List_head_x3f___redArg___boxed(O) -> O; // List.head?._redArg (boxed)
+        l_List_idxOf(O, O, O, O) -> O; // List.idxOf def (Erased, Object, TObject, TObject) : TObject
+        l_List_idxOf___redArg(O, O, O) -> O; // List.idxOf._redArg def (Object, TObject, TObject) : TObject
+        l_List_idxOf_x3f(O, O, O, O) -> O; // List.idxOf? def (Erased, Object, TObject, TObject) : TObject
+        l_List_idxOf_x3f___redArg(O, O, O) -> O; // List.idxOf?._redArg def (Object, TObject, TObject) : TObject
+        l_List_insert(O, O, O, O) -> O; // List.insert def (Erased, Object, TObject, TObject) : TObject
+        l_List_insertIdx(O, O, O, O) -> O; // List.insertIdx def (Erased, TObject, @& TObject, TObject) : TObject
+        l_List_insertIdx___boxed(O, O, O, O) -> O; // List.insertIdx (boxed)
+        l_List_insertIdx___redArg(O, O, O) -> O; // List.insertIdx._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_insertIdx___redArg___boxed(O, O, O) -> O; // List.insertIdx._redArg (boxed)
+        l_List_insert___redArg(O, O, O) -> O; // List.insert._redArg def (Object, TObject, TObject) : TObject
+        l_List_instAppend(O) -> O; // List.instAppend def (Erased) : Object
+        l_List_instAppend___redArg() -> O; // List.instAppend._redArg def (Void) : Object
+        l_List_instAppend___redArg___boxed(O) -> O; // List.instAppend._redArg (boxed)
+        l_List_instBEq(O, O) -> O; // List.instBEq def (Erased, Object) : Object
+        l_List_instBEq___redArg(O) -> O; // List.instBEq._redArg def (Object) : Object
+        l_List_instDecidableMemOfLawfulBEq(O, O, O, O, O) -> u8; // List.instDecidableMemOfLawfulBEq def (Erased, Object, Erased, TObject, TObject) : UInt8
+        l_List_instDecidableMemOfLawfulBEq___boxed(O, O, O, O, O) -> O; // List.instDecidableMemOfLawfulBEq (boxed)
+        l_List_instDecidableMemOfLawfulBEq___redArg(O, O, O) -> u8; // List.instDecidableMemOfLawfulBEq._redArg def (Object, TObject, TObject) : UInt8
+        l_List_instDecidableMemOfLawfulBEq___redArg___boxed(O, O, O) -> O; // List.instDecidableMemOfLawfulBEq._redArg (boxed)
+        l_List_instDecidablePairwise(O, O, O, O) -> u8; // List.instDecidablePairwise def (Erased, Erased, Object, TObject) : UInt8
+        l_List_instDecidablePairwise___boxed(O, O, O, O) -> O; // List.instDecidablePairwise (boxed)
+        l_List_instDecidablePairwise___redArg(O, O) -> u8; // List.instDecidablePairwise._redArg def (Object, TObject) : UInt8
+        l_List_instDecidablePairwise___redArg___boxed(O, O) -> O; // List.instDecidablePairwise._redArg (boxed)
+        l_List_instDecidableRelSubsetOfDecidableEq(O, O, O, O) -> u8; // List.instDecidableRelSubsetOfDecidableEq def (Erased, Object, TObject, TObject) : UInt8
+        l_List_instDecidableRelSubsetOfDecidableEq___boxed(O, O, O, O) -> O; // List.instDecidableRelSubsetOfDecidableEq (boxed)
+        l_List_instDecidableRelSubsetOfDecidableEq___redArg(O, O, O) -> u8; // List.instDecidableRelSubsetOfDecidableEq._redArg def (Object, TObject, TObject) : UInt8
+        l_List_instDecidableRelSubsetOfDecidableEq___redArg___boxed(O, O, O) -> O; // List.instDecidableRelSubsetOfDecidableEq._redArg (boxed)
+        l_List_instEmptyCollection(O) -> O; // List.instEmptyCollection def (Erased) : TObject
+        l_List_instEmptyCollection___redArg() -> O; // List.instEmptyCollection._redArg def (Void) : TObject
+        l_List_instEmptyCollection___redArg___boxed(O) -> O; // List.instEmptyCollection._redArg (boxed)
+        l_List_instHasSubset(O) -> O; // List.instHasSubset def (Erased) : Tagged
+        l_List_instHasSubset___redArg() -> O; // List.instHasSubset._redArg def (Void) : Tagged
+        l_List_instHasSubset___redArg___boxed(O) -> O; // List.instHasSubset._redArg (boxed)
+        l_List_instLE(O, O) -> O; // List.instLE def (Erased, Tagged) : Tagged
+        l_List_instLE___redArg() -> O; // List.instLE._redArg def (Void) : Tagged
+        l_List_instLE___redArg___boxed(O) -> O; // List.instLE._redArg (boxed)
+        l_List_instLT(O, O) -> O; // List.instLT def (Erased, Tagged) : Tagged
+        l_List_instLT___redArg() -> O; // List.instLT._redArg def (Void) : Tagged
+        l_List_instLT___redArg___boxed(O) -> O; // List.instLT._redArg (boxed)
+        l_List_instMembership(O) -> O; // List.instMembership def (Erased) : Tagged
+        l_List_instMembership___redArg() -> O; // List.instMembership._redArg def (Void) : Tagged
+        l_List_instMembership___redArg___boxed(O) -> O; // List.instMembership._redArg (boxed)
+        l_List_intersperse(O, O, O) -> O; // List.intersperse def (Erased, TObject, TObject) : TObject
+        l_List_intersperseTR(O, O, O) -> O; // List.intersperseTR def (Erased, TObject, TObject) : TObject
+        l_List_intersperseTR___redArg(O, O) -> O; // List.intersperseTR._redArg def (TObject, TObject) : TObject
+        l_List_intersperse___redArg(O, O) -> O; // List.intersperse._redArg def (TObject, TObject) : TObject
+        l_List_isEqv(O, O, O, O) -> u8; // List.isEqv def (Erased, TObject, TObject, Object) : UInt8
+        l_List_isEqv___boxed(O, O, O, O) -> O; // List.isEqv (boxed)
+        l_List_isEqv___redArg(O, O, O) -> u8; // List.isEqv._redArg def (TObject, TObject, Object) : UInt8
+        l_List_isEqv___redArg___boxed(O, O, O) -> O; // List.isEqv._redArg (boxed)
+        l_List_isInfixOf__internal(O, O, O, O) -> u8; // List.isInfixOf_internal def (Erased, Object, TObject, TObject) : UInt8
+        l_List_isInfixOf__internal___boxed(O, O, O, O) -> O; // List.isInfixOf_internal (boxed)
+        l_List_isInfixOf__internal___redArg(O, O, O) -> u8; // List.isInfixOf_internal._redArg def (Object, TObject, TObject) : UInt8
+        l_List_isInfixOf__internal___redArg___boxed(O, O, O) -> O; // List.isInfixOf_internal._redArg (boxed)
+        l_List_isPerm(O, O, O, O) -> u8; // List.isPerm def (Erased, Object, TObject, TObject) : UInt8
+        l_List_isPerm___boxed(O, O, O, O) -> O; // List.isPerm (boxed)
+        l_List_isPerm___redArg(O, O, O) -> u8; // List.isPerm._redArg def (Object, TObject, TObject) : UInt8
+        l_List_isPerm___redArg___boxed(O, O, O) -> O; // List.isPerm._redArg (boxed)
+        l_List_isPrefixOf(O, O, O, O) -> u8; // List.isPrefixOf def (Erased, Object, TObject, TObject) : UInt8
+        l_List_isPrefixOf___boxed(O, O, O, O) -> O; // List.isPrefixOf (boxed)
+        l_List_isPrefixOf___redArg(O, O, O) -> u8; // List.isPrefixOf._redArg def (Object, TObject, TObject) : UInt8
+        l_List_isPrefixOf___redArg___boxed(O, O, O) -> O; // List.isPrefixOf._redArg (boxed)
+        l_List_isPrefixOf_x3f(O, O, O, O) -> O; // List.isPrefixOf? def (Erased, Object, TObject, TObject) : TObject
+        l_List_isPrefixOf_x3f___redArg(O, O, O) -> O; // List.isPrefixOf?._redArg def (Object, TObject, TObject) : TObject
+        l_List_isSublist(O, O, O, O) -> u8; // List.isSublist def (Erased, Object, TObject, TObject) : UInt8
+        l_List_isSublist___boxed(O, O, O, O) -> O; // List.isSublist (boxed)
+        l_List_isSublist___redArg(O, O, O) -> u8; // List.isSublist._redArg def (Object, TObject, TObject) : UInt8
+        l_List_isSublist___redArg___boxed(O, O, O) -> O; // List.isSublist._redArg (boxed)
+        l_List_isSuffixOf(O, O, O, O) -> u8; // List.isSuffixOf def (Erased, Object, TObject, TObject) : UInt8
+        l_List_isSuffixOf___boxed(O, O, O, O) -> O; // List.isSuffixOf (boxed)
+        l_List_isSuffixOf___redArg(O, O, O) -> u8; // List.isSuffixOf._redArg def (Object, TObject, TObject) : UInt8
+        l_List_isSuffixOf___redArg___boxed(O, O, O) -> O; // List.isSuffixOf._redArg (boxed)
+        l_List_leftpad(O, O, O, O) -> O; // List.leftpad def (Erased, @& TObject, TObject, TObject) : TObject
+        l_List_leftpadTR(O, O, O, O) -> O; // List.leftpadTR def (Erased, @& TObject, TObject, TObject) : TObject
+        l_List_leftpadTR___boxed(O, O, O, O) -> O; // List.leftpadTR (boxed)
+        l_List_leftpadTR___redArg(O, O, O) -> O; // List.leftpadTR._redArg def (@& TObject, TObject, TObject) : TObject
+        l_List_leftpadTR___redArg___boxed(O, O, O) -> O; // List.leftpadTR._redArg (boxed)
+        l_List_leftpad___boxed(O, O, O, O) -> O; // List.leftpad (boxed)
+        l_List_leftpad___redArg(O, O, O) -> O; // List.leftpad._redArg def (@& TObject, TObject, TObject) : TObject
+        l_List_leftpad___redArg___boxed(O, O, O) -> O; // List.leftpad._redArg (boxed)
+        l_List_lex(O, O, O, O, O) -> u8; // List.lex def (Erased, Object, TObject, TObject, Object) : UInt8
+        l_List_lex___boxed(O, O, O, O, O) -> O; // List.lex (boxed)
+        l_List_lex___redArg(O, O, O, O) -> u8; // List.lex._redArg def (Object, TObject, TObject, Object) : UInt8
+        l_List_lex___redArg___boxed(O, O, O, O) -> O; // List.lex._redArg (boxed)
+        l_List_lookup(O, O, O, O, O) -> O; // List.lookup def (Erased, Erased, Object, TObject, TObject) : TObject
+        l_List_lookup___redArg(O, O, O) -> O; // List.lookup._redArg def (Object, TObject, TObject) : TObject
+        l_List_mapTR(O, O, O, O) -> O; // List.mapTR def (Erased, Erased, TObject, TObject) : TObject
+        l_List_mapTR___redArg(O, O) -> O; // List.mapTR._redArg def (TObject, TObject) : TObject
+        l_List_mapTR_loop(O, O, O, O, O) -> O; // List.mapTR.loop def (Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_mapTR_loop___redArg(O, O, O) -> O; // List.mapTR.loop._redArg def (TObject, TObject, TObject) : TObject
+        l_List_max(O, O, O, O) -> O; // List.max def (Erased, TObject, TObject, Erased) : TObject
+        l_List_max___redArg(O, O) -> O; // List.max._redArg def (TObject, TObject) : TObject
+        l_List_max_x3f(O, O, O) -> O; // List.max? def (Erased, TObject, TObject) : TObject
+        l_List_max_x3f___redArg(O, O) -> O; // List.max?._redArg def (TObject, TObject) : TObject
+        l_List_min(O, O, O, O) -> O; // List.min def (Erased, TObject, TObject, Erased) : TObject
+        l_List_min___redArg(O, O) -> O; // List.min._redArg def (TObject, TObject) : TObject
+        l_List_min_x3f(O, O, O) -> O; // List.min? def (Erased, TObject, TObject) : TObject
+        l_List_min_x3f___redArg(O, O) -> O; // List.min?._redArg def (TObject, TObject) : TObject
+        l_List_modify(O, O, O, O) -> O; // List.modify def (Erased, TObject, @& TObject, TObject) : TObject
+        l_List_modifyHead(O, O, O) -> O; // List.modifyHead def (Erased, TObject, TObject) : TObject
+        l_List_modifyHead___redArg(O, O) -> O; // List.modifyHead._redArg def (TObject, TObject) : TObject
+        l_List_modifyTailIdx(O, O, O, O) -> O; // List.modifyTailIdx def (Erased, TObject, @& TObject, Object) : TObject
+        l_List_modifyTailIdx___boxed(O, O, O, O) -> O; // List.modifyTailIdx (boxed)
+        l_List_modifyTailIdx___redArg(O, O, O) -> O; // List.modifyTailIdx._redArg def (TObject, @& TObject, Object) : TObject
+        l_List_modifyTailIdx___redArg___boxed(O, O, O) -> O; // List.modifyTailIdx._redArg (boxed)
+        l_List_modifyTailIdx_go(O, O, O, O) -> O; // List.modifyTailIdx.go def (Erased, Object, @& TObject, TObject) : TObject
+        l_List_modifyTailIdx_go___boxed(O, O, O, O) -> O; // List.modifyTailIdx.go (boxed)
+        l_List_modifyTailIdx_go___redArg(O, O, O) -> O; // List.modifyTailIdx.go._redArg def (Object, @& TObject, TObject) : TObject
+        l_List_modifyTailIdx_go___redArg___boxed(O, O, O) -> O; // List.modifyTailIdx.go._redArg (boxed)
+        l_List_modify___boxed(O, O, O, O) -> O; // List.modify (boxed)
+        l_List_modify___redArg(O, O, O) -> O; // List.modify._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_modify___redArg___boxed(O, O, O) -> O; // List.modify._redArg (boxed)
+        l_List_nodupDecidable(O, O, O) -> u8; // List.nodupDecidable def (Erased, Object, TObject) : UInt8
+        l_List_nodupDecidable___boxed(O, O, O) -> O; // List.nodupDecidable (boxed)
+        l_List_nodupDecidable___redArg(O, O) -> u8; // List.nodupDecidable._redArg def (Object, TObject) : UInt8
+        l_List_nodupDecidable___redArg___boxed(O, O) -> O; // List.nodupDecidable._redArg (boxed)
+        l_List_or(O) -> u8; // List.or def (@& TObject) : UInt8
+        l_List_or___boxed(O) -> O; // List.or (boxed)
+        l_List_partition(O, O, O) -> O; // List.partition def (Erased, Object, TObject) : Object
+        l_List_partition___redArg(O, O) -> O; // List.partition._redArg def (Object, TObject) : Object
+        l_List_partition_loop(O, O, O, O) -> O; // List.partition.loop def (Erased, Object, TObject, Object) : Object
+        l_List_partition_loop___redArg(O, O, O) -> O; // List.partition.loop._redArg def (Object, TObject, Object) : Object
+        l_List_prod(O, O, O, O) -> O; // List.prod def (Erased, TObject, @& TObject, TObject) : TObject
+        l_List_prod___boxed(O, O, O, O) -> O; // List.prod (boxed)
+        l_List_prod___redArg(O, O, O) -> O; // List.prod._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_prod___redArg___boxed(O, O, O) -> O; // List.prod._redArg (boxed)
+        l_List_range_x27(O, O, O) -> O; // List.range' def (TObject, @& TObject, @& TObject) : TObject
+        l_List_range_x27TR(O, O, O) -> O; // List.range'TR def (@& TObject, TObject, @& TObject) : TObject
+        l_List_range_x27TR___boxed(O, O, O) -> O; // List.range'TR (boxed)
+        l_List_range_x27TR_go(O, O, O, O) -> O; // List.range'TR.go def (@& TObject, TObject, TObject, TObject) : TObject
+        l_List_range_x27TR_go___boxed(O, O, O, O) -> O; // List.range'TR.go (boxed)
+        l_List_range_x27___boxed(O, O, O) -> O; // List.range' (boxed)
+        l_List_removeAll(O, O, O, O) -> O; // List.removeAll def (Erased, Object, TObject, TObject) : TObject
+        l_List_removeAll___redArg(O, O, O) -> O; // List.removeAll._redArg def (Object, TObject, TObject) : TObject
+        l_List_replace(O, O, O, O, O) -> O; // List.replace def (Erased, Object, TObject, TObject, TObject) : TObject
+        l_List_replace___redArg(O, O, O, O) -> O; // List.replace._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_replicate(O, O, O) -> O; // List.replicate def (Erased, @& TObject, TObject) : TObject
+        l_List_replicateTR(O, O, O) -> O; // List.replicateTR def (Erased, TObject, TObject) : TObject
+        l_List_replicateTR___redArg(O, O) -> O; // List.replicateTR._redArg def (TObject, TObject) : TObject
+        l_List_replicateTR_loop(O, O, O, O) -> O; // List.replicateTR.loop def (Erased, TObject, TObject, TObject) : TObject
+        l_List_replicateTR_loop___redArg(O, O, O) -> O; // List.replicateTR.loop._redArg def (TObject, TObject, TObject) : TObject
+        l_List_replicate___boxed(O, O, O) -> O; // List.replicate (boxed)
+        l_List_replicate___redArg(O, O) -> O; // List.replicate._redArg def (@& TObject, TObject) : TObject
+        l_List_replicate___redArg___boxed(O, O) -> O; // List.replicate._redArg (boxed)
+        l_List_rightpad(O, O, O, O) -> O; // List.rightpad def (Erased, @& TObject, TObject, TObject) : TObject
+        l_List_rightpad___boxed(O, O, O, O) -> O; // List.rightpad (boxed)
+        l_List_rightpad___redArg(O, O, O) -> O; // List.rightpad._redArg def (@& TObject, TObject, TObject) : TObject
+        l_List_rightpad___redArg___boxed(O, O, O) -> O; // List.rightpad._redArg (boxed)
+        l_List_rotateLeft(O, O, O) -> O; // List.rotateLeft def (Erased, TObject, @& TObject) : TObject
+        l_List_rotateLeft___boxed(O, O, O) -> O; // List.rotateLeft (boxed)
+        l_List_rotateLeft___redArg(O, O) -> O; // List.rotateLeft._redArg def (TObject, @& TObject) : TObject
+        l_List_rotateLeft___redArg___boxed(O, O) -> O; // List.rotateLeft._redArg (boxed)
+        l_List_rotateRight(O, O, O) -> O; // List.rotateRight def (Erased, TObject, @& TObject) : TObject
+        l_List_rotateRight___boxed(O, O, O) -> O; // List.rotateRight (boxed)
+        l_List_rotateRight___redArg(O, O) -> O; // List.rotateRight._redArg def (TObject, @& TObject) : TObject
+        l_List_rotateRight___redArg___boxed(O, O) -> O; // List.rotateRight._redArg (boxed)
+        l_List_singleton(O, O) -> O; // List.singleton def (Erased, TObject) : TObject
+        l_List_singleton___redArg(O) -> O; // List.singleton._redArg def (TObject) : TObject
+        l_List_span(O, O, O) -> O; // List.span def (Erased, Object, TObject) : Object
+        l_List_span___redArg(O, O) -> O; // List.span._redArg def (Object, TObject) : Object
+        l_List_span_loop(O, O, O, O) -> O; // List.span.loop def (Erased, Object, TObject, TObject) : Object
+        l_List_span_loop___redArg(O, O, O) -> O; // List.span.loop._redArg def (Object, TObject, TObject) : Object
+        l_List_splitAt(O, O, O) -> O; // List.splitAt def (Erased, TObject, TObject) : Object
+        l_List_splitAt___redArg(O, O) -> O; // List.splitAt._redArg def (TObject, TObject) : Object
+        l_List_splitAt_go(O, O, O, O, O) -> O; // List.splitAt.go def (Erased, TObject, TObject, TObject, TObject) : Object
+        l_List_splitAt_go___redArg(O, O, O, O) -> O; // List.splitAt.go._redArg def (TObject, TObject, TObject, TObject) : Object
+        l_List_splitBy(O, O, O) -> O; // List.splitBy def (Erased, Object, TObject) : TObject
+        l_List_splitBy___redArg(O, O) -> O; // List.splitBy._redArg def (Object, TObject) : TObject
+        l_List_splitBy_loop(O, O, O, O, O, O) -> O; // List.splitBy.loop def (Erased, Object, TObject, TObject, TObject, TObject) : TObject
+        l_List_splitBy_loop___redArg(O, O, O, O, O) -> O; // List.splitBy.loop._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
+        l_List_sum(O, O, O, O) -> O; // List.sum def (Erased, TObject, @& TObject, TObject) : TObject
+        l_List_sum___boxed(O, O, O, O) -> O; // List.sum (boxed)
+        l_List_sum___redArg(O, O, O) -> O; // List.sum._redArg def (TObject, @& TObject, TObject) : TObject
+        l_List_sum___redArg___boxed(O, O, O) -> O; // List.sum._redArg (boxed)
+        l_List_tail(O, O) -> O; // List.tail def (Erased, @& TObject) : TObject
+        l_List_tailD(O, O, O) -> O; // List.tailD def (Erased, @& TObject, @& TObject) : TObject
+        l_List_tailD___boxed(O, O, O) -> O; // List.tailD (boxed)
+        l_List_tailD___redArg(O, O) -> O; // List.tailD._redArg def (@& TObject, @& TObject) : TObject
+        l_List_tailD___redArg___boxed(O, O) -> O; // List.tailD._redArg (boxed)
+        l_List_tail___boxed(O, O) -> O; // List.tail (boxed)
+        l_List_tail___redArg(O) -> O; // List.tail._redArg def (@& TObject) : TObject
+        l_List_tail___redArg___boxed(O) -> O; // List.tail._redArg (boxed)
+        l_List_tail_x3f(O, O) -> O; // List.tail? def (Erased, @& TObject) : TObject
+        l_List_tail_x3f___boxed(O, O) -> O; // List.tail? (boxed)
+        l_List_tail_x3f___redArg(O) -> O; // List.tail?._redArg def (@& TObject) : TObject
+        l_List_tail_x3f___redArg___boxed(O) -> O; // List.tail?._redArg (boxed)
+        l_List_take(O, O, O) -> O; // List.take def (Erased, @& TObject, TObject) : TObject
+        l_List_takeWhile(O, O, O) -> O; // List.takeWhile def (Erased, Object, TObject) : TObject
+        l_List_takeWhile___redArg(O, O) -> O; // List.takeWhile._redArg def (Object, TObject) : TObject
+        l_List_take___boxed(O, O, O) -> O; // List.take (boxed)
+        l_List_take___redArg(O, O) -> O; // List.take._redArg def (@& TObject, TObject) : TObject
+        l_List_take___redArg___boxed(O, O) -> O; // List.take._redArg (boxed)
+        l_List_unzip(O, O, O) -> O; // List.unzip def (Erased, Erased, TObject) : Object
+        l_List_unzipTR(O, O, O) -> O; // List.unzipTR def (Erased, Erased, TObject) : Object
+        l_List_unzipTR___redArg(O) -> O; // List.unzipTR._redArg def (TObject) : Object
+        l_List_unzip___redArg(O) -> O; // List.unzip._redArg def (TObject) : Object
+        l_List_zip(O, O, O, O) -> O; // List.zip def (Erased, Erased, TObject, TObject) : TObject
+        l_List_zipIdx(O, O, O) -> O; // List.zipIdx def (Erased, TObject, TObject) : TObject
+        l_List_zipIdx___redArg(O, O) -> O; // List.zipIdx._redArg def (TObject, TObject) : TObject
+        l_List_zipWith(O, O, O, O, O, O) -> O; // List.zipWith def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_zipWithAll(O, O, O, O, O, O) -> O; // List.zipWithAll def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_zipWithAll___redArg(O, O, O) -> O; // List.zipWithAll._redArg def (TObject, TObject, TObject) : TObject
+        l_List_zipWith___at___00List_zip_spec__0(O, O, O, O) -> O; // List.zipWith._at_.List.zip.spec_0 def (Erased, Erased, TObject, TObject) : TObject
+        l_List_zipWith___redArg(O, O, O) -> O; // List.zipWith._redArg def (TObject, TObject, TObject) : TObject
+        l_List_zip___redArg(O, O) -> O; // List.zip._redArg def (TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_List_lex___auto__1 "List.lex._auto_1"];
+    port "List.appendTR" = crate::core_data::init::data::list::basic::list_append_tr {
+        fn l_List_appendTR(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        red_arg l_List_appendTR___redArg(x1, x2);
+    }
+    port "List.isEmpty" = crate::core_data::init::data::list::basic::list_is_empty {
+        fn l_List_isEmpty(x0: _ O, x1: &lean_types::List<lean_obj::Obj>) -> bool;
+        boxed l_List_isEmpty___boxed;
+        red_arg l_List_isEmpty___redArg(x1 borrowed) boxed l_List_isEmpty___redArg___boxed;
+    }
+    port "List.isSuffixOf?" = crate::core_data::init::data::list::basic::list_is_suffix_of_q {
+        fn l_List_isSuffixOf_x3f(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>, x3: lean_types::List<lean_obj::Obj>) -> lean_types::Option<lean_types::List<lean_obj::Obj>>;
+        red_arg l_List_isSuffixOf_x3f___redArg(x1, x2, x3);
+    }
+    port "List.range" = crate::core_data::init::data::list::basic::list_range {
+        fn l_List_range(x0: lean_obj::Nat) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "List.range.loop" = crate::core_data::init::data::list::basic::list_range_loop {
+        fn l_List_range_loop(x0: lean_obj::Nat, x1: lean_types::List<lean_obj::Nat>) -> lean_types::List<lean_obj::Nat>;
+    }
+    port "List.reverseAux" = crate::core_data::init::data::list::basic::list_reverse_aux {
+        fn l_List_reverseAux(x0: _ O, x1: lean_types::List<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        red_arg l_List_reverseAux___redArg(x1, x2);
+    }
+    port "List.reverse" = crate::core_data::init::data::list::basic::list_reverse {
+        fn l_List_reverse(x0: _ O, x1: lean_types::List<lean_obj::Obj>) -> lean_types::List<lean_obj::Obj>;
+        red_arg l_List_reverse___redArg(x1);
+    }
+    global l_List_lex___auto__1 = crate::gen_constants::c_l_list_lex_auto_1;
+    port "List.filterTR.loop._redArg" = crate::gen_constants::d_l_list_filtertr_loop_redarg {
+        fn l_List_filterTR_loop___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module init_data_list_basicaux = "Init.Data.List.BasicAux";
     initializers runtime_initialize_Init_Data_List_BasicAux, meta_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
     imports [
@@ -2510,6 +3999,83 @@ lean_obj::export! {
         fn l_List_getLast_x21(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
         boxed l_List_getLast_x21___boxed;
         red_arg l_List_getLast_x21___redArg(x1 borrowed, x2 borrowed) boxed l_List_getLast_x21___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_list_control = "Init.Data.List.Control";
+    initializers runtime_initialize_Init_Data_List_Control, meta_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+    imports [
+        Init_Control_Lawful: runtime_initialize_Init_Control_Lawful, initialize_Init_Control_Lawful;
+    ];
+    phases runtime [runtime_initialize_Init_Control_Lawful] meta [];
+    forward [
+        l_List_allM(O, O, O, O, O) -> O; // List.allM def (Erased, Object, Erased, TObject, TObject) : TObject
+        l_List_allM___redArg(O, O, O) -> O; // List.allM._redArg def (Object, TObject, TObject) : TObject
+        l_List_filterAuxM(O, O, O, O, O, O) -> O; // List.filterAuxM def (Erased, Object, Erased, TObject, TObject, TObject) : TObject
+        l_List_filterAuxM___redArg(O, O, O, O) -> O; // List.filterAuxM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_filterM(O, O, O, O, O) -> O; // List.filterM def (Erased, Object, Erased, TObject, TObject) : TObject
+        l_List_filterM___redArg(O, O, O) -> O; // List.filterM._redArg def (Object, TObject, TObject) : TObject
+        l_List_filterMapM(O, O, O, O, O, O) -> O; // List.filterMapM def (Erased, Object, Erased, Erased, TObject, TObject) : TObject
+        l_List_filterMapM___redArg(O, O, O) -> O; // List.filterMapM._redArg def (Object, TObject, TObject) : TObject
+        l_List_filterMapM_loop(O, O, O, O, O, O, O) -> O; // List.filterMapM.loop def (Erased, Object, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_filterMapM_loop___redArg(O, O, O, O) -> O; // List.filterMapM.loop._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_filterRevM(O, O, O, O, O) -> O; // List.filterRevM def (Erased, Object, Erased, TObject, TObject) : TObject
+        l_List_filterRevM___redArg(O, O, O) -> O; // List.filterRevM._redArg def (Object, TObject, TObject) : TObject
+        l_List_findM_x3f(O, O, O, O, O) -> O; // List.findM? def (Erased, Object, Erased, TObject, TObject) : TObject
+        l_List_findM_x3f___redArg(O, O, O) -> O; // List.findM?._redArg def (Object, TObject, TObject) : TObject
+        l_List_findSomeM_x3f(O, O, O, O, O, O) -> O; // List.findSomeM? def (Erased, Object, Erased, Erased, TObject, TObject) : TObject
+        l_List_findSomeM_x3f___redArg(O, O, O) -> O; // List.findSomeM?._redArg def (Object, TObject, TObject) : TObject
+        l_List_firstM(O, O, O, O, O, O) -> O; // List.firstM def (Erased, Object, Erased, Erased, TObject, TObject) : TObject
+        l_List_firstM___redArg(O, O, O) -> O; // List.firstM._redArg def (Object, TObject, TObject) : TObject
+        l_List_foldlM(O, O, O, O, O, O, O) -> O; // List.foldlM def (Erased, Object, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_foldlM___redArg(O, O, O, O) -> O; // List.foldlM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_foldrM(O, O, O, O, O, O, O) -> O; // List.foldrM def (Erased, Object, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_foldrM___redArg(O, O, O, O) -> O; // List.foldrM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_forA(O, O, O, O, O) -> O; // List.forA def (Erased, Object, Erased, TObject, TObject) : TObject
+        l_List_forA___redArg(O, O, O) -> O; // List.forA._redArg def (Object, TObject, TObject) : TObject
+        l_List_forIn_x27(O, O, O, O, O, O, O) -> O; // List.forIn' def (Erased, Erased, Erased, Object, @& TObject, TObject, TObject) : TObject
+        l_List_forIn_x27___boxed(O, O, O, O, O, O, O) -> O; // List.forIn' (boxed)
+        l_List_forIn_x27___redArg(O, O, O, O) -> O; // List.forIn'._redArg def (Object, @& TObject, TObject, TObject) : TObject
+        l_List_forIn_x27___redArg___boxed(O, O, O, O) -> O; // List.forIn'._redArg (boxed)
+        l_List_instForIn_x27InferInstanceMembershipOfMonad(O, O, O) -> O; // List.instForIn'InferInstanceMembershipOfMonad def (Erased, Erased, Object) : TObject
+        l_List_instForIn_x27InferInstanceMembershipOfMonad___redArg(O) -> O; // List.instForIn'InferInstanceMembershipOfMonad._redArg def (Object) : TObject
+        l_List_instForIn_x27InferInstanceMembershipOfMonad___redArg___lam__0___boxed(O, O, O, O, O) -> O; // List.instForIn'InferInstanceMembershipOfMonad._redArg._lam_0 (boxed)
+        l_List_instForMOfMonad(O, O, O) -> O; // List.instForMOfMonad def (Erased, Erased, Object) : TObject
+        l_List_instForMOfMonad___redArg(O) -> O; // List.instForMOfMonad._redArg def (Object) : TObject
+        l_List_mapA(O, O, O, O, O, O) -> O; // List.mapA def (Erased, Object, Erased, Erased, TObject, TObject) : TObject
+        l_List_mapA___redArg(O, O, O) -> O; // List.mapA._redArg def (Object, TObject, TObject) : TObject
+        l_List_mapM(O, O, O, O, O, O) -> O; // List.mapM def (Erased, Object, Erased, Erased, TObject, TObject) : TObject
+        l_List_mapM___redArg(O, O, O) -> O; // List.mapM._redArg def (Object, TObject, TObject) : TObject
+        l_List_zipWithM(O, O, O, O, O, O, O, O) -> O; // List.zipWithM def (Erased, Object, Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_List_zipWithM___redArg(O, O, O, O) -> O; // List.zipWithM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_List_zipWithM_loop(O, O, O, O, O, O, O, O, O) -> O; // List.zipWithM.loop def (Erased, Object, Erased, Erased, Erased, TObject, TObject, TObject, Object) : TObject
+        l_List_zipWithM_loop___redArg(O, O, O, O, O) -> O; // List.zipWithM.loop._redArg def (Object, TObject, TObject, TObject, Object) : TObject
+    ];
+    aliases [l_List_instFunctor];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "List.anyM" = crate::core_data::init::data::list::control::list_any_m {
+        fn l_List_anyM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: lean_obj::Obj, x4: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_List_anyM___redArg(x1, x3, x4);
+    }
+    port "List.forIn'.loop" = crate::core_data::init::data::list::control::list_for_in_prime_loop {
+        fn l_List_forIn_x27_loop(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: &lean_types::List<lean_obj::Obj>, x5: lean_obj::Obj, x6: &lean_types::List<lean_obj::Obj>, x7: lean_obj::Obj, x8: _ O) -> lean_obj::Obj;
+        boxed l_List_forIn_x27_loop___boxed;
+        red_arg l_List_forIn_x27_loop___redArg(x3, x5, x6 borrowed, x7) boxed l_List_forIn_x27_loop___redArg___boxed;
+    }
+    port "List.forIn'.loop._redArg._lam_0" = crate::core_data::init::data::list::control::list_for_in_prime_loop_lam {
+        fn l_List_forIn_x27_loop___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_List_forIn_x27_loop___redArg___lam__0___boxed;
+    }
+    port "List.forM" = crate::core_data::init::data::list::control::list_for_m {
+        fn l_List_forM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: lean_types::List<lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_List_forM___redArg(x1, x3, x4);
+    }
+    port "List.mapM.loop" = crate::core_data::init::data::list::control::list_map_m_loop {
+        fn l_List_mapM_loop(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_types::List<lean_obj::Obj>, x6: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_List_mapM_loop___redArg(x1, x4, x5, x6);
     }
 }
 
@@ -2836,6 +4402,279 @@ lean_obj::export! {
         fn l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go(x0: &lean_obj::Nat, x1: lean_obj::Nat, x2: _ O) -> lean_obj::Nat;
         boxed l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___boxed;
         red_arg l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___redArg(x0 borrowed, x1) boxed l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_option_basic = "Init.Data.Option.Basic";
+    initializers runtime_initialize_Init_Data_Option_Basic, meta_initialize_Init_Data_Option_Basic, initialize_Init_Data_Option_Basic;
+    imports [
+        Init_Control_Basic: runtime_initialize_Init_Control_Basic, initialize_Init_Control_Basic;
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+    ];
+    phases runtime [runtime_initialize_Init_Control_Basic, runtime_initialize_Init_Grind_Tactics] meta [];
+    forward [
+        l_Option_all(O, O, O) -> u8; // Option.all def (Erased, Object, TObject) : UInt8
+        l_Option_all___boxed(O, O, O) -> O; // Option.all (boxed)
+        l_Option_all___redArg(O, O) -> u8; // Option.all._redArg def (Object, TObject) : UInt8
+        l_Option_all___redArg___boxed(O, O) -> O; // Option.all._redArg (boxed)
+        l_Option_any(O, O, O) -> u8; // Option.any def (Erased, Object, TObject) : UInt8
+        l_Option_any___boxed(O, O, O) -> O; // Option.any (boxed)
+        l_Option_any___redArg(O, O) -> u8; // Option.any._redArg def (Object, TObject) : UInt8
+        l_Option_any___redArg___boxed(O, O) -> O; // Option.any._redArg (boxed)
+        l_Option_bind(O, O, O, O) -> O; // Option.bind def (Erased, Erased, TObject, Object) : TObject
+        l_Option_bindM(O, O, O, O, O, O) -> O; // Option.bindM def (Erased, Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Option_bindM___redArg(O, O, O) -> O; // Option.bindM._redArg def (TObject, TObject, TObject) : TObject
+        l_Option_bind___redArg(O, O) -> O; // Option.bind._redArg def (TObject, Object) : TObject
+        l_Option_decidableEqNone(O, O) -> u8; // Option.decidableEqNone def (Erased, @& TObject) : UInt8
+        l_Option_decidableEqNone___boxed(O, O) -> O; // Option.decidableEqNone (boxed)
+        l_Option_decidableEqNone___redArg(O) -> u8; // Option.decidableEqNone._redArg def (@& TObject) : UInt8
+        l_Option_decidableEqNone___redArg___boxed(O) -> O; // Option.decidableEqNone._redArg (boxed)
+        l_Option_decidableNoneEq(O, O) -> u8; // Option.decidableNoneEq def (Erased, @& TObject) : UInt8
+        l_Option_decidableNoneEq___boxed(O, O) -> O; // Option.decidableNoneEq (boxed)
+        l_Option_decidableNoneEq___redArg(O) -> u8; // Option.decidableNoneEq._redArg def (@& TObject) : UInt8
+        l_Option_decidableNoneEq___redArg___boxed(O) -> O; // Option.decidableNoneEq._redArg (boxed)
+        l_Option_elim(O, O, O, O, O) -> O; // Option.elim def (Erased, Erased, TObject, @& TObject, TObject) : TObject
+        l_Option_elimM(O, O, O, O, O, O, O) -> O; // Option.elimM def (Erased, Erased, Erased, Object, TObject, TObject, TObject) : TObject
+        l_Option_elimM___redArg(O, O, O, O) -> O; // Option.elimM._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_Option_elim___boxed(O, O, O, O, O) -> O; // Option.elim (boxed)
+        l_Option_elim___redArg(O, O, O) -> O; // Option.elim._redArg def (TObject, @& TObject, TObject) : TObject
+        l_Option_elim___redArg___boxed(O, O, O) -> O; // Option.elim._redArg (boxed)
+        l_Option_filter(O, O, O) -> O; // Option.filter def (Erased, Object, TObject) : TObject
+        l_Option_filterM(O, O, O, O, O) -> O; // Option.filterM def (Erased, Erased, Object, TObject, TObject) : TObject
+        l_Option_filterM___redArg(O, O, O) -> O; // Option.filterM._redArg def (Object, TObject, TObject) : TObject
+        l_Option_filter___redArg(O, O) -> O; // Option.filter._redArg def (Object, TObject) : TObject
+        l_Option_get(O, O, O) -> O; // Option.get def (Erased, @& TObject, Erased) : TObject
+        l_Option_getDM(O, O, O, O, O) -> O; // Option.getDM def (Erased, Erased, TObject, TObject, @& TObject) : TObject
+        l_Option_getDM___boxed(O, O, O, O, O) -> O; // Option.getDM (boxed)
+        l_Option_getDM___redArg(O, O, O) -> O; // Option.getDM._redArg def (TObject, TObject, @& TObject) : TObject
+        l_Option_getDM___redArg___boxed(O, O, O) -> O; // Option.getDM._redArg (boxed)
+        l_Option_getM(O, O, O, O) -> O; // Option.getM def (Erased, Erased, Object, TObject) : TObject
+        l_Option_getM___redArg(O, O) -> O; // Option.getM._redArg def (Object, TObject) : TObject
+        l_Option_get___boxed(O, O, O) -> O; // Option.get (boxed)
+        l_Option_get___redArg(O) -> O; // Option.get._redArg def (@& TObject) : TObject
+        l_Option_get___redArg___boxed(O) -> O; // Option.get._redArg (boxed)
+        l_Option_guard(O, O, O) -> O; // Option.guard def (Erased, Object, TObject) : TObject
+        l_Option_guard___redArg(O, O) -> O; // Option.guard._redArg def (Object, TObject) : TObject
+        l_Option_instDecidableEq(O, O, O, O) -> u8; // Option.instDecidableEq def (Erased, Object, TObject, TObject) : UInt8
+        l_Option_instDecidableEq___boxed(O, O, O, O) -> O; // Option.instDecidableEq (boxed)
+        l_Option_instDecidableEq___redArg(O, O, O) -> u8; // Option.instDecidableEq._redArg def (Object, TObject, TObject) : UInt8
+        l_Option_instDecidableEq___redArg___boxed(O, O, O) -> O; // Option.instDecidableEq._redArg (boxed)
+        l_Option_instDecidableRelLe(O, O, O, O, O, O) -> u8; // Option.instDecidableRelLe def (Erased, Erased, Erased, Object, TObject, TObject) : UInt8
+        l_Option_instDecidableRelLe___boxed(O, O, O, O, O, O) -> O; // Option.instDecidableRelLe (boxed)
+        l_Option_instDecidableRelLe___redArg(O, O, O) -> u8; // Option.instDecidableRelLe._redArg def (Object, TObject, TObject) : UInt8
+        l_Option_instDecidableRelLe___redArg___boxed(O, O, O) -> O; // Option.instDecidableRelLe._redArg (boxed)
+        l_Option_instDecidableRelLt(O, O, O, O, O, O) -> u8; // Option.instDecidableRelLt def (Erased, Erased, Erased, Object, TObject, TObject) : UInt8
+        l_Option_instDecidableRelLt___boxed(O, O, O, O, O, O) -> O; // Option.instDecidableRelLt (boxed)
+        l_Option_instDecidableRelLt___redArg(O, O, O) -> u8; // Option.instDecidableRelLt._redArg def (Object, TObject, TObject) : UInt8
+        l_Option_instDecidableRelLt___redArg___boxed(O, O, O) -> O; // Option.instDecidableRelLt._redArg (boxed)
+        l_Option_instMax(O, O) -> O; // Option.instMax def (Erased, TObject) : Object
+        l_Option_instMax___redArg(O) -> O; // Option.instMax._redArg def (TObject) : Object
+        l_Option_instMin(O, O) -> O; // Option.instMin def (Erased, TObject) : Object
+        l_Option_instMin___redArg(O) -> O; // Option.instMin._redArg def (TObject) : Object
+        l_Option_instOrElse(O) -> O; // Option.instOrElse def (Erased) : Object
+        l_Option_instOrElse___redArg() -> O; // Option.instOrElse._redArg def (Void) : Object
+        l_Option_instOrElse___redArg___boxed(O) -> O; // Option.instOrElse._redArg (boxed)
+        l_Option_isEqSome(O, O, O, O) -> u8; // Option.isEqSome def (Erased, Object, TObject, TObject) : UInt8
+        l_Option_isEqSome___boxed(O, O, O, O) -> O; // Option.isEqSome (boxed)
+        l_Option_isEqSome___redArg(O, O, O) -> u8; // Option.isEqSome._redArg def (Object, TObject, TObject) : UInt8
+        l_Option_isEqSome___redArg___boxed(O, O, O) -> O; // Option.isEqSome._redArg (boxed)
+        l_Option_isSome(O, O) -> u8; // Option.isSome def (Erased, @& TObject) : UInt8
+        l_Option_isSome___boxed(O, O) -> O; // Option.isSome (boxed)
+        l_Option_isSome___redArg(O) -> u8; // Option.isSome._redArg def (@& TObject) : UInt8
+        l_Option_isSome___redArg___boxed(O) -> O; // Option.isSome._redArg (boxed)
+        l_Option_join(O, O) -> O; // Option.join def (Erased, @& TObject) : TObject
+        l_Option_join___boxed(O, O) -> O; // Option.join (boxed)
+        l_Option_join___redArg(O) -> O; // Option.join._redArg def (@& TObject) : TObject
+        l_Option_join___redArg___boxed(O) -> O; // Option.join._redArg (boxed)
+        l_Option_mapA(O, O, O, O, O, O) -> O; // Option.mapA def (Erased, Erased, Erased, Object, TObject, TObject) : TObject
+        l_Option_mapA___redArg(O, O, O) -> O; // Option.mapA._redArg def (Object, TObject, TObject) : TObject
+        l_Option_mapM(O, O, O, O, O, O) -> O; // Option.mapM def (Erased, Erased, Erased, Object, TObject, TObject) : TObject
+        l_Option_mapM___redArg(O, O, O) -> O; // Option.mapM._redArg def (Object, TObject, TObject) : TObject
+        l_Option_max(O, O, O, O) -> O; // Option.max def (Erased, TObject, TObject, TObject) : TObject
+        l_Option_max___redArg(O, O, O) -> O; // Option.max._redArg def (TObject, TObject, TObject) : TObject
+        l_Option_merge(O, O, O, O) -> O; // Option.merge def (Erased, TObject, TObject, TObject) : TObject
+        l_Option_merge___redArg(O, O, O) -> O; // Option.merge._redArg def (TObject, TObject, TObject) : TObject
+        l_Option_min(O, O, O, O) -> O; // Option.min def (Erased, TObject, TObject, TObject) : TObject
+        l_Option_min___redArg(O, O, O) -> O; // Option.min._redArg def (TObject, TObject, TObject) : TObject
+        l_Option_sequence(O, O, O, O) -> O; // Option.sequence def (Erased, Object, Erased, TObject) : TObject
+        l_Option_sequence___redArg(O, O) -> O; // Option.sequence._redArg def (Object, TObject) : TObject
+        l_Option_toArray(O, O) -> O; // Option.toArray def (Erased, TObject) : Object
+        l_Option_toArray___redArg(O) -> O; // Option.toArray._redArg def (TObject) : Object
+        l_Option_toList(O, O) -> O; // Option.toList def (Erased, @& TObject) : TObject
+        l_Option_toList___boxed(O, O) -> O; // Option.toList (boxed)
+        l_Option_toList___redArg(O) -> O; // Option.toList._redArg def (@& TObject) : TObject
+        l_Option_toList___redArg___boxed(O) -> O; // Option.toList._redArg (boxed)
+        l_Option_tryCatch(O, O, O) -> O; // Option.tryCatch def (Erased, @& TObject, Object) : TObject
+        l_Option_tryCatch___boxed(O, O, O) -> O; // Option.tryCatch (boxed)
+        l_Option_tryCatch___redArg(O, O) -> O; // Option.tryCatch._redArg def (@& TObject, Object) : TObject
+        l_Option_tryCatch___redArg___boxed(O, O) -> O; // Option.tryCatch._redArg (boxed)
+        l_instFunctorOption___lam__0(O, O, O, O) -> O; // instFunctorOption._lam_0 def (Erased, Erased, TObject, TObject) : TObject
+        l_instLEOption(O, O) -> O; // instLEOption def (Erased, Tagged) : Tagged
+        l_instLEOption___redArg() -> O; // instLEOption._redArg def (Void) : Tagged
+        l_instLEOption___redArg___boxed(O) -> O; // instLEOption._redArg (boxed)
+        l_instLTOption(O, O) -> O; // instLTOption def (Erased, Tagged) : Tagged
+        l_instLTOption___redArg() -> O; // instLTOption._redArg def (Void) : Tagged
+        l_instLTOption___redArg___boxed(O) -> O; // instLTOption._redArg (boxed)
+        l_instMonadOption___lam__0(O, O) -> O; // instMonadOption._lam_0 def (Erased, TObject) : TObject
+        l_instMonadOption___lam__1(O, O, O, O) -> O; // instMonadOption._lam_1 def (Erased, Erased, TObject, Object) : TObject
+        l_instMonadOption___lam__2___boxed(O, O, O, O) -> O; // instMonadOption._lam_2 (boxed)
+        l_instMonadOption___lam__3___boxed(O, O, O, O) -> O; // instMonadOption._lam_3 (boxed)
+        l_liftOption(O, O, O, O) -> O; // liftOption def (Erased, Erased, Object, TObject) : TObject
+        l_liftOption___redArg(O, O) -> O; // liftOption._redArg def (Object, TObject) : TObject
+    ];
+    aliases [l_instAlternativeOption, l_instFunctorOption, l_instMonadExceptOfUnitOption, l_instMonadOption];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Option.isNone" = crate::core_data::init::data::option::basic::option_is_none {
+        fn l_Option_isNone(x0: _ O, x1: &lean_types::Option<lean_obj::Obj>) -> bool;
+        boxed l_Option_isNone___boxed;
+        red_arg l_Option_isNone___redArg(x1 borrowed) boxed l_Option_isNone___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_ord_basic = "Init.Data.Ord.Basic";
+    initializers runtime_initialize_Init_Data_Ord_Basic, meta_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+    imports [
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Init_ByCases, runtime_initialize_Init_Ext, runtime_initialize_Init_PropLemmas, runtime_initialize_Init_Data_Char_Basic, runtime_initialize_Init_Classical] meta [];
+    forward [
+        l_List_compareLex(O, O, O, O) -> u8; // List.compareLex def (Erased, Object, TObject, TObject) : UInt8
+        l_List_compareLex___boxed(O, O, O, O) -> O; // List.compareLex (boxed)
+        l_List_compareLex___redArg(O, O, O) -> u8; // List.compareLex._redArg def (Object, TObject, TObject) : UInt8
+        l_List_compareLex___redArg___boxed(O, O, O) -> O; // List.compareLex._redArg (boxed)
+        l_List_instOrd(O, O) -> O; // List.instOrd def (Erased, Object) : Object
+        l_List_instOrd___redArg(O) -> O; // List.instOrd._redArg def (Object) : Object
+        l_Ord_lex(O, O, O, O) -> O; // Ord.lex def (Erased, Erased, Object, Object) : Object
+        l_Ord_lex___redArg(O, O) -> O; // Ord.lex._redArg def (Object, Object) : Object
+        l_Ord_lex_x27(O, O, O) -> O; // Ord.lex' def (Erased, Object, Object) : Object
+        l_Ord_lex_x27___redArg(O, O) -> O; // Ord.lex'._redArg def (Object, Object) : Object
+        l_Ord_on(O, O, O, O) -> O; // Ord.on def (Erased, Erased, Object, TObject) : Object
+        l_Ord_on___redArg(O, O) -> O; // Ord.on._redArg def (Object, TObject) : Object
+        l_Ord_opposite(O, O) -> O; // Ord.opposite def (Erased, Object) : Object
+        l_Ord_opposite___redArg(O) -> O; // Ord.opposite._redArg def (Object) : Object
+        l_Ord_opposite___redArg___lam__0___boxed(O, O, O) -> O; // Ord.opposite._redArg._lam_0 (boxed)
+        l_Ord_toBEq(O, O) -> O; // Ord.toBEq def (Erased, Object) : Object
+        l_Ord_toBEq___redArg(O) -> O; // Ord.toBEq._redArg def (Object) : Object
+        l_Ord_toLE(O, O) -> O; // Ord.toLE def (Erased, @& Object) : Tagged
+        l_Ord_toLE___boxed(O, O) -> O; // Ord.toLE (boxed)
+        l_Ord_toLE___redArg() -> O; // Ord.toLE._redArg def (Void) : Tagged
+        l_Ord_toLE___redArg___boxed(O) -> O; // Ord.toLE._redArg (boxed)
+        l_Ord_toLT(O, O) -> O; // Ord.toLT def (Erased, @& Object) : Tagged
+        l_Ord_toLT___boxed(O, O) -> O; // Ord.toLT (boxed)
+        l_Ord_toLT___redArg() -> O; // Ord.toLT._redArg def (Void) : Tagged
+        l_Ord_toLT___redArg___boxed(O) -> O; // Ord.toLT._redArg (boxed)
+        l_Ordering_ctorElim(O, O, u8, O, O) -> O; // Ordering.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Ordering_ctorElim___boxed(O, O, O, O, O) -> O; // Ordering.ctorElim (boxed)
+        l_Ordering_ctorElim___redArg(O) -> O; // Ordering.ctorElim._redArg def (@& TObject) : TObject
+        l_Ordering_ctorElim___redArg___boxed(O) -> O; // Ordering.ctorElim._redArg (boxed)
+        l_Ordering_eq_elim(O, u8, O, O) -> O; // Ordering.eq.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Ordering_eq_elim___boxed(O, O, O, O) -> O; // Ordering.eq.elim (boxed)
+        l_Ordering_eq_elim___redArg(O) -> O; // Ordering.eq.elim._redArg def (@& TObject) : TObject
+        l_Ordering_eq_elim___redArg___boxed(O) -> O; // Ordering.eq.elim._redArg (boxed)
+        l_Ordering_gt_elim(O, u8, O, O) -> O; // Ordering.gt.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Ordering_gt_elim___boxed(O, O, O, O) -> O; // Ordering.gt.elim (boxed)
+        l_Ordering_gt_elim___redArg(O) -> O; // Ordering.gt.elim._redArg def (@& TObject) : TObject
+        l_Ordering_gt_elim___redArg___boxed(O) -> O; // Ordering.gt.elim._redArg (boxed)
+        l_Ordering_instDecidableExistsOfDecidablePred(O, O) -> u8; // Ordering.instDecidableExistsOfDecidablePred def (Erased, Object) : UInt8
+        l_Ordering_instDecidableExistsOfDecidablePred___boxed(O, O) -> O; // Ordering.instDecidableExistsOfDecidablePred (boxed)
+        l_Ordering_instDecidableExistsOfDecidablePred___redArg(O) -> u8; // Ordering.instDecidableExistsOfDecidablePred._redArg def (Object) : UInt8
+        l_Ordering_instDecidableExistsOfDecidablePred___redArg___boxed(O) -> O; // Ordering.instDecidableExistsOfDecidablePred._redArg (boxed)
+        l_Ordering_instDecidableForallOfDecidablePred(O, O) -> u8; // Ordering.instDecidableForallOfDecidablePred def (Erased, Object) : UInt8
+        l_Ordering_instDecidableForallOfDecidablePred___boxed(O, O) -> O; // Ordering.instDecidableForallOfDecidablePred (boxed)
+        l_Ordering_instDecidableForallOfDecidablePred___redArg(O) -> u8; // Ordering.instDecidableForallOfDecidablePred._redArg def (Object) : UInt8
+        l_Ordering_instDecidableForallOfDecidablePred___redArg___boxed(O) -> O; // Ordering.instDecidableForallOfDecidablePred._redArg (boxed)
+        l_Ordering_isEq(u8) -> u8; // Ordering.isEq def (UInt8) : UInt8
+        l_Ordering_isEq___boxed(O) -> O; // Ordering.isEq (boxed)
+        l_Ordering_isGE(u8) -> u8; // Ordering.isGE def (UInt8) : UInt8
+        l_Ordering_isGE___boxed(O) -> O; // Ordering.isGE (boxed)
+        l_Ordering_isGT(u8) -> u8; // Ordering.isGT def (UInt8) : UInt8
+        l_Ordering_isGT___boxed(O) -> O; // Ordering.isGT (boxed)
+        l_Ordering_isLE(u8) -> u8; // Ordering.isLE def (UInt8) : UInt8
+        l_Ordering_isLE___boxed(O) -> O; // Ordering.isLE (boxed)
+        l_Ordering_isLT(u8) -> u8; // Ordering.isLT def (UInt8) : UInt8
+        l_Ordering_isLT___boxed(O) -> O; // Ordering.isLT (boxed)
+        l_Ordering_isNe(u8) -> u8; // Ordering.isNe def (UInt8) : UInt8
+        l_Ordering_isNe___boxed(O) -> O; // Ordering.isNe (boxed)
+        l_Ordering_lt_elim(O, u8, O, O) -> O; // Ordering.lt.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Ordering_lt_elim___boxed(O, O, O, O) -> O; // Ordering.lt.elim (boxed)
+        l_Ordering_lt_elim___redArg(O) -> O; // Ordering.lt.elim._redArg def (@& TObject) : TObject
+        l_Ordering_lt_elim___redArg___boxed(O) -> O; // Ordering.lt.elim._redArg (boxed)
+        l_Ordering_ofNat(O) -> u8; // Ordering.ofNat def (@& TObject) : UInt8
+        l_Ordering_ofNat___boxed(O) -> O; // Ordering.ofNat (boxed)
+        l_Ordering_swap(u8) -> u8; // Ordering.swap def (UInt8) : UInt8
+        l_Ordering_swap___boxed(O) -> O; // Ordering.swap (boxed)
+        l_beqOfOrd(O, O) -> O; // beqOfOrd def (Erased, Object) : Object
+        l_beqOfOrd___redArg(O) -> O; // beqOfOrd._redArg def (Object) : Object
+        l_compareLex(O, O, O, O, O, O) -> u8; // compareLex def (Erased, Erased, Object, Object, TObject, TObject) : UInt8
+        l_compareLex___boxed(O, O, O, O, O, O) -> O; // compareLex (boxed)
+        l_compareLex___redArg(O, O, O, O) -> u8; // compareLex._redArg def (Object, Object, TObject, TObject) : UInt8
+        l_compareLex___redArg___boxed(O, O, O, O) -> O; // compareLex._redArg (boxed)
+        l_compareOfLessAndBEq(O, O, O, O, u8, O) -> u8; // compareOfLessAndBEq def (Erased, TObject, TObject, Tagged, UInt8, Object) : UInt8
+        l_compareOfLessAndBEq___boxed(O, O, O, O, O, O) -> O; // compareOfLessAndBEq (boxed)
+        l_compareOfLessAndBEq___redArg(O, O, u8, O) -> u8; // compareOfLessAndBEq._redArg def (TObject, TObject, UInt8, Object) : UInt8
+        l_compareOfLessAndBEq___redArg___boxed(O, O, O, O) -> O; // compareOfLessAndBEq._redArg (boxed)
+        l_compareOfLessAndEq(O, O, O, O, u8, O) -> u8; // compareOfLessAndEq def (Erased, TObject, TObject, Tagged, UInt8, Object) : UInt8
+        l_compareOfLessAndEq___boxed(O, O, O, O, O, O) -> O; // compareOfLessAndEq (boxed)
+        l_compareOfLessAndEq___redArg(O, O, u8, O) -> u8; // compareOfLessAndEq._redArg def (TObject, TObject, UInt8, Object) : UInt8
+        l_compareOfLessAndEq___redArg___boxed(O, O, O, O) -> O; // compareOfLessAndEq._redArg (boxed)
+        l_instDecidableEqOrdering(u8, u8) -> u8; // instDecidableEqOrdering def (UInt8, UInt8) : UInt8
+        l_instDecidableEqOrdering___boxed(O, O) -> O; // instDecidableEqOrdering (boxed)
+        l_instDecidableRelLe(O, O, O, O) -> u8; // instDecidableRelLe def (Erased, Object, TObject, TObject) : UInt8
+        l_instDecidableRelLe___boxed(O, O, O, O) -> O; // instDecidableRelLe (boxed)
+        l_instDecidableRelLe___redArg(O, O, O) -> u8; // instDecidableRelLe._redArg def (Object, TObject, TObject) : UInt8
+        l_instDecidableRelLe___redArg___boxed(O, O, O) -> O; // instDecidableRelLe._redArg (boxed)
+        l_instDecidableRelLt(O, O, O, O) -> u8; // instDecidableRelLt def (Erased, Object, TObject, TObject) : UInt8
+        l_instDecidableRelLt___boxed(O, O, O, O) -> O; // instDecidableRelLt (boxed)
+        l_instDecidableRelLt___redArg(O, O, O) -> u8; // instDecidableRelLt._redArg def (Object, TObject, TObject) : UInt8
+        l_instDecidableRelLt___redArg___boxed(O, O, O) -> O; // instDecidableRelLt._redArg (boxed)
+        l_instOrdBitVec(O) -> O; // instOrdBitVec def (@& TObject) : Object
+        l_instOrdBitVec___boxed(O) -> O; // instOrdBitVec (boxed)
+        l_instOrdBitVec___redArg() -> O; // instOrdBitVec._redArg def (Void) : Object
+        l_instOrdBitVec___redArg___boxed(O) -> O; // instOrdBitVec._redArg (boxed)
+        l_instOrdBitVec___redArg___lam__0___boxed(O, O) -> O; // instOrdBitVec._redArg._lam_0 (boxed)
+        l_instOrdFin(O) -> O; // instOrdFin def (@& TObject) : Object
+        l_instOrdFin___boxed(O) -> O; // instOrdFin (boxed)
+        l_instOrdFin___redArg() -> O; // instOrdFin._redArg def (Void) : Object
+        l_instOrdFin___redArg___boxed(O) -> O; // instOrdFin._redArg (boxed)
+        l_instOrdInt___lam__0___boxed(O, O) -> O; // instOrdInt._lam_0 (boxed)
+        l_instOrdOption(O, O) -> O; // instOrdOption def (Erased, Object) : Object
+        l_instOrdOption___redArg(O) -> O; // instOrdOption._redArg def (Object) : Object
+        l_instReprOrdering_repr(u8, O) -> O; // instReprOrdering.repr def (UInt8, @& TObject) : TObject
+        l_instReprOrdering_repr___boxed(O, O) -> O; // instReprOrdering.repr (boxed)
+        l_leOfOrd(O, O) -> O; // leOfOrd def (Erased, @& Object) : Tagged
+        l_leOfOrd___boxed(O, O) -> O; // leOfOrd (boxed)
+        l_leOfOrd___redArg() -> O; // leOfOrd._redArg def (Void) : Tagged
+        l_leOfOrd___redArg___boxed(O) -> O; // leOfOrd._redArg (boxed)
+        l_lexOrd(O, O, O, O) -> O; // lexOrd def (Erased, Erased, Object, Object) : Object
+        l_lexOrd___redArg(O, O) -> O; // lexOrd._redArg def (Object, Object) : Object
+        l_ltOfOrd(O, O) -> O; // ltOfOrd def (Erased, @& Object) : Tagged
+        l_ltOfOrd___boxed(O, O) -> O; // ltOfOrd (boxed)
+        l_ltOfOrd___redArg() -> O; // ltOfOrd._redArg def (Void) : Tagged
+        l_ltOfOrd___redArg___boxed(O) -> O; // ltOfOrd._redArg (boxed)
+    ];
+    aliases [l_instOrdBool, l_instOrdChar, l_instOrdInt, l_instOrdNat, l_instOrdOrdering, l_instReprOrdering];
+    globals [];
+    scalar_globals [l_instInhabitedOrdering: u8, l_instInhabitedOrdering_default: u8];
+    port "compareOn" = crate::core_data::init::data::ord::basic::compare_on {
+        fn l_compareOn(x0: _ O, x1: _ O, x2: lean_types::init::data::ord::basic::Ord<lean_obj::Obj>, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_compareOn___boxed;
+        red_arg l_compareOn___redArg(x2, x3, x4, x5) boxed l_compareOn___redArg___boxed;
+    }
+    port "instOrdBool._lam_0" = crate::core_data::init::data::ord::basic::inst_ord_bool_lam {
+        fn l_instOrdBool___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_instOrdBool___lam__0___boxed;
+    }
+    port "instOrdNat._lam_0" = crate::core_data::init::data::ord::basic::inst_ord_nat_lam {
+        fn l_instOrdNat___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_instOrdNat___lam__0___boxed;
     }
 }
 
@@ -3491,6 +5330,611 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_string_basic = "Init.Data.String.Basic";
+    initializers runtime_initialize_Init_Data_String_Basic, meta_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+    imports [
+        Init_Data_String_Decode: runtime_initialize_Init_Data_String_Decode, initialize_Init_Data_String_Decode;
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
+        Init_Data_Char_Lemmas: runtime_initialize_Init_Data_Char_Lemmas, initialize_Init_Data_Char_Lemmas;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Array_Bootstrap: runtime_initialize_Init_Data_Array_Bootstrap, initialize_Init_Data_Array_Bootstrap;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_List_Nat_TakeDrop: runtime_initialize_Init_Data_List_Nat_TakeDrop, initialize_Init_Data_List_Nat_TakeDrop;
+        Init_Data_List_Sublist: runtime_initialize_Init_Data_List_Sublist, initialize_Init_Data_List_Sublist;
+        Init_Data_List_TakeDrop: runtime_initialize_Init_Data_List_TakeDrop, initialize_Init_Data_List_TakeDrop;
+        Init_Data_Option_Lemmas: runtime_initialize_Init_Data_Option_Lemmas, initialize_Init_Data_Option_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Decode, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Data_Char_Lemmas, runtime_initialize_Init_Data_Char_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Array_Bootstrap, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_List_Nat_TakeDrop, runtime_initialize_Init_Data_List_Sublist, runtime_initialize_Init_Data_List_TakeDrop, runtime_initialize_Init_Data_Option_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_ByteArray_utf8Decode_x3f(O) -> O; // ByteArray.utf8Decode? def (@& Object) : TObject
+        l_ByteArray_utf8Decode_x3f___boxed(O) -> O; // ByteArray.utf8Decode? (boxed)
+        l_ByteArray_utf8Decode_x3f_go(O, O, O, O) -> O; // ByteArray.utf8Decode?.go def (@& Object, TObject, Object, Erased) : TObject
+        l_ByteArray_utf8Decode_x3f_go___boxed(O, O, O, O) -> O; // ByteArray.utf8Decode?.go (boxed)
+        l_ByteArray_utf8Decode_x3f_go___redArg(O, O, O) -> O; // ByteArray.utf8Decode?.go._redArg def (@& Object, TObject, Object) : TObject
+        l_ByteArray_utf8Decode_x3f_go___redArg___boxed(O, O, O) -> O; // ByteArray.utf8Decode?.go._redArg (boxed)
+        l_ByteArray_validateUTF8_go(O, O, O) -> u8; // ByteArray.validateUTF8.go def (@& Object, TObject, Erased) : UInt8
+        l_ByteArray_validateUTF8_go___boxed(O, O, O) -> O; // ByteArray.validateUTF8.go (boxed)
+        l_ByteArray_validateUTF8_go___redArg(O, O) -> u8; // ByteArray.validateUTF8.go._redArg def (@& Object, TObject) : UInt8
+        l_ByteArray_validateUTF8_go___redArg___boxed(O, O) -> O; // ByteArray.validateUTF8.go._redArg (boxed)
+        l_String_Internal_toArray(O) -> O; // String.Internal.toArray def (Object) : Object
+        l_String_Pos_Raw_atEnd___boxed(O, O) -> O; // String.Pos.Raw.atEnd (boxed)
+        l_String_Pos_Raw_extract_go_u2081(O, O, O, O) -> O; // String.Pos.Raw.extract.go₁ def (TObject, TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_extract_go_u2081___boxed(O, O, O, O) -> O; // String.Pos.Raw.extract.go₁ (boxed)
+        l_String_Pos_Raw_extract_go_u2082(O, O, O) -> O; // String.Pos.Raw.extract.go₂ def (TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_extract_go_u2082___boxed(O, O, O) -> O; // String.Pos.Raw.extract.go₂ (boxed)
+        l_String_Pos_Raw_get_x27___boxed(O, O, O) -> O; // String.Pos.Raw.get' (boxed)
+        l_String_Pos_Raw_isValidForSlice(O, O) -> u8; // String.Pos.Raw.isValidForSlice def (@& Object, @& TObject) : UInt8
+        l_String_Pos_Raw_isValidForSlice___boxed(O, O) -> O; // String.Pos.Raw.isValidForSlice (boxed)
+        l_String_Pos_Raw_next_x27___boxed(O, O, O) -> O; // String.Pos.Raw.next' (boxed)
+        l_String_Pos_Raw_offsetOfPos(O, O) -> O; // String.Pos.Raw.offsetOfPos def (@& Object, @& TObject) : TObject
+        l_String_Pos_Raw_offsetOfPosAux(O, O, O, O) -> O; // String.Pos.Raw.offsetOfPosAux def (@& Object, @& TObject, TObject, TObject) : TObject
+        l_String_Pos_Raw_offsetOfPosAux___boxed(O, O, O, O) -> O; // String.Pos.Raw.offsetOfPosAux (boxed)
+        l_String_Pos_Raw_offsetOfPos___boxed(O, O) -> O; // String.Pos.Raw.offsetOfPos (boxed)
+        l_String_Pos_Raw_utf8GetAux(O, O, O) -> u32; // String.Pos.Raw.utf8GetAux def (@& TObject, TObject, @& TObject) : UInt32
+        l_String_Pos_Raw_utf8GetAux___boxed(O, O, O) -> O; // String.Pos.Raw.utf8GetAux (boxed)
+        l_String_Pos_Raw_utf8GetAux_x3f(O, O, O) -> O; // String.Pos.Raw.utf8GetAux? def (@& TObject, TObject, @& TObject) : TObject
+        l_String_Pos_Raw_utf8GetAux_x3f___boxed(O, O, O) -> O; // String.Pos.Raw.utf8GetAux? (boxed)
+        l_String_Pos_Raw_utf8PrevAux(O, O, O) -> O; // String.Pos.Raw.utf8PrevAux def (@& TObject, TObject, @& TObject) : TObject
+        l_String_Pos_Raw_utf8PrevAux___boxed(O, O, O) -> O; // String.Pos.Raw.utf8PrevAux (boxed)
+        l_String_Pos_Raw_utf8SetAux(u32, O, O, O) -> O; // String.Pos.Raw.utf8SetAux def (UInt32, TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_utf8SetAux___boxed(O, O, O, O) -> O; // String.Pos.Raw.utf8SetAux (boxed)
+        l_String_Pos_byte(O, O, O) -> u8; // String.Pos.byte def (@& Object, TObject, Erased) : UInt8
+        l_String_Pos_byte___boxed(O, O, O) -> O; // String.Pos.byte (boxed)
+        l_String_Pos_byte___redArg(O, O) -> u8; // String.Pos.byte._redArg def (@& Object, TObject) : UInt8
+        l_String_Pos_byte___redArg___boxed(O, O) -> O; // String.Pos.byte._redArg (boxed)
+        l_String_Pos_cast(O, O, O, O) -> O; // String.Pos.cast def (@& Object, @& Object, @& TObject, Erased) : TObject
+        l_String_Pos_cast___boxed(O, O, O, O) -> O; // String.Pos.cast (boxed)
+        l_String_Pos_cast___redArg(O) -> O; // String.Pos.cast._redArg def (@& TObject) : TObject
+        l_String_Pos_cast___redArg___boxed(O) -> O; // String.Pos.cast._redArg (boxed)
+        l_String_Pos_extract(O, O, O) -> O; // String.Pos.extract def (@& Object, @& TObject, @& TObject) : Object
+        l_String_Pos_extract___boxed(O, O, O) -> O; // String.Pos.extract (boxed)
+        l_String_Pos_get(O, O, O) -> u32; // String.Pos.get def (@& Object, @& TObject, Erased) : UInt32
+        l_String_Pos_get___boxed(O, O, O) -> O; // String.Pos.get (boxed)
+        l_String_Pos_get___redArg(O, O) -> u32; // String.Pos.get._redArg def (@& Object, @& TObject) : UInt32
+        l_String_Pos_get___redArg___boxed(O, O) -> O; // String.Pos.get._redArg (boxed)
+        l_String_Pos_get_x21(O, O) -> u32; // String.Pos.get! def (Object, @& TObject) : UInt32
+        l_String_Pos_get_x21___boxed(O, O) -> O; // String.Pos.get! (boxed)
+        l_String_Pos_get_x3f(O, O) -> O; // String.Pos.get? def (Object, @& TObject) : TObject
+        l_String_Pos_get_x3f___boxed(O, O) -> O; // String.Pos.get? (boxed)
+        l_String_Pos_next___boxed(O, O, O) -> O; // String.Pos.next (boxed)
+        l_String_Pos_next_x21(O, O) -> O; // String.Pos.next! def (Object, @& TObject) : TObject
+        l_String_Pos_next_x21___boxed(O, O) -> O; // String.Pos.next! (boxed)
+        l_String_Pos_next_x3f(O, O) -> O; // String.Pos.next? def (Object, @& TObject) : TObject
+        l_String_Pos_next_x3f___boxed(O, O) -> O; // String.Pos.next? (boxed)
+        l_String_Pos_nextn(O, O, O) -> O; // String.Pos.nextn def (Object, TObject, TObject) : TObject
+        l_String_Pos_ofCopy(O, O) -> O; // String.Pos.ofCopy def (@& Object, @& TObject) : TObject
+        l_String_Pos_ofCopy___boxed(O, O) -> O; // String.Pos.ofCopy (boxed)
+        l_String_Pos_ofCopy___redArg(O) -> O; // String.Pos.ofCopy._redArg def (@& TObject) : TObject
+        l_String_Pos_ofCopy___redArg___boxed(O) -> O; // String.Pos.ofCopy._redArg (boxed)
+        l_String_Pos_ofReplaceEnd(O, O, O) -> O; // String.Pos.ofReplaceEnd def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofReplaceEnd___boxed(O, O, O) -> O; // String.Pos.ofReplaceEnd (boxed)
+        l_String_Pos_ofReplaceEnd___redArg(O) -> O; // String.Pos.ofReplaceEnd._redArg def (@& TObject) : TObject
+        l_String_Pos_ofReplaceEnd___redArg___boxed(O) -> O; // String.Pos.ofReplaceEnd._redArg (boxed)
+        l_String_Pos_ofReplaceStart(O, O, O) -> O; // String.Pos.ofReplaceStart def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofReplaceStart___boxed(O, O, O) -> O; // String.Pos.ofReplaceStart (boxed)
+        l_String_Pos_ofReplaceStart___redArg(O, O) -> O; // String.Pos.ofReplaceStart._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_ofReplaceStart___redArg___boxed(O, O) -> O; // String.Pos.ofReplaceStart._redArg (boxed)
+        l_String_Pos_ofSlice(O, O, O, O, O) -> O; // String.Pos.ofSlice def (@& Object, @& TObject, @& TObject, Erased, @& TObject) : TObject
+        l_String_Pos_ofSliceFrom(O, O, O) -> O; // String.Pos.ofSliceFrom def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofSliceFrom___boxed(O, O, O) -> O; // String.Pos.ofSliceFrom (boxed)
+        l_String_Pos_ofSliceFrom___redArg(O, O) -> O; // String.Pos.ofSliceFrom._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_ofSliceFrom___redArg___boxed(O, O) -> O; // String.Pos.ofSliceFrom._redArg (boxed)
+        l_String_Pos_ofSliceTo(O, O, O) -> O; // String.Pos.ofSliceTo def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofSliceTo___boxed(O, O, O) -> O; // String.Pos.ofSliceTo (boxed)
+        l_String_Pos_ofSliceTo___redArg(O) -> O; // String.Pos.ofSliceTo._redArg def (@& TObject) : TObject
+        l_String_Pos_ofSliceTo___redArg___boxed(O) -> O; // String.Pos.ofSliceTo._redArg (boxed)
+        l_String_Pos_ofSlice___boxed(O, O, O, O, O) -> O; // String.Pos.ofSlice (boxed)
+        l_String_Pos_ofSlice___redArg(O, O) -> O; // String.Pos.ofSlice._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_ofSlice___redArg___boxed(O, O) -> O; // String.Pos.ofSlice._redArg (boxed)
+        l_String_Pos_ofSlice_x21(O, O, O, O) -> O; // String.Pos.ofSlice! def (@& Object, @& TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofSlice_x21___boxed(O, O, O, O) -> O; // String.Pos.ofSlice! (boxed)
+        l_String_Pos_ofSlice_x21___redArg(O, O, O) -> O; // String.Pos.ofSlice!._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_ofSlice_x21___redArg___boxed(O, O, O) -> O; // String.Pos.ofSlice!._redArg (boxed)
+        l_String_Pos_ofToSlice(O, O) -> O; // String.Pos.ofToSlice def (@& Object, @& TObject) : TObject
+        l_String_Pos_ofToSlice___boxed(O, O) -> O; // String.Pos.ofToSlice (boxed)
+        l_String_Pos_ofToSlice___redArg(O) -> O; // String.Pos.ofToSlice._redArg def (@& TObject) : TObject
+        l_String_Pos_ofToSlice___redArg___boxed(O) -> O; // String.Pos.ofToSlice._redArg (boxed)
+        l_String_Pos_slice(O, O, O, O, O, O) -> O; // String.Pos.slice def (@& Object, @& TObject, @& TObject, @& TObject, Erased, Erased) : TObject
+        l_String_Pos_sliceFrom(O, O, O, O) -> O; // String.Pos.sliceFrom def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Pos_sliceFrom___boxed(O, O, O, O) -> O; // String.Pos.sliceFrom (boxed)
+        l_String_Pos_sliceFrom___redArg(O, O) -> O; // String.Pos.sliceFrom._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_sliceFrom___redArg___boxed(O, O) -> O; // String.Pos.sliceFrom._redArg (boxed)
+        l_String_Pos_sliceOrPanic(O, O, O, O, O) -> O; // String.Pos.sliceOrPanic def (@& Object, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_String_Pos_sliceOrPanic___boxed(O, O, O, O, O) -> O; // String.Pos.sliceOrPanic (boxed)
+        l_String_Pos_sliceOrPanic___redArg(O, O, O) -> O; // String.Pos.sliceOrPanic._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_sliceOrPanic___redArg___boxed(O, O, O) -> O; // String.Pos.sliceOrPanic._redArg (boxed)
+        l_String_Pos_sliceTo(O, O, O, O) -> O; // String.Pos.sliceTo def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Pos_sliceTo___boxed(O, O, O, O) -> O; // String.Pos.sliceTo (boxed)
+        l_String_Pos_sliceTo___redArg(O) -> O; // String.Pos.sliceTo._redArg def (@& TObject) : TObject
+        l_String_Pos_sliceTo___redArg___boxed(O) -> O; // String.Pos.sliceTo._redArg (boxed)
+        l_String_Pos_slice___boxed(O, O, O, O, O, O) -> O; // String.Pos.slice (boxed)
+        l_String_Pos_slice___redArg(O, O) -> O; // String.Pos.slice._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_slice___redArg___boxed(O, O) -> O; // String.Pos.slice._redArg (boxed)
+        l_String_Pos_slice_x21(O, O, O, O) -> O; // String.Pos.slice! def (@& Object, @& TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_slice_x21___boxed(O, O, O, O) -> O; // String.Pos.slice! (boxed)
+        l_String_Pos_slice_x21___redArg(O, O, O) -> O; // String.Pos.slice!._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Pos_slice_x21___redArg___boxed(O, O, O) -> O; // String.Pos.slice!._redArg (boxed)
+        l_String_Pos_toReplaceEnd(O, O, O, O) -> O; // String.Pos.toReplaceEnd def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Pos_toReplaceEnd___boxed(O, O, O, O) -> O; // String.Pos.toReplaceEnd (boxed)
+        l_String_Pos_toReplaceEnd___redArg(O) -> O; // String.Pos.toReplaceEnd._redArg def (@& TObject) : TObject
+        l_String_Pos_toReplaceEnd___redArg___boxed(O) -> O; // String.Pos.toReplaceEnd._redArg (boxed)
+        l_String_Pos_toReplaceStart(O, O, O, O) -> O; // String.Pos.toReplaceStart def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Pos_toReplaceStart___boxed(O, O, O, O) -> O; // String.Pos.toReplaceStart (boxed)
+        l_String_Pos_toReplaceStart___redArg(O, O) -> O; // String.Pos.toReplaceStart._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Pos_toReplaceStart___redArg___boxed(O, O) -> O; // String.Pos.toReplaceStart._redArg (boxed)
+        l_String_Pos_toSlice(O, O) -> O; // String.Pos.toSlice def (@& Object, @& TObject) : TObject
+        l_String_Pos_toSlice___boxed(O, O) -> O; // String.Pos.toSlice (boxed)
+        l_String_Pos_toSlice___redArg(O) -> O; // String.Pos.toSlice._redArg def (@& TObject) : TObject
+        l_String_Pos_toSlice___redArg___boxed(O) -> O; // String.Pos.toSlice._redArg (boxed)
+        l_String_Slice_Pos_cast(O, O, O, O) -> O; // String.Slice.Pos.cast def (@& Object, @& Object, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_cast___boxed(O, O, O, O) -> O; // String.Slice.Pos.cast (boxed)
+        l_String_Slice_Pos_cast___redArg(O) -> O; // String.Slice.Pos.cast._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_cast___redArg___boxed(O) -> O; // String.Slice.Pos.cast._redArg (boxed)
+        l_String_Slice_Pos_copy(O, O) -> O; // String.Slice.Pos.copy def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_copy___boxed(O, O) -> O; // String.Slice.Pos.copy (boxed)
+        l_String_Slice_Pos_copy___redArg(O) -> O; // String.Slice.Pos.copy._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_copy___redArg___boxed(O) -> O; // String.Slice.Pos.copy._redArg (boxed)
+        l_String_Slice_Pos_get(O, O, O) -> u32; // String.Slice.Pos.get def (@& Object, @& TObject, Erased) : UInt32
+        l_String_Slice_Pos_get___boxed(O, O, O) -> O; // String.Slice.Pos.get (boxed)
+        l_String_Slice_Pos_get___redArg(O, O) -> u32; // String.Slice.Pos.get._redArg def (@& Object, @& TObject) : UInt32
+        l_String_Slice_Pos_get___redArg___boxed(O, O) -> O; // String.Slice.Pos.get._redArg (boxed)
+        l_String_Slice_Pos_get_x21(O, O) -> u32; // String.Slice.Pos.get! def (@& Object, @& TObject) : UInt32
+        l_String_Slice_Pos_get_x21___boxed(O, O) -> O; // String.Slice.Pos.get! (boxed)
+        l_String_Slice_Pos_get_x3f(O, O) -> O; // String.Slice.Pos.get? def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_get_x3f___boxed(O, O) -> O; // String.Slice.Pos.get? (boxed)
+        l_String_Slice_Pos_next(O, O, O) -> O; // String.Slice.Pos.next def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_nextFast(O, O, O) -> O; // String.Slice.Pos.nextFast def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_nextFast___boxed(O, O, O) -> O; // String.Slice.Pos.nextFast (boxed)
+        l_String_Slice_Pos_nextFast___redArg(O, O) -> O; // String.Slice.Pos.nextFast._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_nextFast___redArg___boxed(O, O) -> O; // String.Slice.Pos.nextFast._redArg (boxed)
+        l_String_Slice_Pos_next___boxed(O, O, O) -> O; // String.Slice.Pos.next (boxed)
+        l_String_Slice_Pos_next___redArg(O, O) -> O; // String.Slice.Pos.next._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_next___redArg___boxed(O, O) -> O; // String.Slice.Pos.next._redArg (boxed)
+        l_String_Slice_Pos_next_x21(O, O) -> O; // String.Slice.Pos.next! def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_next_x21___boxed(O, O) -> O; // String.Slice.Pos.next! (boxed)
+        l_String_Slice_Pos_next_x3f(O, O) -> O; // String.Slice.Pos.next? def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_next_x3f___boxed(O, O) -> O; // String.Slice.Pos.next? (boxed)
+        l_String_Slice_Pos_nextn(O, O, O) -> O; // String.Slice.Pos.nextn def (@& Object, TObject, TObject) : TObject
+        l_String_Slice_Pos_nextn___boxed(O, O, O) -> O; // String.Slice.Pos.nextn (boxed)
+        l_String_Slice_Pos_ofReplaceEnd(O, O, O) -> O; // String.Slice.Pos.ofReplaceEnd def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofReplaceEnd___boxed(O, O, O) -> O; // String.Slice.Pos.ofReplaceEnd (boxed)
+        l_String_Slice_Pos_ofReplaceEnd___redArg(O) -> O; // String.Slice.Pos.ofReplaceEnd._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_ofReplaceEnd___redArg___boxed(O) -> O; // String.Slice.Pos.ofReplaceEnd._redArg (boxed)
+        l_String_Slice_Pos_ofReplaceStart(O, O, O) -> O; // String.Slice.Pos.ofReplaceStart def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofReplaceStart___boxed(O, O, O) -> O; // String.Slice.Pos.ofReplaceStart (boxed)
+        l_String_Slice_Pos_ofReplaceStart___redArg(O, O) -> O; // String.Slice.Pos.ofReplaceStart._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofReplaceStart___redArg___boxed(O, O) -> O; // String.Slice.Pos.ofReplaceStart._redArg (boxed)
+        l_String_Slice_Pos_ofSlice(O, O, O, O, O) -> O; // String.Slice.Pos.ofSlice def (@& Object, @& TObject, @& TObject, Erased, @& TObject) : TObject
+        l_String_Slice_Pos_ofSliceFrom(O, O, O) -> O; // String.Slice.Pos.ofSliceFrom def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSliceFrom___boxed(O, O, O) -> O; // String.Slice.Pos.ofSliceFrom (boxed)
+        l_String_Slice_Pos_ofSliceFrom___redArg(O, O) -> O; // String.Slice.Pos.ofSliceFrom._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSliceFrom___redArg___boxed(O, O) -> O; // String.Slice.Pos.ofSliceFrom._redArg (boxed)
+        l_String_Slice_Pos_ofSliceTo(O, O, O) -> O; // String.Slice.Pos.ofSliceTo def (@& Object, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSliceTo___boxed(O, O, O) -> O; // String.Slice.Pos.ofSliceTo (boxed)
+        l_String_Slice_Pos_ofSliceTo___redArg(O) -> O; // String.Slice.Pos.ofSliceTo._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_ofSliceTo___redArg___boxed(O) -> O; // String.Slice.Pos.ofSliceTo._redArg (boxed)
+        l_String_Slice_Pos_ofSlice___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.ofSlice (boxed)
+        l_String_Slice_Pos_ofSlice___redArg(O, O) -> O; // String.Slice.Pos.ofSlice._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSlice___redArg___boxed(O, O) -> O; // String.Slice.Pos.ofSlice._redArg (boxed)
+        l_String_Slice_Pos_ofSlice_x21(O, O, O, O) -> O; // String.Slice.Pos.ofSlice! def (@& Object, @& TObject, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSlice_x21___boxed(O, O, O, O) -> O; // String.Slice.Pos.ofSlice! (boxed)
+        l_String_Slice_Pos_ofSlice_x21___redArg(O, O, O) -> O; // String.Slice.Pos.ofSlice!._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_ofSlice_x21___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.ofSlice!._redArg (boxed)
+        l_String_Slice_Pos_ofStr(O, O, O, O) -> O; // String.Slice.Pos.ofStr def (@& Object, @& TObject, Erased, Erased) : TObject
+        l_String_Slice_Pos_ofStr___boxed(O, O, O, O) -> O; // String.Slice.Pos.ofStr (boxed)
+        l_String_Slice_Pos_ofStr___redArg(O, O) -> O; // String.Slice.Pos.ofStr._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_ofStr___redArg___boxed(O, O) -> O; // String.Slice.Pos.ofStr._redArg (boxed)
+        l_String_Slice_Pos_prevAux(O, O, O) -> O; // String.Slice.Pos.prevAux def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_prevAux___boxed(O, O, O) -> O; // String.Slice.Pos.prevAux (boxed)
+        l_String_Slice_Pos_prevAux___redArg(O, O) -> O; // String.Slice.Pos.prevAux._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_prevAux___redArg___boxed(O, O) -> O; // String.Slice.Pos.prevAux._redArg (boxed)
+        l_String_Slice_Pos_prevAux_go(O, O, O) -> O; // String.Slice.Pos.prevAux.go def (@& Object, TObject, Erased) : TObject
+        l_String_Slice_Pos_prevAux_go___boxed(O, O, O) -> O; // String.Slice.Pos.prevAux.go (boxed)
+        l_String_Slice_Pos_prevAux_go___redArg(O, O) -> O; // String.Slice.Pos.prevAux.go._redArg def (@& Object, TObject) : TObject
+        l_String_Slice_Pos_prevAux_go___redArg___boxed(O, O) -> O; // String.Slice.Pos.prevAux.go._redArg (boxed)
+        l_String_Slice_Pos_slice(O, O, O, O, O, O) -> O; // String.Slice.Pos.slice def (@& Object, @& TObject, @& TObject, @& TObject, Erased, Erased) : TObject
+        l_String_Slice_Pos_sliceFrom(O, O, O, O) -> O; // String.Slice.Pos.sliceFrom def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_sliceFrom___boxed(O, O, O, O) -> O; // String.Slice.Pos.sliceFrom (boxed)
+        l_String_Slice_Pos_sliceFrom___redArg(O, O) -> O; // String.Slice.Pos.sliceFrom._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_sliceFrom___redArg___boxed(O, O) -> O; // String.Slice.Pos.sliceFrom._redArg (boxed)
+        l_String_Slice_Pos_sliceOrPanic(O, O, O, O, O) -> O; // String.Slice.Pos.sliceOrPanic def (@& Object, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_sliceOrPanic___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.sliceOrPanic (boxed)
+        l_String_Slice_Pos_sliceOrPanic___redArg(O, O, O) -> O; // String.Slice.Pos.sliceOrPanic._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_sliceOrPanic___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.sliceOrPanic._redArg (boxed)
+        l_String_Slice_Pos_sliceTo(O, O, O, O) -> O; // String.Slice.Pos.sliceTo def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_sliceTo___boxed(O, O, O, O) -> O; // String.Slice.Pos.sliceTo (boxed)
+        l_String_Slice_Pos_sliceTo___redArg(O) -> O; // String.Slice.Pos.sliceTo._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_sliceTo___redArg___boxed(O) -> O; // String.Slice.Pos.sliceTo._redArg (boxed)
+        l_String_Slice_Pos_slice___boxed(O, O, O, O, O, O) -> O; // String.Slice.Pos.slice (boxed)
+        l_String_Slice_Pos_slice___redArg(O, O) -> O; // String.Slice.Pos.slice._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_slice___redArg___boxed(O, O) -> O; // String.Slice.Pos.slice._redArg (boxed)
+        l_String_Slice_Pos_slice_x21(O, O, O, O) -> O; // String.Slice.Pos.slice! def (@& Object, @& TObject, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_slice_x21___boxed(O, O, O, O) -> O; // String.Slice.Pos.slice! (boxed)
+        l_String_Slice_Pos_slice_x21___redArg(O, O, O) -> O; // String.Slice.Pos.slice!._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_slice_x21___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.slice!._redArg (boxed)
+        l_String_Slice_Pos_str(O, O) -> O; // String.Slice.Pos.str def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_str___boxed(O, O) -> O; // String.Slice.Pos.str (boxed)
+        l_String_Slice_Pos_toCopy(O, O) -> O; // String.Slice.Pos.toCopy def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_toCopy___boxed(O, O) -> O; // String.Slice.Pos.toCopy (boxed)
+        l_String_Slice_Pos_toCopy___redArg(O) -> O; // String.Slice.Pos.toCopy._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_toCopy___redArg___boxed(O) -> O; // String.Slice.Pos.toCopy._redArg (boxed)
+        l_String_Slice_Pos_toReplaceEnd(O, O, O, O) -> O; // String.Slice.Pos.toReplaceEnd def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_toReplaceEnd___boxed(O, O, O, O) -> O; // String.Slice.Pos.toReplaceEnd (boxed)
+        l_String_Slice_Pos_toReplaceEnd___redArg(O) -> O; // String.Slice.Pos.toReplaceEnd._redArg def (@& TObject) : TObject
+        l_String_Slice_Pos_toReplaceEnd___redArg___boxed(O) -> O; // String.Slice.Pos.toReplaceEnd._redArg (boxed)
+        l_String_Slice_Pos_toReplaceStart(O, O, O, O) -> O; // String.Slice.Pos.toReplaceStart def (@& Object, @& TObject, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_toReplaceStart___boxed(O, O, O, O) -> O; // String.Slice.Pos.toReplaceStart (boxed)
+        l_String_Slice_Pos_toReplaceStart___redArg(O, O) -> O; // String.Slice.Pos.toReplaceStart._redArg def (@& TObject, @& TObject) : TObject
+        l_String_Slice_Pos_toReplaceStart___redArg___boxed(O, O) -> O; // String.Slice.Pos.toReplaceStart._redArg (boxed)
+        l_String_Slice_extract(O, O, O) -> O; // String.Slice.extract def (@& Object, @& TObject, @& TObject) : Object
+        l_String_Slice_extract___boxed(O, O, O) -> O; // String.Slice.extract (boxed)
+        l_String_Slice_pos(O, O, O) -> O; // String.Slice.pos def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_pos___boxed(O, O, O) -> O; // String.Slice.pos (boxed)
+        l_String_Slice_pos___redArg(O) -> O; // String.Slice.pos._redArg def (@& TObject) : TObject
+        l_String_Slice_pos___redArg___boxed(O) -> O; // String.Slice.pos._redArg (boxed)
+        l_String_Slice_pos_x21(O, O) -> O; // String.Slice.pos! def (@& Object, @& TObject) : TObject
+        l_String_Slice_pos_x21___boxed(O, O) -> O; // String.Slice.pos! (boxed)
+        l_String_Slice_pos_x3f(O, O) -> O; // String.Slice.pos? def (@& Object, TObject) : TObject
+        l_String_Slice_pos_x3f___boxed(O, O) -> O; // String.Slice.pos? (boxed)
+        l_String_Slice_replaceEnd(O, O) -> O; // String.Slice.replaceEnd def (Object, @& TObject) : Object
+        l_String_Slice_replaceEnd___boxed(O, O) -> O; // String.Slice.replaceEnd (boxed)
+        l_String_Slice_replaceStart(O, O) -> O; // String.Slice.replaceStart def (Object, @& TObject) : Object
+        l_String_Slice_replaceStartEnd(O, O, O, O) -> O; // String.Slice.replaceStartEnd def (Object, @& TObject, @& TObject, Erased) : Object
+        l_String_Slice_replaceStartEnd___boxed(O, O, O, O) -> O; // String.Slice.replaceStartEnd (boxed)
+        l_String_Slice_replaceStartEnd___redArg(O, O, O) -> O; // String.Slice.replaceStartEnd._redArg def (Object, @& TObject, @& TObject) : Object
+        l_String_Slice_replaceStartEnd___redArg___boxed(O, O, O) -> O; // String.Slice.replaceStartEnd._redArg (boxed)
+        l_String_Slice_replaceStartEnd_x21(O, O, O) -> O; // String.Slice.replaceStartEnd! def (Object, @& TObject, @& TObject) : Object
+        l_String_Slice_replaceStartEnd_x21___boxed(O, O, O) -> O; // String.Slice.replaceStartEnd! (boxed)
+        l_String_Slice_replaceStart___boxed(O, O) -> O; // String.Slice.replaceStart (boxed)
+        l_String_Slice_slice(O, O, O, O) -> O; // String.Slice.slice def (Object, @& TObject, @& TObject, Erased) : Object
+        l_String_Slice_sliceFrom(O, O) -> O; // String.Slice.sliceFrom def (Object, @& TObject) : Object
+        l_String_Slice_sliceFrom___boxed(O, O) -> O; // String.Slice.sliceFrom (boxed)
+        l_String_Slice_sliceTo(O, O) -> O; // String.Slice.sliceTo def (Object, @& TObject) : Object
+        l_String_Slice_sliceTo___boxed(O, O) -> O; // String.Slice.sliceTo (boxed)
+        l_String_Slice_slice___boxed(O, O, O, O) -> O; // String.Slice.slice (boxed)
+        l_String_Slice_slice___redArg(O, O, O) -> O; // String.Slice.slice._redArg def (Object, @& TObject, @& TObject) : Object
+        l_String_Slice_slice___redArg___boxed(O, O, O) -> O; // String.Slice.slice._redArg (boxed)
+        l_String_Slice_slice_x21(O, O, O) -> O; // String.Slice.slice! def (Object, @& TObject, @& TObject) : Object
+        l_String_Slice_slice_x21___boxed(O, O, O) -> O; // String.Slice.slice! (boxed)
+        l_String_Slice_slice_x3f(O, O, O) -> O; // String.Slice.slice? def (Object, @& TObject, @& TObject) : TObject
+        l_String_Slice_slice_x3f___boxed(O, O, O) -> O; // String.Slice.slice? (boxed)
+        l_String_atEnd___boxed(O, O) -> O; // String.atEnd (boxed)
+        l_String_decodeChar___boxed(O, O, O) -> O; // String.decodeChar (boxed)
+        l_String_firstDiffPos_loop(O, O, O, O) -> O; // String.firstDiffPos.loop def (@& Object, @& Object, @& TObject, TObject) : TObject
+        l_String_firstDiffPos_loop___boxed(O, O, O, O) -> O; // String.firstDiffPos.loop (boxed)
+        l_String_get_x27___boxed(O, O, O) -> O; // String.get' (boxed)
+        l_String_instDecidableIsValid(O, O) -> u8; // String.instDecidableIsValid def (@& Object, @& TObject) : UInt8
+        l_String_instDecidableIsValidForSlice(O, O) -> u8; // String.instDecidableIsValidForSlice def (@& Object, @& TObject) : UInt8
+        l_String_instDecidableIsValidForSlice___boxed(O, O) -> O; // String.instDecidableIsValidForSlice (boxed)
+        l_String_instDecidableIsValid___boxed(O, O) -> O; // String.instDecidableIsValid (boxed)
+        l_String_next_x27___boxed(O, O, O) -> O; // String.next' (boxed)
+        l_String_offsetOfPos(O, O) -> O; // String.offsetOfPos def (@& Object, @& TObject) : TObject
+        l_String_offsetOfPos___boxed(O, O) -> O; // String.offsetOfPos (boxed)
+        l_String_pos(O, O, O) -> O; // String.pos def (@& Object, @& TObject, Erased) : TObject
+        l_String_pos___boxed(O, O, O) -> O; // String.pos (boxed)
+        l_String_pos___redArg(O) -> O; // String.pos._redArg def (@& TObject) : TObject
+        l_String_pos___redArg___boxed(O) -> O; // String.pos._redArg (boxed)
+        l_String_pos_x3f(O, O) -> O; // String.pos? def (Object, TObject) : TObject
+        l_String_replaceEnd(O, O) -> O; // String.replaceEnd def (Object, TObject) : Object
+        l_String_replaceStart(O, O) -> O; // String.replaceStart def (Object, TObject) : Object
+        l_String_replaceStartEnd_x21(O, O, O) -> O; // String.replaceStartEnd! def (Object, @& TObject, @& TObject) : Object
+        l_String_replaceStartEnd_x21___boxed(O, O, O) -> O; // String.replaceStartEnd! (boxed)
+        l_String_slice(O, O, O, O) -> O; // String.slice def (Object, TObject, TObject, Erased) : Object
+        l_String_sliceFrom(O, O) -> O; // String.sliceFrom def (Object, TObject) : Object
+        l_String_sliceTo(O, O) -> O; // String.sliceTo def (Object, TObject) : Object
+        l_String_slice___redArg(O, O, O) -> O; // String.slice._redArg def (Object, TObject, TObject) : Object
+        l_String_slice_x21(O, O, O) -> O; // String.slice! def (Object, @& TObject, @& TObject) : Object
+        l_String_slice_x21___boxed(O, O, O) -> O; // String.slice! (boxed)
+        l_String_slice_x3f(O, O, O) -> O; // String.slice? def (Object, TObject, TObject) : TObject
+        l_String_substrEq(O, O, O, O, O) -> u8; // String.substrEq def (@& Object, TObject, @& Object, TObject, @& TObject) : UInt8
+        l_String_substrEq___boxed(O, O, O, O, O) -> O; // String.substrEq (boxed)
+        l_String_utf8GetAux(O, O, O) -> u32; // String.utf8GetAux def (@& TObject, TObject, @& TObject) : UInt32
+        l_String_utf8GetAux___boxed(O, O, O) -> O; // String.utf8GetAux (boxed)
+        l_String_utf8GetAux_x3f(O, O, O) -> O; // String.utf8GetAux? def (@& TObject, TObject, @& TObject) : TObject
+        l_String_utf8GetAux_x3f___boxed(O, O, O) -> O; // String.utf8GetAux? (boxed)
+        l_String_utf8PrevAux(O, O, O) -> O; // String.utf8PrevAux def (@& TObject, TObject, @& TObject) : TObject
+        l_String_utf8PrevAux___boxed(O, O, O) -> O; // String.utf8PrevAux (boxed)
+        l_String_utf8SetAux(u32, O, O, O) -> O; // String.utf8SetAux def (UInt32, TObject, @& TObject, @& TObject) : TObject
+        l_String_utf8SetAux___boxed(O, O, O, O) -> O; // String.utf8SetAux (boxed)
+        l_instDecidableIsValidUTF8(O) -> u8; // instDecidableIsValidUTF8 def (@& Object) : UInt8
+        l_instDecidableIsValidUTF8___boxed(O) -> O; // instDecidableIsValidUTF8 (boxed)
+        lean_string_offsetofpos(O, O) -> O; // String.Internal.offsetOfPosImpl def (Object, TObject) : TObject
+    ];
+    extern_boxed [
+        l_ByteArray_validateUTF8___boxed = lean_string_validate_utf8(O borrowed) -> u8; // ByteArray.validateUTF8 (boxed, over its extern symbol)
+        l_String_Pos_Raw_extract___boxed = lean_string_utf8_extract(O borrowed, O borrowed, O borrowed) -> O; // String.Pos.Raw.extract (boxed, over its extern symbol)
+        l_String_Pos_Raw_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.Pos.Raw.get (boxed, over its extern symbol)
+        l_String_Pos_Raw_get_x21___boxed = lean_string_utf8_get_bang(O borrowed, O borrowed) -> u32; // String.Pos.Raw.get! (boxed, over its extern symbol)
+        l_String_Pos_Raw_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O; // String.Pos.Raw.get? (boxed, over its extern symbol)
+        l_String_Pos_Raw_isValid___boxed = lean_string_is_valid_pos(O borrowed, O borrowed) -> u8; // String.Pos.Raw.isValid (boxed, over its extern symbol)
+        l_String_Pos_Raw_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.Pos.Raw.next (boxed, over its extern symbol)
+        l_String_Pos_Raw_prev___boxed = lean_string_utf8_prev(O borrowed, O borrowed) -> O; // String.Pos.Raw.prev (boxed, over its extern symbol)
+        l_String_extract___boxed = lean_string_utf8_extract_fast(O borrowed, O borrowed, O borrowed) -> O; // String.extract (boxed, over its extern symbol)
+        l_String_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.get (boxed, over its extern symbol)
+        l_String_get_x21___boxed = lean_string_utf8_get_bang(O borrowed, O borrowed) -> u32; // String.get! (boxed, over its extern symbol)
+        l_String_get_x3f___boxed = lean_string_utf8_get_opt(O borrowed, O borrowed) -> O; // String.get? (boxed, over its extern symbol)
+        l_String_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.next (boxed, over its extern symbol)
+        l_String_prev___boxed = lean_string_utf8_prev(O borrowed, O borrowed) -> O; // String.prev (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_panic___at___00String_Slice_Pos_get_x21_spec__0___boxed__const__1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" box u32 65] meta [];
+    port "String.firstDiffPos" = crate::core_data::init::data::string::basic::string_first_diff_pos {
+        fn l_String_firstDiffPos(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_types::init::prelude::PosRaw;
+        boxed l_String_firstDiffPos___boxed;
+    }
+    port "String.fromUTF8!" = crate::core_data::init::data::string::basic::string_from_utf8_bang {
+        fn l_String_fromUTF8_x21(x0: lean_types::ByteArray) -> lean_obj::LString;
+    }
+    port "String.fromUTF8?" = crate::core_data::init::data::string::basic::string_from_utf8_q {
+        fn l_String_fromUTF8_x3f(x0: lean_types::ByteArray) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "String.pos!" = crate::core_data::init::data::string::basic::string_pos_bang {
+        fn l_String_pos_x21(x0: lean_obj::LString, x1: &lean_types::init::prelude::PosRaw) -> lean_types::init::data::string::defs::StringPos;
+        boxed l_String_pos_x21___boxed;
+    }
+    port "String.Pos.Raw.substrEq" = crate::core_data::init::data::string::substring::string_pos_raw_substr_eq {
+        fn l_String_Pos_Raw_substrEq(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: &lean_obj::LString, x3: lean_types::init::prelude::PosRaw, x4: &lean_obj::Nat) -> bool;
+        boxed l_String_Pos_Raw_substrEq___boxed;
+    }
+    port "String.Slice.copy" = crate::core_data::init::data::string::basic::string_slice_copy {
+        fn l_String_Slice_copy(x0: &lean_types::init::data::string::defs::Slice) -> lean_obj::LString;
+        boxed l_String_Slice_copy___boxed;
+    }
+    global l_panic___at___00String_Slice_Pos_get_x21_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1;
+}
+
+lean_obj::export! {
+    module init_data_string_bootstrap = "Init.Data.String.Bootstrap";
+    initializers runtime_initialize_Init_Data_String_Bootstrap, meta_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
+    imports [
+        Init_Data_ByteArray_Bootstrap: runtime_initialize_Init_Data_ByteArray_Bootstrap, initialize_Init_Data_ByteArray_Bootstrap;
+        Init_Data_UInt_BasicAux: runtime_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Bootstrap, runtime_initialize_Init_Data_UInt_BasicAux, runtime_initialize_Init_Data_Char_Basic] meta [];
+    forward [
+        l_Char_toString(u32) -> O; // Char.toString def (UInt32) : Object
+        l_Char_toString___boxed(O) -> O; // Char.toString (boxed)
+        l_String_Internal_atEnd___boxed(O, O) -> O; // String.Internal.atEnd (boxed)
+        l_String_Internal_getUTF8Byte___boxed(O, O, O) -> O; // String.Internal.getUTF8Byte (boxed)
+        l_String_Internal_length___boxed(O) -> O; // String.Internal.length (boxed)
+        l_String_Internal_ugetUTF8Byte___boxed(O, O, O) -> O; // String.Internal.ugetUTF8Byte (boxed)
+        l_String_push___boxed(O, O) -> O; // String.push (boxed)
+        l_String_singleton(u32) -> O; // String.singleton def (UInt32) : Object
+        l_String_singleton___boxed(O) -> O; // String.singleton (boxed)
+    ];
+    extern_boxed [
+        l_String_Internal_any___boxed = lean_string_any(O, O) -> u8; // String.Internal.any (boxed, over its extern symbol)
+        l_String_Internal_append___boxed = lean_string_append(O, O borrowed) -> O; // String.Internal.append (boxed, over its extern symbol)
+        l_String_Internal_capitalize___boxed = lean_string_capitalize(O) -> O; // String.Internal.capitalize (boxed, over its extern symbol)
+        l_String_Internal_contains___boxed = lean_string_contains(O, u32) -> u8; // String.Internal.contains (boxed, over its extern symbol)
+        l_String_Internal_dropRight___boxed = lean_string_dropright(O, O) -> O; // String.Internal.dropRight (boxed, over its extern symbol)
+        l_String_Internal_drop___boxed = lean_string_drop(O, O) -> O; // String.Internal.drop (boxed, over its extern symbol)
+        l_String_Internal_extract___boxed = lean_string_utf8_extract(O borrowed, O borrowed, O borrowed) -> O; // String.Internal.extract (boxed, over its extern symbol)
+        l_String_Internal_foldl___boxed = lean_string_foldl(O, O, O) -> O; // String.Internal.foldl (boxed, over its extern symbol)
+        l_String_Internal_front___boxed = lean_string_front(O) -> u32; // String.Internal.front (boxed, over its extern symbol)
+        l_String_Internal_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32; // String.Internal.get (boxed, over its extern symbol)
+        l_String_Internal_intercalate___boxed = lean_string_intercalate(O, O) -> O; // String.Internal.intercalate (boxed, over its extern symbol)
+        l_String_Internal_isEmpty___boxed = lean_string_isempty(O) -> u8; // String.Internal.isEmpty (boxed, over its extern symbol)
+        l_String_Internal_isPrefixOf___boxed = lean_string_isprefixof(O, O) -> u8; // String.Internal.isPrefixOf (boxed, over its extern symbol)
+        l_String_Internal_nextWhile___boxed = lean_string_nextwhile(O, O, O) -> O; // String.Internal.nextWhile (boxed, over its extern symbol)
+        l_String_Internal_next___boxed = lean_string_utf8_next(O borrowed, O borrowed) -> O; // String.Internal.next (boxed, over its extern symbol)
+        l_String_Internal_offsetOfPos___boxed = lean_string_offsetofpos(O, O) -> O; // String.Internal.offsetOfPos (boxed, over its extern symbol)
+        l_String_Internal_posOf___boxed = lean_string_posof(O, u32) -> O; // String.Internal.posOf (boxed, over its extern symbol)
+        l_String_Internal_pushn___boxed = lean_string_pushn(O, u32, O) -> O; // String.Internal.pushn (boxed, over its extern symbol)
+        l_String_Internal_trim___boxed = lean_string_trim(O) -> O; // String.Internal.trim (boxed, over its extern symbol)
+        l_String_Pos_Raw_Internal_min___boxed = lean_string_pos_min(O, O) -> O; // String.Pos.Raw.Internal.min (boxed, over its extern symbol)
+        l_String_Pos_Raw_Internal_sub___boxed = lean_string_pos_sub(O, O) -> O; // String.Pos.Raw.Internal.sub (boxed, over its extern symbol)
+        l_String_mk___boxed = lean_string_mk(O) -> O; // String.mk (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_all___boxed = lean_substring_all(O, O) -> u8; // Substring.Raw.Internal.all (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_beq___boxed = lean_substring_beq(O, O) -> u8; // Substring.Raw.Internal.beq (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_drop___boxed = lean_substring_drop(O, O) -> O; // Substring.Raw.Internal.drop (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_extract___boxed = lean_substring_extract(O, O, O) -> O; // Substring.Raw.Internal.extract (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_front___boxed = lean_substring_front(O) -> u32; // Substring.Raw.Internal.front (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_get___boxed = lean_substring_get(O, O) -> u32; // Substring.Raw.Internal.get (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_isEmpty___boxed = lean_substring_isempty(O) -> u8; // Substring.Raw.Internal.isEmpty (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_prev___boxed = lean_substring_prev(O, O) -> O; // Substring.Raw.Internal.prev (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_takeWhile___boxed = lean_substring_takewhile(O, O) -> O; // Substring.Raw.Internal.takeWhile (boxed, over its extern symbol)
+        l_Substring_Raw_Internal_toString___boxed = lean_substring_tostring(O) -> O; // Substring.Raw.Internal.toString (boxed, over its extern symbol)
+    ];
+    aliases [l_String_instInhabited];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_String_instOfNatRaw "String.instOfNatRaw"] meta [];
+    port "List.asString" = crate::core_data::init::data::string::bootstrap::list_as_string {
+        fn l_List_asString(x0: lean_types::List<lean_types::Boxed<u32>>) -> lean_obj::LString;
+    }
+    global l_String_instOfNatRaw = crate::gen_constants::c_l_string_instofnatraw;
+}
+
+lean_obj::export! {
+    module init_data_string_compare = "Init.Data.String.Compare";
+    initializers runtime_initialize_Init_Data_String_Compare, meta_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+    imports [
+        Init_Data_ByteArray_Lex: runtime_initialize_Init_Data_ByteArray_Lex, initialize_Init_Data_ByteArray_Lex;
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Lex, runtime_initialize_Init_Data_String_Basic] meta [];
+    forward [
+        l_String_decidableLT___boxed(O, O) -> O; // String.decidableLT (boxed)
+    ];
+    extern_boxed [
+        l_String_compare___boxed = lean_string_compare(O borrowed, O borrowed) -> u8; // String.compare (boxed, over its extern symbol)
+    ];
+    aliases [l_String_instOrd];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_String_instLT "String.instLT", constant l_String_instLE "String.instLE", constant l_String_instLinearOrderPackage "String.instLinearOrderPackage"] meta [];
+    port "String.decLE" = crate::core_data::init::data::string::compare::string_dec_le {
+        fn l_String_decLE(x0: &lean_obj::LString, x1: &lean_obj::LString) -> bool;
+        boxed l_String_decLE___boxed;
+    }
+    port "String.instLinearOrderPackage._lam_0" = crate::core_data::init::data::string::compare::string_min_lam {
+        fn l_String_instLinearOrderPackage___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_String_instLinearOrderPackage___lam__0___boxed;
+    }
+    port "String.instLinearOrderPackage._lam_1" = crate::core_data::init::data::string::compare::string_max_lam {
+        fn l_String_instLinearOrderPackage___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_String_instLinearOrderPackage___lam__1___boxed;
+    }
+    global l_String_instLE = crate::gen_constants::c_l_string_instle;
+    global l_String_instLT = crate::gen_constants::c_l_string_instlt;
+    global l_String_instLinearOrderPackage = crate::gen_constants::c_l_string_instlinearorderpackage;
+}
+
+lean_obj::export! {
+    module init_data_string_defs = "Init.Data.String.Defs";
+    initializers runtime_initialize_Init_Data_String_Defs, meta_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+    imports [
+        Init_Data_String_PosRaw: runtime_initialize_Init_Data_String_PosRaw, initialize_Init_Data_String_PosRaw;
+        Init_Data_ByteArray_Lemmas: runtime_initialize_Init_Data_ByteArray_Lemmas, initialize_Init_Data_ByteArray_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_PosRaw, runtime_initialize_Init_Data_ByteArray_Lemmas, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_String_Slice_Pos_byte(O, O, O) -> u8; // String.Slice.Pos.byte def (@& Object, @& TObject, Erased) : UInt8
+        l_String_Slice_Pos_byte___boxed(O, O, O) -> O; // String.Slice.Pos.byte (boxed)
+        l_String_Slice_Pos_byte___redArg(O, O) -> u8; // String.Slice.Pos.byte._redArg def (@& Object, @& TObject) : UInt8
+        l_String_Slice_Pos_byte___redArg___boxed(O, O) -> O; // String.Slice.Pos.byte._redArg (boxed)
+        l_String_Slice_endPos(O) -> O; // String.Slice.endPos def (@& Object) : TObject
+        l_String_Slice_endPos___boxed(O) -> O; // String.Slice.endPos (boxed)
+        l_String_Slice_getUTF8Byte(O, O, O) -> u8; // String.Slice.getUTF8Byte def (@& Object, @& TObject, Erased) : UInt8
+        l_String_Slice_getUTF8Byte___boxed(O, O, O) -> O; // String.Slice.getUTF8Byte (boxed)
+        l_String_Slice_getUTF8Byte___redArg(O, O) -> u8; // String.Slice.getUTF8Byte._redArg def (@& Object, @& TObject) : UInt8
+        l_String_Slice_getUTF8Byte___redArg___boxed(O, O) -> O; // String.Slice.getUTF8Byte._redArg (boxed)
+        l_String_Slice_getUTF8Byte_x21(O, O) -> u8; // String.Slice.getUTF8Byte! def (@& Object, @& TObject) : UInt8
+        l_String_Slice_getUTF8Byte_x21___boxed(O, O) -> O; // String.Slice.getUTF8Byte! (boxed)
+        l_String_Slice_instDecidableEqPos(O, O, O) -> u8; // String.Slice.instDecidableEqPos def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_Slice_instDecidableEqPos___boxed(O, O, O) -> O; // String.Slice.instDecidableEqPos (boxed)
+        l_String_Slice_instDecidableEqPos___redArg(O, O) -> u8; // String.Slice.instDecidableEqPos._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_Slice_instDecidableEqPos___redArg___boxed(O, O) -> O; // String.Slice.instDecidableEqPos._redArg (boxed)
+        l_String_Slice_instDecidableEqPos_decEq(O, O, O) -> u8; // String.Slice.instDecidableEqPos.decEq def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_Slice_instDecidableEqPos_decEq___boxed(O, O, O) -> O; // String.Slice.instDecidableEqPos.decEq (boxed)
+        l_String_Slice_instDecidableEqPos_decEq___redArg(O, O) -> u8; // String.Slice.instDecidableEqPos.decEq._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_Slice_instDecidableEqPos_decEq___redArg___boxed(O, O) -> O; // String.Slice.instDecidableEqPos.decEq._redArg (boxed)
+        l_String_Slice_isEmpty(O) -> u8; // String.Slice.isEmpty def (@& Object) : UInt8
+        l_String_Slice_isEmpty___boxed(O) -> O; // String.Slice.isEmpty (boxed)
+        l_String_Slice_rawEndPos(O) -> O; // String.Slice.rawEndPos def (@& Object) : TObject
+        l_String_Slice_rawEndPos___boxed(O) -> O; // String.Slice.rawEndPos (boxed)
+        l_String_Slice_startPos(O) -> O; // String.Slice.startPos def (@& Object) : TObject
+        l_String_Slice_startPos___boxed(O) -> O; // String.Slice.startPos (boxed)
+        l_String_Slice_startPos___redArg() -> O; // String.Slice.startPos._redArg def (Void) : TObject
+        l_String_Slice_startPos___redArg___boxed(O) -> O; // String.Slice.startPos._redArg (boxed)
+        l_String_Slice_utf8ByteSize(O) -> O; // String.Slice.utf8ByteSize def (@& Object) : TObject
+        l_String_Slice_utf8ByteSize___boxed(O) -> O; // String.Slice.utf8ByteSize (boxed)
+        l_String_bytes(O) -> O; // String.bytes def (Object) : Object
+        l_String_endPos(O) -> O; // String.endPos def (@& Object) : TObject
+        l_String_endPos___boxed(O) -> O; // String.endPos (boxed)
+        l_String_endValidPos(O) -> O; // String.endValidPos def (@& Object) : TObject
+        l_String_endValidPos___boxed(O) -> O; // String.endValidPos (boxed)
+        l_String_fromUTF8(O, O) -> O; // String.fromUTF8 def (Object, Erased) : Object
+        l_String_fromUTF8___redArg(O) -> O; // String.fromUTF8._redArg def (Object) : Object
+        l_String_instDecidableEqPos(O, O, O) -> u8; // String.instDecidableEqPos def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableEqPos___boxed(O, O, O) -> O; // String.instDecidableEqPos (boxed)
+        l_String_instDecidableEqPos___redArg(O, O) -> u8; // String.instDecidableEqPos._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableEqPos___redArg___boxed(O, O) -> O; // String.instDecidableEqPos._redArg (boxed)
+        l_String_instDecidableEqPos_decEq(O, O, O) -> u8; // String.instDecidableEqPos.decEq def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableEqPos_decEq___boxed(O, O, O) -> O; // String.instDecidableEqPos.decEq (boxed)
+        l_String_instDecidableEqPos_decEq___redArg(O, O) -> u8; // String.instDecidableEqPos.decEq._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableEqPos_decEq___redArg___boxed(O, O) -> O; // String.instDecidableEqPos.decEq._redArg (boxed)
+        l_String_instDecidableIsAtEnd(O, O) -> u8; // String.instDecidableIsAtEnd def (@& Object, @& TObject) : UInt8
+        l_String_instDecidableIsAtEnd__1(O, O) -> u8; // String.instDecidableIsAtEnd_1 def (@& Object, @& TObject) : UInt8
+        l_String_instDecidableIsAtEnd__1___boxed(O, O) -> O; // String.instDecidableIsAtEnd_1 (boxed)
+        l_String_instDecidableIsAtEnd___boxed(O, O) -> O; // String.instDecidableIsAtEnd (boxed)
+        l_String_instDecidableLePos(O, O, O) -> u8; // String.instDecidableLePos def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableLePos__1(O, O, O) -> u8; // String.instDecidableLePos_1 def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableLePos__1___boxed(O, O, O) -> O; // String.instDecidableLePos_1 (boxed)
+        l_String_instDecidableLePos__1___redArg(O, O) -> u8; // String.instDecidableLePos_1._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLePos__1___redArg___boxed(O, O) -> O; // String.instDecidableLePos_1._redArg (boxed)
+        l_String_instDecidableLePos___boxed(O, O, O) -> O; // String.instDecidableLePos (boxed)
+        l_String_instDecidableLePos___redArg(O, O) -> u8; // String.instDecidableLePos._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLePos___redArg___boxed(O, O) -> O; // String.instDecidableLePos._redArg (boxed)
+        l_String_instDecidableLtPos(O, O, O) -> u8; // String.instDecidableLtPos def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableLtPos__1(O, O, O) -> u8; // String.instDecidableLtPos_1 def (@& Object, @& TObject, @& TObject) : UInt8
+        l_String_instDecidableLtPos__1___boxed(O, O, O) -> O; // String.instDecidableLtPos_1 (boxed)
+        l_String_instDecidableLtPos__1___redArg(O, O) -> u8; // String.instDecidableLtPos_1._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLtPos__1___redArg___boxed(O, O) -> O; // String.instDecidableLtPos_1._redArg (boxed)
+        l_String_instDecidableLtPos___boxed(O, O, O) -> O; // String.instDecidableLtPos (boxed)
+        l_String_instDecidableLtPos___redArg(O, O) -> u8; // String.instDecidableLtPos._redArg def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLtPos___redArg___boxed(O, O) -> O; // String.instDecidableLtPos._redArg (boxed)
+        l_String_instInhabitedPos(O) -> O; // String.instInhabitedPos def (@& Object) : TObject
+        l_String_instInhabitedPos__1(O) -> O; // String.instInhabitedPos_1 def (@& Object) : TObject
+        l_String_instInhabitedPos__1___boxed(O) -> O; // String.instInhabitedPos_1 (boxed)
+        l_String_instInhabitedPos__1___redArg() -> O; // String.instInhabitedPos_1._redArg def (Void) : TObject
+        l_String_instInhabitedPos__1___redArg___boxed(O) -> O; // String.instInhabitedPos_1._redArg (boxed)
+        l_String_instInhabitedPos___boxed(O) -> O; // String.instInhabitedPos (boxed)
+        l_String_instInhabitedPos___redArg() -> O; // String.instInhabitedPos._redArg def (Void) : TObject
+        l_String_instInhabitedPos___redArg___boxed(O) -> O; // String.instInhabitedPos._redArg (boxed)
+        l_String_instLEPos(O) -> O; // String.instLEPos def (@& Object) : Tagged
+        l_String_instLEPos__1(O) -> O; // String.instLEPos_1 def (@& Object) : Tagged
+        l_String_instLEPos__1___boxed(O) -> O; // String.instLEPos_1 (boxed)
+        l_String_instLEPos__1___redArg() -> O; // String.instLEPos_1._redArg def (Void) : Tagged
+        l_String_instLEPos__1___redArg___boxed(O) -> O; // String.instLEPos_1._redArg (boxed)
+        l_String_instLEPos___boxed(O) -> O; // String.instLEPos (boxed)
+        l_String_instLEPos___redArg() -> O; // String.instLEPos._redArg def (Void) : Tagged
+        l_String_instLEPos___redArg___boxed(O) -> O; // String.instLEPos._redArg (boxed)
+        l_String_instLTPos(O) -> O; // String.instLTPos def (@& Object) : Tagged
+        l_String_instLTPos__1(O) -> O; // String.instLTPos_1 def (@& Object) : Tagged
+        l_String_instLTPos__1___boxed(O) -> O; // String.instLTPos_1 (boxed)
+        l_String_instLTPos__1___redArg() -> O; // String.instLTPos_1._redArg def (Void) : Tagged
+        l_String_instLTPos__1___redArg___boxed(O) -> O; // String.instLTPos_1._redArg (boxed)
+        l_String_instLTPos___boxed(O) -> O; // String.instLTPos (boxed)
+        l_String_instLTPos___redArg() -> O; // String.instLTPos._redArg def (Void) : Tagged
+        l_String_instLTPos___redArg___boxed(O) -> O; // String.instLTPos._redArg (boxed)
+        l_String_intercalate(O, O) -> O; // String.intercalate def (@& Object, TObject) : Object
+        l_String_intercalate___boxed(O, O) -> O; // String.intercalate (boxed)
+        l_String_isEmpty(O) -> u8; // String.isEmpty def (@& Object) : UInt8
+        l_String_isEmpty___boxed(O) -> O; // String.isEmpty (boxed)
+        l_String_join(O) -> O; // String.join def (TObject) : Object
+        l_String_lengthAssumingAscii(O) -> O; // String.lengthAssumingAscii def (@& Object) : TObject
+        l_String_lengthAssumingAscii___boxed(O) -> O; // String.lengthAssumingAscii (boxed)
+        l_String_markLinear___boxed(O) -> O; // String.markLinear (boxed)
+        l_String_propagateMark___boxed(O, O) -> O; // String.propagateMark (boxed)
+        l_String_pushn(O, u32, O) -> O; // String.pushn def (Object, UInt32, TObject) : Object
+        l_String_pushn___boxed(O, O, O) -> O; // String.pushn (boxed)
+        l_String_rawStartPos(O) -> O; // String.rawStartPos def (@& Object) : TObject
+        l_String_rawStartPos___boxed(O) -> O; // String.rawStartPos (boxed)
+        l_String_rawStartPos___redArg() -> O; // String.rawStartPos._redArg def (Void) : TObject
+        l_String_rawStartPos___redArg___boxed(O) -> O; // String.rawStartPos._redArg (boxed)
+        l_String_startPos(O) -> O; // String.startPos def (@& Object) : TObject
+        l_String_startPos___boxed(O) -> O; // String.startPos (boxed)
+        l_String_startPos___redArg() -> O; // String.startPos._redArg def (Void) : TObject
+        l_String_startPos___redArg___boxed(O) -> O; // String.startPos._redArg (boxed)
+        l_String_startValidPos(O) -> O; // String.startValidPos def (@& Object) : TObject
+        l_String_startValidPos___boxed(O) -> O; // String.startValidPos (boxed)
+        l_String_startValidPos___redArg() -> O; // String.startValidPos._redArg def (Void) : TObject
+        l_String_startValidPos___redArg___boxed(O) -> O; // String.startValidPos._redArg (boxed)
+        l_String_toSubstring(O) -> O; // String.toSubstring def (Object) : Object
+        l_String_toSubstring_x27(O) -> O; // String.toSubstring' def (Object) : Object
+        l_String_toUTF8(O) -> O; // String.toUTF8 def (Object) : Object
+        lean_string_intercalate(O, O) -> O; // String.Internal.intercalateImpl def (Object, TObject) : Object
+    ];
+    extern_boxed [
+        l_String_append___boxed = lean_string_append(O, O borrowed) -> O; // String.append (boxed, over its extern symbol)
+    ];
+    aliases [l_String_instCoeSlice, l_String_instHAddRawSlice, l_String_instHAddSliceRaw, l_String_instHSubRawSlice, l_String_instInhabitedSlice, l_instAppendString];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.Internal.isEmptyImpl" = crate::core_data::init::data::string::defs::string_is_empty_impl {
+        fn lean_string_isempty(x0: lean_obj::LString) -> bool;
+        boxed l_String_Internal_isEmptyImpl___boxed;
+    }
+    port "String.Internal.pushnImpl" = crate::core_data::init::data::string::defs::string_pushn_impl {
+        fn lean_string_pushn(x0: lean_obj::LString, x1: char, x2: lean_obj::Nat) -> lean_obj::LString;
+        boxed l_String_Internal_pushnImpl___boxed;
+    }
+    port "String.toSlice" = crate::core_data::init::data::string::defs::string_to_slice {
+        fn l_String_toSlice(x0: lean_obj::LString) -> lean_types::init::data::string::defs::Slice;
+    }
+}
+
+lean_obj::export! {
     module init_data_string_extra = "Init.Data.String.Extra";
     initializers runtime_initialize_Init_Data_String_Extra, meta_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
     imports [
@@ -3517,6 +5961,860 @@ lean_obj::export! {
     }
     port "String.removeLeadingSpaces" = crate::core_data::init::data::string::extra::string_remove_leading_spaces {
         fn l_String_removeLeadingSpaces(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_iterate = "Init.Data.String.Iterate";
+    initializers runtime_initialize_Init_Data_String_Iterate, meta_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
+    imports [
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_Iterators_Combinators_FilterMap: runtime_initialize_Init_Data_Iterators_Combinators_FilterMap, initialize_Init_Data_Iterators_Combinators_FilterMap;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Data_String_Lemmas_FindPos: runtime_initialize_Init_Data_String_Lemmas_FindPos, initialize_Init_Data_String_Lemmas_FindPos;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Combinators_FilterMap, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_String_Lemmas_FindPos] meta [];
+    forward [
+        l_String_Internal_ofToSliceWithProof(O, O) -> O; // String.Internal.ofToSliceWithProof def (@& Object, @& TObject) : TObject
+        l_String_Internal_ofToSliceWithProof___boxed(O, O) -> O; // String.Internal.ofToSliceWithProof (boxed)
+        l_String_Internal_ofToSliceWithProof___redArg(O) -> O; // String.Internal.ofToSliceWithProof._redArg def (@& TObject) : TObject
+        l_String_Internal_ofToSliceWithProof___redArg___boxed(O) -> O; // String.Internal.ofToSliceWithProof._redArg (boxed)
+        l_String_Slice_ByteIterator_instIteratorLoopUInt8OfMonad(O, O, O, O) -> O; // String.Slice.ByteIterator.instIteratorLoopUInt8OfMonad def (Erased, Erased, Object, Object) : TObject
+        l_String_Slice_ByteIterator_instIteratorLoopUInt8OfMonad___redArg(O, O) -> O; // String.Slice.ByteIterator.instIteratorLoopUInt8OfMonad._redArg def (Object, Object) : TObject
+        l_String_Slice_ByteIterator_instIteratorUInt8OfPure(O, O) -> O; // String.Slice.ByteIterator.instIteratorUInt8OfPure def (Erased, TObject) : TObject
+        l_String_Slice_ByteIterator_instIteratorUInt8OfPure___redArg(O) -> O; // String.Slice.ByteIterator.instIteratorUInt8OfPure._redArg def (TObject) : TObject
+        l_String_Slice_PosIterator_instIteratorLoopSubtypePosNeEndPosOfMonad(O, O, O, O, O) -> O; // String.Slice.PosIterator.instIteratorLoopSubtypePosNeEndPosOfMonad def (Erased, Erased, Object, Object, Object) : TObject
+        l_String_Slice_PosIterator_instIteratorLoopSubtypePosNeEndPosOfMonad___redArg(O, O, O) -> O; // String.Slice.PosIterator.instIteratorLoopSubtypePosNeEndPosOfMonad._redArg def (Object, Object, Object) : TObject
+        l_String_Slice_PosIterator_instIteratorSubtypePosNeEndPosOfPure(O, O, O) -> O; // String.Slice.PosIterator.instIteratorSubtypePosNeEndPosOfPure def (Erased, Object, TObject) : TObject
+        l_String_Slice_PosIterator_instIteratorSubtypePosNeEndPosOfPure___redArg(O, O) -> O; // String.Slice.PosIterator.instIteratorSubtypePosNeEndPosOfPure._redArg def (Object, TObject) : TObject
+        l_String_Slice_RevByteIterator_instForInCharOfMonad(O, O) -> O; // String.Slice.RevByteIterator.instForInCharOfMonad def (Erased, Object) : TObject
+        l_String_Slice_RevByteIterator_instForInCharOfMonad___redArg(O) -> O; // String.Slice.RevByteIterator.instForInCharOfMonad._redArg def (Object) : TObject
+        l_String_Slice_RevByteIterator_instIteratorLoopUInt8OfMonad(O, O, O, O) -> O; // String.Slice.RevByteIterator.instIteratorLoopUInt8OfMonad def (Erased, Erased, Object, Object) : TObject
+        l_String_Slice_RevByteIterator_instIteratorLoopUInt8OfMonad___redArg(O, O) -> O; // String.Slice.RevByteIterator.instIteratorLoopUInt8OfMonad._redArg def (Object, Object) : TObject
+        l_String_Slice_RevByteIterator_instIteratorUInt8OfPure(O, O) -> O; // String.Slice.RevByteIterator.instIteratorUInt8OfPure def (Erased, TObject) : TObject
+        l_String_Slice_RevByteIterator_instIteratorUInt8OfPure___redArg(O) -> O; // String.Slice.RevByteIterator.instIteratorUInt8OfPure._redArg def (TObject) : TObject
+        l_String_Slice_RevPosIterator_instIteratorLoopSubtypePosNeEndPosOfMonad(O, O, O, O, O) -> O; // String.Slice.RevPosIterator.instIteratorLoopSubtypePosNeEndPosOfMonad def (Erased, Erased, Object, Object, Object) : TObject
+        l_String_Slice_RevPosIterator_instIteratorLoopSubtypePosNeEndPosOfMonad___redArg(O, O, O) -> O; // String.Slice.RevPosIterator.instIteratorLoopSubtypePosNeEndPosOfMonad._redArg def (Object, Object, Object) : TObject
+        l_String_Slice_RevPosIterator_instIteratorSubtypePosNeEndPosOfPure(O, O, O) -> O; // String.Slice.RevPosIterator.instIteratorSubtypePosNeEndPosOfPure def (Erased, Object, TObject) : TObject
+        l_String_Slice_RevPosIterator_instIteratorSubtypePosNeEndPosOfPure___redArg(O, O) -> O; // String.Slice.RevPosIterator.instIteratorSubtypePosNeEndPosOfPure._redArg def (Object, TObject) : TObject
+        l_String_Slice_bytes(O) -> O; // String.Slice.bytes def (Object) : Object
+        l_String_Slice_chars(O) -> O; // String.Slice.chars def (@& Object) : TObject
+        l_String_Slice_chars___boxed(O) -> O; // String.Slice.chars (boxed)
+        l_String_Slice_chars___redArg() -> O; // String.Slice.chars._redArg def (Void) : TObject
+        l_String_Slice_chars___redArg___boxed(O) -> O; // String.Slice.chars._redArg (boxed)
+        l_String_Slice_foldl(O, O, O, O) -> O; // String.Slice.foldl def (Erased, TObject, TObject, Object) : TObject
+        l_String_Slice_foldl___redArg(O, O, O) -> O; // String.Slice.foldl._redArg def (TObject, TObject, Object) : TObject
+        l_String_Slice_foldr(O, O, O, O) -> O; // String.Slice.foldr def (Erased, TObject, TObject, Object) : TObject
+        l_String_Slice_foldr___redArg(O, O, O) -> O; // String.Slice.foldr._redArg def (TObject, TObject, Object) : TObject
+        l_String_Slice_instInhabitedPosIterator(O) -> O; // String.Slice.instInhabitedPosIterator def (@& Object) : TObject
+        l_String_Slice_instInhabitedPosIterator___boxed(O) -> O; // String.Slice.instInhabitedPosIterator (boxed)
+        l_String_Slice_instInhabitedPosIterator___redArg() -> O; // String.Slice.instInhabitedPosIterator._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedPosIterator___redArg___boxed(O) -> O; // String.Slice.instInhabitedPosIterator._redArg (boxed)
+        l_String_Slice_instInhabitedPosIterator_default(O) -> O; // String.Slice.instInhabitedPosIterator.default def (@& Object) : TObject
+        l_String_Slice_instInhabitedPosIterator_default___boxed(O) -> O; // String.Slice.instInhabitedPosIterator.default (boxed)
+        l_String_Slice_instInhabitedPosIterator_default___redArg() -> O; // String.Slice.instInhabitedPosIterator.default._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedPosIterator_default___redArg___boxed(O) -> O; // String.Slice.instInhabitedPosIterator.default._redArg (boxed)
+        l_String_Slice_instInhabitedRevPosIterator(O) -> O; // String.Slice.instInhabitedRevPosIterator def (@& Object) : TObject
+        l_String_Slice_instInhabitedRevPosIterator___boxed(O) -> O; // String.Slice.instInhabitedRevPosIterator (boxed)
+        l_String_Slice_instInhabitedRevPosIterator___redArg() -> O; // String.Slice.instInhabitedRevPosIterator._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedRevPosIterator___redArg___boxed(O) -> O; // String.Slice.instInhabitedRevPosIterator._redArg (boxed)
+        l_String_Slice_instInhabitedRevPosIterator_default(O) -> O; // String.Slice.instInhabitedRevPosIterator.default def (@& Object) : TObject
+        l_String_Slice_instInhabitedRevPosIterator_default___boxed(O) -> O; // String.Slice.instInhabitedRevPosIterator.default (boxed)
+        l_String_Slice_instInhabitedRevPosIterator_default___redArg() -> O; // String.Slice.instInhabitedRevPosIterator.default._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedRevPosIterator_default___redArg___boxed(O) -> O; // String.Slice.instInhabitedRevPosIterator.default._redArg (boxed)
+        l_String_Slice_length(O) -> O; // String.Slice.length def (@& Object) : TObject
+        l_String_Slice_length___boxed(O) -> O; // String.Slice.length (boxed)
+        l_String_Slice_positions(O) -> O; // String.Slice.positions def (@& Object) : TObject
+        l_String_Slice_positionsFrom(O, O) -> O; // String.Slice.positionsFrom def (@& Object, @& TObject) : TObject
+        l_String_Slice_positionsFrom___boxed(O, O) -> O; // String.Slice.positionsFrom (boxed)
+        l_String_Slice_positionsFrom___redArg(O) -> O; // String.Slice.positionsFrom._redArg def (@& TObject) : TObject
+        l_String_Slice_positionsFrom___redArg___boxed(O) -> O; // String.Slice.positionsFrom._redArg (boxed)
+        l_String_Slice_positions___boxed(O) -> O; // String.Slice.positions (boxed)
+        l_String_Slice_positions___redArg() -> O; // String.Slice.positions._redArg def (Void) : TObject
+        l_String_Slice_positions___redArg___boxed(O) -> O; // String.Slice.positions._redArg (boxed)
+        l_String_Slice_revBytes(O) -> O; // String.Slice.revBytes def (Object) : Object
+        l_String_Slice_revChars(O) -> O; // String.Slice.revChars def (@& Object) : TObject
+        l_String_Slice_revChars___boxed(O) -> O; // String.Slice.revChars (boxed)
+        l_String_Slice_revPositions(O) -> O; // String.Slice.revPositions def (@& Object) : TObject
+        l_String_Slice_revPositionsFrom(O, O) -> O; // String.Slice.revPositionsFrom def (@& Object, @& TObject) : TObject
+        l_String_Slice_revPositionsFrom___boxed(O, O) -> O; // String.Slice.revPositionsFrom (boxed)
+        l_String_Slice_revPositionsFrom___redArg(O) -> O; // String.Slice.revPositionsFrom._redArg def (@& TObject) : TObject
+        l_String_Slice_revPositionsFrom___redArg___boxed(O) -> O; // String.Slice.revPositionsFrom._redArg (boxed)
+        l_String_Slice_revPositions___boxed(O) -> O; // String.Slice.revPositions (boxed)
+        l_String_byteIterator(O) -> O; // String.byteIterator def (Object) : Object
+        l_String_chars(O) -> O; // String.chars def (@& Object) : TObject
+        l_String_chars___boxed(O) -> O; // String.chars (boxed)
+        l_String_chars___redArg() -> O; // String.chars._redArg def (Void) : TObject
+        l_String_chars___redArg___boxed(O) -> O; // String.chars._redArg (boxed)
+        l_String_foldl(O, O, O, O) -> O; // String.foldl def (Erased, TObject, TObject, Object) : TObject
+        l_String_foldl___redArg(O, O, O) -> O; // String.foldl._redArg def (TObject, TObject, Object) : TObject
+        l_String_foldr(O, O, O, O) -> O; // String.foldr def (Erased, TObject, TObject, Object) : TObject
+        l_String_foldr___redArg(O, O, O) -> O; // String.foldr._redArg def (TObject, TObject, Object) : TObject
+        l_String_instForInCharOfMonad(O, O) -> O; // String.instForInCharOfMonad def (Erased, Object) : TObject
+        l_String_instForInCharOfMonad___redArg(O) -> O; // String.instForInCharOfMonad._redArg def (Object) : TObject
+        l_String_positions(O) -> O; // String.positions def (@& Object) : TObject
+        l_String_positionsFrom(O, O) -> O; // String.positionsFrom def (@& Object, @& TObject) : TObject
+        l_String_positionsFrom___boxed(O, O) -> O; // String.positionsFrom (boxed)
+        l_String_positionsFrom___redArg(O) -> O; // String.positionsFrom._redArg def (@& TObject) : TObject
+        l_String_positionsFrom___redArg___boxed(O) -> O; // String.positionsFrom._redArg (boxed)
+        l_String_positions___boxed(O) -> O; // String.positions (boxed)
+        l_String_positions___redArg() -> O; // String.positions._redArg def (Void) : TObject
+        l_String_positions___redArg___boxed(O) -> O; // String.positions._redArg (boxed)
+        l_String_revBytes(O) -> O; // String.revBytes def (Object) : Object
+        l_String_revChars(O) -> O; // String.revChars def (Object) : TObject
+        l_String_revPositions(O) -> O; // String.revPositions def (@& Object) : TObject
+        l_String_revPositionsFrom(O, O) -> O; // String.revPositionsFrom def (@& Object, @& TObject) : TObject
+        l_String_revPositionsFrom___boxed(O, O) -> O; // String.revPositionsFrom (boxed)
+        l_String_revPositionsFrom___redArg(O) -> O; // String.revPositionsFrom._redArg def (@& TObject) : TObject
+        l_String_revPositionsFrom___redArg___boxed(O) -> O; // String.revPositionsFrom._redArg (boxed)
+        l_String_revPositions___boxed(O) -> O; // String.revPositions (boxed)
+    ];
+    aliases [l_String_Slice_instInhabitedByteIterator, l_String_Slice_instInhabitedByteIterator_default, l_String_Slice_instInhabitedRevByteIterator];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.Internal.foldlImpl" = crate::core_data::init::data::string::iterate::string_foldl_impl {
+        fn lean_string_foldl(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::LString) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_posraw = "Init.Data.String.PosRaw";
+    initializers runtime_initialize_Init_Data_String_PosRaw, meta_initialize_Init_Data_String_PosRaw, initialize_Init_Data_String_PosRaw;
+    imports [
+        Init_Data_ByteArray_Basic: runtime_initialize_Init_Data_ByteArray_Basic, initialize_Init_Data_ByteArray_Basic;
+        Init_Data_Nat_Simproc: runtime_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_ByteArray_Basic, runtime_initialize_Init_Data_Nat_Simproc, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_String_Pos_Raw_byteDistance(O, O) -> O; // String.Pos.Raw.byteDistance def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_byteDistance___boxed(O, O) -> O; // String.Pos.Raw.byteDistance (boxed)
+        l_String_Pos_Raw_dec(O) -> O; // String.Pos.Raw.dec def (@& TObject) : TObject
+        l_String_Pos_Raw_dec___boxed(O) -> O; // String.Pos.Raw.dec (boxed)
+        l_String_Pos_Raw_decreaseBy(O, O) -> O; // String.Pos.Raw.decreaseBy def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_decreaseBy___boxed(O, O) -> O; // String.Pos.Raw.decreaseBy (boxed)
+        l_String_Pos_Raw_inc(O) -> O; // String.Pos.Raw.inc def (@& TObject) : TObject
+        l_String_Pos_Raw_inc___boxed(O) -> O; // String.Pos.Raw.inc (boxed)
+        l_String_Pos_Raw_increaseBy(O, O) -> O; // String.Pos.Raw.increaseBy def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_increaseBy___boxed(O, O) -> O; // String.Pos.Raw.increaseBy (boxed)
+        l_String_Pos_Raw_min(O, O) -> O; // String.Pos.Raw.min def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_min___boxed(O, O) -> O; // String.Pos.Raw.min (boxed)
+        l_String_Pos_Raw_offsetBy(O, O) -> O; // String.Pos.Raw.offsetBy def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_offsetBy___boxed(O, O) -> O; // String.Pos.Raw.offsetBy (boxed)
+        l_String_Pos_Raw_unoffsetBy(O, O) -> O; // String.Pos.Raw.unoffsetBy def (@& TObject, @& TObject) : TObject
+        l_String_Pos_Raw_unoffsetBy___boxed(O, O) -> O; // String.Pos.Raw.unoffsetBy (boxed)
+        l_String_getUTF8Byte___boxed(O, O, O) -> O; // String.getUTF8Byte (boxed)
+        l_String_getUtf8Byte___boxed(O, O, O) -> O; // String.getUtf8Byte (boxed)
+        l_String_instDecidableLeRaw(O, O) -> u8; // String.instDecidableLeRaw def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLeRaw___boxed(O, O) -> O; // String.instDecidableLeRaw (boxed)
+        l_String_instDecidableLtRaw(O, O) -> u8; // String.instDecidableLtRaw def (@& TObject, @& TObject) : UInt8
+        l_String_instDecidableLtRaw___boxed(O, O) -> O; // String.instDecidableLtRaw (boxed)
+    ];
+    aliases [l_String_instHAddCharRaw, l_String_instHAddRaw, l_String_instHAddRawChar, l_String_instHAddRaw__1, l_String_instHSubRaw, l_String_instHSubRawChar];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_String_instLERaw "String.instLERaw", constant l_String_instLTRaw "String.instLTRaw"] meta [];
+    port "String.Pos.Internal.subImpl" = crate::core_data::init::data::string::pos_raw::string_pos_sub_impl {
+        fn lean_string_pos_sub(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+    }
+    port "String.Pos.Raw.Internal.minImpl" = crate::core_data::init::data::string::pos_raw::string_pos_min_impl {
+        fn lean_string_pos_min(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+    }
+    global l_String_instLERaw = crate::gen_constants::c_l_string_instleraw;
+    global l_String_instLTRaw = crate::gen_constants::c_l_string_instltraw;
+}
+
+lean_obj::export! {
+    module init_data_string_search = "Init.Data.String.Search";
+    initializers runtime_initialize_Init_Data_String_Search, meta_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+    imports [
+        Init_Data_String_Slice: runtime_initialize_Init_Data_String_Slice, initialize_Init_Data_String_Slice;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Slice, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
+    forward [
+        l_String_Pos_find(O, O, O, O, O, O, O, O) -> O; // String.Pos.find def (Erased, Erased, @& TObject, TObject, Object, TObject, @& TObject, TObject) : TObject
+        l_String_Pos_find___boxed(O, O, O, O, O, O, O, O) -> O; // String.Pos.find (boxed)
+        l_String_Pos_find___redArg(O, O, O, O) -> O; // String.Pos.find._redArg def (TObject, Object, TObject, TObject) : TObject
+        l_String_Pos_find_x3f(O, O, O, O, O, O, O, O) -> O; // String.Pos.find? def (Erased, Erased, @& TObject, TObject, Object, TObject, @& TObject, TObject) : TObject
+        l_String_Pos_find_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // String.Pos.find? (boxed)
+        l_String_Pos_find_x3f___redArg(O, O, O, O) -> O; // String.Pos.find?._redArg def (TObject, Object, TObject, TObject) : TObject
+        l_String_Pos_revFind_x3f(O, O, O, O, O, O, O, O) -> O; // String.Pos.revFind? def (Erased, Erased, @& TObject, TObject, Object, TObject, @& TObject, TObject) : TObject
+        l_String_Pos_revFind_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // String.Pos.revFind? (boxed)
+        l_String_Pos_revFind_x3f___redArg(O, O, O, O) -> O; // String.Pos.revFind?._redArg def (TObject, Object, TObject, TObject) : TObject
+        l_String_Slice_Pos_find(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.find def (Erased, Erased, @& TObject, TObject, Object, @& TObject, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_find___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.find (boxed)
+        l_String_Slice_Pos_find___redArg(O, O, O, O) -> O; // String.Slice.Pos.find._redArg def (TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_find___redArg___boxed(O, O, O, O) -> O; // String.Slice.Pos.find._redArg (boxed)
+        l_String_Slice_Pos_find_x3f(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.find? def (Erased, Erased, @& TObject, TObject, Object, @& TObject, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_find_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.find? (boxed)
+        l_String_Slice_Pos_find_x3f___redArg(O, O, O, O) -> O; // String.Slice.Pos.find?._redArg def (TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_find_x3f___redArg___boxed(O, O, O, O) -> O; // String.Slice.Pos.find?._redArg (boxed)
+        l_String_Slice_Pos_revFind_x3f(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.revFind? def (Erased, Erased, @& TObject, TObject, Object, @& TObject, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_revFind_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.Pos.revFind? (boxed)
+        l_String_Slice_Pos_revFind_x3f___redArg(O, O, O, O) -> O; // String.Slice.Pos.revFind?._redArg def (TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_Pos_revFind_x3f___redArg___boxed(O, O, O, O) -> O; // String.Slice.Pos.revFind?._redArg (boxed)
+        l_String_any(O, O, O, O, O, O, O) -> u8; // String.any def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : UInt8
+        l_String_any___boxed(O, O, O, O, O, O, O) -> O; // String.any (boxed)
+        l_String_any___redArg(O, O, O) -> u8; // String.any._redArg def (TObject, Object, TObject) : UInt8
+        l_String_any___redArg___boxed(O, O, O) -> O; // String.any._redArg (boxed)
+        l_String_back(O) -> u32; // String.back def (Object) : UInt32
+        l_String_back___boxed(O) -> O; // String.back (boxed)
+        l_String_back_x3f(O) -> O; // String.back? def (Object) : TObject
+        l_String_contains(O, O, O, O, O, O, O) -> u8; // String.contains def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : UInt8
+        l_String_contains___boxed(O, O, O, O, O, O, O) -> O; // String.contains (boxed)
+        l_String_contains___redArg(O, O, O) -> u8; // String.contains._redArg def (TObject, Object, TObject) : UInt8
+        l_String_contains___redArg___boxed(O, O, O) -> O; // String.contains._redArg (boxed)
+        l_String_find(O, O, O, O, O, O, O) -> O; // String.find def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : TObject
+        l_String_find___boxed(O, O, O, O, O, O, O) -> O; // String.find (boxed)
+        l_String_find___redArg(O, O, O) -> O; // String.find._redArg def (TObject, Object, TObject) : TObject
+        l_String_find_x3f(O, O, O, O, O, O, O) -> O; // String.find? def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : TObject
+        l_String_find_x3f___boxed(O, O, O, O, O, O, O) -> O; // String.find? (boxed)
+        l_String_find_x3f___redArg(O, O, O) -> O; // String.find?._redArg def (TObject, Object, TObject) : TObject
+        l_String_front(O) -> u32; // String.front def (Object) : UInt32
+        l_String_front___boxed(O) -> O; // String.front (boxed)
+        l_String_front_x3f(O) -> O; // String.front? def (Object) : TObject
+        l_String_isInt(O) -> u8; // String.isInt def (Object) : UInt8
+        l_String_isInt___boxed(O) -> O; // String.isInt (boxed)
+        l_String_isNat(O) -> u8; // String.isNat def (Object) : UInt8
+        l_String_isNat___boxed(O) -> O; // String.isNat (boxed)
+        l_String_lines(O) -> O; // String.lines def (Object) : TObject
+        l_String_replace(O, O, O, O, O, O, O, O, O, O) -> O; // String.replace def (Erased, Erased, @& TObject, TObject, Erased, Object, Object, @& TObject, TObject, TObject) : Object
+        l_String_replace___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.replace (boxed)
+        l_String_replace___redArg(O, O, O, O, O) -> O; // String.replace._redArg def (TObject, Object, Object, TObject, TObject) : Object
+        l_String_revFind_x3f(O, O, O, O, O, O, O) -> O; // String.revFind? def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : TObject
+        l_String_revFind_x3f___boxed(O, O, O, O, O, O, O) -> O; // String.revFind? (boxed)
+        l_String_revFind_x3f___redArg(O, O, O) -> O; // String.revFind?._redArg def (TObject, Object, TObject) : TObject
+        l_String_split(O, O, O, O, O, O) -> O; // String.split def (Erased, Erased, @& TObject, Object, @& TObject, TObject) : TObject
+        l_String_splitInclusive(O, O, O, O, O) -> O; // String.splitInclusive def (Erased, Erased, Object, @& TObject, TObject) : TObject
+        l_String_splitInclusive___boxed(O, O, O, O, O) -> O; // String.splitInclusive (boxed)
+        l_String_splitInclusive___redArg(O, O) -> O; // String.splitInclusive._redArg def (Object, TObject) : TObject
+        l_String_split___boxed(O, O, O, O, O, O) -> O; // String.split (boxed)
+        l_String_split___redArg(O, O) -> O; // String.split._redArg def (Object, TObject) : TObject
+        l_String_toInt_x21(O) -> O; // String.toInt! def (Object) : TObject
+        l_String_toInt_x3f(O) -> O; // String.toInt? def (Object) : TObject
+        l_String_toNat_x21(O) -> O; // String.toNat! def (Object) : TObject
+        l_String_toNat_x3f(O) -> O; // String.toNat? def (Object) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.Internal.anyImpl" = crate::core_data::init::data::string::search::string_any_impl {
+        fn lean_string_any(x0: lean_obj::LString, x1: lean_obj::Obj) -> bool;
+        boxed l_String_Internal_anyImpl___boxed;
+    }
+    port "String.Internal.containsImpl" = crate::core_data::init::data::string::search::string_contains_impl {
+        fn lean_string_contains(x0: lean_obj::LString, x1: char) -> bool;
+        boxed l_String_Internal_containsImpl___boxed;
+    }
+    port "String.Internal.frontImpl" = crate::core_data::init::data::string::search::string_front_impl {
+        fn lean_string_front(x0: lean_obj::LString) -> char;
+        boxed l_String_Internal_frontImpl___boxed;
+    }
+    port "String.Internal.posOfImpl" = crate::core_data::init::data::string::search::string_pos_of_impl {
+        fn lean_string_posof(x0: lean_obj::LString, x1: char) -> lean_types::init::prelude::PosRaw;
+        boxed l_String_Internal_posOfImpl___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_slice = "Init.Data.String.Slice";
+    initializers runtime_initialize_Init_Data_String_Slice, meta_initialize_Init_Data_String_Slice, initialize_Init_Data_String_Slice;
+    imports [
+        Init_Data_String_Pattern: runtime_initialize_Init_Data_String_Pattern, initialize_Init_Data_String_Pattern;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Iterators_Combinators_FilterMap: runtime_initialize_Init_Data_Iterators_Combinators_FilterMap, initialize_Init_Data_Iterators_Combinators_FilterMap;
+        Init_Data_String_ToSlice: runtime_initialize_Init_Data_String_ToSlice, initialize_Init_Data_String_ToSlice;
+        Init_Data_String_Subslice: runtime_initialize_Init_Data_String_Subslice, initialize_Init_Data_String_Subslice;
+        Init_Data_String_Iter_Basic: runtime_initialize_Init_Data_String_Iter_Basic, initialize_Init_Data_String_Iter_Basic;
+        Init_Data_String_Iterate: runtime_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
+        Init_Data_Option_Lemmas: runtime_initialize_Init_Data_Option_Lemmas, initialize_Init_Data_Option_Lemmas;
+        Init_Data_String_Termination: runtime_initialize_Init_Data_String_Termination, initialize_Init_Data_String_Termination;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Pattern, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Iterators_Combinators_FilterMap, runtime_initialize_Init_Data_String_ToSlice, runtime_initialize_Init_Data_String_Subslice, runtime_initialize_Init_Data_String_Iter_Basic, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Option_Lemmas, runtime_initialize_Init_Data_String_Termination, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_String_Slice_Pos_revSkipWhile(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile def (Erased, @& Object, TObject, @& TObject, Object) : TObject
+        l_String_Slice_Pos_revSkipWhile___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile (boxed)
+        l_String_Slice_Pos_revSkipWhile___redArg(O, O, O) -> O; // String.Slice.Pos.revSkipWhile._redArg def (@& Object, TObject, Object) : TObject
+        l_String_Slice_Pos_revSkipWhile___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.revSkipWhile._redArg (boxed)
+        l_String_Slice_Pos_revSkip_x3f(O, O, O, O, O) -> O; // String.Slice.Pos.revSkip? def (Erased, Object, @& TObject, @& TObject, Object) : TObject
+        l_String_Slice_Pos_revSkip_x3f___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.revSkip? (boxed)
+        l_String_Slice_Pos_revSkip_x3f___redArg(O, O, O) -> O; // String.Slice.Pos.revSkip?._redArg def (Object, @& TObject, Object) : TObject
+        l_String_Slice_Pos_revSkip_x3f___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.revSkip?._redArg (boxed)
+        l_String_Slice_Pos_skipWhile(O, O, O, O, O) -> O; // String.Slice.Pos.skipWhile def (Erased, @& Object, TObject, @& TObject, Object) : TObject
+        l_String_Slice_Pos_skipWhile___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.skipWhile (boxed)
+        l_String_Slice_Pos_skipWhile___redArg(O, O, O) -> O; // String.Slice.Pos.skipWhile._redArg def (@& Object, TObject, Object) : TObject
+        l_String_Slice_Pos_skipWhile___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.skipWhile._redArg (boxed)
+        l_String_Slice_Pos_skip_x3f(O, O, O, O, O) -> O; // String.Slice.Pos.skip? def (Erased, Object, @& TObject, @& TObject, Object) : TObject
+        l_String_Slice_Pos_skip_x3f___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.skip? (boxed)
+        l_String_Slice_Pos_skip_x3f___redArg(O, O, O) -> O; // String.Slice.Pos.skip?._redArg def (Object, @& TObject, Object) : TObject
+        l_String_Slice_Pos_skip_x3f___redArg___boxed(O, O, O) -> O; // String.Slice.Pos.skip?._redArg (boxed)
+        l_String_Slice_RevSplitIterator_atEnd_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.atEnd.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_RevSplitIterator_atEnd_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.atEnd.elim (boxed)
+        l_String_Slice_RevSplitIterator_atEnd_elim___redArg(O, O) -> O; // String.Slice.RevSplitIterator.atEnd.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_RevSplitIterator_ctorElim(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.ctorElim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_String_Slice_RevSplitIterator_ctorElim___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.ctorElim (boxed)
+        l_String_Slice_RevSplitIterator_ctorElim___redArg(O, O) -> O; // String.Slice.RevSplitIterator.ctorElim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_RevSplitIterator_instIteratorLoopOfMonad(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorLoopOfMonad def (Erased, @& TObject, Erased, TObject, @& TObject, Erased, Erased, Object, Object, Object) : TObject
+        l_String_Slice_RevSplitIterator_instIteratorLoopOfMonad___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorLoopOfMonad (boxed)
+        l_String_Slice_RevSplitIterator_instIteratorLoopOfMonad___redArg(O, O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorLoopOfMonad._redArg def (TObject, Object, Object, Object) : TObject
+        l_String_Slice_RevSplitIterator_instIteratorOfPure(O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorOfPure def (Erased, @& TObject, Erased, TObject, @& TObject, Erased, Object, TObject) : TObject
+        l_String_Slice_RevSplitIterator_instIteratorOfPure___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorOfPure (boxed)
+        l_String_Slice_RevSplitIterator_instIteratorOfPure___redArg(O, O, O) -> O; // String.Slice.RevSplitIterator.instIteratorOfPure._redArg def (TObject, Object, TObject) : TObject
+        l_String_Slice_RevSplitIterator_operating_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.operating.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_RevSplitIterator_operating_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.RevSplitIterator.operating.elim (boxed)
+        l_String_Slice_RevSplitIterator_operating_elim___redArg(O, O) -> O; // String.Slice.RevSplitIterator.operating.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_atEnd_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.atEnd.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_atEnd_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.atEnd.elim (boxed)
+        l_String_Slice_SplitInclusiveIterator_atEnd_elim___redArg(O, O) -> O; // String.Slice.SplitInclusiveIterator.atEnd.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_ctorElim(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.ctorElim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_ctorElim___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.ctorElim (boxed)
+        l_String_Slice_SplitInclusiveIterator_ctorElim___redArg(O, O) -> O; // String.Slice.SplitInclusiveIterator.ctorElim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_instIteratorId(O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorId def (Erased, Erased, TObject, @& TObject, @& TObject, Object) : TObject
+        l_String_Slice_SplitInclusiveIterator_instIteratorId___boxed(O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorId (boxed)
+        l_String_Slice_SplitInclusiveIterator_instIteratorId___redArg(O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorId._redArg def (TObject, Object) : TObject
+        l_String_Slice_SplitInclusiveIterator_instIteratorLoopIdOfMonad(O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorLoopIdOfMonad def (Erased, Erased, TObject, @& TObject, @& TObject, Erased, Object, Object) : TObject
+        l_String_Slice_SplitInclusiveIterator_instIteratorLoopIdOfMonad___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorLoopIdOfMonad (boxed)
+        l_String_Slice_SplitInclusiveIterator_instIteratorLoopIdOfMonad___redArg(O, O, O) -> O; // String.Slice.SplitInclusiveIterator.instIteratorLoopIdOfMonad._redArg def (TObject, Object, Object) : TObject
+        l_String_Slice_SplitInclusiveIterator_operating_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.operating.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitInclusiveIterator_operating_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitInclusiveIterator.operating.elim (boxed)
+        l_String_Slice_SplitInclusiveIterator_operating_elim___redArg(O, O) -> O; // String.Slice.SplitInclusiveIterator.operating.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitIterator_atEnd_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.atEnd.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitIterator_atEnd_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.atEnd.elim (boxed)
+        l_String_Slice_SplitIterator_atEnd_elim___redArg(O, O) -> O; // String.Slice.SplitIterator.atEnd.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitIterator_ctorElim(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.ctorElim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitIterator_ctorElim___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.ctorElim (boxed)
+        l_String_Slice_SplitIterator_ctorElim___redArg(O, O) -> O; // String.Slice.SplitIterator.ctorElim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_SplitIterator_instIteratorIdSubslice(O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.instIteratorIdSubslice def (Erased, Erased, TObject, @& TObject, @& TObject, Object) : TObject
+        l_String_Slice_SplitIterator_instIteratorIdSubslice___boxed(O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.instIteratorIdSubslice (boxed)
+        l_String_Slice_SplitIterator_instIteratorIdSubslice___redArg(O, O) -> O; // String.Slice.SplitIterator.instIteratorIdSubslice._redArg def (TObject, Object) : TObject
+        l_String_Slice_SplitIterator_instIteratorLoopIdSubsliceOfMonad(O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.instIteratorLoopIdSubsliceOfMonad def (Erased, Erased, TObject, @& TObject, @& TObject, Erased, Object, Object) : TObject
+        l_String_Slice_SplitIterator_instIteratorLoopIdSubsliceOfMonad___boxed(O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.instIteratorLoopIdSubsliceOfMonad (boxed)
+        l_String_Slice_SplitIterator_instIteratorLoopIdSubsliceOfMonad___redArg(O, O, O) -> O; // String.Slice.SplitIterator.instIteratorLoopIdSubsliceOfMonad._redArg def (TObject, Object, Object) : TObject
+        l_String_Slice_SplitIterator_operating_elim(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.operating.elim def (Erased, Erased, @& TObject, @& Object, @& TObject, Erased, TObject, Erased, TObject) : TObject
+        l_String_Slice_SplitIterator_operating_elim___boxed(O, O, O, O, O, O, O, O, O) -> O; // String.Slice.SplitIterator.operating.elim (boxed)
+        l_String_Slice_SplitIterator_operating_elim___redArg(O, O) -> O; // String.Slice.SplitIterator.operating.elim._redArg def (TObject, TObject) : TObject
+        l_String_Slice_all(O, O, O, O) -> u8; // String.Slice.all def (Erased, @& Object, @& TObject, Object) : UInt8
+        l_String_Slice_all___boxed(O, O, O, O) -> O; // String.Slice.all (boxed)
+        l_String_Slice_all___redArg(O, O) -> u8; // String.Slice.all._redArg def (@& Object, Object) : UInt8
+        l_String_Slice_all___redArg___boxed(O, O) -> O; // String.Slice.all._redArg (boxed)
+        l_String_Slice_any(O, O, O, O, O, O, O) -> u8; // String.Slice.any def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : UInt8
+        l_String_Slice_any___boxed(O, O, O, O, O, O, O) -> O; // String.Slice.any (boxed)
+        l_String_Slice_any___redArg(O, O, O) -> u8; // String.Slice.any._redArg def (TObject, Object, TObject) : UInt8
+        l_String_Slice_any___redArg___boxed(O, O, O) -> O; // String.Slice.any._redArg (boxed)
+        l_String_Slice_back(O) -> u32; // String.Slice.back def (@& Object) : UInt32
+        l_String_Slice_back___boxed(O) -> O; // String.Slice.back (boxed)
+        l_String_Slice_back_x3f(O) -> O; // String.Slice.back? def (@& Object) : TObject
+        l_String_Slice_back_x3f___boxed(O) -> O; // String.Slice.back? (boxed)
+        l_String_Slice_beq(O, O) -> u8; // String.Slice.beq def (@& Object, @& Object) : UInt8
+        l_String_Slice_beq___boxed(O, O) -> O; // String.Slice.beq (boxed)
+        l_String_Slice_contains(O, O, O, O, O, O, O) -> u8; // String.Slice.contains def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : UInt8
+        l_String_Slice_contains___boxed(O, O, O, O, O, O, O) -> O; // String.Slice.contains (boxed)
+        l_String_Slice_contains___redArg(O, O, O) -> u8; // String.Slice.contains._redArg def (TObject, Object, TObject) : UInt8
+        l_String_Slice_contains___redArg___boxed(O, O, O) -> O; // String.Slice.contains._redArg (boxed)
+        l_String_Slice_drop(O, O) -> O; // String.Slice.drop def (Object, TObject) : Object
+        l_String_Slice_dropEnd(O, O) -> O; // String.Slice.dropEnd def (Object, TObject) : Object
+        l_String_Slice_dropEndWhile(O, O, O, O) -> O; // String.Slice.dropEndWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_dropEndWhile___boxed(O, O, O, O) -> O; // String.Slice.dropEndWhile (boxed)
+        l_String_Slice_dropEndWhile___redArg(O, O) -> O; // String.Slice.dropEndWhile._redArg def (Object, Object) : Object
+        l_String_Slice_dropPrefix(O, O, O, O) -> O; // String.Slice.dropPrefix def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_dropPrefix___boxed(O, O, O, O) -> O; // String.Slice.dropPrefix (boxed)
+        l_String_Slice_dropPrefix___redArg(O, O) -> O; // String.Slice.dropPrefix._redArg def (Object, Object) : Object
+        l_String_Slice_dropPrefix_x3f(O, O, O, O) -> O; // String.Slice.dropPrefix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_Slice_dropPrefix_x3f___boxed(O, O, O, O) -> O; // String.Slice.dropPrefix? (boxed)
+        l_String_Slice_dropPrefix_x3f___redArg(O, O) -> O; // String.Slice.dropPrefix?._redArg def (Object, Object) : TObject
+        l_String_Slice_dropSuffix(O, O, O, O) -> O; // String.Slice.dropSuffix def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_dropSuffix___boxed(O, O, O, O) -> O; // String.Slice.dropSuffix (boxed)
+        l_String_Slice_dropSuffix___redArg(O, O) -> O; // String.Slice.dropSuffix._redArg def (Object, Object) : Object
+        l_String_Slice_dropSuffix_x3f(O, O, O, O) -> O; // String.Slice.dropSuffix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_Slice_dropSuffix_x3f___boxed(O, O, O, O) -> O; // String.Slice.dropSuffix? (boxed)
+        l_String_Slice_dropSuffix_x3f___redArg(O, O) -> O; // String.Slice.dropSuffix?._redArg def (Object, Object) : TObject
+        l_String_Slice_dropWhile(O, O, O, O) -> O; // String.Slice.dropWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_dropWhile___boxed(O, O, O, O) -> O; // String.Slice.dropWhile (boxed)
+        l_String_Slice_dropWhile___redArg(O, O) -> O; // String.Slice.dropWhile._redArg def (Object, Object) : Object
+        l_String_Slice_endsWith(O, O, O, O) -> u8; // String.Slice.endsWith def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_Slice_endsWith___boxed(O, O, O, O) -> O; // String.Slice.endsWith (boxed)
+        l_String_Slice_endsWith___redArg(O, O) -> u8; // String.Slice.endsWith._redArg def (Object, Object) : UInt8
+        l_String_Slice_endsWith___redArg___boxed(O, O) -> O; // String.Slice.endsWith._redArg (boxed)
+        l_String_Slice_eqIgnoreAsciiCase(O, O) -> u8; // String.Slice.eqIgnoreAsciiCase def (@& Object, @& Object) : UInt8
+        l_String_Slice_eqIgnoreAsciiCase___boxed(O, O) -> O; // String.Slice.eqIgnoreAsciiCase (boxed)
+        l_String_Slice_find(O, O, O, O, O, O, O) -> O; // String.Slice.find def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_find___boxed(O, O, O, O, O, O, O) -> O; // String.Slice.find (boxed)
+        l_String_Slice_find___redArg(O, O, O) -> O; // String.Slice.find._redArg def (TObject, Object, TObject) : TObject
+        l_String_Slice_find_x3f(O, O, O, O, O, O, O) -> O; // String.Slice.find? def (Erased, Erased, @& TObject, TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_find_x3f___boxed(O, O, O, O, O, O, O) -> O; // String.Slice.find? (boxed)
+        l_String_Slice_find_x3f___redArg(O, O, O) -> O; // String.Slice.find?._redArg def (TObject, Object, TObject) : TObject
+        l_String_Slice_front(O) -> u32; // String.Slice.front def (@& Object) : UInt32
+        l_String_Slice_front___boxed(O) -> O; // String.Slice.front (boxed)
+        l_String_Slice_front_x3f(O) -> O; // String.Slice.front? def (@& Object) : TObject
+        l_String_Slice_front_x3f___boxed(O) -> O; // String.Slice.front? (boxed)
+        l_String_Slice_instDecidableLE(O, O) -> u8; // String.Slice.instDecidableLE def (@& Object, @& Object) : UInt8
+        l_String_Slice_instDecidableLE___boxed(O, O) -> O; // String.Slice.instDecidableLE (boxed)
+        l_String_Slice_instInhabitedRevSplitIterator(O, O, O, O, O) -> O; // String.Slice.instInhabitedRevSplitIterator def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedRevSplitIterator___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedRevSplitIterator (boxed)
+        l_String_Slice_instInhabitedRevSplitIterator___redArg() -> O; // String.Slice.instInhabitedRevSplitIterator._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedRevSplitIterator___redArg___boxed(O) -> O; // String.Slice.instInhabitedRevSplitIterator._redArg (boxed)
+        l_String_Slice_instInhabitedRevSplitIterator_default(O, O, O, O, O) -> O; // String.Slice.instInhabitedRevSplitIterator.default def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedRevSplitIterator_default___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedRevSplitIterator.default (boxed)
+        l_String_Slice_instInhabitedRevSplitIterator_default___redArg() -> O; // String.Slice.instInhabitedRevSplitIterator.default._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedRevSplitIterator_default___redArg___boxed(O) -> O; // String.Slice.instInhabitedRevSplitIterator.default._redArg (boxed)
+        l_String_Slice_instInhabitedSplitInclusiveIterator(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedSplitInclusiveIterator___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator (boxed)
+        l_String_Slice_instInhabitedSplitInclusiveIterator___redArg() -> O; // String.Slice.instInhabitedSplitInclusiveIterator._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedSplitInclusiveIterator___redArg___boxed(O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator._redArg (boxed)
+        l_String_Slice_instInhabitedSplitInclusiveIterator_default(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator.default def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedSplitInclusiveIterator_default___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator.default (boxed)
+        l_String_Slice_instInhabitedSplitInclusiveIterator_default___redArg() -> O; // String.Slice.instInhabitedSplitInclusiveIterator.default._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedSplitInclusiveIterator_default___redArg___boxed(O) -> O; // String.Slice.instInhabitedSplitInclusiveIterator.default._redArg (boxed)
+        l_String_Slice_instInhabitedSplitIterator(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitIterator def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedSplitIterator___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitIterator (boxed)
+        l_String_Slice_instInhabitedSplitIterator___redArg() -> O; // String.Slice.instInhabitedSplitIterator._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedSplitIterator___redArg___boxed(O) -> O; // String.Slice.instInhabitedSplitIterator._redArg (boxed)
+        l_String_Slice_instInhabitedSplitIterator_default(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitIterator.default def (Erased, Erased, @& TObject, @& Object, @& TObject) : TObject
+        l_String_Slice_instInhabitedSplitIterator_default___boxed(O, O, O, O, O) -> O; // String.Slice.instInhabitedSplitIterator.default (boxed)
+        l_String_Slice_instInhabitedSplitIterator_default___redArg() -> O; // String.Slice.instInhabitedSplitIterator.default._redArg def (Void) : TObject
+        l_String_Slice_instInhabitedSplitIterator_default___redArg___boxed(O) -> O; // String.Slice.instInhabitedSplitIterator.default._redArg (boxed)
+        l_String_Slice_intercalate(O, O) -> O; // String.Slice.intercalate def (@& Object, @& TObject) : Object
+        l_String_Slice_intercalate___boxed(O, O) -> O; // String.Slice.intercalate (boxed)
+        l_String_Slice_isInt(O) -> u8; // String.Slice.isInt def (Object) : UInt8
+        l_String_Slice_isInt___boxed(O) -> O; // String.Slice.isInt (boxed)
+        l_String_Slice_join(O) -> O; // String.Slice.join def (@& TObject) : Object
+        l_String_Slice_join___boxed(O) -> O; // String.Slice.join (boxed)
+        l_String_Slice_lines(O) -> O; // String.Slice.lines def (@& Object) : TObject
+        l_String_Slice_lines___boxed(O) -> O; // String.Slice.lines (boxed)
+        l_String_Slice_lines_lineMap(O) -> O; // String.Slice.lines.lineMap def (Object) : Object
+        l_String_Slice_replace(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.replace def (Erased, Erased, @& TObject, TObject, Erased, Object, Object, @& TObject, TObject, TObject) : Object
+        l_String_Slice_replace___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // String.Slice.replace (boxed)
+        l_String_Slice_replace___redArg(O, O, O, O, O) -> O; // String.Slice.replace._redArg def (TObject, Object, Object, TObject, TObject) : Object
+        l_String_Slice_revAll(O, O, O, O) -> u8; // String.Slice.revAll def (Erased, @& Object, @& TObject, Object) : UInt8
+        l_String_Slice_revAll___boxed(O, O, O, O) -> O; // String.Slice.revAll (boxed)
+        l_String_Slice_revAll___redArg(O, O) -> u8; // String.Slice.revAll._redArg def (@& Object, Object) : UInt8
+        l_String_Slice_revAll___redArg___boxed(O, O) -> O; // String.Slice.revAll._redArg (boxed)
+        l_String_Slice_revFind_x3f(O, O, O, O, O, O, O) -> O; // String.Slice.revFind? def (Erased, @& TObject, TObject, Erased, Object, @& TObject, TObject) : TObject
+        l_String_Slice_revFind_x3f___boxed(O, O, O, O, O, O, O) -> O; // String.Slice.revFind? (boxed)
+        l_String_Slice_revFind_x3f___redArg(O, O, O) -> O; // String.Slice.revFind?._redArg def (TObject, Object, TObject) : TObject
+        l_String_Slice_revSplit(O, O, O, O, O) -> O; // String.Slice.revSplit def (Erased, Erased, Object, @& TObject, TObject) : TObject
+        l_String_Slice_revSplit___boxed(O, O, O, O, O) -> O; // String.Slice.revSplit (boxed)
+        l_String_Slice_revSplit___redArg(O, O) -> O; // String.Slice.revSplit._redArg def (Object, TObject) : TObject
+        l_String_Slice_skipPrefixWhile(O, O, O, O) -> O; // String.Slice.skipPrefixWhile def (Erased, @& Object, @& TObject, Object) : TObject
+        l_String_Slice_skipPrefixWhile___boxed(O, O, O, O) -> O; // String.Slice.skipPrefixWhile (boxed)
+        l_String_Slice_skipPrefixWhile___redArg(O, O) -> O; // String.Slice.skipPrefixWhile._redArg def (@& Object, Object) : TObject
+        l_String_Slice_skipPrefixWhile___redArg___boxed(O, O) -> O; // String.Slice.skipPrefixWhile._redArg (boxed)
+        l_String_Slice_skipPrefix_x3f(O, O, O, O) -> O; // String.Slice.skipPrefix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_Slice_skipPrefix_x3f___boxed(O, O, O, O) -> O; // String.Slice.skipPrefix? (boxed)
+        l_String_Slice_skipPrefix_x3f___redArg(O, O) -> O; // String.Slice.skipPrefix?._redArg def (Object, Object) : TObject
+        l_String_Slice_skipSuffixWhile(O, O, O, O) -> O; // String.Slice.skipSuffixWhile def (Erased, @& Object, @& TObject, Object) : TObject
+        l_String_Slice_skipSuffixWhile___boxed(O, O, O, O) -> O; // String.Slice.skipSuffixWhile (boxed)
+        l_String_Slice_skipSuffixWhile___redArg(O, O) -> O; // String.Slice.skipSuffixWhile._redArg def (@& Object, Object) : TObject
+        l_String_Slice_skipSuffixWhile___redArg___boxed(O, O) -> O; // String.Slice.skipSuffixWhile._redArg (boxed)
+        l_String_Slice_skipSuffix_x3f(O, O, O, O) -> O; // String.Slice.skipSuffix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_Slice_skipSuffix_x3f___boxed(O, O, O, O) -> O; // String.Slice.skipSuffix? (boxed)
+        l_String_Slice_skipSuffix_x3f___redArg(O, O) -> O; // String.Slice.skipSuffix?._redArg def (Object, Object) : TObject
+        l_String_Slice_split(O, O, O, O, O, O) -> O; // String.Slice.split def (Erased, Erased, @& TObject, Object, @& TObject, TObject) : TObject
+        l_String_Slice_splitInclusive(O, O, O, O, O) -> O; // String.Slice.splitInclusive def (Erased, Erased, Object, @& TObject, TObject) : TObject
+        l_String_Slice_splitInclusive___boxed(O, O, O, O, O) -> O; // String.Slice.splitInclusive (boxed)
+        l_String_Slice_splitInclusive___redArg(O, O) -> O; // String.Slice.splitInclusive._redArg def (Object, TObject) : TObject
+        l_String_Slice_splitToSubslice(O, O, O, O, O) -> O; // String.Slice.splitToSubslice def (Erased, Erased, Object, @& TObject, TObject) : TObject
+        l_String_Slice_splitToSubslice___boxed(O, O, O, O, O) -> O; // String.Slice.splitToSubslice (boxed)
+        l_String_Slice_splitToSubslice___redArg(O, O) -> O; // String.Slice.splitToSubslice._redArg def (Object, TObject) : TObject
+        l_String_Slice_split___boxed(O, O, O, O, O, O) -> O; // String.Slice.split (boxed)
+        l_String_Slice_split___redArg(O, O) -> O; // String.Slice.split._redArg def (Object, TObject) : TObject
+        l_String_Slice_startsWith(O, O, O, O) -> u8; // String.Slice.startsWith def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_Slice_startsWith___boxed(O, O, O, O) -> O; // String.Slice.startsWith (boxed)
+        l_String_Slice_startsWith___redArg(O, O) -> u8; // String.Slice.startsWith._redArg def (Object, Object) : UInt8
+        l_String_Slice_startsWith___redArg___boxed(O, O) -> O; // String.Slice.startsWith._redArg (boxed)
+        l_String_Slice_take(O, O) -> O; // String.Slice.take def (Object, TObject) : Object
+        l_String_Slice_takeEnd(O, O) -> O; // String.Slice.takeEnd def (Object, TObject) : Object
+        l_String_Slice_takeEndWhile(O, O, O, O) -> O; // String.Slice.takeEndWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_takeEndWhile___boxed(O, O, O, O) -> O; // String.Slice.takeEndWhile (boxed)
+        l_String_Slice_takeEndWhile___redArg(O, O) -> O; // String.Slice.takeEndWhile._redArg def (Object, Object) : Object
+        l_String_Slice_takeWhile(O, O, O, O) -> O; // String.Slice.takeWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_Slice_takeWhile___boxed(O, O, O, O) -> O; // String.Slice.takeWhile (boxed)
+        l_String_Slice_takeWhile___redArg(O, O) -> O; // String.Slice.takeWhile._redArg def (Object, Object) : Object
+        l_String_Slice_toInt_x21(O) -> O; // String.Slice.toInt! def (Object) : TObject
+        l_String_Slice_toInt_x3f(O) -> O; // String.Slice.toInt? def (Object) : TObject
+        l_String_Slice_toName(O) -> O; // String.Slice.toName def (@& Object) : TObject
+        l_String_Slice_toName___boxed(O) -> O; // String.Slice.toName (boxed)
+        l_String_Slice_toNat_x3f(O) -> O; // String.Slice.toNat? def (@& Object) : TObject
+        l_String_Slice_toNat_x3f___boxed(O) -> O; // String.Slice.toNat? (boxed)
+        l_String_Slice_toString(O) -> O; // String.Slice.toString def (@& Object) : Object
+        l_String_Slice_toString___boxed(O) -> O; // String.Slice.toString (boxed)
+        l_String_Slice_trimAsciiEnd(O) -> O; // String.Slice.trimAsciiEnd def (Object) : Object
+        l_String_Slice_trimAsciiStart(O) -> O; // String.Slice.trimAsciiStart def (Object) : Object
+    ];
+    extern_boxed [
+        l_String_Slice_hash___boxed = lean_slice_hash(O borrowed) -> u64; // String.Slice.hash (boxed, over its extern symbol)
+        l_String_Slice_instDecidableLt___boxed = lean_slice_dec_lt(O borrowed, O borrowed) -> u8; // String.Slice.instDecidableLt (boxed, over its extern symbol)
+    ];
+    aliases [l_String_Slice_instBEq, l_String_Slice_instHAppend, l_String_Slice_instHashable, l_String_Slice_instOrd, l_String_Slice_instToFormat, l_String_Slice_instToString];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_String_Slice_instLT "String.Slice.instLT", constant l_String_Slice_instLE "String.Slice.instLE"] meta [];
+    port "String.Slice.isNat" = crate::core_data::init::data::string::slice::slice_is_nat {
+        fn l_String_Slice_isNat(x0: &lean_types::init::data::string::defs::Slice) -> bool;
+        boxed l_String_Slice_isNat___boxed;
+    }
+    port "String.Slice.toNat!" = crate::core_data::init::data::string::slice::slice_to_nat_bang {
+        fn l_String_Slice_toNat_x21(x0: &lean_types::init::data::string::defs::Slice) -> lean_obj::Nat;
+        boxed l_String_Slice_toNat_x21___boxed;
+    }
+    port "String.Slice.trimAscii" = crate::core_data::init::data::string::slice::slice_trim_ascii {
+        fn l_String_Slice_trimAscii(x0: lean_types::init::data::string::defs::Slice) -> lean_types::init::data::string::defs::Slice;
+    }
+    global l_String_Slice_instLE = crate::gen_constants::c_l_string_slice_instle;
+    global l_String_Slice_instLT = crate::gen_constants::c_l_string_slice_instlt;
+}
+
+lean_obj::export! {
+    module init_data_string_substring = "Init.Data.String.Substring";
+    initializers runtime_initialize_Init_Data_String_Substring, meta_initialize_Init_Data_String_Substring, initialize_Init_Data_String_Substring;
+    imports [
+        Init_Data_String_Slice: runtime_initialize_Init_Data_String_Slice, initialize_Init_Data_String_Slice;
+        Init_Data_Option_BasicAux: runtime_initialize_Init_Data_Option_BasicAux, initialize_Init_Data_Option_BasicAux;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Slice, runtime_initialize_Init_Data_Option_BasicAux] meta [];
+    forward [
+        l_Substring_Raw_all(O, O) -> u8; // Substring.Raw.all def (Object, Object) : UInt8
+        l_Substring_Raw_all___boxed(O, O) -> O; // Substring.Raw.all (boxed)
+        l_Substring_Raw_any(O, O) -> u8; // Substring.Raw.any def (Object, Object) : UInt8
+        l_Substring_Raw_any___boxed(O, O) -> O; // Substring.Raw.any (boxed)
+        l_Substring_Raw_atEnd(O, O) -> u8; // Substring.Raw.atEnd def (@& Object, @& TObject) : UInt8
+        l_Substring_Raw_atEnd___boxed(O, O) -> O; // Substring.Raw.atEnd (boxed)
+        l_Substring_Raw_commonPrefix(O, O) -> O; // Substring.Raw.commonPrefix def (Object, Object) : Object
+        l_Substring_Raw_commonSuffix(O, O) -> O; // Substring.Raw.commonSuffix def (Object, Object) : Object
+        l_Substring_Raw_contains(O, u32) -> u8; // Substring.Raw.contains def (Object, UInt32) : UInt8
+        l_Substring_Raw_contains___boxed(O, O) -> O; // Substring.Raw.contains (boxed)
+        l_Substring_Raw_drop(O, O) -> O; // Substring.Raw.drop def (Object, TObject) : Object
+        l_Substring_Raw_dropPrefix_x3f(O, O) -> O; // Substring.Raw.dropPrefix? def (Object, Object) : TObject
+        l_Substring_Raw_dropRight(O, O) -> O; // Substring.Raw.dropRight def (Object, TObject) : Object
+        l_Substring_Raw_dropRightWhile(O, O) -> O; // Substring.Raw.dropRightWhile def (Object, Object) : Object
+        l_Substring_Raw_dropSuffix_x3f(O, O) -> O; // Substring.Raw.dropSuffix? def (Object, Object) : TObject
+        l_Substring_Raw_dropWhile(O, O) -> O; // Substring.Raw.dropWhile def (Object, Object) : Object
+        l_Substring_Raw_extract(O, O, O) -> O; // Substring.Raw.extract def (Object, @& TObject, @& TObject) : Object
+        l_Substring_Raw_extract___boxed(O, O, O) -> O; // Substring.Raw.extract (boxed)
+        l_Substring_Raw_foldl(O, O, O, O) -> O; // Substring.Raw.foldl def (Erased, TObject, TObject, Object) : TObject
+        l_Substring_Raw_foldl___redArg(O, O, O) -> O; // Substring.Raw.foldl._redArg def (TObject, TObject, Object) : TObject
+        l_Substring_Raw_foldr(O, O, O, O) -> O; // Substring.Raw.foldr def (Erased, TObject, TObject, Object) : TObject
+        l_Substring_Raw_foldr___redArg(O, O, O) -> O; // Substring.Raw.foldr._redArg def (TObject, TObject, Object) : TObject
+        l_Substring_Raw_front(O) -> u32; // Substring.Raw.front def (@& Object) : UInt32
+        l_Substring_Raw_front___boxed(O) -> O; // Substring.Raw.front (boxed)
+        l_Substring_Raw_get(O, O) -> u32; // Substring.Raw.get def (@& Object, @& TObject) : UInt32
+        l_Substring_Raw_get___boxed(O, O) -> O; // Substring.Raw.get (boxed)
+        l_Substring_Raw_isEmpty(O) -> u8; // Substring.Raw.isEmpty def (@& Object) : UInt8
+        l_Substring_Raw_isEmpty___boxed(O) -> O; // Substring.Raw.isEmpty (boxed)
+        l_Substring_Raw_isNat(O) -> u8; // Substring.Raw.isNat def (Object) : UInt8
+        l_Substring_Raw_isNat___boxed(O) -> O; // Substring.Raw.isNat (boxed)
+        l_Substring_Raw_next(O, O) -> O; // Substring.Raw.next def (@& Object, @& TObject) : TObject
+        l_Substring_Raw_next___boxed(O, O) -> O; // Substring.Raw.next (boxed)
+        l_Substring_Raw_ofSlice(O) -> O; // Substring.Raw.ofSlice def (Object) : Object
+        l_Substring_Raw_posOf(O, u32) -> O; // Substring.Raw.posOf def (Object, UInt32) : TObject
+        l_Substring_Raw_posOf___boxed(O, O) -> O; // Substring.Raw.posOf (boxed)
+        l_Substring_Raw_prev(O, O) -> O; // Substring.Raw.prev def (@& Object, @& TObject) : TObject
+        l_Substring_Raw_prev___boxed(O, O) -> O; // Substring.Raw.prev (boxed)
+        l_Substring_Raw_prevn(O, O, O) -> O; // Substring.Raw.prevn def (@& Object, TObject, TObject) : TObject
+        l_Substring_Raw_prevn___boxed(O, O, O) -> O; // Substring.Raw.prevn (boxed)
+        l_Substring_Raw_sameAs(O, O) -> u8; // Substring.Raw.sameAs def (Object, Object) : UInt8
+        l_Substring_Raw_sameAs___boxed(O, O) -> O; // Substring.Raw.sameAs (boxed)
+        l_Substring_Raw_splitOn(O, O) -> O; // Substring.Raw.splitOn def (Object, @& Object) : TObject
+        l_Substring_Raw_splitOn___boxed(O, O) -> O; // Substring.Raw.splitOn (boxed)
+        l_Substring_Raw_take(O, O) -> O; // Substring.Raw.take def (Object, TObject) : Object
+        l_Substring_Raw_takeRight(O, O) -> O; // Substring.Raw.takeRight def (Object, TObject) : Object
+        l_Substring_Raw_takeRightWhile(O, O) -> O; // Substring.Raw.takeRightWhile def (Object, Object) : Object
+        l_Substring_Raw_takeRightWhileAux(O, O, O, O) -> O; // Substring.Raw.takeRightWhileAux def (@& Object, @& TObject, Object, TObject) : TObject
+        l_Substring_Raw_takeRightWhileAux___boxed(O, O, O, O) -> O; // Substring.Raw.takeRightWhileAux (boxed)
+        l_Substring_Raw_takeWhile(O, O) -> O; // Substring.Raw.takeWhile def (Object, Object) : Object
+        l_Substring_Raw_takeWhileAux(O, O, O, O) -> O; // Substring.Raw.takeWhileAux def (@& Object, @& TObject, Object, TObject) : TObject
+        l_Substring_Raw_takeWhileAux___boxed(O, O, O, O) -> O; // Substring.Raw.takeWhileAux (boxed)
+        l_Substring_Raw_toNat_x3f(O) -> O; // Substring.Raw.toNat? def (Object) : TObject
+        l_Substring_Raw_toSlice_x3f(O) -> O; // Substring.Raw.toSlice? def (Object) : TObject
+        l_Substring_Raw_toString(O) -> O; // Substring.Raw.toString def (@& Object) : Object
+        l_Substring_Raw_toString___boxed(O) -> O; // Substring.Raw.toString (boxed)
+        l_Substring_Raw_trim(O) -> O; // Substring.Raw.trim def (Object) : Object
+        l_Substring_Raw_trimLeft(O) -> O; // Substring.Raw.trimLeft def (Object) : Object
+        l_Substring_Raw_trimRight(O) -> O; // Substring.Raw.trimRight def (Object) : Object
+        l_Substring_atEnd(O, O) -> u8; // Substring.atEnd def (@& Object, @& TObject) : UInt8
+        l_Substring_atEnd___boxed(O, O) -> O; // Substring.atEnd (boxed)
+        l_Substring_beq(O, O) -> u8; // Substring.beq def (Object, Object) : UInt8
+        l_Substring_beq___boxed(O, O) -> O; // Substring.beq (boxed)
+        l_Substring_bsize(O) -> O; // Substring.bsize def (@& Object) : TObject
+        l_Substring_bsize___boxed(O) -> O; // Substring.bsize (boxed)
+        l_Substring_isEmpty(O) -> u8; // Substring.isEmpty def (@& Object) : UInt8
+        l_Substring_isEmpty___boxed(O) -> O; // Substring.isEmpty (boxed)
+        l_Substring_next(O, O) -> O; // Substring.next def (@& Object, @& TObject) : TObject
+        l_Substring_next___boxed(O, O) -> O; // Substring.next (boxed)
+        l_Substring_prev(O, O) -> O; // Substring.prev def (@& Object, @& TObject) : TObject
+        l_Substring_prev___boxed(O, O) -> O; // Substring.prev (boxed)
+        l_Substring_toString(O) -> O; // Substring.toString def (@& Object) : Object
+        l_Substring_toString___boxed(O) -> O; // Substring.toString (boxed)
+    ];
+    aliases [l_Substring_Raw_hasBeq];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Substring.Raw.beq" = crate::core_data::init::data::string::substring::substring_beq {
+        fn l_Substring_Raw_beq(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::SubstringRaw) -> bool;
+        boxed l_Substring_Raw_beq___boxed;
+    }
+    port "Substring.Raw.Internal.allImpl" = crate::core_data::init::data::string::substring::substring_all_impl {
+        fn lean_substring_all(x0: lean_types::init::prelude::SubstringRaw, x1: lean_obj::Obj) -> bool;
+        boxed l_Substring_Raw_Internal_allImpl___boxed;
+    }
+    port "Substring.Raw.Internal.beqImpl" = crate::core_data::init::data::string::substring::substring_beq_impl {
+        fn lean_substring_beq(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::SubstringRaw) -> bool;
+        boxed l_Substring_Raw_Internal_beqImpl___boxed;
+    }
+    port "Substring.Raw.Internal.dropImpl" = crate::core_data::init::data::string::substring::substring_drop_impl {
+        fn lean_substring_drop(x0: lean_types::init::prelude::SubstringRaw, x1: lean_obj::Nat) -> lean_types::init::prelude::SubstringRaw;
+    }
+    port "Substring.Raw.Internal.extractImpl" = crate::core_data::init::data::string::substring::substring_extract_impl {
+        fn lean_substring_extract(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::SubstringRaw;
+    }
+    port "Substring.Raw.Internal.frontImpl" = crate::core_data::init::data::string::substring::substring_front_impl {
+        fn lean_substring_front(x0: lean_types::init::prelude::SubstringRaw) -> char;
+        boxed l_Substring_Raw_Internal_frontImpl___boxed;
+    }
+    port "Substring.Raw.Internal.getImpl" = crate::core_data::init::data::string::substring::substring_get_impl {
+        fn lean_substring_get(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::PosRaw) -> char;
+        boxed l_Substring_Raw_Internal_getImpl___boxed;
+    }
+    port "Substring.Raw.Internal.isEmptyImpl" = crate::core_data::init::data::string::substring::substring_is_empty_impl {
+        fn lean_substring_isempty(x0: lean_types::init::prelude::SubstringRaw) -> bool;
+        boxed l_Substring_Raw_Internal_isEmptyImpl___boxed;
+    }
+    port "Substring.Raw.Internal.prevImpl" = crate::core_data::init::data::string::substring::substring_prev_impl {
+        fn lean_substring_prev(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+    }
+    port "Substring.Raw.Internal.takeWhileImpl" = crate::core_data::init::data::string::substring::substring_take_while_impl {
+        fn lean_substring_takewhile(x0: lean_types::init::prelude::SubstringRaw, x1: lean_obj::Obj) -> lean_types::init::prelude::SubstringRaw;
+    }
+    port "Substring.Raw.Internal.toStringImpl" = crate::core_data::init::data::string::substring::substring_to_string_impl {
+        fn lean_substring_tostring(x0: lean_types::init::prelude::SubstringRaw) -> lean_obj::LString;
+    }
+    port "Substring.Raw.nextn" = crate::core_data::init::data::string::substring::substring_nextn {
+        fn l_Substring_Raw_nextn(x0: &lean_types::init::prelude::SubstringRaw, x1: lean_obj::Nat, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+        boxed l_Substring_Raw_nextn___boxed;
+    }
+    port "Substring.Raw.repair" = crate::core_data::init::data::string::substring::substring_repair {
+        fn l_Substring_Raw_repair(x0: lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::SubstringRaw;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_takedrop = "Init.Data.String.TakeDrop";
+    initializers runtime_initialize_Init_Data_String_TakeDrop, meta_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+    imports [
+        Init_Data_String_Substring: runtime_initialize_Init_Data_String_Substring, initialize_Init_Data_String_Substring;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Substring] meta [];
+    forward [
+        l_String_Pos_Raw_nextUntil(O, O, O) -> O; // String.Pos.Raw.nextUntil def (@& Object, Object, TObject) : TObject
+        l_String_Pos_Raw_nextUntil___boxed(O, O, O) -> O; // String.Pos.Raw.nextUntil (boxed)
+        l_String_Pos_Raw_nextWhile(O, O, O) -> O; // String.Pos.Raw.nextWhile def (@& Object, Object, TObject) : TObject
+        l_String_Pos_Raw_nextWhile___boxed(O, O, O) -> O; // String.Pos.Raw.nextWhile (boxed)
+        l_String_Pos_revSkipWhile(O, O, O, O, O) -> O; // String.Pos.revSkipWhile def (Erased, Object, TObject, @& TObject, Object) : TObject
+        l_String_Pos_revSkipWhile___boxed(O, O, O, O, O) -> O; // String.Pos.revSkipWhile (boxed)
+        l_String_Pos_revSkipWhile___redArg(O, O, O) -> O; // String.Pos.revSkipWhile._redArg def (Object, TObject, Object) : TObject
+        l_String_Pos_revSkip_x3f(O, O, O, O, O) -> O; // String.Pos.revSkip? def (Erased, Object, TObject, @& TObject, Object) : TObject
+        l_String_Pos_revSkip_x3f___boxed(O, O, O, O, O) -> O; // String.Pos.revSkip? (boxed)
+        l_String_Pos_revSkip_x3f___redArg(O, O, O) -> O; // String.Pos.revSkip?._redArg def (Object, TObject, Object) : TObject
+        l_String_Pos_skipWhile(O, O, O, O, O) -> O; // String.Pos.skipWhile def (Erased, Object, TObject, @& TObject, Object) : TObject
+        l_String_Pos_skipWhile___boxed(O, O, O, O, O) -> O; // String.Pos.skipWhile (boxed)
+        l_String_Pos_skipWhile___redArg(O, O, O) -> O; // String.Pos.skipWhile._redArg def (Object, TObject, Object) : TObject
+        l_String_Pos_skip_x3f(O, O, O, O, O) -> O; // String.Pos.skip? def (Erased, Object, TObject, @& TObject, Object) : TObject
+        l_String_Pos_skip_x3f___boxed(O, O, O, O, O) -> O; // String.Pos.skip? (boxed)
+        l_String_Pos_skip_x3f___redArg(O, O, O) -> O; // String.Pos.skip?._redArg def (Object, TObject, Object) : TObject
+        l_String_Slice_dropRight(O, O) -> O; // String.Slice.dropRight def (Object, TObject) : Object
+        l_String_Slice_takeRight(O, O) -> O; // String.Slice.takeRight def (Object, TObject) : Object
+        l_String_Slice_trim(O) -> O; // String.Slice.trim def (Object) : Object
+        l_String_Slice_trimLeft(O) -> O; // String.Slice.trimLeft def (Object) : Object
+        l_String_Slice_trimRight(O) -> O; // String.Slice.trimRight def (Object) : Object
+        l_String_all(O, O, O, O) -> u8; // String.all def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_all___boxed(O, O, O, O) -> O; // String.all (boxed)
+        l_String_all___redArg(O, O) -> u8; // String.all._redArg def (Object, Object) : UInt8
+        l_String_all___redArg___boxed(O, O) -> O; // String.all._redArg (boxed)
+        l_String_drop(O, O) -> O; // String.drop def (Object, TObject) : Object
+        l_String_dropEnd(O, O) -> O; // String.dropEnd def (Object, TObject) : Object
+        l_String_dropEndWhile(O, O, O, O) -> O; // String.dropEndWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_dropEndWhile___boxed(O, O, O, O) -> O; // String.dropEndWhile (boxed)
+        l_String_dropEndWhile___redArg(O, O) -> O; // String.dropEndWhile._redArg def (Object, Object) : Object
+        l_String_dropPrefix(O, O, O, O) -> O; // String.dropPrefix def (Erased, Object, @& TObject, Object) : Object
+        l_String_dropPrefix___boxed(O, O, O, O) -> O; // String.dropPrefix (boxed)
+        l_String_dropPrefix___redArg(O, O) -> O; // String.dropPrefix._redArg def (Object, Object) : Object
+        l_String_dropPrefix_x3f(O, O, O, O) -> O; // String.dropPrefix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_dropPrefix_x3f___boxed(O, O, O, O) -> O; // String.dropPrefix? (boxed)
+        l_String_dropPrefix_x3f___redArg(O, O) -> O; // String.dropPrefix?._redArg def (Object, Object) : TObject
+        l_String_dropSuffix(O, O, O, O) -> O; // String.dropSuffix def (Erased, Object, @& TObject, Object) : Object
+        l_String_dropSuffix___boxed(O, O, O, O) -> O; // String.dropSuffix (boxed)
+        l_String_dropSuffix___redArg(O, O) -> O; // String.dropSuffix._redArg def (Object, Object) : Object
+        l_String_dropSuffix_x3f(O, O, O, O) -> O; // String.dropSuffix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_dropSuffix_x3f___boxed(O, O, O, O) -> O; // String.dropSuffix? (boxed)
+        l_String_dropSuffix_x3f___redArg(O, O) -> O; // String.dropSuffix?._redArg def (Object, Object) : TObject
+        l_String_dropWhile(O, O, O, O) -> O; // String.dropWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_dropWhile___boxed(O, O, O, O) -> O; // String.dropWhile (boxed)
+        l_String_dropWhile___redArg(O, O) -> O; // String.dropWhile._redArg def (Object, Object) : Object
+        l_String_endsWith(O, O, O, O) -> u8; // String.endsWith def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_endsWith___boxed(O, O, O, O) -> O; // String.endsWith (boxed)
+        l_String_endsWith___redArg(O, O) -> u8; // String.endsWith._redArg def (Object, Object) : UInt8
+        l_String_endsWith___redArg___boxed(O, O) -> O; // String.endsWith._redArg (boxed)
+        l_String_isPrefixOf(O, O) -> u8; // String.isPrefixOf def (@& Object, @& Object) : UInt8
+        l_String_isPrefixOf___boxed(O, O) -> O; // String.isPrefixOf (boxed)
+        l_String_nextUntil(O, O, O) -> O; // String.nextUntil def (@& Object, Object, TObject) : TObject
+        l_String_nextUntil___boxed(O, O, O) -> O; // String.nextUntil (boxed)
+        l_String_nextWhile(O, O, O) -> O; // String.nextWhile def (@& Object, Object, TObject) : TObject
+        l_String_nextWhile___boxed(O, O, O) -> O; // String.nextWhile (boxed)
+        l_String_revAll(O, O, O, O) -> u8; // String.revAll def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_revAll___boxed(O, O, O, O) -> O; // String.revAll (boxed)
+        l_String_revAll___redArg(O, O) -> u8; // String.revAll._redArg def (Object, Object) : UInt8
+        l_String_revAll___redArg___boxed(O, O) -> O; // String.revAll._redArg (boxed)
+        l_String_skipPrefixWhile(O, O, O, O) -> O; // String.skipPrefixWhile def (Erased, Object, @& TObject, Object) : TObject
+        l_String_skipPrefixWhile___boxed(O, O, O, O) -> O; // String.skipPrefixWhile (boxed)
+        l_String_skipPrefixWhile___redArg(O, O) -> O; // String.skipPrefixWhile._redArg def (Object, Object) : TObject
+        l_String_skipPrefix_x3f(O, O, O, O) -> O; // String.skipPrefix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_skipPrefix_x3f___boxed(O, O, O, O) -> O; // String.skipPrefix? (boxed)
+        l_String_skipPrefix_x3f___redArg(O, O) -> O; // String.skipPrefix?._redArg def (Object, Object) : TObject
+        l_String_skipSuffixWhile(O, O, O, O) -> O; // String.skipSuffixWhile def (Erased, Object, @& TObject, Object) : TObject
+        l_String_skipSuffixWhile___boxed(O, O, O, O) -> O; // String.skipSuffixWhile (boxed)
+        l_String_skipSuffixWhile___redArg(O, O) -> O; // String.skipSuffixWhile._redArg def (Object, Object) : TObject
+        l_String_skipSuffix_x3f(O, O, O, O) -> O; // String.skipSuffix? def (Erased, Object, @& TObject, Object) : TObject
+        l_String_skipSuffix_x3f___boxed(O, O, O, O) -> O; // String.skipSuffix? (boxed)
+        l_String_skipSuffix_x3f___redArg(O, O) -> O; // String.skipSuffix?._redArg def (Object, Object) : TObject
+        l_String_startsWith(O, O, O, O) -> u8; // String.startsWith def (Erased, Object, @& TObject, Object) : UInt8
+        l_String_startsWith___boxed(O, O, O, O) -> O; // String.startsWith (boxed)
+        l_String_startsWith___redArg(O, O) -> u8; // String.startsWith._redArg def (Object, Object) : UInt8
+        l_String_startsWith___redArg___boxed(O, O) -> O; // String.startsWith._redArg (boxed)
+        l_String_stripPrefix(O, O) -> O; // String.stripPrefix def (Object, @& Object) : Object
+        l_String_stripPrefix___boxed(O, O) -> O; // String.stripPrefix (boxed)
+        l_String_take(O, O) -> O; // String.take def (Object, TObject) : Object
+        l_String_takeEnd(O, O) -> O; // String.takeEnd def (Object, TObject) : Object
+        l_String_takeEndWhile(O, O, O, O) -> O; // String.takeEndWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_takeEndWhile___boxed(O, O, O, O) -> O; // String.takeEndWhile (boxed)
+        l_String_takeEndWhile___redArg(O, O) -> O; // String.takeEndWhile._redArg def (Object, Object) : Object
+        l_String_takeWhile(O, O, O, O) -> O; // String.takeWhile def (Erased, Object, @& TObject, Object) : Object
+        l_String_takeWhile___boxed(O, O, O, O) -> O; // String.takeWhile (boxed)
+        l_String_takeWhile___redArg(O, O) -> O; // String.takeWhile._redArg def (Object, Object) : Object
+        l_String_trimAscii(O) -> O; // String.trimAscii def (Object) : Object
+        l_String_trimAsciiEnd(O) -> O; // String.trimAsciiEnd def (Object) : Object
+        l_String_trimAsciiStart(O) -> O; // String.trimAsciiStart def (Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.Internal.dropImpl" = crate::core_data::init::data::string::take_drop::string_drop_impl {
+        fn lean_string_drop(x0: lean_obj::LString, x1: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "String.Internal.dropRightImpl" = crate::core_data::init::data::string::take_drop::string_drop_right_impl {
+        fn lean_string_dropright(x0: lean_obj::LString, x1: lean_obj::Nat) -> lean_obj::LString;
+    }
+    port "String.Internal.isPrefixOfImpl" = crate::core_data::init::data::string::take_drop::string_is_prefix_of_impl {
+        fn lean_string_isprefixof(x0: lean_obj::LString, x1: lean_obj::LString) -> bool;
+        boxed l_String_Internal_isPrefixOfImpl___boxed;
+    }
+    port "String.Internal.nextWhileImpl" = crate::core_data::init::data::string::take_drop::string_next_while_impl {
+        fn lean_string_nextwhile(x0: lean_obj::LString, x1: lean_obj::Obj, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
+    }
+    port "String.Internal.trimImpl" = crate::core_data::init::data::string::take_drop::string_trim_impl {
+        fn lean_string_trim(x0: lean_obj::LString) -> lean_obj::LString;
+    }
+}
+
+lean_obj::export! {
+    module init_data_tostring_basic = "Init.Data.ToString.Basic";
+    initializers runtime_initialize_Init_Data_ToString_Basic, meta_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+    imports [
+        Init_Data_Repr: runtime_initialize_Init_Data_Repr, initialize_Init_Data_Repr;
+        Init_Data_Char_Basic: runtime_initialize_Init_Data_Char_Basic, initialize_Init_Data_Char_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Repr, runtime_initialize_Init_Data_Char_Basic] meta [];
+    forward [
+        l_addParenHeuristic(O) -> O; // addParenHeuristic def (Object) : Object
+        l_instReprExcept(O, O, O, O) -> O; // instReprExcept def (Erased, Erased, Object, Object) : Object
+        l_instReprExcept___redArg(O, O) -> O; // instReprExcept._redArg def (Object, Object) : Object
+        l_instToStringDecidable(O) -> O; // instToStringDecidable def (Erased) : Object
+        l_instToStringDecidable___redArg() -> O; // instToStringDecidable._redArg def (Void) : Object
+        l_instToStringDecidable___redArg___boxed(O) -> O; // instToStringDecidable._redArg (boxed)
+        l_instToStringExcept(O, O, O, O) -> O; // instToStringExcept def (Erased, Erased, Object, Object) : Object
+        l_instToStringExcept___redArg(O, O) -> O; // instToStringExcept._redArg def (Object, Object) : Object
+        l_instToStringFin(O) -> O; // instToStringFin def (@& TObject) : Object
+        l_instToStringFin___boxed(O) -> O; // instToStringFin (boxed)
+        l_instToStringFin___redArg() -> O; // instToStringFin._redArg def (Void) : Object
+        l_instToStringFin___redArg___boxed(O) -> O; // instToStringFin._redArg (boxed)
+        l_instToStringId(O, O) -> O; // instToStringId def (Erased, @& Object) : Object
+        l_instToStringId__1(O, O) -> O; // instToStringId_1 def (Erased, @& Object) : Object
+        l_instToStringId__1___boxed(O, O) -> O; // instToStringId_1 (boxed)
+        l_instToStringId__1___redArg(O) -> O; // instToStringId_1._redArg def (@& Object) : Object
+        l_instToStringId__1___redArg___boxed(O) -> O; // instToStringId_1._redArg (boxed)
+        l_instToStringId___boxed(O, O) -> O; // instToStringId (boxed)
+        l_instToStringId___redArg(O) -> O; // instToStringId._redArg def (@& Object) : Object
+        l_instToStringId___redArg___boxed(O) -> O; // instToStringId._redArg (boxed)
+        l_instToStringOption(O, O) -> O; // instToStringOption def (Erased, Object) : Object
+        l_instToStringOption___redArg(O) -> O; // instToStringOption._redArg def (Object) : Object
+        l_instToStringProd(O, O, O, O) -> O; // instToStringProd def (Erased, Erased, Object, Object) : Object
+        l_instToStringProd___redArg(O, O) -> O; // instToStringProd._redArg def (Object, Object) : Object
+        l_instToStringSigma(O, O, O, O) -> O; // instToStringSigma def (Erased, Erased, Object, Object) : Object
+        l_instToStringSigma___redArg(O, O) -> O; // instToStringSigma._redArg def (Object, Object) : Object
+        l_instToStringSubtype(O, O, O) -> O; // instToStringSubtype def (Erased, Erased, Object) : Object
+        l_instToStringSubtype___redArg(O) -> O; // instToStringSubtype._redArg def (Object) : Object
+        l_instToStringSum(O, O, O, O) -> O; // instToStringSum def (Erased, Erased, Object, Object) : Object
+        l_instToStringSum___redArg(O, O) -> O; // instToStringSum._redArg def (Object, Object) : Object
+        l_instToStringUInt8___lam__0___boxed(O) -> O; // instToStringUInt8._lam_0 (boxed)
+        l_instToStringULift(O, O) -> O; // instToStringULift def (Erased, Object) : Object
+        l_instToStringULift___redArg(O) -> O; // instToStringULift._redArg def (Object) : Object
+    ];
+    aliases [l_instToStringBool, l_instToStringChar, l_instToStringFormat, l_instToStringNat, l_instToStringPUnit, l_instToStringRaw, l_instToStringRaw__1, l_instToStringString, l_instToStringUInt16, l_instToStringUInt32, l_instToStringUInt64, l_instToStringUInt8, l_instToStringUSize];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "instToStringBool._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_bool_lam {
+        fn l_instToStringBool___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_instToStringBool___lam__0___boxed;
+    }
+    port "instToStringFormat._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_format_lam {
+        fn l_instToStringFormat___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instToStringOption._redArg._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_option_lam {
+        fn l_instToStringOption___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instToStringProd._redArg._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_prod_lam {
+        fn l_instToStringProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instToStringString._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_string_lam {
+        fn l_instToStringString___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instToStringString___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_tostring_extra = "Init.Data.ToString.Extra";
+    initializers runtime_initialize_Init_Data_ToString_Extra, meta_initialize_Init_Data_ToString_Extra, initialize_Init_Data_ToString_Extra;
+    imports [
+        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
+        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_Int_Repr] meta [];
+    forward [
+        l_instToStringArray(O, O) -> O; // instToStringArray def (Erased, Object) : Object
+        l_instToStringArray___redArg(O) -> O; // instToStringArray._redArg def (Object) : Object
+        l_instToStringArray___redArg___lam__0(O, O) -> O; // instToStringArray._redArg._lam_0 def (Object, Object) : Object
+        l_instToStringList(O, O) -> O; // instToStringList def (Erased, Object) : Object
+        l_instToStringList___redArg(O) -> O; // instToStringList._redArg def (Object) : Object
+    ];
+    aliases [l_instToStringByteArray, l_instToStringInt];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "List.toString" = crate::core_data::init::data::to_string::extra::list_to_string {
+        fn l_List_toString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_obj::LString;
+        red_arg l_List_toString___redArg(x1, x2);
     }
 }
 
@@ -5299,6 +8597,93 @@ lean_obj::export! {
     port "Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil._lam_0" = crate::core_data::init::meta::defs::ident_to_decl_id_lam {
         fn l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Lean.Name.appendIndexAfter._lam_0" = crate::core_data::init::meta::defs::name_append_index_after_lam {
+        fn l_Lean_Name_appendIndexAfter___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Name.appendBefore._lam_0" = crate::core_data::init::meta::defs::name_append_before_lam {
+        fn l_Lean_Name_appendBefore___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
+    module init_metatypes = "Init.MetaTypes";
+    initializers runtime_initialize_Init_MetaTypes, meta_initialize_Init_MetaTypes, initialize_Init_MetaTypes;
+    imports [
+        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
+    ];
+    phases runtime [runtime_initialize_Init_Core] meta [];
+    forward [
+        l_Lean_Meta_DSimp_instBEqConfig_beq(O, O) -> u8; // Lean.Meta.DSimp.instBEqConfig.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Meta_DSimp_instBEqConfig_beq___boxed(O, O) -> O; // Lean.Meta.DSimp.instBEqConfig.beq (boxed)
+        l_Lean_Meta_EtaStructMode_all_elim(O, u8, O, O) -> O; // Lean.Meta.EtaStructMode.all.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_all_elim___boxed(O, O, O, O) -> O; // Lean.Meta.EtaStructMode.all.elim (boxed)
+        l_Lean_Meta_EtaStructMode_all_elim___redArg(O) -> O; // Lean.Meta.EtaStructMode.all.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_all_elim___redArg___boxed(O) -> O; // Lean.Meta.EtaStructMode.all.elim._redArg (boxed)
+        l_Lean_Meta_EtaStructMode_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.EtaStructMode.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.EtaStructMode.ctorElim (boxed)
+        l_Lean_Meta_EtaStructMode_ctorElim___redArg(O) -> O; // Lean.Meta.EtaStructMode.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.EtaStructMode.ctorElim._redArg (boxed)
+        l_Lean_Meta_EtaStructMode_none_elim(O, u8, O, O) -> O; // Lean.Meta.EtaStructMode.none.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_none_elim___boxed(O, O, O, O) -> O; // Lean.Meta.EtaStructMode.none.elim (boxed)
+        l_Lean_Meta_EtaStructMode_none_elim___redArg(O) -> O; // Lean.Meta.EtaStructMode.none.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_none_elim___redArg___boxed(O) -> O; // Lean.Meta.EtaStructMode.none.elim._redArg (boxed)
+        l_Lean_Meta_EtaStructMode_notClasses_elim(O, u8, O, O) -> O; // Lean.Meta.EtaStructMode.notClasses.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_notClasses_elim___boxed(O, O, O, O) -> O; // Lean.Meta.EtaStructMode.notClasses.elim (boxed)
+        l_Lean_Meta_EtaStructMode_notClasses_elim___redArg(O) -> O; // Lean.Meta.EtaStructMode.notClasses.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_EtaStructMode_notClasses_elim___redArg___boxed(O) -> O; // Lean.Meta.EtaStructMode.notClasses.elim._redArg (boxed)
+        l_Lean_Meta_Occurrences_all_elim(O, O, O, O) -> O; // Lean.Meta.Occurrences.all.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Occurrences_all_elim___redArg(O, O) -> O; // Lean.Meta.Occurrences.all.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Occurrences_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Occurrences.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Occurrences_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Occurrences.ctorElim (boxed)
+        l_Lean_Meta_Occurrences_ctorElim___redArg(O, O) -> O; // Lean.Meta.Occurrences.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Occurrences_neg_elim(O, O, O, O) -> O; // Lean.Meta.Occurrences.neg.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Occurrences_neg_elim___redArg(O, O) -> O; // Lean.Meta.Occurrences.neg.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Occurrences_pos_elim(O, O, O, O) -> O; // Lean.Meta.Occurrences.pos.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Lean_Meta_Occurrences_pos_elim___redArg(O, O) -> O; // Lean.Meta.Occurrences.pos.elim._redArg def (TObject, TObject) : TObject
+        l_Lean_Meta_Simp_instBEqConfig_beq(O, O) -> u8; // Lean.Meta.Simp.instBEqConfig.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Meta_Simp_instBEqConfig_beq___boxed(O, O) -> O; // Lean.Meta.Simp.instBEqConfig.beq (boxed)
+        l_Lean_Meta_TransparencyMode_all_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.all.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_all_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.all.elim (boxed)
+        l_Lean_Meta_TransparencyMode_all_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.all.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_all_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.all.elim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.TransparencyMode.ctorElim (boxed)
+        l_Lean_Meta_TransparencyMode_ctorElim___redArg(O) -> O; // Lean.Meta.TransparencyMode.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.ctorElim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_default_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.default.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_default_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.default.elim (boxed)
+        l_Lean_Meta_TransparencyMode_default_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.default.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_default_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.default.elim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_implicit_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.implicit.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_implicit_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.implicit.elim (boxed)
+        l_Lean_Meta_TransparencyMode_implicit_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.implicit.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_implicit_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.implicit.elim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_instances_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.instances.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_instances_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.instances.elim (boxed)
+        l_Lean_Meta_TransparencyMode_instances_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.instances.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_instances_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.instances.elim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_none_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.none.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_none_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.none.elim (boxed)
+        l_Lean_Meta_TransparencyMode_none_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.none.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_none_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.none.elim._redArg (boxed)
+        l_Lean_Meta_TransparencyMode_reducible_elim(O, u8, O, O) -> O; // Lean.Meta.TransparencyMode.reducible.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_reducible_elim___boxed(O, O, O, O) -> O; // Lean.Meta.TransparencyMode.reducible.elim (boxed)
+        l_Lean_Meta_TransparencyMode_reducible_elim___redArg(O) -> O; // Lean.Meta.TransparencyMode.reducible.elim._redArg def (@& TObject) : TObject
+        l_Lean_Meta_TransparencyMode_reducible_elim___redArg___boxed(O) -> O; // Lean.Meta.TransparencyMode.reducible.elim._redArg (boxed)
+        l_Lean_Meta_instBEqEtaStructMode_beq(u8, u8) -> u8; // Lean.Meta.instBEqEtaStructMode.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Meta_instBEqEtaStructMode_beq___boxed(O, O) -> O; // Lean.Meta.instBEqEtaStructMode.beq (boxed)
+        l_Lean_Meta_instBEqOccurrences_beq(O, O) -> u8; // Lean.Meta.instBEqOccurrences.beq def (TObject, TObject) : UInt8
+        l_Lean_Meta_instBEqOccurrences_beq___boxed(O, O) -> O; // Lean.Meta.instBEqOccurrences.beq (boxed)
+        l_Lean_Meta_instBEqTransparencyMode_beq(u8, u8) -> u8; // Lean.Meta.instBEqTransparencyMode.beq def (UInt8, UInt8) : UInt8
+        l_Lean_Meta_instBEqTransparencyMode_beq___boxed(O, O) -> O; // Lean.Meta.instBEqTransparencyMode.beq (boxed)
+    ];
+    aliases [l_Lean_Meta_DSimp_instBEqConfig, l_Lean_Meta_DSimp_instInhabitedConfig, l_Lean_Meta_DSimp_instInhabitedConfig_default, l_Lean_Meta_Simp_instBEqConfig, l_Lean_Meta_Simp_instInhabitedConfig, l_Lean_Meta_Simp_instInhabitedConfig_default, l_Lean_Meta_instBEqEtaStructMode, l_Lean_Meta_instBEqOccurrences, l_Lean_Meta_instBEqTransparencyMode, l_Lean_Meta_instCoeListNatOccurrences, l_Lean_instInhabitedNameGenerator, l_Lean_instInhabitedNameGenerator_default];
+    globals [l_Lean_Meta_Simp_defaultMaxSteps, l_Lean_Meta_instInhabitedOccurrences, l_Lean_Meta_instInhabitedOccurrences_default];
+    scalar_globals [l_Lean_Meta_instInhabitedEtaStructMode: u8, l_Lean_Meta_instInhabitedEtaStructMode_default: u8, l_Lean_Meta_instInhabitedTransparencyMode: u8, l_Lean_Meta_instInhabitedTransparencyMode_default: u8];
+    port "Lean.Meta.instCoeListNatOccurrences._lam_0" = crate::core_data::init::meta_types::inst_coe_list_nat_occurrences_lam {
+        fn l_Lean_Meta_instCoeListNatOccurrences___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Meta_Simp_neutralConfig = crate::core_data::init::meta_types::simp_neutral_config;
 }
 
 lean_obj::export! {
@@ -10601,6 +13986,27 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_coe_pending;
+    global l_coeFunNotation = crate::gen_constants::c_l_coefunnotation;
+    global l_coeNotation = crate::gen_constants::c_l_coenotation;
+    global l_coeSortNotation = crate::gen_constants::c_l_coesortnotation;
+}
+
+lean_obj::export! {
+    pending init_core_pending;
+    global l_Task_Priority_dedicated = crate::gen_constants::c_l_task_priority_dedicated;
+    global l_Task_Priority_default = crate::gen_constants::c_l_task_priority_default;
+    global l_Task_Priority_max = crate::gen_constants::c_l_task_priority_max;
+    global l_instDecidableFalse: u8 = crate::gen_constants::c_l_instdecidablefalse;
+    global l_instDecidableTrue: u8 = crate::gen_constants::c_l_instdecidabletrue;
+    global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
+    global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
+    global l_instTransIff = crate::gen_constants::c_l_insttransiff;
+    global l_term_u2205 = crate::gen_constants::c_l_term_u2205;
+    global l_term_x7b_x7d = crate::gen_constants::c_l_term_x7b_x7d;
+}
+
+lean_obj::export! {
     pending init_data_ac_pending;
     port "Lean.Data.AC.instBEqExpr.beq" = crate::derived::lean_data_ac_inst_beq_expr_beq {
         fn l_Lean_Data_AC_instBEqExpr_beq(x0: &lean_types::init::data::ac::Expr, x1: &lean_types::init::data::ac::Expr) -> bool;
@@ -10614,6 +14020,17 @@ lean_obj::export! {
         boxed l_Lean_Data_AC_instReprExpr_repr___boxed;
     }
     global l_Lean_Data_AC_instReprExpr = crate::derived::lean_data_ac_inst_repr_expr;
+}
+
+lean_obj::export! {
+    pending init_data_array_basic_pending;
+    global l_Array_instFunctor = crate::gen_constants::c_l_array_instfunctor;
+}
+
+lean_obj::export! {
+    pending init_data_bool_pending;
+    global l_Bool_instMax = crate::gen_constants::c_l_bool_instmax;
+    global l_Bool_instMin = crate::gen_constants::c_l_bool_instmin;
 }
 
 lean_obj::export! {
@@ -10662,6 +14079,42 @@ lean_obj::export! {
     global l_Float_Model_UnpackedFloat_Sign_instMul = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instmul;
     global l_Float_Model_UnpackedFloat_Sign_instNeg = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instneg;
     global l_Float_Model_UnpackedFloat_Sign_instOrd = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instord;
+}
+
+lean_obj::export! {
+    pending init_data_format_basic_pending;
+    global l_Std_Format_defIndent = crate::gen_constants::c_l_std_format_defindent;
+    global l_Std_Format_defUnicode: u8 = crate::gen_constants::c_l_std_format_defunicode;
+    global l_Std_Format_instAppend = crate::gen_constants::c_l_std_format_instappend;
+    global l_Std_Format_instCoeString = crate::gen_constants::c_l_std_format_instcoestring;
+    global l_Std_instToFormatFormat = crate::gen_constants::c_l_std_insttoformatformat;
+    global l_Std_instToFormatString = crate::gen_constants::c_l_std_insttoformatstring;
+}
+
+lean_obj::export! {
+    pending init_data_format_instances_pending;
+    global l_instToFormatRaw = crate::gen_constants::c_l_insttoformatraw;
+}
+
+lean_obj::export! {
+    pending init_data_format_syntax_pending;
+    global l_Lean_Syntax_instToFormat = crate::gen_constants::c_l_lean_syntax_insttoformat;
+    global l_Lean_Syntax_instToString = crate::gen_constants::c_l_lean_syntax_insttostring;
+}
+
+lean_obj::export! {
+    pending init_data_hashable_pending;
+    global l_instHashableBool = crate::gen_constants::c_l_insthashablebool;
+    global l_instHashableChar = crate::gen_constants::c_l_insthashablechar;
+    global l_instHashableInt = crate::gen_constants::c_l_insthashableint;
+    global l_instHashableNat = crate::gen_constants::c_l_insthashablenat;
+    global l_instHashablePEmpty = crate::gen_constants::c_l_insthashablepempty;
+    global l_instHashablePUnit = crate::gen_constants::c_l_insthashablepunit;
+    global l_instHashableUInt16 = crate::gen_constants::c_l_insthashableuint16;
+    global l_instHashableUInt32 = crate::gen_constants::c_l_insthashableuint32;
+    global l_instHashableUInt64 = crate::gen_constants::c_l_insthashableuint64;
+    global l_instHashableUInt8 = crate::gen_constants::c_l_insthashableuint8;
+    global l_instHashableUSize = crate::gen_constants::c_l_insthashableusize;
 }
 
 lean_obj::export! {
@@ -10721,6 +14174,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_data_list_control_pending;
+    global l_List_instFunctor = crate::gen_constants::c_l_list_instfunctor;
+}
+
+lean_obj::export! {
     pending init_data_nat_basic_pending;
     global l_Nat_instMax = crate::gen_constants::c_l_nat_instmax;
 }
@@ -10754,6 +14212,23 @@ lean_obj::export! {
     pending init_data_nat_internal_som_pending;
     global l_Nat_Internal_SOM_instInhabitedExpr = crate::derived::nat_internal_som_inst_inhabited_expr;
     global l_Nat_Internal_SOM_instInhabitedExpr_default = crate::derived::nat_internal_som_inst_inhabited_expr_default;
+}
+
+lean_obj::export! {
+    pending init_data_option_basic_pending;
+    global l_instAlternativeOption = crate::gen_constants::c_l_instalternativeoption;
+    global l_instFunctorOption = crate::gen_constants::c_l_instfunctoroption;
+    global l_instMonadExceptOfUnitOption = crate::gen_constants::c_l_instmonadexceptofunitoption;
+    global l_instMonadOption = crate::gen_constants::c_l_instmonadoption;
+}
+
+lean_obj::export! {
+    pending init_data_ord_basic_pending;
+    global l_instOrdBool = crate::gen_constants::c_l_instordbool;
+    global l_instOrdChar = crate::gen_constants::c_l_instordchar;
+    global l_instOrdInt = crate::gen_constants::c_l_instordint;
+    global l_instOrdNat = crate::gen_constants::c_l_instordnat;
+    global l_instOrdOrdering = crate::gen_constants::c_l_instordordering;
 }
 
 lean_obj::export! {
@@ -10942,6 +14417,79 @@ lean_obj::export! {
     global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
     global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
     global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
+}
+
+lean_obj::export! {
+    pending init_data_string_bootstrap_pending;
+    global l_String_instInhabited = crate::gen_constants::c_l_string_instinhabited;
+}
+
+lean_obj::export! {
+    pending init_data_string_compare_pending;
+    global l_String_instOrd = crate::gen_constants::c_l_string_instord;
+}
+
+lean_obj::export! {
+    pending init_data_string_defs_pending;
+    global l_String_instCoeSlice = crate::gen_constants::c_l_string_instcoeslice;
+    global l_String_instHAddRawSlice = crate::gen_constants::c_l_string_insthaddrawslice;
+    global l_String_instHAddSliceRaw = crate::gen_constants::c_l_string_insthaddsliceraw;
+    global l_String_instHSubRawSlice = crate::gen_constants::c_l_string_insthsubrawslice;
+    global l_String_instInhabitedSlice = crate::gen_constants::c_l_string_instinhabitedslice;
+    global l_instAppendString = crate::gen_constants::c_l_instappendstring;
+}
+
+lean_obj::export! {
+    pending init_data_string_iterate_pending;
+    global l_String_Slice_instInhabitedRevByteIterator = crate::gen_constants::c_l_string_slice_instinhabitedrevbyteiterator;
+}
+
+lean_obj::export! {
+    pending init_data_string_posraw_pending;
+    global l_String_instHAddCharRaw = crate::gen_constants::c_l_string_insthaddcharraw;
+    global l_String_instHAddRaw = crate::gen_constants::c_l_string_insthaddraw;
+    global l_String_instHAddRawChar = crate::gen_constants::c_l_string_insthaddrawchar;
+    global l_String_instHAddRaw__1 = crate::gen_constants::c_l_string_insthaddraw_1;
+    global l_String_instHSubRaw = crate::gen_constants::c_l_string_insthsubraw;
+    global l_String_instHSubRawChar = crate::gen_constants::c_l_string_insthsubrawchar;
+}
+
+lean_obj::export! {
+    pending init_data_string_slice_pending;
+    global l_String_Slice_instBEq = crate::gen_constants::c_l_string_slice_instbeq;
+    global l_String_Slice_instHAppend = crate::gen_constants::c_l_string_slice_insthappend;
+    global l_String_Slice_instHashable = crate::gen_constants::c_l_string_slice_insthashable;
+    global l_String_Slice_instOrd = crate::gen_constants::c_l_string_slice_instord;
+    global l_String_Slice_instToFormat = crate::gen_constants::c_l_string_slice_insttoformat;
+    global l_String_Slice_instToString = crate::gen_constants::c_l_string_slice_insttostring;
+}
+
+lean_obj::export! {
+    pending init_data_string_substring_pending;
+    global l_Substring_Raw_hasBeq = crate::gen_constants::c_l_substring_raw_hasbeq;
+}
+
+lean_obj::export! {
+    pending init_data_tostring_basic_pending;
+    global l_instToStringBool = crate::gen_constants::c_l_insttostringbool;
+    global l_instToStringChar = crate::gen_constants::c_l_insttostringchar;
+    global l_instToStringFormat = crate::gen_constants::c_l_insttostringformat;
+    global l_instToStringNat = crate::gen_constants::c_l_insttostringnat;
+    global l_instToStringPUnit = crate::gen_constants::c_l_insttostringpunit;
+    global l_instToStringRaw = crate::gen_constants::c_l_insttostringraw;
+    global l_instToStringRaw__1 = crate::gen_constants::c_l_insttostringraw_1;
+    global l_instToStringString = crate::gen_constants::c_l_insttostringstring;
+    global l_instToStringUInt16 = crate::gen_constants::c_l_insttostringuint16;
+    global l_instToStringUInt32 = crate::gen_constants::c_l_insttostringuint32;
+    global l_instToStringUInt64 = crate::gen_constants::c_l_insttostringuint64;
+    global l_instToStringUInt8 = crate::gen_constants::c_l_insttostringuint8;
+    global l_instToStringUSize = crate::gen_constants::c_l_insttostringusize;
+}
+
+lean_obj::export! {
+    pending init_data_tostring_extra_pending;
+    global l_instToStringByteArray = crate::gen_constants::c_l_insttostringbytearray;
+    global l_instToStringInt = crate::gen_constants::c_l_insttostringint;
 }
 
 lean_obj::export! {
@@ -11261,6 +14809,12 @@ lean_obj::export! {
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__4 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_4;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__5 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_5;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__6 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_6;
+}
+
+lean_obj::export! {
+    pending init_metatypes_pending;
+    global l_Lean_Meta_Simp_defaultMaxSteps = crate::gen_constants::c_l_lean_meta_simp_defaultmaxsteps;
+    global l_Lean_Meta_instCoeListNatOccurrences = crate::gen_constants::c_l_lean_meta_instcoelistnatoccurrences;
 }
 
 lean_obj::export! {
@@ -11845,5 +15399,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_data_ac, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basicaux, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
 }

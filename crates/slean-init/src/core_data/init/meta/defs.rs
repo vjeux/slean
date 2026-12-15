@@ -247,26 +247,46 @@ pub fn name_append_after(n: Name, suffix: LString) -> Name {
     })
 }
 
-/// `Lean.Name.appendIndexAfter n idx` (`@[export lean_name_append_index_after]`).
-pub fn name_append_index_after(n: Name, idx: Nat) -> Name {
-    let digits = nat_to_string(&idx);
-    modify_base(n, |n| match n.view() {
+/// `appendIndexAfter`'s base function: `_digits` after the last string component, else a new one.
+fn append_index_after_base(digits: &LString, n: Name) -> Name {
+    match n.view() {
         NameView::Str { pre, str } => {
             let s = str.clone().append("_").append(digits.as_str());
             Name::str(pre.clone(), s)
         }
         _ => Name::str(n, LString::new("_").append(digits.as_str())),
-    })
+    }
 }
 
-/// `Lean.Name.appendBefore n pre`.
-pub fn name_append_before(n: Name, pre: LString) -> Name {
-    modify_base(n, |n| match n.view() {
+/// `Lean.Name.appendIndexAfter n idx` (`@[export lean_name_append_index_after]`).
+pub fn name_append_index_after(n: Name, idx: Nat) -> Name {
+    let digits = nat_to_string(&idx);
+    modify_base(n, |n| append_index_after_base(&digits, n))
+}
+
+/// `appendIndexAfter`'s base function as compiled (`_lam_0 idx n`, untyped).
+pub fn name_append_index_after_lam(idx: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
+    append_index_after_base(&nat_to_string(&Nat::from_obj(idx)), Name::from_obj(n)).into_obj()
+}
+
+/// `appendBefore`'s base function: `pre` before the last component.
+fn append_before_base(pre: LString, n: Name) -> Name {
+    match n.view() {
         NameView::Anonymous => Name::str(Name::anonymous(), pre),
         NameView::Str { pre: p, str } => Name::str(p.clone(), pre.append(str.as_str())),
         NameView::Num { pre: p, i } => Name::num(Name::str(p.clone(), pre), i.clone()),
         _ => n.clone(),
-    })
+    }
+}
+
+/// `Lean.Name.appendBefore n pre`.
+pub fn name_append_before(n: Name, pre: LString) -> Name {
+    modify_base(n, |n| append_before_base(pre, n))
+}
+
+/// `appendBefore`'s base function as compiled (`_lam_0 pre n`, untyped).
+pub fn name_append_before_lam(pre: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
+    append_before_base(LString::from_obj(pre), Name::from_obj(n)).into_obj()
 }
 
 /// `toString n` of a natural number: its decimal digits (`Nat.repr`).
