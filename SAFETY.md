@@ -61,7 +61,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | Crate | Its `unsafe` |
 |---|---|
 | `lean-obj` | the object core: object handles, checked access, closures, thunks, external values |
-| `slean-rt-core` | the runtime: object layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port, and each Lean version's C ABI |
+| `slean-rt-core` | the runtime: object layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port, each Lean version's C ABI, and the thread stack-bounds read of the kernels' stack checks |
 | `slean-olean-abi` | the .olean reader, writer, compactor and import maps (region mapping, object layouts) |
 | `slean-ir` | the IR interpreter's and the JIT's object handling and native calls (JIT/AOT execution) |
 | `slean-term` | the kernel term store's arena: bulk, chunked and mapped expression tables |
@@ -73,7 +73,6 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
 | `slean-coverage` | sanitizer-coverage callbacks: development-only instrumentation, not linked into slean |
-| `slean-kernel-lean` | the pthread stack-bounds read of the kernel's stack check |
 <!-- tier1-crates:end -->
 
 ## 3. The safe core API

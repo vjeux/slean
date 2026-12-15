@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-libc = { workspace = true }
 rustc-hash = { workspace = true }
 smallvec = { workspace = true }
 slean-leanobj = { path = "../slean-leanobj" }
@@ -23,9 +22,8 @@ slean-term = { path = "../slean-term" }
 num-bigint = { workspace = true }
 slean-version = { path = "../slean-version" }
 
-[target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_System_Threading"] }
 
 [dev-dependencies]
+libc = { workspace = true }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../slean-rt", features = ["abi"] }

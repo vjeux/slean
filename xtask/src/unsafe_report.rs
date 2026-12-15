@@ -276,9 +276,6 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
-    // spec 003 DEC-4 (Dec 12, coordinator's decision): the pthread stack-bounds read of the
-    // kernel's stack check (`interrupt::stack_threshold`), C FFI.
-    ("slean-kernel-lean", 1),
     // spec 003 DEC-4 (Dec 12, coordinator's decision): `Lean.Dynlib`'s dlopen/dlsym/dlclose
     // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
@@ -461,6 +458,10 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-sat",
     "slean-sat-lean",
     "slean-driver",
+    // Dec 15 (vjeux, through the coordinator): its last block, the thread stack-bounds read of the
+    // kernel's stack check, is slean-rt-core's `init::current_thread_stack_low`, and the runtime's
+    // heartbeat-reset hook a registered function instead of an exported symbol.
+    "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-core",
     "slean-elab-do",

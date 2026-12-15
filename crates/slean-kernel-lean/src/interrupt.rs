@@ -6,7 +6,8 @@
 //! this port keeps its own. Lean's task manager resets the heartbeat counter whenever a task
 //! starts running on a thread (`run_task`, inline `(sync := true)` tasks included) and when a
 //! worker finishes one. With lean-patches/0060, the runtime's `reset_heartbeat` calls
-//! [`slean_kernel_reset_heartbeat`], so this counter is reset at exactly the same points.
+//! [`reset_heartbeat`] (registered with `slean_rt::init::set_kernel_reset_hook` at start-up), so
+//! this counter is reset at exactly the same points.
 //! Without it (a stock Lean build), the counter is reset instead when a checking entry point's
 //! cancellation token differs from the previous one on the same thread: `addDecl` gives each
 //! asynchronous check (its own task) a fresh token, so the counts match there, but not after
@@ -47,15 +48,9 @@ fn exceeds_rec_depth(d: usize, max: usize) -> bool {
 /// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
 const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
-/// Called by Lean's runtime each time it resets its own kernel heartbeat counter on this
-/// thread (lean-patches/0060).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_kernel_reset_heartbeat() {
-    reset_heartbeat();
-}
-
-/// Whether the runtime calls [`slean_kernel_reset_heartbeat`] (lean-patches/0060 exports the
-/// marker `slean_kernel_reset_heartbeat_hook`).
+/// Whether the runtime resets the counter with its own ([`reset_heartbeat`], registered with
+/// `slean_rt::init::set_kernel_reset_hook` at start-up: lean-patches/0060's contract, whose
+/// marker is `slean_kernel_reset_heartbeat_hook`).
 fn runtime_resets() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| lean_obj::dynsym::dlsym_addr(c"slean_kernel_reset_heartbeat_hook") != 0)
@@ -129,39 +124,8 @@ fn stack_threshold() -> usize {
     STACK_THRESHOLD.with(|t| {
         if t.get() == 0 {
             // `save_stack_info`: the thread's stack bounds.
-            #[cfg_attr(target_vendor = "apple", allow(unused_assignments))]
-            let mut low = 0usize;
-            // SAFETY: queries of the calling thread's own attributes, into locals.
-            unsafe {
-                #[cfg(all(unix, not(target_vendor = "apple")))]
-                {
-                    let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-                    if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
-                        let mut addr: *mut libc::c_void = std::ptr::null_mut();
-                        let mut size: libc::size_t = 0;
-                        if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
-                            low = addr as usize + STACK_BUFFER_SPACE;
-                        }
-                        libc::pthread_attr_destroy(&mut attr);
-                    }
-                }
-                // Darwin (spec 035 FR7), as Lean's stackinfo.cpp: the stack's top and size.
-                #[cfg(target_vendor = "apple")]
-                {
-                    let top = libc::pthread_get_stackaddr_np(libc::pthread_self()) as usize;
-                    let size = libc::pthread_get_stacksize_np(libc::pthread_self());
-                    low = top.saturating_sub(size) + STACK_BUFFER_SPACE;
-                }
-                // Windows (spec 035 FR11): exact current thread stack limits.
-                #[cfg(windows)]
-                {
-                    let (mut lo, mut hi) = (0usize, 0usize);
-                    windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(
-                        &mut lo, &mut hi,
-                    );
-                    low = lo.saturating_add(STACK_BUFFER_SPACE);
-                }
-            }
+            let low = slean_rt::init::current_thread_stack_low()
+                .map_or(0, |l| l.saturating_add(STACK_BUFFER_SPACE));
             t.set(low.max(1));
         }
         t.get()
@@ -302,14 +266,6 @@ impl Drop for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_rt::lean::lean_object;
-
-    /// Defined by Lean's `Init`, which unit tests do not link; slean-rt's references to it are
-    /// never reached here.
-    #[unsafe(no_mangle)]
-    extern "C-unwind" fn lean_io_eprintln(_: *mut lean_object) -> *mut lean_object {
-        panic!("lean_io_eprintln is defined by Lean's Init, not linked into unit tests")
-    }
 
     fn ticks() -> usize {
         HEARTBEAT.with(|h| h.get())
@@ -326,7 +282,8 @@ mod tests {
             assert!(check_heartbeat().is_ok());
         }
         assert_eq!(ticks(), 5);
-        slean_kernel_reset_heartbeat();
+        slean_rt::init::set_kernel_reset_hook(reset_heartbeat);
+        slean_rt::init::reset_heartbeat();
         assert_eq!(ticks(), 0);
     }
 
