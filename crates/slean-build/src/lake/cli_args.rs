@@ -16,6 +16,11 @@ pub struct Options {
     pub json: bool,
     /// `--ansi` (`Some(true)`), `--no-ansi` (`Some(false)`), else Lake's `AnsiMode.auto`.
     pub ansi: Option<bool>,
+    /// spec 031 FR24: `failLv` (`--wfail` warning, `--iofail` info, `--fail-level`), as a log
+    /// level's rank ([`level_rank`]); `None` for Lake's default, error.
+    pub fail_level: Option<u8>,
+    /// `outLv?` (`--log-level`), as a rank; `None` for the verbosity's (`Verbosity.minLogLv`).
+    pub log_level: Option<u8>,
     /// Options and their arguments the native paths do not handle (by their spelling).
     pub other: Vec<String>,
 }
@@ -45,8 +50,6 @@ const LONG_WITH_ARG: &[&str] = &[
     "--toolchain",
     "--rev",
     "--max-revs",
-    "--log-level",
-    "--fail-level",
     "--packages",
     "--linters",
     "--lint-only",
@@ -57,6 +60,18 @@ const LONG_WITH_ARG: &[&str] = &[
     "--challenge-from-export",
     "--solution-from-export",
 ];
+
+/// `LogLevel.ofString?` (case-insensitive: `trace`, `info` or `information`, `warning`, `error`)
+/// as the level's rank: 0 to 3. `None` is Lake's "invalid log level" error, which Lake reports.
+pub fn level_rank(s: &str) -> Option<u8> {
+    match s.to_lowercase().as_str() {
+        "trace" => Some(0),
+        "info" | "information" => Some(1),
+        "warning" => Some(2),
+        "error" => Some(3),
+        _ => None,
+    }
+}
 
 /// Lake's test for an option: longer than one character and starting with `-` (`-` alone is an
 /// argument).
@@ -183,6 +198,14 @@ impl Invocation {
             "--text" => self.opts.json = false,
             "--ansi" => self.opts.ansi = Some(true),
             "--no-ansi" => self.opts.ansi = Some(false),
+            "--wfail" => self.opts.fail_level = Some(2),
+            "--iofail" => self.opts.fail_level = Some(1),
+            "--fail-level" => {
+                self.opts.fail_level = Some(level_rank(&Self::take_arg(args)?).ok_or(Unparsed)?)
+            }
+            "--log-level" => {
+                self.opts.log_level = Some(level_rank(&Self::take_arg(args)?).ok_or(Unparsed)?)
+            }
             "--dir" => self.opts.root_dir = Some(Self::take_arg(args)?),
             "--file" => self.opts.config_file = Some(Self::take_arg(args)?),
             n if LONG_WITH_ARG.contains(&n) => {
@@ -299,7 +322,8 @@ mod tests {
         assert_eq!(parse(&["-Z"]), Err(Unparsed));
         assert_eq!(parse(&["build", "-d"]), Err(Unparsed));
         let i = parse(&["build", "--log-level", "info"]).unwrap();
-        assert_eq!(i.opts.other, ["--log-level", "info"]);
+        assert_eq!(i.opts.log_level, Some(1));
+        assert!(i.opts.other.is_empty());
     }
 
     /// spec 031 FR23: `--ansi` and `--no-ansi` force Lake's ANSI mode (else `AnsiMode.auto`).
@@ -314,5 +338,27 @@ mod tests {
         assert_eq!(mode(&["build"]), None);
         assert_eq!(mode(&["build", "--ansi"]), Some(true));
         assert_eq!(mode(&["build", "--ansi", "--no-ansi"]), Some(false));
+    }
+
+    /// spec 031 FR24: `--wfail`, `--iofail` and `--fail-level` set the level that fails a job,
+    /// `--log-level` the level shown; an unknown level is Lake's error to report.
+    #[test]
+    fn log_levels_parse_as_lakes() {
+        let lv = |args: &[&str]| {
+            let mut i = parse(args).unwrap();
+            i.process_options().unwrap();
+            assert!(i.opts.other.is_empty(), "{:?}", i.opts.other);
+            (i.opts.fail_level, i.opts.log_level)
+        };
+        assert_eq!(lv(&["build"]), (None, None));
+        assert_eq!(lv(&["build", "--wfail"]), (Some(2), None));
+        assert_eq!(lv(&["build", "--iofail"]), (Some(1), None));
+        assert_eq!(lv(&["build", "--fail-level=TRACE"]), (Some(0), None));
+        assert_eq!(
+            lv(&["build", "--log-level", "Information"]),
+            (None, Some(1))
+        );
+        let bad = parse(&["build", "--fail-level=loud"]).and_then(|mut i| i.process_options());
+        assert_eq!(bad, Err(Unparsed));
     }
 }

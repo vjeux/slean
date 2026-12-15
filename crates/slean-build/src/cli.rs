@@ -102,6 +102,8 @@ pub fn main(args: &[String]) -> i32 {
         lake_output: false,
         lake_stderr: false,
         ansi: false,
+        fail_lv: 3,
+        out_lv: None,
         runner: None,
     };
     let mut it = args.iter();
@@ -402,6 +404,8 @@ pub fn setup_file_in(
         lake_output: false,
         lake_stderr: false,
         ansi: false,
+        fail_lv: 3,
+        out_lv: None,
         runner: None,
     };
     let edited = EditedFile {

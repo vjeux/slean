@@ -32,7 +32,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       module, natively and through Lake's own build (SLEAN_OFF=lake-native); and a failed module's
       report and its dependents' module-system warnings must be Lake's own build's; a no-op must
       run on a handful of threads whatever the core count; and `lake build --ansi` (a terminal's
-      mode) must run natively and show what Lake's own build shows. BIN is a
+      mode) must run natively and show what Lake's own build shows; and the log-level options
+      (`--wfail`, `--iofail`, `--fail-level`, `--log-level`, `-q`) must run natively and report as
+      Lake's own build does, a replay included. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -726,6 +728,103 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.0,
             got.1.join("\n")
         ),
+    );
+    // 19. Log levels natively (spec 031 FR24): `--wfail`, `--iofail`, `--fail-level` fail the jobs
+    // whose logs reach the level (shown whole, with the failing verb, listed, exit 1; a replay
+    // fails them again), `--log-level` and `-q` hide lower entries: each as Lake's own build
+    // reports it (trace lines aside), and natively.
+    let lv = scratch.join("lv");
+    let lv_write = |rel: &str, text: &str| -> Result<(), String> {
+        let f = lv.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap_or(&lv)).map_err(|e| e.to_string())?;
+        std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    lv_write(
+        "msys/lakefile.toml",
+        "name = \"msys\"\nrequiresModuleSystem = true\n\n[[lean_lib]]\nname = \"Msys\"\n",
+    )?;
+    lv_write("msys/Msys/A.lean", "module\npublic def a : Nat := 1\n")?;
+    lv_write(
+        "root/lakefile.toml",
+        "name = \"lv\"\ndefaultTargets = [\"Lv\"]\n\n[[require]]\nname = \"msys\"\npath = \"../msys\"\n\n[[lean_lib]]\nname = \"Lv\"\n",
+    )?;
+    lv_write(
+        "root/Lv/W.lean",
+        "import Msys.A\ndef w (x : Nat) : Nat := 1\n#eval 1 + 1\n",
+    )?;
+    lv_write("root/Lv/P.lean", "def plain (y : Nat) : Nat := 2\n")?;
+    lv_write("root/Lv/I.lean", "#eval 2 + 2\n")?;
+    lv_write("root/Lv.lean", "import Lv.W\nimport Lv.P\nimport Lv.I\n")?;
+    let lv_root = lv.join("root");
+    run_in(&lv_root, &lake, &["update"], &native_env)?;
+    let lv_clean = || {
+        let _ = std::fs::remove_dir_all(lv_root.join(".lake/build"));
+        let _ = std::fs::remove_dir_all(lv.join("msys/.lake/build"));
+    };
+    let lv_log = scratch.join("lv-native.log");
+    let lv_log_arg = format!("lake-native={}", lv_log.to_string_lossy());
+    let without_traces = |o: &Outcome| -> (i32, Vec<String>) {
+        let (code, lines) = comparable(o, &lv_root);
+        (
+            code,
+            lines
+                .into_iter()
+                .filter(|l| !l.starts_with("trace:"))
+                .collect(),
+        )
+    };
+    let mut lv_wrong = Vec::new();
+    for args in [
+        vec!["--wfail"],
+        vec!["--iofail"],
+        vec!["--fail-level=warning"],
+        vec!["--log-level=warning"],
+        vec!["-q"],
+    ] {
+        let mut cmd = vec!["build"];
+        cmd.extend(args.iter().copied());
+        let mut want = Vec::new();
+        lv_clean();
+        for _ in 0..2 {
+            let o = run_in(
+                &lv_root,
+                &lake,
+                &cmd,
+                &[native_env[0], ("SLEAN_OFF", "lake-native")],
+            )?;
+            want.push(without_traces(&o));
+        }
+        lv_clean();
+        let _ = std::fs::remove_file(&lv_log);
+        let mut got = Vec::new();
+        for _ in 0..2 {
+            let o = run_in(
+                &lv_root,
+                &lake,
+                &cmd,
+                &[native_env[0], ("SLEAN_LOG", lv_log_arg.as_str())],
+            )?;
+            got.push(without_traces(&o));
+        }
+        let native = std::fs::read_to_string(&lv_log)
+            .unwrap_or_default()
+            .lines()
+            .filter(|l| l.starts_with("native:"))
+            .count();
+        if want != got || native != 2 {
+            lv_wrong.push(format!(
+                "lake {}: {native} of 2 runs native\nLake's own build:\n{:?}\nnative:\n{:?}",
+                cmd.join(" "),
+                want,
+                got
+            ));
+        }
+    }
+    step(
+        19,
+        "log levels (--wfail, --iofail, --fail-level, --log-level, -q) natively",
+        lv_wrong.is_empty(),
+        lv_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

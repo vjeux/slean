@@ -265,6 +265,8 @@ fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
             use std::io::IsTerminal;
             std::io::stdout().is_terminal()
         }),
+        fail_lv: inv.opts.fail_level.unwrap_or(3),
+        out_lv: inv.opts.log_level,
         runner: None,
     };
     let report = plan.build(&opts);
@@ -596,6 +598,8 @@ fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation)
         lake_output: true,
         lake_stderr: true,
         ansi: false,
+        fail_lv: 3,
+        out_lv: None,
         runner: None,
     };
     let mut setup = None;

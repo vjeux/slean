@@ -92,6 +92,8 @@ fn slean_with(
         lake_output: false,
         lake_stderr: false,
         ansi: false,
+        fail_lv: 3,
+        out_lv: None,
         runner,
     });
     (

@@ -449,6 +449,10 @@ pub struct BuildOptions {
     /// spec 031 FR23: Lake's ANSI mode (`--ansi`, or a terminal): reports colored and only with
     /// output, and a spinner line of the running jobs.
     pub ansi: bool,
+    /// spec 031 FR24: the rank of the level that fails a job (`failLv`: 3, error, by default;
+    /// `--wfail` 2, `--iofail` 1), and of the lowest level shown when set (`--log-level`).
+    pub fail_lv: u8,
+    pub out_lv: Option<u8>,
     /// What runs each module's `lean` (spec 030 FR20); `None`: a fresh process each time.
     pub runner: Option<std::sync::Arc<dyn LeanRunner>>,
 }
@@ -497,6 +501,47 @@ pub fn lake_format_time(ms: u64) -> String {
     }
 }
 
+/// A log entry level's rank (`LogLevel`'s order: trace, info, warning, error).
+fn level_rank(level: &str) -> u8 {
+    match level {
+        "error" => 3,
+        "warning" => 2,
+        "info" => 1,
+        _ => 0,
+    }
+}
+
+impl BuildOptions {
+    /// `outLv`: `--log-level`, else `Verbosity.minLogLv` (trace when verbose, warning when quiet).
+    pub fn out_rank(&self) -> u8 {
+        self.out_lv.unwrap_or(if self.verbose {
+            0
+        } else if self.quiet {
+            2
+        } else {
+            1
+        })
+    }
+
+    /// spec 031 FR24: `reportJob`'s `failed`: an entry at or above `failLv`.
+    pub fn fails<'a>(&self, levels: impl IntoIterator<Item = &'a str>) -> bool {
+        levels.into_iter().any(|l| level_rank(l) >= self.fail_lv)
+    }
+}
+
+/// `JobAction.verb failed`: a job's verb when its log failed it (`Built` is `Building`).
+fn failing_verb(verb: &str) -> &str {
+    match verb {
+        "Built" => "Building",
+        "Replayed" => "Replaying",
+        "Ran" => "Running",
+        "Fetched" => "Fetching",
+        "Unpacked" => "Unpacking",
+        "Reused" => "Reusing",
+        v => v,
+    }
+}
+
 /// `LogLevel.icon` of the highest level among `levels` (`None` when there is none).
 pub fn lake_icon<'a>(levels: impl Iterator<Item = &'a str>) -> Option<char> {
     let rank = |l: &str| match l {
@@ -531,7 +576,8 @@ pub struct BuildReport {
 impl BuildReport {
     /// Whether every module, object file and executable built.
     pub fn ok(&self) -> bool {
-        self.failed.is_empty() && self.failed_jobs.is_empty()
+        // spec 031 FR24: a job a warning failed (`--wfail`) built, but the build fails.
+        self.failed.is_empty() && self.failed_jobs.is_empty() && self.logged_failures.is_empty()
     }
 }
 
@@ -566,6 +612,9 @@ pub struct Plan {
     /// spec 038 FR2: modules are built as their own `.slean` files and read where they are held
     /// natively (the default, not with `SLEAN_OFF=native-slean`; never with `SLEAN_OLEAN=1`).
     pub native_slean: bool,
+    /// The captions of the jobs the running build's logs failed, in the order they finished
+    /// (`MonitorState.failures`: an error, or an entry at `failLv`, spec 031 FR24).
+    failures: std::sync::Mutex<Vec<String>>,
 }
 
 /// An executable target of the plan (spec 031 FR17).
@@ -1280,6 +1329,7 @@ impl Plan {
             cos: Vec::new(),
             co_of: Vec::new(),
             native_slean,
+            failures: Default::default(),
         };
         plan.check_supported()?;
         plan.check_acyclic()?;
@@ -1428,6 +1478,14 @@ impl Plan {
     /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
     /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
     /// log. `index` is the module job's ([`Plan::take_index`]); its `irArts` job follows it.
+    /// Notes `caption` among the build's failed jobs (`MonitorState.failures`).
+    fn note_failure(&self, caption: &str) {
+        self.failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(caption.to_string());
+    }
+
     fn lake_report(
         &self,
         index: usize,
@@ -1441,19 +1499,20 @@ impl Plan {
         let pre = i
             .map(|i| self.module_system_warnings(i))
             .unwrap_or_default();
+        // spec 031 FR24: a log with an entry at `failLv` fails the job: shown whole (`outLv` is
+        // trace then), its verb the failing one, its caption among the failures.
+        let failed = opts.fails(pre.iter().chain(log.iter()).map(|e| e.level.as_str()));
+        let verb = if failed {
+            self.note_failure(name);
+            failing_verb(verb)
+        } else {
+            verb
+        };
+        let out_rank = if failed { 0 } else { opts.out_rank() };
         let shown: Vec<&LogEntry> = pre
             .iter()
             .chain(log.iter())
-            .filter(|e| {
-                // Lake's `outLv` (`Verbosity.minLogLv`): trace when verbose, warning when quiet.
-                if opts.verbose {
-                    true
-                } else if opts.quiet {
-                    e.level == "warning" || e.level == "error"
-                } else {
-                    e.level != "trace"
-                }
-            })
+            .filter(|e| level_rank(&e.level) >= out_rank)
             .collect();
         // Without output, a job shows only as progress, which quiet turns off.
         // Without output, a job shows only as progress, which quiet turns off; verbose shows every
@@ -1476,14 +1535,28 @@ impl Plan {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
         }
         // The `irArts` job logs the same import warnings, so Lake shows it too (and every job
-        // when verbose).
-        if !pre.is_empty() {
+        // when verbose); they fail it as they fail the module's.
+        let ir_failed = opts.fails(pre.iter().map(|e| e.level.as_str()));
+        let ir_rank = if ir_failed { 0 } else { opts.out_rank() };
+        let ir_shown: Vec<&LogEntry> = pre
+            .iter()
+            .filter(|e| level_rank(&e.level) >= ir_rank)
+            .collect();
+        if !ir_shown.is_empty() {
+            let caption = format!("{name}:irArts");
+            let verb = if ir_failed {
+                self.note_failure(&caption);
+                "Running"
+            } else {
+                "Ran"
+            };
+            let icon = lake_icon(ir_shown.iter().map(|e| e.level.as_str())).unwrap_or('ℹ');
             out.push_str(&format!(
-                "⚠ [{}/{}] Ran {name}:irArts\n",
+                "{icon} [{}/{}] {verb} {caption}\n",
                 index + 1,
                 self.lake_job_count()
             ));
-            for e in &pre {
+            for e in ir_shown {
                 out.push_str(&format!("{}: {}\n", e.level, e.message));
             }
         } else if opts.verbose {
@@ -1504,17 +1577,18 @@ impl Plan {
         log: &[LogEntry],
         opts: &BuildOptions,
     ) {
+        // spec 031 FR24: as a module job's (`lake_report`).
+        let failed = opts.fails(log.iter().map(|e| e.level.as_str()));
+        let verb = if failed {
+            self.note_failure(caption);
+            failing_verb(verb)
+        } else {
+            verb
+        };
+        let out_rank = if failed { 0 } else { opts.out_rank() };
         let shown: Vec<&LogEntry> = log
             .iter()
-            .filter(|e| {
-                if opts.verbose {
-                    true
-                } else if opts.quiet {
-                    e.level == "warning" || e.level == "error"
-                } else {
-                    e.level != "trace"
-                }
-            })
+            .filter(|e| level_rank(&e.level) >= out_rank)
             .collect();
         if shown.is_empty() && (ms.is_none() || opts.quiet) && !opts.verbose {
             return;
@@ -2292,7 +2366,10 @@ impl Plan {
         let order_prio = dag::critical_path(&deps, &cost);
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
         let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
-        let logged = std::sync::Mutex::new(Vec::new());
+        self.failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         let failed_jobs = std::sync::Mutex::new(Vec::new());
         // spec 031 FR23: the jobs running now, for the terminal's spinner line.
         let running = super::ansi::Running::default();
@@ -2328,7 +2405,7 @@ impl Plan {
                         } else {
                             caption.clone()
                         };
-                        logged.lock().unwrap().push(caption.clone());
+                        self.note_failure(&caption);
                         failed_jobs.lock().unwrap().push(caption);
                     }
                     None => failed_jobs.lock().unwrap().push(caption),
@@ -2347,10 +2424,7 @@ impl Plan {
                     if !opts.lake_output {
                         eprintln!("error: {}: {e}", self.modules[i].name);
                     }
-                    logged
-                        .lock()
-                        .unwrap()
-                        .push(self.modules[i].name.to_string());
+                    self.note_failure(&self.modules[i].name.to_string());
                     let _ = done[i].set(Done {
                         status: Status::Failed,
                         export: None,
@@ -2413,7 +2487,9 @@ impl Plan {
             built: 0,
             failed: Vec::new(),
             failed_jobs: failed_jobs.into_inner().unwrap(),
-            logged_failures: logged.into_inner().unwrap(),
+            logged_failures: std::mem::take(
+                &mut *self.failures.lock().unwrap_or_else(|e| e.into_inner()),
+            ),
             dep_hashes: Vec::new(),
         };
         for (i, d) in done.iter().enumerate() {
@@ -2589,13 +2665,26 @@ impl Plan {
                 let index = self.take_index(finished, opts, 2);
                 let name = m.name.to_string();
                 let warnings = self.module_system_warnings(i);
+                // spec 031 FR24: a warning at `failLv` fails this job too.
+                let failed = opts.fails(warnings.iter().map(|e| e.level.as_str()));
+                let rank = if failed { 0 } else { opts.out_rank() };
+                let shown: Vec<&LogEntry> = warnings
+                    .iter()
+                    .filter(|e| level_rank(&e.level) >= rank)
+                    .collect();
                 let mut out = String::new();
-                if !warnings.is_empty() {
+                if !shown.is_empty() {
+                    let verb = if failed {
+                        self.note_failure(&name);
+                        "Running"
+                    } else {
+                        "Ran"
+                    };
                     out.push_str(&format!(
-                        "⚠ [{index}/{}] Ran {name}\n",
+                        "⚠ [{index}/{}] {verb} {name}\n",
                         self.lake_job_count()
                     ));
-                    for e in &warnings {
+                    for e in shown {
                         out.push_str(&format!("{}: {}\n", e.level, e.message));
                     }
                 } else if opts.verbose {
