@@ -66,14 +66,40 @@ struct Ac {
     /// the metavariable context stay the same throughout, so `getFunInfoNArgs` would answer the
     /// same from the Meta cache.
     params: std::cell::RefCell<Vec<(Expr, usize, std::rc::Rc<Vec<bool>>)>>,
+    /// `reduce e` by `e`'s address for this call, with `e` itself (held, so the address is not
+    /// reused) and the heartbeats the reduction counted. The LPO comparison reduces the same
+    /// subterms again and again (`allChildrenLt` compares each child of one side with the whole
+    /// other side, `someChildGe` the reverse), and `DiscrTree.reduce` (`whnfCore` and reducible
+    /// unfolding, with `deltaBetaDefinition`'s instantiation) answers the same throughout the call:
+    /// the context, the environment and the metavariable context do not change. A hit charges the
+    /// same heartbeats (spec 001 FR5). Physlib's Jensen operator inequality spent 1.5 s of 24 s
+    /// in these reductions.
+    reduced: std::cell::RefCell<slean_leanobj::fx::FxHashMap<usize, (Expr, Expr, u64)>>,
 }
 
 impl Ac {
-    /// `reduce e`.
+    /// `reduce e`, memoized for this call (see [`Ac::reduced`]).
     fn reduce(&self, m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        if e.loose_bvar_range() > 0 {
+        if e.loose_bvar_range() > 0 || matches!(self.mode, ReduceMode::None) {
             return Ok(e);
         }
+        if let Some((k, r, cost)) = self.reduced.borrow().get(&e.obj().addr())
+            && k.ptr_eq(&e)
+        {
+            slean_leanobj::abi::add_heartbeats(*cost);
+            return Ok(r.clone());
+        }
+        let h0 = slean_leanobj::abi::heartbeats();
+        let r = self.reduce_uncached(m, e.clone())?;
+        let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
+        self.reduced
+            .borrow_mut()
+            .insert(e.obj().addr(), (e, r.clone(), cost));
+        Ok(r)
+    }
+
+    /// `reduce e`, without loose bound variables.
+    fn reduce_uncached(&self, m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         match self.mode {
             ReduceMode::Reduce => crate::discr_tree::main::reduce(m, e),
             ReduceMode::ReduceSimpleOnly => {
@@ -376,6 +402,7 @@ pub fn ac_lt(m: &mut MetaM<'_>, a: &Expr, b: &Expr, mode: ReduceMode) -> MetaRes
         mode,
         simple_ctx: std::cell::OnceCell::new(),
         params: std::cell::RefCell::new(Vec::new()),
+        reduced: std::cell::RefCell::new(slean_leanobj::fx::FxHashMap::default()),
     }
     .lt(m, a, b)
 }
