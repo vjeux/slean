@@ -6,7 +6,7 @@ use crate::core_data::init::data::repr::string_quote;
 use crate::core_data::init::data::to_string::name::name_to_string;
 use crate::core_data::init::meta::defs::name_replace_prefix;
 use crate::core_data::init::prelude::null_kind;
-use lean_obj::{LString, LeanLazy, Nat};
+use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{
     Name, NameApi, PosRaw, PosRawApi, SourceInfo, SourceInfoView, SubstringRaw, SubstringRawApi,
@@ -138,4 +138,21 @@ fn format_stx_aux(max_depth: Option<&Nat>, show_info: bool, depth: &Nat, stx: &S
 /// `Lean.Syntax.formatStx stx maxDepth showInfo`.
 pub fn syntax_format_stx(stx: Syntax, max_depth: LOption<Nat>, show_info: bool) -> Format {
     format_stx_aux(max_depth.get(), show_info, &Nat::small(0), &stx)
+}
+
+/// `Syntax.instToFormat`'s `format stx` (`_lam_0`): `stx.formatStx none false`.
+pub fn syntax_inst_to_format_lam(stx: lean_obj::Obj) -> lean_obj::Obj {
+    syntax_format_stx(Syntax::from_obj(stx), LOption::none(), false).into_obj()
+}
+
+/// `Syntax.instToString`'s `toString f` (`_lam_0`): the format at the default width.
+pub fn syntax_inst_to_string_lam(f: lean_obj::Obj) -> lean_obj::Obj {
+    let w = crate::core_data::init::data::format::basic::def_width();
+    crate::core_data::init::data::format::basic::pretty(
+        Format::from_obj(f),
+        &w,
+        Nat::small(0),
+        Nat::small(0),
+    )
+    .into_obj()
 }

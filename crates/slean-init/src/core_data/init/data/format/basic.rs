@@ -455,3 +455,20 @@ pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
     );
     LString::new(&st.out)
 }
+
+// ----- Compiled lambdas of Init.Data.Format.Basic's instances (untyped) -----
+
+/// `Format.instAppend`'s `append a b` (`_lam_0`).
+pub fn format_inst_append_lam(a: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::Obj {
+    Format::append(Format::from_obj(a), Format::from_obj(b)).into_obj()
+}
+
+/// `Format.instCoeString`'s `coe s` (`_lam_0`): `Format.text s`.
+pub fn format_inst_coe_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
+    Format::text(LString::from_obj(s)).into_obj()
+}
+
+/// `instToFormatString`'s `format s` (`_lam_0`): `Format.text s`.
+pub fn inst_to_format_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
+    Format::text(LString::from_obj(s)).into_obj()
+}
