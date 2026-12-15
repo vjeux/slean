@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10f069a0a806534d
+//! ports.txt fingerprint: cd8b82ea1f094797
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -67,7 +67,7 @@ lean_obj::export! {
         l_subtypeCoe___redArg() -> O; // subtypeCoe._redArg def (Void) : TObject
         l_subtypeCoe___redArg___boxed(O) -> O; // subtypeCoe._redArg (boxed)
     ];
-    aliases [l_coeFunNotation, l_coeNotation, l_coeSortNotation];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_boolToProp "boolToProp", constant l_boolToSort "boolToSort"] meta [];
@@ -76,6 +76,9 @@ lean_obj::export! {
     }
     global l_boolToProp = crate::gen_constants::c_l_booltoprop;
     global l_boolToSort = crate::gen_constants::c_l_booltosort;
+    global l_coeFunNotation = crate::gen_constants::c_l_coefunnotation;
+    global l_coeNotation = crate::gen_constants::c_l_coenotation;
+    global l_coeSortNotation = crate::gen_constants::c_l_coesortnotation;
 }
 
 lean_obj::export! {
@@ -1427,7 +1430,7 @@ lean_obj::export! {
         l_strictAnd___boxed = lean_strict_and(u8, u8) -> u8; // strictAnd (boxed, over its extern symbol)
         l_strictOr___boxed = lean_strict_or(u8, u8) -> u8; // strictOr (boxed, over its extern symbol)
     ];
-    aliases [l_term_u2205, l_term_x7b_x7d];
+    aliases [];
     globals [l_Task_Priority_dedicated, l_Task_Priority_default, l_Task_Priority_max, l_instInhabitedNonScalar, l_instInhabitedNonScalar_default, l_instInhabitedPNonScalar, l_instInhabitedPNonScalar_default, l_instInhabitedPUnit, l_instInhabitedProp, l_instInhabitedTrue, l_instTransIff];
     scalar_globals [l_instDecidableFalse: u8, l_instDecidableTrue: u8];
     port "flip" = crate::core_data::init::core::flip {
@@ -1438,6 +1441,8 @@ lean_obj::export! {
         fn l_instBEqProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> u8;
         boxed l_instBEqProd___redArg___lam__0___boxed;
     }
+    global l_term_u2205 = crate::gen_constants::c_l_term_u2205;
+    global l_term_x7b_x7d = crate::gen_constants::c_l_term_x7b_x7d;
 }
 
 lean_obj::export! {
@@ -1902,7 +1907,7 @@ lean_obj::export! {
         l_Array_propagateMark___boxed = lean_array_propagate_mark(void, void, O borrowed, O) -> O; // Array.propagateMark (boxed, over its extern symbol)
         l_Array_replicate___boxed = lean_mk_array(void, O, O) -> O; // Array.replicate (boxed, over its extern symbol)
     ];
-    aliases [l_Array_instFunctor];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Array_swap___auto__1 "Array.swap._auto_1", constant l_Array_swap___auto__3 "Array.swap._auto_3", constant l_Array_back___auto__1 "Array.back._auto_1", constant l_Array_swapAt___auto__1 "Array.swapAt._auto_1", constant l_Array_eraseIdx___auto__1 "Array.eraseIdx._auto_1", constant l_Array_insertIdx___auto__1 "Array.insertIdx._auto_1"];
@@ -1965,6 +1970,7 @@ lean_obj::export! {
         boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___boxed;
         red_arg l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg(x3, x4, x5, x6, x7) boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___redArg___boxed;
     }
+    global l_Array_instFunctor = crate::gen_constants::c_l_array_instfunctor;
     global l_Array_back___auto__1 = crate::gen_constants::c_l_array_back_auto_1;
     global l_Array_eraseIdx___auto__1 = crate::gen_constants::c_l_array_eraseidx_auto_1;
     global l_Array_insertIdx___auto__1 = crate::gen_constants::c_l_array_insertidx_auto_1;
@@ -2382,7 +2388,7 @@ lean_obj::export! {
         l_boolRelToRel___redArg() -> O; // boolRelToRel._redArg def (Void) : Erased
         l_boolRelToRel___redArg___boxed(O) -> O; // boolRelToRel._redArg (boxed)
     ];
-    aliases [l_Bool_instMax, l_Bool_instMin];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Bool_instLE "Bool.instLE", constant l_Bool_instLT "Bool.instLT"] meta [];
@@ -2392,6 +2398,8 @@ lean_obj::export! {
     }
     global l_Bool_instLE = crate::gen_constants::c_l_bool_instle;
     global l_Bool_instLT = crate::gen_constants::c_l_bool_instlt;
+    global l_Bool_instMax = crate::gen_constants::c_l_bool_instmax;
+    global l_Bool_instMin = crate::gen_constants::c_l_bool_instmin;
 }
 
 lean_obj::export! {
@@ -2665,7 +2673,7 @@ lean_obj::export! {
         l_Float_instDecidableEqModel_decEq(u64, u64) -> u8; // Float.instDecidableEqModel.decEq def (UInt64, UInt64) : UInt8
         l_Float_instDecidableEqModel_decEq___boxed(O, O) -> O; // Float.instDecidableEqModel.decEq (boxed)
     ];
-    aliases [l_Float_Model_instAdd, l_Float_Model_instBEq, l_Float_Model_instDiv, l_Float_Model_instMax, l_Float_Model_instMin, l_Float_Model_instMul, l_Float_Model_instNeg, l_Float_Model_instSub];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float_Model_nan "Float.Model.nan" u64, constant l_Float_Model_inf "Float.Model.inf" u64, constant l_Float_Model_instLE "Float.Model.instLE", constant l_Float_Model_instLT "Float.Model.instLT", constant l_Float_Model_instInhabited "Float.Model.instInhabited" u64] meta [];
@@ -2678,9 +2686,17 @@ lean_obj::export! {
         boxed l_Float_Model_pack___boxed;
     }
     global l_Float_Model_inf: u64 = crate::gen_constants::c_l_float_model_inf;
+    global l_Float_Model_instAdd = crate::gen_constants::c_l_float_model_instadd;
+    global l_Float_Model_instBEq = crate::gen_constants::c_l_float_model_instbeq;
+    global l_Float_Model_instDiv = crate::gen_constants::c_l_float_model_instdiv;
     global l_Float_Model_instInhabited: u64 = crate::gen_constants::c_l_float_model_instinhabited;
     global l_Float_Model_instLE = crate::gen_constants::c_l_float_model_instle;
     global l_Float_Model_instLT = crate::gen_constants::c_l_float_model_instlt;
+    global l_Float_Model_instMax = crate::gen_constants::c_l_float_model_instmax;
+    global l_Float_Model_instMin = crate::gen_constants::c_l_float_model_instmin;
+    global l_Float_Model_instMul = crate::gen_constants::c_l_float_model_instmul;
+    global l_Float_Model_instNeg = crate::gen_constants::c_l_float_model_instneg;
+    global l_Float_Model_instSub = crate::gen_constants::c_l_float_model_instsub;
     global l_Float_Model_nan: u64 = crate::gen_constants::c_l_float_model_nan;
 }
 
@@ -2789,7 +2805,7 @@ lean_obj::export! {
         l_Float32_instDecidableEqModel_decEq(u32, u32) -> u8; // Float32.instDecidableEqModel.decEq def (UInt32, UInt32) : UInt8
         l_Float32_instDecidableEqModel_decEq___boxed(O, O) -> O; // Float32.instDecidableEqModel.decEq (boxed)
     ];
-    aliases [l_Float32_Model_instAdd, l_Float32_Model_instBEq, l_Float32_Model_instDiv, l_Float32_Model_instMax, l_Float32_Model_instMin, l_Float32_Model_instMul, l_Float32_Model_instNeg, l_Float32_Model_instSub];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float32_Model_nan "Float32.Model.nan" u32, constant l_Float32_Model_inf "Float32.Model.inf" u32, constant l_Float32_Model_instLE "Float32.Model.instLE", constant l_Float32_Model_instLT "Float32.Model.instLT", constant l_Float32_Model_instInhabited "Float32.Model.instInhabited" u32] meta [];
@@ -2802,9 +2818,17 @@ lean_obj::export! {
         boxed l_Float32_Model_pack___boxed;
     }
     global l_Float32_Model_inf: u32 = crate::gen_constants::c_l_float32_model_inf;
+    global l_Float32_Model_instAdd = crate::gen_constants::c_l_float32_model_instadd;
+    global l_Float32_Model_instBEq = crate::gen_constants::c_l_float32_model_instbeq;
+    global l_Float32_Model_instDiv = crate::gen_constants::c_l_float32_model_instdiv;
     global l_Float32_Model_instInhabited: u32 = crate::gen_constants::c_l_float32_model_instinhabited;
     global l_Float32_Model_instLE = crate::gen_constants::c_l_float32_model_instle;
     global l_Float32_Model_instLT = crate::gen_constants::c_l_float32_model_instlt;
+    global l_Float32_Model_instMax = crate::gen_constants::c_l_float32_model_instmax;
+    global l_Float32_Model_instMin = crate::gen_constants::c_l_float32_model_instmin;
+    global l_Float32_Model_instMul = crate::gen_constants::c_l_float32_model_instmul;
+    global l_Float32_Model_instNeg = crate::gen_constants::c_l_float32_model_instneg;
+    global l_Float32_Model_instSub = crate::gen_constants::c_l_float32_model_instsub;
     global l_Float32_Model_nan: u32 = crate::gen_constants::c_l_float32_model_nan;
 }
 
@@ -2830,13 +2854,15 @@ lean_obj::export! {
         l_Float_Model_totalExponent(O, O) -> O; // Float.Model.totalExponent def (@& TObject, @& TObject) : TObject
         l_Float_Model_totalExponent___boxed(O, O) -> O; // Float.Model.totalExponent (boxed)
     ];
-    aliases [l_Float_Model_Format_binary32, l_Float_Model_Format_binary64];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Float_Model_Format_hm___autoParam "Float.Model.Format.hm._autoParam", constant l_Float_Model_Format_he___autoParam "Float.Model.Format.he._autoParam"];
     port "Nat.cast._at_.Float.Model.totalExponent.spec_0" = crate::arith::init::data::float::model::format::basic::nat_cast_at_total_exponent {
         fn l_Nat_cast___at___00Float_Model_totalExponent_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Float_Model_Format_binary32 = crate::gen_constants::c_l_float_model_format_binary32;
+    global l_Float_Model_Format_binary64 = crate::gen_constants::c_l_float_model_format_binary64;
     global l_Float_Model_Format_he___autoParam = crate::gen_constants::c_l_float_model_format_he_autoparam;
     global l_Float_Model_Format_hm___autoParam = crate::gen_constants::c_l_float_model_format_hm_autoparam;
 }
@@ -2972,7 +2998,7 @@ lean_obj::export! {
         l_Float_Model_UnpackedFloat_shiftToTargetExponent(O, O, O, O) -> O; // Float.Model.UnpackedFloat.shiftToTargetExponent def (@& Object, TObject, @& TObject, @& TObject) : Object
         l_Float_Model_UnpackedFloat_shiftToTargetExponent___boxed(O, O, O, O) -> O; // Float.Model.UnpackedFloat.shiftToTargetExponent (boxed)
     ];
-    aliases [l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -2983,6 +3009,7 @@ lean_obj::export! {
     port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0" = crate::arith::init::data::float::model::unpacked::round::repeat_tr_loop_at_shift_to_exponent {
         fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___at___00Float_Model_UnpackedFloat_shiftToExponent_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat = crate::gen_constants::c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat;
 }
 
 lean_obj::export! {
@@ -3019,7 +3046,7 @@ lean_obj::export! {
         l_Float_Model_UnpackedFloat_instReprSign_repr(u8, O) -> O; // Float.Model.UnpackedFloat.instReprSign.repr def (UInt8, @& TObject) : TObject
         l_Float_Model_UnpackedFloat_instReprSign_repr___boxed(O, O) -> O; // Float.Model.UnpackedFloat.instReprSign.repr (boxed)
     ];
-    aliases [l_Float_Model_UnpackedFloat_Sign_instDiv, l_Float_Model_UnpackedFloat_Sign_instMul, l_Float_Model_UnpackedFloat_Sign_instNeg, l_Float_Model_UnpackedFloat_Sign_instOrd, l_Float_Model_UnpackedFloat_instReprSign];
+    aliases [l_Float_Model_UnpackedFloat_instReprSign];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3027,6 +3054,10 @@ lean_obj::export! {
         fn l_Float_Model_UnpackedFloat_Sign_toBitVec(x0: u8 as lean_types::init::data::float::model::unpacked::sign::Sign) -> lean_types::init::prelude::BitVec;
         boxed l_Float_Model_UnpackedFloat_Sign_toBitVec___boxed;
     }
+    global l_Float_Model_UnpackedFloat_Sign_instDiv = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instdiv;
+    global l_Float_Model_UnpackedFloat_Sign_instMul = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instmul;
+    global l_Float_Model_UnpackedFloat_Sign_instNeg = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instneg;
+    global l_Float_Model_UnpackedFloat_Sign_instOrd = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instord;
 }
 
 lean_obj::export! {
@@ -3101,7 +3132,7 @@ lean_obj::export! {
         l_Std_Format_text_elim___redArg(O, O) -> O; // Std.Format.text.elim._redArg def (TObject, TObject) : TObject
         l___private_Init_Data_Format_Basic_0__Std_Format_spaceUptoLine_x27(O, O, O) -> O; // _private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine' def (TObject, TObject, TObject) : Object
     ];
-    aliases [l_Std_Format_instAppend, l_Std_Format_instBEqFlattenAllowability, l_Std_Format_instBEqFlattenBehavior, l_Std_Format_instCoeString, l_Std_Format_instInhabitedSpaceResult_default, l_Std_instToFormatFormat, l_Std_instToFormatString];
+    aliases [l_Std_Format_instBEqFlattenAllowability, l_Std_Format_instBEqFlattenBehavior, l_Std_Format_instInhabitedSpaceResult_default];
     globals [l_Std_Format_defIndent, l_Std_instInhabitedFormat, l_Std_instInhabitedFormat_default];
     scalar_globals [l_Std_Format_defUnicode: u8, l_Std_Format_instInhabitedFlattenBehavior: u8, l_Std_Format_instInhabitedFlattenBehavior_default: u8];
     port "Std.Format.bracket" = crate::core_data::init::data::format::basic::bracket {
@@ -3146,6 +3177,10 @@ lean_obj::export! {
     port "Std.instToFormatString._lam_0" = crate::core_data::init::data::format::basic::inst_to_format_string_lam {
         fn l_Std_instToFormatString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Std_Format_instAppend = crate::gen_constants::c_l_std_format_instappend;
+    global l_Std_Format_instCoeString = crate::gen_constants::c_l_std_format_instcoestring;
+    global l_Std_instToFormatFormat = crate::gen_constants::c_l_std_insttoformatformat;
+    global l_Std_instToFormatString = crate::gen_constants::c_l_std_insttoformatstring;
     port "Std.instToFormatFormat._lam_0" = crate::gen_constants::d_l_std_insttoformatformat_lam_0 {
         fn l_Std_instToFormatFormat___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_instToFormatFormat___lam__0___boxed;
@@ -3177,7 +3212,7 @@ lean_obj::export! {
         l_instToFormatProd(O, O, O, O) -> O; // instToFormatProd def (Erased, Erased, Object, Object) : Object
         l_instToFormatProd___redArg(O, O) -> O; // instToFormatProd._redArg def (Object, Object) : Object
     ];
-    aliases [l_instToFormatRaw];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3187,6 +3222,7 @@ lean_obj::export! {
     port "String.toFormat" = crate::core_data::init::data::format::instances::string_to_format {
         fn l_String_toFormat(x0: lean_obj::LString) -> lean_types::init::data::format::basic::Format;
     }
+    global l_instToFormatRaw = crate::gen_constants::c_l_insttoformatraw;
 }
 
 lean_obj::export! {
@@ -3211,7 +3247,7 @@ lean_obj::export! {
         l_Lean_Syntax_instToStringTSyntax___redArg() -> O; // Lean.Syntax.instToStringTSyntax._redArg def (Void) : Object
         l_Lean_Syntax_instToStringTSyntax___redArg___boxed(O) -> O; // Lean.Syntax.instToStringTSyntax._redArg (boxed)
     ];
-    aliases [l_Lean_Syntax_instToFormat, l_Lean_Syntax_instToString];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3225,6 +3261,8 @@ lean_obj::export! {
     port "Lean.Syntax.instToString._lam_0" = crate::core_data::init::data::format::syntax::syntax_inst_to_string_lam {
         fn l_Lean_Syntax_instToString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Lean_Syntax_instToFormat = crate::gen_constants::c_l_lean_syntax_insttoformat;
+    global l_Lean_Syntax_instToString = crate::gen_constants::c_l_lean_syntax_insttostring;
 }
 
 lean_obj::export! {
@@ -3256,7 +3294,7 @@ lean_obj::export! {
         l_instHashable___redArg() -> O; // instHashable._redArg def (Void) : Object
         l_instHashable___redArg___boxed(O) -> O; // instHashable._redArg (boxed)
     ];
-    aliases [l_instHashableBool, l_instHashableChar, l_instHashableInt, l_instHashableNat, l_instHashablePEmpty, l_instHashablePUnit, l_instHashableUInt16, l_instHashableUInt32, l_instHashableUInt64, l_instHashableUInt8, l_instHashableUSize];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3264,6 +3302,17 @@ lean_obj::export! {
         fn l_instHashableProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u64;
         boxed l_instHashableProd___redArg___lam__0___boxed;
     }
+    global l_instHashableBool = crate::gen_constants::c_l_insthashablebool;
+    global l_instHashableChar = crate::gen_constants::c_l_insthashablechar;
+    global l_instHashableInt = crate::gen_constants::c_l_insthashableint;
+    global l_instHashableNat = crate::gen_constants::c_l_insthashablenat;
+    global l_instHashablePEmpty = crate::gen_constants::c_l_insthashablepempty;
+    global l_instHashablePUnit = crate::gen_constants::c_l_insthashablepunit;
+    global l_instHashableUInt16 = crate::gen_constants::c_l_insthashableuint16;
+    global l_instHashableUInt32 = crate::gen_constants::c_l_insthashableuint32;
+    global l_instHashableUInt64 = crate::gen_constants::c_l_insthashableuint64;
+    global l_instHashableUInt8 = crate::gen_constants::c_l_insthashableuint8;
+    global l_instHashableUSize = crate::gen_constants::c_l_insthashableusize;
 }
 
 lean_obj::export! {
@@ -3324,7 +3373,7 @@ lean_obj::export! {
         l_Int_ofNat___boxed = lean_nat_to_int(O) -> O; // Int.ofNat (boxed, over its extern symbol)
         l_Int_sub___boxed = lean_int_sub(O borrowed, O borrowed) -> O; // Int.sub (boxed, over its extern symbol)
     ];
-    aliases [l_Int_instAdd, l_Int_instMax, l_Int_instMin, l_Int_instMul, l_Int_instNatPow, l_Int_instNegInt, l_Int_instSub, l_instIntCastInt, l_instNatCastInt];
+    aliases [];
     globals [l_Int_instDvd, l_Int_instInhabited, l_Int_instLEInt, l_Int_instLTInt];
     scalar_globals [];
     port "Int.pow" = crate::arith::init::data::int::basic::pow {
@@ -3334,6 +3383,15 @@ lean_obj::export! {
     port "instOfNat" = crate::arith::init::data::int::basic::inst_of_nat {
         fn l_instOfNat(x0: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_obj::Int>;
     }
+    global l_Int_instAdd = crate::gen_constants::c_l_int_instadd;
+    global l_Int_instMax = crate::gen_constants::c_l_int_instmax;
+    global l_Int_instMin = crate::gen_constants::c_l_int_instmin;
+    global l_Int_instMul = crate::gen_constants::c_l_int_instmul;
+    global l_Int_instNatPow = crate::gen_constants::c_l_int_instnatpow;
+    global l_Int_instNegInt = crate::gen_constants::c_l_int_instnegint;
+    global l_Int_instSub = crate::gen_constants::c_l_int_instsub;
+    global l_instIntCastInt = crate::gen_constants::c_l_instintcastint;
+    global l_instNatCastInt = crate::gen_constants::c_l_instnatcastint;
 }
 
 lean_obj::export! {
@@ -3346,7 +3404,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Basic] meta [];
     forward [
     ];
-    aliases [l_Int_instComplement, l_Int_instHShiftLeftNat, l_Int_instHShiftRightNat];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3362,6 +3420,9 @@ lean_obj::export! {
         fn l_Int_shiftRight(x0: &lean_obj::Int, x1: &lean_obj::Nat) -> lean_obj::Int;
         boxed l_Int_shiftRight___boxed;
     }
+    global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
+    global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
+    global l_Int_instHShiftRightNat = crate::gen_constants::c_l_int_insthshiftrightnat;
 }
 
 lean_obj::export! {
@@ -3381,7 +3442,7 @@ lean_obj::export! {
         l_Int_tdiv___boxed = lean_int_div(O borrowed, O borrowed) -> O; // Int.tdiv (boxed, over its extern symbol)
         l_Int_tmod___boxed = lean_int_mod(O borrowed, O borrowed) -> O; // Int.tmod (boxed, over its extern symbol)
     ];
-    aliases [l_Int_instDiv, l_Int_instMod];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3401,6 +3462,8 @@ lean_obj::export! {
         fn l_Int_fmod(x0: &lean_obj::Int, x1: &lean_obj::Int) -> lean_obj::Int;
         boxed l_Int_fmod___boxed;
     }
+    global l_Int_instDiv = crate::gen_constants::c_l_int_instdiv;
+    global l_Int_instMod = crate::gen_constants::c_l_int_instmod;
 }
 
 lean_obj::export! {
@@ -3566,7 +3629,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_Repr, runtime_initialize_Init_Data_String_Defs] meta [];
     forward [
     ];
-    aliases [l_Int_instRepr];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3574,6 +3637,7 @@ lean_obj::export! {
         fn l_Int_repr(x0: &lean_obj::Int) -> lean_obj::LString;
         boxed l_Int_repr___boxed;
     }
+    global l_Int_instRepr = crate::gen_constants::c_l_int_instrepr;
 }
 
 lean_obj::export! {
@@ -3994,7 +4058,7 @@ lean_obj::export! {
         l_List_tail_x21___redArg___boxed(O) -> O; // List.tail!._redArg (boxed)
         l___private_Init_Data_List_BasicAux_0__List_mapMonoMImp___at___00List_mapMono_spec__0___redArg(O, O) -> O; // _private.Init.Data.List.BasicAux.0.List.mapMonoMImp._at_.List.mapMono.spec_0._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_List_tacticSizeOf__list__dec];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4008,6 +4072,7 @@ lean_obj::export! {
         boxed l_List_getLast_x21___boxed;
         red_arg l_List_getLast_x21___redArg(x1 borrowed, x2 borrowed) boxed l_List_getLast_x21___redArg___boxed;
     }
+    global l_List_tacticSizeOf__list__dec = crate::gen_constants::c_l_list_tacticsizeof_list_dec;
 }
 
 lean_obj::export! {
@@ -4060,7 +4125,7 @@ lean_obj::export! {
         l_List_zipWithM_loop(O, O, O, O, O, O, O, O, O) -> O; // List.zipWithM.loop def (Erased, Object, Erased, Erased, Erased, TObject, TObject, TObject, Object) : TObject
         l_List_zipWithM_loop___redArg(O, O, O, O, O) -> O; // List.zipWithM.loop._redArg def (Object, TObject, TObject, TObject, Object) : TObject
     ];
-    aliases [l_List_instFunctor];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4085,6 +4150,7 @@ lean_obj::export! {
         fn l_List_mapM_loop(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_types::List<lean_obj::Obj>, x6: lean_types::List<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_List_mapM_loop___redArg(x1, x4, x5, x6);
     }
+    global l_List_instFunctor = crate::gen_constants::c_l_list_instfunctor;
 }
 
 lean_obj::export! {
@@ -4122,7 +4188,7 @@ lean_obj::export! {
         l_Nat_repeat___redArg(O, O, O) -> O; // Nat.repeat._redArg def (TObject, @& TObject, @& TObject) : TObject
         l_Nat_repeat___redArg___boxed(O, O, O) -> O; // Nat.repeat._redArg (boxed)
     ];
-    aliases [l_Nat_instMax];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Nat_instTransLt "Nat.instTransLt", constant l_Nat_instTransLe "Nat.instTransLe", constant l_Nat_instTransLtLe "Nat.instTransLtLe", constant l_Nat_instTransLeLt "Nat.instTransLeLt"] meta [];
@@ -4130,6 +4196,7 @@ lean_obj::export! {
         fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Nat, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___redArg(x1, x2, x3);
     }
+    global l_Nat_instMax = crate::gen_constants::c_l_nat_instmax;
     global l_Nat_instTransLe = crate::gen_constants::c_l_nat_insttransle;
     global l_Nat_instTransLeLt = crate::gen_constants::c_l_nat_insttranslelt;
     global l_Nat_instTransLt = crate::gen_constants::c_l_nat_insttranslt;
@@ -4157,7 +4224,7 @@ lean_obj::export! {
         l_Nat_shiftRight___boxed = lean_nat_shiftr(O borrowed, O borrowed) -> O; // Nat.shiftRight (boxed, over its extern symbol)
         l_Nat_xor___boxed = lean_nat_lxor(O borrowed, O borrowed) -> O; // Nat.xor (boxed, over its extern symbol)
     ];
-    aliases [l_Nat_instAndOp, l_Nat_instOrOp, l_Nat_instShiftLeft, l_Nat_instShiftRight, l_Nat_instXorOp];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4165,6 +4232,11 @@ lean_obj::export! {
         fn l_Nat_testBit(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
         boxed l_Nat_testBit___boxed;
     }
+    global l_Nat_instAndOp = crate::gen_constants::c_l_nat_instandop;
+    global l_Nat_instOrOp = crate::gen_constants::c_l_nat_instorop;
+    global l_Nat_instShiftLeft = crate::gen_constants::c_l_nat_instshiftleft;
+    global l_Nat_instShiftRight = crate::gen_constants::c_l_nat_instshiftright;
+    global l_Nat_instXorOp = crate::gen_constants::c_l_nat_instxorop;
 }
 
 lean_obj::export! {
@@ -4533,7 +4605,7 @@ lean_obj::export! {
         l_liftOption(O, O, O, O) -> O; // liftOption def (Erased, Erased, Object, TObject) : TObject
         l_liftOption___redArg(O, O) -> O; // liftOption._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_instAlternativeOption, l_instFunctorOption, l_instMonadExceptOfUnitOption, l_instMonadOption];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -4542,6 +4614,10 @@ lean_obj::export! {
         boxed l_Option_isNone___boxed;
         red_arg l_Option_isNone___redArg(x1 borrowed) boxed l_Option_isNone___redArg___boxed;
     }
+    global l_instAlternativeOption = crate::gen_constants::c_l_instalternativeoption;
+    global l_instFunctorOption = crate::gen_constants::c_l_instfunctoroption;
+    global l_instMonadExceptOfUnitOption = crate::gen_constants::c_l_instmonadexceptofunitoption;
+    global l_instMonadOption = crate::gen_constants::c_l_instmonadoption;
 }
 
 lean_obj::export! {
@@ -4670,7 +4746,7 @@ lean_obj::export! {
         l_ltOfOrd___redArg() -> O; // ltOfOrd._redArg def (Void) : Tagged
         l_ltOfOrd___redArg___boxed(O) -> O; // ltOfOrd._redArg (boxed)
     ];
-    aliases [l_instOrdBool, l_instOrdChar, l_instOrdInt, l_instOrdNat, l_instOrdOrdering, l_instReprOrdering];
+    aliases [l_instReprOrdering];
     globals [];
     scalar_globals [l_instInhabitedOrdering: u8, l_instInhabitedOrdering_default: u8];
     port "compareOn" = crate::core_data::init::data::ord::basic::compare_on {
@@ -4686,6 +4762,11 @@ lean_obj::export! {
         fn l_instOrdNat___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_instOrdNat___lam__0___boxed;
     }
+    global l_instOrdBool = crate::gen_constants::c_l_instordbool;
+    global l_instOrdChar = crate::gen_constants::c_l_instordchar;
+    global l_instOrdInt = crate::gen_constants::c_l_instordint;
+    global l_instOrdNat = crate::gen_constants::c_l_instordnat;
+    global l_instOrdOrdering = crate::gen_constants::c_l_instordordering;
 }
 
 lean_obj::export! {
@@ -4793,7 +4874,7 @@ lean_obj::export! {
         l_instHashableRat_hash(O) -> u64; // instHashableRat.hash def (@& Object) : UInt64
         l_instHashableRat_hash___boxed(O) -> O; // instHashableRat.hash (boxed)
     ];
-    aliases [l_Rat_instAdd, l_Rat_instDiv, l_Rat_instIntCast, l_Rat_instInv, l_Rat_instMax, l_Rat_instMin, l_Rat_instMul, l_Rat_instNatCast, l_Rat_instNeg, l_Rat_instOfScientific, l_Rat_instPowInt, l_Rat_instPowNat, l_Rat_instSub, l_instHashableRat, l_instReprRat, l_instToStringRat];
+    aliases [l_instHashableRat];
     globals [l_Rat_instLE, l_Rat_instLT, l_instInhabitedRat, l_Rat_den__nz___autoParam, l_Rat_normalize___auto__1, l_Rat_reduced___autoParam];
     scalar_globals [];
     port "Rat.add" = crate::arith::init::data::rat::basic::add {
@@ -4847,6 +4928,21 @@ lean_obj::export! {
     port "mkRat" = crate::arith::init::data::rat::basic::mk_rat {
         fn l_mkRat(x0: lean_obj::Int, x1: lean_obj::Nat) -> lean_types::init::data::rat::basic::Rat;
     }
+    global l_Rat_instAdd = crate::gen_constants::c_l_rat_instadd;
+    global l_Rat_instDiv = crate::gen_constants::c_l_rat_instdiv;
+    global l_Rat_instIntCast = crate::gen_constants::c_l_rat_instintcast;
+    global l_Rat_instInv = crate::gen_constants::c_l_rat_instinv;
+    global l_Rat_instMax = crate::gen_constants::c_l_rat_instmax;
+    global l_Rat_instMin = crate::gen_constants::c_l_rat_instmin;
+    global l_Rat_instMul = crate::gen_constants::c_l_rat_instmul;
+    global l_Rat_instNatCast = crate::gen_constants::c_l_rat_instnatcast;
+    global l_Rat_instNeg = crate::gen_constants::c_l_rat_instneg;
+    global l_Rat_instOfScientific = crate::gen_constants::c_l_rat_instofscientific;
+    global l_Rat_instPowInt = crate::gen_constants::c_l_rat_instpowint;
+    global l_Rat_instPowNat = crate::gen_constants::c_l_rat_instpownat;
+    global l_Rat_instSub = crate::gen_constants::c_l_rat_instsub;
+    global l_instReprRat = crate::gen_constants::c_l_instreprrat;
+    global l_instToStringRat = crate::gen_constants::c_l_insttostringrat;
 }
 
 lean_obj::export! {
@@ -4949,7 +5045,7 @@ lean_obj::export! {
     extern_boxed [
         l_USize_repr___boxed = lean_string_of_usize(usize) -> O; // USize.repr (boxed, over its extern symbol)
     ];
-    aliases [l_instReprBool, l_instReprChar, l_instReprEmpty, l_instReprNat, l_instReprPUnit, l_instReprRaw, l_instReprRaw__1, l_instReprSourceInfo, l_instReprString, l_instReprUInt16, l_instReprUInt32, l_instReprUInt64, l_instReprUInt8, l_instReprUSize, l_instReprUnit];
+    aliases [l_instReprSourceInfo];
     globals [l_instReprAtomBool, l_instReprAtomChar, l_instReprAtomInt, l_instReprAtomNat, l_instReprAtomString, l_instReprAtomUInt16, l_instReprAtomUInt32, l_instReprAtomUInt64, l_instReprAtomUInt8, l_instReprAtomUSize, l___private_Init_Data_Repr_0__Nat_reprArray];
     scalar_globals [];
     port "Char.quote" = crate::core_data::init::data::repr::char_quote {
@@ -5036,6 +5132,20 @@ lean_obj::export! {
         fn l_instReprUSize___lam__0(x0: usize, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_instReprUSize___lam__0___boxed;
     }
+    global l_instReprBool = crate::gen_constants::c_l_instreprbool;
+    global l_instReprChar = crate::gen_constants::c_l_instreprchar;
+    global l_instReprEmpty = crate::gen_constants::c_l_instreprempty;
+    global l_instReprNat = crate::gen_constants::c_l_instreprnat;
+    global l_instReprPUnit = crate::gen_constants::c_l_instreprpunit;
+    global l_instReprRaw = crate::gen_constants::c_l_instreprraw;
+    global l_instReprRaw__1 = crate::gen_constants::c_l_instreprraw_1;
+    global l_instReprString = crate::gen_constants::c_l_instreprstring;
+    global l_instReprUInt16 = crate::gen_constants::c_l_instrepruint16;
+    global l_instReprUInt32 = crate::gen_constants::c_l_instrepruint32;
+    global l_instReprUInt64 = crate::gen_constants::c_l_instrepruint64;
+    global l_instReprUInt8 = crate::gen_constants::c_l_instrepruint8;
+    global l_instReprUSize = crate::gen_constants::c_l_instreprusize;
+    global l_instReprUnit = crate::gen_constants::c_l_instreprunit;
     port "instReprTupleOfRepr._redArg._lam_0" = crate::gen_constants::d_l_instreprtupleofrepr_redarg_lam_0 {
         fn l_instReprTupleOfRepr___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -5316,7 +5426,7 @@ lean_obj::export! {
         l_Int8_ofNat___boxed = lean_int8_of_nat(O borrowed) -> u8; // Int8.ofNat (boxed, over its extern symbol)
         l_Int8_toInt___boxed = lean_int8_to_int(u8) -> O; // Int8.toInt (boxed, over its extern symbol)
     ];
-    aliases [l_ISize_instNeg, l_Int16_instNeg, l_Int32_instNeg, l_Int64_instNeg, l_Int8_instNeg, l_instAddISize, l_instAddInt16, l_instAddInt32, l_instAddInt64, l_instAddInt8, l_instAndOpISize, l_instAndOpInt16, l_instAndOpInt32, l_instAndOpInt64, l_instAndOpInt8, l_instComplementISize, l_instComplementInt16, l_instComplementInt32, l_instComplementInt64, l_instComplementInt8, l_instDivISize, l_instDivInt16, l_instDivInt32, l_instDivInt64, l_instDivInt8, l_instHashableISize, l_instHashableInt16, l_instHashableInt32, l_instHashableInt64, l_instHashableInt8, l_instMaxISize, l_instMaxInt16, l_instMaxInt32, l_instMaxInt64, l_instMaxInt8, l_instMinISize, l_instMinInt16, l_instMinInt32, l_instMinInt64, l_instMinInt8, l_instModISize, l_instModInt16, l_instModInt32, l_instModInt64, l_instModInt8, l_instMulISize, l_instMulInt16, l_instMulInt32, l_instMulInt64, l_instMulInt8, l_instOrOpISize, l_instOrOpInt16, l_instOrOpInt32, l_instOrOpInt64, l_instOrOpInt8, l_instPowISizeNat, l_instPowInt16Nat, l_instPowInt32Nat, l_instPowInt64Nat, l_instPowInt8Nat, l_instReprISize, l_instReprInt16, l_instReprInt32, l_instReprInt64, l_instReprInt8, l_instShiftLeftISize, l_instShiftLeftInt16, l_instShiftLeftInt32, l_instShiftLeftInt64, l_instShiftLeftInt8, l_instShiftRightISize, l_instShiftRightInt16, l_instShiftRightInt32, l_instShiftRightInt64, l_instShiftRightInt8, l_instSubISize, l_instSubInt16, l_instSubInt32, l_instSubInt64, l_instSubInt8, l_instToStringISize, l_instToStringInt16, l_instToStringInt32, l_instToStringInt64, l_instToStringInt8, l_instXorOpISize, l_instXorOpInt16, l_instXorOpInt32, l_instXorOpInt64, l_instXorOpInt8];
+    aliases [];
     globals [l_ISize_size, l_Int16_size, l_Int32_size, l_Int64_size, l_Int8_size, l_instLEISize, l_instLEInt16, l_instLEInt32, l_instLEInt64, l_instLEInt8, l_instLTISize, l_instLTInt16, l_instLTInt32, l_instLTInt64, l_instLTInt8, l_instReprAtomISize, l_instReprAtomInt16, l_instReprAtomInt32, l_instReprAtomInt64, l_instReprAtomInt8];
     scalar_globals [l_ISize_maxValue: usize, l_ISize_minValue: usize, l_Int16_maxValue: u16, l_Int16_minValue: u16, l_Int32_maxValue: u32, l_Int32_minValue: u32, l_Int64_maxValue: u64, l_Int64_minValue: u64, l_Int8_maxValue: u8, l_Int8_minValue: u8, l_instInhabitedISize: usize, l_instInhabitedInt16: u16, l_instInhabitedInt32: u32, l_instInhabitedInt64: u64, l_instInhabitedInt8: u8];
     port "Int16.pow" = crate::arith::init::data::s_int::basic::int16_pow {
@@ -5339,6 +5449,96 @@ lean_obj::export! {
         fn l_instToStringInt8___lam__0(x0: u8) -> lean_obj::Obj;
         boxed l_instToStringInt8___lam__0___boxed;
     }
+    global l_ISize_instNeg = crate::gen_constants::c_l_isize_instneg;
+    global l_Int16_instNeg = crate::gen_constants::c_l_int16_instneg;
+    global l_Int32_instNeg = crate::gen_constants::c_l_int32_instneg;
+    global l_Int64_instNeg = crate::gen_constants::c_l_int64_instneg;
+    global l_Int8_instNeg = crate::gen_constants::c_l_int8_instneg;
+    global l_instAddISize = crate::gen_constants::c_l_instaddisize;
+    global l_instAddInt16 = crate::gen_constants::c_l_instaddint16;
+    global l_instAddInt32 = crate::gen_constants::c_l_instaddint32;
+    global l_instAddInt64 = crate::gen_constants::c_l_instaddint64;
+    global l_instAddInt8 = crate::gen_constants::c_l_instaddint8;
+    global l_instAndOpISize = crate::gen_constants::c_l_instandopisize;
+    global l_instAndOpInt16 = crate::gen_constants::c_l_instandopint16;
+    global l_instAndOpInt32 = crate::gen_constants::c_l_instandopint32;
+    global l_instAndOpInt64 = crate::gen_constants::c_l_instandopint64;
+    global l_instAndOpInt8 = crate::gen_constants::c_l_instandopint8;
+    global l_instComplementISize = crate::gen_constants::c_l_instcomplementisize;
+    global l_instComplementInt16 = crate::gen_constants::c_l_instcomplementint16;
+    global l_instComplementInt32 = crate::gen_constants::c_l_instcomplementint32;
+    global l_instComplementInt64 = crate::gen_constants::c_l_instcomplementint64;
+    global l_instComplementInt8 = crate::gen_constants::c_l_instcomplementint8;
+    global l_instDivISize = crate::gen_constants::c_l_instdivisize;
+    global l_instDivInt16 = crate::gen_constants::c_l_instdivint16;
+    global l_instDivInt32 = crate::gen_constants::c_l_instdivint32;
+    global l_instDivInt64 = crate::gen_constants::c_l_instdivint64;
+    global l_instDivInt8 = crate::gen_constants::c_l_instdivint8;
+    global l_instHashableISize = crate::gen_constants::c_l_insthashableisize;
+    global l_instHashableInt16 = crate::gen_constants::c_l_insthashableint16;
+    global l_instHashableInt32 = crate::gen_constants::c_l_insthashableint32;
+    global l_instHashableInt64 = crate::gen_constants::c_l_insthashableint64;
+    global l_instHashableInt8 = crate::gen_constants::c_l_insthashableint8;
+    global l_instMaxISize = crate::gen_constants::c_l_instmaxisize;
+    global l_instMaxInt16 = crate::gen_constants::c_l_instmaxint16;
+    global l_instMaxInt32 = crate::gen_constants::c_l_instmaxint32;
+    global l_instMaxInt64 = crate::gen_constants::c_l_instmaxint64;
+    global l_instMaxInt8 = crate::gen_constants::c_l_instmaxint8;
+    global l_instMinISize = crate::gen_constants::c_l_instminisize;
+    global l_instMinInt16 = crate::gen_constants::c_l_instminint16;
+    global l_instMinInt32 = crate::gen_constants::c_l_instminint32;
+    global l_instMinInt64 = crate::gen_constants::c_l_instminint64;
+    global l_instMinInt8 = crate::gen_constants::c_l_instminint8;
+    global l_instModISize = crate::gen_constants::c_l_instmodisize;
+    global l_instModInt16 = crate::gen_constants::c_l_instmodint16;
+    global l_instModInt32 = crate::gen_constants::c_l_instmodint32;
+    global l_instModInt64 = crate::gen_constants::c_l_instmodint64;
+    global l_instModInt8 = crate::gen_constants::c_l_instmodint8;
+    global l_instMulISize = crate::gen_constants::c_l_instmulisize;
+    global l_instMulInt16 = crate::gen_constants::c_l_instmulint16;
+    global l_instMulInt32 = crate::gen_constants::c_l_instmulint32;
+    global l_instMulInt64 = crate::gen_constants::c_l_instmulint64;
+    global l_instMulInt8 = crate::gen_constants::c_l_instmulint8;
+    global l_instOrOpISize = crate::gen_constants::c_l_instoropisize;
+    global l_instOrOpInt16 = crate::gen_constants::c_l_instoropint16;
+    global l_instOrOpInt32 = crate::gen_constants::c_l_instoropint32;
+    global l_instOrOpInt64 = crate::gen_constants::c_l_instoropint64;
+    global l_instOrOpInt8 = crate::gen_constants::c_l_instoropint8;
+    global l_instPowISizeNat = crate::gen_constants::c_l_instpowisizenat;
+    global l_instPowInt16Nat = crate::gen_constants::c_l_instpowint16nat;
+    global l_instPowInt32Nat = crate::gen_constants::c_l_instpowint32nat;
+    global l_instPowInt64Nat = crate::gen_constants::c_l_instpowint64nat;
+    global l_instPowInt8Nat = crate::gen_constants::c_l_instpowint8nat;
+    global l_instReprISize = crate::gen_constants::c_l_instreprisize;
+    global l_instReprInt16 = crate::gen_constants::c_l_instreprint16;
+    global l_instReprInt32 = crate::gen_constants::c_l_instreprint32;
+    global l_instReprInt64 = crate::gen_constants::c_l_instreprint64;
+    global l_instReprInt8 = crate::gen_constants::c_l_instreprint8;
+    global l_instShiftLeftISize = crate::gen_constants::c_l_instshiftleftisize;
+    global l_instShiftLeftInt16 = crate::gen_constants::c_l_instshiftleftint16;
+    global l_instShiftLeftInt32 = crate::gen_constants::c_l_instshiftleftint32;
+    global l_instShiftLeftInt64 = crate::gen_constants::c_l_instshiftleftint64;
+    global l_instShiftLeftInt8 = crate::gen_constants::c_l_instshiftleftint8;
+    global l_instShiftRightISize = crate::gen_constants::c_l_instshiftrightisize;
+    global l_instShiftRightInt16 = crate::gen_constants::c_l_instshiftrightint16;
+    global l_instShiftRightInt32 = crate::gen_constants::c_l_instshiftrightint32;
+    global l_instShiftRightInt64 = crate::gen_constants::c_l_instshiftrightint64;
+    global l_instShiftRightInt8 = crate::gen_constants::c_l_instshiftrightint8;
+    global l_instSubISize = crate::gen_constants::c_l_instsubisize;
+    global l_instSubInt16 = crate::gen_constants::c_l_instsubint16;
+    global l_instSubInt32 = crate::gen_constants::c_l_instsubint32;
+    global l_instSubInt64 = crate::gen_constants::c_l_instsubint64;
+    global l_instSubInt8 = crate::gen_constants::c_l_instsubint8;
+    global l_instToStringISize = crate::gen_constants::c_l_insttostringisize;
+    global l_instToStringInt16 = crate::gen_constants::c_l_insttostringint16;
+    global l_instToStringInt32 = crate::gen_constants::c_l_insttostringint32;
+    global l_instToStringInt64 = crate::gen_constants::c_l_insttostringint64;
+    global l_instToStringInt8 = crate::gen_constants::c_l_insttostringint8;
+    global l_instXorOpISize = crate::gen_constants::c_l_instxoropisize;
+    global l_instXorOpInt16 = crate::gen_constants::c_l_instxoropint16;
+    global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
+    global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
+    global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
 }
 
 lean_obj::export! {
@@ -5767,13 +5967,14 @@ lean_obj::export! {
         l_Substring_Raw_Internal_takeWhile___boxed = lean_substring_takewhile(O, O) -> O; // Substring.Raw.Internal.takeWhile (boxed, over its extern symbol)
         l_Substring_Raw_Internal_toString___boxed = lean_substring_tostring(O) -> O; // Substring.Raw.Internal.toString (boxed, over its extern symbol)
     ];
-    aliases [l_String_instInhabited];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_String_instOfNatRaw "String.instOfNatRaw"] meta [];
     port "List.asString" = crate::core_data::init::data::string::bootstrap::list_as_string {
         fn l_List_asString(x0: lean_types::List<lean_types::Boxed<u32>>) -> lean_obj::LString;
     }
+    global l_String_instInhabited = crate::gen_constants::c_l_string_instinhabited;
     global l_String_instOfNatRaw = crate::gen_constants::c_l_string_instofnatraw;
 }
 
@@ -5791,7 +5992,7 @@ lean_obj::export! {
         l_String_compare___boxed = lean_string_compare(O borrowed, O borrowed) -> u8; // String.compare (boxed, over its extern symbol)
         l_String_decidableLT___boxed = lean_string_dec_lt(O borrowed, O borrowed) -> u8; // String.decidableLT (boxed, over its extern symbol)
     ];
-    aliases [l_String_instOrd];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_String_instLT "String.instLT", constant l_String_instLE "String.instLE", constant l_String_instLinearOrderPackage "String.instLinearOrderPackage"] meta [];
@@ -5810,6 +6011,7 @@ lean_obj::export! {
     global l_String_instLE = crate::gen_constants::c_l_string_instle;
     global l_String_instLT = crate::gen_constants::c_l_string_instlt;
     global l_String_instLinearOrderPackage = crate::gen_constants::c_l_string_instlinearorderpackage;
+    global l_String_instOrd = crate::gen_constants::c_l_string_instord;
 }
 
 lean_obj::export! {
@@ -5942,7 +6144,7 @@ lean_obj::export! {
         l_String_markLinear___boxed = lean_string_mark_linear(O) -> O; // String.markLinear (boxed, over its extern symbol)
         l_String_propagateMark___boxed = lean_string_propagate_mark(O borrowed, O) -> O; // String.propagateMark (boxed, over its extern symbol)
     ];
-    aliases [l_String_instCoeSlice, l_String_instHAddRawSlice, l_String_instHAddSliceRaw, l_String_instHSubRawSlice, l_String_instInhabitedSlice, l_instAppendString];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -5957,6 +6159,12 @@ lean_obj::export! {
     port "String.toSlice" = crate::core_data::init::data::string::defs::string_to_slice {
         fn l_String_toSlice(x0: lean_obj::LString) -> lean_types::init::data::string::defs::Slice;
     }
+    global l_String_instCoeSlice = crate::gen_constants::c_l_string_instcoeslice;
+    global l_String_instHAddRawSlice = crate::gen_constants::c_l_string_insthaddrawslice;
+    global l_String_instHAddSliceRaw = crate::gen_constants::c_l_string_insthaddsliceraw;
+    global l_String_instHSubRawSlice = crate::gen_constants::c_l_string_insthsubrawslice;
+    global l_String_instInhabitedSlice = crate::gen_constants::c_l_string_instinhabitedslice;
+    global l_instAppendString = crate::gen_constants::c_l_instappendstring;
 }
 
 lean_obj::export! {
@@ -6174,13 +6382,14 @@ lean_obj::export! {
         l_String_revPositionsFrom___redArg___boxed(O) -> O; // String.revPositionsFrom._redArg (boxed)
         l_String_revPositions___boxed(O) -> O; // String.revPositions (boxed)
     ];
-    aliases [l_String_Slice_instInhabitedByteIterator, l_String_Slice_instInhabitedByteIterator_default, l_String_Slice_instInhabitedRevByteIterator];
+    aliases [l_String_Slice_instInhabitedByteIterator, l_String_Slice_instInhabitedByteIterator_default];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     port "String.Internal.foldlImpl" = crate::core_data::init::data::string::iterate::string_foldl_impl {
         fn lean_string_foldl(x0: lean_obj::Obj, x1: lean_obj::LString, x2: lean_obj::LString) -> lean_obj::LString;
     }
+    global l_String_Slice_instInhabitedRevByteIterator = crate::gen_constants::c_l_string_slice_instinhabitedrevbyteiterator;
 }
 
 lean_obj::export! {
@@ -6218,7 +6427,7 @@ lean_obj::export! {
         l_String_getUTF8Byte___boxed = lean_string_get_byte_fast(O borrowed, O, void) -> u8; // String.getUTF8Byte (boxed, over its extern symbol)
         l_String_getUtf8Byte___boxed = lean_string_get_byte_fast(O, O, void) -> u8; // String.getUtf8Byte (boxed, over its extern symbol)
     ];
-    aliases [l_String_instHAddCharRaw, l_String_instHAddRaw, l_String_instHAddRawChar, l_String_instHAddRaw__1, l_String_instHSubRaw, l_String_instHSubRawChar];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_String_instLERaw "String.instLERaw", constant l_String_instLTRaw "String.instLTRaw"] meta [];
@@ -6228,6 +6437,12 @@ lean_obj::export! {
     port "String.Pos.Raw.Internal.minImpl" = crate::core_data::init::data::string::pos_raw::string_pos_min_impl {
         fn lean_string_pos_min(x0: lean_types::init::prelude::PosRaw, x1: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::PosRaw;
     }
+    global l_String_instHAddCharRaw = crate::gen_constants::c_l_string_insthaddcharraw;
+    global l_String_instHAddRaw = crate::gen_constants::c_l_string_insthaddraw;
+    global l_String_instHAddRawChar = crate::gen_constants::c_l_string_insthaddrawchar;
+    global l_String_instHAddRaw__1 = crate::gen_constants::c_l_string_insthaddraw_1;
+    global l_String_instHSubRaw = crate::gen_constants::c_l_string_insthsubraw;
+    global l_String_instHSubRawChar = crate::gen_constants::c_l_string_insthsubrawchar;
     global l_String_instLERaw = crate::gen_constants::c_l_string_instleraw;
     global l_String_instLTRaw = crate::gen_constants::c_l_string_instltraw;
 }
@@ -6559,7 +6774,7 @@ lean_obj::export! {
         l_String_Slice_hash___boxed = lean_slice_hash(O borrowed) -> u64; // String.Slice.hash (boxed, over its extern symbol)
         l_String_Slice_instDecidableLt___boxed = lean_slice_dec_lt(O borrowed, O borrowed) -> u8; // String.Slice.instDecidableLt (boxed, over its extern symbol)
     ];
-    aliases [l_String_Slice_instBEq, l_String_Slice_instHAppend, l_String_Slice_instHashable, l_String_Slice_instOrd, l_String_Slice_instToFormat, l_String_Slice_instToString];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_String_Slice_instLT "String.Slice.instLT", constant l_String_Slice_instLE "String.Slice.instLE"] meta [];
@@ -6574,8 +6789,14 @@ lean_obj::export! {
     port "String.Slice.trimAscii" = crate::core_data::init::data::string::slice::slice_trim_ascii {
         fn l_String_Slice_trimAscii(x0: lean_types::init::data::string::defs::Slice) -> lean_types::init::data::string::defs::Slice;
     }
+    global l_String_Slice_instBEq = crate::gen_constants::c_l_string_slice_instbeq;
+    global l_String_Slice_instHAppend = crate::gen_constants::c_l_string_slice_insthappend;
+    global l_String_Slice_instHashable = crate::gen_constants::c_l_string_slice_insthashable;
     global l_String_Slice_instLE = crate::gen_constants::c_l_string_slice_instle;
     global l_String_Slice_instLT = crate::gen_constants::c_l_string_slice_instlt;
+    global l_String_Slice_instOrd = crate::gen_constants::c_l_string_slice_instord;
+    global l_String_Slice_instToFormat = crate::gen_constants::c_l_string_slice_insttoformat;
+    global l_String_Slice_instToString = crate::gen_constants::c_l_string_slice_insttostring;
 }
 
 lean_obj::export! {
@@ -6660,7 +6881,7 @@ lean_obj::export! {
         l_Substring_toString(O) -> O; // Substring.toString def (@& Object) : Object
         l_Substring_toString___boxed(O) -> O; // Substring.toString (boxed)
     ];
-    aliases [l_Substring_Raw_hasBeq];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6710,6 +6931,7 @@ lean_obj::export! {
     port "Substring.Raw.repair" = crate::core_data::init::data::string::substring::substring_repair {
         fn l_Substring_Raw_repair(x0: lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::SubstringRaw;
     }
+    global l_Substring_Raw_hasBeq = crate::gen_constants::c_l_substring_raw_hasbeq;
 }
 
 lean_obj::export! {
@@ -6874,7 +7096,7 @@ lean_obj::export! {
         l_instToStringULift(O, O) -> O; // instToStringULift def (Erased, Object) : Object
         l_instToStringULift___redArg(O) -> O; // instToStringULift._redArg def (Object) : Object
     ];
-    aliases [l_instToStringBool, l_instToStringChar, l_instToStringFormat, l_instToStringNat, l_instToStringPUnit, l_instToStringRaw, l_instToStringRaw__1, l_instToStringString, l_instToStringUInt16, l_instToStringUInt32, l_instToStringUInt64, l_instToStringUInt8, l_instToStringUSize];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6895,6 +7117,19 @@ lean_obj::export! {
         fn l_instToStringString___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_instToStringString___lam__0___boxed;
     }
+    global l_instToStringBool = crate::gen_constants::c_l_insttostringbool;
+    global l_instToStringChar = crate::gen_constants::c_l_insttostringchar;
+    global l_instToStringFormat = crate::gen_constants::c_l_insttostringformat;
+    global l_instToStringNat = crate::gen_constants::c_l_insttostringnat;
+    global l_instToStringPUnit = crate::gen_constants::c_l_insttostringpunit;
+    global l_instToStringRaw = crate::gen_constants::c_l_insttostringraw;
+    global l_instToStringRaw__1 = crate::gen_constants::c_l_insttostringraw_1;
+    global l_instToStringString = crate::gen_constants::c_l_insttostringstring;
+    global l_instToStringUInt16 = crate::gen_constants::c_l_insttostringuint16;
+    global l_instToStringUInt32 = crate::gen_constants::c_l_insttostringuint32;
+    global l_instToStringUInt64 = crate::gen_constants::c_l_insttostringuint64;
+    global l_instToStringUInt8 = crate::gen_constants::c_l_insttostringuint8;
+    global l_instToStringUSize = crate::gen_constants::c_l_insttostringusize;
 }
 
 lean_obj::export! {
@@ -6912,7 +7147,7 @@ lean_obj::export! {
         l_instToStringList(O, O) -> O; // instToStringList def (Erased, Object) : Object
         l_instToStringList___redArg(O) -> O; // instToStringList._redArg def (Object) : Object
     ];
-    aliases [l_instToStringByteArray, l_instToStringInt];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6920,6 +7155,8 @@ lean_obj::export! {
         fn l_List_toString(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_obj::LString;
         red_arg l_List_toString___redArg(x1, x2);
     }
+    global l_instToStringByteArray = crate::gen_constants::c_l_insttostringbytearray;
+    global l_instToStringInt = crate::gen_constants::c_l_insttostringint;
 }
 
 lean_obj::export! {
@@ -6933,7 +7170,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Data_String_Substring, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search] meta [];
     forward [
     ];
-    aliases [l_Lean_Name_instToString];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6973,6 +7210,7 @@ lean_obj::export! {
         fn l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0(x0: lean_obj::Obj, x1: u8) -> lean_obj::Obj;
         boxed l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0___boxed;
     }
+    global l_Lean_Name_instToString = crate::gen_constants::c_l_lean_name_insttostring;
     port "Lean.Name.instToString._lam_0" = crate::gen_constants::d_l_lean_name_insttostring_lam_0 {
         fn l_Lean_Name_instToString___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -7112,7 +7350,7 @@ lean_obj::export! {
         l_instMinUInt64___lam__0___boxed(O, O) -> O; // instMinUInt64._lam_0 (boxed)
         l_instMinUInt8___lam__0___boxed(O, O) -> O; // instMinUInt8._lam_0 (boxed)
     ];
-    aliases [l_instAddUInt16, l_instAddUInt64, l_instAddUInt8, l_instAndOpUInt16, l_instAndOpUInt32, l_instAndOpUInt64, l_instAndOpUInt8, l_instAndOpUSize, l_instComplementUInt16, l_instComplementUInt32, l_instComplementUInt64, l_instComplementUInt8, l_instComplementUSize, l_instDivUInt16, l_instDivUInt32, l_instDivUInt64, l_instDivUInt8, l_instDivUSize, l_instHModUInt16Nat, l_instHModUInt32Nat, l_instHModUInt64Nat, l_instHModUInt8Nat, l_instHModUSizeNat, l_instMaxUInt16, l_instMaxUInt64, l_instMaxUInt8, l_instMaxUSize, l_instMinUInt16, l_instMinUInt64, l_instMinUInt8, l_instMinUSize, l_instModUInt16, l_instModUInt32, l_instModUInt64, l_instModUInt8, l_instModUSize, l_instMulUInt16, l_instMulUInt32, l_instMulUInt64, l_instMulUInt8, l_instMulUSize, l_instNegUInt16, l_instNegUInt32, l_instNegUInt64, l_instNegUInt8, l_instNegUSize, l_instOrOpUInt16, l_instOrOpUInt32, l_instOrOpUInt64, l_instOrOpUInt8, l_instOrOpUSize, l_instPowUInt16Nat, l_instPowUInt32Nat, l_instPowUInt64Nat, l_instPowUInt8Nat, l_instPowUSizeNat, l_instShiftLeftUInt16, l_instShiftLeftUInt32, l_instShiftLeftUInt64, l_instShiftLeftUInt8, l_instShiftLeftUSize, l_instShiftRightUInt16, l_instShiftRightUInt32, l_instShiftRightUInt64, l_instShiftRightUInt8, l_instShiftRightUSize, l_instSubUInt16, l_instSubUInt64, l_instSubUInt8, l_instXorOpUInt16, l_instXorOpUInt32, l_instXorOpUInt64, l_instXorOpUInt8, l_instXorOpUSize];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_instLTUInt16 "instLTUInt16", constant l_instLEUInt16 "instLEUInt16", constant l_instLTUInt64 "instLTUInt64", constant l_instLEUInt64 "instLEUInt64"] meta [];
@@ -7136,10 +7374,84 @@ lean_obj::export! {
         fn l_instMinUSize___lam__0(x0: usize, x1: usize) -> usize;
         boxed l_instMinUSize___lam__0___boxed;
     }
+    global l_instAddUInt16 = crate::gen_constants::c_l_instadduint16;
+    global l_instAddUInt64 = crate::gen_constants::c_l_instadduint64;
+    global l_instAddUInt8 = crate::gen_constants::c_l_instadduint8;
+    global l_instAndOpUInt16 = crate::gen_constants::c_l_instandopuint16;
+    global l_instAndOpUInt32 = crate::gen_constants::c_l_instandopuint32;
+    global l_instAndOpUInt64 = crate::gen_constants::c_l_instandopuint64;
+    global l_instAndOpUInt8 = crate::gen_constants::c_l_instandopuint8;
+    global l_instAndOpUSize = crate::gen_constants::c_l_instandopusize;
+    global l_instComplementUInt16 = crate::gen_constants::c_l_instcomplementuint16;
+    global l_instComplementUInt32 = crate::gen_constants::c_l_instcomplementuint32;
+    global l_instComplementUInt64 = crate::gen_constants::c_l_instcomplementuint64;
+    global l_instComplementUInt8 = crate::gen_constants::c_l_instcomplementuint8;
+    global l_instComplementUSize = crate::gen_constants::c_l_instcomplementusize;
+    global l_instDivUInt16 = crate::gen_constants::c_l_instdivuint16;
+    global l_instDivUInt32 = crate::gen_constants::c_l_instdivuint32;
+    global l_instDivUInt64 = crate::gen_constants::c_l_instdivuint64;
+    global l_instDivUInt8 = crate::gen_constants::c_l_instdivuint8;
+    global l_instDivUSize = crate::gen_constants::c_l_instdivusize;
+    global l_instHModUInt16Nat = crate::gen_constants::c_l_insthmoduint16nat;
+    global l_instHModUInt32Nat = crate::gen_constants::c_l_insthmoduint32nat;
+    global l_instHModUInt64Nat = crate::gen_constants::c_l_insthmoduint64nat;
+    global l_instHModUInt8Nat = crate::gen_constants::c_l_insthmoduint8nat;
+    global l_instHModUSizeNat = crate::gen_constants::c_l_insthmodusizenat;
     global l_instLEUInt16 = crate::gen_constants::c_l_instleuint16;
     global l_instLEUInt64 = crate::gen_constants::c_l_instleuint64;
     global l_instLTUInt16 = crate::gen_constants::c_l_instltuint16;
     global l_instLTUInt64 = crate::gen_constants::c_l_instltuint64;
+    global l_instMaxUInt16 = crate::gen_constants::c_l_instmaxuint16;
+    global l_instMaxUInt64 = crate::gen_constants::c_l_instmaxuint64;
+    global l_instMaxUInt8 = crate::gen_constants::c_l_instmaxuint8;
+    global l_instMaxUSize = crate::gen_constants::c_l_instmaxusize;
+    global l_instMinUInt16 = crate::gen_constants::c_l_instminuint16;
+    global l_instMinUInt64 = crate::gen_constants::c_l_instminuint64;
+    global l_instMinUInt8 = crate::gen_constants::c_l_instminuint8;
+    global l_instMinUSize = crate::gen_constants::c_l_instminusize;
+    global l_instModUInt16 = crate::gen_constants::c_l_instmoduint16;
+    global l_instModUInt32 = crate::gen_constants::c_l_instmoduint32;
+    global l_instModUInt64 = crate::gen_constants::c_l_instmoduint64;
+    global l_instModUInt8 = crate::gen_constants::c_l_instmoduint8;
+    global l_instModUSize = crate::gen_constants::c_l_instmodusize;
+    global l_instMulUInt16 = crate::gen_constants::c_l_instmuluint16;
+    global l_instMulUInt32 = crate::gen_constants::c_l_instmuluint32;
+    global l_instMulUInt64 = crate::gen_constants::c_l_instmuluint64;
+    global l_instMulUInt8 = crate::gen_constants::c_l_instmuluint8;
+    global l_instMulUSize = crate::gen_constants::c_l_instmulusize;
+    global l_instNegUInt16 = crate::gen_constants::c_l_instneguint16;
+    global l_instNegUInt32 = crate::gen_constants::c_l_instneguint32;
+    global l_instNegUInt64 = crate::gen_constants::c_l_instneguint64;
+    global l_instNegUInt8 = crate::gen_constants::c_l_instneguint8;
+    global l_instNegUSize = crate::gen_constants::c_l_instnegusize;
+    global l_instOrOpUInt16 = crate::gen_constants::c_l_instoropuint16;
+    global l_instOrOpUInt32 = crate::gen_constants::c_l_instoropuint32;
+    global l_instOrOpUInt64 = crate::gen_constants::c_l_instoropuint64;
+    global l_instOrOpUInt8 = crate::gen_constants::c_l_instoropuint8;
+    global l_instOrOpUSize = crate::gen_constants::c_l_instoropusize;
+    global l_instPowUInt16Nat = crate::gen_constants::c_l_instpowuint16nat;
+    global l_instPowUInt32Nat = crate::gen_constants::c_l_instpowuint32nat;
+    global l_instPowUInt64Nat = crate::gen_constants::c_l_instpowuint64nat;
+    global l_instPowUInt8Nat = crate::gen_constants::c_l_instpowuint8nat;
+    global l_instPowUSizeNat = crate::gen_constants::c_l_instpowusizenat;
+    global l_instShiftLeftUInt16 = crate::gen_constants::c_l_instshiftleftuint16;
+    global l_instShiftLeftUInt32 = crate::gen_constants::c_l_instshiftleftuint32;
+    global l_instShiftLeftUInt64 = crate::gen_constants::c_l_instshiftleftuint64;
+    global l_instShiftLeftUInt8 = crate::gen_constants::c_l_instshiftleftuint8;
+    global l_instShiftLeftUSize = crate::gen_constants::c_l_instshiftleftusize;
+    global l_instShiftRightUInt16 = crate::gen_constants::c_l_instshiftrightuint16;
+    global l_instShiftRightUInt32 = crate::gen_constants::c_l_instshiftrightuint32;
+    global l_instShiftRightUInt64 = crate::gen_constants::c_l_instshiftrightuint64;
+    global l_instShiftRightUInt8 = crate::gen_constants::c_l_instshiftrightuint8;
+    global l_instShiftRightUSize = crate::gen_constants::c_l_instshiftrightusize;
+    global l_instSubUInt16 = crate::gen_constants::c_l_instsubuint16;
+    global l_instSubUInt64 = crate::gen_constants::c_l_instsubuint64;
+    global l_instSubUInt8 = crate::gen_constants::c_l_instsubuint8;
+    global l_instXorOpUInt16 = crate::gen_constants::c_l_instxoropuint16;
+    global l_instXorOpUInt32 = crate::gen_constants::c_l_instxoropuint32;
+    global l_instXorOpUInt64 = crate::gen_constants::c_l_instxoropuint64;
+    global l_instXorOpUInt8 = crate::gen_constants::c_l_instxoropuint8;
+    global l_instXorOpUSize = crate::gen_constants::c_l_instxoropusize;
 }
 
 lean_obj::export! {
@@ -7179,7 +7491,7 @@ lean_obj::export! {
         l_USize_sub___boxed(O, O) -> O; // USize.sub (boxed)
         l_USize_toNat___boxed(O) -> O; // USize.toNat (boxed)
     ];
-    aliases [l_instAddUInt32, l_instAddUSize, l_instSubUInt32, l_instSubUSize];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_instLTUSize "instLTUSize", constant l_instLEUSize "instLEUSize"] meta [];
@@ -7283,8 +7595,12 @@ lean_obj::export! {
         fn l_USize_instOfNat(x0: &lean_obj::Nat) -> usize;
         boxed l_USize_instOfNat___boxed;
     }
+    global l_instAddUInt32 = crate::gen_constants::c_l_instadduint32;
+    global l_instAddUSize = crate::gen_constants::c_l_instaddusize;
     global l_instLEUSize = crate::gen_constants::c_l_instleusize;
     global l_instLTUSize = crate::gen_constants::c_l_instltusize;
+    global l_instSubUInt32 = crate::gen_constants::c_l_instsubuint32;
+    global l_instSubUSize = crate::gen_constants::c_l_instsubusize;
 }
 
 lean_obj::export! {
@@ -7368,7 +7684,7 @@ lean_obj::export! {
         l_outOfBounds(O, O) -> O; // outOfBounds def (Erased, @& TObject) : TObject
         l_outOfBounds___boxed(O, O) -> O; // outOfBounds (boxed)
     ];
-    aliases [l_Lean_Syntax_instGetElemNatTrue];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_LawfulGetElem_getElem_x3f__def___autoParam "LawfulGetElem.getElem?_def._autoParam", constant l_LawfulGetElem_getElem_x21__def___autoParam "LawfulGetElem.getElem!_def._autoParam"];
@@ -7381,6 +7697,7 @@ lean_obj::export! {
         fn l_Lean_Syntax_instGetElemNatTrue___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: _ O) -> lean_obj::Obj;
         boxed l_Lean_Syntax_instGetElemNatTrue___lam__0___boxed;
     }
+    global l_Lean_Syntax_instGetElemNatTrue = crate::gen_constants::c_l_lean_syntax_instgetelemnattrue;
     global l_LawfulGetElem_getElem_x21__def___autoParam = crate::gen_constants::c_l_lawfulgetelem_getelem_x21_def_autoparam;
     global l_LawfulGetElem_getElem_x3f__def___autoParam = crate::gen_constants::c_l_lawfulgetelem_getelem_x3f_def_autoparam;
     port "outOfBounds._redArg" = crate::gen_constants::d_l_outofbounds_redarg {
@@ -8354,7 +8671,7 @@ lean_obj::export! {
         l_Lean_Internal_hasLLVMBackend___boxed = lean_internal_has_llvm_backend(O) -> u8; // Lean.Internal.hasLLVMBackend (boxed, over its extern symbol)
         l_Lean_getGithash___boxed = lean_get_githash(O) -> O; // Lean.getGithash (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Name_instRepr, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNameMkStr1, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
+    aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved];
     globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1];
     scalar_globals [l_Lean_idBeginEscape: u32, l_Lean_idEndEscape: u32, l_Lean_version_isRelease: u8];
     port "Lean.isLetterLike" = crate::core_data::init::meta::defs::is_letter_like {
@@ -8759,6 +9076,27 @@ lean_obj::export! {
     port "Substring.Raw.toName" = crate::core_data::init::meta::defs::substring_raw_to_name {
         fn l_Substring_Raw_toName(x0: lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::Name;
     }
+    global l_Lean_Name_instRepr = crate::gen_constants::c_l_lean_name_instrepr;
+    global l_Lean_Syntax_instBEq = crate::gen_constants::c_l_lean_syntax_instbeq;
+    global l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil;
+    global l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil;
+    global l_Lean_TSyntax_instCoeCharLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoecharlitterm;
+    global l_Lean_TSyntax_instCoeIdentLevel = crate::gen_constants::c_l_lean_tsyntax_instcoeidentlevel;
+    global l_Lean_TSyntax_instCoeIdentTerm = crate::gen_constants::c_l_lean_tsyntax_instcoeidentterm;
+    global l_Lean_TSyntax_instCoeNameLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenamelitterm;
+    global l_Lean_TSyntax_instCoeNumLitPrec = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprec;
+    global l_Lean_TSyntax_instCoeNumLitPrio = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprio;
+    global l_Lean_TSyntax_instCoeNumLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitterm;
+    global l_Lean_TSyntax_instCoeScientificLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoescientificlitterm;
+    global l_Lean_TSyntax_instCoeStrLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoestrlitterm;
+    global l_Lean_instQuoteBoolMkStr1 = crate::gen_constants::c_l_lean_instquoteboolmkstr1;
+    global l_Lean_instQuoteCharCharLitKind = crate::gen_constants::c_l_lean_instquotecharcharlitkind;
+    global l_Lean_instQuoteNameMkStr1 = crate::gen_constants::c_l_lean_instquotenamemkstr1;
+    global l_Lean_instQuoteNatNumLitKind = crate::gen_constants::c_l_lean_instquotenatnumlitkind;
+    global l_Lean_instQuoteRawMkStr1 = crate::gen_constants::c_l_lean_instquoterawmkstr1;
+    global l_Lean_instQuoteStringStrLitKind = crate::gen_constants::c_l_lean_instquotestringstrlitkind;
+    global l_Lean_instQuoteTermMkStr1 = crate::gen_constants::c_l_lean_instquotetermmkstr1;
+    global l_Lean_origin = crate::gen_constants::c_l_lean_origin;
 }
 
 lean_obj::export! {
@@ -8833,13 +9171,14 @@ lean_obj::export! {
         l_Lean_Meta_instBEqTransparencyMode_beq(u8, u8) -> u8; // Lean.Meta.instBEqTransparencyMode.beq def (UInt8, UInt8) : UInt8
         l_Lean_Meta_instBEqTransparencyMode_beq___boxed(O, O) -> O; // Lean.Meta.instBEqTransparencyMode.beq (boxed)
     ];
-    aliases [l_Lean_Meta_DSimp_instBEqConfig, l_Lean_Meta_DSimp_instInhabitedConfig, l_Lean_Meta_DSimp_instInhabitedConfig_default, l_Lean_Meta_Simp_instBEqConfig, l_Lean_Meta_Simp_instInhabitedConfig, l_Lean_Meta_Simp_instInhabitedConfig_default, l_Lean_Meta_instBEqEtaStructMode, l_Lean_Meta_instBEqOccurrences, l_Lean_Meta_instBEqTransparencyMode, l_Lean_Meta_instCoeListNatOccurrences, l_Lean_instInhabitedNameGenerator, l_Lean_instInhabitedNameGenerator_default];
+    aliases [l_Lean_Meta_DSimp_instBEqConfig, l_Lean_Meta_DSimp_instInhabitedConfig, l_Lean_Meta_DSimp_instInhabitedConfig_default, l_Lean_Meta_Simp_instBEqConfig, l_Lean_Meta_Simp_instInhabitedConfig, l_Lean_Meta_Simp_instInhabitedConfig_default, l_Lean_Meta_instBEqEtaStructMode, l_Lean_Meta_instBEqOccurrences, l_Lean_Meta_instBEqTransparencyMode, l_Lean_instInhabitedNameGenerator, l_Lean_instInhabitedNameGenerator_default];
     globals [l_Lean_Meta_Simp_defaultMaxSteps, l_Lean_Meta_instInhabitedOccurrences, l_Lean_Meta_instInhabitedOccurrences_default];
     scalar_globals [l_Lean_Meta_instInhabitedEtaStructMode: u8, l_Lean_Meta_instInhabitedEtaStructMode_default: u8, l_Lean_Meta_instInhabitedTransparencyMode: u8, l_Lean_Meta_instInhabitedTransparencyMode_default: u8];
     port "Lean.Meta.instCoeListNatOccurrences._lam_0" = crate::core_data::init::meta_types::inst_coe_list_nat_occurrences_lam {
         fn l_Lean_Meta_instCoeListNatOccurrences___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Meta_Simp_neutralConfig = crate::core_data::init::meta_types::simp_neutral_config;
+    global l_Lean_Meta_instCoeListNatOccurrences = crate::gen_constants::c_l_lean_meta_instcoelistnatoccurrences;
 }
 
 lean_obj::export! {
@@ -8956,7 +9295,7 @@ lean_obj::export! {
         l_Lean_Omega_positivize_x3f(O) -> O; // Lean.Omega.positivize? def (Object) : TObject
         l_Lean_Omega_tidy(O) -> O; // Lean.Omega.tidy def (Object) : Object
     ];
-    aliases [l_Lean_Omega_Constraint_instToString, l_Lean_Omega_Constraint_trivial, l_Lean_Omega_instBEqConstraint, l_Lean_Omega_instReprConstraint];
+    aliases [l_Lean_Omega_instBEqConstraint, l_Lean_Omega_instReprConstraint];
     globals [l_Lean_Omega_Constraint_impossible];
     scalar_globals [];
     port "Lean.Omega.Constraint.isImpossible" = crate::tactics::init::omega::constraint::is_impossible {
@@ -8989,6 +9328,8 @@ lean_obj::export! {
         fn l_Lean_Omega_bmod__coeffs(x0: lean_obj::Nat, x1: &lean_obj::Nat, x2: lean_types::List<lean_obj::Int>) -> lean_types::List<lean_obj::Int>;
         boxed l_Lean_Omega_bmod__coeffs___boxed;
     }
+    global l_Lean_Omega_Constraint_instToString = crate::gen_constants::c_l_lean_omega_constraint_insttostring;
+    global l_Lean_Omega_Constraint_trivial = crate::gen_constants::c_l_lean_omega_constraint_trivial;
 }
 
 lean_obj::export! {
@@ -9011,7 +9352,7 @@ lean_obj::export! {
         l_List_zipWithAll___at___00Lean_Omega_IntList_combo_spec__0___boxed(O, O, O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.combo.spec_0 (boxed)
         l_List_zipWithAll___at___00Lean_Omega_IntList_sub_spec__0(O, O) -> O; // List.zipWithAll._at_.Lean.Omega.IntList.sub.spec_0 def (TObject, TObject) : TObject
     ];
-    aliases [l_Lean_Omega_IntList_instAdd, l_Lean_Omega_IntList_instHMulInt, l_Lean_Omega_IntList_instMul, l_Lean_Omega_IntList_instNeg, l_Lean_Omega_IntList_instSub];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9067,6 +9408,11 @@ lean_obj::export! {
     port "Lean.Omega.IntList.bmod" = crate::tactics::init::omega::int_list::bmod {
         fn l_Lean_Omega_IntList_bmod(x0: lean_types::List<lean_obj::Int>, x1: lean_obj::Nat) -> lean_types::List<lean_obj::Int>;
     }
+    global l_Lean_Omega_IntList_instAdd = crate::gen_constants::c_l_lean_omega_intlist_instadd;
+    global l_Lean_Omega_IntList_instHMulInt = crate::gen_constants::c_l_lean_omega_intlist_insthmulint;
+    global l_Lean_Omega_IntList_instMul = crate::gen_constants::c_l_lean_omega_intlist_instmul;
+    global l_Lean_Omega_IntList_instNeg = crate::gen_constants::c_l_lean_omega_intlist_instneg;
+    global l_Lean_Omega_IntList_instSub = crate::gen_constants::c_l_lean_omega_intlist_instsub;
 }
 
 lean_obj::export! {
@@ -9094,7 +9440,7 @@ lean_obj::export! {
         l___private_Init_Omega_LinearCombo_0__Lean_Omega_LinearCombo_join(O) -> O; // _private.Init.Omega.LinearCombo.0.Lean.Omega.LinearCombo.join def (@& TObject) : Object
         l___private_Init_Omega_LinearCombo_0__Lean_Omega_LinearCombo_join___boxed(O) -> O; // _private.Init.Omega.LinearCombo.0.Lean.Omega.LinearCombo.join (boxed)
     ];
-    aliases [l_Lean_Omega_LinearCombo_instAdd, l_Lean_Omega_LinearCombo_instHMulInt, l_Lean_Omega_LinearCombo_instNeg, l_Lean_Omega_LinearCombo_instSub, l_Lean_Omega_LinearCombo_instToString, l_Lean_Omega_instReprLinearCombo];
+    aliases [l_Lean_Omega_instReprLinearCombo];
     globals [l_Lean_Omega_LinearCombo_instInhabited];
     scalar_globals [];
     port "Lean.Omega.LinearCombo.coordinate" = crate::tactics::init::omega::linear_combo::coordinate {
@@ -9117,6 +9463,11 @@ lean_obj::export! {
     port "Lean.Omega.LinearCombo.mul" = crate::tactics::init::omega::linear_combo::mul {
         fn l_Lean_Omega_LinearCombo_mul(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
     }
+    global l_Lean_Omega_LinearCombo_instAdd = crate::gen_constants::c_l_lean_omega_linearcombo_instadd;
+    global l_Lean_Omega_LinearCombo_instHMulInt = crate::gen_constants::c_l_lean_omega_linearcombo_insthmulint;
+    global l_Lean_Omega_LinearCombo_instNeg = crate::gen_constants::c_l_lean_omega_linearcombo_instneg;
+    global l_Lean_Omega_LinearCombo_instSub = crate::gen_constants::c_l_lean_omega_linearcombo_instsub;
+    global l_Lean_Omega_LinearCombo_instToString = crate::gen_constants::c_l_lean_omega_linearcombo_insttostring;
 }
 
 lean_obj::export! {
@@ -9817,7 +10168,7 @@ lean_obj::export! {
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
         l_sorryAx___boxed = lean_sorry(void, u8) -> O; // sorryAx (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethodsRef, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default, l_Lean_Macro_instMonadQuotationMacroM, l_Lean_Macro_instMonadRefMacroM, l_Lean_Name_instBEq, l_Lean_PrettyPrinter_instMonadQuotationUnexpandM, l_Lean_instAppendName, l_Lean_instHashableName, l_Lean_instInhabitedMacroScopesView, l_Lean_instInhabitedParserDescr, l_Nat_instDiv, l_Nat_instMod, l_instAddNat, l_instHashableString, l_instInhabitedRaw__1, l_instMaxUInt32, l_instMinNat, l_instMinUInt32, l_instMulNat, l_instNatPowNat, l_instSubNat];
+    aliases [l_Lean_Macro_instInhabitedMethods, l_Lean_Macro_instInhabitedMethods_default, l_Lean_Macro_instInhabitedState, l_Lean_Macro_instInhabitedState_default];
     globals [l_Lean_Macro_MethodsRefPointed, l_Lean_defaultMaxRecDepth, l_Lean_instInhabitedSourceInfo, l_Lean_reservedMacroScope, l_UInt16_size, l_UInt32_size, l_UInt64_size, l_UInt8_size, l_USize_size, l_Unit_unit, l_instInhabitedNat, l_instInhabitedNonemptyType, l_instInhabitedRaw, l_instInhabitedSort, l_instLENat, l_instLEUInt32, l_instLEUInt8, l_instLTNat, l_instLTUInt32, l_instLTUInt8, l_Lean_Name_anonymous___override];
     scalar_globals [l_instInhabitedBool: u8, l_instInhabitedBool_default: u8, l_instInhabitedUInt16: u16, l_instInhabitedUInt32: u32, l_instInhabitedUInt64: u64, l_instInhabitedUInt8: u8, l_instInhabitedUSize: usize];
     global l_Lean_choiceKind = crate::core_data::init::prelude::choice_kind;
@@ -10237,6 +10588,26 @@ lean_obj::export! {
         fn l_EStateM_bind(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
         red_arg l_EStateM_bind___redArg(x4, x5, x6);
     }
+    global l_Lean_Macro_instInhabitedMethodsRef = crate::gen_constants::c_l_lean_macro_instinhabitedmethodsref;
+    global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
+    global l_Lean_Macro_instMonadRefMacroM = crate::gen_constants::c_l_lean_macro_instmonadrefmacrom;
+    global l_Lean_Name_instBEq = crate::gen_constants::c_l_lean_name_instbeq;
+    global l_Lean_PrettyPrinter_instMonadQuotationUnexpandM = crate::gen_constants::c_l_lean_prettyprinter_instmonadquotationunexpandm;
+    global l_Lean_instAppendName = crate::gen_constants::c_l_lean_instappendname;
+    global l_Lean_instHashableName = crate::gen_constants::c_l_lean_insthashablename;
+    global l_Lean_instInhabitedMacroScopesView = crate::gen_constants::c_l_lean_instinhabitedmacroscopesview;
+    global l_Lean_instInhabitedParserDescr = crate::gen_constants::c_l_lean_instinhabitedparserdescr;
+    global l_Nat_instDiv = crate::gen_constants::c_l_nat_instdiv;
+    global l_Nat_instMod = crate::gen_constants::c_l_nat_instmod;
+    global l_instAddNat = crate::gen_constants::c_l_instaddnat;
+    global l_instHashableString = crate::gen_constants::c_l_insthashablestring;
+    global l_instInhabitedRaw__1 = crate::gen_constants::c_l_instinhabitedraw_1;
+    global l_instMaxUInt32 = crate::gen_constants::c_l_instmaxuint32;
+    global l_instMinNat = crate::gen_constants::c_l_instminnat;
+    global l_instMinUInt32 = crate::gen_constants::c_l_instminuint32;
+    global l_instMulNat = crate::gen_constants::c_l_instmulnat;
+    global l_instNatPowNat = crate::gen_constants::c_l_instnatpownat;
+    global l_instSubNat = crate::gen_constants::c_l_instsubnat;
     port "ReaderT.instMonadFunctor._redArg._lam_0" = crate::gen_constants::d_l_readert_instmonadfunctor_redarg_lam_0 {
         fn l_ReaderT_instMonadFunctor___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -10469,7 +10840,7 @@ lean_obj::export! {
         l_System_instHashableFilePath_hash___boxed(O) -> O; // System.instHashableFilePath.hash (boxed)
         l_System_mkFilePath(O) -> O; // System.mkFilePath def (TObject) : Object
     ];
-    aliases [l_System_FilePath_instDiv, l_System_FilePath_instHDivString, l_System_instCoeStringFilePath, l_System_instHashableFilePath, l_System_instInhabitedFilePath, l_System_instInhabitedFilePath_default, l_System_instReprFilePath, l_System_instToStringFilePath];
+    aliases [l_System_instHashableFilePath, l_System_instInhabitedFilePath, l_System_instInhabitedFilePath_default];
     globals [];
     scalar_globals [l_System_SearchPath_separator: u32];
     global l_System_FilePath_pathSeparator: u32 = crate::system::init::system::file_path::path_separator;
@@ -10513,6 +10884,11 @@ lean_obj::export! {
     port "System.FilePath.normalize" = crate::system::init::system::file_path::normalize {
         fn l_System_FilePath_normalize(x0: lean_types::init::system::file_path::FilePath) -> lean_types::init::system::file_path::FilePath;
     }
+    global l_System_FilePath_instDiv = crate::gen_constants::c_l_system_filepath_instdiv;
+    global l_System_FilePath_instHDivString = crate::gen_constants::c_l_system_filepath_insthdivstring;
+    global l_System_instCoeStringFilePath = crate::gen_constants::c_l_system_instcoestringfilepath;
+    global l_System_instReprFilePath = crate::gen_constants::c_l_system_instreprfilepath;
+    global l_System_instToStringFilePath = crate::gen_constants::c_l_system_insttostringfilepath;
     port "instBEqOption.beq._at_.System.FilePath.isAbsolute.spec_1" = crate::gen_constants::d_l_instbeqoption_beq_at_00system_filepath_isabsolute_spec_1 {
         fn l_instBEqOption_beq___at___00System_FilePath_isAbsolute_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_instBEqOption_beq___at___00System_FilePath_isAbsolute_spec__1___boxed;
@@ -10847,7 +11223,7 @@ lean_obj::export! {
         l_allocprof___boxed = lean_io_allocprof(void, O borrowed, O, void) -> O; // allocprof (boxed, over its extern symbol)
         l_timeit___boxed = lean_io_timeit(void, O borrowed, O, void) -> O; // timeit (boxed, over its extern symbol)
     ];
-    aliases [l_IO_FS_instBEqFileType, l_IO_FS_instBEqSystemTime, l_IO_FS_instInhabitedStream, l_IO_FS_instInhabitedStream_default, l_IO_FS_instOrdSystemTime, l_IO_FS_instReprDirEntry, l_IO_FS_instReprFileType, l_IO_FS_instReprMetadata, l_IO_FS_instReprSystemTime, l_IO_instMaxTaskState, l_IO_instMinTaskState, l_IO_instMonadLiftSTRealWorldBaseIO, l_IO_instOrdTaskState, l_IO_instReprTaskState, l_IO_instToStringTaskState, l_instMonadAttachBaseIO, l_instMonadBaseIO, l_instMonadFinallyBaseIO];
+    aliases [l_IO_FS_instBEqFileType, l_IO_FS_instBEqSystemTime, l_IO_FS_instInhabitedStream, l_IO_FS_instInhabitedStream_default, l_IO_FS_instOrdSystemTime, l_IO_FS_instReprDirEntry, l_IO_FS_instReprFileType, l_IO_FS_instReprMetadata, l_IO_FS_instReprSystemTime, l_IO_instOrdTaskState, l_IO_instReprTaskState];
     globals [l_IO_FS_instInhabitedSystemTime, l_IO_FS_instInhabitedSystemTime_default, l_IO_FS_instLESystemTime, l_IO_FS_instLTSystemTime, l_IO_RealWorld_nonemptyType, l_IO_instLETaskState, l_IO_instLTTaskState, l_IO_waitAny___auto__1, l_IO_waitAny_x27___auto__1];
     scalar_globals [l_IO_instInhabitedTaskState: u8, l_IO_instInhabitedTaskState_default: u8];
     port "unsafeIO" = crate::system::init::system::io::unsafe_io {
@@ -11067,6 +11443,13 @@ lean_obj::export! {
         fn l_System_FilePath_walkDir(x0: lean_types::init::system::file_path::FilePath, x1: lean_obj::Obj, x2: void) -> eio lean_obj::LArray<lean_types::init::system::file_path::FilePath>;
         boxed l_System_FilePath_walkDir___boxed;
     }
+    global l_IO_instMaxTaskState = crate::gen_constants::c_l_io_instmaxtaskstate;
+    global l_IO_instMinTaskState = crate::gen_constants::c_l_io_instmintaskstate;
+    global l_IO_instMonadLiftSTRealWorldBaseIO = crate::gen_constants::c_l_io_instmonadliftstrealworldbaseio;
+    global l_IO_instToStringTaskState = crate::gen_constants::c_l_io_insttostringtaskstate;
+    global l_instMonadAttachBaseIO = crate::gen_constants::c_l_instmonadattachbaseio;
+    global l_instMonadBaseIO = crate::gen_constants::c_l_instmonadbaseio;
+    global l_instMonadFinallyBaseIO = crate::gen_constants::c_l_instmonadfinallybaseio;
     port "instMonadLiftBaseIOEIO._redArg._lam_0" = crate::gen_constants::d_l_instmonadliftbaseioeio_redarg_lam_0 {
         fn l_instMonadLiftBaseIOEIO___redArg___lam__0(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed;
@@ -11128,7 +11511,7 @@ lean_obj::export! {
         l_IO_Error_userError_elim(O, O, O, O) -> O; // IO.Error.userError.elim def (Erased, TObject, Erased, TObject) : TObject
         l_IO_Error_userError_elim___redArg(O, O) -> O; // IO.Error.userError.elim._redArg def (TObject, TObject) : TObject
     ];
-    aliases [l_IO_Error_instToString, l_instCoeStringError, l_instInhabitedError];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -11245,6 +11628,9 @@ lean_obj::export! {
     port "_private.Init.System.IOError.0.IO.Error.downCaseFirst" = crate::system::init::system::io_error::down_case_first {
         fn l___private_Init_System_IOError_0__IO_Error_downCaseFirst(x0: lean_obj::LString) -> lean_obj::LString;
     }
+    global l_IO_Error_instToString = crate::gen_constants::c_l_io_error_insttostring;
+    global l_instCoeStringError = crate::gen_constants::c_l_instcoestringerror;
+    global l_instInhabitedError = crate::gen_constants::c_l_instinhabitederror;
 }
 
 lean_obj::export! {
@@ -12423,7 +12809,7 @@ lean_obj::export! {
         l_Std_Internal_Parsec_skip___boxed(O, O, O, O, O, O, O) -> O; // Std.Internal.Parsec.skip (boxed)
         l_Std_Internal_Parsec_skip___redArg(O, O) -> O; // Std.Internal.Parsec.skip._redArg def (Object, TObject) : Object
     ];
-    aliases [l_Std_Internal_Parsec_instReprError, l_Std_Internal_Parsec_instToStringError];
+    aliases [l_Std_Internal_Parsec_instReprError];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -12432,6 +12818,7 @@ lean_obj::export! {
         boxed l_Std_Internal_Parsec_tryCatch___boxed;
         red_arg l_Std_Internal_Parsec_tryCatch___redArg(x4, x6, x8, x9, x10, x11);
     }
+    global l_Std_Internal_Parsec_instToStringError = crate::gen_constants::c_l_std_internal_parsec_insttostringerror;
 }
 
 lean_obj::export! {
@@ -12489,13 +12876,14 @@ lean_obj::export! {
         l___private_Std_Internal_Parsec_ByteArray_0__Std_Internal_Parsec_ByteArray_scanWhileUpTo(O, O, O, O) -> O; // _private.Std.Internal.Parsec.ByteArray.0.Std.Internal.Parsec.ByteArray.scanWhileUpTo def (Object, @& TObject, TObject, Object) : Object
         l___private_Std_Internal_Parsec_ByteArray_0__Std_Internal_Parsec_ByteArray_scanWhileUpTo___boxed(O, O, O, O) -> O; // _private.Std.Internal.Parsec.ByteArray.0.Std.Internal.Parsec.ByteArray.scanWhileUpTo (boxed)
     ];
-    aliases [l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     port "_private.Std.Internal.Parsec.ByteArray.0.Std.Internal.Parsec.ByteArray.skipWs" = crate::system::lean_std::internal::parsec::byte_array::skip_ws {
         fn l___private_Std_Internal_Parsec_ByteArray_0__Std_Internal_Parsec_ByteArray_skipWs(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::init::data::byte_array::basic::Iterator;
     }
+    global l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat = crate::gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat;
 }
 
 lean_obj::export! {
@@ -12523,7 +12911,7 @@ lean_obj::export! {
         l___private_Std_Internal_Parsec_String_0__Std_Internal_Parsec_String_digitsCore_go(O, O, O) -> O; // _private.Std.Internal.Parsec.String.0.Std.Internal.Parsec.String.digitsCore.go def (@& Object, TObject, TObject) : Object
         l___private_Std_Internal_Parsec_String_0__Std_Internal_Parsec_String_digitsCore_go___boxed(O, O, O) -> O; // _private.Std.Internal.Parsec.String.0.Std.Internal.Parsec.String.digitsCore.go (boxed)
     ];
-    aliases [l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -12538,6 +12926,7 @@ lean_obj::export! {
     port "Std.Internal.Parsec.String.pstring" = crate::system::lean_std::internal::parsec::string::pstring {
         fn l_Std_Internal_Parsec_String_pstring(x0: lean_obj::LString, x1: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LString, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>>;
     }
+    global l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw = crate::gen_constants::c_l_std_internal_parsec_string_instinputsigmastringposcharraw;
 }
 
 lean_obj::export! {
@@ -13112,7 +13501,7 @@ lean_obj::export! {
         l_Std_Time_Second_Offset_toWeeks(O) -> O; // Std.Time.Second.Offset.toWeeks def (@& TObject) : TObject
         l_Std_Time_Second_Offset_toWeeks___boxed(O) -> O; // Std.Time.Second.Offset.toWeeks (boxed)
     ];
-    aliases [l_Std_Time_instHAddOffsetOffset, l_Std_Time_instHAddOffsetOffset__1, l_Std_Time_instHAddOffsetOffset__10, l_Std_Time_instHAddOffsetOffset__11, l_Std_Time_instHAddOffsetOffset__12, l_Std_Time_instHAddOffsetOffset__13, l_Std_Time_instHAddOffsetOffset__14, l_Std_Time_instHAddOffsetOffset__15, l_Std_Time_instHAddOffsetOffset__16, l_Std_Time_instHAddOffsetOffset__17, l_Std_Time_instHAddOffsetOffset__18, l_Std_Time_instHAddOffsetOffset__19, l_Std_Time_instHAddOffsetOffset__2, l_Std_Time_instHAddOffsetOffset__20, l_Std_Time_instHAddOffsetOffset__21, l_Std_Time_instHAddOffsetOffset__22, l_Std_Time_instHAddOffsetOffset__23, l_Std_Time_instHAddOffsetOffset__24, l_Std_Time_instHAddOffsetOffset__25, l_Std_Time_instHAddOffsetOffset__26, l_Std_Time_instHAddOffsetOffset__27, l_Std_Time_instHAddOffsetOffset__28, l_Std_Time_instHAddOffsetOffset__29, l_Std_Time_instHAddOffsetOffset__3, l_Std_Time_instHAddOffsetOffset__30, l_Std_Time_instHAddOffsetOffset__31, l_Std_Time_instHAddOffsetOffset__32, l_Std_Time_instHAddOffsetOffset__33, l_Std_Time_instHAddOffsetOffset__34, l_Std_Time_instHAddOffsetOffset__35, l_Std_Time_instHAddOffsetOffset__36, l_Std_Time_instHAddOffsetOffset__37, l_Std_Time_instHAddOffsetOffset__38, l_Std_Time_instHAddOffsetOffset__39, l_Std_Time_instHAddOffsetOffset__4, l_Std_Time_instHAddOffsetOffset__40, l_Std_Time_instHAddOffsetOffset__41, l_Std_Time_instHAddOffsetOffset__5, l_Std_Time_instHAddOffsetOffset__6, l_Std_Time_instHAddOffsetOffset__7, l_Std_Time_instHAddOffsetOffset__8, l_Std_Time_instHAddOffsetOffset__9, l_Std_Time_instHSubOffsetOffset, l_Std_Time_instHSubOffsetOffset__1, l_Std_Time_instHSubOffsetOffset__10, l_Std_Time_instHSubOffsetOffset__11, l_Std_Time_instHSubOffsetOffset__12, l_Std_Time_instHSubOffsetOffset__13, l_Std_Time_instHSubOffsetOffset__14, l_Std_Time_instHSubOffsetOffset__15, l_Std_Time_instHSubOffsetOffset__16, l_Std_Time_instHSubOffsetOffset__17, l_Std_Time_instHSubOffsetOffset__18, l_Std_Time_instHSubOffsetOffset__19, l_Std_Time_instHSubOffsetOffset__2, l_Std_Time_instHSubOffsetOffset__20, l_Std_Time_instHSubOffsetOffset__21, l_Std_Time_instHSubOffsetOffset__22, l_Std_Time_instHSubOffsetOffset__23, l_Std_Time_instHSubOffsetOffset__24, l_Std_Time_instHSubOffsetOffset__25, l_Std_Time_instHSubOffsetOffset__26, l_Std_Time_instHSubOffsetOffset__27, l_Std_Time_instHSubOffsetOffset__28, l_Std_Time_instHSubOffsetOffset__29, l_Std_Time_instHSubOffsetOffset__3, l_Std_Time_instHSubOffsetOffset__30, l_Std_Time_instHSubOffsetOffset__31, l_Std_Time_instHSubOffsetOffset__32, l_Std_Time_instHSubOffsetOffset__33, l_Std_Time_instHSubOffsetOffset__34, l_Std_Time_instHSubOffsetOffset__35, l_Std_Time_instHSubOffsetOffset__36, l_Std_Time_instHSubOffsetOffset__37, l_Std_Time_instHSubOffsetOffset__38, l_Std_Time_instHSubOffsetOffset__39, l_Std_Time_instHSubOffsetOffset__4, l_Std_Time_instHSubOffsetOffset__40, l_Std_Time_instHSubOffsetOffset__41, l_Std_Time_instHSubOffsetOffset__5, l_Std_Time_instHSubOffsetOffset__6, l_Std_Time_instHSubOffsetOffset__7, l_Std_Time_instHSubOffsetOffset__8, l_Std_Time_instHSubOffsetOffset__9];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -13120,6 +13509,90 @@ lean_obj::export! {
         fn l_Std_Time_instHSubOffsetOffset__9___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instHSubOffsetOffset__9___lam__0___boxed;
     }
+    global l_Std_Time_instHAddOffsetOffset = crate::gen_constants::c_l_std_time_insthaddoffsetoffset;
+    global l_Std_Time_instHAddOffsetOffset__1 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_1;
+    global l_Std_Time_instHAddOffsetOffset__10 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_10;
+    global l_Std_Time_instHAddOffsetOffset__11 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_11;
+    global l_Std_Time_instHAddOffsetOffset__12 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_12;
+    global l_Std_Time_instHAddOffsetOffset__13 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_13;
+    global l_Std_Time_instHAddOffsetOffset__14 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_14;
+    global l_Std_Time_instHAddOffsetOffset__15 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_15;
+    global l_Std_Time_instHAddOffsetOffset__16 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_16;
+    global l_Std_Time_instHAddOffsetOffset__17 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_17;
+    global l_Std_Time_instHAddOffsetOffset__18 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_18;
+    global l_Std_Time_instHAddOffsetOffset__19 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_19;
+    global l_Std_Time_instHAddOffsetOffset__2 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_2;
+    global l_Std_Time_instHAddOffsetOffset__20 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_20;
+    global l_Std_Time_instHAddOffsetOffset__21 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_21;
+    global l_Std_Time_instHAddOffsetOffset__22 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_22;
+    global l_Std_Time_instHAddOffsetOffset__23 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_23;
+    global l_Std_Time_instHAddOffsetOffset__24 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_24;
+    global l_Std_Time_instHAddOffsetOffset__25 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_25;
+    global l_Std_Time_instHAddOffsetOffset__26 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_26;
+    global l_Std_Time_instHAddOffsetOffset__27 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_27;
+    global l_Std_Time_instHAddOffsetOffset__28 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_28;
+    global l_Std_Time_instHAddOffsetOffset__29 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_29;
+    global l_Std_Time_instHAddOffsetOffset__3 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_3;
+    global l_Std_Time_instHAddOffsetOffset__30 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_30;
+    global l_Std_Time_instHAddOffsetOffset__31 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_31;
+    global l_Std_Time_instHAddOffsetOffset__32 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_32;
+    global l_Std_Time_instHAddOffsetOffset__33 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_33;
+    global l_Std_Time_instHAddOffsetOffset__34 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_34;
+    global l_Std_Time_instHAddOffsetOffset__35 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_35;
+    global l_Std_Time_instHAddOffsetOffset__36 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_36;
+    global l_Std_Time_instHAddOffsetOffset__37 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_37;
+    global l_Std_Time_instHAddOffsetOffset__38 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_38;
+    global l_Std_Time_instHAddOffsetOffset__39 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_39;
+    global l_Std_Time_instHAddOffsetOffset__4 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_4;
+    global l_Std_Time_instHAddOffsetOffset__40 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_40;
+    global l_Std_Time_instHAddOffsetOffset__41 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_41;
+    global l_Std_Time_instHAddOffsetOffset__5 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_5;
+    global l_Std_Time_instHAddOffsetOffset__6 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_6;
+    global l_Std_Time_instHAddOffsetOffset__7 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_7;
+    global l_Std_Time_instHAddOffsetOffset__8 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_8;
+    global l_Std_Time_instHAddOffsetOffset__9 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_9;
+    global l_Std_Time_instHSubOffsetOffset = crate::gen_constants::c_l_std_time_insthsuboffsetoffset;
+    global l_Std_Time_instHSubOffsetOffset__1 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_1;
+    global l_Std_Time_instHSubOffsetOffset__10 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_10;
+    global l_Std_Time_instHSubOffsetOffset__11 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_11;
+    global l_Std_Time_instHSubOffsetOffset__12 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_12;
+    global l_Std_Time_instHSubOffsetOffset__13 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_13;
+    global l_Std_Time_instHSubOffsetOffset__14 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_14;
+    global l_Std_Time_instHSubOffsetOffset__15 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_15;
+    global l_Std_Time_instHSubOffsetOffset__16 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_16;
+    global l_Std_Time_instHSubOffsetOffset__17 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_17;
+    global l_Std_Time_instHSubOffsetOffset__18 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_18;
+    global l_Std_Time_instHSubOffsetOffset__19 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_19;
+    global l_Std_Time_instHSubOffsetOffset__2 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_2;
+    global l_Std_Time_instHSubOffsetOffset__20 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_20;
+    global l_Std_Time_instHSubOffsetOffset__21 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_21;
+    global l_Std_Time_instHSubOffsetOffset__22 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_22;
+    global l_Std_Time_instHSubOffsetOffset__23 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_23;
+    global l_Std_Time_instHSubOffsetOffset__24 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_24;
+    global l_Std_Time_instHSubOffsetOffset__25 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_25;
+    global l_Std_Time_instHSubOffsetOffset__26 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_26;
+    global l_Std_Time_instHSubOffsetOffset__27 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_27;
+    global l_Std_Time_instHSubOffsetOffset__28 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_28;
+    global l_Std_Time_instHSubOffsetOffset__29 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_29;
+    global l_Std_Time_instHSubOffsetOffset__3 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_3;
+    global l_Std_Time_instHSubOffsetOffset__30 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_30;
+    global l_Std_Time_instHSubOffsetOffset__31 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_31;
+    global l_Std_Time_instHSubOffsetOffset__32 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_32;
+    global l_Std_Time_instHSubOffsetOffset__33 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_33;
+    global l_Std_Time_instHSubOffsetOffset__34 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_34;
+    global l_Std_Time_instHSubOffsetOffset__35 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_35;
+    global l_Std_Time_instHSubOffsetOffset__36 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_36;
+    global l_Std_Time_instHSubOffsetOffset__37 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_37;
+    global l_Std_Time_instHSubOffsetOffset__38 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_38;
+    global l_Std_Time_instHSubOffsetOffset__39 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_39;
+    global l_Std_Time_instHSubOffsetOffset__4 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_4;
+    global l_Std_Time_instHSubOffsetOffset__40 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_40;
+    global l_Std_Time_instHSubOffsetOffset__41 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_41;
+    global l_Std_Time_instHSubOffsetOffset__5 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_5;
+    global l_Std_Time_instHSubOffsetOffset__6 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_6;
+    global l_Std_Time_instHSubOffsetOffset__7 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_7;
+    global l_Std_Time_instHSubOffsetOffset__8 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_8;
+    global l_Std_Time_instHSubOffsetOffset__9 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_9;
 }
 
 lean_obj::export! {
@@ -13203,13 +13676,18 @@ lean_obj::export! {
         l_Std_Time_instReprPlainDate_repr___redArg(O) -> O; // Std.Time.instReprPlainDate.repr._redArg def (@& Object) : TObject
         l_Std_Time_instReprPlainDate_repr___redArg___boxed(O) -> O; // Std.Time.instReprPlainDate.repr._redArg (boxed)
     ];
-    aliases [l_Std_Time_PlainDate_instHAddOffset, l_Std_Time_PlainDate_instHAddOffset__1, l_Std_Time_PlainDate_instHSubOffset, l_Std_Time_PlainDate_instHSubOffset__1, l_Std_Time_instOrdPlainDate, l_Std_Time_instReprPlainDate];
+    aliases [l_Std_Time_instReprPlainDate];
     globals [l_Std_Time_PlainDate_instInhabited, l_Std_Time_instInhabitedPlainDate];
     scalar_globals [];
     port "_private.Std.Time.Date.PlainDate.0.Std.Time.PlainDate.localizedDayOfWeek" = crate::system::lean_std::time::units::localized_day_of_week {
         fn l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday) -> lean_obj::Obj;
         boxed l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek___boxed;
     }
+    global l_Std_Time_PlainDate_instHAddOffset = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset;
+    global l_Std_Time_PlainDate_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset_1;
+    global l_Std_Time_PlainDate_instHSubOffset = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset;
+    global l_Std_Time_PlainDate_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset_1;
+    global l_Std_Time_instOrdPlainDate = crate::gen_constants::c_l_std_time_instordplaindate;
 }
 
 lean_obj::export! {
@@ -13301,13 +13779,19 @@ lean_obj::export! {
         l_Std_Time_Day_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Day_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Day_instAddOffset, l_Std_Time_Day_instNegOffset, l_Std_Time_Day_instOrdOffset, l_Std_Time_Day_instOrdOrdinal, l_Std_Time_Day_instReprOffset, l_Std_Time_Day_instReprOrdinal, l_Std_Time_Day_instSubOffset, l_Std_Time_Day_instToStringOffset];
+    aliases [l_Std_Time_Day_instReprOffset, l_Std_Time_Day_instReprOrdinal];
     globals [l_Std_Time_Day_instInhabitedOffset, l_Std_Time_Day_instInhabitedOrdinal, l_Std_Time_Day_instLEOffset, l_Std_Time_Day_instLEOrdinal, l_Std_Time_Day_instLTOffset, l_Std_Time_Day_instLTOrdinal, l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3, l_Std_Time_Day_Ordinal_ofNat___auto__1, l_Std_Time_Day_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Day.instToStringOffset._aux_1" = crate::system::lean_std::time::units::day_offset_to_string {
         fn l_Std_Time_Day_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Day_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Day_instAddOffset = crate::gen_constants::c_l_std_time_day_instaddoffset;
+    global l_Std_Time_Day_instNegOffset = crate::gen_constants::c_l_std_time_day_instnegoffset;
+    global l_Std_Time_Day_instOrdOffset = crate::gen_constants::c_l_std_time_day_instordoffset;
+    global l_Std_Time_Day_instOrdOrdinal = crate::gen_constants::c_l_std_time_day_instordordinal;
+    global l_Std_Time_Day_instSubOffset = crate::gen_constants::c_l_std_time_day_instsuboffset;
+    global l_Std_Time_Day_instToStringOffset = crate::gen_constants::c_l_std_time_day_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -13368,7 +13852,7 @@ lean_obj::export! {
         l_Std_Time_Month_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Month_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Month_instAddOffset, l_Std_Time_Month_instDivOffset, l_Std_Time_Month_instMulOffset, l_Std_Time_Month_instNegOffset, l_Std_Time_Month_instOrdOffset, l_Std_Time_Month_instOrdOrdinal, l_Std_Time_Month_instOrdQuarter, l_Std_Time_Month_instReprOffset, l_Std_Time_Month_instReprOrdinal, l_Std_Time_Month_instReprQuarter, l_Std_Time_Month_instSubOffset, l_Std_Time_Month_instToStringOffset];
+    aliases [l_Std_Time_Month_instReprOffset, l_Std_Time_Month_instReprOrdinal, l_Std_Time_Month_instReprQuarter];
     globals [l_Std_Time_Month_Ordinal_april, l_Std_Time_Month_Ordinal_august, l_Std_Time_Month_Ordinal_december, l_Std_Time_Month_Ordinal_february, l_Std_Time_Month_Ordinal_january, l_Std_Time_Month_Ordinal_july, l_Std_Time_Month_Ordinal_june, l_Std_Time_Month_Ordinal_march, l_Std_Time_Month_Ordinal_may, l_Std_Time_Month_Ordinal_november, l_Std_Time_Month_Ordinal_october, l_Std_Time_Month_Ordinal_september, l_Std_Time_Month_instInhabitedOffset, l_Std_Time_Month_instInhabitedOrdinal, l_Std_Time_Month_instInhabitedQuarter, l_Std_Time_Month_instLEOffset, l_Std_Time_Month_instLEOrdinal, l_Std_Time_Month_instLEQuarter, l_Std_Time_Month_instLTOffset, l_Std_Time_Month_instLTOrdinal, l_Std_Time_Month_instLTQuarter, l_Std_Time_Month_Ordinal_ofNat___auto__1, l_Std_Time_Month_instInhabitedOffset___aux__1, l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_cumulativeSizes, l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_monthSizesNonLeap];
     scalar_globals [];
     port "Std.Time.Month.instToStringOffset._aux_1" = crate::system::lean_std::time::units::month_offset_to_string {
@@ -13379,6 +13863,15 @@ lean_obj::export! {
         fn l_Std_Time_Month_Ordinal_days(x0: bool, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_Month_Ordinal_days___boxed;
     }
+    global l_Std_Time_Month_instAddOffset = crate::gen_constants::c_l_std_time_month_instaddoffset;
+    global l_Std_Time_Month_instDivOffset = crate::gen_constants::c_l_std_time_month_instdivoffset;
+    global l_Std_Time_Month_instMulOffset = crate::gen_constants::c_l_std_time_month_instmuloffset;
+    global l_Std_Time_Month_instNegOffset = crate::gen_constants::c_l_std_time_month_instnegoffset;
+    global l_Std_Time_Month_instOrdOffset = crate::gen_constants::c_l_std_time_month_instordoffset;
+    global l_Std_Time_Month_instOrdOrdinal = crate::gen_constants::c_l_std_time_month_instordordinal;
+    global l_Std_Time_Month_instOrdQuarter = crate::gen_constants::c_l_std_time_month_instordquarter;
+    global l_Std_Time_Month_instSubOffset = crate::gen_constants::c_l_std_time_month_instsuboffset;
+    global l_Std_Time_Month_instToStringOffset = crate::gen_constants::c_l_std_time_month_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -13448,13 +13941,21 @@ lean_obj::export! {
         l_Std_Time_Week_instReprOffset___lam__0(O, O) -> O; // Std.Time.Week.instReprOffset._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Week_instReprOffset___lam__0___boxed(O, O) -> O; // Std.Time.Week.instReprOffset._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Week_Aligned_instOrdOrdinal, l_Std_Time_Week_Aligned_instReprOrdinal, l_Std_Time_Week_OfYear_instOrdOrdinal, l_Std_Time_Week_OfYear_instReprOrdinal, l_Std_Time_Week_instAddOffset, l_Std_Time_Week_instNegOffset, l_Std_Time_Week_instOrdOffset, l_Std_Time_Week_instOrdOrdinal, l_Std_Time_Week_instReprOffset, l_Std_Time_Week_instReprOrdinal, l_Std_Time_Week_instSubOffset, l_Std_Time_Week_instToStringOffset];
+    aliases [l_Std_Time_Week_Aligned_instReprOrdinal, l_Std_Time_Week_OfYear_instReprOrdinal, l_Std_Time_Week_instReprOffset, l_Std_Time_Week_instReprOrdinal];
     globals [l_Std_Time_Week_Aligned_instInhabitedOrdinal, l_Std_Time_Week_OfYear_instInhabitedOrdinal, l_Std_Time_Week_OfYear_instLEOrdinal, l_Std_Time_Week_OfYear_instLTOrdinal, l_Std_Time_Week_instInhabitedOffset, l_Std_Time_Week_instInhabitedOrdinal, l_Std_Time_Week_instLEOffset, l_Std_Time_Week_instLTOffset, l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1, l_Std_Time_Week_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Week.instToStringOffset._aux_1" = crate::system::lean_std::time::units::week_offset_to_string {
         fn l_Std_Time_Week_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Week_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Week_Aligned_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instordordinal;
+    global l_Std_Time_Week_OfYear_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instordordinal;
+    global l_Std_Time_Week_instAddOffset = crate::gen_constants::c_l_std_time_week_instaddoffset;
+    global l_Std_Time_Week_instNegOffset = crate::gen_constants::c_l_std_time_week_instnegoffset;
+    global l_Std_Time_Week_instOrdOffset = crate::gen_constants::c_l_std_time_week_instordoffset;
+    global l_Std_Time_Week_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_instordordinal;
+    global l_Std_Time_Week_instSubOffset = crate::gen_constants::c_l_std_time_week_instsuboffset;
+    global l_Std_Time_Week_instToStringOffset = crate::gen_constants::c_l_std_time_week_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -13503,13 +14004,19 @@ lean_obj::export! {
         l_Std_Time_Year_instReprEra_repr(u8, O) -> O; // Std.Time.Year.instReprEra.repr def (UInt8, @& TObject) : TObject
         l_Std_Time_Year_instReprEra_repr___boxed(O, O) -> O; // Std.Time.Year.instReprEra.repr (boxed)
     ];
-    aliases [l_Std_Time_Year_instAddOffset, l_Std_Time_Year_instNegOffset, l_Std_Time_Year_instOrdOffset, l_Std_Time_Year_instReprEra, l_Std_Time_Year_instReprOffset, l_Std_Time_Year_instSubOffset, l_Std_Time_Year_instToStringEra, l_Std_Time_Year_instToStringOffset];
+    aliases [l_Std_Time_Year_instReprEra, l_Std_Time_Year_instReprOffset];
     globals [l_Std_Time_Year_instInhabitedOffset, l_Std_Time_Year_instLEOffset, l_Std_Time_Year_instLTOffset, l_Std_Time_Year_instInhabitedOffset___aux__1];
     scalar_globals [l_Std_Time_Year_instInhabitedEra: u8, l_Std_Time_Year_instInhabitedEra_default: u8];
     port "Std.Time.Year.instToStringOffset._aux_1" = crate::system::lean_std::time::units::year_offset_to_string {
         fn l_Std_Time_Year_instToStringOffset___aux__1(x0: &lean_obj::Int) -> lean_obj::LString;
         boxed l_Std_Time_Year_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
+    global l_Std_Time_Year_instNegOffset = crate::gen_constants::c_l_std_time_year_instnegoffset;
+    global l_Std_Time_Year_instOrdOffset = crate::gen_constants::c_l_std_time_year_instordoffset;
+    global l_Std_Time_Year_instSubOffset = crate::gen_constants::c_l_std_time_year_instsuboffset;
+    global l_Std_Time_Year_instToStringEra = crate::gen_constants::c_l_std_time_year_insttostringera;
+    global l_Std_Time_Year_instToStringOffset = crate::gen_constants::c_l_std_time_year_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -13591,13 +14098,32 @@ lean_obj::export! {
     extern_boxed [
         l_Std_Time_Timestamp_now___boxed = lean_get_current_time(void) -> O; // Std.Time.Timestamp.now (boxed, over its extern symbol)
     ];
-    aliases [l_Std_Time_Timestamp_instHAddDuration, l_Std_Time_Timestamp_instHAddOffset, l_Std_Time_Timestamp_instHAddOffset__1, l_Std_Time_Timestamp_instHAddOffset__2, l_Std_Time_Timestamp_instHAddOffset__3, l_Std_Time_Timestamp_instHAddOffset__4, l_Std_Time_Timestamp_instHAddOffset__5, l_Std_Time_Timestamp_instHAddOffset__6, l_Std_Time_Timestamp_instHSubDuration, l_Std_Time_Timestamp_instHSubDuration__1, l_Std_Time_Timestamp_instHSubOffset, l_Std_Time_Timestamp_instHSubOffset__1, l_Std_Time_Timestamp_instHSubOffset__2, l_Std_Time_Timestamp_instHSubOffset__3, l_Std_Time_Timestamp_instHSubOffset__4, l_Std_Time_Timestamp_instHSubOffset__5, l_Std_Time_Timestamp_instHSubOffset__6, l_Std_Time_instReprTimestamp, l_Std_Time_instReprTimestamp__1, l_Std_Time_instToStringTimestamp];
+    aliases [l_Std_Time_instReprTimestamp];
     globals [l_Std_Time_instInhabitedTimestamp, l_Std_Time_instInhabitedTimestamp_default, l_Std_Time_instLETimestamp, l_Std_Time_instLTTimestamp, l_Std_Time_instOrdTimestamp];
     scalar_globals [];
     port "Std.Time.instToStringTimestamp._lam_0" = crate::system::lean_std::time::units::timestamp_to_string {
         fn l_Std_Time_instToStringTimestamp___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringTimestamp___lam__0___boxed;
     }
+    global l_Std_Time_Timestamp_instHAddDuration = crate::gen_constants::c_l_std_time_timestamp_insthaddduration;
+    global l_Std_Time_Timestamp_instHAddOffset = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset;
+    global l_Std_Time_Timestamp_instHAddOffset__1 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_1;
+    global l_Std_Time_Timestamp_instHAddOffset__2 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_2;
+    global l_Std_Time_Timestamp_instHAddOffset__3 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_3;
+    global l_Std_Time_Timestamp_instHAddOffset__4 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_4;
+    global l_Std_Time_Timestamp_instHAddOffset__5 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_5;
+    global l_Std_Time_Timestamp_instHAddOffset__6 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_6;
+    global l_Std_Time_Timestamp_instHSubDuration = crate::gen_constants::c_l_std_time_timestamp_insthsubduration;
+    global l_Std_Time_Timestamp_instHSubDuration__1 = crate::gen_constants::c_l_std_time_timestamp_insthsubduration_1;
+    global l_Std_Time_Timestamp_instHSubOffset = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset;
+    global l_Std_Time_Timestamp_instHSubOffset__1 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_1;
+    global l_Std_Time_Timestamp_instHSubOffset__2 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_2;
+    global l_Std_Time_Timestamp_instHSubOffset__3 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_3;
+    global l_Std_Time_Timestamp_instHSubOffset__4 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_4;
+    global l_Std_Time_Timestamp_instHSubOffset__5 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_5;
+    global l_Std_Time_Timestamp_instHSubOffset__6 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_6;
+    global l_Std_Time_instReprTimestamp__1 = crate::gen_constants::c_l_std_time_instreprtimestamp_1;
+    global l_Std_Time_instToStringTimestamp = crate::gen_constants::c_l_std_time_insttostringtimestamp;
 }
 
 lean_obj::export! {
@@ -13673,13 +14199,32 @@ lean_obj::export! {
         l_Std_Time_instReprWallTime_repr___boxed(O, O) -> O; // Std.Time.instReprWallTime.repr (boxed)
         l_Std_Time_instReprWallTime_repr___redArg(O) -> O; // Std.Time.instReprWallTime.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_WallTime_instHAddDuration, l_Std_Time_WallTime_instHAddOffset, l_Std_Time_WallTime_instHAddOffset__1, l_Std_Time_WallTime_instHAddOffset__2, l_Std_Time_WallTime_instHAddOffset__3, l_Std_Time_WallTime_instHAddOffset__4, l_Std_Time_WallTime_instHAddOffset__5, l_Std_Time_WallTime_instHAddOffset__6, l_Std_Time_WallTime_instHSubDuration, l_Std_Time_WallTime_instHSubDuration__1, l_Std_Time_WallTime_instHSubOffset, l_Std_Time_WallTime_instHSubOffset__1, l_Std_Time_WallTime_instHSubOffset__2, l_Std_Time_WallTime_instHSubOffset__3, l_Std_Time_WallTime_instHSubOffset__4, l_Std_Time_WallTime_instHSubOffset__5, l_Std_Time_WallTime_instHSubOffset__6, l_Std_Time_instReprWallTime, l_Std_Time_instReprWallTime__1, l_Std_Time_instToStringWallTime];
+    aliases [l_Std_Time_instReprWallTime];
     globals [l_Std_Time_instInhabitedWallTime, l_Std_Time_instInhabitedWallTime_default, l_Std_Time_instLEWallTime, l_Std_Time_instLTWallTime, l_Std_Time_instOrdWallTime];
     scalar_globals [];
     port "Std.Time.instToStringWallTime._lam_0" = crate::system::lean_std::time::units::wall_time_to_string {
         fn l_Std_Time_instToStringWallTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringWallTime___lam__0___boxed;
     }
+    global l_Std_Time_WallTime_instHAddDuration = crate::gen_constants::c_l_std_time_walltime_insthaddduration;
+    global l_Std_Time_WallTime_instHAddOffset = crate::gen_constants::c_l_std_time_walltime_insthaddoffset;
+    global l_Std_Time_WallTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_1;
+    global l_Std_Time_WallTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_2;
+    global l_Std_Time_WallTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_3;
+    global l_Std_Time_WallTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_4;
+    global l_Std_Time_WallTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_5;
+    global l_Std_Time_WallTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_6;
+    global l_Std_Time_WallTime_instHSubDuration = crate::gen_constants::c_l_std_time_walltime_insthsubduration;
+    global l_Std_Time_WallTime_instHSubDuration__1 = crate::gen_constants::c_l_std_time_walltime_insthsubduration_1;
+    global l_Std_Time_WallTime_instHSubOffset = crate::gen_constants::c_l_std_time_walltime_insthsuboffset;
+    global l_Std_Time_WallTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_1;
+    global l_Std_Time_WallTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_2;
+    global l_Std_Time_WallTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_3;
+    global l_Std_Time_WallTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_4;
+    global l_Std_Time_WallTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_5;
+    global l_Std_Time_WallTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_6;
+    global l_Std_Time_instReprWallTime__1 = crate::gen_constants::c_l_std_time_instreprwalltime_1;
+    global l_Std_Time_instToStringWallTime = crate::gen_constants::c_l_std_time_insttostringwalltime;
 }
 
 lean_obj::export! {
@@ -13733,7 +14278,7 @@ lean_obj::export! {
         l_Std_Time_TimeZone_Offset_fromOffset(O) -> O; // Std.Time.TimeZone.Offset.fromOffset def (Object) : Object
         l_Std_Time_TimeZone_fromTimeZone(O) -> O; // Std.Time.TimeZone.fromTimeZone def (Object) : Object
     ];
-    aliases [l_Std_Time_DateTime_instRepr, l_Std_Time_DateTime_instToString, l_Std_Time_PlainDateTime_instRepr, l_Std_Time_PlainDateTime_instToString, l_Std_Time_PlainDate_instRepr, l_Std_Time_PlainDate_instToString, l_Std_Time_PlainTime_instRepr, l_Std_Time_PlainTime_instToString];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_Formats_iso8601 "Std.Time.Formats.iso8601", constant l_Std_Time_Formats_americanDate "Std.Time.Formats.americanDate", constant l_Std_Time_Formats_europeanDate "Std.Time.Formats.europeanDate", constant l_Std_Time_Formats_time12Hour "Std.Time.Formats.time12Hour", constant l_Std_Time_Formats_time24Hour "Std.Time.Formats.time24Hour", constant l_Std_Time_Formats_dateTime24Hour "Std.Time.Formats.dateTime24Hour", constant l_Std_Time_Formats_dateTimeWithZone "Std.Time.Formats.dateTimeWithZone", constant l_Std_Time_Formats_leanTime24Hour "Std.Time.Formats.leanTime24Hour", constant l_Std_Time_Formats_leanTime24HourNoNanos "Std.Time.Formats.leanTime24HourNoNanos", constant l_Std_Time_Formats_leanDateTime24Hour "Std.Time.Formats.leanDateTime24Hour", constant l_Std_Time_Formats_leanDateTime24HourNoNanos "Std.Time.Formats.leanDateTime24HourNoNanos", constant l_Std_Time_Formats_leanDateTimeWithZone "Std.Time.Formats.leanDateTimeWithZone", constant l_Std_Time_Formats_leanDateTimeWithZoneNoNanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos", constant l_Std_Time_Formats_leanDateTimeWithIdentifier "Std.Time.Formats.leanDateTimeWithIdentifier", constant l_Std_Time_Formats_leanDateTimeWithIdentifierAndNanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos", constant l_Std_Time_Formats_leanDate "Std.Time.Formats.leanDate", constant l_Std_Time_Formats_sqlDate "Std.Time.Formats.sqlDate", constant l_Std_Time_Formats_longDateFormat "Std.Time.Formats.longDateFormat", constant l_Std_Time_Formats_ascTime "Std.Time.Formats.ascTime", constant l_Std_Time_Formats_rfc822 "Std.Time.Formats.rfc822", constant l_Std_Time_Formats_rfc850 "Std.Time.Formats.rfc850", constant l_Std_Time_Formats_httpDate "Std.Time.Formats.httpDate", constant l___private_Std_Time_Format_0__Std_Time_Formats_httpDateRFC850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850", constant l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime", constant l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTimePadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded"] meta [];
@@ -13749,6 +14294,8 @@ lean_obj::export! {
     port "Std.Time.PlainDate.fromSQLDateString._lam_0" = crate::system::lean_std::time::format::from_sql_date_string_lam {
         fn l_Std_Time_PlainDate_fromSQLDateString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Std_Time_DateTime_instRepr = crate::gen_constants::c_l_std_time_datetime_instrepr;
+    global l_Std_Time_DateTime_instToString = crate::gen_constants::c_l_std_time_datetime_insttostring;
     global l_Std_Time_Formats_americanDate = crate::gen_constants::c_l_std_time_formats_americandate;
     global l_Std_Time_Formats_ascTime = crate::gen_constants::c_l_std_time_formats_asctime;
     global l_Std_Time_Formats_dateTime24Hour = crate::gen_constants::c_l_std_time_formats_datetime24hour;
@@ -13771,6 +14318,12 @@ lean_obj::export! {
     global l_Std_Time_Formats_sqlDate = crate::gen_constants::c_l_std_time_formats_sqldate;
     global l_Std_Time_Formats_time12Hour = crate::gen_constants::c_l_std_time_formats_time12hour;
     global l_Std_Time_Formats_time24Hour = crate::gen_constants::c_l_std_time_formats_time24hour;
+    global l_Std_Time_PlainDateTime_instRepr = crate::gen_constants::c_l_std_time_plaindatetime_instrepr;
+    global l_Std_Time_PlainDateTime_instToString = crate::gen_constants::c_l_std_time_plaindatetime_insttostring;
+    global l_Std_Time_PlainDate_instRepr = crate::gen_constants::c_l_std_time_plaindate_instrepr;
+    global l_Std_Time_PlainDate_instToString = crate::gen_constants::c_l_std_time_plaindate_insttostring;
+    global l_Std_Time_PlainTime_instRepr = crate::gen_constants::c_l_std_time_plaintime_instrepr;
+    global l_Std_Time_PlainTime_instToString = crate::gen_constants::c_l_std_time_plaintime_insttostring;
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTime = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdateasctime;
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTimePadded = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded;
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateRFC850 = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdaterfc850;
@@ -13844,7 +14397,7 @@ lean_obj::export! {
         l_Std_Time_instReprFormatPart_repr___boxed(O, O) -> O; // Std.Time.instReprFormatPart.repr (boxed)
         l_Std_Time_parseMonthShort(O, O) -> O; // Std.Time.parseMonthShort def (Object, Object) : Object
     ];
-    aliases [l_Std_Time_Awareness_instCoeTimeZone, l_Std_Time_instCoeModifierFormatPart, l_Std_Time_instCoeStringFormatPart, l_Std_Time_instReprFormatPart];
+    aliases [l_Std_Time_instReprFormatPart];
     globals [l_Std_Time_instInhabitedFormatConfig, l_Std_Time_instInhabitedFormatConfig_default, l___private_Std_Time_Format_Basic_0__Std_Time_parseFormatPart___closed__0___boxed__const__1, l___private_Std_Time_Format_Basic_0__Std_Time_parseFormatPart___closed__1___boxed__const__1, l___private_Std_Time_Format_Basic_0__Std_Time_parseOffset___lam__0___boxed__const__1];
     scalar_globals [];
     port "_private.Std.Time.Format.Basic.0.Std.Time.parseNum" = crate::system::lean_std::time::parse::parse_num {
@@ -13883,6 +14436,9 @@ lean_obj::export! {
         boxed l_Std_Time_GenericFormat_parseBuilder___boxed;
         red_arg l_Std_Time_GenericFormat_parseBuilder___redArg(x2, x3, x4);
     }
+    global l_Std_Time_Awareness_instCoeTimeZone = crate::gen_constants::c_l_std_time_awareness_instcoetimezone;
+    global l_Std_Time_instCoeModifierFormatPart = crate::gen_constants::c_l_std_time_instcoemodifierformatpart;
+    global l_Std_Time_instCoeStringFormatPart = crate::gen_constants::c_l_std_time_instcoestringformatpart;
 }
 
 lean_obj::export! {
@@ -13927,13 +14483,19 @@ lean_obj::export! {
         l_Std_Time_Hour_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Hour_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Hour_instAddOffset, l_Std_Time_Hour_instNegOffset, l_Std_Time_Hour_instOrdOffset, l_Std_Time_Hour_instOrdOrdinal, l_Std_Time_Hour_instReprOffset, l_Std_Time_Hour_instReprOrdinal, l_Std_Time_Hour_instSubOffset, l_Std_Time_Hour_instToStringOffset];
+    aliases [l_Std_Time_Hour_instReprOffset, l_Std_Time_Hour_instReprOrdinal];
     globals [l_Std_Time_Hour_instInhabitedOffset, l_Std_Time_Hour_instInhabitedOrdinal, l_Std_Time_Hour_instLEOffset, l_Std_Time_Hour_instLEOrdinal, l_Std_Time_Hour_instLTOffset, l_Std_Time_Hour_instLTOrdinal, l_Std_Time_Hour_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Hour.instToStringOffset._aux_1" = crate::system::lean_std::time::units::hour_offset_to_string {
         fn l_Std_Time_Hour_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Hour_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Hour_instAddOffset = crate::gen_constants::c_l_std_time_hour_instaddoffset;
+    global l_Std_Time_Hour_instNegOffset = crate::gen_constants::c_l_std_time_hour_instnegoffset;
+    global l_Std_Time_Hour_instOrdOffset = crate::gen_constants::c_l_std_time_hour_instordoffset;
+    global l_Std_Time_Hour_instOrdOrdinal = crate::gen_constants::c_l_std_time_hour_instordordinal;
+    global l_Std_Time_Hour_instSubOffset = crate::gen_constants::c_l_std_time_hour_instsuboffset;
+    global l_Std_Time_Hour_instToStringOffset = crate::gen_constants::c_l_std_time_hour_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -13973,13 +14535,19 @@ lean_obj::export! {
         l_Std_Time_Millisecond_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Millisecond.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Millisecond_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Millisecond.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Millisecond_instAddOffset, l_Std_Time_Millisecond_instNegOffset, l_Std_Time_Millisecond_instOrdOffset, l_Std_Time_Millisecond_instOrdOrdinal, l_Std_Time_Millisecond_instReprOffset, l_Std_Time_Millisecond_instReprOrdinal, l_Std_Time_Millisecond_instSubOffset, l_Std_Time_Millisecond_instToStringOffset];
+    aliases [l_Std_Time_Millisecond_instReprOffset, l_Std_Time_Millisecond_instReprOrdinal];
     globals [l_Std_Time_Millisecond_instInhabitedOffset, l_Std_Time_Millisecond_instInhabitedOrdinal, l_Std_Time_Millisecond_instLEOffset, l_Std_Time_Millisecond_instLEOrdinal, l_Std_Time_Millisecond_instLTOffset, l_Std_Time_Millisecond_instLTOrdinal, l_Std_Time_Millisecond_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Millisecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::millisecond_offset_to_string {
         fn l_Std_Time_Millisecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Millisecond_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Millisecond_instAddOffset = crate::gen_constants::c_l_std_time_millisecond_instaddoffset;
+    global l_Std_Time_Millisecond_instNegOffset = crate::gen_constants::c_l_std_time_millisecond_instnegoffset;
+    global l_Std_Time_Millisecond_instOrdOffset = crate::gen_constants::c_l_std_time_millisecond_instordoffset;
+    global l_Std_Time_Millisecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_millisecond_instordordinal;
+    global l_Std_Time_Millisecond_instSubOffset = crate::gen_constants::c_l_std_time_millisecond_instsuboffset;
+    global l_Std_Time_Millisecond_instToStringOffset = crate::gen_constants::c_l_std_time_millisecond_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -14020,13 +14588,19 @@ lean_obj::export! {
         l_Std_Time_Minute_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Minute_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Minute_instAddOffset, l_Std_Time_Minute_instNegOffset, l_Std_Time_Minute_instOrdOffset, l_Std_Time_Minute_instOrdOrdinal, l_Std_Time_Minute_instReprOffset, l_Std_Time_Minute_instReprOrdinal, l_Std_Time_Minute_instSubOffset, l_Std_Time_Minute_instToStringOffset];
+    aliases [l_Std_Time_Minute_instReprOffset, l_Std_Time_Minute_instReprOrdinal];
     globals [l_Std_Time_Minute_instInhabitedOffset, l_Std_Time_Minute_instInhabitedOrdinal, l_Std_Time_Minute_instLEOffset, l_Std_Time_Minute_instLEOrdinal, l_Std_Time_Minute_instLTOffset, l_Std_Time_Minute_instLTOrdinal, l_Std_Time_Minute_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Minute.instToStringOffset._aux_1" = crate::system::lean_std::time::units::minute_offset_to_string {
         fn l_Std_Time_Minute_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Minute_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Minute_instAddOffset = crate::gen_constants::c_l_std_time_minute_instaddoffset;
+    global l_Std_Time_Minute_instNegOffset = crate::gen_constants::c_l_std_time_minute_instnegoffset;
+    global l_Std_Time_Minute_instOrdOffset = crate::gen_constants::c_l_std_time_minute_instordoffset;
+    global l_Std_Time_Minute_instOrdOrdinal = crate::gen_constants::c_l_std_time_minute_instordordinal;
+    global l_Std_Time_Minute_instSubOffset = crate::gen_constants::c_l_std_time_minute_instsuboffset;
+    global l_Std_Time_Minute_instToStringOffset = crate::gen_constants::c_l_std_time_minute_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -14083,13 +14657,21 @@ lean_obj::export! {
         l_Std_Time_Nanosecond_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Nanosecond.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Nanosecond.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Nanosecond_Ordinal_instOrdOfDay, l_Std_Time_Nanosecond_Ordinal_instReprOfDay, l_Std_Time_Nanosecond_instAddOffset, l_Std_Time_Nanosecond_instNegOffset, l_Std_Time_Nanosecond_instOrdOffset, l_Std_Time_Nanosecond_instOrdOrdinal, l_Std_Time_Nanosecond_instOrdSpan, l_Std_Time_Nanosecond_instReprOffset, l_Std_Time_Nanosecond_instReprOrdinal, l_Std_Time_Nanosecond_instReprSpan, l_Std_Time_Nanosecond_instSubOffset, l_Std_Time_Nanosecond_instToStringOffset];
+    aliases [l_Std_Time_Nanosecond_Ordinal_instReprOfDay, l_Std_Time_Nanosecond_instReprOffset, l_Std_Time_Nanosecond_instReprOrdinal, l_Std_Time_Nanosecond_instReprSpan];
     globals [l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay, l_Std_Time_Nanosecond_Ordinal_instLEOfDay, l_Std_Time_Nanosecond_Ordinal_instLTOfDay, l_Std_Time_Nanosecond_instInhabitedOffset, l_Std_Time_Nanosecond_instInhabitedOrdinal, l_Std_Time_Nanosecond_instInhabitedSpan, l_Std_Time_Nanosecond_instLEOffset, l_Std_Time_Nanosecond_instLEOrdinal, l_Std_Time_Nanosecond_instLESpan, l_Std_Time_Nanosecond_instLTOffset, l_Std_Time_Nanosecond_instLTOrdinal, l_Std_Time_Nanosecond_instLTSpan, l_Std_Time_Nanosecond_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Nanosecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::nanosecond_offset_to_string {
         fn l_Std_Time_Nanosecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Nanosecond_instToStringOffset___aux__1___boxed;
     }
+    global l_Std_Time_Nanosecond_Ordinal_instOrdOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instordofday;
+    global l_Std_Time_Nanosecond_instAddOffset = crate::gen_constants::c_l_std_time_nanosecond_instaddoffset;
+    global l_Std_Time_Nanosecond_instNegOffset = crate::gen_constants::c_l_std_time_nanosecond_instnegoffset;
+    global l_Std_Time_Nanosecond_instOrdOffset = crate::gen_constants::c_l_std_time_nanosecond_instordoffset;
+    global l_Std_Time_Nanosecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instordordinal;
+    global l_Std_Time_Nanosecond_instOrdSpan = crate::gen_constants::c_l_std_time_nanosecond_instordspan;
+    global l_Std_Time_Nanosecond_instSubOffset = crate::gen_constants::c_l_std_time_nanosecond_instsuboffset;
+    global l_Std_Time_Nanosecond_instToStringOffset = crate::gen_constants::c_l_std_time_nanosecond_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -14155,7 +14737,7 @@ lean_obj::export! {
         l_Std_Time_Second_instReprOrdinal___redArg() -> O; // Std.Time.Second.instReprOrdinal._redArg def (Void) : Object
         l_Std_Time_Second_instReprOrdinal___redArg___boxed(O) -> O; // Std.Time.Second.instReprOrdinal._redArg (boxed)
     ];
-    aliases [l_Std_Time_Second_instAddOffset, l_Std_Time_Second_instNegOffset, l_Std_Time_Second_instOrdOffset, l_Std_Time_Second_instReprOffset, l_Std_Time_Second_instSubOffset, l_Std_Time_Second_instToStringOffset];
+    aliases [l_Std_Time_Second_instReprOffset];
     globals [l_Std_Time_Second_instInhabitedOffset, l_Std_Time_Second_instLEOffset, l_Std_Time_Second_instLTOffset, l_Std_Time_Second_instInhabitedOffset___aux__1];
     scalar_globals [];
     port "Std.Time.Second.instOfNatOrdinal" = crate::system::lean_std::time::units::second_of_nat_ordinal {
@@ -14167,6 +14749,11 @@ lean_obj::export! {
         boxed l_Std_Time_Second_instToStringOrdinal___boxed;
         red_arg l_Std_Time_Second_instToStringOrdinal___redArg(void) boxed l_Std_Time_Second_instToStringOrdinal___redArg___boxed;
     }
+    global l_Std_Time_Second_instAddOffset = crate::gen_constants::c_l_std_time_second_instaddoffset;
+    global l_Std_Time_Second_instNegOffset = crate::gen_constants::c_l_std_time_second_instnegoffset;
+    global l_Std_Time_Second_instOrdOffset = crate::gen_constants::c_l_std_time_second_instordoffset;
+    global l_Std_Time_Second_instSubOffset = crate::gen_constants::c_l_std_time_second_instsuboffset;
+    global l_Std_Time_Second_instToStringOffset = crate::gen_constants::c_l_std_time_second_insttostringoffset;
 }
 
 lean_obj::export! {
@@ -14186,13 +14773,14 @@ lean_obj::export! {
         l_Std_Time_Database_Windows_getLocalTimeZoneIdentifierAt___boxed = lean_get_windows_local_timezone_id_at(u64, void) -> O; // Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt (boxed, over its extern symbol)
         l_Std_Time_Database_Windows_getNextTransition___boxed = lean_windows_get_next_transition(O borrowed, u64, u8, void) -> O; // Std.Time.Database.Windows.getNextTransition (boxed, over its extern symbol)
     ];
-    aliases [l_Std_Time_Database_WindowsDb_inst];
+    aliases [];
     globals [l_Std_Time_Database_WindowsDb_default, l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1];
     scalar_globals [];
     port "_private.Std.Time.Zoned.Database.Windows.0.Std.Time.Database.Windows.getZoneRules.toLocalTime" = crate::system::lean_std::time::zoned::windows_to_local_time {
         fn l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> lean_types::lean_std::time::zoned::zone_rules::LocalTimeType;
         boxed l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime___boxed;
     }
+    global l_Std_Time_Database_WindowsDb_inst = crate::gen_constants::c_l_std_time_database_windowsdb_inst;
 }
 
 lean_obj::export! {
@@ -14278,13 +14866,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending init_coe_pending;
-    global l_coeFunNotation = crate::gen_constants::c_l_coefunnotation;
-    global l_coeNotation = crate::gen_constants::c_l_coenotation;
-    global l_coeSortNotation = crate::gen_constants::c_l_coesortnotation;
-}
-
-lean_obj::export! {
     pending init_core_pending;
     global l_instInhabitedNonScalar = crate::derived::inst_inhabited_non_scalar;
     global l_instInhabitedNonScalar_default = crate::derived::inst_inhabited_non_scalar_default;
@@ -14298,8 +14879,6 @@ lean_obj::export! {
     global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
     global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
     global l_instTransIff = crate::gen_constants::c_l_insttransiff;
-    global l_term_u2205 = crate::gen_constants::c_l_term_u2205;
-    global l_term_x7b_x7d = crate::gen_constants::c_l_term_x7b_x7d;
 }
 
 lean_obj::export! {
@@ -14319,62 +14898,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending init_data_array_basic_pending;
-    global l_Array_instFunctor = crate::gen_constants::c_l_array_instfunctor;
-}
-
-lean_obj::export! {
-    pending init_data_bool_pending;
-    global l_Bool_instMax = crate::gen_constants::c_l_bool_instmax;
-    global l_Bool_instMin = crate::gen_constants::c_l_bool_instmin;
-}
-
-lean_obj::export! {
-    pending init_data_float_model_float_pending;
-    global l_Float_Model_instAdd = crate::gen_constants::c_l_float_model_instadd;
-    global l_Float_Model_instBEq = crate::gen_constants::c_l_float_model_instbeq;
-    global l_Float_Model_instDiv = crate::gen_constants::c_l_float_model_instdiv;
-    global l_Float_Model_instMax = crate::gen_constants::c_l_float_model_instmax;
-    global l_Float_Model_instMin = crate::gen_constants::c_l_float_model_instmin;
-    global l_Float_Model_instMul = crate::gen_constants::c_l_float_model_instmul;
-    global l_Float_Model_instNeg = crate::gen_constants::c_l_float_model_instneg;
-    global l_Float_Model_instSub = crate::gen_constants::c_l_float_model_instsub;
-}
-
-lean_obj::export! {
-    pending init_data_float_model_float32_pending;
-    global l_Float32_Model_instAdd = crate::gen_constants::c_l_float32_model_instadd;
-    global l_Float32_Model_instBEq = crate::gen_constants::c_l_float32_model_instbeq;
-    global l_Float32_Model_instDiv = crate::gen_constants::c_l_float32_model_instdiv;
-    global l_Float32_Model_instMax = crate::gen_constants::c_l_float32_model_instmax;
-    global l_Float32_Model_instMin = crate::gen_constants::c_l_float32_model_instmin;
-    global l_Float32_Model_instMul = crate::gen_constants::c_l_float32_model_instmul;
-    global l_Float32_Model_instNeg = crate::gen_constants::c_l_float32_model_instneg;
-    global l_Float32_Model_instSub = crate::gen_constants::c_l_float32_model_instsub;
-}
-
-lean_obj::export! {
-    pending init_data_float_model_format_basic_pending;
-    global l_Float_Model_Format_binary32 = crate::gen_constants::c_l_float_model_format_binary32;
-    global l_Float_Model_Format_binary64 = crate::gen_constants::c_l_float_model_format_binary64;
-}
-
-lean_obj::export! {
-    pending init_data_float_model_unpacked_round_pending;
-    global l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat = crate::gen_constants::c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat;
-}
-
-lean_obj::export! {
     pending init_data_float_model_unpacked_sign_pending;
     port "Float.Model.UnpackedFloat.instReprSign.repr" = crate::derived::float_model_unpacked_float_inst_repr_sign_repr {
         fn l_Float_Model_UnpackedFloat_instReprSign_repr(x0: u8 as lean_types::init::data::float::model::unpacked::sign::Sign, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Float_Model_UnpackedFloat_instReprSign_repr___boxed;
     }
     global l_Float_Model_UnpackedFloat_instReprSign = crate::derived::float_model_unpacked_float_inst_repr_sign;
-    global l_Float_Model_UnpackedFloat_Sign_instDiv = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instdiv;
-    global l_Float_Model_UnpackedFloat_Sign_instMul = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instmul;
-    global l_Float_Model_UnpackedFloat_Sign_instNeg = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instneg;
-    global l_Float_Model_UnpackedFloat_Sign_instOrd = crate::gen_constants::c_l_float_model_unpackedfloat_sign_instord;
 }
 
 lean_obj::export! {
@@ -14397,65 +14926,13 @@ lean_obj::export! {
     global l_Std_Format_instInhabitedSpaceResult_default = crate::derived::std_format_inst_inhabited_space_result_default;
     global l_Std_Format_defIndent = crate::gen_constants::c_l_std_format_defindent;
     global l_Std_Format_defUnicode: u8 = crate::gen_constants::c_l_std_format_defunicode;
-    global l_Std_Format_instAppend = crate::gen_constants::c_l_std_format_instappend;
-    global l_Std_Format_instCoeString = crate::gen_constants::c_l_std_format_instcoestring;
-    global l_Std_instToFormatFormat = crate::gen_constants::c_l_std_insttoformatformat;
-    global l_Std_instToFormatString = crate::gen_constants::c_l_std_insttoformatstring;
-}
-
-lean_obj::export! {
-    pending init_data_format_instances_pending;
-    global l_instToFormatRaw = crate::gen_constants::c_l_insttoformatraw;
-}
-
-lean_obj::export! {
-    pending init_data_format_syntax_pending;
-    global l_Lean_Syntax_instToFormat = crate::gen_constants::c_l_lean_syntax_insttoformat;
-    global l_Lean_Syntax_instToString = crate::gen_constants::c_l_lean_syntax_insttostring;
-}
-
-lean_obj::export! {
-    pending init_data_hashable_pending;
-    global l_instHashableBool = crate::gen_constants::c_l_insthashablebool;
-    global l_instHashableChar = crate::gen_constants::c_l_insthashablechar;
-    global l_instHashableInt = crate::gen_constants::c_l_insthashableint;
-    global l_instHashableNat = crate::gen_constants::c_l_insthashablenat;
-    global l_instHashablePEmpty = crate::gen_constants::c_l_insthashablepempty;
-    global l_instHashablePUnit = crate::gen_constants::c_l_insthashablepunit;
-    global l_instHashableUInt16 = crate::gen_constants::c_l_insthashableuint16;
-    global l_instHashableUInt32 = crate::gen_constants::c_l_insthashableuint32;
-    global l_instHashableUInt64 = crate::gen_constants::c_l_insthashableuint64;
-    global l_instHashableUInt8 = crate::gen_constants::c_l_insthashableuint8;
-    global l_instHashableUSize = crate::gen_constants::c_l_insthashableusize;
 }
 
 lean_obj::export! {
     pending init_data_int_basic_pending;
-    global l_Int_instAdd = crate::gen_constants::c_l_int_instadd;
     global l_Int_instDvd = crate::gen_constants::c_l_int_instdvd;
     global l_Int_instLEInt = crate::gen_constants::c_l_int_instleint;
     global l_Int_instLTInt = crate::gen_constants::c_l_int_instltint;
-    global l_Int_instMax = crate::gen_constants::c_l_int_instmax;
-    global l_Int_instMin = crate::gen_constants::c_l_int_instmin;
-    global l_Int_instMul = crate::gen_constants::c_l_int_instmul;
-    global l_Int_instNatPow = crate::gen_constants::c_l_int_instnatpow;
-    global l_Int_instNegInt = crate::gen_constants::c_l_int_instnegint;
-    global l_Int_instSub = crate::gen_constants::c_l_int_instsub;
-    global l_instIntCastInt = crate::gen_constants::c_l_instintcastint;
-    global l_instNatCastInt = crate::gen_constants::c_l_instnatcastint;
-}
-
-lean_obj::export! {
-    pending init_data_int_bitwise_basic_pending;
-    global l_Int_instComplement = crate::gen_constants::c_l_int_instcomplement;
-    global l_Int_instHShiftLeftNat = crate::gen_constants::c_l_int_insthshiftleftnat;
-    global l_Int_instHShiftRightNat = crate::gen_constants::c_l_int_insthshiftrightnat;
-}
-
-lean_obj::export! {
-    pending init_data_int_divmod_basic_pending;
-    global l_Int_instDiv = crate::gen_constants::c_l_int_instdiv;
-    global l_Int_instMod = crate::gen_constants::c_l_int_instmod;
 }
 
 lean_obj::export! {
@@ -14473,35 +14950,6 @@ lean_obj::export! {
     }
     global l_Int_Internal_Linear_instBEqPoly = crate::derived::int_internal_linear_inst_beq_poly;
     global l_Int_Internal_Linear_hugeFuel = crate::gen_constants::c_l_int_internal_linear_hugefuel;
-}
-
-lean_obj::export! {
-    pending init_data_int_repr_pending;
-    global l_Int_instRepr = crate::gen_constants::c_l_int_instrepr;
-}
-
-lean_obj::export! {
-    pending init_data_list_basicaux_pending;
-    global l_List_tacticSizeOf__list__dec = crate::gen_constants::c_l_list_tacticsizeof_list_dec;
-}
-
-lean_obj::export! {
-    pending init_data_list_control_pending;
-    global l_List_instFunctor = crate::gen_constants::c_l_list_instfunctor;
-}
-
-lean_obj::export! {
-    pending init_data_nat_basic_pending;
-    global l_Nat_instMax = crate::gen_constants::c_l_nat_instmax;
-}
-
-lean_obj::export! {
-    pending init_data_nat_bitwise_basic_pending;
-    global l_Nat_instAndOp = crate::gen_constants::c_l_nat_instandop;
-    global l_Nat_instOrOp = crate::gen_constants::c_l_nat_instorop;
-    global l_Nat_instShiftLeft = crate::gen_constants::c_l_nat_instshiftleft;
-    global l_Nat_instShiftRight = crate::gen_constants::c_l_nat_instshiftright;
-    global l_Nat_instXorOp = crate::gen_constants::c_l_nat_instxorop;
 }
 
 lean_obj::export! {
@@ -14527,14 +14975,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending init_data_option_basic_pending;
-    global l_instAlternativeOption = crate::gen_constants::c_l_instalternativeoption;
-    global l_instFunctorOption = crate::gen_constants::c_l_instfunctoroption;
-    global l_instMonadExceptOfUnitOption = crate::gen_constants::c_l_instmonadexceptofunitoption;
-    global l_instMonadOption = crate::gen_constants::c_l_instmonadoption;
-}
-
-lean_obj::export! {
     pending init_data_ord_basic_pending;
     global l_instInhabitedOrdering: u8 = crate::derived::inst_inhabited_ordering;
     global l_instInhabitedOrdering_default: u8 = crate::derived::inst_inhabited_ordering_default;
@@ -14543,11 +14983,6 @@ lean_obj::export! {
         boxed l_instReprOrdering_repr___boxed;
     }
     global l_instReprOrdering = crate::derived::inst_repr_ordering;
-    global l_instOrdBool = crate::gen_constants::c_l_instordbool;
-    global l_instOrdChar = crate::gen_constants::c_l_instordchar;
-    global l_instOrdInt = crate::gen_constants::c_l_instordint;
-    global l_instOrdNat = crate::gen_constants::c_l_instordnat;
-    global l_instOrdOrdering = crate::gen_constants::c_l_instordordering;
 }
 
 lean_obj::export! {
@@ -14561,23 +14996,8 @@ lean_obj::export! {
         boxed l_instHashableRat_hash___boxed;
     }
     global l_instHashableRat = crate::derived::inst_hashable_rat;
-    global l_Rat_instAdd = crate::gen_constants::c_l_rat_instadd;
-    global l_Rat_instDiv = crate::gen_constants::c_l_rat_instdiv;
-    global l_Rat_instIntCast = crate::gen_constants::c_l_rat_instintcast;
-    global l_Rat_instInv = crate::gen_constants::c_l_rat_instinv;
     global l_Rat_instLE = crate::gen_constants::c_l_rat_instle;
     global l_Rat_instLT = crate::gen_constants::c_l_rat_instlt;
-    global l_Rat_instMax = crate::gen_constants::c_l_rat_instmax;
-    global l_Rat_instMin = crate::gen_constants::c_l_rat_instmin;
-    global l_Rat_instMul = crate::gen_constants::c_l_rat_instmul;
-    global l_Rat_instNatCast = crate::gen_constants::c_l_rat_instnatcast;
-    global l_Rat_instNeg = crate::gen_constants::c_l_rat_instneg;
-    global l_Rat_instOfScientific = crate::gen_constants::c_l_rat_instofscientific;
-    global l_Rat_instPowInt = crate::gen_constants::c_l_rat_instpowint;
-    global l_Rat_instPowNat = crate::gen_constants::c_l_rat_instpownat;
-    global l_Rat_instSub = crate::gen_constants::c_l_rat_instsub;
-    global l_instReprRat = crate::gen_constants::c_l_instreprrat;
-    global l_instToStringRat = crate::gen_constants::c_l_insttostringrat;
     global l_Rat_den__nz___autoParam = crate::gen_constants::c_l_rat_den_nz_autoparam;
     global l_Rat_normalize___auto__1 = crate::gen_constants::c_l_rat_normalize_auto_1;
     global l_Rat_reduced___autoParam = crate::gen_constants::c_l_rat_reduced_autoparam;
@@ -14600,62 +15020,18 @@ lean_obj::export! {
     global l_instReprAtomUInt64 = crate::gen_constants::c_l_instrepratomuint64;
     global l_instReprAtomUInt8 = crate::gen_constants::c_l_instrepratomuint8;
     global l_instReprAtomUSize = crate::gen_constants::c_l_instrepratomusize;
-    global l_instReprBool = crate::gen_constants::c_l_instreprbool;
-    global l_instReprChar = crate::gen_constants::c_l_instreprchar;
-    global l_instReprEmpty = crate::gen_constants::c_l_instreprempty;
-    global l_instReprNat = crate::gen_constants::c_l_instreprnat;
-    global l_instReprPUnit = crate::gen_constants::c_l_instreprpunit;
-    global l_instReprRaw = crate::gen_constants::c_l_instreprraw;
-    global l_instReprRaw__1 = crate::gen_constants::c_l_instreprraw_1;
-    global l_instReprString = crate::gen_constants::c_l_instreprstring;
-    global l_instReprUInt16 = crate::gen_constants::c_l_instrepruint16;
-    global l_instReprUInt32 = crate::gen_constants::c_l_instrepruint32;
-    global l_instReprUInt64 = crate::gen_constants::c_l_instrepruint64;
-    global l_instReprUInt8 = crate::gen_constants::c_l_instrepruint8;
-    global l_instReprUSize = crate::gen_constants::c_l_instreprusize;
-    global l_instReprUnit = crate::gen_constants::c_l_instreprunit;
 }
 
 lean_obj::export! {
     pending init_data_sint_basic_pending;
-    global l_ISize_instNeg = crate::gen_constants::c_l_isize_instneg;
-    global l_Int16_instNeg = crate::gen_constants::c_l_int16_instneg;
     global l_Int16_maxValue: u16 = crate::gen_constants::c_l_int16_maxvalue;
     global l_Int16_size = crate::gen_constants::c_l_int16_size;
-    global l_Int32_instNeg = crate::gen_constants::c_l_int32_instneg;
     global l_Int32_maxValue: u32 = crate::gen_constants::c_l_int32_maxvalue;
     global l_Int32_size = crate::gen_constants::c_l_int32_size;
-    global l_Int64_instNeg = crate::gen_constants::c_l_int64_instneg;
     global l_Int64_maxValue: u64 = crate::gen_constants::c_l_int64_maxvalue;
     global l_Int64_size = crate::gen_constants::c_l_int64_size;
-    global l_Int8_instNeg = crate::gen_constants::c_l_int8_instneg;
     global l_Int8_maxValue: u8 = crate::gen_constants::c_l_int8_maxvalue;
     global l_Int8_size = crate::gen_constants::c_l_int8_size;
-    global l_instAddISize = crate::gen_constants::c_l_instaddisize;
-    global l_instAddInt16 = crate::gen_constants::c_l_instaddint16;
-    global l_instAddInt32 = crate::gen_constants::c_l_instaddint32;
-    global l_instAddInt64 = crate::gen_constants::c_l_instaddint64;
-    global l_instAddInt8 = crate::gen_constants::c_l_instaddint8;
-    global l_instAndOpISize = crate::gen_constants::c_l_instandopisize;
-    global l_instAndOpInt16 = crate::gen_constants::c_l_instandopint16;
-    global l_instAndOpInt32 = crate::gen_constants::c_l_instandopint32;
-    global l_instAndOpInt64 = crate::gen_constants::c_l_instandopint64;
-    global l_instAndOpInt8 = crate::gen_constants::c_l_instandopint8;
-    global l_instComplementISize = crate::gen_constants::c_l_instcomplementisize;
-    global l_instComplementInt16 = crate::gen_constants::c_l_instcomplementint16;
-    global l_instComplementInt32 = crate::gen_constants::c_l_instcomplementint32;
-    global l_instComplementInt64 = crate::gen_constants::c_l_instcomplementint64;
-    global l_instComplementInt8 = crate::gen_constants::c_l_instcomplementint8;
-    global l_instDivISize = crate::gen_constants::c_l_instdivisize;
-    global l_instDivInt16 = crate::gen_constants::c_l_instdivint16;
-    global l_instDivInt32 = crate::gen_constants::c_l_instdivint32;
-    global l_instDivInt64 = crate::gen_constants::c_l_instdivint64;
-    global l_instDivInt8 = crate::gen_constants::c_l_instdivint8;
-    global l_instHashableISize = crate::gen_constants::c_l_insthashableisize;
-    global l_instHashableInt16 = crate::gen_constants::c_l_insthashableint16;
-    global l_instHashableInt32 = crate::gen_constants::c_l_insthashableint32;
-    global l_instHashableInt64 = crate::gen_constants::c_l_insthashableint64;
-    global l_instHashableInt8 = crate::gen_constants::c_l_insthashableint8;
     global l_instInhabitedISize: usize = crate::gen_constants::c_l_instinhabitedisize;
     global l_instInhabitedInt16: u16 = crate::gen_constants::c_l_instinhabitedint16;
     global l_instInhabitedInt32: u32 = crate::gen_constants::c_l_instinhabitedint32;
@@ -14671,91 +15047,11 @@ lean_obj::export! {
     global l_instLTInt32 = crate::gen_constants::c_l_instltint32;
     global l_instLTInt64 = crate::gen_constants::c_l_instltint64;
     global l_instLTInt8 = crate::gen_constants::c_l_instltint8;
-    global l_instMaxISize = crate::gen_constants::c_l_instmaxisize;
-    global l_instMaxInt16 = crate::gen_constants::c_l_instmaxint16;
-    global l_instMaxInt32 = crate::gen_constants::c_l_instmaxint32;
-    global l_instMaxInt64 = crate::gen_constants::c_l_instmaxint64;
-    global l_instMaxInt8 = crate::gen_constants::c_l_instmaxint8;
-    global l_instMinISize = crate::gen_constants::c_l_instminisize;
-    global l_instMinInt16 = crate::gen_constants::c_l_instminint16;
-    global l_instMinInt32 = crate::gen_constants::c_l_instminint32;
-    global l_instMinInt64 = crate::gen_constants::c_l_instminint64;
-    global l_instMinInt8 = crate::gen_constants::c_l_instminint8;
-    global l_instModISize = crate::gen_constants::c_l_instmodisize;
-    global l_instModInt16 = crate::gen_constants::c_l_instmodint16;
-    global l_instModInt32 = crate::gen_constants::c_l_instmodint32;
-    global l_instModInt64 = crate::gen_constants::c_l_instmodint64;
-    global l_instModInt8 = crate::gen_constants::c_l_instmodint8;
-    global l_instMulISize = crate::gen_constants::c_l_instmulisize;
-    global l_instMulInt16 = crate::gen_constants::c_l_instmulint16;
-    global l_instMulInt32 = crate::gen_constants::c_l_instmulint32;
-    global l_instMulInt64 = crate::gen_constants::c_l_instmulint64;
-    global l_instMulInt8 = crate::gen_constants::c_l_instmulint8;
-    global l_instOrOpISize = crate::gen_constants::c_l_instoropisize;
-    global l_instOrOpInt16 = crate::gen_constants::c_l_instoropint16;
-    global l_instOrOpInt32 = crate::gen_constants::c_l_instoropint32;
-    global l_instOrOpInt64 = crate::gen_constants::c_l_instoropint64;
-    global l_instOrOpInt8 = crate::gen_constants::c_l_instoropint8;
-    global l_instPowISizeNat = crate::gen_constants::c_l_instpowisizenat;
-    global l_instPowInt16Nat = crate::gen_constants::c_l_instpowint16nat;
-    global l_instPowInt32Nat = crate::gen_constants::c_l_instpowint32nat;
-    global l_instPowInt64Nat = crate::gen_constants::c_l_instpowint64nat;
-    global l_instPowInt8Nat = crate::gen_constants::c_l_instpowint8nat;
     global l_instReprAtomISize = crate::gen_constants::c_l_instrepratomisize;
     global l_instReprAtomInt16 = crate::gen_constants::c_l_instrepratomint16;
     global l_instReprAtomInt32 = crate::gen_constants::c_l_instrepratomint32;
     global l_instReprAtomInt64 = crate::gen_constants::c_l_instrepratomint64;
     global l_instReprAtomInt8 = crate::gen_constants::c_l_instrepratomint8;
-    global l_instReprISize = crate::gen_constants::c_l_instreprisize;
-    global l_instReprInt16 = crate::gen_constants::c_l_instreprint16;
-    global l_instReprInt32 = crate::gen_constants::c_l_instreprint32;
-    global l_instReprInt64 = crate::gen_constants::c_l_instreprint64;
-    global l_instReprInt8 = crate::gen_constants::c_l_instreprint8;
-    global l_instShiftLeftISize = crate::gen_constants::c_l_instshiftleftisize;
-    global l_instShiftLeftInt16 = crate::gen_constants::c_l_instshiftleftint16;
-    global l_instShiftLeftInt32 = crate::gen_constants::c_l_instshiftleftint32;
-    global l_instShiftLeftInt64 = crate::gen_constants::c_l_instshiftleftint64;
-    global l_instShiftLeftInt8 = crate::gen_constants::c_l_instshiftleftint8;
-    global l_instShiftRightISize = crate::gen_constants::c_l_instshiftrightisize;
-    global l_instShiftRightInt16 = crate::gen_constants::c_l_instshiftrightint16;
-    global l_instShiftRightInt32 = crate::gen_constants::c_l_instshiftrightint32;
-    global l_instShiftRightInt64 = crate::gen_constants::c_l_instshiftrightint64;
-    global l_instShiftRightInt8 = crate::gen_constants::c_l_instshiftrightint8;
-    global l_instSubISize = crate::gen_constants::c_l_instsubisize;
-    global l_instSubInt16 = crate::gen_constants::c_l_instsubint16;
-    global l_instSubInt32 = crate::gen_constants::c_l_instsubint32;
-    global l_instSubInt64 = crate::gen_constants::c_l_instsubint64;
-    global l_instSubInt8 = crate::gen_constants::c_l_instsubint8;
-    global l_instToStringISize = crate::gen_constants::c_l_insttostringisize;
-    global l_instToStringInt16 = crate::gen_constants::c_l_insttostringint16;
-    global l_instToStringInt32 = crate::gen_constants::c_l_insttostringint32;
-    global l_instToStringInt64 = crate::gen_constants::c_l_insttostringint64;
-    global l_instToStringInt8 = crate::gen_constants::c_l_insttostringint8;
-    global l_instXorOpISize = crate::gen_constants::c_l_instxoropisize;
-    global l_instXorOpInt16 = crate::gen_constants::c_l_instxoropint16;
-    global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
-    global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
-    global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
-}
-
-lean_obj::export! {
-    pending init_data_string_bootstrap_pending;
-    global l_String_instInhabited = crate::gen_constants::c_l_string_instinhabited;
-}
-
-lean_obj::export! {
-    pending init_data_string_compare_pending;
-    global l_String_instOrd = crate::gen_constants::c_l_string_instord;
-}
-
-lean_obj::export! {
-    pending init_data_string_defs_pending;
-    global l_String_instCoeSlice = crate::gen_constants::c_l_string_instcoeslice;
-    global l_String_instHAddRawSlice = crate::gen_constants::c_l_string_insthaddrawslice;
-    global l_String_instHAddSliceRaw = crate::gen_constants::c_l_string_insthaddsliceraw;
-    global l_String_instHSubRawSlice = crate::gen_constants::c_l_string_insthsubrawslice;
-    global l_String_instInhabitedSlice = crate::gen_constants::c_l_string_instinhabitedslice;
-    global l_instAppendString = crate::gen_constants::c_l_instappendstring;
 }
 
 lean_obj::export! {
@@ -14781,151 +15077,6 @@ lean_obj::export! {
         boxed l_String_Slice_instInhabitedRevPosIterator_default___boxed;
         red_arg l_String_Slice_instInhabitedRevPosIterator_default___redArg(void) boxed l_String_Slice_instInhabitedRevPosIterator_default___redArg___boxed;
     }
-    global l_String_Slice_instInhabitedRevByteIterator = crate::gen_constants::c_l_string_slice_instinhabitedrevbyteiterator;
-}
-
-lean_obj::export! {
-    pending init_data_string_posraw_pending;
-    global l_String_instHAddCharRaw = crate::gen_constants::c_l_string_insthaddcharraw;
-    global l_String_instHAddRaw = crate::gen_constants::c_l_string_insthaddraw;
-    global l_String_instHAddRawChar = crate::gen_constants::c_l_string_insthaddrawchar;
-    global l_String_instHAddRaw__1 = crate::gen_constants::c_l_string_insthaddraw_1;
-    global l_String_instHSubRaw = crate::gen_constants::c_l_string_insthsubraw;
-    global l_String_instHSubRawChar = crate::gen_constants::c_l_string_insthsubrawchar;
-}
-
-lean_obj::export! {
-    pending init_data_string_slice_pending;
-    global l_String_Slice_instBEq = crate::gen_constants::c_l_string_slice_instbeq;
-    global l_String_Slice_instHAppend = crate::gen_constants::c_l_string_slice_insthappend;
-    global l_String_Slice_instHashable = crate::gen_constants::c_l_string_slice_insthashable;
-    global l_String_Slice_instOrd = crate::gen_constants::c_l_string_slice_instord;
-    global l_String_Slice_instToFormat = crate::gen_constants::c_l_string_slice_insttoformat;
-    global l_String_Slice_instToString = crate::gen_constants::c_l_string_slice_insttostring;
-}
-
-lean_obj::export! {
-    pending init_data_string_substring_pending;
-    global l_Substring_Raw_hasBeq = crate::gen_constants::c_l_substring_raw_hasbeq;
-}
-
-lean_obj::export! {
-    pending init_data_tostring_basic_pending;
-    global l_instToStringBool = crate::gen_constants::c_l_insttostringbool;
-    global l_instToStringChar = crate::gen_constants::c_l_insttostringchar;
-    global l_instToStringFormat = crate::gen_constants::c_l_insttostringformat;
-    global l_instToStringNat = crate::gen_constants::c_l_insttostringnat;
-    global l_instToStringPUnit = crate::gen_constants::c_l_insttostringpunit;
-    global l_instToStringRaw = crate::gen_constants::c_l_insttostringraw;
-    global l_instToStringRaw__1 = crate::gen_constants::c_l_insttostringraw_1;
-    global l_instToStringString = crate::gen_constants::c_l_insttostringstring;
-    global l_instToStringUInt16 = crate::gen_constants::c_l_insttostringuint16;
-    global l_instToStringUInt32 = crate::gen_constants::c_l_insttostringuint32;
-    global l_instToStringUInt64 = crate::gen_constants::c_l_insttostringuint64;
-    global l_instToStringUInt8 = crate::gen_constants::c_l_insttostringuint8;
-    global l_instToStringUSize = crate::gen_constants::c_l_insttostringusize;
-}
-
-lean_obj::export! {
-    pending init_data_tostring_extra_pending;
-    global l_instToStringByteArray = crate::gen_constants::c_l_insttostringbytearray;
-    global l_instToStringInt = crate::gen_constants::c_l_insttostringint;
-}
-
-lean_obj::export! {
-    pending init_data_tostring_name_pending;
-    global l_Lean_Name_instToString = crate::gen_constants::c_l_lean_name_insttostring;
-}
-
-lean_obj::export! {
-    pending init_data_uint_basic_pending;
-    global l_instAddUInt16 = crate::gen_constants::c_l_instadduint16;
-    global l_instAddUInt64 = crate::gen_constants::c_l_instadduint64;
-    global l_instAddUInt8 = crate::gen_constants::c_l_instadduint8;
-    global l_instAndOpUInt16 = crate::gen_constants::c_l_instandopuint16;
-    global l_instAndOpUInt32 = crate::gen_constants::c_l_instandopuint32;
-    global l_instAndOpUInt64 = crate::gen_constants::c_l_instandopuint64;
-    global l_instAndOpUInt8 = crate::gen_constants::c_l_instandopuint8;
-    global l_instAndOpUSize = crate::gen_constants::c_l_instandopusize;
-    global l_instComplementUInt16 = crate::gen_constants::c_l_instcomplementuint16;
-    global l_instComplementUInt32 = crate::gen_constants::c_l_instcomplementuint32;
-    global l_instComplementUInt64 = crate::gen_constants::c_l_instcomplementuint64;
-    global l_instComplementUInt8 = crate::gen_constants::c_l_instcomplementuint8;
-    global l_instComplementUSize = crate::gen_constants::c_l_instcomplementusize;
-    global l_instDivUInt16 = crate::gen_constants::c_l_instdivuint16;
-    global l_instDivUInt32 = crate::gen_constants::c_l_instdivuint32;
-    global l_instDivUInt64 = crate::gen_constants::c_l_instdivuint64;
-    global l_instDivUInt8 = crate::gen_constants::c_l_instdivuint8;
-    global l_instDivUSize = crate::gen_constants::c_l_instdivusize;
-    global l_instHModUInt16Nat = crate::gen_constants::c_l_insthmoduint16nat;
-    global l_instHModUInt32Nat = crate::gen_constants::c_l_insthmoduint32nat;
-    global l_instHModUInt64Nat = crate::gen_constants::c_l_insthmoduint64nat;
-    global l_instHModUInt8Nat = crate::gen_constants::c_l_insthmoduint8nat;
-    global l_instHModUSizeNat = crate::gen_constants::c_l_insthmodusizenat;
-    global l_instMaxUInt16 = crate::gen_constants::c_l_instmaxuint16;
-    global l_instMaxUInt64 = crate::gen_constants::c_l_instmaxuint64;
-    global l_instMaxUInt8 = crate::gen_constants::c_l_instmaxuint8;
-    global l_instMaxUSize = crate::gen_constants::c_l_instmaxusize;
-    global l_instMinUInt16 = crate::gen_constants::c_l_instminuint16;
-    global l_instMinUInt64 = crate::gen_constants::c_l_instminuint64;
-    global l_instMinUInt8 = crate::gen_constants::c_l_instminuint8;
-    global l_instMinUSize = crate::gen_constants::c_l_instminusize;
-    global l_instModUInt16 = crate::gen_constants::c_l_instmoduint16;
-    global l_instModUInt32 = crate::gen_constants::c_l_instmoduint32;
-    global l_instModUInt64 = crate::gen_constants::c_l_instmoduint64;
-    global l_instModUInt8 = crate::gen_constants::c_l_instmoduint8;
-    global l_instModUSize = crate::gen_constants::c_l_instmodusize;
-    global l_instMulUInt16 = crate::gen_constants::c_l_instmuluint16;
-    global l_instMulUInt32 = crate::gen_constants::c_l_instmuluint32;
-    global l_instMulUInt64 = crate::gen_constants::c_l_instmuluint64;
-    global l_instMulUInt8 = crate::gen_constants::c_l_instmuluint8;
-    global l_instMulUSize = crate::gen_constants::c_l_instmulusize;
-    global l_instNegUInt16 = crate::gen_constants::c_l_instneguint16;
-    global l_instNegUInt32 = crate::gen_constants::c_l_instneguint32;
-    global l_instNegUInt64 = crate::gen_constants::c_l_instneguint64;
-    global l_instNegUInt8 = crate::gen_constants::c_l_instneguint8;
-    global l_instNegUSize = crate::gen_constants::c_l_instnegusize;
-    global l_instOrOpUInt16 = crate::gen_constants::c_l_instoropuint16;
-    global l_instOrOpUInt32 = crate::gen_constants::c_l_instoropuint32;
-    global l_instOrOpUInt64 = crate::gen_constants::c_l_instoropuint64;
-    global l_instOrOpUInt8 = crate::gen_constants::c_l_instoropuint8;
-    global l_instOrOpUSize = crate::gen_constants::c_l_instoropusize;
-    global l_instPowUInt16Nat = crate::gen_constants::c_l_instpowuint16nat;
-    global l_instPowUInt32Nat = crate::gen_constants::c_l_instpowuint32nat;
-    global l_instPowUInt64Nat = crate::gen_constants::c_l_instpowuint64nat;
-    global l_instPowUInt8Nat = crate::gen_constants::c_l_instpowuint8nat;
-    global l_instPowUSizeNat = crate::gen_constants::c_l_instpowusizenat;
-    global l_instShiftLeftUInt16 = crate::gen_constants::c_l_instshiftleftuint16;
-    global l_instShiftLeftUInt32 = crate::gen_constants::c_l_instshiftleftuint32;
-    global l_instShiftLeftUInt64 = crate::gen_constants::c_l_instshiftleftuint64;
-    global l_instShiftLeftUInt8 = crate::gen_constants::c_l_instshiftleftuint8;
-    global l_instShiftLeftUSize = crate::gen_constants::c_l_instshiftleftusize;
-    global l_instShiftRightUInt16 = crate::gen_constants::c_l_instshiftrightuint16;
-    global l_instShiftRightUInt32 = crate::gen_constants::c_l_instshiftrightuint32;
-    global l_instShiftRightUInt64 = crate::gen_constants::c_l_instshiftrightuint64;
-    global l_instShiftRightUInt8 = crate::gen_constants::c_l_instshiftrightuint8;
-    global l_instShiftRightUSize = crate::gen_constants::c_l_instshiftrightusize;
-    global l_instSubUInt16 = crate::gen_constants::c_l_instsubuint16;
-    global l_instSubUInt64 = crate::gen_constants::c_l_instsubuint64;
-    global l_instSubUInt8 = crate::gen_constants::c_l_instsubuint8;
-    global l_instXorOpUInt16 = crate::gen_constants::c_l_instxoropuint16;
-    global l_instXorOpUInt32 = crate::gen_constants::c_l_instxoropuint32;
-    global l_instXorOpUInt64 = crate::gen_constants::c_l_instxoropuint64;
-    global l_instXorOpUInt8 = crate::gen_constants::c_l_instxoropuint8;
-    global l_instXorOpUSize = crate::gen_constants::c_l_instxoropusize;
-}
-
-lean_obj::export! {
-    pending init_data_uint_basicaux_pending;
-    global l_instAddUInt32 = crate::gen_constants::c_l_instadduint32;
-    global l_instAddUSize = crate::gen_constants::c_l_instaddusize;
-    global l_instSubUInt32 = crate::gen_constants::c_l_instsubuint32;
-    global l_instSubUSize = crate::gen_constants::c_l_instsubusize;
-}
-
-lean_obj::export! {
-    pending init_getelem_pending;
-    global l_Lean_Syntax_instGetElemNatTrue = crate::gen_constants::c_l_lean_syntax_instgetelemnattrue;
 }
 
 lean_obj::export! {
@@ -15117,29 +15268,8 @@ lean_obj::export! {
         boxed l_Lean_Syntax_instReprTSyntax_repr___boxed;
         red_arg l_Lean_Syntax_instReprTSyntax_repr___redArg(x1);
     }
-    global l_Lean_Name_instRepr = crate::gen_constants::c_l_lean_name_instrepr;
-    global l_Lean_Syntax_instBEq = crate::gen_constants::c_l_lean_syntax_instbeq;
-    global l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil;
-    global l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil = crate::gen_constants::c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil;
-    global l_Lean_TSyntax_instCoeCharLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoecharlitterm;
-    global l_Lean_TSyntax_instCoeIdentLevel = crate::gen_constants::c_l_lean_tsyntax_instcoeidentlevel;
-    global l_Lean_TSyntax_instCoeIdentTerm = crate::gen_constants::c_l_lean_tsyntax_instcoeidentterm;
-    global l_Lean_TSyntax_instCoeNameLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenamelitterm;
-    global l_Lean_TSyntax_instCoeNumLitPrec = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprec;
-    global l_Lean_TSyntax_instCoeNumLitPrio = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitprio;
-    global l_Lean_TSyntax_instCoeNumLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoenumlitterm;
-    global l_Lean_TSyntax_instCoeScientificLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoescientificlitterm;
-    global l_Lean_TSyntax_instCoeStrLitTerm = crate::gen_constants::c_l_lean_tsyntax_instcoestrlitterm;
     global l_Lean_idBeginEscape: u32 = crate::gen_constants::c_l_lean_idbeginescape;
     global l_Lean_idEndEscape: u32 = crate::gen_constants::c_l_lean_idendescape;
-    global l_Lean_instQuoteBoolMkStr1 = crate::gen_constants::c_l_lean_instquoteboolmkstr1;
-    global l_Lean_instQuoteCharCharLitKind = crate::gen_constants::c_l_lean_instquotecharcharlitkind;
-    global l_Lean_instQuoteNameMkStr1 = crate::gen_constants::c_l_lean_instquotenamemkstr1;
-    global l_Lean_instQuoteNatNumLitKind = crate::gen_constants::c_l_lean_instquotenatnumlitkind;
-    global l_Lean_instQuoteRawMkStr1 = crate::gen_constants::c_l_lean_instquoterawmkstr1;
-    global l_Lean_instQuoteStringStrLitKind = crate::gen_constants::c_l_lean_instquotestringstrlitkind;
-    global l_Lean_instQuoteTermMkStr1 = crate::gen_constants::c_l_lean_instquotetermmkstr1;
-    global l_Lean_origin = crate::gen_constants::c_l_lean_origin;
     global l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__1 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_1;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__2 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_2;
@@ -15191,7 +15321,6 @@ lean_obj::export! {
     global l_Lean_instInhabitedNameGenerator = crate::derived::lean_inst_inhabited_name_generator;
     global l_Lean_instInhabitedNameGenerator_default = crate::derived::lean_inst_inhabited_name_generator_default;
     global l_Lean_Meta_Simp_defaultMaxSteps = crate::gen_constants::c_l_lean_meta_simp_defaultmaxsteps;
-    global l_Lean_Meta_instCoeListNatOccurrences = crate::gen_constants::c_l_lean_meta_instcoelistnatoccurrences;
 }
 
 lean_obj::export! {
@@ -15211,17 +15340,6 @@ lean_obj::export! {
         red_arg l_Lean_Omega_instReprConstraint_repr___redArg(x0);
     }
     global l_Lean_Omega_instReprConstraint = crate::derived::lean_omega_inst_repr_constraint;
-    global l_Lean_Omega_Constraint_instToString = crate::gen_constants::c_l_lean_omega_constraint_insttostring;
-    global l_Lean_Omega_Constraint_trivial = crate::gen_constants::c_l_lean_omega_constraint_trivial;
-}
-
-lean_obj::export! {
-    pending init_omega_intlist_pending;
-    global l_Lean_Omega_IntList_instAdd = crate::gen_constants::c_l_lean_omega_intlist_instadd;
-    global l_Lean_Omega_IntList_instHMulInt = crate::gen_constants::c_l_lean_omega_intlist_insthmulint;
-    global l_Lean_Omega_IntList_instMul = crate::gen_constants::c_l_lean_omega_intlist_instmul;
-    global l_Lean_Omega_IntList_instNeg = crate::gen_constants::c_l_lean_omega_intlist_instneg;
-    global l_Lean_Omega_IntList_instSub = crate::gen_constants::c_l_lean_omega_intlist_instsub;
 }
 
 lean_obj::export! {
@@ -15236,11 +15354,6 @@ lean_obj::export! {
         red_arg l_Lean_Omega_instReprLinearCombo_repr___redArg(x0);
     }
     global l_Lean_Omega_instReprLinearCombo = crate::derived::lean_omega_inst_repr_linear_combo;
-    global l_Lean_Omega_LinearCombo_instAdd = crate::gen_constants::c_l_lean_omega_linearcombo_instadd;
-    global l_Lean_Omega_LinearCombo_instHMulInt = crate::gen_constants::c_l_lean_omega_linearcombo_insthmulint;
-    global l_Lean_Omega_LinearCombo_instNeg = crate::gen_constants::c_l_lean_omega_linearcombo_instneg;
-    global l_Lean_Omega_LinearCombo_instSub = crate::gen_constants::c_l_lean_omega_linearcombo_instsub;
-    global l_Lean_Omega_LinearCombo_instToString = crate::gen_constants::c_l_lean_omega_linearcombo_insttostring;
 }
 
 lean_obj::export! {
@@ -15250,32 +15363,18 @@ lean_obj::export! {
     global l_Lean_Macro_instInhabitedState = crate::derived::lean_macro_inst_inhabited_state;
     global l_Lean_Macro_instInhabitedState_default = crate::derived::lean_macro_inst_inhabited_state_default;
     global l_Lean_Macro_MethodsRefPointed = crate::gen_constants::c_l_lean_macro_methodsrefpointed;
-    global l_Lean_Macro_instInhabitedMethodsRef = crate::gen_constants::c_l_lean_macro_instinhabitedmethodsref;
-    global l_Lean_Macro_instMonadQuotationMacroM = crate::gen_constants::c_l_lean_macro_instmonadquotationmacrom;
-    global l_Lean_Macro_instMonadRefMacroM = crate::gen_constants::c_l_lean_macro_instmonadrefmacrom;
     global l_Lean_Name_anonymous___override = crate::gen_constants::c_l_lean_name_anonymous_override;
-    global l_Lean_Name_instBEq = crate::gen_constants::c_l_lean_name_instbeq;
-    global l_Lean_PrettyPrinter_instMonadQuotationUnexpandM = crate::gen_constants::c_l_lean_prettyprinter_instmonadquotationunexpandm;
     global l_Lean_defaultMaxRecDepth = crate::gen_constants::c_l_lean_defaultmaxrecdepth;
-    global l_Lean_instAppendName = crate::gen_constants::c_l_lean_instappendname;
-    global l_Lean_instHashableName = crate::gen_constants::c_l_lean_insthashablename;
-    global l_Lean_instInhabitedMacroScopesView = crate::gen_constants::c_l_lean_instinhabitedmacroscopesview;
-    global l_Lean_instInhabitedParserDescr = crate::gen_constants::c_l_lean_instinhabitedparserdescr;
     global l_Lean_instInhabitedSourceInfo = crate::gen_constants::c_l_lean_instinhabitedsourceinfo;
     global l_Lean_reservedMacroScope = crate::gen_constants::c_l_lean_reservedmacroscope;
-    global l_Nat_instDiv = crate::gen_constants::c_l_nat_instdiv;
-    global l_Nat_instMod = crate::gen_constants::c_l_nat_instmod;
     global l_UInt16_size = crate::gen_constants::c_l_uint16_size;
     global l_UInt32_size = crate::gen_constants::c_l_uint32_size;
     global l_UInt64_size = crate::gen_constants::c_l_uint64_size;
     global l_UInt8_size = crate::gen_constants::c_l_uint8_size;
     global l_Unit_unit = crate::gen_constants::c_l_unit_unit;
-    global l_instAddNat = crate::gen_constants::c_l_instaddnat;
-    global l_instHashableString = crate::gen_constants::c_l_insthashablestring;
     global l_instInhabitedNat = crate::gen_constants::c_l_instinhabitednat;
     global l_instInhabitedNonemptyType = crate::gen_constants::c_l_instinhabitednonemptytype;
     global l_instInhabitedRaw = crate::gen_constants::c_l_instinhabitedraw;
-    global l_instInhabitedRaw__1 = crate::gen_constants::c_l_instinhabitedraw_1;
     global l_instInhabitedSort = crate::gen_constants::c_l_instinhabitedsort;
     global l_instInhabitedUInt16: u16 = crate::gen_constants::c_l_instinhabiteduint16;
     global l_instInhabitedUInt32: u32 = crate::gen_constants::c_l_instinhabiteduint32;
@@ -15288,12 +15387,6 @@ lean_obj::export! {
     global l_instLTNat = crate::gen_constants::c_l_instltnat;
     global l_instLTUInt32 = crate::gen_constants::c_l_instltuint32;
     global l_instLTUInt8 = crate::gen_constants::c_l_instltuint8;
-    global l_instMaxUInt32 = crate::gen_constants::c_l_instmaxuint32;
-    global l_instMinNat = crate::gen_constants::c_l_instminnat;
-    global l_instMinUInt32 = crate::gen_constants::c_l_instminuint32;
-    global l_instMulNat = crate::gen_constants::c_l_instmulnat;
-    global l_instNatPowNat = crate::gen_constants::c_l_instnatpownat;
-    global l_instSubNat = crate::gen_constants::c_l_instsubnat;
 }
 
 lean_obj::export! {
@@ -15309,11 +15402,6 @@ lean_obj::export! {
     global l_System_instHashableFilePath = crate::derived::system_inst_hashable_file_path;
     global l_System_instInhabitedFilePath = crate::derived::system_inst_inhabited_file_path;
     global l_System_instInhabitedFilePath_default = crate::derived::system_inst_inhabited_file_path_default;
-    global l_System_FilePath_instDiv = crate::gen_constants::c_l_system_filepath_instdiv;
-    global l_System_FilePath_instHDivString = crate::gen_constants::c_l_system_filepath_insthdivstring;
-    global l_System_instCoeStringFilePath = crate::gen_constants::c_l_system_instcoestringfilepath;
-    global l_System_instReprFilePath = crate::gen_constants::c_l_system_instreprfilepath;
-    global l_System_instToStringFilePath = crate::gen_constants::c_l_system_insttostringfilepath;
     global l_System_FilePath_pathSeparators___closed__0___boxed__const__1 = crate::gen_constants::c_l_system_filepath_pathseparators_closed_0_boxed_const_1;
     global l_System_FilePath_pathSeparators___closed__1___boxed__const__1 = crate::gen_constants::c_l_system_filepath_pathseparators_closed_1_boxed_const_1;
     global l_System_FilePath_isAbsolute___closed__0___boxed__const__1 = crate::gen_constants::c_l_system_filepath_isabsolute_closed_0_boxed_const_1;
@@ -15378,22 +15466,8 @@ lean_obj::export! {
     global l_IO_RealWorld_nonemptyType = crate::gen_constants::c_l_io_realworld_nonemptytype;
     global l_IO_instLETaskState = crate::gen_constants::c_l_io_instletaskstate;
     global l_IO_instLTTaskState = crate::gen_constants::c_l_io_instlttaskstate;
-    global l_IO_instMaxTaskState = crate::gen_constants::c_l_io_instmaxtaskstate;
-    global l_IO_instMinTaskState = crate::gen_constants::c_l_io_instmintaskstate;
-    global l_IO_instMonadLiftSTRealWorldBaseIO = crate::gen_constants::c_l_io_instmonadliftstrealworldbaseio;
-    global l_IO_instToStringTaskState = crate::gen_constants::c_l_io_insttostringtaskstate;
-    global l_instMonadAttachBaseIO = crate::gen_constants::c_l_instmonadattachbaseio;
-    global l_instMonadBaseIO = crate::gen_constants::c_l_instmonadbaseio;
-    global l_instMonadFinallyBaseIO = crate::gen_constants::c_l_instmonadfinallybaseio;
     global l_IO_waitAny___auto__1 = crate::gen_constants::c_l_io_waitany_auto_1;
     global l_IO_waitAny_x27___auto__1 = crate::gen_constants::c_l_io_waitany_x27_auto_1;
-}
-
-lean_obj::export! {
-    pending init_system_ioerror_pending;
-    global l_IO_Error_instToString = crate::gen_constants::c_l_io_error_insttostring;
-    global l_instCoeStringError = crate::gen_constants::c_l_instcoestringerror;
-    global l_instInhabitedError = crate::gen_constants::c_l_instinhabitederror;
 }
 
 lean_obj::export! {
@@ -15403,17 +15477,6 @@ lean_obj::export! {
         boxed l_Std_Internal_Parsec_instReprError_repr___boxed;
     }
     global l_Std_Internal_Parsec_instReprError = crate::derived::std_internal_parsec_inst_repr_error;
-    global l_Std_Internal_Parsec_instToStringError = crate::gen_constants::c_l_std_internal_parsec_insttostringerror;
-}
-
-lean_obj::export! {
-    pending std_internal_parsec_bytearray_pending;
-    global l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat = crate::gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat;
-}
-
-lean_obj::export! {
-    pending std_internal_parsec_string_pending;
-    global l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw = crate::gen_constants::c_l_std_internal_parsec_string_instinputsigmastringposcharraw;
 }
 
 lean_obj::export! {
@@ -15426,152 +15489,32 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending std_time_date_basic_pending;
-    global l_Std_Time_instHAddOffsetOffset = crate::gen_constants::c_l_std_time_insthaddoffsetoffset;
-    global l_Std_Time_instHAddOffsetOffset__1 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_1;
-    global l_Std_Time_instHAddOffsetOffset__10 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_10;
-    global l_Std_Time_instHAddOffsetOffset__11 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_11;
-    global l_Std_Time_instHAddOffsetOffset__12 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_12;
-    global l_Std_Time_instHAddOffsetOffset__13 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_13;
-    global l_Std_Time_instHAddOffsetOffset__14 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_14;
-    global l_Std_Time_instHAddOffsetOffset__15 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_15;
-    global l_Std_Time_instHAddOffsetOffset__16 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_16;
-    global l_Std_Time_instHAddOffsetOffset__17 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_17;
-    global l_Std_Time_instHAddOffsetOffset__18 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_18;
-    global l_Std_Time_instHAddOffsetOffset__19 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_19;
-    global l_Std_Time_instHAddOffsetOffset__2 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_2;
-    global l_Std_Time_instHAddOffsetOffset__20 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_20;
-    global l_Std_Time_instHAddOffsetOffset__21 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_21;
-    global l_Std_Time_instHAddOffsetOffset__22 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_22;
-    global l_Std_Time_instHAddOffsetOffset__23 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_23;
-    global l_Std_Time_instHAddOffsetOffset__24 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_24;
-    global l_Std_Time_instHAddOffsetOffset__25 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_25;
-    global l_Std_Time_instHAddOffsetOffset__26 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_26;
-    global l_Std_Time_instHAddOffsetOffset__27 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_27;
-    global l_Std_Time_instHAddOffsetOffset__28 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_28;
-    global l_Std_Time_instHAddOffsetOffset__29 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_29;
-    global l_Std_Time_instHAddOffsetOffset__3 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_3;
-    global l_Std_Time_instHAddOffsetOffset__30 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_30;
-    global l_Std_Time_instHAddOffsetOffset__31 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_31;
-    global l_Std_Time_instHAddOffsetOffset__32 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_32;
-    global l_Std_Time_instHAddOffsetOffset__33 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_33;
-    global l_Std_Time_instHAddOffsetOffset__34 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_34;
-    global l_Std_Time_instHAddOffsetOffset__35 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_35;
-    global l_Std_Time_instHAddOffsetOffset__36 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_36;
-    global l_Std_Time_instHAddOffsetOffset__37 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_37;
-    global l_Std_Time_instHAddOffsetOffset__38 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_38;
-    global l_Std_Time_instHAddOffsetOffset__39 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_39;
-    global l_Std_Time_instHAddOffsetOffset__4 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_4;
-    global l_Std_Time_instHAddOffsetOffset__40 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_40;
-    global l_Std_Time_instHAddOffsetOffset__41 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_41;
-    global l_Std_Time_instHAddOffsetOffset__5 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_5;
-    global l_Std_Time_instHAddOffsetOffset__6 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_6;
-    global l_Std_Time_instHAddOffsetOffset__7 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_7;
-    global l_Std_Time_instHAddOffsetOffset__8 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_8;
-    global l_Std_Time_instHAddOffsetOffset__9 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_9;
-    global l_Std_Time_instHSubOffsetOffset = crate::gen_constants::c_l_std_time_insthsuboffsetoffset;
-    global l_Std_Time_instHSubOffsetOffset__1 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_1;
-    global l_Std_Time_instHSubOffsetOffset__10 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_10;
-    global l_Std_Time_instHSubOffsetOffset__11 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_11;
-    global l_Std_Time_instHSubOffsetOffset__12 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_12;
-    global l_Std_Time_instHSubOffsetOffset__13 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_13;
-    global l_Std_Time_instHSubOffsetOffset__14 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_14;
-    global l_Std_Time_instHSubOffsetOffset__15 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_15;
-    global l_Std_Time_instHSubOffsetOffset__16 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_16;
-    global l_Std_Time_instHSubOffsetOffset__17 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_17;
-    global l_Std_Time_instHSubOffsetOffset__18 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_18;
-    global l_Std_Time_instHSubOffsetOffset__19 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_19;
-    global l_Std_Time_instHSubOffsetOffset__2 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_2;
-    global l_Std_Time_instHSubOffsetOffset__20 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_20;
-    global l_Std_Time_instHSubOffsetOffset__21 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_21;
-    global l_Std_Time_instHSubOffsetOffset__22 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_22;
-    global l_Std_Time_instHSubOffsetOffset__23 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_23;
-    global l_Std_Time_instHSubOffsetOffset__24 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_24;
-    global l_Std_Time_instHSubOffsetOffset__25 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_25;
-    global l_Std_Time_instHSubOffsetOffset__26 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_26;
-    global l_Std_Time_instHSubOffsetOffset__27 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_27;
-    global l_Std_Time_instHSubOffsetOffset__28 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_28;
-    global l_Std_Time_instHSubOffsetOffset__29 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_29;
-    global l_Std_Time_instHSubOffsetOffset__3 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_3;
-    global l_Std_Time_instHSubOffsetOffset__30 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_30;
-    global l_Std_Time_instHSubOffsetOffset__31 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_31;
-    global l_Std_Time_instHSubOffsetOffset__32 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_32;
-    global l_Std_Time_instHSubOffsetOffset__33 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_33;
-    global l_Std_Time_instHSubOffsetOffset__34 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_34;
-    global l_Std_Time_instHSubOffsetOffset__35 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_35;
-    global l_Std_Time_instHSubOffsetOffset__36 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_36;
-    global l_Std_Time_instHSubOffsetOffset__37 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_37;
-    global l_Std_Time_instHSubOffsetOffset__38 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_38;
-    global l_Std_Time_instHSubOffsetOffset__39 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_39;
-    global l_Std_Time_instHSubOffsetOffset__4 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_4;
-    global l_Std_Time_instHSubOffsetOffset__40 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_40;
-    global l_Std_Time_instHSubOffsetOffset__41 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_41;
-    global l_Std_Time_instHSubOffsetOffset__5 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_5;
-    global l_Std_Time_instHSubOffsetOffset__6 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_6;
-    global l_Std_Time_instHSubOffsetOffset__7 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_7;
-    global l_Std_Time_instHSubOffsetOffset__8 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_8;
-    global l_Std_Time_instHSubOffsetOffset__9 = crate::gen_constants::c_l_std_time_insthsuboffsetoffset_9;
-}
-
-lean_obj::export! {
-    pending std_time_date_plaindate_pending;
-    global l_Std_Time_PlainDate_instHAddOffset = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset;
-    global l_Std_Time_PlainDate_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset_1;
-    global l_Std_Time_PlainDate_instHSubOffset = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset;
-    global l_Std_Time_PlainDate_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset_1;
-    global l_Std_Time_instOrdPlainDate = crate::gen_constants::c_l_std_time_instordplaindate;
-}
-
-lean_obj::export! {
     pending std_time_date_unit_day_pending;
-    global l_Std_Time_Day_instAddOffset = crate::gen_constants::c_l_std_time_day_instaddoffset;
     global l_Std_Time_Day_instLEOffset = crate::gen_constants::c_l_std_time_day_instleoffset;
     global l_Std_Time_Day_instLEOrdinal = crate::gen_constants::c_l_std_time_day_instleordinal;
     global l_Std_Time_Day_instLTOffset = crate::gen_constants::c_l_std_time_day_instltoffset;
     global l_Std_Time_Day_instLTOrdinal = crate::gen_constants::c_l_std_time_day_instltordinal;
-    global l_Std_Time_Day_instNegOffset = crate::gen_constants::c_l_std_time_day_instnegoffset;
-    global l_Std_Time_Day_instOrdOffset = crate::gen_constants::c_l_std_time_day_instordoffset;
-    global l_Std_Time_Day_instOrdOrdinal = crate::gen_constants::c_l_std_time_day_instordordinal;
-    global l_Std_Time_Day_instSubOffset = crate::gen_constants::c_l_std_time_day_instsuboffset;
-    global l_Std_Time_Day_instToStringOffset = crate::gen_constants::c_l_std_time_day_insttostringoffset;
     global l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3 = crate::gen_constants::c_l_std_time_day_ordinal_ofyear_ofnat_auto_3;
     global l_Std_Time_Day_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_day_ordinal_ofnat_auto_1;
 }
 
 lean_obj::export! {
     pending std_time_date_unit_month_pending;
-    global l_Std_Time_Month_instAddOffset = crate::gen_constants::c_l_std_time_month_instaddoffset;
-    global l_Std_Time_Month_instDivOffset = crate::gen_constants::c_l_std_time_month_instdivoffset;
     global l_Std_Time_Month_instLEOffset = crate::gen_constants::c_l_std_time_month_instleoffset;
     global l_Std_Time_Month_instLEOrdinal = crate::gen_constants::c_l_std_time_month_instleordinal;
     global l_Std_Time_Month_instLEQuarter = crate::gen_constants::c_l_std_time_month_instlequarter;
     global l_Std_Time_Month_instLTOffset = crate::gen_constants::c_l_std_time_month_instltoffset;
     global l_Std_Time_Month_instLTOrdinal = crate::gen_constants::c_l_std_time_month_instltordinal;
     global l_Std_Time_Month_instLTQuarter = crate::gen_constants::c_l_std_time_month_instltquarter;
-    global l_Std_Time_Month_instMulOffset = crate::gen_constants::c_l_std_time_month_instmuloffset;
-    global l_Std_Time_Month_instNegOffset = crate::gen_constants::c_l_std_time_month_instnegoffset;
-    global l_Std_Time_Month_instOrdOffset = crate::gen_constants::c_l_std_time_month_instordoffset;
-    global l_Std_Time_Month_instOrdOrdinal = crate::gen_constants::c_l_std_time_month_instordordinal;
-    global l_Std_Time_Month_instOrdQuarter = crate::gen_constants::c_l_std_time_month_instordquarter;
-    global l_Std_Time_Month_instSubOffset = crate::gen_constants::c_l_std_time_month_instsuboffset;
-    global l_Std_Time_Month_instToStringOffset = crate::gen_constants::c_l_std_time_month_insttostringoffset;
     global l_Std_Time_Month_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_month_ordinal_ofnat_auto_1;
 }
 
 lean_obj::export! {
     pending std_time_date_unit_week_pending;
-    global l_Std_Time_Week_Aligned_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instordordinal;
     global l_Std_Time_Week_OfYear_instLEOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instleordinal;
     global l_Std_Time_Week_OfYear_instLTOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instltordinal;
-    global l_Std_Time_Week_OfYear_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instordordinal;
-    global l_Std_Time_Week_instAddOffset = crate::gen_constants::c_l_std_time_week_instaddoffset;
     global l_Std_Time_Week_instLEOffset = crate::gen_constants::c_l_std_time_week_instleoffset;
     global l_Std_Time_Week_instLTOffset = crate::gen_constants::c_l_std_time_week_instltoffset;
-    global l_Std_Time_Week_instNegOffset = crate::gen_constants::c_l_std_time_week_instnegoffset;
-    global l_Std_Time_Week_instOrdOffset = crate::gen_constants::c_l_std_time_week_instordoffset;
-    global l_Std_Time_Week_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_instordordinal;
-    global l_Std_Time_Week_instSubOffset = crate::gen_constants::c_l_std_time_week_instsuboffset;
-    global l_Std_Time_Week_instToStringOffset = crate::gen_constants::c_l_std_time_week_insttostringoffset;
     global l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_week_ofyear_ordinal_ofnat_auto_1;
 }
 
@@ -15584,78 +15527,22 @@ lean_obj::export! {
         boxed l_Std_Time_Year_instReprEra_repr___boxed;
     }
     global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
-    global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
     global l_Std_Time_Year_instLEOffset = crate::gen_constants::c_l_std_time_year_instleoffset;
     global l_Std_Time_Year_instLTOffset = crate::gen_constants::c_l_std_time_year_instltoffset;
-    global l_Std_Time_Year_instNegOffset = crate::gen_constants::c_l_std_time_year_instnegoffset;
-    global l_Std_Time_Year_instOrdOffset = crate::gen_constants::c_l_std_time_year_instordoffset;
-    global l_Std_Time_Year_instSubOffset = crate::gen_constants::c_l_std_time_year_instsuboffset;
-    global l_Std_Time_Year_instToStringEra = crate::gen_constants::c_l_std_time_year_insttostringera;
-    global l_Std_Time_Year_instToStringOffset = crate::gen_constants::c_l_std_time_year_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_datetime_timestamp_pending;
-    global l_Std_Time_Timestamp_instHAddDuration = crate::gen_constants::c_l_std_time_timestamp_insthaddduration;
-    global l_Std_Time_Timestamp_instHAddOffset = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset;
-    global l_Std_Time_Timestamp_instHAddOffset__1 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_1;
-    global l_Std_Time_Timestamp_instHAddOffset__2 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_2;
-    global l_Std_Time_Timestamp_instHAddOffset__3 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_3;
-    global l_Std_Time_Timestamp_instHAddOffset__4 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_4;
-    global l_Std_Time_Timestamp_instHAddOffset__5 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_5;
-    global l_Std_Time_Timestamp_instHAddOffset__6 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_6;
-    global l_Std_Time_Timestamp_instHSubDuration = crate::gen_constants::c_l_std_time_timestamp_insthsubduration;
-    global l_Std_Time_Timestamp_instHSubDuration__1 = crate::gen_constants::c_l_std_time_timestamp_insthsubduration_1;
-    global l_Std_Time_Timestamp_instHSubOffset = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset;
-    global l_Std_Time_Timestamp_instHSubOffset__1 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_1;
-    global l_Std_Time_Timestamp_instHSubOffset__2 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_2;
-    global l_Std_Time_Timestamp_instHSubOffset__3 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_3;
-    global l_Std_Time_Timestamp_instHSubOffset__4 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_4;
-    global l_Std_Time_Timestamp_instHSubOffset__5 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_5;
-    global l_Std_Time_Timestamp_instHSubOffset__6 = crate::gen_constants::c_l_std_time_timestamp_insthsuboffset_6;
     global l_Std_Time_instLETimestamp = crate::gen_constants::c_l_std_time_instletimestamp;
     global l_Std_Time_instLTTimestamp = crate::gen_constants::c_l_std_time_instlttimestamp;
     global l_Std_Time_instOrdTimestamp = crate::gen_constants::c_l_std_time_instordtimestamp;
-    global l_Std_Time_instReprTimestamp__1 = crate::gen_constants::c_l_std_time_instreprtimestamp_1;
-    global l_Std_Time_instToStringTimestamp = crate::gen_constants::c_l_std_time_insttostringtimestamp;
 }
 
 lean_obj::export! {
     pending std_time_datetime_walltime_pending;
-    global l_Std_Time_WallTime_instHAddDuration = crate::gen_constants::c_l_std_time_walltime_insthaddduration;
-    global l_Std_Time_WallTime_instHAddOffset = crate::gen_constants::c_l_std_time_walltime_insthaddoffset;
-    global l_Std_Time_WallTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_1;
-    global l_Std_Time_WallTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_2;
-    global l_Std_Time_WallTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_3;
-    global l_Std_Time_WallTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_4;
-    global l_Std_Time_WallTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_5;
-    global l_Std_Time_WallTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_walltime_insthaddoffset_6;
-    global l_Std_Time_WallTime_instHSubDuration = crate::gen_constants::c_l_std_time_walltime_insthsubduration;
-    global l_Std_Time_WallTime_instHSubDuration__1 = crate::gen_constants::c_l_std_time_walltime_insthsubduration_1;
-    global l_Std_Time_WallTime_instHSubOffset = crate::gen_constants::c_l_std_time_walltime_insthsuboffset;
-    global l_Std_Time_WallTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_1;
-    global l_Std_Time_WallTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_2;
-    global l_Std_Time_WallTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_3;
-    global l_Std_Time_WallTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_4;
-    global l_Std_Time_WallTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_5;
-    global l_Std_Time_WallTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_walltime_insthsuboffset_6;
     global l_Std_Time_instLEWallTime = crate::gen_constants::c_l_std_time_instlewalltime;
     global l_Std_Time_instLTWallTime = crate::gen_constants::c_l_std_time_instltwalltime;
     global l_Std_Time_instOrdWallTime = crate::gen_constants::c_l_std_time_instordwalltime;
-    global l_Std_Time_instReprWallTime__1 = crate::gen_constants::c_l_std_time_instreprwalltime_1;
-    global l_Std_Time_instToStringWallTime = crate::gen_constants::c_l_std_time_insttostringwalltime;
-}
-
-lean_obj::export! {
-    pending std_time_format_pending;
-    global l_Std_Time_DateTime_instRepr = crate::gen_constants::c_l_std_time_datetime_instrepr;
-    global l_Std_Time_DateTime_instToString = crate::gen_constants::c_l_std_time_datetime_insttostring;
-    global l_Std_Time_PlainDateTime_instRepr = crate::gen_constants::c_l_std_time_plaindatetime_instrepr;
-    global l_Std_Time_PlainDateTime_instToString = crate::gen_constants::c_l_std_time_plaindatetime_insttostring;
-    global l_Std_Time_PlainDate_instRepr = crate::gen_constants::c_l_std_time_plaindate_instrepr;
-    global l_Std_Time_PlainDate_instToString = crate::gen_constants::c_l_std_time_plaindate_insttostring;
-    global l_Std_Time_PlainTime_instRepr = crate::gen_constants::c_l_std_time_plaintime_instrepr;
-    global l_Std_Time_PlainTime_instToString = crate::gen_constants::c_l_std_time_plaintime_insttostring;
 }
 
 lean_obj::export! {
@@ -15670,9 +15557,6 @@ lean_obj::export! {
         boxed l___private_Std_Time_Format_Basic_0__Std_Time_instBEqReason_beq___boxed;
     }
     global l___private_Std_Time_Format_Basic_0__Std_Time_instBEqReason = crate::derived::_private_std_time_format_basic_0_std_time_inst_beq_reason;
-    global l_Std_Time_Awareness_instCoeTimeZone = crate::gen_constants::c_l_std_time_awareness_instcoetimezone;
-    global l_Std_Time_instCoeModifierFormatPart = crate::gen_constants::c_l_std_time_instcoemodifierformatpart;
-    global l_Std_Time_instCoeStringFormatPart = crate::gen_constants::c_l_std_time_instcoestringformatpart;
     global l___private_Std_Time_Format_Basic_0__Std_Time_parseFormatPart___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_0_boxed_const_1;
     global l___private_Std_Time_Format_Basic_0__Std_Time_parseFormatPart___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_1_boxed_const_1;
     global l___private_Std_Time_Format_Basic_0__Std_Time_parseOffset___lam__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_format_basic_0_std_time_parseoffset_lam_0_boxed_const_1;
@@ -15680,81 +15564,49 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending std_time_time_unit_hour_pending;
-    global l_Std_Time_Hour_instAddOffset = crate::gen_constants::c_l_std_time_hour_instaddoffset;
     global l_Std_Time_Hour_instLEOffset = crate::gen_constants::c_l_std_time_hour_instleoffset;
     global l_Std_Time_Hour_instLEOrdinal = crate::gen_constants::c_l_std_time_hour_instleordinal;
     global l_Std_Time_Hour_instLTOffset = crate::gen_constants::c_l_std_time_hour_instltoffset;
     global l_Std_Time_Hour_instLTOrdinal = crate::gen_constants::c_l_std_time_hour_instltordinal;
-    global l_Std_Time_Hour_instNegOffset = crate::gen_constants::c_l_std_time_hour_instnegoffset;
-    global l_Std_Time_Hour_instOrdOffset = crate::gen_constants::c_l_std_time_hour_instordoffset;
-    global l_Std_Time_Hour_instOrdOrdinal = crate::gen_constants::c_l_std_time_hour_instordordinal;
-    global l_Std_Time_Hour_instSubOffset = crate::gen_constants::c_l_std_time_hour_instsuboffset;
-    global l_Std_Time_Hour_instToStringOffset = crate::gen_constants::c_l_std_time_hour_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_time_unit_millisecond_pending;
-    global l_Std_Time_Millisecond_instAddOffset = crate::gen_constants::c_l_std_time_millisecond_instaddoffset;
     global l_Std_Time_Millisecond_instLEOffset = crate::gen_constants::c_l_std_time_millisecond_instleoffset;
     global l_Std_Time_Millisecond_instLEOrdinal = crate::gen_constants::c_l_std_time_millisecond_instleordinal;
     global l_Std_Time_Millisecond_instLTOffset = crate::gen_constants::c_l_std_time_millisecond_instltoffset;
     global l_Std_Time_Millisecond_instLTOrdinal = crate::gen_constants::c_l_std_time_millisecond_instltordinal;
-    global l_Std_Time_Millisecond_instNegOffset = crate::gen_constants::c_l_std_time_millisecond_instnegoffset;
-    global l_Std_Time_Millisecond_instOrdOffset = crate::gen_constants::c_l_std_time_millisecond_instordoffset;
-    global l_Std_Time_Millisecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_millisecond_instordordinal;
-    global l_Std_Time_Millisecond_instSubOffset = crate::gen_constants::c_l_std_time_millisecond_instsuboffset;
-    global l_Std_Time_Millisecond_instToStringOffset = crate::gen_constants::c_l_std_time_millisecond_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_time_unit_minute_pending;
-    global l_Std_Time_Minute_instAddOffset = crate::gen_constants::c_l_std_time_minute_instaddoffset;
     global l_Std_Time_Minute_instLEOffset = crate::gen_constants::c_l_std_time_minute_instleoffset;
     global l_Std_Time_Minute_instLEOrdinal = crate::gen_constants::c_l_std_time_minute_instleordinal;
     global l_Std_Time_Minute_instLTOffset = crate::gen_constants::c_l_std_time_minute_instltoffset;
     global l_Std_Time_Minute_instLTOrdinal = crate::gen_constants::c_l_std_time_minute_instltordinal;
-    global l_Std_Time_Minute_instNegOffset = crate::gen_constants::c_l_std_time_minute_instnegoffset;
-    global l_Std_Time_Minute_instOrdOffset = crate::gen_constants::c_l_std_time_minute_instordoffset;
-    global l_Std_Time_Minute_instOrdOrdinal = crate::gen_constants::c_l_std_time_minute_instordordinal;
-    global l_Std_Time_Minute_instSubOffset = crate::gen_constants::c_l_std_time_minute_instsuboffset;
-    global l_Std_Time_Minute_instToStringOffset = crate::gen_constants::c_l_std_time_minute_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_time_unit_nanosecond_pending;
     global l_Std_Time_Nanosecond_Ordinal_instLEOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instleofday;
     global l_Std_Time_Nanosecond_Ordinal_instLTOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instltofday;
-    global l_Std_Time_Nanosecond_Ordinal_instOrdOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instordofday;
-    global l_Std_Time_Nanosecond_instAddOffset = crate::gen_constants::c_l_std_time_nanosecond_instaddoffset;
     global l_Std_Time_Nanosecond_instLEOffset = crate::gen_constants::c_l_std_time_nanosecond_instleoffset;
     global l_Std_Time_Nanosecond_instLEOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instleordinal;
     global l_Std_Time_Nanosecond_instLESpan = crate::gen_constants::c_l_std_time_nanosecond_instlespan;
     global l_Std_Time_Nanosecond_instLTOffset = crate::gen_constants::c_l_std_time_nanosecond_instltoffset;
     global l_Std_Time_Nanosecond_instLTOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instltordinal;
     global l_Std_Time_Nanosecond_instLTSpan = crate::gen_constants::c_l_std_time_nanosecond_instltspan;
-    global l_Std_Time_Nanosecond_instNegOffset = crate::gen_constants::c_l_std_time_nanosecond_instnegoffset;
-    global l_Std_Time_Nanosecond_instOrdOffset = crate::gen_constants::c_l_std_time_nanosecond_instordoffset;
-    global l_Std_Time_Nanosecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instordordinal;
-    global l_Std_Time_Nanosecond_instOrdSpan = crate::gen_constants::c_l_std_time_nanosecond_instordspan;
-    global l_Std_Time_Nanosecond_instSubOffset = crate::gen_constants::c_l_std_time_nanosecond_instsuboffset;
-    global l_Std_Time_Nanosecond_instToStringOffset = crate::gen_constants::c_l_std_time_nanosecond_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_time_unit_second_pending;
-    global l_Std_Time_Second_instAddOffset = crate::gen_constants::c_l_std_time_second_instaddoffset;
     global l_Std_Time_Second_instLEOffset = crate::gen_constants::c_l_std_time_second_instleoffset;
     global l_Std_Time_Second_instLTOffset = crate::gen_constants::c_l_std_time_second_instltoffset;
-    global l_Std_Time_Second_instNegOffset = crate::gen_constants::c_l_std_time_second_instnegoffset;
-    global l_Std_Time_Second_instOrdOffset = crate::gen_constants::c_l_std_time_second_instordoffset;
-    global l_Std_Time_Second_instSubOffset = crate::gen_constants::c_l_std_time_second_instsuboffset;
-    global l_Std_Time_Second_instToStringOffset = crate::gen_constants::c_l_std_time_second_insttostringoffset;
 }
 
 lean_obj::export! {
     pending std_time_zoned_database_windows_pending;
     global l_Std_Time_Database_WindowsDb_default = crate::gen_constants::c_l_std_time_database_windowsdb_default;
-    global l_Std_Time_Database_WindowsDb_inst = crate::gen_constants::c_l_std_time_database_windowsdb_inst;
 }
 
 lean_obj::export! {
