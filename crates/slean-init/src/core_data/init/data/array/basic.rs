@@ -322,3 +322,9 @@ fn zip_with_m_aux(
 pub fn array_zip_with_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, ys: LArray<Obj>) -> Obj {
     zip_with_m_aux(inst.into_obj(), xs, ys, f, 0, LArray::new())
 }
+
+/// `Array.instFunctor`'s `mapConst b as` (`_lam_1`): `as` with every element replaced by `b`.
+pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    let n = LArray::<lean_obj::Obj>::cast_ref(&a).len();
+    LArray::from_vec(vec![b; n]).into_obj()
+}

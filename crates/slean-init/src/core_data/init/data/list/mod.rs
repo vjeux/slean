@@ -2,3 +2,4 @@
 
 pub mod basic;
 pub mod basic_aux;
+pub mod control;
