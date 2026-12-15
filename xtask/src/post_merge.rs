@@ -169,21 +169,54 @@ pub fn bisect_command(fresh: &[String]) -> Vec<String> {
 }
 
 /// The first bad commit of `commits` (oldest first, all after a good commit, the last bad):
-/// `bad(i)` tests the i-th; at most log2(n) tests.
+/// `bad(i)` tests the i-th, `None` when it cannot be told (the commit does not build on its own,
+/// as a union's middle commit may not). At most log2(n) tests when every commit can be told.
+/// Returns the candidates `(first, last)`: one commit, or a run whose commits before `last` could
+/// not be told (spec 004 FR6: a commit that does not build is skipped, never blamed; Dec 15, one
+/// was blamed for five test failures it could not have caused).
 pub fn first_bad(
     n: usize,
-    mut bad: impl FnMut(usize) -> Result<bool, String>,
-) -> Result<usize, String> {
+    mut bad: impl FnMut(usize) -> Result<Option<bool>, String>,
+) -> Result<(usize, usize), String> {
     let (mut lo, mut hi) = (0usize, n - 1);
+    let mut untold = std::collections::BTreeSet::new();
     while lo < hi {
+        // The commits of lo..hi not yet found untellable, nearest the middle first.
         let mid = (lo + hi) / 2;
-        if bad(mid)? {
-            hi = mid;
-        } else {
-            lo = mid + 1;
+        let mut order: Vec<usize> = (lo..hi).filter(|k| !untold.contains(k)).collect();
+        order.sort_by_key(|k| (k.abs_diff(mid), *k < mid));
+        let mut told = false;
+        for k in order {
+            match bad(k)? {
+                Some(true) => hi = k,
+                Some(false) => lo = k + 1,
+                None => {
+                    untold.insert(k);
+                    continue;
+                }
+            }
+            told = true;
+            break;
+        }
+        if !told {
+            break;
         }
     }
-    Ok(hi)
+    Ok((lo, hi))
+}
+
+/// The culprit line of a bisection's candidates (`git log` subjects).
+fn culprit_line(root: &Path, commits: &[String], (first, last): (usize, usize)) -> String {
+    let subject = |c: &str| git(root, &["log", "-1", "--format=%h %an: %s", c]).unwrap_or_default();
+    if first == last {
+        return subject(&commits[last]);
+    }
+    let all: Vec<String> = commits[first..=last].iter().map(|c| subject(c)).collect();
+    format!(
+        "one of {} commits (those before the last do not build on their own): {}",
+        all.len(),
+        all.join(" | ")
+    )
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -284,28 +317,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
         let commits: Vec<String> = list.lines().map(String::from).collect();
         if commits.len() > 1 {
-            let i = first_bad(commits.len(), |i| {
+            let found = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(&root, c)? {
-                    return Ok(true);
+                    println!("post-merge: bisect {c}: does not build on its own (skipped)");
+                    return Ok(None);
                 }
                 let pass = items_pass(&root, &fresh)?;
                 println!(
                     "post-merge: bisect {c}: {}",
                     if pass { "good" } else { "bad" }
                 );
-                Ok(!pass)
+                Ok(Some(!pass))
             })?;
-            culprit = Some(commits[i].clone());
+            culprit = Some(culprit_line(&root, &commits, found));
             // Back to main's head for the next cycle and anyone using the toolchain.
             let _ = build(&root, &head);
-        } else if let Some(c) = commits.first() {
-            culprit = Some(c.clone());
+        } else if !commits.is_empty() {
+            culprit = Some(culprit_line(&root, &commits, (0, 0)));
         }
     }
     if let Some(c) = &culprit {
-        let subject = git(&root, &["log", "-1", "--format=%h %an: %s", c]).unwrap_or_default();
-        println!("post-merge: CULPRIT {subject}");
+        println!("post-merge: CULPRIT {c}");
         for id in fresh.iter().take(20) {
             println!("post-merge: new failure {id}");
         }
@@ -773,10 +806,11 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
         let commits: Vec<String> = list.lines().map(String::from).collect();
         let ids = regressed_ids(&regs);
         let culprit = if commits.len() > 1 {
-            let i = first_bad(commits.len(), |i| {
+            let found = first_bad(commits.len(), |i| {
                 let c = &commits[i];
                 if !build(root, c)? {
-                    return Ok(true);
+                    println!("post-merge: perf bisect {c}: does not build on its own (skipped)");
+                    return Ok(None);
                 }
                 let mut m = perf_measure(root, &ids)?;
                 if !perf_regressions(&band, &m).is_empty() {
@@ -787,16 +821,17 @@ fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Resul
                     "post-merge: perf bisect {c}: {}",
                     if bad { "bad" } else { "good" }
                 );
-                Ok(bad)
+                Ok(Some(bad))
             })?;
             let _ = build(root, head);
-            Some(commits[i].clone())
+            Some(culprit_line(root, &commits, found))
+        } else if !commits.is_empty() {
+            Some(culprit_line(root, &commits, (0, 0)))
         } else {
-            commits.first().cloned()
+            None
         };
         if let Some(c) = culprit {
-            let subject = git(root, &["log", "-1", "--format=%h %an: %s", &c]).unwrap_or_default();
-            msg.push_str(&format!("\npost-merge: PERF CULPRIT {subject}"));
+            msg.push_str(&format!("\npost-merge: PERF CULPRIT {c}"));
         }
     }
     Err(msg)
@@ -1205,6 +1240,32 @@ mod tests {
         assert!(!image_hit(""));
     }
 
+    /// spec 004 FR6: a commit that does not build on its own is skipped, never blamed: the
+    /// bisection tells the commits around it, and when it cannot, it names the run of candidates
+    /// (positive control: a culprit whose predecessor builds is found exactly, untellable commits
+    /// elsewhere notwithstanding).
+    #[test]
+    fn a_commit_that_does_not_build_is_skipped() {
+        let run = |n: usize, culprit: usize, untold: &[usize]| {
+            first_bad(n, |i| {
+                Ok(if untold.contains(&i) {
+                    None
+                } else {
+                    Some(i >= culprit)
+                })
+            })
+            .unwrap()
+        };
+        // Dec 15: the bisection's first middle did not build and was taken as bad.
+        assert_eq!(run(19, 12, &[9]), (12, 12));
+        assert_eq!(run(6, 4, &[2]), (4, 4));
+        assert_eq!(run(6, 4, &[2, 3]), (2, 4));
+        assert_eq!(run(6, 1, &[2, 3]), (1, 1));
+        // The culprit itself does not build: the run from it to the next commit that does.
+        assert_eq!(run(5, 2, &[1, 2]), (1, 3));
+        assert_eq!(run(4, 1, &[0, 1, 2]), (0, 3));
+    }
+
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
     /// position (positive control: the last commit, which is known bad).
     #[test]
@@ -1212,12 +1273,12 @@ mod tests {
         for n in 1..20 {
             for culprit in 0..n {
                 let mut tests = 0;
-                let i = first_bad(n, |i| {
+                let found = first_bad(n, |i| {
                     tests += 1;
-                    Ok(i >= culprit)
+                    Ok(Some(i >= culprit))
                 })
                 .unwrap();
-                assert_eq!(i, culprit);
+                assert_eq!(found, (culprit, culprit));
                 assert!(tests <= 5, "{tests} tests for {n} commits");
             }
         }
