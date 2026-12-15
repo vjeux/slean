@@ -188,6 +188,95 @@ pub fn threshold(opts: &Options) -> f64 {
     }
 }
 
+/// A traced `withTraceNode` (or `withTraceNodeBefore`) while its `k` runs: the traces before it
+/// (reset to none until `k` returns), its options, whether its class traces, whether the profiler
+/// is on, and when `k` started.
+struct TraceNodeStart {
+    old: PersistentArray<TraceElem>,
+    opts: Options,
+    cls_enabled: bool,
+    profiler: bool,
+    start: f64,
+}
+
+/// `withTraceNode`'s setup for class `cls`, one function for every instance of the generic
+/// callers (spec 021 FR23: each of their instances carried it): `None` when neither the class
+/// nor the profiler traces (`k` then runs alone); else the traces so far, reset (`getResetTraces`).
+#[inline(never)]
+fn trace_node_start(c: &mut CoreM<'_>, cls: &Name) -> Option<TraceNodeStart> {
+    let opts = c.options().clone();
+    let cls_enabled = is_tracing_enabled_for(c, cls);
+    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
+    if !(cls_enabled || profiler) {
+        return None;
+    }
+    let old = traces(c);
+    modify_traces(c, |_| lean::persistent_array_empty());
+    Some(TraceNodeStart {
+        old,
+        opts,
+        cls_enabled,
+        profiler,
+        start: 0.0,
+    })
+}
+
+/// The start of `k`'s run, read once the node's setup (and message, for `withTraceNodeBefore`)
+/// is done.
+#[inline(never)]
+fn trace_node_clock(s: &mut TraceNodeStart) {
+    s.start = now(&s.opts);
+}
+
+/// `withTraceNode`'s check once `k` returned: `None` when no node is made (the class does not
+/// trace and `k` ran under the profiler's threshold), `k`'s traces then put back after the old
+/// ones; else the old traces and the times the node shows.
+#[inline(never)]
+fn trace_node_stop(
+    c: &mut CoreM<'_>,
+    s: TraceNodeStart,
+) -> Option<(PersistentArray<TraceElem>, (f64, f64))> {
+    let stop = now(&s.opts);
+    let above = s.profiler && stop - s.start > threshold(&s.opts);
+    if !(s.cls_enabled || above) {
+        let old = s.old;
+        modify_traces(c, |t| lean::persistent_array_append(old, &t));
+        return None;
+    }
+    let times = if s.profiler {
+        (s.start, stop)
+    } else {
+        (0.0, 0.0)
+    };
+    Some((s.old, times))
+}
+
+/// The messages of the traces `k` added: the node's children.
+#[inline(never)]
+fn trace_node_children(c: &CoreM<'_>) -> LArray<MessageData> {
+    let children = lean::persistent_array_to_array(&traces(c));
+    let mut msgs = LArray::new();
+    for e in children.iter() {
+        msgs = msgs.push(e.msg().clone());
+    }
+    msgs
+}
+
+/// `addTraceNode oldTraces data ref msg`'s last step, under `withRef ref`: the node after the old
+/// traces.
+#[inline(never)]
+fn trace_node_add(
+    c: &mut CoreM<'_>,
+    old: PersistentArray<TraceElem>,
+    r: &Syntax,
+    node: MessageData,
+) {
+    let r2 = lean::replace_ref(r, c.ctx().r#ref());
+    modify_traces(c, |_| {
+        lean::persistent_array_push(old, TraceElem::mk(r2, node))
+    });
+}
+
 /// `withTraceNode cls msg k (collapsed) (tag)`: runs `k`; when `cls` is enabled (or the
 /// profiler is on and `k` took long enough), the traces `k` adds become the children of a node
 /// whose message `msg` builds from `k`'s outcome (`result`: Lean's `ExceptToTraceResult`).
@@ -203,25 +292,14 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     if !m.trace_core().options().has_trace() {
         return k(m);
     }
-    let opts = m.trace_core().options().clone();
-    let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
-    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
-    if !(cls_enabled || profiler) {
+    let Some(mut start) = trace_node_start(m.trace_core_mut(), cls) else {
         return k(m);
-    }
-    // `getResetTraces`.
-    let old = traces(m.trace_core());
-    modify_traces(m.trace_core_mut(), |_| lean::persistent_array_empty());
-    let start = now(&opts);
+    };
+    trace_node_clock(&mut start);
     let res = k(m);
-    let stop = now(&opts);
-    let above = profiler && stop - start > threshold(&opts);
-    if !(cls_enabled || above) {
-        modify_traces(m.trace_core_mut(), |t| {
-            lean::persistent_array_append(old, &t)
-        });
+    let Some((old, times)) = trace_node_stop(m.trace_core_mut(), start) else {
         return res;
-    }
+    };
     let r = m.trace_core().ref_();
     // A failing message builder gives Lean's fallback message (`try msg res catch _ => ...`,
     // with Lean's catch rule).
@@ -234,19 +312,11 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
             ))
         },
     )?;
-    let times = if profiler { (start, stop) } else { (0.0, 0.0) };
     let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
     // `addTraceNode oldTraces data ref msg`, under `withRef ref`.
-    let children = lean::persistent_array_to_array(&traces(m.trace_core()));
-    let mut msgs = LArray::new();
-    for e in children.iter() {
-        msgs = msgs.push(e.msg().clone());
-    }
+    let msgs = trace_node_children(m.trace_core());
     let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
-    let r2 = lean::replace_ref(&r, m.trace_core().ctx().r#ref());
-    modify_traces(m.trace_core_mut(), |_| {
-        lean::persistent_array_push(old, TraceElem::mk(r2, node))
-    });
+    trace_node_add(m.trace_core_mut(), old, &r, node);
     res
 }
 
@@ -264,40 +334,21 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
     if !m.trace_core().options().has_trace() {
         return k(m);
     }
-    let opts = m.trace_core().options().clone();
-    let cls_enabled = is_tracing_enabled_for(m.trace_core(), cls);
-    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
-    if !(cls_enabled || profiler) {
+    let Some(mut start) = trace_node_start(m.trace_core_mut(), cls) else {
         return k(m);
-    }
-    // `getResetTraces`.
-    let old = traces(m.trace_core());
-    modify_traces(m.trace_core_mut(), |_| lean::persistent_array_empty());
+    };
     let r = m.trace_core().ref_();
     let message = msg(m)?;
     let message = m.add_message_context(message)?;
-    let start = now(&opts);
+    trace_node_clock(&mut start);
     let res = k(m);
-    let stop = now(&opts);
-    let above = profiler && stop - start > threshold(&opts);
-    if !(cls_enabled || above) {
-        modify_traces(m.trace_core_mut(), |t| {
-            lean::persistent_array_append(old, &t)
-        });
+    let Some((old, times)) = trace_node_stop(m.trace_core_mut(), start) else {
         return res;
-    }
-    let times = if profiler { (start, stop) } else { (0.0, 0.0) };
+    };
     let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
-    let children = lean::persistent_array_to_array(&traces(m.trace_core()));
-    let mut msgs = LArray::new();
-    for e in children.iter() {
-        msgs = msgs.push(e.msg().clone());
-    }
+    let msgs = trace_node_children(m.trace_core());
     let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
-    let r2 = lean::replace_ref(&r, m.trace_core().ctx().r#ref());
-    modify_traces(m.trace_core_mut(), |_| {
-        lean::persistent_array_push(old, TraceElem::mk(r2, node))
-    });
+    trace_node_add(m.trace_core_mut(), old, &r, node);
     res
 }
 

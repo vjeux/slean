@@ -55,7 +55,10 @@ impl Hasher for FxHasher {
     }
 }
 
-type Registry = HashMap<&'static str, Box<dyn Any + Send + Sync>, BuildHasherDefault<FxHasher>>;
+/// Each registered entry lives as long as the process (the registry is never emptied), so it is
+/// kept as a `'static` reference that a lookup copies out of the lock.
+type Registry =
+    HashMap<&'static str, &'static (dyn Any + Send + Sync), BuildHasherDefault<FxHasher>>;
 
 /// The registry's first allocation: thousands of entries register at start-up, so it starts large
 /// instead of rehashing through every smaller size.
@@ -70,33 +73,51 @@ fn log() -> Option<&'static slean_config::LogTarget> {
 }
 
 /// Registers `f` as `symbol`'s Rust entry (generated exports, at startup, before any import of
-/// `symbol` runs).
+/// `symbol` runs). spec 021 FR23: generic only in boxing `f`; the locking and the insertion are one
+/// function for every signature (its 3,500 instances were 1.6 MB of the binary).
+#[inline]
 pub fn register<F: Any + Send + Sync + Copy>(symbol: &'static str, f: F) {
+    register_any(symbol, Box::leak(Box::new(f)));
+}
+
+#[inline(never)]
+fn register_any(symbol: &'static str, f: &'static (dyn Any + Send + Sync)) {
     let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     g.get_or_insert_with(|| {
         Registry::with_capacity_and_hasher(REGISTRY_CAPACITY, Default::default())
     })
-    .insert(symbol, Box::new(f));
+    .insert(symbol, f);
 }
 
-fn lookup<F: Any + Copy>(symbol: &'static str) -> Option<F> {
+/// `symbol`'s registered entry, if any, copied out of the lock (one function for every signature).
+#[inline(never)]
+fn lookup_any(symbol: &'static str) -> Option<&'static (dyn Any + Send + Sync)> {
     let g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(entry) = g.as_ref().and_then(|r| r.get(symbol)) else {
-        if let Some(t) = log() {
-            t.write(&format!("slean: slot {symbol}: no Rust entry\n"));
-        }
-        return None;
-    };
-    let f = entry.downcast_ref::<F>().copied();
+    g.as_ref().and_then(|r| r.get(symbol)).copied()
+}
+
+/// `SLEAN_LOG=slots`'s line for a lookup: no entry, the Rust entry, or a registration of another
+/// signature (`import` names the importer's).
+#[inline(never)]
+fn log_lookup(symbol: &str, found: Option<bool>, import: &str) {
     if let Some(t) = log() {
-        t.write(&match f {
-            Some(_) => format!("slean: slot {symbol}: the Rust entry\n"),
-            None => format!(
-                "slean: slot {symbol}: the export's signature is not the import's ({}); the import keeps the C entry\n",
-                std::any::type_name::<F>()
+        t.write(&match found {
+            None => format!("slean: slot {symbol}: no Rust entry\n"),
+            Some(true) => format!("slean: slot {symbol}: the Rust entry\n"),
+            Some(false) => format!(
+                "slean: slot {symbol}: the export's signature is not the import's ({import}); the import keeps the C entry\n"
             ),
         });
     }
+}
+
+fn lookup<F: Any + Copy>(symbol: &'static str) -> Option<F> {
+    let Some(entry) = lookup_any(symbol) else {
+        log_lookup(symbol, None, "");
+        return None;
+    };
+    let f = entry.downcast_ref::<F>().copied();
+    log_lookup(symbol, Some(f.is_some()), std::any::type_name::<F>());
     f
 }
 

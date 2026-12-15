@@ -35,6 +35,7 @@ fn wide_entry(x: u16) -> u8 {
 
 /// spec 016 FR26: an import whose symbol has a Rust entry of its slot signature calls it; one
 /// registered with another signature, or not at all, calls the C entry.
+/// spec 021 FR23: through the out-of-line registration and lookup.
 #[test]
 fn an_import_calls_the_registered_rust_entry() {
     lean_obj::slot::register::<fn(u8) -> u8>("slean_slot_test_registered", rust_entry);
