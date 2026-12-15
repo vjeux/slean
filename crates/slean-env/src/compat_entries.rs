@@ -62,7 +62,10 @@ slean_version::if_lt_4_36! {
         decl: Name,
         val: Obj,
     ) -> LeanEnvironment {
-        crate::env_extension::map_insert(ext, environment, decl, val, false)
+        // spec 036 FR2: `allowOverwrite` / write-once panic was added in Lean v4.36.0;
+        // Lean <= v4.35 always permitted overwriting an existing MapDeclarationExtension entry
+        // (e.g. `Lean.docStringExt` in Mathlib).
+        crate::env_extension::map_insert(ext, environment, decl, val, true)
     }
 
     #[inline]
