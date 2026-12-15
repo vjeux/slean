@@ -546,6 +546,10 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
+        "whnf-shadow",
+        "Step 3 P2: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions and compared; counts and times per thread on standard error.",
+    ),
+    e(
         "omega-check",
         "Each `omega` proof is built a second time without shared parts, and the two must be the same term (spec 001 FR2).",
     ),

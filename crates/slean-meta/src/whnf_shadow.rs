@@ -1,0 +1,525 @@
+//! Step 3, Phase 3.0, P2 (perf-meta; Space memory slean/step3-phase30-design.md): a shadow of
+//! `whnf` on the reference checker's reductions under a Meta context (spec 014 FR18), to price a
+//! native `whnf` before writing one. Off unless `SLEAN_DEBUG=whnf-shadow`; a measurement, not
+//! a behavior: the object result is always the one returned.
+//!
+//! At each outermost `whnf` of a term without metavariables, after the real call: the term and
+//! the declarations of its free variables (closed over their types and values) are decoded into a
+//! checker's overlay over the fast kernel's store for the environment
+//! (`slean_kernel_lean::nbe_bridge::with_meta_checker`), the checker's `whnf` runs on it, and its
+//! result is compared with the real result, decoded the same way. Counted per thread: calls
+//! agreeing, differing, declined (the checker's error), skipped, and the nanoseconds of the real
+//! calls and of the checker's on the agreeing ones. Not yet supplied to the checker: Meta's
+//! transparency (every definition unfolds), matchers and smart unfolding (`reduce_app`), so
+//! differences show what a native `whnf` still needs.
+
+use crate::basic::{MetaM, MetaOps};
+use lean_containers::PersistentHashMapExt as _;
+use lean_obj::{Obj, Value};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
+use slean_core::rt::views::*;
+use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
+use slean_kernel::tc::LocalDecl;
+use slean_leanobj::fx::FxHashMap;
+use slean_term::{
+    BinderInfo as TBinderInfo, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
+    LevelView as TLevelView, Local, NameId, NameView as TNameView, TermsMut,
+};
+use std::cell::{Cell, RefCell};
+
+/// Whether the shadow runs (`SLEAN_DEBUG=whnf-shadow`).
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("whnf-shadow"))
+}
+
+thread_local! {
+    static DEPTH: Cell<u32> = const { Cell::new(0) };
+    static STATS: RefCell<Stats> = RefCell::new(Stats::default());
+}
+
+#[derive(Default)]
+struct Stats {
+    agree: u64,
+    differ: u64,
+    declined: u64,
+    skipped: u64,
+    /// Nanoseconds of the real calls that agreed, and of the checker on them.
+    obj_ns: u64,
+    native_ns: u64,
+    /// Nanoseconds of all real calls shadowed, and of decoding.
+    obj_all_ns: u64,
+    decode_ns: u64,
+    /// The heads of the first differing inputs, for the report.
+    samples: Vec<String>,
+    last: Option<std::time::Instant>,
+}
+
+impl Drop for Stats {
+    fn drop(&mut self) {
+        report(self);
+    }
+}
+
+fn report(s: &Stats) {
+    eprintln!(
+        "whnf-shadow: thread {:?}: agree {} differ {} declined {} skipped {}; agreeing: real {:.1} ms, checker {:.1} ms; all real {:.1} ms, decoding {:.1} ms; differing heads: {:?}",
+        std::thread::current().id(),
+        s.agree,
+        s.differ,
+        s.declined,
+        s.skipped,
+        s.obj_ns as f64 / 1e6,
+        s.native_ns as f64 / 1e6,
+        s.obj_all_ns as f64 / 1e6,
+        s.decode_ns as f64 / 1e6,
+        s.samples
+    );
+}
+
+/// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
+/// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
+struct MetaCtx {
+    fvars: Vec<LocalDecl>,
+    zeta: bool,
+    zeta_delta: bool,
+}
+
+impl ReduceCtx for MetaCtx {
+    const FOREIGN_FVARS: bool = true;
+
+    fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
+        self.fvars.get((fv.0 & !FOREIGN_FVAR) as usize).copied()
+    }
+
+    fn zeta(&self) -> bool {
+        self.zeta
+    }
+
+    fn zeta_delta(&self) -> bool {
+        self.zeta_delta
+    }
+}
+
+/// `whnf e`, shadowed: `f` is the real call.
+pub fn whnf(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::imports::MetaResult<Expr>,
+) -> crate::imports::MetaResult<Expr> {
+    if !enabled() {
+        return f(m, e);
+    }
+    let d = DEPTH.with(|d| {
+        let v = d.get();
+        d.set(v + 1);
+        v
+    });
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    let _leave = Leave;
+    if d > 0 {
+        return f(m, e);
+    }
+    if e.has_expr_mvar() || e.has_level_mvar() {
+        STATS.with(|s| s.borrow_mut().skipped += 1);
+        return f(m, e);
+    }
+    let input = e.clone();
+    let t0 = std::time::Instant::now();
+    let r = f(m, e);
+    let obj_ns = t0.elapsed().as_nanos() as u64;
+    if let Ok(out) = &r {
+        shadow(m, &input, out, obj_ns);
+    }
+    r
+}
+
+fn shadow(m: &MetaM<'_>, input: &Expr, out: &Expr, obj_ns: u64) {
+    use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let kenv = m.inner().with_state(|s| {
+        // `Environment.base.private`: the kernel environment of everything this branch added.
+        let base = s
+            .env()
+            .as_obj()
+            .ctor()
+            .expect("an environment")
+            .field(0)
+            .clone();
+        base.ctor().expect("a visibility map").field(0).clone()
+    });
+    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let cfg = m.context().keyed_config().config();
+    let ctx = MetaCtx {
+        fvars: Vec::new(),
+        zeta: cfg.zeta(),
+        zeta_delta: cfg.zeta_delta(),
+    };
+    let lctx = m.lctx().clone();
+    let outcome = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, ctx, |chk| {
+        let t0 = std::time::Instant::now();
+        let mut dec = Dec::new(&lctx);
+        let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
+            return Outcome::Skipped;
+        };
+        let Some(rid) = dec.expr(&mut chk.st, out.as_obj()) else {
+            return Outcome::Skipped;
+        };
+        let Some(decls) = dec.decls(&mut chk.st) else {
+            return Outcome::Skipped;
+        };
+        chk.ctx.fvars = decls;
+        let decode_ns = t0.elapsed().as_nanos() as u64;
+        let t1 = std::time::Instant::now();
+        let res = chk.whnf(id);
+        let native_ns = t1.elapsed().as_nanos() as u64;
+        match res {
+            Ok(x) if x == rid => Outcome::Agree {
+                decode_ns,
+                native_ns,
+            },
+            Ok(_) => Outcome::Differ { decode_ns },
+            Err(_) => Outcome::Declined { decode_ns },
+        }
+    });
+    STATS.with(|s| {
+        let mut s = s.borrow_mut();
+        s.obj_all_ns += obj_ns;
+        match outcome {
+            Outcome::Agree {
+                decode_ns,
+                native_ns,
+            } => {
+                s.agree += 1;
+                s.obj_ns += obj_ns;
+                s.native_ns += native_ns;
+                s.decode_ns += decode_ns;
+            }
+            Outcome::Differ { decode_ns } => {
+                s.differ += 1;
+                s.decode_ns += decode_ns;
+                if s.samples.len() < 12 {
+                    s.samples.push(head_name(input));
+                }
+            }
+            Outcome::Declined { decode_ns } => {
+                s.declined += 1;
+                s.decode_ns += decode_ns;
+            }
+            Outcome::Skipped => s.skipped += 1,
+        }
+        let now = std::time::Instant::now();
+        if s.last.is_none_or(|t| now.duration_since(t).as_secs() >= 10) {
+            s.last = Some(now);
+            report(&s);
+        }
+    });
+}
+
+enum Outcome {
+    Agree { decode_ns: u64, native_ns: u64 },
+    Differ { decode_ns: u64 },
+    Declined { decode_ns: u64 },
+    Skipped,
+}
+
+/// The name of `e`'s head constant, or its kind.
+fn head_name(e: &Expr) -> String {
+    let mut x = e;
+    loop {
+        match x.view() {
+            ExprView::App { r#fn, .. } => x = r#fn,
+            ExprView::Const { decl_name, .. } => return name_string(decl_name),
+            ExprView::Fvar { .. } => return "<fvar>".to_string(),
+            ExprView::Proj { .. } => return "<proj>".to_string(),
+            ExprView::Lam { .. } => return "<lam>".to_string(),
+            ExprView::LetE { .. } => return "<let>".to_string(),
+            ExprView::Mdata { expr, .. } => x = expr,
+            _ => return "<other>".to_string(),
+        }
+    }
+}
+
+/// `n` dotted.
+fn name_string(n: &Name) -> String {
+    match n.view() {
+        NameView::Anonymous => String::new(),
+        NameView::Str { pre, str: s } => {
+            let p = name_string(pre);
+            if p.is_empty() {
+                s.as_str().to_string()
+            } else {
+                format!("{p}.{}", s.as_str())
+            }
+        }
+        NameView::Num { pre, i } => format!("{}.{}", name_string(pre), i.to_u64().unwrap_or(0)),
+    }
+}
+
+/// Decoding into a checker's overlay: Lean's terms by address (within one call), free variables
+/// as foreign ones numbered in order, with their declarations decoded on request.
+struct Dec<'l> {
+    lctx: &'l lean_types::lean::local_context::LocalContext,
+    names: FxHashMap<usize, NameId>,
+    levels: FxHashMap<usize, LevelId>,
+    exprs: FxHashMap<usize, ExprId>,
+    /// Free variable name (by address) -> index; the variables in order.
+    fvars: FxHashMap<usize, u32>,
+    fvar_objs: Vec<Obj>,
+}
+
+impl<'l> Dec<'l> {
+    fn new(lctx: &'l lean_types::lean::local_context::LocalContext) -> Self {
+        Dec {
+            lctx,
+            names: FxHashMap::default(),
+            levels: FxHashMap::default(),
+            exprs: FxHashMap::default(),
+            fvars: FxHashMap::default(),
+            fvar_objs: Vec::new(),
+        }
+    }
+
+    fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
+        if let Some(&id) = self.names.get(&n.addr()) {
+            return id;
+        }
+        let nn = <Name as Value>::cast_ref(n);
+        let id = match nn.view() {
+            NameView::Anonymous => NameId::ANONYMOUS,
+            NameView::Str { pre, str: s } => {
+                let p = self.name(st, pre.as_obj());
+                let sid = st.intern_str(s.as_str());
+                st.intern_name(TNameView::Str(p, sid))
+            }
+            NameView::Num { pre, i } => {
+                let p = self.name(st, pre.as_obj());
+                st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
+            }
+        };
+        self.names.insert(n.addr(), id);
+        id
+    }
+
+    fn level(&mut self, st: &mut Local<'_>, l: &Level) -> LevelId {
+        if let Some(&id) = self.levels.get(&l.as_obj().addr()) {
+            return id;
+        }
+        let v = match l.view() {
+            LevelView::Zero => TLevelView::Zero,
+            LevelView::Succ { a0 } => TLevelView::Succ(self.level(st, a0)),
+            LevelView::Max { a0, a1 } => {
+                let (a, b) = (self.level(st, a0), self.level(st, a1));
+                TLevelView::Max(a, b)
+            }
+            LevelView::Imax { a0, a1 } => {
+                let (a, b) = (self.level(st, a0), self.level(st, a1));
+                TLevelView::IMax(a, b)
+            }
+            LevelView::Param { a0 } => TLevelView::Param(self.name(st, a0.as_obj())),
+            LevelView::Mvar { a0 } => TLevelView::MVar(self.name(st, a0.as_obj())),
+        };
+        let id = st.intern_level(v);
+        self.levels.insert(l.as_obj().addr(), id);
+        id
+    }
+
+    /// The term, children first (an explicit stack); `None` on a free variable missing from the
+    /// local context.
+    fn expr(&mut self, st: &mut Local<'_>, root: &Obj) -> Option<ExprId> {
+        if let Some(&id) = self.exprs.get(&root.addr()) {
+            return Some(id);
+        }
+        let mut stack: Vec<(&Obj, bool)> = vec![(root, false)];
+        let mut done: Vec<ExprId> = Vec::new();
+        while let Some((o, expanded)) = stack.pop() {
+            let e = <Expr as Value>::cast_ref(o);
+            if !expanded {
+                if let Some(&id) = self.exprs.get(&o.addr()) {
+                    done.push(id);
+                    continue;
+                }
+                stack.push((o, true));
+                match e.view() {
+                    ExprView::App { r#fn, arg } => {
+                        stack.push((arg.as_obj(), false));
+                        stack.push((r#fn.as_obj(), false));
+                    }
+                    ExprView::Lam {
+                        binder_type, body, ..
+                    }
+                    | ExprView::ForallE {
+                        binder_type, body, ..
+                    } => {
+                        stack.push((body.as_obj(), false));
+                        stack.push((binder_type.as_obj(), false));
+                    }
+                    ExprView::LetE {
+                        r#type,
+                        value,
+                        body,
+                        ..
+                    } => {
+                        stack.push((body.as_obj(), false));
+                        stack.push((value.as_obj(), false));
+                        stack.push((r#type.as_obj(), false));
+                    }
+                    ExprView::Mdata { expr, .. } => stack.push((expr.as_obj(), false)),
+                    ExprView::Proj { r#struct, .. } => stack.push((r#struct.as_obj(), false)),
+                    _ => {}
+                }
+                continue;
+            }
+            let pop = |done: &mut Vec<ExprId>, n: usize| -> [ExprId; 3] {
+                let base = done.len() - n;
+                let mut k = [ExprId::NONE; 3];
+                k[..n].copy_from_slice(&done[base..]);
+                done.truncate(base);
+                k
+            };
+            let v = match e.view() {
+                ExprView::Bvar { de_bruijn_index } => {
+                    TExprView::BVar(de_bruijn_index.to_u64().unwrap_or(u64::MAX) as u32)
+                }
+                ExprView::Fvar { fvar_id } => {
+                    let k = self.fvar(fvar_id.as_obj())?;
+                    TExprView::FVar(FVarId(FOREIGN_FVAR | k))
+                }
+                ExprView::Mvar { mvar_id } => TExprView::MVar(self.name(st, mvar_id.as_obj())),
+                ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
+                ExprView::Const { decl_name, us } => {
+                    let n = self.name(st, decl_name.as_obj());
+                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(st, l)).collect();
+                    TExprView::Const(n, st.intern_levels(&ls))
+                }
+                ExprView::App { .. } => {
+                    let k = pop(&mut done, 2);
+                    TExprView::App(k[0], k[1])
+                }
+                ExprView::Lam {
+                    binder_name,
+                    binder_info,
+                    ..
+                }
+                | ExprView::ForallE {
+                    binder_name,
+                    binder_info,
+                    ..
+                } => {
+                    let k = pop(&mut done, 2);
+                    let n = self.name(st, binder_name.as_obj());
+                    let bi = binder_info_of(binder_info as u8);
+                    if matches!(e.view(), ExprView::Lam { .. }) {
+                        TExprView::Lam(n, k[0], k[1], bi)
+                    } else {
+                        TExprView::Pi(n, k[0], k[1], bi)
+                    }
+                }
+                ExprView::LetE {
+                    decl_name, nondep, ..
+                } => {
+                    let k = pop(&mut done, 3);
+                    let n = self.name(st, decl_name.as_obj());
+                    TExprView::Let(n, k[0], k[1], k[2], nondep)
+                }
+                ExprView::Lit { a0 } => match a0.view() {
+                    lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
+                        Some(v) => TExprView::NatSmall(v),
+                        None => {
+                            let limbs = val.limbs().expect("a big numeral's limbs");
+                            let id = st.mk_nat_from_limbs(limbs);
+                            self.exprs.insert(o.addr(), id);
+                            done.push(id);
+                            continue;
+                        }
+                    },
+                    lean_types::lean::expr::LiteralView::StrVal { val } => {
+                        TExprView::Str(st.intern_str(val.as_str()))
+                    }
+                },
+                // The checker reads through metadata: the map's contents do not matter here.
+                ExprView::Mdata { .. } => {
+                    let k = pop(&mut done, 1);
+                    let m = st.intern_mdata(KVMap(Vec::new()));
+                    TExprView::MData(m, k[0])
+                }
+                ExprView::Proj { type_name, idx, .. } => {
+                    let k = pop(&mut done, 1);
+                    let s = self.name(st, type_name.as_obj());
+                    TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, k[0])
+                }
+            };
+            let id = st.intern_expr(v);
+            self.exprs.insert(o.addr(), id);
+            done.push(id);
+        }
+        done.pop()
+    }
+
+    /// The index of free variable `fv` (its name), `None` when the local context lacks it.
+    fn fvar(&mut self, fv: &Obj) -> Option<u32> {
+        if let Some(&k) = self.fvars.get(&fv.addr()) {
+            return Some(k);
+        }
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        self.lctx.fvar_id_to_decl().find(id)?;
+        let k = self.fvar_objs.len() as u32;
+        self.fvars.insert(fv.addr(), k);
+        self.fvar_objs.push(fv.clone());
+        Some(k)
+    }
+
+    /// The declarations of the free variables decoded so far, and of those their types and
+    /// values name, in index order.
+    fn decls(&mut self, st: &mut Local<'_>) -> Option<Vec<LocalDecl>> {
+        let mut out: Vec<LocalDecl> = Vec::new();
+        let mut i = 0;
+        while i < self.fvar_objs.len() {
+            let fv = self.fvar_objs[i].clone();
+            let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&fv);
+            let d = self.lctx.fvar_id_to_decl().find(id)?.clone();
+            let decl = match d.view() {
+                LocalDeclView::Cdecl {
+                    user_name,
+                    r#type,
+                    bi,
+                    ..
+                } => LocalDecl {
+                    name: self.name(st, user_name.as_obj()),
+                    ty: self.expr(st, r#type.as_obj())?,
+                    value: None,
+                    bi: binder_info_of(bi as u8),
+                },
+                LocalDeclView::Ldecl {
+                    user_name,
+                    r#type,
+                    value,
+                    ..
+                } => LocalDecl {
+                    name: self.name(st, user_name.as_obj()),
+                    ty: self.expr(st, r#type.as_obj())?,
+                    value: Some(self.expr(st, value.as_obj())?),
+                    bi: TBinderInfo::Default,
+                },
+            };
+            out.push(decl);
+            i += 1;
+        }
+        Some(out)
+    }
+}
+
+fn binder_info_of(b: u8) -> TBinderInfo {
+    match b {
+        0 => TBinderInfo::Default,
+        1 => TBinderInfo::Implicit,
+        2 => TBinderInfo::StrictImplicit,
+        _ => TBinderInfo::InstImplicit,
+    }
+}
