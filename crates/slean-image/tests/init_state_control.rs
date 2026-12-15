@@ -60,17 +60,6 @@ fn use_source(name: &str, ext: bool) -> String {
 }
 
 fn run(lean: &Path, dir: &Path, args: &[&str], log: Option<&Path>) -> (bool, String) {
-    run_with(lean, dir, args, log, "image-sync,image-init-restore")
-}
-
-/// [`run`] with `SLEAN_DEBUG` set to `debug`.
-fn run_with(
-    lean: &Path,
-    dir: &Path,
-    args: &[&str],
-    log: Option<&Path>,
-    debug: &str,
-) -> (bool, String) {
     let lib = lean.parent().unwrap().join("../lib/lean");
     let path = std::env::join_paths([lib, dir.to_path_buf()]).unwrap();
     let mut cmd = Command::new(lean);
@@ -79,7 +68,7 @@ fn run_with(
         .env("LEAN_PATH", path)
         .env("XDG_CACHE_HOME", dir.join("cache"))
         .env("SLEAN_IMAGES", "always")
-        .env("SLEAN_DEBUG", debug)
+        .env("SLEAN_DEBUG", "image-sync")
         .env_remove("SLEAN_LOG");
     if let Some(l) = log {
         cmd.env("SLEAN_LOG", format!("image-stats={}", l.display()));
@@ -141,17 +130,6 @@ fn an_image_hit_restores_what_the_initializers_made() {
         assert!(
             !ext || hit.contains("rerun: 1"),
             "{name}: the hit did not run the mutex's initializer again: {hit}"
-        );
-        // without the opt-in (SLEAN_DEBUG=image-init-restore), a hit runs the initializers (until
-        // the restore matches images-off on MathlibTest)
-        let log = dir.join("stats-default.txt");
-        let (ok, out) = run_with(&lean, &dir, &["Use.lean"], Some(&log), "image-sync");
-        assert!(ok, "{name}, default: {out}");
-        assert_eq!(out, outs[0].0, "{name}: the default hit printed otherwise");
-        let stats = std::fs::read_to_string(&log).unwrap_or_default();
-        assert!(
-            stats.contains("initializers run: the restore is opt-in"),
-            "{name}: the default hit restored: {stats}"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

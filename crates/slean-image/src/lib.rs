@@ -2781,15 +2781,7 @@ pub extern "C" fn slean_import_image_init_take_rerun() -> lean_obj::Obj {
 /// state or it cannot be restored: the importer then runs the initializers.
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_import_image_init_restore() -> u8 {
-    // opt-in until the Rust-side registries the initializers write (slean-env's lazy-import bits,
-    // which an extension registered by an `[init]` declaration sets) are part of the state: a hit
-    // that restored the state without them read lazy extension states unforced (a Mathlib hit
-    // aborted in a linter). Without it the hit runs the initializers, as before the state.
-    let r = if slean_config::debug("image-init-restore") {
-        init_state::restore()
-    } else {
-        Err("the restore is opt-in (SLEAN_DEBUG=image-init-restore)".into())
-    };
+    let r = init_state::restore();
     if slean_config::log("image-stats").is_some() {
         match &r {
             Ok(s) => stats!("slean-image: initializers' state restored: {s:?}"),
