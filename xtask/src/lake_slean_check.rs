@@ -1339,6 +1339,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("first build", &["build"][..]),
         ("first build, -q", &["build", "-q"][..]),
         ("--wfail", &["build", "--wfail"][..]),
+        ("--update", &["build", "--update"][..]),
+        ("-U", &["build", "-U"][..]),
+        ("--old", &["build", "--old"][..]),
     ] {
         let tag = label.replace([' ', ',', '-'], "");
         let (we, wc) = (

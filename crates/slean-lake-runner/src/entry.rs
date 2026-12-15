@@ -18,7 +18,7 @@
 //!
 //! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
 //! declines (`None`) a command line it does not run exactly as Lake would: another command, an
-//! option it does not know, or one whose effect it does not reproduce (`-U`, `--old`).
+//! option it does not know.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -94,6 +94,10 @@ pub struct Invocation {
     pub fail_fast: bool,
     pub trust_hash: bool,
     pub allow_empty: bool,
+    /// `--update` (`-U`, deprecated: [`Self::deprecated_u`]) and `--old`.
+    pub update_deps: bool,
+    pub deprecated_u: bool,
+    pub old_mode: bool,
     /// `-o` (`outputsFile?`) and `--package` (`package?`).
     pub outputs_file: Option<String>,
     pub package: Option<String>,
@@ -235,6 +239,12 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "--fail-fast" => inv.fail_fast = true,
             "-H" | "--rehash" => inv.trust_hash = false,
             "--allow-empty" => inv.allow_empty = true,
+            "--update" => inv.update_deps = true,
+            "-U" => {
+                inv.update_deps = true;
+                inv.deprecated_u = true;
+            }
+            "--old" => inv.old_mode = true,
             "-o" => inv.outputs_file = Some(arg(&mut inv.rest)?),
             "--package" => inv.package = Some(arg(&mut inv.rest)?),
             o if PLAIN_LONG.contains(&o) => {}
@@ -346,7 +356,7 @@ fn load_config(inv: &Invocation, args: &[String]) -> Option<Obj> {
     Some(
         Obj::new_ctor(0, fields, 3)
             .u8(0, u8::from(inv.reconfigure))
-            .u8(1, 0)
+            .u8(1, u8::from(inv.update_deps))
             .u8(2, u8::from(!inv.keep_toolchain))
             .finish(),
     )
@@ -412,7 +422,7 @@ fn build_config(inv: &Invocation, outputs_pkg: Option<&Obj>) -> Obj {
         ],
         6,
     )
-    .u8(0, 0)
+    .u8(0, u8::from(inv.old_mode))
     .u8(1, u8::from(inv.trust_hash))
     .u8(2, u8::from(inv.no_build))
     .u8(3, u8::from(inv.fail_fast))
@@ -508,6 +518,11 @@ fn run(list: &[String], args: Obj) -> u32 {
     let Some(inv) = parse(list) else {
         return lake_cli(args);
     };
+    // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).
+    if inv.deprecated_u {
+        let w = "the '-U' shorthand for '--update' is deprecated";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, w), 1, 0);
+    }
     // Before anything is loaded: Lake's own CLI says what is wrong with the root or the
     // installation.
     let Some(cfg) = load_config(&inv, &inv.rest) else {
@@ -724,6 +739,10 @@ mod tests {
         ]))
         .expect("taken");
         assert_eq!(v.out_lv(), 2);
+        let u = parse(&s(&["--slean-describe=/d", "-U", "build", "--old"])).expect("taken");
+        assert!(u.update_deps && u.deprecated_u && u.old_mode);
+        let u = parse(&s(&["--slean-describe=/d", "--update", "build"])).expect("taken");
+        assert!(u.update_deps && !u.deprecated_u && !u.old_mode);
         let o = parse(&s(&[
             "--slean-describe=/d",
             "build",
@@ -752,13 +771,11 @@ mod tests {
         );
     }
 
-    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (`-U`, `--old`, an
+    /// spec 031 FR25: a command line the entry would not run exactly as Lake does (an
     /// unknown option or log level, another command, no offer) stays Lake's; `-K` is read,
     /// attached or not.
     #[test]
     fn the_entry_declines_what_it_would_run_differently() {
-        assert!(parse(&s(&["--slean-describe=/d", "-U", "build"])).is_none());
-        assert!(parse(&s(&["--slean-describe=/d", "--old", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "--zzz", "build"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "build", "--log-level", "loud"])).is_none());
         assert!(parse(&s(&["--slean-describe=/d", "serve"])).is_none());
