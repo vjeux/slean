@@ -12,3 +12,12 @@ pub mod string;
 
 #[cfg(feature = "abi")]
 mod exports;
+
+/// `Expr.data` (lean.h's `static inline lean_expr_data`, Lean's `src/include/lean/lean.h`): the
+/// computed `UInt64` each `Expr` constructor stores first in its scalar area, after its object
+/// fields.
+pub fn expr_data(e: &lean_obj::Obj) -> u64 {
+    e.ctor()
+        .expect("lean_expr_data: not an Expr constructor")
+        .u64(0)
+}

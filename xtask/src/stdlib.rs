@@ -1395,7 +1395,8 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
 /// else elan's release of the Lean version, when it can serve ([`crate::stock_lean::usable`]) and no
 /// Lean build is named with `--lean-build`. Another Lean version links Lean's unported modules, which
 /// slean compiles itself from the C the release's `lean --c` generates for every package (against
-/// its own `lean.h`, with the functions Rust replaces weak): the release's objects are never linked.
+/// its own `lean.h`, with the functions Rust replaces weak), or with zero C from the release's IR
+/// (`--cold-tail`, spec 002 FR30): the release's objects are never linked.
 fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Option<PathBuf> {
     if args.value("lean-build").is_some() {
         return None;
@@ -1762,10 +1763,12 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // spec 002 FR30 (zero C): with the cold tail on and Lean's code from the stock toolchain, the
     // cold tail's packages (Init and Std) and the drivers are compiled from their IR only: no C is
     // generated or compiled for them. Their modules' symbols, which decide the swaps, are read from
-    // the release's archives, whose objects are never linked. (The default Lean version only: another
-    // links Lean's unported modules, compiled from their C.)
-    let zero_c = cold_tail_on(args, minor) && stock.is_some() && minor.is_default();
-    let cold_pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
+    // the release's archives, whose objects are never linked. Another Lean version links Lean's
+    // unported modules too: with zero C every package is compiled from the IR, none from the
+    // release's objects (built by Lean's own build, they let clang assume the original bodies of
+    // functions Rust replaces: spec 004 FR30).
+    let zero_c = cold_tail_on(args, minor) && stock.is_some();
+    let cold_pkgs = cold_packages(args, minor, zero_c);
     // spec 004 FR30: the packages whose C slean generates from the stock toolchain's sources and
     // compiles itself: Init's and Std's on the default Lean version, whose other packages are ported
     // or compiled from their IR; every package on another version, which links Lean's unported
@@ -2692,14 +2695,16 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         )?);
     }
     // spec 002 FR30 (zero C): the cold tail's archive, linked whole in place of its packages' C
-    // archives, which were never made.
-    if zero_c {
+    // archives, which were never made. Its IR is the release's (this Lean version's), unless
+    // `--cold-tail-ir-from` names a library.
+    if let (true, Some(s)) = (zero_c, &stock) {
+        let ir = match args.value("cold-tail-ir-from") {
+            Some(d) => crate::cold_tail::ir_source(Some(std::path::Path::new(d)), &cold_pkgs)?,
+            None => s.join("lib/lean"),
+        };
         archives.push(crate::cold_tail::build(
             &out,
-            &crate::cold_tail::ir_source(
-                args.value("cold-tail-ir-from").map(std::path::Path::new),
-                &cold_pkgs,
-            )?,
+            &ir,
             &cold_pkgs,
             Some(&ported),
             Some(replaced),
@@ -2801,6 +2806,17 @@ fn ir_drivers(args: &Args, out: &Path, stock: &Path, jobs: usize) -> Result<IrDr
 /// the C archives by default until the cold tail is measured there.
 fn cold_tail_on(args: &Args, minor: slean_version::LeanMinor) -> bool {
     args.has("cold-tail") || (cold_tail_default(minor) && !args.has("c-init-std"))
+}
+
+/// spec 002 FR30: the packages the cold tail compiles from their IR: `--cold-tail-packages` (Init and
+/// Std by default), but every package with zero C on another Lean version, which links Lean's
+/// unported modules too: none of the release's objects is linked.
+fn cold_packages(args: &Args, minor: slean_version::LeanMinor, zero_c: bool) -> Vec<String> {
+    if zero_c && !minor.is_default() {
+        PACKAGES.iter().map(|p| p.to_string()).collect()
+    } else {
+        crate::cold_tail::packages(args.value("cold-tail-packages"))
+    }
 }
 
 /// Whether [`cold_tail_on`] holds without a flag: the default Lean version on Linux.
@@ -3328,6 +3344,43 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 002 FR30: zero C on another Lean version compiles every package from its IR (none of the
+    /// release's objects linked); the default version's cold tail is `--cold-tail-packages`, Init
+    /// and Std by default.
+    #[test]
+    fn zero_c_on_another_version_compiles_every_package() {
+        use slean_version::LeanMinor;
+        let args = |v: &[&str]| {
+            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["cold-tail-packages"])
+                .unwrap()
+        };
+        let all: Vec<String> = super::PACKAGES.iter().map(|p| p.to_string()).collect();
+        assert_eq!(
+            super::cold_packages(&args(&[]), LeanMinor::V4_37, true),
+            all
+        );
+        assert_eq!(
+            super::cold_packages(
+                &args(&["--cold-tail-packages", "Init,Std"]),
+                LeanMinor::V4_37,
+                true
+            ),
+            all
+        );
+        assert_eq!(
+            super::cold_packages(&args(&[]), LeanMinor::V4_36, true),
+            ["Init", "Std"]
+        );
+        assert_eq!(
+            super::cold_packages(
+                &args(&["--cold-tail-packages", "Init,Std,Lake"]),
+                LeanMinor::V4_36,
+                true
+            ),
+            ["Init", "Std", "Lake"]
+        );
+    }
+
     /// spec 002 FR30 (zero C): the tools' drivers compile from their IR, one object each defining its
     /// initializer; [`multicall_drivers`] then leaves the initializers global and makes the rest
     /// (`main` and its helpers, which every driver defines) private, as it does the C drivers'.

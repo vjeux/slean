@@ -93,6 +93,10 @@ pub fn ir_source(ir_from: Option<&Path>, pkgs: &[String]) -> Result<PathBuf, Str
     slean_ir::jit::shim::slean_ir_dir(&[dir.to_path_buf()], &mods)
 }
 
+/// The tools' drivers, each a module of its own defining `main`: compiled from their IR as drivers,
+/// never as members of a package's archive (spec 002 FR30).
+pub const DRIVERS: [&str; 3] = ["LakeMain", "LeanChecker", "LeanExport"];
+
 /// The stock toolchain's `lib/lean`, whose IR the archive is compiled from (`LEAN_SYSROOT`, else
 /// the default Lean version's elan toolchain).
 pub fn lib_lean() -> Result<PathBuf, String> {
@@ -125,7 +129,9 @@ pub fn packages(list: Option<&str>) -> Vec<String> {
 pub fn package_modules(lib_lean: &Path, pkgs: &[String]) -> Vec<String> {
     let mut out = BTreeSet::new();
     for pkg in pkgs {
-        if lib_lean.join(format!("{pkg}.ir")).is_file() {
+        // A tool's driver (`LeanExport`'s, which defines `main`) is no member of its package's
+        // archive: stdlib links it as a driver (spec 002 FR30).
+        if lib_lean.join(format!("{pkg}.ir")).is_file() && !DRIVERS.contains(&pkg.as_str()) {
             out.insert(pkg.to_string());
         }
         let mut files = vec![];
@@ -516,6 +522,33 @@ pub fn replace_archives(link_args: &str, archive: &Path, pkgs: &[String]) -> Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR30: a package's modules are those its IR files name, `<Pkg>` and `<Pkg>.*`, but a
+    /// tool's driver of the package's name (`LeanExport.lean`, defining `main`), which stdlib links
+    /// as a driver: in the package's archive too, its initializer would be defined twice.
+    #[test]
+    fn a_driver_is_no_member_of_its_package() {
+        let lib = std::env::temp_dir().join(format!("slean-ct-drivers-{}", std::process::id()));
+        for f in [
+            "Init.ir",
+            "Init/Core.ir",
+            "LeanExport.ir",
+            "LeanExport/Parse.ir",
+        ] {
+            std::fs::create_dir_all(lib.join(f).parent().unwrap()).unwrap();
+            std::fs::write(lib.join(f), b"").unwrap();
+        }
+        let pkgs = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        assert_eq!(
+            package_modules(&lib, &pkgs(&["Init"])),
+            ["Init", "Init.Core"]
+        );
+        assert_eq!(
+            package_modules(&lib, &pkgs(&["LeanExport"])),
+            ["LeanExport.Parse"]
+        );
+        let _ = std::fs::remove_dir_all(&lib);
+    }
 
     /// spec 002 FR30: a ported module's symbols Rust defines (stdlib's weakened functions and
     /// renamed data) are defined as `slean_lean_<symbol>`; a module without a port renames
