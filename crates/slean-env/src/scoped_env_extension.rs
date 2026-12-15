@@ -225,10 +225,14 @@ fn modify_scopes(
     )
 }
 
-/// `ext.ext.getState (asyncMode := .local) env`.
+/// `ext.ext.getState (asyncMode := .local) env`: the extension's state stack as it is: a pure extension's lazy states stay lazy (spec 017 FR23),
+/// the functions here forcing only the top state they change (`add_to_state`). Forcing every one
+/// of them made the first `open` of a file compute every pure scoped extension's imported state
+/// (72 ms on the command chain of Mathlib's Order/Filter/Basic; stock Lean computes them at
+/// import), where `activateScoped` changes only the extensions with entries in the namespace.
 fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
     slean_version::if_else_ge_4_36!({
-        ::lean_obj::retype(crate::environment::persistent_get_state_export(
+        ::lean_obj::retype(crate::environment::persistent_get_state(
             Inhabited::mk(::lean_obj::retype(default_stack())),
             ::lean_obj::retype_ref(ext.ext()),
             env.clone(),
