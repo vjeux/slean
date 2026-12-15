@@ -1412,9 +1412,22 @@ pub fn run(args: &Args) -> Result<(), String> {
     // built again in it (every job waiting for it: `SLEAN_TUNE=fork-server-start=wait`) give the
     // same files, output and exit status as a build of them in fresh processes; and every part its
     // children import was read by the server (SLEAN_LOG=part-memo: no read by another process).
+    // Each build with empty caches of its own (`XDG_CACHE_HOME`): the server's walk is a cold
+    // import, whose files are validated on workers (spec 017 FR28) that it stops before forking.
     let root_build = ib_root.join(".lake/build");
     let _ = std::fs::remove_dir_all(&root_build);
-    let fresh_run = run_in(&ib_root, &lake, &["build", "R"], &native_env)?;
+    let cold_cache = |name: &str| {
+        let d = scratch.join(name);
+        let _ = std::fs::remove_dir_all(&d);
+        d.to_string_lossy().into_owned()
+    };
+    let (fresh_cache, fs_cache) = (cold_cache("cache-fresh"), cold_cache("cache-fork-server"));
+    let fresh_run = run_in(
+        &ib_root,
+        &lake,
+        &["build", "R"],
+        &[native_env[0], ("XDG_CACHE_HOME", fresh_cache.as_str())],
+    )?;
     let fresh_files = tree_bytes(&root_build);
     let _ = std::fs::remove_dir_all(&root_build);
     let fs_log = scratch.join("fork-server.log");
@@ -1433,14 +1446,17 @@ pub fn run(args: &Args) -> Result<(), String> {
             ("SLEAN_DEBUG", "fork-server"),
             ("SLEAN_TUNE", "fork-server-start=wait"),
             ("SLEAN_LOG", fs_log_arg.as_str()),
+            ("XDG_CACHE_HOME", fs_cache.as_str()),
         ],
     )?;
     let served_files = tree_bytes(&root_build);
     let fs_report = std::fs::read_to_string(&fs_log).unwrap_or_default();
+    // `… by pid <pid>[, walked twice …]`
     let server_pid = fs_report
         .split(" by pid ")
         .nth(1)
-        .and_then(|s| s.split_whitespace().next())
+        .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
+        .filter(|s| !s.is_empty())
         .unwrap_or("?")
         .to_string();
     let child_reads: Vec<String> = std::fs::read_to_string(&pm_log)
@@ -1459,7 +1475,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "fork-server: modules built in its children as in fresh processes",
         fresh_run.code == 0
             && fs_report.contains(" modules preloaded ")
-            && !fs_report.contains("fresh processes")
+            && !fs_report.contains("fresh process")
             && server_pid != "?"
             && child_reads.is_empty()
             && !fresh_files.is_empty()

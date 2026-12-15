@@ -90,6 +90,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Directories of IR (a path list) that B0's resolver alone reads after its search path, never imports (spec 002 FR30): a measuring run of the stage0-free bootstrap points it at a release's `lib/lean`.",
     ),
     e(
+        "SLEAN_INTERNAL_FORK_SERVER_AGAIN",
+        "Set in the image a native build's fork-server runs itself again in after a cold walk, whose pools it cannot fork with (spec 030 FR29).",
+    ),
+    e(
         "SLEAN_INTERNAL_MODULE_SUMMARIES",
         "The directory of the logs of module files' summaries (imports, module system) an import reads instead of the files' objects (spec 017 FR27): another directory, or `0` for none (tests).",
     ),

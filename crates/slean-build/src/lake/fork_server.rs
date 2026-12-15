@@ -103,13 +103,20 @@ impl ForkServer {
             return None;
         }
         if let Some(t) = slean_config::log("fork-server") {
-            // `ready <modules> <reads kept>`
+            // `ready <modules> <reads kept> <warm | cold>`: `cold` when the server walked them
+            // twice, the first walk a cold one (in an image it then left)
+            let field = |i: usize| line.split_whitespace().nth(i).unwrap_or("?").to_string();
             t.write(&format!(
-                "fork-server: {} modules preloaded ({} reads kept) in {:.2} s by pid {}\n",
-                line.split_whitespace().nth(1).unwrap_or("?"),
-                line.split_whitespace().nth(2).unwrap_or("?"),
+                "fork-server: {} modules preloaded ({} reads kept) in {:.2} s by pid {}{}\n",
+                field(1),
+                field(2),
                 started.elapsed().as_secs_f64(),
-                child.id()
+                child.id(),
+                if field(3) == "cold" {
+                    ", walked twice (the first walk cold)"
+                } else {
+                    ""
+                }
             ));
         }
         Some(ForkServer {
@@ -188,12 +195,18 @@ impl LeanRunner for ForkServer {
             return None;
         };
         let Some(pid) = first.get("pid").and_then(|p| p.as_u64()) else {
-            self.fail(
-                first
-                    .get("declined")
-                    .and_then(|d| d.as_str())
-                    .unwrap_or("an unexpected answer"),
-            );
+            match first.get("declined").and_then(|d| d.as_str()) {
+                // A server that could not fork for this job (another thread alive in it for a
+                // while, say) may for the next one: this job alone runs in a fresh process.
+                Some(why) => {
+                    if let Some(t) = slean_config::log("fork-server") {
+                        t.write(&format!(
+                            "fork-server: a job runs in a fresh process: {why}\n"
+                        ));
+                    }
+                }
+                None => self.fail("an unexpected answer"),
+            }
             return None;
         };
         // The files `lean` writes, from its arguments: a stopped build removes them (spec 031 FR22).

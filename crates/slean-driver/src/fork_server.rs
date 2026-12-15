@@ -58,6 +58,20 @@ struct Server {
     children: Vec<Child>,
 }
 
+/// Set in the image a server runs itself again in, after a cold walk.
+const REEXEC: &str = "SLEAN_INTERNAL_FORK_SERVER_AGAIN";
+
+/// This process's threads (`/proc/self/status`), `None` where it cannot be read.
+fn threads() -> Option<usize> {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("Threads:"))?
+        .trim()
+        .parse()
+        .ok()
+}
+
 fn serve(socket: &Path, preload: &Path) -> Result<(), String> {
     // The build that started the server: the server ends once it is gone. Not the parent-death
     // signal, which follows the thread that spawned the server (a build's short-lived starter).
@@ -73,6 +87,27 @@ fn serve(socket: &Path, preload: &Path) -> Result<(), String> {
     }
     slean_env::part_memo::record();
     let modules = preload_walk(preload)?;
+    // A cold walk validated its files on workers (spec 017 FR28) that would outlive it: a fork
+    // needs them gone.
+    slean_olean::prevalidate::quiesce();
+    // A cold walk also leaves alive the pools that decoded its stores and filled the region cache
+    // (slean-db's, rayon's global one), which nothing stops: this process could fork no job. A
+    // fresh image of the server walks the same modules again, warm (their regions cached, their
+    // files recorded as validated), and keeps no other thread.
+    let fresh_image = std::env::var_os(REEXEC).is_none();
+    if fresh_image && threads().is_some_and(|n| n > 1) {
+        use std::os::unix::process::CommandExt as _;
+        let mut argv = std::env::args_os();
+        let arg0 = argv.next().unwrap_or_else(|| "lean".into());
+        let err = std::process::Command::new("/proc/self/exe")
+            .arg0(arg0)
+            .args(argv)
+            .env(REEXEC, "1")
+            .exec();
+        return Err(format!(
+            "could not run itself again after a cold walk: {err}"
+        ));
+    }
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
     let mut sigchld = SigSet::empty();
@@ -90,7 +125,12 @@ fn serve(socket: &Path, preload: &Path) -> Result<(), String> {
     };
     {
         let mut out = std::io::stdout().lock();
-        let _ = writeln!(out, "ready {modules} {}", slean_env::part_memo::kept());
+        let _ = writeln!(
+            out,
+            "ready {modules} {} {}",
+            slean_env::part_memo::kept(),
+            if fresh_image { "warm" } else { "cold" }
+        );
         let _ = out.flush();
     }
     loop {
@@ -209,6 +249,7 @@ impl Server {
         // fails leaves the child to read, and report, for itself.
         if let Some(walk) = job.get("walk").and_then(|v| v.as_str()) {
             let _ = preload_walk(Path::new(walk));
+            slean_olean::prevalidate::quiesce();
         }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
