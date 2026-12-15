@@ -2555,3 +2555,65 @@ fn hash_map_bucket_helpers_match_lean() {
     );
     assert_eq!(lean_obj::LArray::<lean_obj::Obj>::from_obj(arr).len(), 1);
 }
+
+/// spec 002 FR29: Init.Meta.Defs' private literal decoders as compiled code calls them
+/// (`decodeHexDigit`, `decodeHexLitAux`, `decodeDecimalLitAux`, `splitNameLitAux` with its
+/// components last first) and Init.Data.String.Extra's `findLeadingSpacesSize` and
+/// `removeNumLeadingSpaces`.
+#[test]
+fn meta_decoders_and_leading_spaces_match_lean() {
+    use lean_types::init::prelude::{PosRaw, PosRawApi, SubstringRawApi};
+    use slean_init::core_data::init::data::string::extra as ex;
+    use slean_init::core_data::init::meta::defs as d;
+    let p0 = PosRaw::mk(Nat::small(0));
+    let hd = d::syntax_decode_hex_digit(&s("a1"), &p0);
+    let (v, j) = hd
+        .get()
+        .map(|pr| {
+            (
+                nat_of(pr.fst().as_obj()),
+                nat_of(pr.snd().byte_idx().as_obj()),
+            )
+        })
+        .unwrap();
+    assert_eq!((v, j), (10, 1));
+    assert!(d::syntax_decode_hex_digit(&s("x"), &p0).get().is_none());
+    assert_eq!(
+        d::syntax_decode_hex_lit_aux(&s("ff_1"), p0.clone(), Nat::small(0))
+            .get()
+            .map(|n| n.to_string()),
+        Some("4081".into())
+    );
+    assert_eq!(
+        d::syntax_decode_decimal_lit_aux(&s("1_234"), p0.clone(), Nat::small(0))
+            .get()
+            .map(|n| n.to_string()),
+        Some("1234".into())
+    );
+    assert!(
+        d::syntax_decode_decimal_lit_aux(&s("12a"), p0.clone(), Nat::small(0))
+            .get()
+            .is_none()
+    );
+    let ss = slean_init::core_data::init::prelude::string_to_raw_substring(s("a.«b c».3"));
+    let parts: Vec<String> = d::syntax_split_name_lit_aux(ss, List::nil())
+        .iter()
+        .map(|p| {
+            let t = p.str().as_str().to_string();
+            let (b, e) = (
+                nat_of(p.start_pos().byte_idx().as_obj()) as usize,
+                nat_of(p.stop_pos().byte_idx().as_obj()) as usize,
+            );
+            t[b..e].to_string()
+        })
+        .collect();
+    assert_eq!(parts, vec!["3", "«b c»", "a"]);
+    assert_eq!(
+        nat_of(ex::string_find_leading_spaces_size(s("x\n  a\n    b")).as_obj()),
+        2
+    );
+    assert_eq!(
+        ex::string_remove_num_leading_spaces(Nat::small(2), &s("  a\n    b")).as_str(),
+        "a\n  b"
+    );
+}

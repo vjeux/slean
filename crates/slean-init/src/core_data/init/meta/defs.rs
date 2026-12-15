@@ -1988,3 +1988,40 @@ pub fn syntax_set_tail_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax
         None => LOption::none(),
     }
 }
+
+/// A position's byte index (an unrepresentable one is past every string's end).
+fn byte_idx(p: &PosRaw) -> usize {
+    p.byte_idx().to_u64().map_or(usize::MAX, |i| i as usize)
+}
+
+/// `decodeHexDigit s i` (private): the digit's value and the position after it.
+pub fn syntax_decode_hex_digit(s: &LString, i: &PosRaw) -> LOption<Prod<Nat, PosRaw>> {
+    LOption::from_option(
+        decode_hex_digit(s, byte_idx(i))
+            .map(|(d, j)| Prod::new(Nat::from_u64(d), PosRaw::mk(Nat::small(j)))),
+    )
+}
+
+/// `decodeHexLitAux s i val` (private).
+pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
+    LOption::from_option(decode_hex_lit_aux(s, byte_idx(&i), val))
+}
+
+/// `decodeDecimalLitAux s i val` (private).
+pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
+    LOption::from_option(decode_decimal_lit_aux(s, byte_idx(&i), val))
+}
+
+/// `isNatLitAux litKind stx` (private).
+pub fn syntax_is_nat_lit_aux(lit_kind: &Name, stx: &Syntax) -> LOption<Nat> {
+    LOption::from_option(is_nat_lit_aux(lit_kind, stx))
+}
+
+/// `splitNameLitAux ss acc` (private): `acc` (the components so far, last first) with the rest of
+/// the name literal's components on top, or `[]` when it is not one.
+pub fn syntax_split_name_lit_aux(ss: SubstringRaw, acc: List<SubstringRaw>) -> List<SubstringRaw> {
+    let mut before: Vec<Sub> = acc.iter().map(Sub::of).collect();
+    before.reverse();
+    let parts = split_name_lit_aux(Sub::of(&ss), before);
+    List::from_vec(parts.iter().rev().map(Sub::raw).collect())
+}

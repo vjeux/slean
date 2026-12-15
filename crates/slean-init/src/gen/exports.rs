@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5f3a1bb82400e57c
+//! ports.txt fingerprint: c29796dc72993c0e
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -5962,6 +5962,13 @@ lean_obj::export! {
     port "String.removeLeadingSpaces" = crate::core_data::init::data::string::extra::string_remove_leading_spaces {
         fn l_String_removeLeadingSpaces(x0: lean_obj::LString) -> lean_obj::LString;
     }
+    port "_private.Init.Data.String.Extra.0.String.findLeadingSpacesSize" = crate::core_data::init::data::string::extra::string_find_leading_spaces_size {
+        fn l___private_Init_Data_String_Extra_0__String_findLeadingSpacesSize(x0: lean_obj::LString) -> lean_obj::Nat;
+    }
+    port "_private.Init.Data.String.Extra.0.String.removeNumLeadingSpaces" = crate::core_data::init::data::string::extra::string_remove_num_leading_spaces {
+        fn l___private_Init_Data_String_Extra_0__String_removeNumLeadingSpaces(x0: lean_obj::Nat, x1: &lean_obj::LString) -> lean_obj::LString;
+        boxed l___private_Init_Data_String_Extra_0__String_removeNumLeadingSpaces___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -8246,7 +8253,7 @@ lean_obj::export! {
         l_Lean_getGithash___boxed = lean_get_githash(O) -> O; // Lean.getGithash (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_instReprConfig, l_Lean_Meta_instReprConfig__1, l_Lean_Meta_instReprEtaStructMode, l_Lean_Meta_instReprTransparencyMode, l_Lean_Name_instRepr, l_Lean_Syntax_instBEq, l_Lean_Syntax_instBEqPreresolved, l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil, l_Lean_Syntax_instRepr, l_Lean_Syntax_instReprPreresolved, l_Lean_TSyntax_instCoeCharLitTerm, l_Lean_TSyntax_instCoeIdentLevel, l_Lean_TSyntax_instCoeIdentTerm, l_Lean_TSyntax_instCoeNameLitTerm, l_Lean_TSyntax_instCoeNumLitPrec, l_Lean_TSyntax_instCoeNumLitPrio, l_Lean_TSyntax_instCoeNumLitTerm, l_Lean_TSyntax_instCoeScientificLitTerm, l_Lean_TSyntax_instCoeStrLitTerm, l_Lean_instQuoteBoolMkStr1, l_Lean_instQuoteCharCharLitKind, l_Lean_instQuoteNameMkStr1, l_Lean_instQuoteNatNumLitKind, l_Lean_instQuoteRawMkStr1, l_Lean_instQuoteStringStrLitKind, l_Lean_instQuoteTermMkStr1, l_Lean_origin];
-    globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1, l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2];
+    globals [l_Lean_toolchain, l_Lean_versionStringCore, l_Lean_version_major, l_Lean_version_minor, l_Lean_version_patch, l_Lean_version_specialDesc, l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1];
     scalar_globals [l_Lean_idBeginEscape: u32, l_Lean_idEndEscape: u32, l_Lean_version_isRelease: u8];
     port "Lean.isLetterLike" = crate::core_data::init::meta::defs::is_letter_like {
         fn l_Lean_isLetterLike(x0: char) -> bool;
@@ -8602,6 +8609,25 @@ lean_obj::export! {
     }
     port "Lean.Name.appendBefore._lam_0" = crate::core_data::init::meta::defs::name_append_before_lam {
         fn l_Lean_Name_appendBefore___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexDigit" = crate::core_data::init::meta::defs::syntax_decode_hex_digit {
+        fn l___private_Init_Meta_Defs_0__Lean_Syntax_decodeHexDigit(x0: &lean_obj::LString, x1: &lean_types::init::prelude::PosRaw) -> lean_types::Option<lean_types::Prod<lean_obj::Nat, lean_types::init::prelude::PosRaw>>;
+        boxed l___private_Init_Meta_Defs_0__Lean_Syntax_decodeHexDigit___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexLitAux" = crate::core_data::init::meta::defs::syntax_decode_hex_lit_aux {
+        fn l___private_Init_Meta_Defs_0__Lean_Syntax_decodeHexLitAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_obj::Nat) -> lean_types::Option<lean_obj::Nat>;
+        boxed l___private_Init_Meta_Defs_0__Lean_Syntax_decodeHexLitAux___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux" = crate::core_data::init::meta::defs::syntax_decode_decimal_lit_aux {
+        fn l___private_Init_Meta_Defs_0__Lean_Syntax_decodeDecimalLitAux(x0: &lean_obj::LString, x1: lean_types::init::prelude::PosRaw, x2: lean_obj::Nat) -> lean_types::Option<lean_obj::Nat>;
+        boxed l___private_Init_Meta_Defs_0__Lean_Syntax_decodeDecimalLitAux___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Syntax.isNatLitAux" = crate::core_data::init::meta::defs::syntax_is_nat_lit_aux {
+        fn l___private_Init_Meta_Defs_0__Lean_Syntax_isNatLitAux(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Syntax) -> lean_types::Option<lean_obj::Nat>;
+        boxed l___private_Init_Meta_Defs_0__Lean_Syntax_isNatLitAux___boxed;
+    }
+    port "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux" = crate::core_data::init::meta::defs::syntax_split_name_lit_aux {
+        fn l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux(x0: lean_types::init::prelude::SubstringRaw, x1: lean_types::List<lean_types::init::prelude::SubstringRaw>) -> lean_types::List<lean_types::init::prelude::SubstringRaw>;
     }
 }
 
@@ -14875,14 +14901,14 @@ lean_obj::export! {
     global l_Lean_instQuoteTermMkStr1 = crate::gen_constants::c_l_lean_instquotetermmkstr1;
     global l_Lean_origin = crate::gen_constants::c_l_lean_origin;
     global l___private_Init_Meta_Defs_0__Lean_Syntax_decodeInterpStrQuotedChar___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1;
-    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1;
-    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__1 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_1;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__2 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_2;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__3 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_3;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__4 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_4;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__5 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_5;
     global l_Lean_Syntax_decodeQuotedChar___boxed__const__6 = crate::gen_constants::c_l_lean_syntax_decodequotedchar_boxed_const_6;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1;
+    global l___private_Init_Meta_Defs_0__Lean_Syntax_splitNameLitAux___closed__1___boxed__const__2 = crate::gen_constants::c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2;
 }
 
 lean_obj::export! {

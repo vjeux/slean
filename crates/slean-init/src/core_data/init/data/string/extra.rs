@@ -1,7 +1,7 @@
 //! Init/Data/String/Extra.lean (Lean 4, Apache 2.0): line endings and de-indentation
 //! (spec 002 FR29).
 
-use lean_obj::LString;
+use lean_obj::{LString, Nat};
 
 /// `String.crlfToLf text`: every `\r\n` made `\n`; `text` itself when it has none.
 pub fn string_crlf_to_lf(text: &LString) -> LString {
@@ -85,4 +85,15 @@ pub fn string_remove_leading_spaces(s: LString) -> LString {
     } else {
         LString::new(&remove_num_leading_spaces(n, s.as_str()))
     }
+}
+
+/// `findLeadingSpacesSize s` (private), as compiled code calls it.
+pub fn string_find_leading_spaces_size(s: LString) -> Nat {
+    Nat::small(find_leading_spaces_size(s.as_str()))
+}
+
+/// `removeNumLeadingSpaces n s` (private), as compiled code calls it.
+pub fn string_remove_num_leading_spaces(n: Nat, s: &LString) -> LString {
+    let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+    LString::new(&remove_num_leading_spaces(n, s.as_str()))
 }
