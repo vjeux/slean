@@ -1,15 +1,15 @@
 //! The fast kernel on `addDecl` (spec 014 FR15): slean-kernel, the slean-term kernel that
 //! decides definitional equality by evaluation, checks a declaration the elaborator adds.
 //!
-//! - By default in a batch elaboration (`lean` on one file), and with `SLEAN_KERNEL=nbe`: the fast
-//!   kernel's acceptance stands. An accepted
+//! - By default (in a batch elaboration as in a long-lived process: the language server's file
+//!   workers, the REPL, `--run`), and with `SLEAN_KERNEL=nbe`: the fast kernel's acceptance
+//!   stands. An accepted
 //!   declaration is added without checking (an inductive block is still added, and so checked, by
 //!   the reference, which generates its constants); a rejected one goes to the reference, whose
 //!   verdict stands (its exception and message, or its acceptance, the disagreement logged); one
 //!   the fast kernel declines or does not handle (the quotient package) goes to the reference.
-//! - `SLEAN_KERNEL=ref`, and by default in a long-lived process or on a Lean version whose kernel
-//!   rules differ from the fast kernel's (v4.37; [`default_mode`]): the reference
-//!   kernel alone.
+//! - `SLEAN_KERNEL=ref`, and by default on a Lean version whose kernel rules differ from the fast
+//!   kernel's (v4.37; [`default_mode`]): the reference kernel alone.
 //! - `SLEAN_DEBUG=fast-kernel-check`: the reference's result stands, and the fast kernel checks
 //!   the same declaration beside it; a different verdict (one accepts, the other rejects) goes to
 //!   `SLEAN_LOG`'s `fast-kernel` (standard error when that area is off), as a line
@@ -90,7 +90,7 @@ pub fn mode() -> Mode {
             slean_config::debug("fast-kernel-check"),
         )
     });
-    asked.unwrap_or_else(|| default_mode(slean_rt::init::batch_elaboration()))
+    asked.unwrap_or_else(default_mode)
 }
 
 /// spec 014 FR15: `SLEAN_KERNEL=ref`, the reference alone; `SLEAN_KERNEL=nbe`, the fast kernel
@@ -105,14 +105,19 @@ fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
     }
 }
 
-/// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration (`lean` on one file,
-/// spec 010 FR17; read at each call, as `lean_main` decides it after the initializers) and the
-/// reference in a long-lived process (the language server's file workers, `--run`, the REPL, the
-/// daemon, Lake). The fast kernel's decoding cache ([`Known`]) keeps, per thread, every constant
-/// it decoded and every declaration it checked to the end of the process: in a process that
-/// elaborates edit after edit or command after command, the fast kernel doubled the peak memory
-/// (perf-sat, Dec 13: lean-bench tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 ->
-/// 2,916 MiB, a file worker's growth over an edit session +133 -> +270 MiB).
+/// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration (`lean` on one file,
+/// spec 010 FR17) as in a long-lived process (the language server's file workers, `--run`, the
+/// REPL, the daemon, Lake). A long-lived process kept the reference until Dec 14: the fast
+/// kernel's decoding cache then kept, per thread, every constant it decoded and every declaration
+/// it checked to the end of the process, and doubled its peak (perf-sat, Dec 13: lean-bench
+/// tactic-tree 384 -> 913 MiB, repl-multi-client 1,465 -> 2,916 MiB, a file worker's growth over
+/// an edit session +133 -> +270 MiB). A declaration's own terms now go with its check, loaded
+/// constants come without their values, the stores are pooled across threads and bounded
+/// ([`with_known`]): on main d816b8692 (perf-sat, Dec 14, 40 cores, best of 3, reference ->
+/// fast kernel) tactic-tree peaked at 460 -> 450 MiB, repl-multi-client 1,395 -> 1,535 MiB,
+/// lsp-proof-edit 558 -> 557 MiB and lsp-soak 524 -> 561 MiB, the soak's file worker settling
+/// +96 -> +80 MiB over its 25 edits, for 12-14% less CPU (the same wall time: those runs wait
+/// on the server's round trips).
 ///
 /// spec 036 FR3: on a Lean version whose kernel rules differ from the fast kernel's, the reference
 /// alone. The fast kernel decides definitional equality as the kernels up to v4.36 do (it passed
@@ -122,11 +127,8 @@ fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
 /// So on v4.37 the fast kernel rejected `tests/elab/12520_1.lean`'s examples, which the reference
 /// accepts, and its acceptance of a declaration v4.37 refuses would stand. `SLEAN_KERNEL=nbe`
 /// still asks for it.
-fn default_mode(batch: bool) -> Mode {
-    default_mode_for(
-        batch,
-        fast_kernel_rules_match(slean_version::TARGET.minor()),
-    )
+fn default_mode() -> Mode {
+    default_mode_for(fast_kernel_rules_match(slean_version::TARGET.minor()))
 }
 
 /// Whether the fast kernel's definitional-equality rules are those of Lean 4.`minor`'s kernel.
@@ -134,12 +136,8 @@ fn fast_kernel_rules_match(minor: usize) -> bool {
     minor < 37
 }
 
-fn default_mode_for(batch: bool, rules_match: bool) -> Mode {
-    if batch && rules_match {
-        Mode::Nbe
-    } else {
-        Mode::Off
-    }
+fn default_mode_for(rules_match: bool) -> Mode {
+    if rules_match { Mode::Nbe } else { Mode::Off }
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -2209,16 +2207,14 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 014 FR15: unasked, the fast kernel decides in a batch elaboration and the reference in a
-    /// long-lived process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without
-    /// `SLEAN_KERNEL=nbe`, `SLEAN_DEBUG=fast-kernel-check` runs the reference with the fast kernel
-    /// beside it.
+    /// spec 014 FR15: unasked, the fast kernel decides, in a batch elaboration as in a long-lived
+    /// process; `SLEAN_KERNEL=ref` or `nbe` decides either way, and without `SLEAN_KERNEL=nbe`,
+    /// `SLEAN_DEBUG=fast-kernel-check` runs the reference with the fast kernel beside it.
     #[test]
-    fn the_fast_kernel_is_the_default_of_a_batch_elaboration() {
+    fn the_fast_kernel_is_the_default() {
         assert_eq!(mode_from(None, false), None);
         assert_eq!(mode_from(Some(""), false), None);
-        assert_eq!(default_mode(true), Mode::Nbe);
-        assert_eq!(default_mode(false), Mode::Off);
+        assert_eq!(default_mode_for(true), Mode::Nbe);
         assert_eq!(mode_from(Some("nbe"), false), Some(Mode::Nbe));
         assert_eq!(mode_from(Some("ref"), false), Some(Mode::Off));
         assert_eq!(mode_from(Some("ref"), true), Some(Mode::Off));
@@ -2232,20 +2228,18 @@ mod tests {
     }
 
     /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the fast
-    /// kernel's (v4.37), the reference kernel alone checks unasked, even in a batch elaboration
-    /// (v4.37's tests/elab/12520_1.lean); up to v4.36 the fast kernel stays the batch default.
+    /// kernel's (v4.37), the reference kernel alone checks unasked (v4.37's
+    /// tests/elab/12520_1.lean); up to v4.36 the fast kernel is the default.
     #[test]
     fn the_reference_alone_is_the_default_where_the_kernel_rules_differ() {
         for minor in 33..=36 {
             assert!(fast_kernel_rules_match(minor), "4.{minor}");
         }
         assert!(!fast_kernel_rules_match(37));
-        assert_eq!(default_mode_for(true, true), Mode::Nbe);
-        assert_eq!(default_mode_for(true, false), Mode::Off);
-        assert_eq!(default_mode_for(false, true), Mode::Off);
-        assert_eq!(default_mode_for(false, false), Mode::Off);
+        assert_eq!(default_mode_for(true), Mode::Nbe);
+        assert_eq!(default_mode_for(false), Mode::Off);
         assert_eq!(
-            default_mode(true),
+            default_mode(),
             if slean_version::TARGET.minor() < 37 {
                 Mode::Nbe
             } else {
