@@ -1,0 +1,6 @@
+{"module": "Lake.Util.Cycle", "types": [
+{"ctors":[{"built_by":{"Lake.Util.Cycle":1},"ctor":"Lake.MonadCallStack.mk","field_reads":{"getCallStack":{"Lake.Build.Topological":1,"Lake.Util.Cycle":2},"withCallStack":{"Lake.Build.Topological":1,"Lake.Util.Cycle":2}},"fields":["getCallStack","withCallStack"],"matched_by":{"Lake.Build.Topological":1,"Lake.Util.Cycle":2}}],"type":"Lake.MonadCallStack"},
+{"ctors":[{"built_by":{"Lake.Util.Cycle":2},"ctor":"Lake.MonadCallStackOf.mk","field_reads":{"getCallStack":{"Lake.Util.Cycle":2},"withCallStack":{"Lake.Util.Cycle":2}},"fields":["getCallStack","withCallStack"],"matched_by":{"Lake.Util.Cycle":2}}],"type":"Lake.MonadCallStackOf"},
+{"ctors":[{"built_by":{"Lake.Util.Cycle":1},"ctor":"Lake.MonadCycle.mk","field_reads":{"throwCycle":{"Lake.Build.Topological":1,"Lake.Util.Cycle":3},"toMonadCallStack":{"Lake.Build.Topological":1,"Lake.Util.Cycle":2}},"fields":["toMonadCallStack","throwCycle"],"matched_by":{"Lake.Build.Topological":1,"Lake.Util.Cycle":3}}],"type":"Lake.MonadCycle"},
+{"ctors":[{"built_by":{"Lake.Build.Fetch":1,"Lake.Util.Cycle":2},"ctor":"Lake.MonadCycleOf.mk","field_reads":{"throwCycle":{"Lake.Util.Cycle":2},"toMonadCallStackOf":{"Lake.Util.Cycle":2}},"fields":["toMonadCallStackOf","throwCycle"],"matched_by":{"Lake.Util.Cycle":2}}],"type":"Lake.MonadCycleOf"}
+]}

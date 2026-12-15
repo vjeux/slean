@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ExtractClosed", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ExtractClosed":1},"ctor":"Lean.Compiler.LCNF.ExtractClosed.Context.mk","field_reads":{"baseName":{"Lean.Compiler.LCNF.ExtractClosed":1},"sccDecls":{"Lean.Compiler.LCNF.ExtractClosed":1}},"fields":["baseName","sccDecls"],"matched_by":{"Lean.Compiler.LCNF.ExtractClosed":2}}],"type":"Lean.Compiler.LCNF.ExtractClosed.Context"},
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ExtractClosed":4},"ctor":"Lean.Compiler.LCNF.ExtractClosed.State.mk","field_reads":{"decls":{"Lean.Compiler.LCNF.ExtractClosed":4},"fvarDecisionCache":{"Lean.Compiler.LCNF.ExtractClosed":3}},"fields":["decls","fvarDecisionCache"],"matched_by":{"Lean.Compiler.LCNF.ExtractClosed":5}}],"type":"Lean.Compiler.LCNF.ExtractClosed.State"}
+]}

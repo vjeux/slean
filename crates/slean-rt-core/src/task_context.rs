@@ -1,0 +1,172 @@
+//! Contexts that follow tasks (INCREMENTAL.md 11, "frames follow tasks"): a hook registered by
+//! slean-record captures the context current on the thread that creates a task (its recording
+//! frame) and installs it on the thread that runs the task's closure, so that what the task
+//! reads is recorded in the frame of the query that spawned it (spec 030 FR2). Nothing is
+//! registered unless something records; then a task's creation costs the hook's `capture` (a
+//! thread-local check), and its runs and its end one atomic load each while no task carries a
+//! context.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+/// The hooks: `capture` returns the creating thread's context (0 for none), `enter` installs a
+/// captured context on the current thread while a task runs and `exit` removes it, `release`
+/// drops a captured context once its task can no longer run.
+#[derive(Clone, Copy)]
+pub struct TaskContextHooks {
+    pub capture: fn() -> usize,
+    pub enter: fn(usize),
+    pub exit: fn(usize),
+    pub release: fn(usize),
+}
+
+static HOOKS: OnceLock<TaskContextHooks> = OnceLock::new();
+
+/// The captured contexts by task (the task object's address, unique while it lives).
+static CONTEXTS: Mutex<Option<HashMap<usize, usize>>> = Mutex::new(None);
+
+/// How many contexts [`CONTEXTS`] holds, read without its lock.
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+/// Registers the hooks (once per process); whether they were registered now.
+pub fn set_task_context_hooks(hooks: TaskContextHooks) -> bool {
+    HOOKS.set(hooks).is_ok()
+}
+
+fn contexts() -> std::sync::MutexGuard<'static, Option<HashMap<usize, usize>>> {
+    CONTEXTS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A task was created on this thread: carry this thread's context to it.
+pub(crate) fn created(task: usize) {
+    let Some(h) = HOOKS.get() else { return };
+    let ctx = (h.capture)();
+    if ctx == 0 {
+        return;
+    }
+    let old = contexts()
+        .get_or_insert_with(HashMap::new)
+        .insert(task, ctx);
+    match old {
+        // The leftover of a task freed without notice at the same address.
+        Some(old) => (h.release)(old),
+        None => {
+            LIVE.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
+/// The task's closure is about to run on this thread: installs its context; returns what
+/// [`exit`] takes afterwards.
+pub(crate) fn enter(task: usize) -> usize {
+    if LIVE.load(Ordering::Relaxed) == 0 {
+        return 0;
+    }
+    let Some(h) = HOOKS.get() else { return 0 };
+    let ctx = contexts()
+        .as_ref()
+        .and_then(|m| m.get(&task).copied())
+        .unwrap_or(0);
+    if ctx != 0 {
+        (h.enter)(ctx);
+    }
+    ctx
+}
+
+/// The task's closure returned: removes the context [`enter`] installed.
+pub(crate) fn exit(ctx: usize) {
+    if ctx != 0
+        && let Some(h) = HOOKS.get()
+    {
+        (h.exit)(ctx);
+    }
+}
+
+/// The task finished or was freed: its context can go.
+pub(crate) fn finished(task: usize) {
+    if LIVE.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    let Some(h) = HOOKS.get() else { return };
+    let ctx = contexts().as_mut().and_then(|m| m.remove(&task));
+    if let Some(ctx) = ctx {
+        LIVE.fetch_sub(1, Ordering::Relaxed);
+        (h.release)(ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static CURRENT: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    }
+    static RELEASED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    fn capture() -> usize {
+        CURRENT.with(|c| c.borrow().last().copied().unwrap_or(0))
+    }
+    fn enter_hook(ctx: usize) {
+        CURRENT.with(|c| c.borrow_mut().push(ctx));
+    }
+    fn exit_hook(_ctx: usize) {
+        CURRENT.with(|c| {
+            c.borrow_mut().pop();
+        });
+    }
+    fn release(ctx: usize) {
+        RELEASED.lock().unwrap().push(ctx);
+    }
+
+    /// spec 030 FR2: a task created inside a context runs in it, on another thread too, every
+    /// time it runs (a `bind` task runs twice), and its context is released once, when it
+    /// finishes; a task created outside any context runs in none.
+    #[test]
+    fn tasks_run_in_their_creators_context() {
+        set_task_context_hooks(TaskContextHooks {
+            capture,
+            enter: enter_hook,
+            exit: exit_hook,
+            release,
+        });
+        // No context where it is created: nothing is carried.
+        created(0x1000);
+        assert_eq!(enter(0x1000), 0);
+        finished(0x1000);
+        // Created in context 7, run on another thread twice.
+        CURRENT.with(|c| c.borrow_mut().push(7));
+        created(0x2000);
+        CURRENT.with(|c| c.borrow_mut().pop());
+        let seen = std::thread::spawn(|| {
+            let mut seen = Vec::new();
+            for _ in 0..2 {
+                let ctx = enter(0x2000);
+                seen.push(capture());
+                exit(ctx);
+                seen.push(capture());
+            }
+            seen
+        })
+        .join()
+        .unwrap();
+        assert_eq!(seen, vec![7, 0, 7, 0]);
+        assert!(RELEASED.lock().unwrap().is_empty());
+        finished(0x2000);
+        finished(0x2000);
+        assert_eq!(*RELEASED.lock().unwrap(), vec![7]);
+        assert_eq!(LIVE.load(Ordering::Relaxed), 0);
+        // A task run inside another context (a `sync` task resolved on a busy thread) runs in
+        // its own, then the thread's context comes back.
+        CURRENT.with(|c| c.borrow_mut().push(9));
+        created(0x3000);
+        CURRENT.with(|c| c.borrow_mut().push(5));
+        let ctx = enter(0x3000);
+        assert_eq!(capture(), 9);
+        exit(ctx);
+        assert_eq!(capture(), 5);
+        finished(0x3000);
+    }
+}

@@ -1,0 +1,2601 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/WHNF.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! on SAFETY.md's safe API: `whnf` (`@[export lean_whnf]`), `whnfCore`, `unfoldDefinition?`,
+//! `reduceMatcher?`, recursor and quotient reduction, `getStuckMVar?`, smart unfolding, `Nat`
+//! literal arithmetic and the `whnf` cache.
+
+use crate::basic::{MetaM, MetaOps, TransparencyMode, expr_array};
+use crate::imports::{self as lean, MetaResult};
+use lean_calls::lean as lc;
+use lean_containers::PersistentHashMapExt;
+use lean_types::lean::declaration::{
+    ConstantInfo, ConstantInfoView, ConstructorVal, QuotVal, RecursorRule, RecursorVal,
+};
+use lean_types::lean::expr::LiteralView;
+use lean_types::lean::meta::basic::{ExprConfigCacheKey, ProjReductionKind};
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
+slean_version::if_lt_4_37! {
+    // `whnfImp`'s (held on v4.37).
+    use slean_core::rt::trace::{default_trace_result, with_trace_node};
+}
+use slean_core::rt::views::*;
+
+slean_core::static_name! {
+    N_NAT_ZERO = "Nat.zero";
+    N_NAT_SUCC = "Nat.succ";
+    N_DITE = "dite";
+    N_NAT_ADD = "Nat.add";
+    N_NAT_SUB = "Nat.sub";
+    N_NAT_MUL = "Nat.mul";
+    N_NAT_DIV = "Nat.div";
+    N_NAT_MOD = "Nat.mod";
+    N_NAT_POW = "Nat.pow";
+    N_NAT_GCD = "Nat.gcd";
+    N_NAT_BEQ = "Nat.beq";
+    N_NAT_BLE = "Nat.ble";
+    N_NAT_LAND = "Nat.land";
+    N_NAT_LOR = "Nat.lor";
+    N_NAT_XOR = "Nat.xor";
+    N_NAT_SHIFT_LEFT = "Nat.shiftLeft";
+    N_NAT_SHIFT_RIGHT = "Nat.shiftRight";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+    N_ACC_REC = "Acc.rec";
+    N_WF_REC = "WellFounded.rec";
+    N_SUNFOLD_MATCH = "sunfoldMatch";
+    N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
+    C_WHNF = "Meta.whnf";
+    C_REDUCE_BIN_OP = "Meta.isDefEq.whnf.reduceBinOp";
+}
+
+slean_version::if_lt_4_37! {
+const FLAG_REDUCIBLE_CLASS_FIELD: u16 = 0x010;
+}
+const FLAG_SMART_UNFOLDING: u16 = 0x080;
+
+fn trace(
+    m: &mut MetaM<'_>,
+    cls: &Name,
+    msg: impl FnOnce(&mut MetaM<'_>) -> slean_core::rt::message::MessageData,
+) -> MetaResult<()> {
+    if is_tracing_enabled_for(m.inner(), cls) {
+        let msg = msg(m);
+        add_trace(m, cls, msg)?;
+    }
+    Ok(())
+}
+
+fn option_flags(m: &MetaM<'_>) -> u16 {
+    slean_core::rt::compat::core_ctx_option_flags(m.inner().ctx())
+}
+
+fn transparency(m: &MetaM<'_>) -> TransparencyMode {
+    m.transparency()
+}
+
+fn with_transparency<R>(
+    m: &mut MetaM<'_>,
+    mode: TransparencyMode,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
+) -> MetaResult<R> {
+    m.with_transparency(mode, k)
+}
+
+/// `Expr` constructor tags.
+const T_LAM: u8 = 6;
+
+fn tag(e: &Expr) -> u8 {
+    e.as_obj().tag().unwrap_or(u8::MAX)
+}
+
+fn is_lambda(e: &Expr) -> bool {
+    tag(e) == T_LAM
+}
+
+/// `as.length == bs.length`, stopping at the shorter list.
+fn same_len<A: Value, B: Value>(a: &List<A>, b: &List<B>) -> bool {
+    let (mut i, mut j) = (a.iter(), b.iter());
+    loop {
+        match (i.next(), j.next()) {
+            (None, None) => return true,
+            (Some(_), Some(_)) => {}
+            _ => return false,
+        }
+    }
+}
+
+fn const_name(e: &Expr) -> Option<&Name> {
+    match e.view() {
+        ExprView::Const { decl_name, .. } => Some(decl_name),
+        _ => None,
+    }
+}
+
+fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
+    m.with_env_ref(|env| lean::environment_find_q(env, n))
+}
+
+/// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
+/// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
+fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
+    m.with_env_ref(|env| slean_env::environment::find_info_with(env, n, false, f))
+}
+
+/// What whnf's recursor/definition step needs of an application's head constant: the
+/// recursor's or quotient's value (cloned only for those), else the kind.
+enum HeadConst {
+    Missing,
+    Rec(RecursorVal),
+    Quot(QuotVal),
+    Defn,
+    Axiom,
+    Other,
+}
+
+fn head_const(m: &MetaM<'_>, n: &Name) -> HeadConst {
+    find_with(m, n, |ci| match ci.map(|c| c.view()) {
+        None => HeadConst::Missing,
+        Some(ConstantInfoView::RecInfo { val }) => HeadConst::Rec(val.clone()),
+        Some(ConstantInfoView::QuotInfo { val }) => HeadConst::Quot(val.clone()),
+        Some(ConstantInfoView::DefnInfo { .. }) => HeadConst::Defn,
+        Some(ConstantInfoView::AxiomInfo { .. }) => HeadConst::Axiom,
+        Some(_) => HeadConst::Other,
+    })
+}
+
+fn cval(c: &ConstantInfo) -> &lean_types::lean::declaration::ConstantVal {
+    match c.view() {
+        ConstantInfoView::AxiomInfo { val } => val.to_constant_val(),
+        ConstantInfoView::DefnInfo { val } => val.to_constant_val(),
+        ConstantInfoView::ThmInfo { val } => val.to_constant_val(),
+        ConstantInfoView::OpaqueInfo { val } => val.to_constant_val(),
+        ConstantInfoView::QuotInfo { val } => val.to_constant_val(),
+        ConstantInfoView::InductInfo { val } => val.to_constant_val(),
+        ConstantInfoView::CtorInfo { val } => val.to_constant_val(),
+        ConstantInfoView::RecInfo { val } => val.to_constant_val(),
+    }
+}
+
+fn level_params_match(c: &ConstantInfo, us: &List<Level>) -> bool {
+    same_len(cval(c).level_params(), us)
+}
+
+fn const_info_name(c: &ConstantInfo) -> Name {
+    cval(c).name().clone()
+}
+
+fn has_value(c: &ConstantInfo) -> bool {
+    matches!(
+        c.view(),
+        ConstantInfoView::DefnInfo { .. } | ConstantInfoView::ThmInfo { .. }
+    )
+}
+
+fn is_axiom(c: &ConstantInfo) -> bool {
+    matches!(c.view(), ConstantInfoView::AxiomInfo { .. })
+}
+
+/// `recordUnfold n`: a `modifyDiag`, so nothing unless diagnostics are enabled (checked here
+/// first: the name gets a new reference only for the compiled call).
+fn record_unfold(m: &mut MetaM<'_>, n: &Name) -> MetaResult<()> {
+    use slean_core::rt::core_m::CoreOps;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
+    crate::basic_state::exports::record_unfold(m, n.clone()).map(drop)
+}
+
+/// `recordUnfoldAxiom n`: a `modifyDiag`, so nothing unless diagnostics are enabled (checked here
+/// first: the compiled call takes the handle's contexts owned).
+fn record_unfold_axiom(m: &mut MetaM<'_>, n: Name) -> MetaResult<()> {
+    use slean_core::rt::core_m::CoreOps;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
+    crate::basic_state::exports::record_unfold_axiom(m, n).map(drop)
+}
+
+fn get_app_rev_args(e: &Expr) -> LArray<Expr> {
+    let mut args = e.get_app_args();
+    args.reverse();
+    LArray::from_vec(args)
+}
+
+fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
+}
+
+fn instantiate_value_level_params(
+    m: &mut MetaM<'_>,
+    c: &ConstantInfo,
+    us: List<Level>,
+) -> MetaResult<Expr> {
+    // slean-env's port, called directly (its C entry stays pending while compiled callers remain).
+    slean_env::core_m_ops::instantiate_value_level_params(m.inner_mut(), c, us, false)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Literals and smart unfolding names.
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lean.Expr.toCtorIfLit e`: v4.37's compiled original (its port is held there, as are the
+        /// four below).
+        fn to_ctor_if_lit_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Expr_toCtorIfLit"(e0, m..4);
+        /// `toCtorWhenK recVal major` (private).
+        fn to_ctor_when_k_v437(m: &mut lean_types::monad::MetaM<'_>, rec_val0: RecursorVal, major1: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_toCtorWhenK"(rec_val0, major1, m..4);
+        /// `unfoldDefault fInfo us e` (private).
+        fn unfold_default_v437(m: &mut lean_types::monad::MetaM<'_>, f_info0: &ConstantInfo, us1: List<Level>, e2: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_WHNF_0__Lean_Meta_unfoldDefault"(f_info0, us1, e2, m..4);
+        /// `Lean.Meta.reduceNat? e`.
+        fn reduce_nat_q_v437(m: &mut lean_types::monad::MetaM<'_>, e0: Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceNat_x3f"(e0, m..4);
+    }
+}
+
+/// `e.toCtorIfLit`.
+pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        to_ctor_if_lit_v437(m, e)
+    } else {{
+    if let ExprView::Lit { a0 } = e.view() {
+        match a0.view() {
+            LiteralView::NatVal { val } => {
+                if val.to_small() == Some(0) {
+                    return Ok(Expr::r#const(N_NAT_ZERO.get().clone(), List::nil()));
+                }
+                let pred = val.sub(&Nat::small(1));
+                return Ok(Expr::app(
+                    Expr::r#const(N_NAT_SUCC.get().clone(), List::nil()),
+                    slean_data::vocab::expr::mk_raw_nat_lit(pred),
+                ));
+            }
+            LiteralView::StrVal { val } => {
+                // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
+                let char_ty = Expr::r#const(
+                    Name::str(Name::anonymous(), LString::new("Char")),
+                    List::nil(),
+                );
+                let lvl = List::cons(Level::zero(), List::nil());
+                let nil = Expr::app(
+                    Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("List")),
+                            LString::new("nil"),
+                        ),
+                        lvl.clone(),
+                    ),
+                    char_ty.clone(),
+                );
+                let cons = Expr::app(
+                    Expr::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("List")),
+                            LString::new("cons"),
+                        ),
+                        lvl,
+                    ),
+                    char_ty,
+                );
+                let of_nat = Expr::r#const(
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("Char")),
+                        LString::new("ofNat"),
+                    ),
+                    List::nil(),
+                );
+                let chars: Vec<char> = val.as_str().chars().collect();
+                let list = chars.iter().rev().fold(nil, |rest, c| {
+                    let ce = Expr::app(
+                        of_nat.clone(),
+                        slean_data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
+                    );
+                    Expr::app(Expr::app(cons.clone(), ce), rest)
+                });
+                let of_list = Expr::r#const(
+                    Name::str(
+                        Name::str(Name::anonymous(), LString::new("String")),
+                        LString::new("ofList"),
+                    ),
+                    List::nil(),
+                );
+                return m.whnf(Expr::app(of_list, list));
+            }
+        }
+    }
+    Ok(e)
+    }})
+}
+
+/// The `"_sunfold"` component, one shared string (the compiled code's closed literal).
+static SUNFOLD: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("_sunfold"));
+
+/// `mkSmartUnfoldingNameFor declName`.
+pub fn mk_smart_unfolding_name_for(n: &Name) -> Name {
+    Name::str(n.clone(), SUNFOLD.get().clone())
+}
+
+fn smart_unfolding_match_q(e: &Expr) -> Option<Expr> {
+    slean_data::vocab::expr3::annotation_q(N_SUNFOLD_MATCH.get(), e)
+        .get()
+        .cloned()
+}
+
+fn smart_unfolding_match_alt_q(e: &Expr) -> Option<Expr> {
+    slean_data::vocab::expr3::annotation_q(N_SUNFOLD_MATCH_ALT.get(), e)
+        .get()
+        .cloned()
+}
+
+/// `isAuxDef constName`.
+fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
+    // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
+    m.with_env_ref(|env| crate::completion_name::is_aux_recursor(env, n))
+}
+
+/// `getConstInfo? declName ignoreTransparency`.
+fn get_const_info_q(m: &mut MetaM<'_>, n: &Name, ignore: bool) -> MetaResult<Option<ConstantInfo>> {
+    if ignore {
+        Ok(find(m, n))
+    } else {
+        crate::get_unfoldable_const::get_unfoldable_const_q(m, n)
+    }
+}
+
+/// `getConstInfoNoEx? declName ignoreTransparency`.
+fn get_const_info_no_ex_q(
+    m: &mut MetaM<'_>,
+    n: &Name,
+    ignore: bool,
+) -> MetaResult<Option<ConstantInfo>> {
+    if ignore {
+        Ok(find(m, n))
+    } else {
+        crate::get_unfoldable_const::get_unfoldable_const_no_ex_q(m, n)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Recursors.
+
+/// `getFirstCtor d`.
+fn get_first_ctor(m: &MetaM<'_>, d: &Name) -> Option<Name> {
+    find_with(m, d, |ci| match ci?.view() {
+        ConstantInfoView::InductInfo { val } => val.ctors().iter().next().cloned(),
+        _ => None,
+    })
+}
+
+/// `mkNullaryCtor type nparams`.
+fn mk_nullary_ctor(m: &MetaM<'_>, ty: &Expr, nparams: usize) -> Option<Expr> {
+    let ExprView::Const { decl_name, us } = ty.get_app_fn().view() else {
+        return None;
+    };
+    let ctor = get_first_ctor(m, decl_name)?;
+    let args = ty.get_app_args();
+    let n = nparams.min(args.len());
+    Some(mk_app_n(Expr::r#const(ctor, us.clone()), &args[..n]))
+}
+
+/// `getRecRuleFor recVal major`.
+fn get_rec_rule_for(rec_val: &RecursorVal, major: &Expr) -> Option<RecursorRule> {
+    let f = const_name(major.get_app_fn())?;
+    rec_val.rules().iter().find(|r| r.ctor() == f).cloned()
+}
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
+
+/// `recVal.getMajorIdx`.
+fn get_major_idx(rec_val: &RecursorVal) -> usize {
+    nat_usize(rec_val.num_params())
+        + nat_usize(rec_val.num_motives())
+        + nat_usize(rec_val.num_minors())
+        + nat_usize(rec_val.num_indices())
+}
+
+slean_version::if_lt_4_37! {
+/// `recVal.getMajorInduct`.
+fn get_major_induct(rec_val: &RecursorVal) -> Name {
+    let mut t = rec_val.to_constant_val().r#type().clone();
+    for _ in 0..get_major_idx(rec_val) {
+        let b = match t.view() {
+            ExprView::ForallE { body, .. } => body.clone(),
+            _ => panic!("getMajorInduct: binding expected"),
+        };
+        t = b;
+    }
+    match t.view() {
+        ExprView::ForallE { binder_type, .. } => const_name(binder_type.get_app_fn())
+            .cloned()
+            .expect("getMajorInduct: constant expected"),
+        _ => panic!("getMajorInduct: binding expected"),
+    }
+}
+}
+
+/// `toCtorWhenK recVal major`.
+fn to_ctor_when_k(m: &mut MetaM<'_>, rec_val: &RecursorVal, major: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        to_ctor_when_k_v437(m, rec_val.clone(), major)
+    } else {{
+    let major_type = m.infer_type(major.clone())?;
+    let major_type = m.whnf(major_type)?;
+    let major_type = m.instantiate_mvars(major_type);
+    let induct = get_major_induct(rec_val);
+    if const_name(major_type.get_app_fn()) != Some(&induct) {
+        return Ok(major);
+    }
+    let num_params = nat_usize(rec_val.num_params());
+    if major_type.has_expr_mvar() {
+        let args = major_type.get_app_args();
+        if args.iter().skip(num_params).any(|a| a.has_expr_mvar()) {
+            return Ok(major);
+        }
+    }
+    let Some(new_ctor_app) = mk_nullary_ctor(m, &major_type, num_params) else {
+        return Ok(major);
+    };
+    let new_type = m.infer_type(new_ctor_app.clone())?;
+    let ok = lean::with_at_least_transparency(m, TransparencyMode::Default, |m| {
+        m.with_new_mctx_depth(false, |m| m.is_def_eq(major_type.clone(), new_type.clone()))
+    })?;
+    Ok(if ok { new_ctor_app } else { major })
+    }})
+}
+
+/// `mkProjFn ctorVal us params i major`.
+pub fn mk_proj_fn(
+    m: &MetaM<'_>,
+    ctor_val: &ConstructorVal,
+    us: &List<Level>,
+    params: &[Expr],
+    i: usize,
+    major: &Expr,
+) -> Expr {
+    let induct = ctor_val.induct().clone();
+    match slean_env::structure::get_structure_info_q(m.env(), induct.clone()).get() {
+        None => Expr::proj(induct, Nat::small(i), major.clone()),
+        Some(info) => match slean_env::structure::get_proj_fn_q(info, &Nat::small(i)).get() {
+            None => Expr::proj(induct, Nat::small(i), major.clone()),
+            Some(proj_fn) => Expr::app(
+                mk_app_n(Expr::r#const(proj_fn.clone(), us.clone()), params),
+                major.clone(),
+            ),
+        },
+    }
+}
+
+slean_version::if_lt_4_37! {
+/// `toCtorWhenStructure inductName major`.
+fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) -> MetaResult<Expr> {
+    if !crate::meta_basic::exports::use_eta_struct(m, induct_name)? {
+        return Ok(major);
+    }
+    if !slean_env::structure::is_non_rec_structure(m.env(), induct_name.clone()) {
+        return Ok(major);
+    }
+    if crate::dec_level::exports::is_constructor_app_q(m, major.clone())?
+        .get()
+        .is_some()
+    {
+        return Ok(major);
+    }
+    let major_type = m.infer_type(major.clone())?;
+    let major_type = m.whnf(major_type)?;
+    let major_type = m.instantiate_mvars(major_type);
+    if const_name(major_type.get_app_fn()) != Some(induct_name) {
+        return Ok(major);
+    }
+    let ExprView::Const { decl_name: d, us } = major_type.get_app_fn().view() else {
+        return Ok(major);
+    };
+    let (d, us) = (d.clone(), us.clone());
+    let tt = m.infer_type(major_type.clone())?;
+    let tt = m.whnf_d(tt)?;
+    if tt == Expr::sort(Level::zero()) {
+        return Ok(major);
+    }
+    let Some(ctor_name) = get_first_ctor(m, &d) else {
+        return Ok(major);
+    };
+    let ctor_info = match find_with(m, &ctor_name, |ci| match ci.map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
+        _ => None,
+    }) {
+        Some(v) => v,
+        None => {
+            return crate::whnf::exports::to_ctor_when_structure_e(m, induct_name.clone(), major);
+        }
+    };
+    let args = major_type.get_app_args();
+    let np = nat_usize(ctor_info.num_params()).min(args.len());
+    let params = &args[..np];
+    let mut result = mk_app_n(Expr::r#const(ctor_name, us.clone()), params);
+    for i in 0..nat_usize(ctor_info.num_fields()) {
+        result = Expr::app(result, mk_proj_fn(m, &ctor_info, &us, params, i, &major));
+    }
+    Ok(result)
+}
+}
+
+/// `isWFRec declName`.
+fn is_wf_rec(n: &Name) -> bool {
+    n == N_ACC_REC.get() || n == N_WF_REC.get()
+}
+
+/// `reduceRec recVal recLvls recArgs failK successK`: the reduct, or `none` for `failK`.
+fn reduce_rec(
+    m: &mut MetaM<'_>,
+    rec_val: &RecursorVal,
+    rec_lvls: &List<Level>,
+    rec_args: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    let major_idx = get_major_idx(rec_val);
+    if major_idx >= rec_args.len() {
+        return Ok(None);
+    }
+    let major = rec_args[major_idx].clone();
+    let mut major = if is_wf_rec(rec_val.to_constant_val().name())
+        && transparency(m) == TransparencyMode::Default
+    {
+        with_transparency(m, TransparencyMode::All, |m| whnf_imp(m, major))?
+    } else {
+        whnf_imp(m, major)?
+    };
+    if rec_val.k() {
+        major = to_ctor_when_k(m, rec_val, major)?;
+    }
+    major = to_ctor_if_lit(m, major)?;
+    major = crate::whnf::exports::cleanup_nat_offset_major(m, major)?;
+    // v4.37's `toCtorWhenStructure` takes the recursor (held there).
+    major = slean_version::if_else_ge_4_37!({
+        lean_calls::lean::meta::whnf::to_ctor_when_structure(m, rec_val.clone(), major)? // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {
+        to_ctor_when_structure(m, &get_major_induct(rec_val), major)?
+    });
+    let Some(rule) = get_rec_rule_for(rec_val, &major) else {
+        return Ok(None);
+    };
+    let major_args = major.get_app_args();
+    let lps = rec_val.to_constant_val().level_params();
+    if !same_len(rec_lvls, lps) {
+        return Ok(None);
+    }
+    let rhs = lean::expr_instantiate_level_params(rule.rhs(), lps, rec_lvls);
+    let n = nat_usize(rec_val.num_params())
+        + nat_usize(rec_val.num_motives())
+        + nat_usize(rec_val.num_minors());
+    let rhs = lean::mk_app_range(rhs, 0, n, rec_args);
+    let nfields = nat_usize(rule.nfields());
+    let nparams = major_args.len().saturating_sub(nfields);
+    let rhs = lean::mk_app_range(rhs, nparams, major_args.len(), &major_args);
+    let rhs = lean::mk_app_range(rhs, major_idx + 1, rec_args.len(), rec_args);
+    Ok(Some(rhs))
+}
+
+/// `reduceQuotRec recVal recArgs failK successK`.
+fn reduce_quot_rec(
+    m: &mut MetaM<'_>,
+    rec_val: &QuotVal,
+    rec_args: &[Expr],
+) -> MetaResult<Option<Expr>> {
+    use lean_types::lean::declaration::QuotKind;
+    let (major_pos, arg_pos) = match rec_val.kind() {
+        QuotKind::Lift => (5, 3),
+        QuotKind::Ind => (4, 3),
+        _ => return Ok(None),
+    };
+    if major_pos >= rec_args.len() {
+        return Ok(None);
+    }
+    let major = whnf_imp(m, rec_args[major_pos].clone())?;
+    let ExprView::App {
+        r#fn: f1,
+        arg: major_arg,
+    } = major.view()
+    else {
+        return Ok(None);
+    };
+    let ExprView::App { r#fn: f2, .. } = f1.view() else {
+        return Ok(None);
+    };
+    let ExprView::App { r#fn: f3, .. } = f2.view() else {
+        return Ok(None);
+    };
+    let ExprView::Const {
+        decl_name: major_fn,
+        ..
+    } = f3.view()
+    else {
+        return Ok(None);
+    };
+    let is_quot_mk = find_with(
+        m,
+        major_fn,
+        |ci| matches!(ci.map(|c| c.view()), Some(ConstantInfoView::QuotInfo { val }) if val.kind() == QuotKind::Ctor),
+    );
+    if !is_quot_mk {
+        return Ok(None);
+    }
+    let f = rec_args
+        .get(arg_pos)
+        .cloned()
+        .unwrap_or_else(|| panic!("index out of bounds"));
+    let r = Expr::app(f, major_arg.clone());
+    Ok(Some(lean::mk_app_range(
+        r,
+        major_pos + 1,
+        rec_args.len(),
+        rec_args,
+    )))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stuck terms.
+
+fn is_rec_stuck_q(
+    m: &mut MetaM<'_>,
+    rec_val: &RecursorVal,
+    rec_args: &[Expr],
+) -> MetaResult<Option<MVarId>> {
+    if rec_val.k() {
+        return Ok(None);
+    }
+    let major_idx = get_major_idx(rec_val);
+    if major_idx < rec_args.len() {
+        let major = whnf_imp(m, rec_args[major_idx].clone())?;
+        get_stuck_mvar_q(m, &major)
+    } else {
+        Ok(None)
+    }
+}
+
+fn is_quot_rec_stuck_q(
+    m: &mut MetaM<'_>,
+    rec_val: &QuotVal,
+    rec_args: &[Expr],
+) -> MetaResult<Option<MVarId>> {
+    use lean_types::lean::declaration::QuotKind;
+    let major_pos = match rec_val.kind() {
+        QuotKind::Lift => 5,
+        QuotKind::Ind => 4,
+        _ => return Ok(None),
+    };
+    if major_pos < rec_args.len() {
+        let major = whnf_imp(m, rec_args[major_pos].clone())?;
+        get_stuck_mvar_q(m, &major)
+    } else {
+        Ok(None)
+    }
+}
+
+/// `getStuckMVar? e`: the metavariable blocking the reduction of `e`.
+pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MVarId>> {
+    match e.view() {
+        ExprView::Mdata { expr, .. } => get_stuck_mvar_q(m, expr),
+        ExprView::Proj { r#struct, .. } => {
+            let s = whnf_imp(m, r#struct.clone())?;
+            get_stuck_mvar_q(m, &s)
+        }
+        ExprView::Mvar { .. } => {
+            let e = m.instantiate_mvars(e.clone());
+            match e.view() {
+                ExprView::Mvar { mvar_id } => Ok(Some(mvar_id.clone())),
+                _ => get_stuck_mvar_q(m, &e),
+            }
+        }
+        ExprView::App { .. } => {
+            let f = e.get_app_fn();
+            match f.view() {
+                ExprView::Mvar { .. } => {
+                    let e = m.instantiate_mvars(e.clone());
+                    match e.get_app_fn().view() {
+                        ExprView::Mvar { mvar_id } => Ok(Some(mvar_id.clone())),
+                        _ => get_stuck_mvar_q(m, &e),
+                    }
+                }
+                ExprView::Const {
+                    decl_name: f_name, ..
+                } => match head_const(m, f_name) {
+                    HeadConst::Rec(val) => is_rec_stuck_q(m, &val, &e.get_app_args()),
+                    HeadConst::Quot(val) => is_quot_rec_stuck_q(m, &val, &e.get_app_args()),
+                    _ => {
+                        if !e.has_expr_mvar() {
+                            return Ok(None);
+                        }
+                        let args = e.get_app_args();
+                        let env = m.env();
+                        if let Some(proj_info) = slean_core::proj_fns::get_projection_fn_info_q(
+                            env.clone(),
+                            f_name.clone(),
+                        )
+                        .get()
+                        {
+                            if !proj_info.from_class() {
+                                return Ok(None);
+                            }
+                            if let Some(major) = args.get(nat_usize(proj_info.num_params())) {
+                                let major = whnf_imp(m, major.clone())?;
+                                if let Some(id) = get_stuck_mvar_q(m, &major)? {
+                                    return Ok(Some(id));
+                                }
+                            }
+                            let info = crate::fun_info::exports::get_fun_info(
+                                m,
+                                f.clone(),
+                                lean_types::Option::none(),
+                            )?;
+                            for (pinfo, arg) in info.param_info().iter().zip(args.iter()) {
+                                if pinfo.binder_info() == BinderInfo::Default {
+                                    if let Some(id) = get_stuck_mvar_q(m, arg)? {
+                                        return Ok(Some(id));
+                                    }
+                                }
+                            }
+                            Ok(None)
+                        } else if let Some(aux) =
+                            slean_core::proj_fns::get_aux_parent_projection_info_q(
+                                env,
+                                f_name.clone(),
+                            )
+                            .get()
+                        {
+                            if !aux.from_class() {
+                                return Ok(None);
+                            }
+                            if let Some(major) = args.get(nat_usize(aux.num_params())) {
+                                let major = whnf_imp(m, major.clone())?;
+                                if let Some(id) = get_stuck_mvar_q(m, &major)? {
+                                    return Ok(Some(id));
+                                }
+                            }
+                            Ok(None)
+                        } else {
+                            Ok(None)
+                        }
+                    }
+                },
+                ExprView::Proj { r#struct, .. } => {
+                    let s = whnf_imp(m, r#struct.clone())?;
+                    get_stuck_mvar_q(m, &s)
+                }
+                _ => Ok(None),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Easy cases and delta.
+
+/// `whnfEasyCases e k`.
+pub fn whnf_easy_cases(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    k: &mut dyn FnMut(&mut MetaM<'_>, Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    let mut e = e;
+    loop {
+        // The common cases by constructor tag, before building a view.
+        match tag(&e) {
+            3 | 6 | 7 | 9 => return Ok(e),
+            4 | 5 | 8 | 11 => return k(m, e),
+            _ => {}
+        }
+        match e.view() {
+            ExprView::ForallE { .. }
+            | ExprView::Lam { .. }
+            | ExprView::Sort { .. }
+            | ExprView::Lit { .. } => {
+                return Ok(e);
+            }
+            ExprView::Bvar { .. } => {
+                return lean::panic_meta(
+                    m,
+                    "Lean.Meta.whnfEasyCases",
+                    "Lean.Meta.WHNF",
+                    392,
+                    21,
+                    "loose bvar in expression",
+                );
+            }
+            ExprView::LetE { .. }
+            | ExprView::Const { .. }
+            | ExprView::App { .. }
+            | ExprView::Proj { .. } => {
+                return k(m, e);
+            }
+            ExprView::Mdata { expr, .. } => {
+                let b = expr.clone();
+                e = b;
+            }
+            ExprView::Fvar { fvar_id } => {
+                let id = fvar_id.clone();
+                let decl = lean::get_local_decl(m, &id)?;
+                match decl.view() {
+                    lean_types::lean::local_context::LocalDeclView::Ldecl {
+                        value,
+                        nondep: false,
+                        ..
+                    } => {
+                        let v = value.clone();
+                        let cfg = m.config_ref();
+                        if !slean_data::vocab::local_context::is_implementation_detail(&decl)
+                            && !cfg.zeta_delta()
+                            && !lean::fvar_id_set_contains(m.context().zeta_delta_set(), &id)
+                        {
+                            return Ok(e);
+                        }
+                        if m.context().track_zeta_delta() {
+                            crate::basic_misc::exports::add_zeta_delta_fvar_id(m, id)?;
+                        }
+                        e = v;
+                    }
+                    _ => return Ok(e),
+                }
+            }
+            ExprView::Mvar { mvar_id } => match m.get_expr_mvar_assignment(mvar_id) {
+                Some(v) => e = v,
+                None => return Ok(e),
+            },
+            _ => unreachable!("Expr: a constructor"),
+        }
+    }
+}
+
+/// `deltaBetaDefinition c lvls revArgs failK successK preserveMData`: `none` for `failK`.
+fn delta_beta_definition(
+    m: &mut MetaM<'_>,
+    c: &ConstantInfo,
+    lvls: &List<Level>,
+    rev_args: &LArray<Expr>,
+    preserve_mdata: bool,
+) -> MetaResult<Option<Expr>> {
+    if !level_params_match(c, lvls) {
+        return Ok(None);
+    }
+    let val = instantiate_value_level_params(m, c, lvls.clone())?;
+    Ok(Some(slean_data::vocab::expr2::beta_rev(
+        val,
+        rev_args,
+        false,
+        preserve_mdata,
+    )))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Matchers.
+
+/// `ReduceMatcherResult`.
+pub enum ReduceMatcherResult {
+    Reduced(Expr),
+    Stuck(Expr),
+    NotMatcher,
+    PartialApp,
+}
+
+/// `whnfMatcher e`.
+fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    if matches!(
+        transparency(m),
+        TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
+    ) {
+        let kc = lean::config_with_key_with_can_unfold_at_matcher_pred(m.context().keyed_config());
+        let ctx = slean_version::if_else_ge_4_34!({
+            slean_core::rt::core_m::copy_of(m.context())
+                .with_custom_can_unfold_predicate_q(lean_types::Option::none())
+                .with_keyed_config(kc)
+        } else {
+            {
+                lean_obj::import! {
+                    pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
+                        "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
+                }
+                let _ = kc;
+                slean_core::rt::core_m::copy_of(m.context())
+                    .with_can_unfold_q(lean_types::Option::some(
+                        can_unfold_at_matcher_pap().into_obj(),
+                    ))
+            }
+        });
+        m.with_meta_ctx(&ctx, |m| m.whnf(e))
+    } else {
+        m.whnf(e)
+    }
+}
+
+/// `reduceMatcher? e`.
+pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcherResult> {
+    let e = crate::infer_type::consume_mdata(e);
+    // The head read in place: most heads are not matchers.
+    let mut head = e;
+    while let ExprView::App { r#fn, .. } = head.view() {
+        head = r#fn;
+    }
+    let ExprView::Const {
+        decl_name,
+        us: decl_levels,
+    } = head.view()
+    else {
+        return Ok(ReduceMatcherResult::NotMatcher);
+    };
+    if !lean::may_be_matcher_name(decl_name) {
+        return Ok(ReduceMatcherResult::NotMatcher);
+    }
+    let Some(info) = m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name)) else {
+        return Ok(ReduceMatcherResult::NotMatcher);
+    };
+    let args = e.get_app_args();
+    let num_params = nat_usize(info.num_params());
+    let num_discrs = nat_usize(info.num_discrs());
+    let num_alts = lc::meta::r#match::matcher_info::num_alts(&info)
+        .to_small()
+        .unwrap_or(usize::MAX);
+    let prefix_sz = num_params + 1 + num_discrs;
+    if args.len() < prefix_sz + num_alts {
+        return Ok(ReduceMatcherResult::PartialApp);
+    }
+    let Some(const_info) = find(m, decl_name) else {
+        return lean::throw_unknown_constant::<Obj>(m, decl_name.clone())
+            .map(|_| ReduceMatcherResult::NotMatcher);
+    };
+    let mut f = instantiate_value_level_params(m, &const_info, decl_levels.clone())?;
+    if matches!(
+        transparency(m),
+        TransparencyMode::Reducible | TransparencyMode::Instances | TransparencyMode::Implicit
+    ) {
+        f = crate::whnf::exports::unfold_nested_d_ite(m.inner_mut(), f)?;
+    }
+    let aux_app = mk_app_n(f, &args[..prefix_sz]);
+    let aux_app_type = m.infer_type(aux_app.clone())?;
+    let mut out = ReduceMatcherResult::NotMatcher;
+    m.forall_telescope_reducing_aux(aux_app_type, Some(num_alts), false, false, |m, hs, _| {
+        let aux_app = whnf_matcher(m, mk_app_n(aux_app, hs))?;
+        let aux_app_fn = aux_app.get_app_fn();
+        for (j, h) in hs.iter().enumerate() {
+            if aux_app_fn == h {
+                let i = prefix_sz + j;
+                let result = mk_app_n(args[i].clone(), &aux_app.get_app_args());
+                let result = mk_app_n(result, &args[prefix_sz + num_alts..]);
+                out = ReduceMatcherResult::Reduced(slean_data::vocab::expr2::head_beta(result));
+                return Ok(());
+            }
+        }
+        out = ReduceMatcherResult::Stuck(aux_app);
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Projections.
+
+/// `projectCore? e i`.
+pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr>> {
+    let e = to_ctor_if_lit(m, e)?;
+    // `matchConstCtor e.getAppFn`: the head and its number of parameters read in place, then
+    // `e.getArg! idx` by walking the spine (no argument vector).
+    let mut f = &e;
+    let mut num_args = 0;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+        num_args += 1;
+    }
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(None);
+    };
+    let Some(num_params) = find_with(m, decl_name, |ci| match ci.map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Some(nat_usize(val.num_params())),
+        _ => None,
+    }) else {
+        return Ok(None);
+    };
+    let idx = num_params + i;
+    if idx >= num_args {
+        return Ok(None);
+    }
+    let mut f = &e;
+    for _ in 0..(num_args - idx - 1) {
+        if let ExprView::App { r#fn, .. } = f.view() {
+            f = r#fn;
+        }
+    }
+    match f.view() {
+        ExprView::App { arg, .. } => Ok(Some(arg.clone())),
+        _ => Ok(None),
+    }
+}
+
+/// `project? e i`.
+pub fn project_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option<Expr>> {
+    let e = whnf_imp(m, e)?;
+    project_core_q(m, e, i)
+}
+
+/// `reduceProj? e`.
+pub fn reduce_proj_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    match e.view() {
+        ExprView::Proj { idx, r#struct, .. } => project_q(m, r#struct.clone(), nat_usize(idx)),
+        _ => Ok(None),
+    }
+}
+
+/// `whnfDelayedAssigned? f' e`.
+fn whnf_delayed_assigned_q(m: &mut MetaM<'_>, f2: &Expr, e: &Expr) -> MetaResult<Option<Expr>> {
+    let ExprView::Mvar { mvar_id } = f2.view() else {
+        return Ok(None);
+    };
+    let Some(d) =
+        m.with_mctx_ref(|mctx| crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).cloned())
+    else {
+        return Ok(None);
+    };
+    let fvars = d.fvars().clone();
+    let args = e.get_app_args();
+    if fvars.len() > args.len() {
+        return Ok(None);
+    }
+    let new_val = m.instantiate_mvars(Expr::mvar(d.mvar_id_pending().clone()));
+    if new_val.has_expr_mvar() {
+        return Ok(None);
+    }
+    let new_val = slean_leanobj::abstract_::abstract_(&new_val, &fvars);
+    let result =
+        lean::expr_instantiate_rev_range(&new_val, 0, fvars.len(), &LArray::from_vec(args.clone()));
+    Ok(Some(lean::mk_app_range(
+        result,
+        fvars.len(),
+        args.len(),
+        &args,
+    )))
+}
+
+/// `expandLet e vs zetaHave`.
+pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
+    let mut e = e.clone();
+    let mut vs = vs;
+    loop {
+        if let ExprView::LetE {
+            value,
+            body,
+            nondep,
+            ..
+        } = e.view()
+        {
+            if !nondep || zeta_have {
+                let v = slean_leanobj::instantiate::instantiate_rev(
+                    value,
+                    &LArray::from_vec(vs.clone()),
+                );
+                vs.push(v);
+                let b = body.clone();
+                e = b;
+                continue;
+            }
+        }
+        return slean_leanobj::instantiate::instantiate_rev(&e, &LArray::from_vec(vs));
+    }
+}
+
+/// `consumeUnusedLet e consumeNondep`.
+pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
+    consume_unused_let_ref(e, consume_nondep).clone()
+}
+
+/// [`consume_unused_let`] borrowed: the body reached, a reference into `e`.
+pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
+    let mut e = e;
+    while let ExprView::LetE { body, nondep, .. } = e.view() {
+        if body.loose_bvar_range() > 0 || (nondep && !consume_nondep) {
+            break;
+        }
+        e = body;
+    }
+    e
+}
+
+// ---------------------------------------------------------------------------------------------
+// `whnfCore`.
+
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `whnfCore e`: v4.37's compiled original. Held there: its `reduceRec` leaves a proof major
+        /// unreduced, and `toCtorWhenStructure` decides eta by the recursor's universes.
+        fn whnf_core_v437(m: &mut MetaM<'_>, e0: Expr) -> core::result::Result<Expr, lean_types::lean::exception::Exception> = "l_Lean_Meta_whnfCore"(e0, m..4);
+        /// `reduceRecMatcher? e`: v4.37's compiled original (held there, as `whnfCore`).
+        fn reduce_rec_matcher_q_v437(m: &mut MetaM<'_>, e0: &Expr) -> core::result::Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> = "l_Lean_Meta_reduceRecMatcher_x3f"(e0, m..4);
+    }
+}
+
+/// `whnfCore e`.
+pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
+    // the compiled original.
+    slean_version::if_else_ge_4_37!({ whnf_core_v437(m, e) } else { whnf_core_go(m, e) })
+}
+
+fn whnf_core_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    whnf_easy_cases(m, e, &mut |m, e| whnf_core_hard(m, e))
+}
+
+fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    trace(m, C_WHNF.get(), |_| m!(e.clone()))?;
+    match e.view() {
+        ExprView::Const { .. } => Ok(e),
+        ExprView::LetE {
+            value,
+            body,
+            nondep,
+            ..
+        } => {
+            let cfg = m.config_ref();
+            if cfg.zeta() && (!nondep || cfg.zeta_have()) {
+                let e2 = expand_let(body, vec![value.clone()], cfg.zeta_have());
+                whnf_core_go(m, e2)
+            } else if cfg.zeta_unused() && body.loose_bvar_range() == 0 {
+                let e2 = consume_unused_let(body, false);
+                whnf_core_go(m, e2)
+            } else {
+                Ok(e)
+            }
+        }
+        ExprView::App { .. } => {
+            let cfg = m.config_ref();
+            // The head borrowed from `e`: only `go`'s argument gets a new reference.
+            let f = e.get_app_fn();
+            let f2 = whnf_core_go(m, f.clone())?;
+            if is_lambda(&f2) && (cfg.beta() || !is_lambda(f)) {
+                let rev = get_app_rev_args(&e);
+                return whnf_core_go(
+                    m,
+                    slean_data::vocab::expr2::beta_rev(f2, &rev, false, false),
+                );
+            }
+            if let Some(e_new) = whnf_delayed_assigned_q(m, &f2, &e)? {
+                return whnf_core_go(m, e_new);
+            }
+            let e = if *f == f2 {
+                e
+            } else {
+                slean_data::vocab::expr3::update_fn(e, &f2)
+            };
+            if !cfg.iota() {
+                return Ok(e);
+            }
+            match reduce_matcher_q(m, &e)? {
+                ReduceMatcherResult::Reduced(e_new) => whnf_core_go(m, e_new),
+                ReduceMatcherResult::PartialApp | ReduceMatcherResult::Stuck(_) => Ok(e),
+                ReduceMatcherResult::NotMatcher => {
+                    let ExprView::Const {
+                        decl_name: cname,
+                        us: lvls,
+                    } = f2.get_app_fn().view()
+                    else {
+                        return Ok(e);
+                    };
+                    // `(← getEnv).find? cname`: the head's kind read in place
+                    match head_const(m, cname) {
+                        HeadConst::Missing | HeadConst::Other => Ok(e),
+                        HeadConst::Rec(val) => {
+                            match reduce_rec(m, &val, lvls, &e.get_app_args())? {
+                                Some(r) => {
+                                    record_unfold(m, cname)?;
+                                    whnf_core_go(m, r)
+                                }
+                                None => Ok(e),
+                            }
+                        }
+                        HeadConst::Quot(val) => {
+                            match reduce_quot_rec(m, &val, &e.get_app_args())? {
+                                Some(r) => {
+                                    record_unfold(m, cname)?;
+                                    whnf_core_go(m, r)
+                                }
+                                None => Ok(e),
+                            }
+                        }
+                        HeadConst::Defn => {
+                            if is_aux_def(m, cname) {
+                                record_unfold(m, cname)?;
+                                // the definition itself, for its value
+                                let Some(cinfo) = find(m, cname) else {
+                                    return Ok(e);
+                                };
+                                match delta_beta_definition(
+                                    m,
+                                    &cinfo,
+                                    lvls,
+                                    &get_app_rev_args(&e),
+                                    false,
+                                )? {
+                                    Some(r) => whnf_core_go(m, r),
+                                    None => Ok(e),
+                                }
+                            } else {
+                                Ok(e)
+                            }
+                        }
+                        HeadConst::Axiom => {
+                            record_unfold_axiom(m, cname.clone())?;
+                            Ok(e)
+                        }
+                    }
+                }
+            }
+        }
+        ExprView::Proj { idx, r#struct, .. } => {
+            let i = nat_usize(idx);
+            let c = r#struct.clone();
+            let c = match m.config_ref().proj() {
+                ProjReductionKind::No => return Ok(e),
+                ProjReductionKind::Yes => whnf_core_go(m, c)?,
+                ProjReductionKind::YesWithDelta => m.whnf(c)?,
+                ProjReductionKind::YesWithDeltaI => {
+                    crate::meta_basic::exports::whnf_at_most_i(m, c)?
+                }
+            };
+            match project_core_q(m, c, i)? {
+                Some(r) => whnf_core_go(m, r),
+                None => Ok(e),
+            }
+        }
+        _ => unreachable!("whnfCore: an easy case"),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Smart unfolding.
+
+/// `smartUnfoldingReduce? e`.
+pub fn smart_unfolding_reduce_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    su_go(m, e)
+}
+
+fn su_go(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    match e.view() {
+        ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep,
+        } => {
+            let Some(v) = su_go(m, value)? else {
+                return Ok(None);
+            };
+            let body = body.clone();
+            let mut failed = false;
+            let r =
+                m.with_let_decl(
+                    decl_name.clone(),
+                    r#type.clone(),
+                    v,
+                    nondep,
+                    0,
+                    |m, x| match su_go(m, &slean_leanobj::instantiate::instantiate1(&body, &x))? {
+                        Some(b) => crate::binding::exports::mk_let_fvars(
+                            m,
+                            &expr_array(&[x]),
+                            b,
+                            true,
+                            false,
+                            BinderInfo::Implicit,
+                        ),
+                        None => {
+                            failed = true;
+                            Ok(x)
+                        }
+                    },
+                )?;
+            Ok(if failed { None } else { Some(r) })
+        }
+        ExprView::Lam { .. } => {
+            let mut failed = false;
+            let r = lean::lambda_telescope_imp(
+                m,
+                e.clone(),
+                true,
+                false,
+                true,
+                false,
+                None,
+                false,
+                |m, xs, b| match su_go(m, &b)? {
+                    Some(b) => crate::binding::exports::mk_lambda_fvars(
+                        m,
+                        &expr_array(xs),
+                        b,
+                        false,
+                        true,
+                        false,
+                        true,
+                        BinderInfo::Implicit,
+                    ),
+                    None => {
+                        failed = true;
+                        Ok(b)
+                    }
+                },
+            )?;
+            Ok(if failed { None } else { Some(r) })
+        }
+        ExprView::App { r#fn, arg } => {
+            let Some(f) = su_go(m, r#fn)? else {
+                return Ok(None);
+            };
+            let Some(a) = su_go(m, arg)? else {
+                return Ok(None);
+            };
+            Ok(Some(Expr::app(f, a)))
+        }
+        ExprView::Proj { r#struct, .. } => {
+            let Some(s) = su_go(m, r#struct)? else {
+                return Ok(None);
+            };
+            Ok(Some(e.update_proj(s)))
+        }
+        ExprView::Mdata { expr, .. } => {
+            if let Some(mm) = smart_unfolding_match_q(e) {
+                su_go_match(m, &mm)
+            } else {
+                let Some(b) = su_go(m, expr)? else {
+                    return Ok(None);
+                };
+                Ok(Some(e.update_mdata(b)))
+            }
+        }
+        _ => Ok(Some(e.clone())),
+    }
+}
+
+fn su_go_match(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    loop {
+        match reduce_matcher_q(m, e)? {
+            ReduceMatcherResult::Reduced(r) => {
+                return if let Some(alt) = smart_unfolding_match_alt_q(&r) {
+                    Ok(Some(alt))
+                } else {
+                    su_go(m, &r)
+                };
+            }
+            ReduceMatcherResult::Stuck(e2) => {
+                let Some(mvar_id) = get_stuck_mvar_q(m, &e2)? else {
+                    return Ok(None);
+                };
+                if !crate::synth_instance::exports::synth_pending_imp(m, mvar_id)? {
+                    return Ok(None);
+                }
+            }
+            _ => return Ok(None),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Unfolding.
+
+/// `isProjInst declName`.
+fn is_proj_inst(m: &MetaM<'_>, n: &Name) -> bool {
+    // `(← getProjectionFnInfo? declName)` with `fromClass`: `projectionFnInfoExt.find? env
+    // declName` at its default async mode and the exported level, read in place by slean-env
+    // (no lean-calls crossing, nothing cloned)
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    use lean_types::lean::proj_fns::{ProjectionFunctionInfo, ProjectionFunctionInfoApi as _};
+    let ext = slean_core::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT.get();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode();
+    let ext = MapDeclarationExtension::<lean_obj::Obj>::cast_ref(ext.as_obj());
+    m.with_env_ref(|env| {
+        slean_env::env_extension::map_find_with(
+            ext,
+            env,
+            n,
+            mode,
+            lean_types::lean::environment::OLeanLevel::Exported,
+            |v| v.is_some_and(|i| ProjectionFunctionInfo::cast_ref(i).from_class()),
+        )
+    })
+}
+
+/// `unfoldProjInst? e`.
+pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
+        return Ok(None);
+    };
+    if !is_proj_inst(m, decl_name) {
+        return Ok(None);
+    }
+    let n = decl_name.clone();
+    let Some(f_info) = with_transparency(m, TransparencyMode::Default, |m| {
+        crate::get_unfoldable_const::get_unfoldable_const_q(m, &n)
+    })?
+    else {
+        return Ok(None);
+    };
+    let Some(e2) = delta_beta_definition(m, &f_info, us, &get_app_rev_args(e), false)? else {
+        return Ok(None);
+    };
+    let head = e2.get_app_fn().clone();
+    let Some(r) = with_transparency(m, TransparencyMode::Instances, |m| reduce_proj_q(m, &head))?
+    else {
+        return Ok(None);
+    };
+    record_unfold(m, &n)?;
+    Ok(Some(slean_data::vocab::expr2::head_beta(mk_app_n(
+        r,
+        &e2.get_app_args(),
+    ))))
+}
+
+/// `unfoldProjInstWhenInstances? e`.
+pub fn unfold_proj_inst_when_instances_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    if matches!(
+        transparency(m),
+        TransparencyMode::Instances | TransparencyMode::Implicit
+    ) {
+        unfold_proj_inst_q(m, e)
+    } else {
+        Ok(None)
+    }
+}
+
+/// `unfoldDefault fInfo us e`.
+fn unfold_default(
+    m: &mut MetaM<'_>,
+    f_info: &ConstantInfo,
+    us: &List<Level>,
+    e: &Expr,
+) -> MetaResult<Option<Expr>> {
+    slean_version::if_else_ge_4_37!({
+        unfold_default_v437(m, f_info, us.clone(), e.clone()).map(|r| r.get().cloned())
+    } else {{
+    if has_value(f_info) {
+        let name = const_info_name(f_info);
+        record_unfold(m, &name)?;
+        let Some(e) = delta_beta_definition(m, f_info, us, &get_app_rev_args(e), false)? else {
+            return Ok(None);
+        };
+        if option_flags(m) & FLAG_REDUCIBLE_CLASS_FIELD == 0 {
+            return Ok(Some(e));
+        }
+        if transparency(m) != TransparencyMode::Reducible {
+            return Ok(Some(e));
+        }
+        if is_proj_inst(m, &name) {
+            let head = e.get_app_fn().clone();
+            let Some(r) =
+                with_transparency(m, TransparencyMode::Instances, |m| reduce_proj_q(m, &head))?
+            else {
+                return Ok(Some(e));
+            };
+            Ok(Some(slean_data::vocab::expr2::head_beta(mk_app_n(
+                r,
+                &e.get_app_args(),
+            ))))
+        } else {
+            Ok(Some(e))
+        }
+    } else {
+        if is_axiom(f_info) {
+            record_unfold_axiom(m, const_info_name(f_info))?;
+        }
+        Ok(None)
+    }
+    }})
+}
+
+/// `unfoldDefinition? e ignoreTransparency`.
+pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaResult<Option<Expr>> {
+    match e.view() {
+        ExprView::App { .. } => {
+            let ExprView::Const {
+                decl_name,
+                us: f_lvls,
+            } = e.get_app_fn().view()
+            else {
+                return unfold_proj_inst_when_instances_q(m, e);
+            };
+            let Some(f_info) = get_const_info_q(m, decl_name, ignore)? else {
+                return unfold_proj_inst_when_instances_q(m, e);
+            };
+            if !level_params_match(&f_info, f_lvls) {
+                return Ok(None);
+            }
+            if option_flags(m) & FLAG_SMART_UNFOLDING == 0 {
+                return unfold_default(m, &f_info, f_lvls, e);
+            }
+            let f_name = const_info_name(&f_info);
+            // `(← getEnv).find? (skipRealize := true) (mkSmartUnfoldingNameFor fInfo.name)` lent by
+            // slean-env (no environment handle, no `Option` object); only a definition is cloned.
+            let s_name = mk_smart_unfolding_name_for(&f_name);
+            let aux = m.with_env_ref(|env| {
+                slean_env::environment::find_info_with(env, &s_name, true, |c| match c {
+                    Some(c) if matches!(c.view(), ConstantInfoView::DefnInfo { .. }) => {
+                        Some(c.clone())
+                    }
+                    _ => None,
+                })
+            });
+            match aux {
+                Some(f_aux_info) => {
+                    let Some(e1) =
+                        delta_beta_definition(m, &f_aux_info, f_lvls, &get_app_rev_args(e), true)?
+                    else {
+                        return Ok(None);
+                    };
+                    let Some(r) = smart_unfolding_reduce_q(m, &e1)? else {
+                        return Ok(None);
+                    };
+                    let Some(rec_arg_pos) = lc::meta::whnf::get_structural_rec_arg_pos_q(
+                        m.inner_mut(),
+                        f_name.clone(),
+                    )?
+                    .get()
+                    .cloned() else {
+                        record_unfold(m, &f_name)?;
+                        return Ok(Some(r));
+                    };
+                    let num_args = e.get_app_num_args();
+                    let rec_arg_pos = nat_usize(&rec_arg_pos);
+                    if rec_arg_pos >= num_args {
+                        return Ok(None);
+                    }
+                    let rec_arg = e.get_app_args()[rec_arg_pos].clone();
+                    let rec_arg = whnf_matcher(m, rec_arg)?;
+                    if !crate::dec_level::exports::is_constructor_app(m, rec_arg)? {
+                        return Ok(None);
+                    }
+                    record_unfold(m, &f_name)?;
+                    Ok(Some(r))
+                }
+                _ => {
+                    if m.with_env_ref(|env| lean::get_matcher_info_q(env, &f_name))
+                        .is_some()
+                    {
+                        Ok(None)
+                    } else {
+                        unfold_default(m, &f_info, f_lvls, e)
+                    }
+                }
+            }
+        }
+        ExprView::Const {
+            decl_name,
+            us: lvls,
+        } => {
+            let Some(cinfo) = get_const_info_no_ex_q(m, decl_name, ignore)? else {
+                return Ok(None);
+            };
+            if option_flags(m) & FLAG_SMART_UNFOLDING != 0
+                && m.with_env_ref(|env| {
+                    slean_env::environment::contains_name(
+                        env,
+                        &mk_smart_unfolding_name_for(decl_name),
+                        true,
+                    )
+                })
+            {
+                return Ok(None);
+            }
+            if !has_value(&cinfo) {
+                if is_axiom(&cinfo) {
+                    record_unfold_axiom(m, const_info_name(&cinfo))?;
+                }
+                return Ok(None);
+            }
+            if !level_params_match(&cinfo, lvls) {
+                return Ok(None);
+            }
+            let v = instantiate_value_level_params(m, &cinfo, lvls.clone())?;
+            record_unfold(m, decl_name)?;
+            Ok(Some(v))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `unfoldDefinition e`.
+pub fn unfold_definition(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    match unfold_definition_q(m, e, false)? {
+        Some(e) => Ok(e),
+        None => lean::throw_error_meta(m, m!("failed to unfold definition", indent_expr(e))),
+    }
+}
+
+/// `whnfHeadPred e pred`.
+pub fn whnf_head_pred(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    pred: &mut dyn FnMut(&mut MetaM<'_>, &Expr) -> MetaResult<bool>,
+) -> MetaResult<Expr> {
+    whnf_easy_cases(m, e, &mut |m, e| {
+        let e = whnf_core(m, e)?;
+        if pred(m, &e)? {
+            match unfold_definition_q(m, &e, false)? {
+                Some(e) => whnf_head_pred(m, e, pred),
+                None => Ok(e),
+            }
+        } else {
+            Ok(e)
+        }
+    })
+}
+
+/// `whnfUntil e declName`.
+pub fn whnf_until(m: &mut MetaM<'_>, e: Expr, decl_name: &Name) -> MetaResult<Option<Expr>> {
+    let e = whnf_head_pred(m, e, &mut |_, e| {
+        Ok(!slean_data::vocab::expr::is_app_of(e, decl_name))
+    })?;
+    Ok(if slean_data::vocab::expr::is_app_of(&e, decl_name) {
+        Some(e)
+    } else {
+        None
+    })
+}
+
+/// `whnfCoreUnfoldingAnnotations e`.
+pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    whnf_head_pred(m, e, &mut |_, e| {
+        Ok(slean_data::vocab::expr2::is_type_annotation(e))
+    })
+}
+
+/// `reduceRecMatcher? e`.
+pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    // Held on v4.37 (its `reduceRec` changed there): Rust callers reach the compiled original.
+    slean_version::if_else_ge_4_37!({
+        reduce_rec_matcher_q_v437(m, e).map(|r| r.get().cloned())
+    } else {{
+    let e = crate::infer_type::consume_mdata(e);
+    if expr_tag(&e) != expr_tag::APP {
+        return Ok(None);
+    }
+    if let ReduceMatcherResult::Reduced(r) = reduce_matcher_q(m, &e)? {
+        return Ok(Some(r));
+    }
+    let ExprView::Const {
+        decl_name: cname,
+        us: lvls,
+    } = e.get_app_fn().view()
+    else {
+        return Ok(None);
+    };
+    match head_const(m, cname) {
+        HeadConst::Rec(val) => match reduce_rec(m, &val, lvls, &e.get_app_args())? {
+            Some(r) => {
+                record_unfold(m, cname)?;
+                Ok(Some(r))
+            }
+            None => Ok(None),
+        },
+        HeadConst::Quot(val) => match reduce_quot_rec(m, &val, &e.get_app_args())? {
+            Some(r) => {
+                record_unfold(m, cname)?;
+                Ok(Some(r))
+            }
+            None => Ok(None),
+        },
+        HeadConst::Defn => {
+            if is_aux_def(m, cname) {
+                let Some(cinfo) = find(m, cname) else {
+                    return Ok(None);
+                };
+                match delta_beta_definition(m, &cinfo, lvls, &get_app_rev_args(&e), false)? {
+                    Some(r) => {
+                        record_unfold(m, cname)?;
+                        Ok(Some(r))
+                    }
+                    None => Ok(None),
+                }
+            } else {
+                Ok(None)
+            }
+        }
+        HeadConst::Missing | HeadConst::Axiom | HeadConst::Other => Ok(None),
+    }
+    }})
+}
+
+// ---------------------------------------------------------------------------------------------
+// `Nat` literals.
+
+/// `withNatValue a k`: `a`'s value as a literal, if it reduces to one.
+fn nat_value(m: &mut MetaM<'_>, a: &Expr) -> MetaResult<Option<Nat>> {
+    if !a.has_expr_mvar() && a.has_fvar() {
+        return Ok(None);
+    }
+    let a = m.instantiate_mvars(a.clone());
+    if a.has_expr_mvar() || a.has_fvar() {
+        return Ok(None);
+    }
+    let a = whnf_imp(m, a)?;
+    match a.view() {
+        ExprView::Const { decl_name, .. } if decl_name == N_NAT_ZERO.get() => {
+            Ok(Some(Nat::small(0)))
+        }
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => Ok(Some(val.clone())),
+            _ => Ok(None),
+        },
+        _ => Ok(None),
+    }
+}
+
+fn reduce_bin_nat_op(
+    m: &mut MetaM<'_>,
+    f: &dyn Fn(&Nat, &Nat) -> Nat,
+    a: &Expr,
+    b: &Expr,
+) -> MetaResult<Option<Expr>> {
+    let Some(a) = nat_value(m, a)? else {
+        return Ok(None);
+    };
+    let Some(b) = nat_value(m, b)? else {
+        return Ok(None);
+    };
+    trace(m, C_REDUCE_BIN_OP.get(), |_| {
+        m!(nat_str(&a), " op ", nat_str(&b))
+    })?;
+    Ok(Some(slean_data::vocab::expr::mk_raw_nat_lit(f(&a, &b))))
+}
+
+fn reduce_pow(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>> {
+    let Some(a) = nat_value(m, a)? else {
+        return Ok(None);
+    };
+    let Some(b) = nat_value(m, b)? else {
+        return Ok(None);
+    };
+    if !slean_env::safe_exponentiation::check_exponent(m.inner_mut(), b.clone(), true)? {
+        return Ok(None);
+    }
+    trace(m, C_REDUCE_BIN_OP.get(), |_| {
+        m!(nat_str(&a), " ^ ", nat_str(&b))
+    })?;
+    Ok(Some(slean_data::vocab::expr::mk_raw_nat_lit(
+        lean_calls::init::prelude::pow(&a, &b),
+    )))
+}
+
+fn reduce_bin_nat_pred(
+    m: &mut MetaM<'_>,
+    f: &dyn Fn(&Nat, &Nat) -> bool,
+    a: &Expr,
+    b: &Expr,
+) -> MetaResult<Option<Expr>> {
+    let Some(a) = nat_value(m, a)? else {
+        return Ok(None);
+    };
+    let Some(b) = nat_value(m, b)? else {
+        return Ok(None);
+    };
+    let n = if f(&a, &b) {
+        N_BOOL_TRUE.get()
+    } else {
+        N_BOOL_FALSE.get()
+    };
+    Ok(Some(Expr::r#const(n.clone(), List::nil())))
+}
+
+slean_version::if_lt_4_37! {
+/// The hashes of the names `reduceNat?` reduces, to reject other heads without comparing names.
+fn nat_op_hashes() -> &'static [u64] {
+    static H: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
+    H.get_or_init(|| {
+        [
+            &N_NAT_SUCC,
+            &N_NAT_ADD,
+            &N_NAT_SUB,
+            &N_NAT_MUL,
+            &N_NAT_DIV,
+            &N_NAT_MOD,
+            &N_NAT_POW,
+            &N_NAT_GCD,
+            &N_NAT_BEQ,
+            &N_NAT_BLE,
+            &N_NAT_LAND,
+            &N_NAT_LOR,
+            &N_NAT_XOR,
+            &N_NAT_SHIFT_LEFT,
+            &N_NAT_SHIFT_RIGHT,
+        ]
+        .iter()
+        .map(|n| n.get().hash())
+        .collect()
+    })
+}
+}
+
+/// `reduceNat? e`.
+pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    slean_version::if_else_ge_4_37!({
+        reduce_nat_q_v437(m, e.clone()).map(|r| r.get().cloned())
+    } else {{
+    // Lean's match on `.app (.const fn _) a` and `.app (.app (.const fn _) a1) a2`, read in place
+    // (no spine walk for other heads); the operators' hashes filter the second shape.
+    let ExprView::App { r#fn, arg } = e.view() else {
+        return Ok(None);
+    };
+    match r#fn.view() {
+        ExprView::Const { decl_name, .. } => {
+            if decl_name == N_NAT_SUCC.get() {
+                let Some(a) = nat_value(m, arg)? else {
+                    return Ok(None);
+                };
+                Ok(Some(slean_data::vocab::expr::mk_raw_nat_lit(
+                    a.add(&Nat::small(1)),
+                )))
+            } else {
+                Ok(None)
+            }
+        }
+        ExprView::App { r#fn: f2, arg: a1 } => {
+            let ExprView::Const {
+                decl_name: fname, ..
+            } = f2.view()
+            else {
+                return Ok(None);
+            };
+            if !nat_op_hashes().contains(&fname.hash()) {
+                return Ok(None);
+            }
+            let a2 = arg;
+            let op: Option<fn(&Nat, &Nat) -> Nat> = if fname == N_NAT_ADD.get() {
+                Some(Nat::add)
+            } else if fname == N_NAT_SUB.get() {
+                Some(Nat::sub)
+            } else if fname == N_NAT_MUL.get() {
+                Some(Nat::mul)
+            } else if fname == N_NAT_DIV.get() {
+                Some(Nat::div)
+            } else if fname == N_NAT_MOD.get() {
+                Some(Nat::modulo)
+            } else if fname == N_NAT_GCD.get() {
+                Some(Nat::gcd)
+            } else if fname == N_NAT_LAND.get() {
+                Some(nat_land)
+            } else if fname == N_NAT_LOR.get() {
+                Some(nat_lor)
+            } else if fname == N_NAT_XOR.get() {
+                Some(nat_xor)
+            } else if fname == N_NAT_SHIFT_LEFT.get() {
+                Some(lean_obj::Nat::shiftl)
+            } else if fname == N_NAT_SHIFT_RIGHT.get() {
+                Some(nat_shift_right)
+            } else {
+                None
+            };
+            if let Some(op) = op {
+                return reduce_bin_nat_op(m, &op, a1, a2);
+            }
+            if fname == N_NAT_POW.get() {
+                reduce_pow(m, a1, a2)
+            } else if fname == N_NAT_BEQ.get() {
+                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a == b, a1, a2)
+            } else if fname == N_NAT_BLE.get() {
+                reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a <= b, a1, a2)
+            } else {
+                Ok(None)
+            }
+        }
+        _ => Ok(None),
+    }
+    }})
+}
+
+// ---------------------------------------------------------------------------------------------
+// `whnf`.
+
+/// `useWHNFCache e`.
+fn use_whnf_cache(m: &MetaM<'_>, e: &Expr) -> bool {
+    let has_custom = slean_version::if_else_ge_4_34!({
+        m.context().custom_can_unfold_predicate_q().get().is_some()
+    } else {
+        m.context().can_unfold_q().get().is_some()
+    });
+    !(e.has_fvar() || e.has_expr_mvar() || has_custom)
+}
+
+fn whnf_cache_key(m: &MetaM<'_>, e: &Expr) -> ExprConfigCacheKey {
+    ExprConfigCacheKey::mk(e.clone(), m.context().keyed_config().key())
+}
+
+/// `cache useCache e r`.
+fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Expr> {
+    if use_cache {
+        let key = whnf_cache_key(m, e);
+        let r2 = r.clone();
+        lean::modify_meta_cache_field(
+            m,
+            lean::CACHE_WHNF,
+            |w: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+                ExprConfigCacheKey,
+                Expr,
+            >| w.insert(key, r2),
+        );
+    }
+    Ok(r)
+}
+
+/// `whnfImp e` (`@[export lean_whnf]`).
+pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    slean_version::if_else_ge_4_37!({
+        lc::meta::basic::whnf(m, e) // lean-calls: spec 036 FR4 (v4.37 held)
+    } else {{
+    m.with_inc_rec_depth(|m| {
+        whnf_easy_cases(m, e, &mut |m, e| {
+            let use_cache = use_whnf_cache(m, &e);
+            if use_cache {
+                let key = whnf_cache_key(m, &e);
+                if let Some(r) = m.with_state(|s| s.cache().whnf().find(&key).cloned()) {
+                    return Ok(r);
+                }
+            }
+            let e0 = e.clone();
+            with_trace_node(
+                m,
+                C_WHNF.get(),
+                default_trace_result,
+                |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
+                |m| {
+                    m.check_system("whnf")?;
+                    let e1 = whnf_core(m, e.clone())?;
+                    if let Some(v) = reduce_nat_q(m, &e1)? {
+                        return cache(m, use_cache, &e, v);
+                    }
+                    match unfold_definition_q(m, &e1, false)? {
+                        Some(e2) => {
+                            let r = whnf_imp(m, e2)?;
+                            cache(m, use_cache, &e, r)
+                        }
+                        None => cache(m, use_cache, &e, e1),
+                    }
+                },
+                true,
+                "",
+            )
+        })
+    })
+    }})
+}
+
+/// `reduceProjOf? e p`.
+pub fn reduce_proj_of_q(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    p: impl Fn(&Name) -> bool,
+) -> MetaResult<Option<Expr>> {
+    if !matches!(e.view(), ExprView::App { .. }) {
+        return Ok(None);
+    }
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return Ok(None);
+    };
+    match slean_core::proj_fns::get_projection_structure_name_q(m.env(), decl_name.clone()).get() {
+        Some(s) if p(s) => unfold_definition_q(m, e, false),
+        _ => Ok(None),
+    }
+}
+
+/// `toString n`.
+fn nat_str(n: &Nat) -> String {
+    match n.to_small() {
+        Some(k) => k.to_string(),
+        None => lean_calls::init::data::repr::repr_fast(n.clone())
+            .as_str()
+            .to_string(),
+    }
+}
+
+/// The compiled entries (signatures as the IR has them).
+// spec 027 FR11: `unfoldNestedDIte` of a term without a `dite` application is the term, and
+// `reduceMatcher?` asks it of the same matcher value (the object `instantiateValueLevelParams`
+// caches) at every step under reducible or instances transparency: simp's, ring's and
+// aesop's reductions searched the whole value again each time (27% of Lean-workbook 29433). A
+// search that found none is memoized by object, and a hit charges the heartbeats the search
+// charged.
+
+/// The terms a `dite` search found none in: each kept alive (its address stays its own), with
+/// the heartbeats its search charged.
+struct NoDiteMemo {
+    map: slean_leanobj::fx::FxHashMap<usize, (Expr, u64)>,
+}
+
+/// At most this many terms per thread: the memo is emptied when it is full.
+const NO_DITE_MEMO_MAX: usize = 1 << 14;
+
+thread_local! {
+    /// This thread's memo. A [`Kept`](lean_containers::regions::Kept): its terms may lie in the
+    /// imports' regions, which `freeRegions` unmaps (spec 003 FR17).
+    static NO_DITE_MEMO: std::cell::RefCell<lean_containers::regions::Kept<NoDiteMemo>> =
+        const { std::cell::RefCell::new(lean_containers::regions::Kept::empty()) };
+}
+
+/// Records that the term at `addr` (`e`) holds no `dite` application, found by a search that
+/// charged `hb` heartbeats.
+fn no_dite_memo_insert(addr: usize, e: Expr, hb: u64) {
+    let entry = (e, hb);
+    let old = NO_DITE_MEMO.with(|c| {
+        let mut kept = c.borrow_mut();
+        match kept.get_mut() {
+            Some(memo) if memo.map.len() < NO_DITE_MEMO_MAX => {
+                memo.map.insert(addr, entry);
+                None
+            }
+            _ => {
+                let mut map = slean_leanobj::fx::FxHashMap::default();
+                map.insert(addr, entry);
+                Some(kept.replace(NoDiteMemo { map }))
+            }
+        }
+    });
+    // The replaced memo is released (or forgotten, regions freed) outside the borrow.
+    drop(old);
+}
+
+pub mod exports {
+    /// `cleanupNatOffsetMajor e` (private, WHNF.lean:219): an offset `e + k` as `e` (k = 0),
+    /// `Nat.succ e` (k = 1) or `Nat.succ (e + (k - 1))` (`toExpr` of the literal); anything else
+    /// unchanged.
+    pub fn cleanup_nat_offset_major(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        let Some((b, k)) = crate::offset::is_offset_q(m, &e)? else {
+            return Ok(e);
+        };
+        if k == lean_obj::Nat::small(0) {
+            Ok(b)
+        } else if k == lean_obj::Nat::small(1) {
+            Ok(slean_data::vocab::expr3::mk_nat_succ(b))
+        } else {
+            let k1 = k.sub(&lean_obj::Nat::small(1));
+            Ok(slean_data::vocab::expr3::mk_nat_succ(
+                slean_data::vocab::expr3::mk_nat_add(b, slean_data::vocab::expr::mk_nat_lit(k1)),
+            ))
+        }
+    }
+
+    /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:483): with a `dite` application inside
+    /// (`e.find? (·.isAppOf ``dite)`), each `dite` constant replaced by its value at its
+    /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
+    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are the runtime's own
+    /// `lean_find_expr`/`lean_replace_expr` (Rust in every slean binary).
+    pub fn unfold_nested_d_ite(
+        m: &mut lean_types::monad::CoreM<'_>,
+        e: Expr,
+    ) -> Result<Expr, lean_types::lean::exception::Exception> {
+        use lean_obj::Value as _;
+        use lean_obj::closure::Closure;
+        let addr = e.as_obj().addr();
+        let hit = super::NO_DITE_MEMO.with(|c| {
+            c.borrow_mut()
+                .get()
+                .and_then(|memo| memo.map.get(&addr))
+                .map(|(_, hb)| *hb)
+        });
+        if let Some(hb) = hit {
+            if hb > 0 {
+                slean_leanobj::abi::add_heartbeats(hb);
+            }
+            return Ok(e);
+        }
+        let hb0 = slean_leanobj::abi::heartbeats();
+        let is_dite = Closure::from_fn_with(vec![], 1, |_, args| {
+            let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
+            lean_obj::Obj::boxed(slean_data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
+        });
+        if find_expr(is_dite.as_obj(), &e).get().is_none() {
+            let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
+            super::no_dite_memo_insert(addr, e.clone(), hb);
+            return Ok(e);
+        }
+        let info = slean_core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
+        let f = Closure::from_fn_with(vec![info.into_obj()], 1, |caps, args| {
+            let sub = Expr::from_obj(args.into_iter().next().expect("the replacement's argument"));
+            match sub.view() {
+                ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
+                    let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
+                    let v = slean_env::environment::instantiate_value_level_params_bang(
+                        info,
+                        us.clone(),
+                        true,
+                    );
+                    lean_types::Option::some(v).into_obj()
+                }
+                _ => lean_types::Option::<Expr>::none().into_obj(),
+            }
+        });
+        Ok(replace_expr(f.as_obj(), &e))
+    }
+
+    lean_obj::import! {
+        /// `Expr.findImpl? p e` (`@[extern "lean_find_expr"]`): `p` and `e` borrowed.
+        fn find_expr(p: &lean_obj::Obj, e: &Expr) -> lean_types::Option<Expr> = "lean_find_expr";
+        /// `Expr.replaceImpl f? e` (`@[extern "lean_replace_expr"]`): `f?` and `e` borrowed.
+        fn replace_expr(f: &lean_obj::Obj, e: &Expr) -> Expr = "lean_replace_expr";
+    }
+
+    /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
+    pub fn whnf_easy_cases_e(m: &mut MetaM<'_>, e: Expr, k: lean_obj::Obj) -> MetaResult<Expr> {
+        let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
+        super::whnf_easy_cases(m, e, &mut |m, e| {
+            k.call(m, vec![lean_obj::Value::into_obj(e)])
+                .map(<Expr as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        })
+    }
+    /// `withNatValue a k` with `k` a Lean function `Nat → MetaM (Option α)`.
+    pub fn with_nat_value_e(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        k: lean_obj::Obj,
+    ) -> MetaResult<lean_obj::Obj> {
+        let Some(n) = super::nat_value(m, &a)? else {
+            return Ok(lean_obj::Value::into_obj(
+                lean_types::Option::<lean_obj::Obj>::from_option(None),
+            ));
+        };
+        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k)
+            .call(m, vec![lean_obj::Value::into_obj(n)])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
+    /// `reduceUnaryNatOp f a` with `f` a Lean function `Nat → Nat`.
+    pub fn reduce_unary_nat_op_e(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let Some(n) = super::nat_value(m, &a)? else {
+            return Ok(lean_types::Option::from_option(None));
+        };
+        let r = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f)
+            .apply1(lean_obj::Value::into_obj(n));
+        Ok(lean_types::Option::from_option(Some(
+            slean_data::vocab::expr::mk_raw_nat_lit(<Nat as lean_obj::Value>::from_obj(r)),
+        )))
+    }
+
+    // The helpers' own entries (the module's sweep).
+
+    pub fn get_const_info_q_e(
+        m: &mut MetaM<'_>,
+        n: Name,
+        ignore: bool,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(super::get_const_info_q(
+            m, &n, ignore,
+        )?))
+    }
+    pub fn get_const_info_no_ex_q_e(
+        m: &mut MetaM<'_>,
+        n: Name,
+        ignore: bool,
+    ) -> MetaResult<lean_types::Option<ConstantInfo>> {
+        Ok(lean_types::Option::from_option(
+            super::get_const_info_no_ex_q(m, &n, ignore)?,
+        ))
+    }
+    pub fn get_first_ctor_e(m: &mut MetaM<'_>, d: Name) -> MetaResult<lean_types::Option<Name>> {
+        Ok(lean_types::Option::from_option(super::get_first_ctor(
+            m, &d,
+        )))
+    }
+    pub fn mk_nullary_ctor_e(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+        nparams: &Nat,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::mk_nullary_ctor(
+            m,
+            &ty,
+            super::nat_usize(nparams),
+        )))
+    }
+    pub fn get_rec_rule_for_e(
+        rec_val: &RecursorVal,
+        major: &Expr,
+    ) -> lean_types::Option<RecursorRule> {
+        lean_types::Option::from_option(super::get_rec_rule_for(rec_val, major))
+    }
+    pub fn to_ctor_when_k_e(
+        m: &mut MetaM<'_>,
+        rec_val: RecursorVal,
+        major: Expr,
+    ) -> MetaResult<Expr> {
+        super::to_ctor_when_k(m, &rec_val, major)
+    }
+    slean_version::if_lt_4_37! {
+    pub fn to_ctor_when_structure_e(
+        m: &mut MetaM<'_>,
+        induct_name: Name,
+        major: Expr,
+    ) -> MetaResult<Expr> {
+        super::to_ctor_when_structure(m, &induct_name, major)
+    }
+    }
+    pub fn is_wf_rec_e(n: &Name) -> bool {
+        super::is_wf_rec(n)
+    }
+    pub fn whnf_matcher_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_matcher(m, e)
+    }
+    pub fn whnf_delayed_assigned_q_e(
+        m: &mut MetaM<'_>,
+        f2: &Expr,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::whnf_delayed_assigned_q(m, f2, &e)?,
+        ))
+    }
+    pub fn whnf_core_go_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_core_go(m, e)
+    }
+    pub fn smart_unfolding_reduce_go_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::su_go(m, &e)?))
+    }
+    pub fn smart_unfolding_reduce_go_match_e(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::su_go_match(m, e)?))
+    }
+    pub fn is_proj_inst_e(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
+        Ok(super::is_proj_inst(m, &n))
+    }
+    pub fn unfold_default_e(
+        m: &mut MetaM<'_>,
+        f_info: &ConstantInfo,
+        us: List<Level>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::unfold_default(
+            m, f_info, &us, &e,
+        )?))
+    }
+    pub fn use_whnf_cache_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+        Ok(super::use_whnf_cache(m, e))
+    }
+    pub fn cache_e(m: &mut MetaM<'_>, use_cache: bool, e: Expr, r: Expr) -> MetaResult<Expr> {
+        super::cache(m, use_cache, &e, r)
+    }
+    pub fn is_rec_stuck_q_e(
+        m: &mut MetaM<'_>,
+        rec_val: &RecursorVal,
+        rec_args: &LArray<Expr>,
+    ) -> MetaResult<lean_types::Option<MVarId>> {
+        let args: Vec<Expr> = rec_args.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(super::is_rec_stuck_q(
+            m, rec_val, &args,
+        )?))
+    }
+    pub fn is_quot_rec_stuck_q_e(
+        m: &mut MetaM<'_>,
+        rec_val: &lean_types::lean::declaration::QuotVal,
+        rec_args: &LArray<Expr>,
+    ) -> MetaResult<lean_types::Option<MVarId>> {
+        let args: Vec<Expr> = rec_args.iter().cloned().collect();
+        Ok(lean_types::Option::from_option(super::is_quot_rec_stuck_q(
+            m, rec_val, &args,
+        )?))
+    }
+
+    use lean_obj::closure::Closure;
+
+    pub fn mk_proj_fn(
+        m: &mut slean_core::rt::core_m::CoreM<'_>,
+        ctor_val: ConstructorVal,
+        us: List<Level>,
+        params: &lean_obj::LArray<Expr>,
+        i: Nat,
+        major: Expr,
+    ) -> slean_core::rt::core_m::CoreResult<Expr> {
+        use slean_core::rt::core_m::CoreOps as _;
+        let env = m.env();
+        let induct = ctor_val.induct().clone();
+        let r = match slean_env::structure::get_structure_info_q(env, induct.clone()).get() {
+            None => Expr::proj(induct, i, major),
+            Some(info) => match slean_env::structure::get_proj_fn_q(info, &i).get() {
+                None => Expr::proj(induct, i, major),
+                Some(proj_fn) => {
+                    let ps: Vec<Expr> = params.iter().cloned().collect();
+                    Expr::app(mk_app_n(Expr::r#const(proj_fn.clone(), us), &ps), major)
+                }
+            },
+        };
+        Ok(r)
+    }
+    pub fn mk_smart_unfolding_name_for(n: Name) -> Name {
+        super::mk_smart_unfolding_name_for(&n)
+    }
+    pub fn has_smart_unfolding_decl(
+        env: lean_types::lean::environment::LeanEnvironment,
+        n: Name,
+    ) -> bool {
+        slean_env::environment::contains(env, super::mk_smart_unfolding_name_for(&n), true)
+    }
+    pub fn mark_smart_unfolding_match(e: Expr) -> Expr {
+        slean_data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH.get().clone(), e)
+    }
+    pub fn smart_unfolding_match_q(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::smart_unfolding_match_q(e))
+    }
+    pub fn mark_smart_unfolding_match_alt(e: Expr) -> Expr {
+        slean_data::vocab::expr3::mk_annotation(N_SUNFOLD_MATCH_ALT.get().clone(), e)
+    }
+    pub fn smart_unfolding_match_alt_q(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::smart_unfolding_match_alt_q(e))
+    }
+    pub fn is_aux_def(m: &mut MetaM<'_>, n: Name) -> MetaResult<bool> {
+        Ok(super::is_aux_def(m, &n))
+    }
+    pub fn reduce_bin_nat_op(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let g = move |x: &Nat, y: &Nat| -> Nat {
+            Nat::from_obj(Closure::cast_ref(&f).apply2(x.clone().into_obj(), y.clone().into_obj()))
+        };
+        Ok(lean_types::Option::from_option(super::reduce_bin_nat_op(
+            m, &g, &a, &b,
+        )?))
+    }
+    pub fn reduce_pow(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::reduce_pow(
+            m, &a, &b,
+        )?))
+    }
+    pub fn reduce_bin_nat_pred(
+        m: &mut MetaM<'_>,
+        f: lean_obj::Obj,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let g = move |x: &Nat, y: &Nat| -> bool {
+            Closure::cast_ref(&f)
+                .apply2(x.clone().into_obj(), y.clone().into_obj())
+                .unbox()
+                == Some(1)
+        };
+        Ok(lean_types::Option::from_option(super::reduce_bin_nat_pred(
+            m, &g, &a, &b,
+        )?))
+    }
+    pub fn whnf_head_pred(m: &mut MetaM<'_>, e: Expr, pred: lean_obj::Obj) -> MetaResult<Expr> {
+        let c = Closure::from_obj(pred);
+        super::whnf_head_pred(m, e, &mut |m, x| {
+            let r = c
+                .call(m, vec![x.clone().into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(r.unbox() == Some(1))
+        })
+    }
+    pub fn reduce_proj_of_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        p: lean_obj::Obj,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        let r = super::reduce_proj_of_q(m, &e, |n| {
+            Closure::cast_ref(&p).apply1(n.clone().into_obj()).unbox() == Some(1)
+        })?;
+        Ok(lean_types::Option::from_option(r))
+    }
+    use super::*;
+
+    fn rmr(r: ReduceMatcherResult) -> lean_types::lean::meta::whnf::ReduceMatcherResult {
+        use lean_types::lean::meta::whnf::ReduceMatcherResult as R;
+        match r {
+            ReduceMatcherResult::Reduced(e) => R::reduced(e),
+            ReduceMatcherResult::Stuck(e) => R::stuck(e),
+            ReduceMatcherResult::NotMatcher => R::not_matcher(),
+            ReduceMatcherResult::PartialApp => R::partial_app(),
+        }
+    }
+
+    fn opt<T: Value>(o: Option<T>) -> lean_types::Option<T> {
+        lean_types::Option::from_option(o)
+    }
+
+    /// `whnfImp e` (`@[export lean_whnf]`).
+    pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_imp(m, e)
+    }
+
+    /// `whnfCore e`.
+    pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_core(m, e)
+    }
+
+    /// `unfoldDefinition? e ignoreTransparency`.
+    pub fn unfold_definition_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ignore: bool,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::unfold_definition_q(m, &e, ignore).map(opt)
+    }
+
+    /// `unfoldDefinition e`.
+    pub fn unfold_definition(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::unfold_definition(m, &e)
+    }
+
+    /// `reduceMatcher? e`.
+    pub fn reduce_matcher_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+    ) -> MetaResult<lean_types::lean::meta::whnf::ReduceMatcherResult> {
+        super::reduce_matcher_q(m, e).map(rmr)
+    }
+
+    /// `getStuckMVar? e`.
+    pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<MVarId>> {
+        super::get_stuck_mvar_q(m, &e).map(opt)
+    }
+
+    /// `smartUnfoldingReduce? e`.
+    pub fn smart_unfolding_reduce_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::smart_unfolding_reduce_q(m, &e).map(opt)
+    }
+
+    /// `unfoldProjInst? e`.
+    pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
+        super::unfold_proj_inst_q(m, &e).map(opt)
+    }
+
+    /// `unfoldProjInstWhenInstances? e`.
+    pub fn unfold_proj_inst_when_instances_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::unfold_proj_inst_when_instances_q(m, &e).map(opt)
+    }
+
+    /// `reduceNat? e`.
+    pub fn reduce_nat_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
+        super::reduce_nat_q(m, &e).map(opt)
+    }
+
+    /// `reduceRecMatcher? e`.
+    pub fn reduce_rec_matcher_q(
+        m: &mut MetaM<'_>,
+        e: &Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::reduce_rec_matcher_q(m, e).map(opt)
+    }
+
+    /// `whnfUntil e declName`.
+    pub fn whnf_until(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        decl_name: &Name,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::whnf_until(m, e, decl_name).map(opt)
+    }
+
+    /// `whnfCoreUnfoldingAnnotations e`.
+    pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::whnf_core_unfolding_annotations(m, e)
+    }
+
+    /// `projectCore? e i`.
+    pub fn project_core_q(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        i: &Nat,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        super::project_core_q(m, e, nat_usize(i)).map(opt)
+    }
+
+    /// `project? e i`.
+    pub fn project_q(m: &mut MetaM<'_>, e: Expr, i: &Nat) -> MetaResult<lean_types::Option<Expr>> {
+        super::project_q(m, e, nat_usize(i)).map(opt)
+    }
+
+    /// `reduceProj? e`.
+    pub fn reduce_proj_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<Expr>> {
+        super::reduce_proj_q(m, &e).map(opt)
+    }
+
+    /// `expandLet e vs zetaHave`.
+    pub fn expand_let(e: &Expr, vs: LArray<Expr>, zeta_have: bool) -> Expr {
+        super::expand_let(e, vs.iter().cloned().collect(), zeta_have)
+    }
+
+    /// `consumeUnusedLet e consumeNondep`.
+    pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
+        super::consume_unused_let(e, consume_nondep)
+    }
+
+    /// `e.toCtorIfLit`.
+    pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+        super::to_ctor_if_lit(m, e)
+    }
+}
+
+slean_version::if_lt_4_37! {
+fn limbs_of(a: &Nat) -> Vec<u64> {
+    match a.limbs() {
+        Some(l) => l.to_vec(),
+        None => vec![a.to_u64().expect("a small number")],
+    }
+}
+}
+
+slean_version::if_lt_4_37! {
+fn nat_bitwise(a: &Nat, b: &Nat, op: fn(u64, u64) -> u64) -> Nat {
+    if let (Some(x), Some(y)) = (a.to_u64(), b.to_u64()) {
+        return Nat::from_u64(op(x, y));
+    }
+    let (la, lb) = (limbs_of(a), limbs_of(b));
+    let v: Vec<u64> = (0..la.len().max(lb.len()))
+        .map(|i| {
+            op(
+                la.get(i).copied().unwrap_or(0),
+                lb.get(i).copied().unwrap_or(0),
+            )
+        })
+        .collect();
+    Nat::from_limbs(&v)
+}
+}
+
+slean_version::if_lt_4_37! {
+/// `Nat.land`.
+fn nat_land(a: &Nat, b: &Nat) -> Nat {
+    nat_bitwise(a, b, |x, y| x & y)
+}
+}
+
+slean_version::if_lt_4_37! {
+/// `Nat.lor`.
+fn nat_lor(a: &Nat, b: &Nat) -> Nat {
+    nat_bitwise(a, b, |x, y| x | y)
+}
+}
+
+slean_version::if_lt_4_37! {
+/// `Nat.xor`.
+fn nat_xor(a: &Nat, b: &Nat) -> Nat {
+    nat_bitwise(a, b, |x, y| x ^ y)
+}
+}
+
+slean_version::if_lt_4_37! {
+/// `Nat.shiftRight`.
+fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
+    let Some(s) = b.to_u64() else {
+        return Nat::small(0);
+    };
+    if let Some(x) = a.to_u64() {
+        return Nat::from_u64(if s >= 64 { 0 } else { x >> s });
+    }
+    let l = limbs_of(a);
+    let (k, r) = ((s / 64) as usize, (s % 64) as u32);
+    if k >= l.len() {
+        return Nat::small(0);
+    }
+    let v: Vec<u64> = (k..l.len())
+        .map(|i| {
+            let lo = l[i] >> r;
+            let hi = if r == 0 {
+                0
+            } else {
+                l.get(i + 1).map_or(0, |h| h << (64 - r))
+            };
+            lo | hi
+        })
+        .collect();
+    Nat::from_limbs(&v)
+}
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Linter.EnvLinter.Basic", "types": [
+{"ctors":[{"built_by":{},"ctor":"Lean.Linter.EnvLinter.EnvLinter.mk","field_reads":{"errorsFound":{"Lean.Linter.EnvLinter.Frontend":1},"test":{"Lean.Linter.EnvLinter.Frontend":1}},"fields":["test","noErrorsFound","errorsFound","isDefault"],"matched_by":{"Lean.Linter.EnvLinter.Frontend":2}}],"type":"Lean.Linter.EnvLinter.EnvLinter"},
+{"ctors":[{"built_by":{"Lean.Linter.EnvLinter.Basic":2},"ctor":"Lean.Linter.EnvLinter.NamedEnvLinter.mk","field_reads":{"optName":{"Lean.Linter.EnvLinter.Frontend":4},"toEnvLinter":{"Lean.Linter.EnvLinter.Frontend":2}},"fields":["toEnvLinter","optName","declName"],"matched_by":{"Lean.Linter.EnvLinter.Frontend":5}}],"type":"Lean.Linter.EnvLinter.NamedEnvLinter"}
+]}

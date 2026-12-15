@@ -1,0 +1,19 @@
+[package]
+name = "slean-cdn"
+description = "slean-cdn (spec 037): the index of prebuilt .slean databases, and their verified, resumable fetch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+blake3 = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+slean-config = { path = "../slean-config" }
+# spec 035 FR8: the toolchain's Lean core, hydrated from its value store.
+slean-db = { path = "../slean-db" }
+# spec 037 DEC-4: an object's Lake files unpacked by the linked libzstd (a Mac has no `zstd`).
+zstd = { workspace = true }
+tar = { workspace = true }
+rayon = { workspace = true }

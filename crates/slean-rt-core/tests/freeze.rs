@@ -1,0 +1,112 @@
+//! Freezing a thread-shared object graph (spec 010 FR17): this binary links slean-rt-core alone and
+//! builds its objects with the runtime's own allocator.
+#![cfg(feature = "abi")]
+
+use slean_rt_core::lean::*;
+use slean_rt_core::object::freeze_shared;
+
+/// A constructor of `fields`.
+unsafe fn ctor(fields: &[*mut lean_object]) -> *mut lean_object {
+    unsafe {
+        let o = lean_alloc_ctor(0, fields.len() as u32, 0);
+        for (i, &f) in fields.iter().enumerate() {
+            lean_ctor_set(o, i as u32, f);
+        }
+        o
+    }
+}
+
+/// Whether `o`'s count is sticky: never freed, never counted.
+unsafe fn sticky(o: *mut lean_object) -> bool {
+    unsafe { lean_is_never_freed(o) && lean_internal_get_rc(o) != 0 }
+}
+
+/// A raw pointer that may cross threads (the objects behind it are thread-shared).
+#[derive(Clone, Copy)]
+struct P(*mut lean_object);
+unsafe impl Send for P {}
+unsafe impl Sync for P {}
+
+/// spec 010 FR17: the constructors, arrays and closure arguments of a multi-threaded graph become
+/// sticky, and references taken and dropped afterwards leave them so; persistent objects, a
+/// mutable cell's contents and the objects of a graph that is not thread-shared are untouched.
+#[test]
+fn freezing_makes_the_immutable_shared_graph_sticky() {
+    // SAFETY: objects built and owned here; the graph is marked multi-threaded before freezing.
+    unsafe {
+        let leaf = ctor(&[lean_box(1)]);
+        let persistent = ctor(&[lean_box(2)]);
+        lean_mark_persistent(persistent);
+        let arr = lean_alloc_array(2, 2);
+        lean_array_set_core(arr, 0, leaf);
+        lean_array_set_core(arr, 1, persistent);
+        let held = ctor(&[lean_box(3)]);
+        lean_inc(held);
+        let cell = lean_st_mk_ref(held);
+        let root = ctor(&[arr, cell]);
+        lean_mark_mt(root);
+        freeze_shared(root);
+        assert!(sticky(root) && sticky(arr) && sticky(leaf));
+        assert_eq!(
+            lean_internal_get_rc(persistent),
+            0,
+            "persistent stays persistent"
+        );
+        assert!(sticky(cell), "a mutable cell is frozen itself");
+        assert!(lean_is_unstuck_mt(held), "but what it holds is not");
+        // references taken and dropped touch no count
+        let before = lean_internal_get_rc(leaf);
+        for _ in 0..1000 {
+            lean_inc(leaf);
+        }
+        for _ in 0..1000 {
+            lean_dec(leaf);
+        }
+        assert_eq!(lean_internal_get_rc(leaf), before);
+        lean_dec(root);
+        assert!(sticky(leaf) && sticky(root), "never freed");
+        lean_dec(held);
+        // a graph that is not thread-shared: single-threaded objects are left as they are
+        let st = ctor(&[lean_box(4)]);
+        freeze_shared(st);
+        assert_eq!(lean_internal_get_rc(st), 1);
+        lean_dec(st);
+    }
+}
+
+/// spec 010 FR17: freezing while other threads take and drop references to the same objects frees
+/// nothing and leaves every count sticky: an update that read the count before the swap lands
+/// within the sticky range's margin.
+#[test]
+fn freezing_is_safe_while_other_threads_count() {
+    // SAFETY: a thread-shared graph, owned by the main thread until the end; the other threads
+    // only take and drop references of their own.
+    unsafe {
+        for _ in 0..50 {
+            let leaves: Vec<*mut lean_object> = (0..64).map(|i| ctor(&[lean_box(i)])).collect();
+            let root = ctor(&leaves);
+            lean_mark_mt(root);
+            let shared: Vec<P> = leaves.iter().map(|&l| P(l)).collect();
+            let start = std::sync::Barrier::new(5);
+            std::thread::scope(|s| {
+                for t in 0..4 {
+                    let (shared, start) = (&shared, &start);
+                    s.spawn(move || {
+                        start.wait();
+                        for k in 0..2000 {
+                            let P(o) = shared[(k * 7 + t) % shared.len()];
+                            lean_inc(o);
+                            lean_dec(o);
+                        }
+                    });
+                }
+                start.wait();
+                freeze_shared(root);
+            });
+            for &l in &leaves {
+                assert!(sticky(l), "count {}", lean_internal_get_rc(l));
+            }
+            assert!(sticky(root));
+        }
+    }
+}

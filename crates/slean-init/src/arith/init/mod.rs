@@ -1,0 +1,3 @@
+//! `Init`.
+
+pub mod data;

@@ -1,0 +1,12 @@
+[package]
+name = "slean-ndjson"
+description = "The lean4export NDJSON format: a line's records decoded without allocation, written as lean4export writes them, and read into slean-term"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+memchr = { workspace = true }
+slean-config = { path = "../slean-config" }
+slean-term = { path = "../slean-term" }

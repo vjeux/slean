@@ -1,0 +1,5 @@
+{"module": "Lake.Util.Store", "types": [
+{"ctors":[{"built_by":{"Lake.Util.Store":1,"Lake.Util.StoreInsts":6},"ctor":"Lake.MonadDStore.mk","field_reads":{"fetch?":{"Lake.Build.Topological":1,"Lake.Util.Store":2,"Lake.Util.StoreInsts":1},"store":{"Lake.Build.Topological":1,"Lake.Util.Store":2,"Lake.Util.StoreInsts":1}},"fields":["fetch?","store"],"matched_by":{"Lake.Build.Topological":1,"Lake.Util.Store":3,"Lake.Util.StoreInsts":1}}],"type":"Lake.MonadDStore"},
+{"ctors":[{"built_by":{"Lake.Util.Store":1},"ctor":"Lake.MonadStore1.mk","field_reads":{},"fields":["fetch?","store"],"matched_by":{}}],"type":"Lake.MonadStore1"},
+{"ctors":[{"built_by":{"Lake.Util.Store":1,"Lake.Util.StoreInsts":1},"ctor":"Lake.MonadStore1Of.mk","field_reads":{"fetch?":{"Lake.Util.Store":3},"store":{"Lake.Util.Store":3}},"fields":["fetch?","store"],"matched_by":{"Lake.Util.Store":3}}],"type":"Lake.MonadStore1Of"}
+]}

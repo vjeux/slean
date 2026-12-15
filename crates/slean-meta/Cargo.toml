@@ -1,0 +1,33 @@
+[package]
+name = "slean-meta"
+description = "Lean's elaborator core (Lean.Meta) in Rust, behind Lean's own symbols and object layouts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-hash = { path = "../slean-hash" }
+# Lock holders' liveness (`kill(pid, 0)`), on Linux and macOS alike.
+nix = { workspace = true, features = ["signal"] }
+smallvec = { workspace = true }
+slean-config = { path = "../slean-config" }
+slean-version = { path = "../slean-version" }
+slean-leanobj = { path = "../slean-leanobj" }
+# TagAttribute.setTag's checks and entry (olean/db's DefEqAttrib startup).
+slean-env = { path = "../slean-env" }
+slean-core = { path = "../slean-core" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The pure collectors (`Expr.collectMVars`) the Meta-level ones build on.
+slean-data = { path = "../slean-data" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

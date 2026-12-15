@@ -1,0 +1,29 @@
+[package]
+name = "slean-build"
+description = "Lake-compatible builds: build server, query-level incremental compilation, proof cache, statements-first scheduling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-config = { path = "../slean-config" }
+slean-version = { path = "../slean-version" }
+# spec 035 FR10: Lean's C compiler wrapper flags (leanc's, the one source).
+slean-leanc = { path = "../slean-leanc" }
+slean-panic = { path = "../slean-panic" }
+slean-record = { path = "../slean-record" }
+slean-term = { path = "../slean-term" }
+slean-ir = { path = "../slean-ir" }
+slean-olean = { path = "../slean-olean" }
+serde_json = { workspace = true, features = ["preserve_order"] }
+rayon = { workspace = true }
+# spec 037 FR4: prebuilt dependencies from the CDN before a native `lake build`.
+slean-cdn = { path = "../slean-cdn" }
+slean-db = { path = "../slean-db" }
+blake3 = { workspace = true }
+# The daemon (src/daemon): stdout/stderr redirection, sessions, the user's id (the oracle uses
+# the same version, so no new crate).
+nix = { workspace = true, features = ["fs", "process", "user", "signal"] }
+# spec 031 FR22: a build's children stop with it (the oracle uses the same version).
+signal-hook = { workspace = true }

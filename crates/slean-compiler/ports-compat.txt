@@ -1,0 +1,34 @@
+# Multi-version C-ABI trampolines for slean-compiler (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp = compat_entries::let_value_update_fvar_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp = compat_entries::let_value_update_fap_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp = compat_entries::let_value_update_pap_imp
+<=4.35 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp = compat_entries::update_jmp_imp
+<=4.35 Lean.Compiler.LCNF.ExtractClosed.extractLetValue = compat_entries::extract_let_value_entry
+<=4.35 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn = compat_entries::replay_fn
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator = compat_entries::folder_left_annihilator
+<=4.35 Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator = compat_entries::folder_right_annihilator
+<=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp = compat_entries::let_value_update_reset_imp_v433
+<=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp = compat_entries::let_value_update_box_imp_v433
+<=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp = compat_entries::update_let_imp_v433
+<=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp = compat_entries::update_fun_imp_v433
+<=4.34 _private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp = compat_entries::update_del_imp_v433
+<=4.34 _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compat_entries::quote_string_entry_v433
+<=4.34 Lean.Compiler.LCNF.toDecl = hold
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1 = pending
+>=4.37 Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._lam_0 = pending
+>=4.37 Lean.Compiler.LCNF.toLCNFType = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim = pending
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = pending
+>=4.37 _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType = pending
+# ---- end of port-drift 4.37 ----
+# perf-elab-kernel: redone for v4.37 (infer.collectLetValue owns a let-bound literal allocated at run time: OwnReason.literalResult)
+>=4.37 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = lcnf::impure::infer_borrow::infer
+# perf-elab-kernel: redone for v4.37 (a Nat literal past 2^31 - 1 is tobject: Nat.isPossibleRef)
+>=4.37 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = lcnf::impure::to_impure::lit_value_impure_type

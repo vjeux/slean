@@ -1,0 +1,1241 @@
+//! `cargo xtask post-merge`: one cycle of the exhaustive suites on `main` after landing (spec
+//! 004 FR6 / DEC-6: the merge gate stays within 5 minutes, so every lean-tests item, Mathlib and
+//! the rest run continuously on main instead; a failure is bisected to its commit, whose owner
+//! fixes forward or reverts).
+
+use std::path::Path;
+use std::process::Command;
+
+pub const USAGE: &str = "  post-merge [--mathlib-hours H] [--no-bisect] [--no-perf]
+      One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
+      main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
+      --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
+      the last green commit passed are bisected over the commits between them (each candidate
+      rebuilt, only the failing tests rerun) and the first failing commit is printed. Every H
+      hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
+      PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
+      +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
+      regressions. State in
+      ~/.cache/slean/post-merge.json; a cycle on an unchanged main does nothing.
+";
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct State {
+    last_run: Option<String>,
+    last_green: Option<String>,
+    failing: Vec<String>,
+    last_mathlib_unix: u64,
+    /// spec 004 FR6: the performance check's baseline (none before its first cycle).
+    #[serde(default)]
+    perf_base: Option<PerfBase>,
+}
+
+fn state_path() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+        .join(".cache/slean/post-merge.json")
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let o = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+    if !o.status.success() {
+        return Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
+    let st = Command::new("cargo")
+        .arg("xtask")
+        .args(args)
+        .current_dir(root)
+        .status()
+        .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))?;
+    Ok(st.success())
+}
+
+/// Checks out `rev` (detached; generated and build outputs stay) and builds its toolchain.
+fn build(root: &Path, rev: &str) -> Result<bool, String> {
+    git(root, &["checkout", "-q", "-f", "--detach", rev])?;
+    git(root, &["clean", "-fdq", "--", "crates", "xtask", "specs"])?;
+    Ok(xtask(root, &["stdlib"])? && xtask(root, &["slean"])?)
+}
+
+/// The failing items of a plain landing-gate report (fail, timeout or error).
+fn failing_items(report: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(report).unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    failing_in(&v)
+}
+
+/// The failing items of a report's JSON.
+pub fn failing_in(v: &serde_json::Value) -> Vec<String> {
+    v["results"]
+        .as_array()
+        .map(|xs| {
+            xs.iter()
+                .filter(|x| matches!(x["status"].as_str(), Some("fail" | "timeout" | "error")))
+                .filter_map(|x| x["id"].as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The failures not failing at the last run (new since then).
+pub fn new_failures(now: &[String], before: &[String]) -> Vec<String> {
+    now.iter()
+        .filter(|x| !before.contains(x))
+        .cloned()
+        .collect()
+}
+
+/// spec 004 FR6: the new failures to bisect and the flaky ones: all flaky when they passed a rerun
+/// alone at the same commit, none otherwise.
+pub fn split_flaky(fresh: Vec<String>, rerun_passed: bool) -> (Vec<String>, Vec<String>) {
+    if rerun_passed {
+        (vec![], fresh)
+    } else {
+        (fresh, vec![])
+    }
+}
+
+/// spec 004 FR6, FR29: the pseudo-item a failing `xtask ide-smoke` adds to a cycle's failures, so
+/// that a new one is bisected like a test's.
+pub const IDE_SMOKE_ITEM: &str = "xtask/ide-smoke";
+
+/// spec 004 FR29: whether `xtask ide-smoke` passes with the tree's toolchain.
+fn ide_smoke_passes(root: &Path) -> Result<bool, String> {
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    xtask(root, &["ide-smoke", "--slean", &slean.to_string_lossy()])
+}
+
+/// The lean-tests items of a list of failures, and whether it holds [`IDE_SMOKE_ITEM`].
+pub fn split_smoke(items: &[String]) -> (Vec<String>, bool) {
+    let smoke = items.iter().any(|i| i == IDE_SMOKE_ITEM);
+    (
+        items
+            .iter()
+            .filter(|i| *i != IDE_SMOKE_ITEM)
+            .cloned()
+            .collect(),
+        smoke,
+    )
+}
+
+/// spec 004 FR6: whether every one of `items` passes at the checked-out commit (its tests run
+/// alone, [`bisect_command`], and `xtask ide-smoke` when it is among them).
+fn items_pass(root: &Path, items: &[String]) -> Result<bool, String> {
+    let (tests, smoke) = split_smoke(items);
+    if !tests.is_empty() {
+        let c = bisect_command(&tests);
+        let args: Vec<&str> = c.iter().map(String::as_str).collect();
+        if !xtask(root, &args)? {
+            return Ok(false);
+        }
+    }
+    if smoke && !ide_smoke_passes(root)? {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+/// spec 004 FR6: whether `fresh` (new failures) all pass when run again alone at the checked-out
+/// commit, with the toolchain already built (the bisection's own judgement, [`bisect_command`]).
+fn rerun_passes(root: &Path, fresh: &[String]) -> Result<bool, String> {
+    items_pass(root, fresh)
+}
+
+/// spec 004 FR6: the oracle run that judges one bisection step: the new failures only, and
+/// `--strict`, so that a step where any of them still fails exits non-zero (Dec 13: without it
+/// every step exited 0, read as good, and the bisection named the newest commit, perf-jit's
+/// ec80863e, for grind failures its parent had too).
+pub fn bisect_command(fresh: &[String]) -> Vec<String> {
+    let mut c: Vec<String> = ["oracle", "lean-tests", "--strict", "--no-latest"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for id in fresh {
+        c.push("--filter".into());
+        c.push(id.clone());
+    }
+    c
+}
+
+/// The first bad commit of `commits` (oldest first, all after a good commit, the last bad):
+/// `bad(i)` tests the i-th; at most log2(n) tests.
+pub fn first_bad(
+    n: usize,
+    mut bad: impl FnMut(usize) -> Result<bool, String>,
+) -> Result<usize, String> {
+    let (mut lo, mut hi) = (0usize, n - 1);
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if bad(mid)? {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    Ok(hi)
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let root = crate::util::repo_root();
+    let work = crate::oracle::work_dir(None);
+    let hours: u64 = args
+        .iter()
+        .position(|a| a == "--mathlib-hours")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4);
+    let mut state: State = std::fs::read_to_string(state_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    git(&root, &["fetch", "-q", "origin"])?;
+    let head = git(&root, &["rev-parse", "--short=9", "origin/main"])?;
+    if state.last_run.as_deref() == Some(head.as_str()) {
+        println!("post-merge: main is still {head}; nothing to run");
+        return Ok(());
+    }
+    let t0 = std::time::Instant::now();
+    let save = |s: &State| {
+        if let Some(d) = state_path().parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(
+            state_path(),
+            serde_json::to_string_pretty(s).unwrap_or_default(),
+        );
+    };
+    if !build(&root, &head)? {
+        state.last_run = Some(head.clone());
+        save(&state);
+        return Err(format!("post-merge: main {head} does not build"));
+    }
+    // This run's own report: the shared reports directory also holds every other gate's on the box.
+    let report = state_path().with_file_name("post-merge-lean-tests.json");
+    let report_s = report.to_string_lossy().to_string();
+    // A gate that stops before writing its report (a startup check) leaves no stale one behind
+    // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
+    let _ = std::fs::remove_file(&report);
+    let ok = xtask(
+        &root,
+        &[
+            "oracle",
+            "lean-tests",
+            "--landing-gate",
+            "--full-corpus",
+            "--json",
+            &report_s,
+        ],
+    )?;
+    let mut failing = failing_items(&report);
+    // spec 004 FR29: a new user's first hour, a pseudo-item of the failures.
+    if !ide_smoke_passes(&root)? {
+        println!("post-merge: {head}: ide-smoke FAIL");
+        failing.push(IDE_SMOKE_ITEM.to_string());
+    }
+    let mut fresh = new_failures(&failing, &state.failing);
+    // spec 004 FR6: a new failure that passes when run again alone at the same commit is a
+    // flaky one (a timeout under load), named as such and never bisected: a bisection would
+    // blame the newest commit for it (Dec 13: tests/pkg/lean-beam timed out at 30 s on a loaded
+    // box, and the bisection named a README change).
+    let rerun = !fresh.is_empty() && rerun_passes(&root, &fresh)?;
+    let (kept, flaky) = split_flaky(std::mem::take(&mut fresh), rerun);
+    fresh = kept;
+    if !flaky.is_empty() {
+        println!(
+            "post-merge: {head}: new failure(s) passing when run again alone (flaky, not bisected): {}",
+            flaky.join(", ")
+        );
+    }
+    let failing: Vec<String> = failing.into_iter().filter(|f| !flaky.contains(f)).collect();
+    // A cycle whose only failures were flaky passed.
+    let ok = ok || (!flaky.is_empty() && failing.is_empty());
+    println!(
+        "post-merge: {head}: lean-tests {} ({} failing, {} new) in {} s",
+        if ok { "PASS" } else { "FAIL" },
+        failing.len(),
+        fresh.len(),
+        t0.elapsed().as_secs()
+    );
+    let mut culprit = None;
+    if !fresh.is_empty()
+        && !args.iter().any(|a| a == "--no-bisect")
+        && let Some(green) = state.last_green.clone()
+    {
+        let list = git(
+            &root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{green}..{head}"),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        if commits.len() > 1 {
+            let i = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !build(&root, c)? {
+                    return Ok(true);
+                }
+                let pass = items_pass(&root, &fresh)?;
+                println!(
+                    "post-merge: bisect {c}: {}",
+                    if pass { "good" } else { "bad" }
+                );
+                Ok(!pass)
+            })?;
+            culprit = Some(commits[i].clone());
+            // Back to main's head for the next cycle and anyone using the toolchain.
+            let _ = build(&root, &head);
+        } else if let Some(c) = commits.first() {
+            culprit = Some(c.clone());
+        }
+    }
+    if let Some(c) = &culprit {
+        let subject = git(&root, &["log", "-1", "--format=%h %an: %s", c]).unwrap_or_default();
+        println!("post-merge: CULPRIT {subject}");
+        for id in fresh.iter().take(20) {
+            println!("post-merge: new failure {id}");
+        }
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut proof_cache: Option<Result<String, String>> = None;
+    let image = image_check(&root, &work);
+    match &image {
+        Ok(line) => println!("{line}"),
+        Err(e) => println!("post-merge: {head}: {e}"),
+    }
+    let perf = if args.iter().any(|a| a == "--no-perf") {
+        Ok(String::new())
+    } else {
+        perf_check(
+            &root,
+            &mut state,
+            &head,
+            !args.iter().any(|a| a == "--no-bisect"),
+        )
+    };
+    match &perf {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
+        let t = std::time::Instant::now();
+        let mm = xtask(
+            &root,
+            &["oracle", "mathlib-modules", "-j", "128", "--strict"],
+        )?;
+        println!(
+            "post-merge: {head}: mathlib-modules {} in {} s",
+            if mm { "PASS" } else { "FAIL" },
+            t.elapsed().as_secs()
+        );
+        state.last_mathlib_unix = now;
+        proof_cache = Some(proof_cache_check(&root));
+        if let Some(Ok(line)) | Some(Err(line)) = &proof_cache {
+            println!("{line}");
+        }
+    }
+    state.last_run = Some(head.clone());
+    if ok {
+        state.last_green = Some(head.clone());
+    }
+    state.failing = failing;
+    save(&state);
+    if !fresh.is_empty() {
+        return Err(format!(
+            "post-merge: {} new failure(s) at {head}",
+            fresh.len()
+        ));
+    }
+    image?;
+    perf?;
+    proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
+}
+
+/// spec 004 FR6: the proof-term cache's parity at scale (spec 038 DEC-3 turns it on by default,
+/// and every other oracle run keeps it off, spec 040 FR54): Lean's Lake and pkg tests run twice
+/// with one fresh cache, cold then warm, each logging every theorem's outcome
+/// (`SLEAN_LOG=proof-cache`). Either pass failing (a build output that differs included) fails
+/// the check, and so does [`proof_cache_verdict`] on the two logs (perf-meta, Dec 14: a cached
+/// body once recorded no info trees, and `.ilean` lost its references). A failing check keeps its
+/// directory and names it.
+fn proof_cache_check(root: &Path) -> Result<String, String> {
+    let dir = std::env::temp_dir().join(format!("slean-proof-cache-check-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    let slean = slean.to_string_lossy().to_string();
+    let cache = format!("SLEAN_PROOF_CACHE={}", dir.join("cache").display());
+    for pass in ["cold", "warm"] {
+        let log = format!(
+            "SLEAN_LOG=proof-cache={}",
+            dir.join(format!("{pass}.log")).display()
+        );
+        let mut args = vec![
+            "oracle",
+            "lean-tests",
+            "--slean",
+            &slean,
+            "--slean-env",
+            &cache,
+            "--slean-env",
+            &log,
+            "--slean-env",
+            PROOF_CACHE_STORE_ALL,
+            "--filter",
+            "tests/lake",
+            "--filter",
+            "tests/pkg",
+            "--strict",
+            "--no-latest",
+        ];
+        if pass == "warm" {
+            args.push("--rerun");
+        }
+        if !xtask(root, &args)? {
+            return Err(format!(
+                "proof-cache check: the {pass} pass of Lake's and pkg's tests failed (its directory is kept: {})",
+                dir.display()
+            ));
+        }
+    }
+    let read = |p: &str| std::fs::read_to_string(dir.join(p)).unwrap_or_default();
+    let verdict = proof_cache_verdict(&read("cold.log"), &read("warm.log"))
+        .map_err(|e| format!("{e} (its directory is kept: {})", dir.display()))?;
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(verdict)
+}
+
+/// The proof-cache check stores every theorem, however cheap its body (perf-meta, Dec 14: a store
+/// threshold, `SLEAN_TUNE=proof-cache-min-ms`, 5 ms by default, would leave Lean's tiny test theorems
+/// unstored and the warm pass with nothing to hit).
+pub const PROOF_CACHE_STORE_ALL: &str = "SLEAN_TUNE=proof-cache-min-ms=0";
+
+/// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us`
+/// lines; `pend` is a body stored once the linters pass): the warm pass must hit at least once.
+/// Per theorem name (names repeat across the tests' projects), a warm miss beyond the cold pass's
+/// unstored ones (its misses less its stores) is a stored proof that wasn't reused: reported by
+/// name, as a cache-effectiveness finding, not a parity failure (Dec 14: `ex1`, `ex2`, stored with
+/// `ext-changed`/`mod-uses` events, missed and were stored again when warm).
+pub fn proof_cache_verdict(cold: &str, warm: &str) -> Result<String, String> {
+    use std::collections::BTreeMap;
+    let counts = |log: &str, event: &str| -> BTreeMap<String, usize> {
+        let mut m = BTreeMap::new();
+        for l in log.lines() {
+            let mut w = l.split_whitespace();
+            if w.next() == Some("proof-cache")
+                && w.next() == Some(event)
+                && let Some(d) = w.next()
+            {
+                *m.entry(d.to_string()).or_insert(0) += 1;
+            }
+        }
+        m
+    };
+    // With the store's decisions logged (`stored`), the check is exact: each theorem the cold pass
+    // stored hits when warm, per name and as often (perf-meta, Dec 14: "stored cold, missed warm"
+    // shouldn't happen; the reverse can).
+    let cold_stored = counts(cold, "stored");
+    if !cold_stored.is_empty() {
+        let warm_hits = counts(warm, "hit");
+        let missed: Vec<&str> = cold_stored
+            .iter()
+            .filter(|(d, n)| warm_hits.get(*d).copied().unwrap_or(0) < **n)
+            .map(|(d, _)| d.as_str())
+            .collect();
+        let (stored, hits): (usize, usize) = (cold_stored.values().sum(), warm_hits.values().sum());
+        if !missed.is_empty() {
+            return Err(format!(
+                "proof-cache check: {} theorem(s) the cold pass stored missed when warm: {}",
+                missed.len(),
+                missed
+                    .iter()
+                    .take(10)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        return Ok(format!(
+            "post-merge: proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit, every stored theorem hit"
+        ));
+    }
+    let (cold_miss, cold_pend) = (counts(cold, "miss"), counts(cold, "pend"));
+    let warm_miss = counts(warm, "miss");
+    let hits: usize = counts(warm, "hit").values().sum();
+    let stored: usize = cold_pend.values().sum();
+    if hits == 0 {
+        return Err(format!(
+            "proof-cache check: the warm pass hit no stored proof ({stored} stored cold)"
+        ));
+    }
+    let unreused: Vec<&str> = warm_miss
+        .iter()
+        .filter(|(d, n)| {
+            let unstored = cold_miss
+                .get(*d)
+                .copied()
+                .unwrap_or(0)
+                .saturating_sub(cold_pend.get(*d).copied().unwrap_or(0));
+            **n > unstored
+        })
+        .map(|(d, _)| d.as_str())
+        .collect();
+    let mut line = format!(
+        "post-merge: proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit"
+    );
+    if !unreused.is_empty() {
+        line.push_str(&format!(
+            "; {} stored theorem(s) missed when warm: {}",
+            unreused.len(),
+            unreused
+                .iter()
+                .take(10)
+                .copied()
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    Ok(line)
+}
+
+/// spec 004 FR6: the lean-bench items of post-merge's performance check, measured in elab mode
+/// (about two minutes in all): one per kind of work (tactics, the SAT path, the compiler and a
+/// compiled program, deriving and structural recursion, a parallel Lake build, Mathlib's import and
+/// tactics), so a regression in instructions or memory shows the cycle it lands.
+pub const PERF_ITEMS: &[&str] = &[
+    "core/simp",
+    "core/grind",
+    "core/omega",
+    "core/bv-decide",
+    "core/interpreter",
+    "core/compiled",
+    "core/deriving",
+    "core/structural",
+    "core/lake-parallel",
+    "mathlib/startup",
+    "mathlib/tactics",
+];
+
+/// spec 004 FR6: the measured runs' environment: the JIT and the parallel kernel off, so each
+/// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
+/// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
+/// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
+/// G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_OFF=par-kernel"];
+
+/// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
+/// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
+/// does (Dec 14: the cycle at 413057b3 measured 10 of the 11 items).
+pub const PERF_RUNS: &str = "2";
+
+/// The allowed growth of an item's instructions (`instructions:u`, all threads) over the
+/// baseline, in percent: instruction counts don't depend on the box's load.
+pub const PERF_INSTRUCTIONS_PERCENT: f64 = 5.0;
+
+/// The allowed growth of an item's peak memory (max RSS) over the baseline, in percent.
+pub const PERF_RSS_PERCENT: f64 = 10.0;
+
+/// An item's measure: instructions and peak RSS (KiB).
+pub type PerfMeasure = std::collections::BTreeMap<String, (u64, u64)>;
+
+/// The baseline the performance check compares with: the last measured cycle's commit and
+/// measures (each cycle's measures become the next one's baseline, so a regression is reported
+/// the cycle it lands, once).
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+struct PerfBase {
+    commit: String,
+    items: PerfMeasure,
+    /// The measures of the last [`PERF_WINDOW`] cycles, newest last (`items` among them).
+    #[serde(default)]
+    window: Vec<PerfMeasure>,
+    /// The measured runs' environment ([`PERF_ENV`], joined): a baseline measured otherwise is
+    /// not compared with.
+    #[serde(default)]
+    env: String,
+}
+
+/// How many cycles' measures the performance check compares with: an item regresses only past
+/// the highest of them, so a measure that alternates between two levels from cycle to cycle
+/// (Dec 14: core/compiled's peak RSS, 423 MiB or 502 MiB on unchanged code) is no regression.
+pub const PERF_WINDOW: usize = 5;
+
+/// Each item's highest instructions and highest peak RSS over `window`.
+pub fn perf_band(window: &[PerfMeasure]) -> PerfMeasure {
+    let mut out = PerfMeasure::new();
+    for m in window {
+        for (id, &(i, r)) in m {
+            let e = out.entry(id.clone()).or_insert((0, 0));
+            e.0 = e.0.max(i);
+            e.1 = e.1.max(r);
+        }
+    }
+    out
+}
+
+impl PerfBase {
+    /// The band the check compares with: the window's highs (the last measures alone before a
+    /// window was kept).
+    fn band(&self) -> PerfMeasure {
+        if self.window.is_empty() {
+            self.items.clone()
+        } else {
+            perf_band(&self.window)
+        }
+    }
+
+    /// The next baseline: `now` at `commit`, the window slid by one.
+    fn next(&self, commit: &str, now: &PerfMeasure) -> PerfBase {
+        let mut window = self.window.clone();
+        if window.is_empty() {
+            window.push(self.items.clone());
+        }
+        window.push(now.clone());
+        let drop = window.len().saturating_sub(PERF_WINDOW);
+        window.drain(..drop);
+        PerfBase {
+            commit: commit.to_string(),
+            items: now.clone(),
+            window,
+            env: self.env.clone(),
+        }
+    }
+}
+
+/// The items of `now` over their allowance against `base`, one line each.
+pub fn perf_regressions(base: &PerfMeasure, now: &PerfMeasure) -> Vec<String> {
+    let mut out = vec![];
+    for (id, &(i1, r1)) in now {
+        let Some(&(i0, r0)) = base.get(id) else {
+            continue;
+        };
+        let pct = |a: u64, b: u64| (b as f64 / a.max(1) as f64 - 1.0) * 100.0;
+        if i0 > 0 && i1 > 0 && pct(i0, i1) > PERF_INSTRUCTIONS_PERCENT {
+            out.push(format!(
+                "{id}: instructions {:.2} G -> {:.2} G (+{:.1}%, over +{PERF_INSTRUCTIONS_PERCENT}%)",
+                i0 as f64 / 1e9,
+                i1 as f64 / 1e9,
+                pct(i0, i1)
+            ));
+        }
+        if r0 > 0 && r1 > 0 && pct(r0, r1) > PERF_RSS_PERCENT {
+            out.push(format!(
+                "{id}: peak RSS {} MiB -> {} MiB (+{:.1}%, over +{PERF_RSS_PERCENT}%)",
+                r0 / 1024,
+                r1 / 1024,
+                pct(r0, r1)
+            ));
+        }
+    }
+    out
+}
+
+/// The ids named in [`perf_regressions`]' lines.
+fn regressed_ids(lines: &[String]) -> Vec<String> {
+    let mut ids: Vec<String> = lines
+        .iter()
+        .filter_map(|l| l.split(':').next().map(String::from))
+        .collect();
+    ids.dedup();
+    ids
+}
+
+/// The best (smallest) of two measures of each item, as `xtask perf` keeps a side's best round.
+pub fn perf_best(a: &PerfMeasure, b: &PerfMeasure) -> PerfMeasure {
+    let mut out = a.clone();
+    for (id, &(i, r)) in b {
+        out.entry(id.clone())
+            .and_modify(|m| {
+                if i > 0 {
+                    m.0 = if m.0 == 0 { i } else { m.0.min(i) };
+                }
+                if r > 0 {
+                    m.1 = if m.1 == 0 { r } else { m.1.min(r) };
+                }
+            })
+            .or_insert((i, r));
+    }
+    out
+}
+
+/// Measures `items` (lean-bench ids) with the tree's toolchain: `xtask perf`, slean only, one
+/// round, elab mode.
+fn perf_measure(root: &Path, items: &[String]) -> Result<PerfMeasure, String> {
+    let out = state_path().with_file_name("post-merge-perf.json");
+    let _ = std::fs::remove_file(&out);
+    let slean = root.join("target/slean-toolchain/bin/lean");
+    let (slean, out_s) = (
+        slean.to_string_lossy().to_string(),
+        out.to_string_lossy().to_string(),
+    );
+    let mut args = vec![
+        "perf",
+        "--corpus",
+        "lean-bench",
+        "--slean",
+        &slean,
+        "--slean-only",
+        "--runs",
+        PERF_RUNS,
+        "--busy-ok",
+        "--no-write",
+        "--no-port-progress",
+        "--mode",
+        "elab",
+        "--out",
+        &out_s,
+    ];
+    for e in PERF_ENV {
+        args.push("--slean-env");
+        args.push(e);
+    }
+    for id in items {
+        args.push("--filter");
+        args.push(id);
+    }
+    if !xtask(root, &args)? {
+        return Err("post-merge: perf check: `xtask perf` failed".into());
+    }
+    let text = std::fs::read_to_string(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(perf_measure_of(&text))
+}
+
+/// spec 004 FR6: the performance check. [`PERF_ITEMS`] measured with the cycle's toolchain against
+/// the baseline (the previous cycle's measures); an item over its allowance is measured again and
+/// the best of the two counts, and what is still over is reported and bisected (each step builds
+/// the commit and measures the regressed items), then the measures become the next baseline. The
+/// first cycle only records the baseline.
+fn perf_check(root: &Path, state: &mut State, head: &str, bisect: bool) -> Result<String, String> {
+    let all: Vec<String> = PERF_ITEMS.iter().map(|s| s.to_string()).collect();
+    let mut now = perf_measure(root, &all)?;
+    let env = PERF_ENV.join(" ");
+    let Some(base) = state.perf_base.clone().filter(|b| b.env == env) else {
+        state.perf_base = Some(PerfBase {
+            commit: head.to_string(),
+            items: now.clone(),
+            window: vec![now.clone()],
+            env,
+        });
+        return Ok(format!(
+            "post-merge: {head}: perf baseline recorded ({} items)",
+            now.len()
+        ));
+    };
+    let band = base.band();
+    let mut regs = perf_regressions(&band, &now);
+    if !regs.is_empty() {
+        let again = perf_measure(root, &regressed_ids(&regs))?;
+        now = perf_best(&now, &again);
+        regs = perf_regressions(&band, &now);
+    }
+    state.perf_base = Some(base.next(head, &now));
+    if regs.is_empty() {
+        return Ok(format!(
+            "post-merge: {head}: perf check: {} items within +{PERF_INSTRUCTIONS_PERCENT}% instructions and +{PERF_RSS_PERCENT}% peak RSS of the last {} cycles' highs (since {})",
+            now.len(),
+            base.window.len().max(1),
+            base.commit
+        ));
+    }
+    let mut msg = format!(
+        "post-merge: {head}: perf regression against the last {} cycles' highs (since {}):\n  {}",
+        base.window.len().max(1),
+        base.commit,
+        regs.join("\n  ")
+    );
+    if bisect {
+        let list = git(
+            root,
+            &[
+                "rev-list",
+                "--reverse",
+                "--first-parent",
+                &format!("{}..{head}", base.commit),
+            ],
+        )?;
+        let commits: Vec<String> = list.lines().map(String::from).collect();
+        let ids = regressed_ids(&regs);
+        let culprit = if commits.len() > 1 {
+            let i = first_bad(commits.len(), |i| {
+                let c = &commits[i];
+                if !build(root, c)? {
+                    return Ok(true);
+                }
+                let mut m = perf_measure(root, &ids)?;
+                if !perf_regressions(&band, &m).is_empty() {
+                    m = perf_best(&m, &perf_measure(root, &ids)?);
+                }
+                let bad = !perf_regressions(&band, &m).is_empty();
+                println!(
+                    "post-merge: perf bisect {c}: {}",
+                    if bad { "bad" } else { "good" }
+                );
+                Ok(bad)
+            })?;
+            let _ = build(root, head);
+            Some(commits[i].clone())
+        } else {
+            commits.first().cloned()
+        };
+        if let Some(c) = culprit {
+            let subject = git(root, &["log", "-1", "--format=%h %an: %s", &c]).unwrap_or_default();
+            msg.push_str(&format!("\npost-merge: PERF CULPRIT {subject}"));
+        }
+    }
+    Err(msg)
+}
+
+/// The measures in an `xtask perf` report (`items[].slean.instructions`, `.max_rss_kb`).
+pub fn perf_measure_of(report: &str) -> PerfMeasure {
+    let v: serde_json::Value = serde_json::from_str(report).unwrap_or_default();
+    let mut out = PerfMeasure::new();
+    for it in v["items"].as_array().into_iter().flatten() {
+        let (Some(id), Some(s)) = (it["id"].as_str(), it.get("slean")) else {
+            continue;
+        };
+        let i = s["instructions"].as_u64().unwrap_or(0);
+        let r = s["max_rss_kb"].as_u64().unwrap_or(0);
+        if i > 0 || r > 0 {
+            out.insert(id.to_string(), (i, r));
+        }
+    }
+    out
+}
+
+/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit.
+pub fn image_hit(log: &str) -> bool {
+    log.lines().any(|l| l.split(' ').next() == Some("hit"))
+}
+
+/// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
+/// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
+/// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
+/// It runs twice: with the save in the process (`SLEAN_DEBUG=image-sync`), and as users get it, the
+/// save in a background child (runtime's image-bg), the second run waiting until the image has landed
+/// (an `.img` and no `.saving` lock, at most 30 s; runtime, Dec 13).
+fn image_check(root: &Path, work: &Path) -> Result<String, String> {
+    let mathlib = work.join("src/mathlib4");
+    let lean = root.join("target/slean-toolchain/bin/lean");
+    if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
+        return Ok(format!(
+            "post-merge: image check skipped: no Mathlib build in {}",
+            mathlib.display()
+        ));
+    }
+    let mut paths = vec![mathlib.join(".lake/build/lib/lean")];
+    if let Ok(rd) = std::fs::read_dir(mathlib.join(".lake/packages")) {
+        let mut pkgs: Vec<_> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        pkgs.sort();
+        paths.extend(pkgs.into_iter().map(|p| p.join(".lake/build/lib/lean")));
+    }
+    let lean_path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
+    let mut lines = vec![];
+    for sync in [true, false] {
+        let dir = std::env::temp_dir().join(format!(
+            "slean-image-check-{}-{}",
+            std::process::id(),
+            if sync { "sync" } else { "background" }
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let r = image_check_in(&lean, &lean_path, &dir, sync);
+        lines.push(settle_check_dir(&dir, r)?);
+    }
+    Ok(format!("post-merge: image check: {}", lines.join("; ")))
+}
+
+/// spec 004 FR6: a passing image check's directory goes; a failing one's stays and the error names
+/// it, so what the saving process left there (`.unsaveable`, `.seen`, the image logs) can be read
+/// (runtime, Dec 14: a background save logged only `save-failed`, and its directory was gone).
+fn settle_check_dir(dir: &Path, r: Result<String, String>) -> Result<String, String> {
+    match r {
+        Ok(s) => {
+            let _ = std::fs::remove_dir_all(dir);
+            Ok(s)
+        }
+        Err(e) => Err(format!("{e} (its directory is kept: {})", dir.display())),
+    }
+}
+
+/// One image check in the fresh directory `dir` (see [`image_check`]).
+fn image_check_in(
+    lean: &Path,
+    lean_path: &std::ffi::OsStr,
+    dir: &Path,
+    sync: bool,
+) -> Result<String, String> {
+    let images = dir.join("images");
+    // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
+    // save lock in a missing directory reads as `busy`.
+    std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("check.lean"), "import Mathlib\n").map_err(|e| e.to_string())?;
+    let mode = if sync {
+        "in-process save"
+    } else {
+        "background save"
+    };
+    let mut logs = vec![];
+    let mut times = vec![];
+    for run in 0..2 {
+        if run == 1 && !sync {
+            let since = std::time::Instant::now();
+            while !image_settled(&images) {
+                if since.elapsed() > std::time::Duration::from_secs(30) {
+                    return Err(format!(
+                        "image check ({mode}): no image landed within 30 s of the first `import Mathlib` exiting (first run's log: {:?})",
+                        logs[0]
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+        let log = dir.join(format!("image-{run}.log"));
+        let t = std::time::Instant::now();
+        let mut cmd = Command::new(lean);
+        cmd.arg("check.lean")
+            .current_dir(dir)
+            .env("LEAN_PATH", lean_path)
+            .env("SLEAN_INTERNAL_IMAGE_DIR", &images)
+            .env("SLEAN_IMAGES", "always")
+            .env("SLEAN_LOG", format!("image={}", log.display()));
+        if sync {
+            cmd.env("SLEAN_DEBUG", "image-sync");
+        }
+        let out = cmd
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        times.push(t.elapsed().as_secs_f64());
+        if !out.status.success() {
+            return Err(format!(
+                "image check ({mode}): `import Mathlib` failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .take(5)
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            ));
+        }
+        logs.push(
+            std::fs::read_to_string(&log)
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
+        );
+    }
+    if image_hit(&logs[1]) {
+        Ok(format!(
+            "{mode}: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
+            times[0], times[1]
+        ))
+    } else {
+        Err(format!(
+            "image check ({mode}): the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
+            logs[0], logs[1]
+        ))
+    }
+}
+
+/// Whether a background save has landed in `images`: an image file there, and no save lock.
+fn image_settled(images: &Path) -> bool {
+    let names: Vec<String> = std::fs::read_dir(images)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.iter().any(|n| n.ends_with(".img")) && !names.iter().any(|n| n.ends_with(".saving"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR6: an item over +5% instructions or +10% peak RSS against the baseline is a
+    /// regression, named with both counts; within the allowance, a missing measure, or an item
+    /// the baseline lacks is not (positive controls).
+    #[test]
+    fn perf_regressions_need_five_percent_instructions_or_ten_percent_rss() {
+        let m = |v: &[(&str, u64, u64)]| -> super::PerfMeasure {
+            v.iter()
+                .map(|&(id, i, r)| (id.to_string(), (i, r)))
+                .collect()
+        };
+        let base = m(&[("a", 1000, 1000), ("b", 1000, 1000), ("c", 1000, 0)]);
+        let now = m(&[
+            ("a", 1060, 1000),
+            ("b", 1040, 1110),
+            ("c", 1000, 5000),
+            ("new", 9, 9),
+        ]);
+        let r = super::perf_regressions(&base, &now);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(
+            r[0].starts_with("a: instructions") && r[0].contains("+6.0%"),
+            "{r:?}"
+        );
+        assert!(
+            r[1].starts_with("b: peak RSS") && r[1].contains("+11.0%"),
+            "{r:?}"
+        );
+        assert_eq!(super::regressed_ids(&r), ["a", "b"]);
+        assert!(super::perf_regressions(&base, &m(&[("a", 1049, 1099)])).is_empty());
+        // The best of two measures is kept per count.
+        let best = super::perf_best(&m(&[("a", 1060, 900)]), &m(&[("a", 1001, 950)]));
+        assert_eq!(best["a"], (1001, 900));
+    }
+
+    /// spec 004 FR6: the measured runs keep the JIT and the parallel kernel off, a baseline
+    /// carries the environment it was measured in, and one measured otherwise is not compared
+    /// with (positive control: the same environment is).
+    #[test]
+    fn perf_baselines_are_kept_per_environment() {
+        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0", "SLEAN_OFF=par-kernel"]);
+        assert_eq!(super::PERF_RUNS, "2");
+        let env = super::PERF_ENV.join(" ");
+        let base = super::PerfBase {
+            commit: "c0".into(),
+            items: Default::default(),
+            window: vec![],
+            env: env.clone(),
+        };
+        let next = base.next("c1", &Default::default());
+        assert_eq!(next.env, env);
+        assert!(Some(next.clone()).filter(|b| b.env == env).is_some());
+        assert!(Some(next).filter(|b| b.env == "other").is_none());
+    }
+
+    /// spec 004 FR6: the check compares with the highs of the last cycles, so a measure that
+    /// alternates between two levels is no regression, while one past every recent level is; the
+    /// window keeps the last PERF_WINDOW cycles (positive control: past the band, it regresses).
+    #[test]
+    fn perf_regresses_only_past_the_recent_highs() {
+        let m = |i: u64, r: u64| -> super::PerfMeasure { [("x".to_string(), (i, r))].into() };
+        let mut base = super::PerfBase {
+            commit: "c0".into(),
+            items: m(1000, 502),
+            window: vec![m(1000, 502)],
+            env: String::new(),
+        };
+        base = base.next("c1", &m(1000, 423));
+        assert_eq!(base.band()["x"], (1000, 502));
+        assert!(super::perf_regressions(&base.band(), &m(1010, 502)).is_empty());
+        assert_eq!(
+            super::perf_regressions(&base.band(), &m(1000, 560)).len(),
+            1
+        );
+        for k in 2..10 {
+            base = base.next(&format!("c{k}"), &m(1000, 423));
+        }
+        assert_eq!(base.window.len(), super::PERF_WINDOW);
+        // The 502 MiB level slid out: 470 MiB is now past 423 + 10%.
+        assert_eq!(
+            super::perf_regressions(&base.band(), &m(1000, 470)).len(),
+            1
+        );
+    }
+
+    /// spec 004 FR6: the measures are read from `xtask perf`'s report (`items[].slean`); an item
+    /// slean wasn't measured on is left out.
+    #[test]
+    fn perf_measures_are_read_from_the_report() {
+        let report = r#"{"items":[
+            {"id":"core/simp","mode":"elab","slean":{"instructions":70830000000,"wall_s":9.7,"user_s":9.0,"sys_s":0.5,"max_rss_kb":659456,"major_faults":0}},
+            {"id":"mathlib/kernel-grh","mode":"elab","slean":null}]}"#;
+        let m = super::perf_measure_of(report);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m["core/simp"], (70_830_000_000, 659_456));
+    }
+
+    /// spec 004 FR6, FR29: a failing `xtask ide-smoke` is a pseudo-item of the failures, split from
+    /// the lean-tests items its bisection steps rerun (positive control: a list without it).
+    #[test]
+    fn ide_smoke_failures_are_bisected_like_tests() {
+        let items = vec![
+            "tests/elab/a.lean".to_string(),
+            super::IDE_SMOKE_ITEM.to_string(),
+        ];
+        assert_eq!(
+            super::split_smoke(&items),
+            (vec!["tests/elab/a.lean".to_string()], true)
+        );
+        assert_eq!(
+            super::split_smoke(&items[..1]),
+            (vec!["tests/elab/a.lean".to_string()], false)
+        );
+        // A new ide-smoke failure is new like a test's.
+        assert_eq!(
+            super::new_failures(&items, &items[..1]),
+            [super::IDE_SMOKE_ITEM]
+        );
+    }
+
+    /// spec 004 FR6: with `stored` events, every theorem the cold pass stored must hit when warm,
+    /// per name and as often (positive control: all stored theorems hitting, plus a theorem stored
+    /// only when warm, passes).
+    #[test]
+    fn every_stored_theorem_must_hit_when_warm() {
+        let cold = "proof-cache stored A 0us\nproof-cache stored A 0us\nproof-cache stored B 0us\nproof-cache miss C 1us\n";
+        let ok = super::proof_cache_verdict(
+            cold,
+            "proof-cache hit A 3us\nproof-cache hit-cost(lookup=1) A 1us\nproof-cache hit A 3us\nproof-cache hit B 2us\nproof-cache stored C 0us\n",
+        )
+        .unwrap();
+        assert!(
+            ok.contains("3 stored, 3 hit, every stored theorem hit"),
+            "{ok}"
+        );
+        let e = super::proof_cache_verdict(cold, "proof-cache hit A 3us\nproof-cache hit B 2us\n")
+            .unwrap_err();
+        assert!(
+            e.contains("1 theorem(s) the cold pass stored missed when warm: A"),
+            "{e}"
+        );
+    }
+
+    /// spec 004 FR6: the warm pass must hit; a theorem name missing when warm more often than the
+    /// cold pass left it unstored is named (positive control: a name whose warm misses are the
+    /// cold pass's unstored ones, as with repeated names, is not; other lines are ignored).
+    #[test]
+    fn a_warm_pass_must_hit_what_the_cold_pass_stored() {
+        assert_eq!(
+            super::PROOF_CACHE_STORE_ALL,
+            "SLEAN_TUNE=proof-cache-min-ms=0"
+        );
+        let cold = "proof-cache miss A 1us\nproof-cache pend A 10us\nproof-cache miss B 1us\nproof-cache pend B 12us\nproof-cache miss C 1us\nproof-cache skip-mvar-sorry C 1us\n";
+        let ok = super::proof_cache_verdict(
+            cold,
+            "noise\nproof-cache hit A 3us\nproof-cache hit B 2us\nproof-cache miss C 1us\n",
+        )
+        .unwrap();
+        assert!(
+            ok.contains("2 stored, 2 hit") && !ok.contains("missed"),
+            "{ok}"
+        );
+        let r = super::proof_cache_verdict(cold, "proof-cache hit A 3us\nproof-cache miss B 5us\n")
+            .unwrap();
+        assert!(r.contains("1 stored theorem(s) missed when warm: B"), "{r}");
+        assert!(super::proof_cache_verdict(cold, "proof-cache miss C 1us\n").is_err());
+    }
+
+    /// spec 004 FR6: a passing image check's directory is removed, a failing one's is kept and
+    /// named in the error.
+    #[test]
+    fn a_failing_image_check_keeps_its_directory() {
+        let dir = std::env::temp_dir().join(format!("slean-pm-keep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let e = super::settle_check_dir(&dir, Err("no image landed".into())).unwrap_err();
+        assert!(
+            dir.is_dir() && e.contains(&dir.display().to_string()),
+            "{e}"
+        );
+        assert_eq!(
+            super::settle_check_dir(&dir, Ok("hit".into())).unwrap(),
+            "hit"
+        );
+        assert!(!dir.exists());
+    }
+
+    /// spec 004 FR6: new failures that pass a rerun alone at the same commit are flaky, not
+    /// bisected; ones that fail it again are bisected (positive control).
+    #[test]
+    fn failures_passing_a_rerun_are_flaky_not_bisected() {
+        let fresh = vec!["tests/pkg/lean-beam".to_string()];
+        assert_eq!(
+            super::split_flaky(fresh.clone(), true),
+            (vec![], fresh.clone())
+        );
+        assert_eq!(super::split_flaky(fresh.clone(), false), (fresh, vec![]));
+    }
+
+    /// spec 004 FR6: a bisection step's oracle run fails when any new failure still fails: it is
+    /// `--strict` and selects exactly the new failures.
+    #[test]
+    fn bisection_steps_fail_on_any_remaining_failure() {
+        let c = super::bisect_command(&["tests/elab/grind_inj.lean".to_string()]);
+        assert_eq!(&c[..2], ["oracle", "lean-tests"]);
+        assert!(c.iter().any(|a| a == "--strict"));
+        assert!(
+            c.windows(2)
+                .any(|w| w[0] == "--filter" && w[1] == "tests/elab/grind_inj.lean")
+        );
+    }
+
+    /// spec 004 FR6: the background-save image check waits until an image has landed: an `.img`
+    /// and no `.saving` lock (a saver's temporary file doesn't count).
+    #[test]
+    fn a_background_save_has_landed_once_its_lock_is_gone() {
+        let d = std::env::temp_dir().join(format!("slean-pm-settled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::write(d.join("k.tmp.42"), "").unwrap();
+        std::fs::write(d.join("k.saving"), "").unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::write(d.join("k.img"), "").unwrap();
+        assert!(!super::image_settled(&d));
+        std::fs::remove_file(d.join("k.saving")).unwrap();
+        assert!(super::image_settled(&d));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR6: the image check passes only on a hit in the second run's log (positive
+    /// control: a save without a later hit, the unsaveable fallback, fails).
+    #[test]
+    fn the_image_check_needs_a_hit() {
+        assert!(image_hit("hit 1a2b 77\n"));
+        assert!(!image_hit("miss 1a2b 76\nsave 1a2b 76\n"));
+        assert!(!image_hit("miss 1a2b 76\nsave-failed 1a2b 76\n"));
+        assert!(!image_hit(""));
+    }
+
+    /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
+    /// position (positive control: the last commit, which is known bad).
+    #[test]
+    fn bisection_finds_the_first_failing_commit() {
+        for n in 1..20 {
+            for culprit in 0..n {
+                let mut tests = 0;
+                let i = first_bad(n, |i| {
+                    tests += 1;
+                    Ok(i >= culprit)
+                })
+                .unwrap();
+                assert_eq!(i, culprit);
+                assert!(tests <= 5, "{tests} tests for {n} commits");
+            }
+        }
+    }
+
+    /// spec 004 FR6: only failures the last run did not have are new; a report's failing items
+    /// are its fail, timeout and error items.
+    #[test]
+    fn only_new_failures_are_bisected() {
+        let v: serde_json::Value = serde_json::from_str(
+            r#"{"results":[{"id":"a","status":"pass"},{"id":"b","status":"fail"},{"id":"c","status":"timeout"},{"id":"d","status":"declined"}]}"#,
+        )
+        .unwrap();
+        let now = failing_in(&v);
+        assert_eq!(now, vec!["b".to_string(), "c".to_string()]);
+        assert_eq!(
+            new_failures(&now, &["b".to_string()]),
+            vec!["c".to_string()]
+        );
+    }
+}

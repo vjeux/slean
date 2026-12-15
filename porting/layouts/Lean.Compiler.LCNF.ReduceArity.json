@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.ReduceArity", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ReduceArity":1},"ctor":"Lean.Compiler.LCNF.FindUsed.Context.mk","field_reads":{"decl":{"Lean.Compiler.LCNF.ReduceArity":1},"params":{"Lean.Compiler.LCNF.ReduceArity":1}},"fields":["decl","params"],"matched_by":{"Lean.Compiler.LCNF.ReduceArity":2}}],"type":"Lean.Compiler.LCNF.FindUsed.Context"},
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.ReduceArity":1},"ctor":"Lean.Compiler.LCNF.ReduceArity.Context.mk","field_reads":{"allUnused":{"Lean.Compiler.LCNF.ReduceArity":1},"auxDeclName":{"Lean.Compiler.LCNF.ReduceArity":1},"declName":{"Lean.Compiler.LCNF.ReduceArity":1},"paramMask":{"Lean.Compiler.LCNF.ReduceArity":1}},"fields":["declName","auxDeclName","paramMask","allUnused"],"matched_by":{"Lean.Compiler.LCNF.ReduceArity":1}}],"type":"Lean.Compiler.LCNF.ReduceArity.Context"}
+]}

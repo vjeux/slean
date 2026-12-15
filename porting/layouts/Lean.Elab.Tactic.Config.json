@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Tactic.Config", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Config":7},"ctor":"Lean.Elab.Tactic.ConfigItemView.mk","field_reads":{"bool":{"Lean.Elab.Tactic.Config":1},"option":{"Lean.Elab.Tactic.Config":1},"ref":{"Lean.Elab.Tactic.Config":1},"value":{"Lean.Elab.Tactic.Config":1}},"fields":["ref","option","value","bool"],"matched_by":{"Lean.Elab.Tactic.Config":1}}],"type":"Lean.Elab.Tactic.ConfigItemView"}
+]}

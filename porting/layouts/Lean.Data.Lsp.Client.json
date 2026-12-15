@@ -1,0 +1,3 @@
+{"module": "Lean.Data.Lsp.Client", "types": [
+{"ctors":[{"built_by":{"Lean.Data.Lsp.Client":1,"Lean.Server.Watchdog":2},"ctor":"Lean.Lsp.Registration.mk","field_reads":{"id":{"Lean.Data.Lsp.Client":1},"method":{"Lean.Data.Lsp.Client":1},"registerOptions":{"Lean.Data.Lsp.Client":1}},"fields":["id","method","registerOptions"],"matched_by":{"Lean.Data.Lsp.Client":1}}],"type":"Lean.Lsp.Registration"}
+]}

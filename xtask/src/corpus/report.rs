@@ -1,0 +1,745 @@
+//! Corpus reports (spec 041 FR6, FR7): every run's raw data in JSON and a summary table
+//! computed from it.
+
+use super::compare::Verdict;
+use super::prepare::{Prepared, SideRun};
+use serde::{Deserialize, Serialize};
+
+/// A run with more major page faults than this is not selected for timing (spec 005 DEC-2).
+pub const MAJOR_FAULTS_LIMIT: u64 = 100;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PackageResult {
+    pub name: String,
+    /// The package's key (name, commit, subdirectory, slice: `Package::key`).
+    #[serde(default)]
+    pub key: String,
+    pub rev: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub targets: Vec<String>,
+    pub verdict: Verdict,
+    #[serde(default)]
+    pub problems: Vec<String>,
+    #[serde(default)]
+    pub prepared: Option<Prepared>,
+    /// The reference's builds, in order (one per round).
+    #[serde(default)]
+    pub reference: Vec<SideRun>,
+    /// Whether the reference's result came from an earlier run's cache.
+    #[serde(default)]
+    pub reference_cached: bool,
+    #[serde(default)]
+    pub slean: Vec<SideRun>,
+    /// Declaration-level explanations of differing `.olean` files.
+    #[serde(default)]
+    pub olean_diffs: Vec<String>,
+    /// Facts about the package that are no difference (its own toolchain pin, for one).
+    #[serde(default)]
+    pub notes: Vec<String>,
+}
+
+/// The peak-RSS ratio (slean over the reference) above which an agreeing package is an outlier
+/// (FR17).
+pub const RSS_OUTLIER: f64 = 1.25;
+
+/// The run of `runs` that counts for timing (FR6, spec 005 FR1–FR2): the fastest without
+/// major faults, else the fastest.
+pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
+    let clean = runs
+        .iter()
+        .filter(|r| r.usage.major_faults <= MAJOR_FAULTS_LIMIT)
+        .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s));
+    clean.or_else(|| {
+        runs.iter()
+            .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s))
+    })
+}
+
+impl PackageResult {
+    /// The reference's best wall time over slean's (above 1: slean is faster), only for a
+    /// package whose builds agree (FR6).
+    pub fn speedup(&self) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        (s.usage.wall_s > 0.0).then(|| r.usage.wall_s / s.usage.wall_s)
+    }
+
+    /// The reference's fastest no-op rebuild over slean's (FR9), for an agreeing package.
+    pub fn noop_speedup(&self) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let fastest = |runs: &[SideRun]| {
+            runs.iter()
+                .filter_map(|r| r.noop.as_ref())
+                .filter(|n| n.exit == slean_oracle::process::Exit::Code(0))
+                .map(|n| n.usage.wall_s)
+                .min_by(|a, b| a.total_cmp(b))
+        };
+        let (r, s) = (fastest(&self.reference)?, fastest(&self.slean)?);
+        (s > 0.0).then(|| r / s)
+    }
+
+    /// The reference's user-space instructions over slean's (above 1: slean does less work),
+    /// from the runs that count for timing, for an agreeing package whose builds were counted
+    /// (`--instructions`, FR19).
+    pub fn instr_ratio(&self) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        let (ri, si) = (r.usage.instructions?, s.usage.instructions?);
+        (si > 0).then(|| ri as f64 / si as f64)
+    }
+
+    /// slean's peak RSS over the reference's (above 1: slean uses more memory), from the runs
+    /// that count for timing (FR6), only for a package whose builds agree (FR17).
+    pub fn rss_ratio(&self) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        (r.usage.max_rss_kb > 0).then(|| s.usage.max_rss_kb as f64 / r.usage.max_rss_kb as f64)
+    }
+
+    /// Why an agreeing package is a performance outlier (FR17): slower than the reference
+    /// (speedup below 1) or above [`RSS_OUTLIER`] times its peak RSS; empty when it is neither.
+    pub fn outliers(&self) -> Vec<String> {
+        let mut why = vec![];
+        if let Some(x) = self.speedup().filter(|x| *x < 1.0) {
+            let wall =
+                |runs: &[SideRun]| best(runs).map(|r| secs(r.usage.wall_s)).unwrap_or_default();
+            why.push(format!(
+                "speedup {x:.2}x (reference {}, slean {})",
+                wall(&self.reference),
+                wall(&self.slean)
+            ));
+        }
+        if let Some(x) = self.rss_ratio().filter(|x| *x > RSS_OUTLIER) {
+            let rss = |runs: &[SideRun]| {
+                best(runs)
+                    .map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_default()
+            };
+            why.push(format!(
+                "peak RSS {x:.2}x (reference {} GB, slean {} GB)",
+                rss(&self.reference),
+                rss(&self.slean)
+            ));
+        }
+        why
+    }
+
+    /// How slean's `lake` ran: `native`, `delegated (why)`, or mixed, from its log.
+    pub fn lake_path(&self) -> String {
+        let Some(s) = self.slean.first() else {
+            return String::new();
+        };
+        let mut kinds: Vec<String> = s
+            .lake_path
+            .iter()
+            .map(|l| match l.split_once(": ") {
+                Some((k, _)) => k.to_string(),
+                None => l.clone(),
+            })
+            .collect();
+        kinds.dedup();
+        kinds.join(", ")
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Report {
+    pub tier: String,
+    pub manifest: String,
+    pub reference: String,
+    /// slean's toolchain: its build stamp's commit and key, and its extra environment.
+    pub slean: Option<String>,
+    pub jobs: usize,
+    pub rounds: usize,
+    pub cpus: Option<String>,
+    /// CPU model, CPU count and memory, no hostname (spec 005 FR7).
+    pub machine: String,
+    pub started_utc: String,
+    /// FR18: slean ran with its own defaults and the verdicts compare Lean's results, not
+    /// outputs.
+    #[serde(default)]
+    pub out_of_the_box: bool,
+    pub packages: Vec<PackageResult>,
+}
+
+/// Seconds as `12.3s` or `4m05s`.
+pub fn secs(s: f64) -> String {
+    if s < 60.0 {
+        format!("{s:.1}s")
+    } else {
+        format!("{}m{:02}s", (s / 60.0) as u64, (s % 60.0) as u64)
+    }
+}
+
+fn gb(kb: u64) -> String {
+    format!("{:.2}", kb as f64 / 1048576.0)
+}
+
+/// The geometric mean of `xs` (none when empty).
+pub fn geomean(xs: &[f64]) -> Option<f64> {
+    if xs.is_empty() {
+        return None;
+    }
+    Some((xs.iter().map(|x| x.ln()).sum::<f64>() / xs.len() as f64).exp())
+}
+
+impl Report {
+    /// The summary table and totals, computed from the packages' runs (FR7).
+    pub fn markdown(&self) -> String {
+        let mut s = format!(
+            "# Corpus run: {} ({} packages)\n\n- started {}\n- reference: {}\n- slean: {}\n- machine: {}\n- builds: LEAN_NUM_THREADS={}{}, {} round(s) per side\n\n",
+            self.tier,
+            self.packages.len(),
+            self.started_utc,
+            self.reference,
+            self.slean.as_deref().unwrap_or("(not run)"),
+            self.machine,
+            self.jobs,
+            self.cpus
+                .as_ref()
+                .map(|c| format!(", CPUs {c}"))
+                .unwrap_or_default(),
+            self.rounds
+        );
+        if self.out_of_the_box {
+            s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
+        }
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+        let mut speedups = vec![];
+        let mut noop_speedups = vec![];
+        let mut instr_ratios = vec![];
+        for p in &self.packages {
+            *counts.entry(p.verdict.as_str()).or_default() += 1;
+            let r = best(&p.reference);
+            let sl = best(&p.slean);
+            let exit = |x: Option<&SideRun>| {
+                x.map(|x| match x.exit.code() {
+                    Some(c) => c.to_string(),
+                    None => x.exit.to_string(),
+                })
+                .unwrap_or_else(|| "-".into())
+            };
+            let outputs = match (r, sl) {
+                (Some(r), Some(sl)) => {
+                    let same = r
+                        .outputs
+                        .iter()
+                        .filter(|(k, h)| sl.outputs.get(*k) == Some(*h))
+                        .count();
+                    let all = r
+                        .outputs
+                        .keys()
+                        .chain(sl.outputs.keys())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len();
+                    format!("{same}/{all}")
+                }
+                (Some(r), None) => r.outputs.len().to_string(),
+                _ => "-".into(),
+            };
+            let speedup = p.speedup();
+            if let Some(x) = speedup {
+                speedups.push(x);
+            }
+            let noop_speedup = p.noop_speedup();
+            if let Some(x) = noop_speedup {
+                noop_speedups.push(x);
+            }
+            let ginstr = |x: Option<&SideRun>| {
+                x.and_then(|x| x.usage.instructions)
+                    .map(|i| format!("{:.1}", i as f64 / 1e9))
+                    .unwrap_or_else(|| "-".into())
+            };
+            if let Some(x) = p.instr_ratio() {
+                instr_ratios.push(x);
+            }
+            let noop = |x: Option<&SideRun>| {
+                x.and_then(|x| x.noop.as_ref())
+                    .map(|n| secs(n.usage.wall_s))
+                    .unwrap_or_else(|| "-".into())
+            };
+            s.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                p.name,
+                p.category,
+                p.verdict.as_str(),
+                exit(r),
+                exit(sl),
+                r.and_then(|r| r.log.jobs)
+                    .map(|j| j.to_string())
+                    .unwrap_or_else(|| "-".into()),
+                outputs,
+                r.map(|r| secs(r.usage.wall_s))
+                    .unwrap_or_else(|| "-".into()),
+                sl.map(|r| secs(r.usage.wall_s))
+                    .unwrap_or_else(|| "-".into()),
+                speedup
+                    .map(|x| format!("{x:.2}x"))
+                    .unwrap_or_else(|| "-".into()),
+                r.map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_else(|| "-".into()),
+                sl.map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_else(|| "-".into()),
+                noop(r),
+                noop(sl),
+                noop_speedup
+                    .map(|x| format!("{x:.2}x"))
+                    .unwrap_or_else(|| "-".into()),
+                ginstr(r),
+                ginstr(sl),
+                p.lake_path(),
+            ));
+        }
+        s.push_str("\nVerdicts: ");
+        s.push_str(
+            &counts
+                .iter()
+                .map(|(k, v)| format!("{v} {k}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
+        s.push('\n');
+        if let Some(g) = geomean(&speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean speedup over the {} agreeing packages (reference wall / slean wall, best run per side): {g:.3}x\n",
+                speedups.len()
+            ));
+        }
+        if let Some(g) = geomean(&noop_speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean no-op rebuild speedup over the {} agreeing packages (what Lake itself costs: loading, planning, checking traces): {g:.3}x\n",
+                noop_speedups.len()
+            ));
+        }
+        let rss: Vec<f64> = self.packages.iter().filter_map(|p| p.rss_ratio()).collect();
+        if let Some(g) = geomean(&instr_ratios) {
+            s.push_str(&format!(
+                "\nGeometric mean user-space instruction ratio over the {} agreeing packages with counts (reference / slean, above 1: slean does less work; load-independent, FR19): {g:.3}x\n",
+                instr_ratios.len()
+            ));
+        }
+        if let Some(g) = geomean(&rss) {
+            s.push_str(&format!(
+                "\nGeometric mean peak RSS ratio over the {} agreeing packages (slean / reference, below 1: slean uses less memory): {g:.3}x\n",
+                rss.len()
+            ));
+        }
+        // FR17: agreeing packages slower than the reference or heavier than RSS_OUTLIER times it.
+        let outliers: Vec<(&PackageResult, Vec<String>)> = self
+            .packages
+            .iter()
+            .map(|p| (p, p.outliers()))
+            .filter(|(_, w)| !w.is_empty())
+            .collect();
+        if outliers.is_empty() {
+            if !rss.is_empty() || !speedups.is_empty() {
+                s.push_str(&format!("\nPerformance outliers: none (every agreeing package is at least as fast as the reference and within {RSS_OUTLIER}x its peak RSS).\n"));
+            }
+        } else {
+            s.push_str(&format!(
+                "\n## Performance outliers ({} agreeing package(s) slower than the reference or above {RSS_OUTLIER}x its peak RSS)\n\n",
+                outliers.len()
+            ));
+            for (p, why) in outliers {
+                s.push_str(&format!("- **{}**: {}\n", p.name, why.join("; ")));
+            }
+        }
+        // How slean's `lake` ran each build: native, or delegated to Lean's Lake and why.
+        let mut paths: std::collections::BTreeMap<String, usize> = Default::default();
+        for p in &self.packages {
+            for l in p.slean.iter().take(1).flat_map(|s| s.lake_path.iter()) {
+                let kind = match l.split_once(": lake") {
+                    Some((k, _)) => k.to_string(),
+                    None => l.clone(),
+                };
+                *paths.entry(kind).or_default() += 1;
+            }
+        }
+        if !paths.is_empty() {
+            s.push_str("\nslean's lake: ");
+            s.push_str(
+                &paths
+                    .iter()
+                    .map(|(k, v)| format!("{v} {k}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            s.push('\n');
+        }
+        if self.packages.iter().any(|p| p.reference_cached) {
+            s.push_str("\nSome reference results come from an earlier run's cache (timed then, not interleaved): run with --rounds 3 for timing claims.\n");
+        }
+        let problems: Vec<&PackageResult> = self
+            .packages
+            .iter()
+            .filter(|p| !p.problems.is_empty() || !p.notes.is_empty())
+            .collect();
+        if !problems.is_empty() {
+            s.push_str("\n## Differences, failures and notes\n");
+            for p in problems {
+                s.push_str(&format!("\n### {} ({})\n\n", p.name, p.verdict.as_str()));
+                for l in p.problems.iter().chain(&p.olean_diffs).chain(&p.notes) {
+                    s.push_str(&format!("- {}\n", l.replace('\n', " ⏎ ")));
+                }
+            }
+        }
+        s
+    }
+}
+
+/// The machine's description for reports: CPU model, logical CPUs and memory.
+pub fn machine() -> String {
+    let model = std::fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("model name"))
+                .and_then(|l| l.split_once(':'))
+                .map(|(_, m)| m.trim().to_string())
+        })
+        .unwrap_or_else(|| "unknown CPU".into());
+    let mem_gb = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("MemTotal:"))
+                .and_then(|l| l.split_whitespace().nth(1))
+                .and_then(|k| k.parse::<u64>().ok())
+        })
+        .map(|kb| kb / 1048576)
+        .unwrap_or(0);
+    format!(
+        "{model}, {} logical CPUs, {mem_gb} GB",
+        slean_oracle::machine::cpus()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::corpus::compare::NormalizedLog;
+    use slean_oracle::process::{Exit, Usage};
+
+    fn run(wall: f64, faults: u64) -> SideRun {
+        SideRun {
+            exit: Exit::Code(0),
+            usage: Usage {
+                wall_s: wall,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 1048576,
+                major_faults: faults,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            log: NormalizedLog::default(),
+            outputs: Default::default(),
+            lake_path: vec!["native: lake build".into()],
+            noop: None,
+            tree: None,
+            stdout: "o".into(),
+            stderr: "e".into(),
+            started_unix: 0,
+        }
+    }
+
+    /// spec 041 FR6: the fastest run without major faults counts, and a speedup is reported only
+    /// for packages whose builds agree.
+    #[test]
+    fn speedups_come_from_the_best_clean_runs_of_agreeing_packages() {
+        let mut p = PackageResult {
+            name: "a/b".into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(10.0, 0), run(8.0, 5000), run(9.0, 3)],
+            reference_cached: false,
+            slean: vec![run(4.5, 0), run(6.0, 0)],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        assert_eq!(best(&p.reference).unwrap().usage.wall_s, 9.0);
+        assert_eq!(p.speedup(), Some(2.0));
+        assert_eq!(p.lake_path(), "native");
+        p.verdict = Verdict::Differs;
+        assert_eq!(p.speedup(), None);
+        let all_faulty = [run(3.0, 500), run(2.0, 900)];
+        assert_eq!(best(&all_faulty).unwrap().usage.wall_s, 2.0);
+    }
+
+    /// spec 041 FR17: an agreeing package slower than the reference or above 1.25x its peak RSS
+    /// is an outlier, named in the report's summary; a differing package is never one.
+    #[test]
+    fn outliers_are_agreeing_packages_slower_or_heavier_than_the_reference() {
+        let with_rss = |wall: f64, rss_gb: u64| {
+            let mut r = run(wall, 0);
+            r.usage.max_rss_kb = rss_gb * 1048576;
+            r
+        };
+        let p = |name: &str, r: SideRun, s: SideRun, verdict: Verdict| PackageResult {
+            name: name.into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r],
+            reference_cached: false,
+            slean: vec![s],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        let slow = p(
+            "a/slow",
+            with_rss(10.0, 4),
+            with_rss(20.0, 4),
+            Verdict::Identical,
+        );
+        let heavy = p(
+            "a/heavy",
+            with_rss(10.0, 4),
+            with_rss(5.0, 8),
+            Verdict::SameFailure,
+        );
+        let fine = p(
+            "a/fine",
+            with_rss(10.0, 4),
+            with_rss(5.0, 5),
+            Verdict::Identical,
+        );
+        let differs = p(
+            "a/differs",
+            with_rss(10.0, 4),
+            with_rss(40.0, 40),
+            Verdict::Differs,
+        );
+        assert_eq!(slow.outliers().len(), 1);
+        assert!(slow.outliers()[0].starts_with("speedup 0.50x"));
+        assert_eq!(heavy.rss_ratio(), Some(2.0));
+        assert!(heavy.outliers()[0].starts_with("peak RSS 2.00x"));
+        assert!(fine.outliers().is_empty());
+        assert!(differs.outliers().is_empty());
+        let report = |packages: Vec<PackageResult>| Report {
+            tier: "t".into(),
+            manifest: "m".into(),
+            reference: "r".into(),
+            slean: None,
+            jobs: 1,
+            rounds: 1,
+            cpus: None,
+            machine: "x".into(),
+            started_utc: "u".into(),
+            out_of_the_box: false,
+            packages,
+        };
+        let md = report(vec![slow, heavy, fine.clone(), differs]).markdown();
+        assert!(md.contains("## Performance outliers (2 agreeing package(s)"));
+        assert!(md.contains("- **a/slow**: speedup 0.50x"));
+        assert!(md.contains("- **a/heavy**: peak RSS 2.00x (reference 4.00 GB, slean 8.00 GB)"));
+        assert!(!md.contains("**a/fine**"));
+        assert!(md.contains("Geometric mean peak RSS ratio over the 3 agreeing packages"));
+        assert!(
+            report(vec![fine])
+                .markdown()
+                .contains("Performance outliers: none")
+        );
+    }
+
+    /// spec 041 FR19: counted instructions give each agreeing package its ref/slean instruction
+    /// ratio and the report its geometric mean; uncounted or differing packages have none.
+    #[test]
+    fn instruction_ratios_come_from_counted_agreeing_runs() {
+        let counted = |wall: f64, instr: Option<u64>| {
+            let mut r = run(wall, 0);
+            r.usage.instructions = instr;
+            r
+        };
+        let p = |r: SideRun, s: SideRun, verdict: Verdict| PackageResult {
+            name: "a/b".into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r],
+            reference_cached: false,
+            slean: vec![s],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        let lean_match = p(
+            counted(10.0, Some(300_000_000_000)),
+            counted(5.0, Some(100_000_000_000)),
+            Verdict::LeanMatch,
+        );
+        assert_eq!(lean_match.instr_ratio(), Some(3.0));
+        assert_eq!(lean_match.speedup(), Some(2.0));
+        assert_eq!(
+            p(
+                counted(10.0, Some(3)),
+                counted(5.0, None),
+                Verdict::Identical
+            )
+            .instr_ratio(),
+            None
+        );
+        assert_eq!(
+            p(
+                counted(10.0, Some(3)),
+                counted(5.0, Some(1)),
+                Verdict::LeanDiffers
+            )
+            .instr_ratio(),
+            None
+        );
+        let md = Report {
+            tier: "t".into(),
+            manifest: "m".into(),
+            reference: "r".into(),
+            slean: None,
+            jobs: 1,
+            rounds: 1,
+            cpus: None,
+            machine: "x".into(),
+            started_utc: "u".into(),
+            out_of_the_box: true,
+            packages: vec![lean_match],
+        }
+        .markdown();
+        assert!(md.contains("Out of the box (spec 041 FR18)"));
+        assert!(md.contains("| 300.0 | 100.0 |"));
+        assert!(md.contains("instruction ratio over the 1 agreeing packages with counts (reference / slean, above 1: slean does less work; load-independent, FR19): 3.000x"));
+    }
+
+    /// spec 041 FR7: the table and totals come from the runs; no hostname reaches the report.
+    #[test]
+    fn reports_are_computed_from_the_runs() {
+        let p = |name: &str, r: f64, s: f64| PackageResult {
+            name: name.into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: "tactics".into(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(r, 0)],
+            reference_cached: false,
+            slean: vec![run(s, 0)],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        let rep = Report {
+            tier: "smoke".into(),
+            manifest: "corpus/v4.36-tier1.json".into(),
+            reference: "Lean (version 4.36.0)".into(),
+            slean: Some("abc".into()),
+            jobs: 12,
+            rounds: 1,
+            cpus: None,
+            machine: machine(),
+            started_utc: "2026-12-12T07:00:00Z".into(),
+            out_of_the_box: false,
+            packages: vec![p("x/a", 10.0, 5.0), p("x/b", 10.0, 20.0)],
+        };
+        let md = rep.markdown();
+        assert!(md.contains("| x/a | tactics | identical | 0 | 0 |"), "{md}");
+        assert!(md.contains("2.00x") && md.contains("0.50x"), "{md}");
+        assert!(md.contains("Geometric mean speedup over the 2 agreeing packages"));
+        assert!(md.contains(": 1.000x"), "{md}");
+        assert!(md.contains("Verdicts: 2 identical"));
+        assert!(md.contains("slean's lake: 2 native"), "{md}");
+        let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+        if !host.trim().is_empty() {
+            assert!(!md.contains(host.trim()));
+        }
+        assert_eq!(geomean(&[]), None);
+        assert_eq!(secs(125.0), "2m05s");
+    }
+}
+
+#[cfg(test)]
+mod noop_tests {
+    use super::*;
+    use crate::corpus::compare::NormalizedLog;
+    use crate::corpus::prepare::NoopRun;
+    use slean_oracle::process::{Exit, Usage};
+
+    fn usage(wall: f64) -> Usage {
+        Usage {
+            wall_s: wall,
+            user_s: 0.0,
+            sys_s: 0.0,
+            max_rss_kb: 0,
+            major_faults: 0,
+            instructions: None,
+            cycles: None,
+            load1: None,
+        }
+    }
+
+    fn run(noop: Option<f64>) -> SideRun {
+        SideRun {
+            exit: Exit::Code(0),
+            usage: usage(10.0),
+            log: NormalizedLog::default(),
+            outputs: Default::default(),
+            lake_path: vec![],
+            noop: noop.map(|w| NoopRun {
+                exit: Exit::Code(0),
+                usage: usage(w),
+                jobs: Some(3),
+                changed: vec![],
+                lake_path: vec![],
+            }),
+            tree: None,
+            stdout: "o".into(),
+            stderr: "e".into(),
+            started_unix: 0,
+        }
+    }
+
+    /// spec 041 FR9: the no-op rebuild's speedup comes from the fastest no-op of each side, for
+    /// agreeing packages only.
+    #[test]
+    fn noop_rebuilds_are_timed_for_agreeing_packages() {
+        let mut p = PackageResult {
+            name: "a/b".into(),
+            key: "k".into(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(Some(4.0)), run(Some(3.0))],
+            reference_cached: false,
+            slean: vec![run(Some(1.5)), run(None)],
+            olean_diffs: vec![],
+            notes: vec![],
+        };
+        assert_eq!(p.noop_speedup(), Some(2.0));
+        p.verdict = Verdict::Differs;
+        assert_eq!(p.noop_speedup(), None);
+    }
+}

@@ -1,0 +1,32 @@
+name = 5	lakefile.toml:1:7: key name: expected string
+name = "x"\nversion = "1.2"	lakefile.toml:2:10: invalid version core: incorrect number of components: got 2, expected 3
+name = "x"\nversion = "1.2.x"	lakefile.toml:2:10: invalid version core: invalid patch version: expected numeral, got 'x'
+name = "x"\nversion = "1.2.3-"	lakefile.toml:2:10: invalid version: '-' suffix cannot be empty
+name = "x"\nversion = "1.2.3 foo"	lakefile.toml:2:10: unexpected characters at end of version:  foo
+name = "x"\nbuildType = "fast"	lakefile.toml:2:12: expected one of 'debug', 'relWithDebInfo', 'minSizeRel', 'release'
+name = "x"\nbackend = "js"	lakefile.toml:2:10: expected one of 'c', 'llvm', or 'default'
+name = "x"\nleanOptions = 5	lakefile.toml:2:14: expected array or table
+name = "x"\nleanOptions = [["a"]]	lakefile.toml:2:15: expected array of size 2
+name = "x"\nleanOptions = {a = 1.5}	lakefile.toml:2:19: expected string, boolean, or nonnegative integer
+name = "x"\nmoreLeanArgs = "x"	lakefile.toml:2:15: expected array
+name = "x"\nmoreLeanArgs = [1]	lakefile.toml:2:16: expected string
+name = "x"\nprecompileModules = "yes"	lakefile.toml:2:20: expected boolean
+name = "x"\nextraDepTargets = ["a-b"]	lakefile.toml:2:19: expected name
+name = "x"\n[[lean_lib]]\nname = "A"\nglobs = ["A.**"]	
+name = "x"\n[[lean_lib]]\nname = "A"\nroots = [1]	lakefile.toml:4:9: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\nneeds = [""]	lakefile.toml:4:9: ill-formed target: empty string
+name = "x"\n[[lean_lib]]\nname = "A"\nneeds = ["a/b/c"]	lakefile.toml:4:9: ill-formed target: too many '/'
+name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "A"	lakefile.toml:4:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_lib'
+name = "x"\n[[lean_exe]]\nname = "a"\n[[lean_exe]]\nname = "b"\nroot = "a"	lakefile.toml:4:0: x: executable 'b' has the same root module 'a' as executable 'a'
+name = "x"\n[[require]]\nname = 3	lakefile.toml:3:7: key name: expected string
+name = "x"\n[[require]]\nname = "d"\ngit = 5	lakefile.toml:4:6: expected string or table
+name = "x"\n[[require]]\nname = "d"\nsource = {type = "svn"}	lakefile.toml:4:17: key source: expected one of 'path' or 'git'
+name = "x"\nversionTags = "v*"	lakefile.toml:2:14: expected string pattern
+name = "x"\nversionTags = {preset = "nope"}	lakefile.toml:2:14: unknown preset 'nope'
+name = "x"\ndefaultTargets = "A"	lakefile.toml:2:17: expected array
+lean_lib = 5\nname = "x"	lakefile.toml:1:11: expected array
+name = "x"\nplatformIndependent = 1	lakefile.toml:2:22: expected boolean
+name = "x"\nreleaseRepo = 1	lakefile.toml:2:14: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\ndefaultFacets = [1]	lakefile.toml:4:17: expected string
+name = "x"\n[[lean_lib]]\nname = "A"\n[[lean_exe]]\nname = "A"	lakefile.toml:4:0: x: target 'A' was already defined as a 'lean_lib', but then redefined as a 'lean_exe'
+name = "x"\nleanOptions = [{name = "a"}]	lakefile.toml:2:15: missing required key: value

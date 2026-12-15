@@ -1,0 +1,3 @@
+{"module": "Lean.Parser.Module", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.DocString.Builtin":1,"Lean.Elab.Frontend":2,"Lean.Parser.Module":4},"ctor":"Lean.Parser.ModuleParserState.mk","field_reads":{"hasLeading":{"Lean.Parser.Module":1},"pos":{"Lean.Elab.Frontend":2,"Lean.Elab.Import":1,"Lean.Language.Lean":7,"Lean.Parser.Module":1,"Lean.Server.Snapshots":1},"recovering":{"Lean.Parser.Module":1}},"fields":["pos","recovering","hasLeading"],"matched_by":{"Lean.Elab.Frontend":2,"Lean.Elab.Import":1,"Lean.Language.Lean":7,"Lean.Parser.Module":1,"Lean.Server.Snapshots":1}}],"type":"Lean.Parser.ModuleParserState"}
+]}

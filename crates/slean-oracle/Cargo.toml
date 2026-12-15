@@ -1,0 +1,19 @@
+[package]
+name = "slean-oracle"
+description = "Compatibility and performance checks of slean against the reference Lean"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-db = { path = "../slean-db" }
+nix = { workspace = true, features = ["signal", "process", "resource", "sched", "mount", "user", "fs"] }
+signal-hook = { workspace = true }
+wait4 = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+toml = { workspace = true }
+yaml_serde = { workspace = true }
+xxhash-rust = { workspace = true, features = ["xxh3"] }
