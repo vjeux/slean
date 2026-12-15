@@ -51,6 +51,12 @@ pub fn cache_dir(name: &str) -> Option<PathBuf> {
     cache_root().map(|r| r.join(name))
 }
 
+/// spec 007 FR1: the cache `name` [`cache_dir`] names when `XDG_CACHE_HOME` is `cache_home`: the
+/// oracle, xtask's checks and tests give a run a cache home of their own and read its caches.
+pub fn cache_dir_in(cache_home: &Path, name: &str) -> PathBuf {
+    cache_home.join("slean").join(name)
+}
+
 /// The root of slean's own configuration: `$XDG_CONFIG_HOME/slean`, else `$HOME/.config/slean`
 /// (`None` with neither).
 pub fn config_root() -> Option<PathBuf> {
@@ -68,13 +74,10 @@ pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 /// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
 pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";
 
-/// Where this user's secret lives: `$SLEAN_INTERNAL_KEY_FILE` (for tests), else
-/// [`config_root`]`/key`.
+/// Where this user's secret lives: [`config_root`]`/key` (tests keep their own through
+/// `XDG_CONFIG_HOME`).
 pub fn key_path() -> Option<PathBuf> {
-    std::env::var_os("SLEAN_INTERNAL_KEY_FILE")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| config_root().map(|c| c.join("key")))
+    config_root().map(|c| c.join("key"))
 }
 
 /// spec 007 FR2: the key of `purpose` ([`IMAGE_KEY`], [`SEAL_KEY`]), derived from this user's

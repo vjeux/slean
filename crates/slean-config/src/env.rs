@@ -35,7 +35,7 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
 pub const USER_VARS: &[Entry] = &[
     e(
         "SLEAN_KERNEL",
-        "The kernel that checks declarations: `nbe` (the fast kernel, the default in batch elaboration) or `ref` (the reference port; the default in long-lived processes).",
+        "The kernel that checks declarations: `nbe` (the fast kernel, the default for the Lean versions whose kernel rules it implements, up to v4.36) or `ref` (the reference port, the default from v4.37).",
     ),
     e(
         "SLEAN_PROOF_CACHE",
@@ -98,14 +98,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Set in the image a native build's fork-server runs itself again in after a cold walk, whose pools it cannot fork with (spec 030 FR29).",
     ),
     e(
-        "SLEAN_INTERNAL_MODULE_SUMMARIES",
-        "The directory of the logs of module files' summaries (imports, module system) an import reads instead of the files' objects (spec 017 FR27): another directory, or `0` for none (tests).",
-    ),
-    e(
-        "SLEAN_INTERNAL_KEY_FILE",
-        "The file of slean's secret (spec 007 FR2), for tests that keep their own.",
-    ),
-    e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
     ),
@@ -116,10 +108,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
         "Marks the child process of slean-compiler-ir's LLVM natives test.",
-    ),
-    e(
-        "SLEAN_INTERNAL_IMAGE_DIR",
-        "The directory of import images, for the oracle and tests (else the cache's `images`).",
     ),
     e(
         "SLEAN_INTERNAL_EPOCH_ROLE",
@@ -148,14 +136,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_LINK_ARGS",
         "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.",
-    ),
-    e(
-        "SLEAN_INTERNAL_REGION_CACHE",
-        "The region cache's directory (spec 038 DEC-2), for the oracle, xtask's checks and tests (else the cache's `regions`); `0` keeps none: each import decodes the stores it reads.",
-    ),
-    e(
-        "SLEAN_INTERNAL_OLEAN_VALIDATED",
-        "The record of validated region files (spec 017 FR22), for tests (else the cache's `olean-validated-v<N>`); `0` keeps none: every region is walked.",
     ),
     e(
         "SLEAN_INTERNAL_LAKE_NO_RECORD",
@@ -309,6 +289,18 @@ pub const LOG_AREAS: &[Entry] = &[
 
 /// spec 007 FR5: the features of `SLEAN_OFF`.
 pub const OFF_FEATURES: &[Entry] = &[
+    e(
+        "regions",
+        "The region cache (spec 038 DEC-2): each import decodes the stores it reads.",
+    ),
+    e(
+        "module-summaries",
+        "The logs of module files' summaries (imports, module system; spec 017 FR27): an import reads each file's objects.",
+    ),
+    e(
+        "olean-validated",
+        "The record of validated region files (spec 017 FR22): every region is walked.",
+    ),
     e(
         "aot",
         "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",

@@ -54,11 +54,12 @@ pub unsafe extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *m
 
 fn init() {
     static INIT: Once = Once::new();
-    // SAFETY: initializes slean-rt once for the test process; the key variable is set before any
-    // test thread reads the environment (every test calls `init` first).
+    // SAFETY: initializes slean-rt once for the test process; the configuration home (so slean's
+    // key) is set before any test thread reads the environment (every test calls `init` first).
     INIT.call_once(|| unsafe {
-        let key = std::env::temp_dir().join(format!("slean-image-key-{}", std::process::id()));
-        std::env::set_var("SLEAN_INTERNAL_KEY_FILE", &key);
+        let config =
+            std::env::temp_dir().join(format!("slean-image-config-{}", std::process::id()));
+        std::env::set_var("XDG_CONFIG_HOME", &config);
         lean_initialize_runtime_module()
     });
 }
@@ -294,9 +295,12 @@ fn external_objects_cannot_be_saved() {
 fn import_cache_hits_only_identical_keys() {
     init();
     unsafe {
-        let dir = temp_dir("cache");
+        // A cache home of the test's own; `dir` is its image cache.
+        let home = temp_dir("cache");
+        let dir = slean_config::cache_dir_in(&home, "images");
+        std::fs::create_dir_all(&dir).unwrap();
         // SAFETY: the only test of this binary that reads these variables.
-        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &dir);
+        std::env::set_var("XDG_CACHE_HOME", &home);
         // spec 011 FR15: saved by this process, so that the image is there once the save returns
         std::env::set_var("SLEAN_DEBUG", "image-sync");
         let region = read_prelude();
@@ -353,14 +357,14 @@ fn import_cache_hits_only_identical_keys() {
         // `always` saves on the first miss
         std::env::set_var("SLEAN_IMAGES", "always");
         // even into an image directory that does not exist yet
-        let fresh = dir.join("fresh").join("images");
-        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &fresh);
+        let fresh = home.join("fresh");
+        std::env::set_var("XDG_CACHE_HOME", &fresh);
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 4, 3, names, regions, env,
         ));
         assert_eq!(saved, lean_box(1), "saved into a new directory");
-        std::env::set_var("SLEAN_INTERNAL_IMAGE_DIR", &dir);
+        std::env::set_var("XDG_CACHE_HOME", &home);
         // each save stands for a fresh process (spec 011 FR9 saves only a first import)
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
@@ -556,8 +560,8 @@ fn import_cache_hits_only_identical_keys() {
         std::env::remove_var("SLEAN_LOG");
 
         std::env::remove_var("SLEAN_IMAGES");
-        std::env::remove_var("SLEAN_INTERNAL_IMAGE_DIR");
-        std::fs::remove_dir_all(&dir).unwrap();
+        std::env::remove_var("XDG_CACHE_HOME");
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }
 

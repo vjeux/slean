@@ -1880,7 +1880,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
         .current_dir(&root)
         .env("SLEAN_ORACLE_DIR", &work)
-        .env("SLEAN_INTERNAL_IMAGE_DIR", work.join("images"))
+        .env(
+            "XDG_CACHE_HOME",
+            crate::util::cache_home_owning(&work.join("cache-home"), &["images"])?,
+        )
         .args(["oracle", "lean-tests", "--slean"])
         .arg(&bin)
         .args(["-j", &jobs, "--no-latest", "--json"])

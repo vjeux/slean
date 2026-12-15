@@ -106,7 +106,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             .current_dir(&mathlib)
             .env("SLEAN_OLEAN", "1")
             .env("SLEAN_PROOF_CACHE", "0")
-            .env("SLEAN_INTERNAL_REGION_CACHE", out.join("cache"));
+            .env("XDG_CACHE_HOME", out.join("cache-home"));
         crate::util::without_log_area(&mut cmd, "region-stats");
         if mode == "native" {
             cmd.env("LEAN_PATH", &store_dir);

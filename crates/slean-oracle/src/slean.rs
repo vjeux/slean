@@ -398,14 +398,17 @@ mod tests {
     }
 }
 
-/// The import-image cache a slean environment uses, when images are on: its directory, the
-/// images it holds (count and bytes) and the import sets it has only marked as seen once (a
-/// second miss saves an image). `None` when images are off or no directory is set.
+/// The import-image cache a slean environment uses, when images are on: its directory (the
+/// `images` cache of the environment's `XDG_CACHE_HOME`), the images it holds (count and bytes)
+/// and the import sets it has only marked as seen once (a second miss saves an image). `None`
+/// when images are off or the environment sets no cache home of its own.
 pub fn image_cache_state(env: &[(String, String)]) -> Option<(PathBuf, usize, u64, usize)> {
     if env.iter().any(|(k, v)| k == "SLEAN_IMAGES" && v == "0") {
         return None;
     }
-    let dir = PathBuf::from(&env.iter().find(|(k, _)| k == "SLEAN_INTERNAL_IMAGE_DIR")?.1);
+    let home = PathBuf::from(&env.iter().find(|(k, _)| k == "XDG_CACHE_HOME")?.1);
+    // slean-config's `cache_dir_in(home, "images")`.
+    let dir = home.join("slean").join("images");
     let (mut images, mut bytes, mut seen) = (0, 0, 0);
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for e in rd.flatten() {

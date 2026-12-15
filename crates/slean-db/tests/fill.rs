@@ -25,13 +25,16 @@ fn lib_lean() -> PathBuf {
 fn a_store_fills_the_region_cache_once() {
     let tmp = std::env::temp_dir().join(format!("slean-db-fill-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let (dir, cache) = (tmp.join("lib"), tmp.join("cache"));
+    // A cache home of the test's own: its region cache and its record of validated files.
+    let home = tmp.join("cache-home");
+    let (dir, cache) = (
+        tmp.join("lib"),
+        slean_config::cache_dir_in(&home, "regions"),
+    );
     std::fs::create_dir_all(&dir).unwrap();
-    let record = tmp.join("validated");
-    // SAFETY: this test file's only test, which sets the variables before anything reads them.
+    // SAFETY: this test file's only test, which sets the variable before anything reads it.
     unsafe {
-        std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache);
-        std::env::set_var("SLEAN_INTERNAL_OLEAN_VALIDATED", &record);
+        std::env::set_var("XDG_CACHE_HOME", &home);
     }
     let closure =
         open_closure(&SearchPath::new(vec![lib_lean()]), &[mod_name("Init.Core")]).unwrap();
@@ -46,14 +49,16 @@ fn a_store_fills_the_region_cache_once() {
     // spec 017 FR22: each entry recorded as validated by the process that wrote it, whichever it
     // is (an installer's included), one 128-byte entry a module's archive; and no file left open
     // for it (a cold `import Mathlib` ran out of descriptors under macOS's default limit of 256).
-    // The record's shards' logs (`validated.NN`; spec 017 FR22), their indexes left out.
-    let logged: u64 = std::fs::read_dir(&tmp)
+    // The record's shards' logs (`olean-validated-v<N>.NN` in the cache home's slean cache; spec
+    // 017 FR22), their indexes left out.
+    let logged: u64 = std::fs::read_dir(home.join("slean"))
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| {
             p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                n.strip_prefix("validated.")
-                    .is_some_and(|s| !s.ends_with(".idx"))
+                n.strip_prefix("olean-validated-v")
+                    .and_then(|s| s.split_once('.'))
+                    .is_some_and(|(_, s)| !s.ends_with("idx"))
             })
         })
         .map(|p| std::fs::metadata(&p).map_or(0, |m| m.len()))

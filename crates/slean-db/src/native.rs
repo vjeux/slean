@@ -338,18 +338,19 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
 }
 
 /// spec 038 DEC-2: the machine-local region cache: slean's cache's `regions`
-/// (`$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`), or for the oracle, xtask's
-/// checks and tests `$SLEAN_INTERNAL_REGION_CACHE`, none when that is `0`. A module's regions are kept there under its own content id, written
+/// (`$XDG_CACHE_HOME/slean/regions`, else `~/.cache/slean/regions`: the oracle, xtask's checks and
+/// tests keep their own through `XDG_CACHE_HOME`), none under `SLEAN_OFF=regions`. A module's
+/// regions are kept there under its own content id, written
 /// from its `.slean` the first time it is read and mapped from there afterwards (its pages shared
 /// between processes, nothing decoded), recorded as validated when written (spec 017 FR22: the
 /// compactor's output). Nothing is kept beside a project's files.
 pub fn cache_root() -> Option<&'static PathBuf> {
     static R: OnceLock<Option<PathBuf>> = OnceLock::new();
     R.get_or_init(|| {
-        match std::env::var_os("SLEAN_INTERNAL_REGION_CACHE").filter(|v| !v.is_empty()) {
-            Some(v) if v == "0" => None,
-            Some(v) => Some(PathBuf::from(v)),
-            None => cache_dir("regions"),
+        if slean_config::env::off("regions") {
+            None
+        } else {
+            cache_dir("regions")
         }
     })
     .as_ref()
@@ -518,7 +519,7 @@ pub fn resolve(roots: &[PathBuf], dir: &Path, m: &[String]) -> Option<Result<Pat
         Some(stem) => stem.map(|s| PathBuf::from(format!("{}.olean", s.display()))),
         None => Err(Error::Corrupt(format!(
             "{}: module {name} is held natively, and the region cache is not writable \
-             (SLEAN_INTERNAL_REGION_CACHE): slean's Rust readers map such modules from it",
+             ($XDG_CACHE_HOME/slean/regions): slean's Rust readers map such modules from it",
             held.path().display()
         ))),
     })
@@ -569,9 +570,7 @@ pub fn fill_cache(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Result<usiz
         return Ok(0);
     }
     if cache_root().is_none() {
-        return Err(Error::Corrupt(
-            "no region cache (SLEAN_INTERNAL_REGION_CACHE=0)".into(),
-        ));
+        return Err(Error::Corrupt("no region cache (SLEAN_OFF=regions)".into()));
     }
     let _lock = fill_lock(&store.reader.content_id());
     let written = std::sync::atomic::AtomicUsize::new(0);

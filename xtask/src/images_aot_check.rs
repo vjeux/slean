@@ -112,6 +112,8 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
     );
     let image_log = dir.join("images.log");
     let aot_log = dir.join("aot.log");
+    // The check's own image cache (its cache home, the user's other caches linked).
+    let home = crate::util::cache_home_owning(&dir.join("cache-home"), &["images"])?;
     let mut outputs = Vec::new();
     let mut pids = Vec::new();
     for run in 0..3 {
@@ -126,7 +128,7 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
                 format!("aot={},image={}", aot_log.display(), image_log.display()),
             )
             .env("SLEAN_IMAGES", "always")
-            .env("SLEAN_INTERNAL_IMAGE_DIR", dir.join("images"))
+            .env("XDG_CACHE_HOME", &home)
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()

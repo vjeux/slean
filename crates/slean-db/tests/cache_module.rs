@@ -24,9 +24,11 @@ fn lib_lean() -> PathBuf {
 fn a_written_module_is_cached_as_written() {
     let tmp = std::env::temp_dir().join(format!("slean-cache-module-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let cache = tmp.join("cache");
+    // A cache home of the test's own; `cache` is its region cache.
+    let home = tmp.join("cache-home");
+    let cache = slean_config::cache_dir_in(&home, "regions");
     // SAFETY: the test's only thread at this point; the cache root is read once, after this.
-    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("XDG_CACHE_HOME", &home) };
     let stem = lib_lean().join("Init").join("Prelude");
     let parts: Vec<(String, Vec<u8>)> = values::DATA_SUFFIXES
         .iter()

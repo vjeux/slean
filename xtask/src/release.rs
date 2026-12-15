@@ -234,7 +234,9 @@ pub fn parse_bootstrapper_name(name: &str) -> Option<Platform> {
 /// toolchain's Lean core, so that its first `lean` fills nothing. Checked by the modules' cache
 /// entries, then by a `lean` on `import Lean` against that cache writing none. The verify step's
 /// note ("" for a toolchain whose core is not a store).
-fn bootstrapped_core_is_cached(installed: &Path, regions: &Path) -> Result<String, String> {
+fn bootstrapped_core_is_cached(installed: &Path, cache_home: &Path) -> Result<String, String> {
+    let regions = slean_config::cache_dir_in(cache_home, "regions");
+    let regions = regions.as_path();
     let store = installed
         .join("lib/lean")
         .join(slean_db::native::STORE_FILE);
@@ -280,7 +282,7 @@ fn bootstrapped_core_is_cached(installed: &Path, regions: &Path) -> Result<Strin
     };
     let o = Command::new(installed.join(lean_bin))
         .arg(&file)
-        .env("SLEAN_INTERNAL_REGION_CACHE", regions)
+        .env("XDG_CACHE_HOME", cache_home)
         .output()
         .map_err(|e| format!("{}: {e}", installed.display()))?;
     let secs = t.elapsed().as_secs_f64();
@@ -2302,14 +2304,15 @@ fn verify(args: &Args) -> Result<(), String> {
         }
         std::fs::write(rel.join(SUMS), format!("{sha}  {name}\n")).map_err(|e| e.to_string())?;
         let elan = work.join("bootstrapped");
-        // Its own region cache, to check that the bootstrapper fills it (spec 038 DEC-2).
-        let regions = work.join("bootstrapped-regions");
+        // Its own cache home (and so region cache), to check that the bootstrapper fills it (spec
+        // 038 DEC-2).
+        let cache_home = work.join("bootstrapped-cache");
         let o = Command::new(&boot)
             .args(["--tag", &tag.name(), "--from"])
             .arg(format!("file://{}", rel.display()))
             .arg("--elan-home")
             .arg(&elan)
-            .env("SLEAN_INTERNAL_REGION_CACHE", &regions)
+            .env("XDG_CACHE_HOME", &cache_home)
             .output()
             .map_err(|e| format!("{}: {e}", boot.display()))?;
         if !o.status.success() {
@@ -2341,7 +2344,7 @@ fn verify(args: &Args) -> Result<(), String> {
                 boot.display()
             ));
         }
-        let filled = bootstrapped_core_is_cached(&installed, &regions)?;
+        let filled = bootstrapped_core_is_cached(&installed, &cache_home)?;
         let step = format!(
             "ok: {} installs it and it runs ({:.1} s){filled}",
             bootstrapper_name(platform),

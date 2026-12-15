@@ -58,7 +58,7 @@ fn init() {
         let d = std::env::temp_dir().join(format!("slean-roundtrip-{}", std::process::id()));
         // SAFETY: before any thread of this process reads the environment.
         unsafe {
-            std::env::set_var("SLEAN_INTERNAL_OLEAN_VALIDATED", d.join("record"));
+            std::env::set_var("XDG_CACHE_HOME", d.join("cache-home"));
             std::env::set_var("XDG_CONFIG_HOME", d.join("config"));
             lean_initialize_runtime_module();
         }

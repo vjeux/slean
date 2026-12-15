@@ -26,9 +26,11 @@ fn entry(cache: &Path, name: &str, age_days: Option<(u64, u64)>) {
 fn the_region_cache_sheds_entries_unused_for_its_retention() {
     let tmp = std::env::temp_dir().join(format!("slean-db-gc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let cache = tmp.join("cache");
+    // A cache home of the test's own; `cache` is its region cache.
+    let home = tmp.join("cache-home");
+    let cache = slean_config::cache_dir_in(&home, "regions");
     // SAFETY: the test's only thread at this point; the cache root is read once, after this.
-    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("XDG_CACHE_HOME", &home) };
     let (stale, used, fresh, foreign) = (
         "0123456789abcdef0123456789abcdef",
         "11111111111111111111111111111111",

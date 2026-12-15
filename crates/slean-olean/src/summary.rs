@@ -10,9 +10,8 @@
 //! imports from that library, checking an entry when it looks the entry up. Each entry is sealed with keyed BLAKE3 under a key derived from the user's secret (spec 007 FR2), as
 //! the record of validated files is: whoever can write the cache directory cannot make an import
 //! read other modules than the files name. An entry is found by the file's whole identity
-//! ([`FileId`]), so a file rewritten or replaced (its change time moves) is summarized again. For
-//! tests, `SLEAN_INTERNAL_MODULE_SUMMARIES=<dir>` names another directory of logs, and `=0` keeps
-//! none.
+//! ([`FileId`]), so a file rewritten or replaced (its change time moves) is summarized again. Tests keep
+//! their own logs through `XDG_CACHE_HOME`; `SLEAN_OFF=module-summaries` keeps none.
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
@@ -303,10 +302,10 @@ struct Record {
 
 /// Where the logs are, or `None` when there are none.
 fn logs_dir() -> Option<PathBuf> {
-    match std::env::var_os("SLEAN_INTERNAL_MODULE_SUMMARIES") {
-        Some(v) if v == "0" => None,
-        Some(v) if !v.is_empty() => Some(PathBuf::from(v)),
-        _ => slean_config::cache_dir("module-summaries"),
+    if slean_config::env::off("module-summaries") {
+        None
+    } else {
+        slean_config::cache_dir("module-summaries")
     }
 }
 

@@ -263,16 +263,16 @@ fn prune_images(
 /// The youngest image file [`prune_images`] may remove.
 const MIN_PRUNE_AGE: std::time::Duration = std::time::Duration::from_secs(600);
 
-/// The environment of `--images`' saving or loading pass (spec 040 FR17) over image directory
-/// `dir`: images always, and saved in the process (`SLEAN_DEBUG=image-sync`), so that a saving
+/// The environment of `--images`' saving or loading pass (spec 040 FR17) whose cache home is
+/// `cache_home` (its image cache its own, [`crate::util::cache_home_owning`]): images always, and saved in the process (`SLEAN_DEBUG=image-sync`), so that a saving
 /// process's image is on disk when it exits (runtime, Dec 13: images are otherwise written by a
 /// background child about 1.5 s after the importing process exits, and the loading pass could
 /// miss them).
-fn image_pass_env(pass: &str, dir: &str, nonce: &str) -> Vec<(String, String)> {
+fn image_pass_env(pass: &str, cache_home: &str, nonce: &str) -> Vec<(String, String)> {
     [
         ("SLEAN_IMAGES", "always".to_string()),
         ("SLEAN_DEBUG", "image-sync".to_string()),
-        ("SLEAN_INTERNAL_IMAGE_DIR", dir.to_string()),
+        ("XDG_CACHE_HOME", cache_home.to_string()),
         ("SLEAN_IMAGE_PASS", format!("{pass}-{nonce}")),
     ]
     .into_iter()
@@ -650,7 +650,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     // spec 040 FR56: the image directory stays bounded: two hours, 8 GB.
     let (pruned, freed) = prune_images(
-        &work.join("images"),
+        &slean_config::cache_dir_in(&oracle_cache_home(&work), "images"),
         std::time::Duration::from_secs(2 * 3600),
         8 << 30,
     );
@@ -675,13 +675,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
         let slean = match &bin {
             Some(b) => {
-                // spec 040 FR17: images on (slean's default) with the oracle's own cache, unless
-                // the run sets its own (`--images` passes, `--slean-env`).
+                // spec 040 FR17: images on (slean's default) with the oracle's own image cache (its
+                // own cache home, the user's other caches linked), unless the run sets its own
+                // (`--images` passes, `--slean-env`).
                 let mut all = [env.clone(), extra].concat();
-                if !all.iter().any(|(k, _)| k == "SLEAN_INTERNAL_IMAGE_DIR") {
+                if !all.iter().any(|(k, _)| k == "XDG_CACHE_HOME") {
+                    let home =
+                        crate::util::cache_home_owning(&oracle_cache_home(&work), &["images"])?;
                     all.push((
-                        "SLEAN_INTERNAL_IMAGE_DIR".to_string(),
-                        work.join("images").to_string_lossy().to_string(),
+                        "XDG_CACHE_HOME".to_string(),
+                        home.to_string_lossy().to_string(),
                     ));
                 }
                 Some(Slean::with_env(b, all)?)
@@ -1106,9 +1109,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map(|d| d.as_secs())
             .unwrap_or(0)
             .to_string();
-        let dir = work.join("images").join(&nonce);
+        let home =
+            crate::util::cache_home_owning(&work.join("image-passes").join(&nonce), &["images"])?;
+        let dir = slean_config::cache_dir_in(&home, "images");
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let dir_s = dir.to_string_lossy().to_string();
+        let dir_s = home.to_string_lossy().to_string();
         // Each item's slean processes log to a file of their own, so that every item whose
         // saving pass saved an image must hit it in the loading pass.
         let save_logs = dir.with_extension("save-logs");
@@ -1393,7 +1398,7 @@ mod tests {
         for e in [&save, &hit] {
             assert!(has(e, "SLEAN_DEBUG", "image-sync"));
             assert!(has(e, "SLEAN_IMAGES", "always"));
-            assert!(has(e, "SLEAN_INTERNAL_IMAGE_DIR", "/tmp/img"));
+            assert!(has(e, "XDG_CACHE_HOME", "/tmp/img"));
         }
         assert!(has(&save, "SLEAN_IMAGE_PASS", "save-7") && has(&hit, "SLEAN_IMAGE_PASS", "hit-7"));
     }
@@ -1508,4 +1513,10 @@ fn record_landing_gate(
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::write(dir.join(format!("{source}.txt")), &line);
     }
+}
+
+/// spec 040 FR17: the oracle's cache home in its work directory `work`: its image cache its own,
+/// the user's other caches linked ([`crate::util::cache_home_owning`]).
+fn oracle_cache_home(work: &std::path::Path) -> std::path::PathBuf {
+    work.join("cache-home")
 }

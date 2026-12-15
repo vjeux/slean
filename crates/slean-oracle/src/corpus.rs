@@ -2984,13 +2984,14 @@ mod tests {
         // spec 040 FR17: the image cache a run uses is reported: off, or its directory's state.
         let off = vec![("SLEAN_IMAGES".to_string(), "0".to_string())];
         assert!(crate::slean::image_cache_state(&off).is_none());
-        let cache = dir.join("images");
+        let home = dir.join("cache-home");
+        let cache = home.join("slean").join("images");
         std::fs::create_dir_all(&cache).unwrap();
         std::fs::write(cache.join("k1"), [0u8; 10]).unwrap();
         std::fs::write(cache.join("k2.seen"), b"").unwrap();
         let on = vec![(
-            "SLEAN_INTERNAL_IMAGE_DIR".to_string(),
-            cache.to_string_lossy().to_string(),
+            "XDG_CACHE_HOME".to_string(),
+            home.to_string_lossy().to_string(),
         )];
         let state = crate::slean::image_cache_state(&on).unwrap();
         assert_eq!((state.1, state.2, state.3), (1, 10, 1));

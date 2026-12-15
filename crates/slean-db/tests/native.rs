@@ -28,10 +28,14 @@ fn lib_lean() -> PathBuf {
 fn rust_readers_find_modules_held_natively() {
     let tmp = std::env::temp_dir().join(format!("slean-db-native-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    let (dir, cache) = (tmp.join("lib"), tmp.join("cache"));
+    let home = tmp.join("cache-home");
+    let (dir, cache) = (
+        tmp.join("lib"),
+        slean_config::cache_dir_in(&home, "regions"),
+    );
     std::fs::create_dir_all(dir.join("Init")).unwrap();
     // SAFETY: this test file's only test, which sets the variable before anything reads it.
-    unsafe { std::env::set_var("SLEAN_INTERNAL_REGION_CACHE", &cache) };
+    unsafe { std::env::set_var("XDG_CACHE_HOME", &home) };
     let stock = SearchPath::new(vec![lib_lean()]);
     let closure = open_closure(&stock, &[mod_name("Init.Coe")]).unwrap();
     let names: Vec<String> = closure.iter().map(|m| m.name.join(".")).collect();

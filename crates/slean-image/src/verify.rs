@@ -6,7 +6,7 @@
 //! - **Integrity** ([`seal`], [`unseal`], [`open_sealed`]): the file ends with a keyed BLAKE3 MAC
 //!   of everything before it (in 4 MiB parts), under a per-user key ([`load_key`]: slean-config's secret, made owner-only on the first save). A
 //!   corrupted or truncated file, one written by someone without the key (a shared
-//!   `SLEAN_INTERNAL_IMAGE_DIR`), or any byte changed after the save is refused.
+//!   cache directory), or any byte changed after the save is refused.
 //! - **Code** ([`append_code_names`], [`open_sealed`], [`check_closures`]): a closure's code
 //!   pointer is never trusted from the file. The image lists its closures' functions by name; each
 //!   name must be an exported Lean function (`l_…`), and is resolved through this process's own

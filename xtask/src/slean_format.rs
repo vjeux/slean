@@ -202,7 +202,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// `leanchecker module` with `lib` on `LEAN_PATH` and the region cache under `dir`.
+/// `leanchecker module` with `lib` on `LEAN_PATH` and a cache home (so region cache) under `dir`.
 fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), String> {
     let checker = lean.with_file_name("leanchecker");
     // leanchecker runs `lean` itself: the toolchain's, first on PATH.
@@ -212,7 +212,7 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         .current_dir(dir)
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
-        .env("SLEAN_INTERNAL_REGION_CACHE", dir.join("regions"))
+        .env("XDG_CACHE_HOME", dir.join("cache-home"))
         .env_remove("SLEAN_OLEAN")
         .output()
         .map_err(|e| format!("{}: {e}", checker.display()))?;

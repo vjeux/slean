@@ -1260,7 +1260,9 @@ fn image_check_in(
     dir: &Path,
     sync: bool,
 ) -> Result<String, String> {
-    let images = dir.join("images");
+    // The check's own image cache (its cache home, the user's other caches linked).
+    let home = crate::util::cache_home_owning(&dir.join("cache-home"), &["images"])?;
+    let images = slean_config::cache_dir_in(&home, "images");
     // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
     // save lock in a missing directory reads as `busy`.
     std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
@@ -1291,7 +1293,7 @@ fn image_check_in(
         cmd.arg("check.lean")
             .current_dir(dir)
             .env("LEAN_PATH", lean_path)
-            .env("SLEAN_INTERNAL_IMAGE_DIR", &images)
+            .env("XDG_CACHE_HOME", &home)
             .env("SLEAN_IMAGES", "always")
             .env("SLEAN_LOG", format!("image={}", log.display()));
         if sync {

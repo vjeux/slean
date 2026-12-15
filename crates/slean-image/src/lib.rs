@@ -15,8 +15,8 @@
 //! lookup saw: see [`key_libs`]). Not the files' change times, which a hard link moves: a save
 //! records them with the files' digests, and a load whose file's change time moved hashes it again
 //! ([`key_files`], spec 011 FR18). Images live in slean-config's cache `images`
-//! (`$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_INTERNAL_IMAGE_DIR` for
-//! tests); `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them.
+//! (`$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; tests and the oracle keep
+//! their own through `XDG_CACHE_HOME`); `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them.
 //! `SLEAN_LOG=image-stats` says what each image saved or loaded holds and costs,
 //! `SLEAN_LOG=image=<file>` appends one line per lookup and save (hit, miss, reject with its
 //! reason, marker, save, save-failed), and `SLEAN_LOG=image-key=<file>` every part of each key
@@ -232,9 +232,6 @@ pub fn saving(var: Option<&std::ffi::OsStr>) -> bool {
 pub fn image_dir() -> Option<PathBuf> {
     if std::env::var_os("SLEAN_IMAGES").is_some_and(|v| v == "0") {
         return None;
-    }
-    if let Some(d) = std::env::var_os("SLEAN_INTERNAL_IMAGE_DIR") {
-        return Some(PathBuf::from(d));
     }
     slean_config::cache_dir("images")
 }

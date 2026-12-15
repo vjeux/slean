@@ -405,3 +405,92 @@ mod build_stamp_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// spec 007 FR1: a cache home (`XDG_CACHE_HOME`) at `home` for a run that keeps some of slean's
+/// caches to itself: the caches named in `own` (`images` for an oracle pass) are its own, and
+/// every other entry, of the user's cache home and of its `slean` directory, is a link to the
+/// user's, so that the run shares the rest (region and proof caches, other tools' caches) as it
+/// did when only the image directory was its own. Returns `home`.
+pub fn cache_home_owning(home: &Path, own: &[&str]) -> Result<PathBuf, String> {
+    let user = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
+    cache_home_owning_from(home, own, user)
+}
+
+/// [`cache_home_owning`] with the user's cache home `user`.
+fn cache_home_owning_from(
+    home: &Path,
+    own: &[&str],
+    user: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    let slean = home.join("slean");
+    std::fs::create_dir_all(&slean).map_err(|e| format!("{}: {e}", slean.display()))?;
+    if let Some(user) = user
+        && user != home
+    {
+        link_entries(&user, home, &["slean"])?;
+        link_entries(&user.join("slean"), &slean, own)?;
+    }
+    Ok(home.to_path_buf())
+}
+
+/// Links each entry of `from` but those named in `except` into `to`, where no entry of that name
+/// exists yet.
+fn link_entries(from: &Path, to: &Path, except: &[&str]) -> Result<(), String> {
+    let Ok(rd) = std::fs::read_dir(from) else {
+        return Ok(());
+    };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        if except.iter().any(|x| name == std::ffi::OsStr::new(x)) {
+            continue;
+        }
+        let dst = to.join(&name);
+        if dst.symlink_metadata().is_ok() {
+            continue;
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(e.path(), &dst)
+            .map_err(|e| format!("{}: {e}", dst.display()))?;
+        #[cfg(not(unix))]
+        let _ = dst;
+    }
+    Ok(())
+}
+
+/// `SLEAN_OFF` with `item` added to the switches this process inherited, for a child that must
+/// keep them and also switch `item` off.
+pub fn slean_off_with(item: &str) -> String {
+    match std::env::var("SLEAN_OFF") {
+        Ok(v) if !v.trim().is_empty() => format!("{v},{item}"),
+        _ => item.to_string(),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod cache_home_tests {
+    /// spec 040 FR17: a run's cache home keeps the caches it owns (an oracle pass's images) to
+    /// itself and links every other entry, slean's and other tools', to the user's.
+    #[test]
+    fn a_cache_home_owns_its_caches_and_links_the_rest() {
+        let t = std::env::temp_dir().join(format!("slean-cache-home-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&t);
+        let user = t.join("user");
+        for d in ["slean/regions", "slean/images", "other-tool"] {
+            std::fs::create_dir_all(user.join(d)).unwrap();
+        }
+        let home = t.join("home");
+        super::cache_home_owning_from(&home, &["images"], Some(user.clone())).unwrap();
+        let link = |p: &str| std::fs::read_link(home.join(p)).ok();
+        assert_eq!(link("slean/regions"), Some(user.join("slean/regions")));
+        assert_eq!(link("other-tool"), Some(user.join("other-tool")));
+        assert!(home.join("slean/images").symlink_metadata().is_err());
+        assert!(
+            link("slean").is_none(),
+            "slean's directory is the run's own"
+        );
+        let _ = std::fs::remove_dir_all(&t);
+    }
+}
