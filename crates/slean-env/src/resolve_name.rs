@@ -327,12 +327,25 @@ pub fn resolve_global_name(
     open_decls: List<OpenDecl>,
     id: Name,
 ) -> List<Prod<Name, List<LString>>> {
-    // The lookups record what they read for the query engine (slean-record): there, every
-    // resolution runs. So it does when a reserved-name predicate is Lean code (registered by a
-    // library), which may read any part of the environment.
-    if slean_record::active() || !builtin_predicates_only(&env) {
+    // A reserved-name predicate that is Lean code (registered by a library) may read any part of
+    // the environment: every resolution runs.
+    if !builtin_predicates_only(&env) {
         return resolve_global_name_uncached(env, opts, ns, open_decls, id);
     }
+    // The lookups record what they read for the query engine (slean-record): while a frame
+    // records, every resolution runs. Its answer is still the memo's (spec 030 FR27): an answer
+    // built afresh at every resolution was kept by the elaborated terms and info trees holding it,
+    // ~318 K objects (13 MiB) more in a recording lsp-proof-edit worker than in one that does not
+    // record.
+    let recorded = slean_record::active().then(|| {
+        resolve_global_name_uncached(
+            env.clone(),
+            opts,
+            ns.clone(),
+            open_decls.clone(),
+            id.clone(),
+        )
+    });
     // `backward.privateInPublic` is the only option read, and only while exporting.
     let private_in_public = env.is_exporting()
         && slean_data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false);
@@ -364,13 +377,16 @@ pub fn resolve_global_name(
         return r;
     }
     // Computed outside the memo's borrow: a registered reserved-name predicate is arbitrary code.
-    let r = resolve_global_name_uncached(
-        env.clone(),
-        opts,
-        ns.clone(),
-        open_decls.clone(),
-        key.0.clone(),
-    );
+    let r = match recorded {
+        Some(r) => r,
+        None => resolve_global_name_uncached(
+            env.clone(),
+            opts,
+            ns.clone(),
+            open_decls.clone(),
+            key.0.clone(),
+        ),
+    };
     with_global_name_memo(|m| {
         if let Some(memo) = m
             .iter_mut()
