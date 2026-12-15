@@ -170,3 +170,48 @@ fn built_in_operations_may_carry_annotations() {
         .expect("Nat.add");
     assert!(b.nat_op(add), "{b:?}");
 }
+
+/// spec 014 FR20: the quotient package's records may come in a references-first order:
+/// `Quot.lift`'s type names `Quot` but not `Quot.mk`, so it may come before `Quot.mk` (as
+/// slean-olean orders a module's records for leanchecker); `Quot.ind`, whose type names
+/// `Quot.mk`, may not come before it. (`data/quot-package.ndjson`: lean4export of a `prelude` file
+/// with `Eq` and `init_quot`, Lean v4.36.0.)
+#[test]
+fn the_quotient_package_may_come_references_first() {
+    use slean_term::Terms;
+    let text = include_str!("data/quot-package.ndjson");
+    let check = |order: &[&str]| {
+        let ex = slean_ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let name = |d: &slean_term::decl::ExportDecl| match d {
+            slean_term::decl::ExportDecl::Constant(c) => ex.store.name_to_string(c.name()),
+            _ => String::new(),
+        };
+        let (mut quots, mut decls): (Vec<_>, Vec<_>) = ex
+            .decls
+            .iter()
+            .cloned()
+            .partition(|d| name(d).starts_with("Quot"));
+        for n in order {
+            let i = quots
+                .iter()
+                .position(|d| name(d) == *n)
+                .expect("a quot record");
+            decls.push(quots.remove(i));
+        }
+        let opts = CheckOptions {
+            threads: 1,
+            ..CheckOptions::default()
+        };
+        let nbe = check_export_nbe(&ex.store, &decls, &opts).result;
+        let reference = check_export_with(&ex.store, &decls, &opts).result;
+        assert_eq!(
+            nbe.is_ok(),
+            reference.is_ok(),
+            "{order:?}: {nbe:?} {reference:?}"
+        );
+        nbe.is_ok()
+    };
+    assert!(check(&["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]));
+    assert!(check(&["Quot", "Quot.lift", "Quot.mk", "Quot.ind"]));
+    assert!(!check(&["Quot", "Quot.lift", "Quot.ind", "Quot.mk"]));
+}
