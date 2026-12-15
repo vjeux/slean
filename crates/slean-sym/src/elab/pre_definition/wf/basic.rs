@@ -25,7 +25,7 @@ pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
         return Ok(());
     }
     // `(tactic| all_goals clean_wf)`
-    let info = lean_calls::init::prelude::from_ref(core.r#ref(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(core.r#ref(), false);
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
     let clean_wf = node1(
         info.clone(),

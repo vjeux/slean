@@ -436,14 +436,14 @@ pub mod defaults {
     /// `.core default default default default`.
     static EQ_CNSTR_PROOF: LeanLazy<EqCnstrProof> = LeanLazy::new(|| {
         let e = EXPR_DEFAULT.get().clone();
-        let re: RingExpr = lean_calls::init::grind::ring::comm_solver::INST_INHABITED_EXPR_DEFAULT
+        let re: RingExpr = slean_init::lean_globals::init::grind::ring::comm_solver::INST_INHABITED_EXPR_DEFAULT
             .get()
             .clone();
         EqCnstrProof::core(e.clone(), e, re.clone(), re)
     });
     /// `{ p := default, h := default, sugar := 0, id := 0 }`.
     static EQ_CNSTR: LeanLazy<EqCnstr> = LeanLazy::new(|| {
-        let p: Poly = lean_calls::init::grind::ring::comm_solver::INST_INHABITED_POLY_DEFAULT
+        let p: Poly = slean_init::lean_globals::init::grind::ring::comm_solver::INST_INHABITED_POLY_DEFAULT
             .get()
             .clone();
         EqCnstr::mk(

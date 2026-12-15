@@ -131,7 +131,7 @@ fn mk_generalized_pattern_eq_proof(
 ) -> Res<Option<Expr>> {
     if !already_internalized(goal(m), lhs)? {
         let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = lean_calls::init::prelude::panic::<Obj>(
+        let _ = slean_init::core_data::init::prelude::panic(
             &none,
             lean_obj::LString::new(
                 "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.mkGeneralizedPatternEqProof Lean.Meta.Tactic.Grind.EMatch:569:2: assertion violation: ( __do_lift._@.Lean.Meta.Tactic.Grind.EMatch.2767552800._hygCtx._hyg.124.0 )\n  -- We use `dsimp` here to ensure terms such as `Nat.succ x` are normalized as `x+1`.\n  ",
@@ -374,7 +374,7 @@ fn apply_assignment(m: &mut EMatchM<'_>, c: &mut Choice, mvars: &[Expr]) -> Res<
             Some(v) => v.clone(),
             None => {
                 let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-                let _ = lean_calls::init::prelude::panic::<Obj>(
+                let _ = slean_init::core_data::init::prelude::panic(
                     &none,
                     lean_obj::LString::new(
                         "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",

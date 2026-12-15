@@ -49,7 +49,7 @@ pub fn elab_grind_annotated(
         return slean_tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let date_stx = slean_tactic::syntax::arg(stx, 1);
-    let date_value = lean_calls::init::meta::defs::get_string(
+    let date_value = slean_init::core_data::init::meta::defs::tsyntax_get_string(
         &lean_types::init::prelude::TSyntax::from_obj(date_stx.into_obj()),
     );
     match slean_init::system::lean_std::time::format::plain_date_parse(date_value).view() {

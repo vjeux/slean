@@ -200,7 +200,7 @@ pub fn with_inlining(
 pub fn throw_max_rec_depth<T>(s: &mut LcnfSimpM<'_>) -> Res<T> {
     let stack: Vec<Name> = s.ctx().inline_stack().iter().cloned().collect();
     let Some((decl_name, rest)) = stack.split_first() else {
-        let msg = lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+        let msg = slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
             .get()
             .clone();
         return throw_error(compiler(s), msg.as_str());

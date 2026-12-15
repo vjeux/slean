@@ -597,7 +597,7 @@ pub fn elab_idbg_core(
         lean_types::init::system::file_path::FilePath::from_obj(file_name.into_obj()),
     )
     .map_err(|e| io_err(m, e))?;
-    let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+    let pos = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
         Some(p) => {
             use lean_types::init::prelude::PosRawApi;
             p.byte_idx().clone()
@@ -607,7 +607,7 @@ pub fn elab_idbg_core(
     let site_key = format!(
         "{}:{}",
         LString::from_obj(file_name.into_obj()).as_str(),
-        lean_calls::init::data::repr::repr_fast(pos).as_str()
+        slean_init::core_data::init::data::repr::nat_repr_fast(pos).as_str()
     );
     let site_id =
         LString::new(&lean_calls::init::prelude::hash(&LString::new(&site_key)).to_string());
@@ -741,7 +741,7 @@ pub fn elab_idbg_core(
             .map(|_| unit())
             .map_err(|e| e.into_obj())
         });
-        let desc = lean_calls::init::data::to_string::name::to_string(
+        let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
             slean_core::private_name::mk_private_name_core(
                 name_of("Lean.Elab.Idbg"),
                 name_of("Lean.Elab.Do.elabIdbgCore"),
@@ -771,7 +771,7 @@ pub fn elab_idbg_core(
         slean_env::core_m_ops::log_snapshot_task(m.inner_mut().inner_mut(), snap)?;
     }
     // the program's side: `Lean.Idbg.idbgClientLoop siteId imports apply >>= fun _ => body`
-    let site_lit = lean_calls::init::meta::defs::mk_str_lit(
+    let site_lit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
         site_id,
         lean_types::init::prelude::SourceInfo::none(),
     );
@@ -893,16 +893,18 @@ fn quote_client_loop(
     use lean_types::init::prelude::{Preresolved, PreresolvedApi};
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     let rf = m.inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&rf, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
     let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
-    let val = lean_calls::init::prelude::lean_add_macro_scope(
+    let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         IDBG_CLIENT_LOOP.get().clone(),
         cold.curr_macro_scope().clone(),
     );
     let ident = Syntax::ident(
         info.clone(),
-        lean_calls::init::prelude::to_raw_substring_prime(LString::new("Lean.Idbg.idbgClientLoop")),
+        slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
+            "Lean.Idbg.idbgClientLoop",
+        )),
         val,
         List::from_vec(vec![Preresolved::decl(
             IDBG_CLIENT_LOOP.get().clone(),
@@ -911,22 +913,27 @@ fn quote_client_loop(
     );
     let null = name_of("null");
     let raw = |s: TSyntax| Syntax::from_obj(s.into_obj());
-    let args = lean_calls::init::prelude::node3(
+    let args = slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         null.clone(),
         raw(site_lit),
         raw(imports),
         raw(closure),
     );
-    let app =
-        lean_calls::init::prelude::node2(info.clone(), PARSER_TERM_APP.get().clone(), ident, args);
-    let hole = lean_calls::init::prelude::node1(
+    let app = slean_init::core_data::init::prelude::syntax_node2(
+        info.clone(),
+        PARSER_TERM_APP.get().clone(),
+        ident,
+        args,
+    );
+    let hole = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         PARSER_TERM_HOLE.get().clone(),
         Syntax::atom(info.clone(), LString::new("_")),
     );
-    let binders = lean_calls::init::prelude::node1(info.clone(), null.clone(), hole);
-    let basic = lean_calls::init::prelude::node4(
+    let binders =
+        slean_init::core_data::init::prelude::syntax_node1(info.clone(), null.clone(), hole);
+    let basic = slean_init::core_data::init::prelude::syntax_node4(
         info.clone(),
         PARSER_TERM_BASIC_FUN.get().clone(),
         binders,
@@ -934,13 +941,13 @@ fn quote_client_loop(
         Syntax::atom(info.clone(), LString::new("=>")),
         raw(body),
     );
-    let fun = lean_calls::init::prelude::node2(
+    let fun = slean_init::core_data::init::prelude::syntax_node2(
         info.clone(),
         PARSER_TERM_FUN.get().clone(),
         Syntax::atom(info.clone(), LString::new("fun")),
         basic,
     );
-    lean_calls::init::prelude::node3(
+    slean_init::core_data::init::prelude::syntax_node3(
         info.clone(),
         TERM_BIND.get().clone(),
         app,
@@ -1137,9 +1144,10 @@ pub fn recv_msg(
         }
         header.extend_from_slice(&chunk);
     }
-    let Some(len_str) = lean_calls::init::data::string::basic::from_utf8_q(byte_array(&header))
-        .get()
-        .cloned()
+    let Some(len_str) =
+        slean_init::core_data::init::data::string::basic::string_from_utf8_q(byte_array(&header))
+            .get()
+            .cloned()
     else {
         return Err(user_error("idbg: invalid header"));
     };
@@ -1160,7 +1168,7 @@ pub fn recv_msg(
         };
         payload.extend_from_slice(&bytes_of(&chunk));
     }
-    match lean_calls::init::data::string::basic::from_utf8_q(byte_array(&payload))
+    match slean_init::core_data::init::data::string::basic::string_from_utf8_q(byte_array(&payload))
         .get()
         .cloned()
     {
@@ -1228,7 +1236,8 @@ fn core_exception_io_error(e: lean_types::lean::exception::Exception) -> IoErr {
             match slean_env::internal_exception_id::get_name(id) {
                 Ok(n) => format!(
                     "internal exception {}",
-                    lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
+                        .as_str()
                 ),
                 Err(_) => {
                     use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
@@ -1256,7 +1265,7 @@ fn idbg_run_core(
     use lean_types::lean::data::options::OptionApi as _;
     let state = lean_types::compat::core_state_mk(
         env,
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::small(1)),
         NameGenerator::mk(
@@ -1327,7 +1336,7 @@ fn idbg_run_core(
         init_heartbeats,
         slean_env::core_m::get_max_heartbeats(&empty),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         LOption::none(),

@@ -84,7 +84,7 @@ pub fn get_do_seq_elems(do_seq: Syntax) -> List<Syntax> {
         return List::nil();
     };
     List::from_vec(
-        lean_calls::init::prelude::get_args(&items)
+        slean_init::core_data::init::prelude::syntax_get_args(&items)
             .iter()
             .map(|a| arg(a, 0))
             .collect(),
@@ -349,7 +349,7 @@ pub fn vars_to_message_data(vars: LArray<Syntax>) -> MessageData {
         .iter()
         .map(|n| {
             slean_data::vocab::message::message_of_name(
-                lean_calls::init::prelude::simp_macro_scopes(crate::do_::basic::get_id(n)),
+                slean_init::core_data::init::prelude::name_simp_macro_scopes(crate::do_::basic::get_id(n)),
             )
         })
         .collect();
@@ -523,7 +523,7 @@ pub fn mk_do_seq(do_elems: LArray<Syntax>) -> Syntax {
         })
         .collect();
     Syntax::from_obj(
-        lean_calls::init::prelude::mk_node(
+        slean_init::core_data::init::prelude::mk_node(
             name_of(&["Lean", "Parser", "Term", "doSeqIndent"]),
             LArray::new().push(mk_null_node(larray(items))),
         )
@@ -555,7 +555,7 @@ pub fn is_do_expr_q(do_elem: Syntax) -> LOption<Syntax> {
 pub fn is_mutable_let(do_elem: Syntax) -> bool {
     let k = kind(&do_elem);
     (name_is(&k, &K_DO_LET_ARROW) || name_is(&k, &K_DO_LET) || name_is(&k, &K_DO_LET_ELSE))
-        && !lean_calls::init::meta::defs::is_none(&arg(&do_elem, 1))
+        && !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_elem, 1))
 }
 
 /// `ToCodeBlock.getTryCatchUpdatedVars tryCode catches finallyCode?`.
@@ -602,8 +602,8 @@ pub fn to_term_kind_is_regular(k: lean_types::lean::elab::r#do::legacy::Kind) ->
 
 /// `ToTerm.mkJmp ref j args`: `j args`, the jump to a join point.
 pub fn to_term_mk_jmp(r: &Syntax, j: Name, args: LArray<Syntax>) -> Syntax {
-    let f = lean_calls::init::meta::defs::mk_ident_from(r, j, false);
-    Syntax::from_obj(lean_calls::init::meta::defs::mk_app(f, args.into_obj()).into_obj())
+    let f = slean_init::core_data::init::meta::defs::mk_ident_from(r, j, false);
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::syntax_mk_app(f, args.into_obj()).into_obj())
 }
 
 // ---- `ToCodeBlock`: the quotation-free parts of the code-block builder (`ToCodeBlock.M`). ----
@@ -646,7 +646,7 @@ fn tcb_with_ref<T>(
 ) -> T {
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().inner().ctx();
-    let r = lean_calls::init::prelude::replace_ref(r, core.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, core.r#ref());
     let ctx = slean_core::rt::core_m::copy_of(core).with_ref(r);
     let mut t = m.map_inner(|t| t.map_inner(|meta| meta.map_inner(|c| c.rebind(&ctx))));
     x(&mut t)
@@ -690,7 +690,7 @@ pub fn check_reassignable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>) -> R<()
     for x in xs.iter() {
         let n = crate::do_::basic::get_id(x);
         if !mutable_vars.contains(name_cmp, &n) {
-            let s = lean_calls::init::prelude::simp_macro_scopes(n);
+            let s = slean_init::core_data::init::prelude::name_simp_macro_scopes(n);
             let of = || slean_data::vocab::message::message_of_name(s.clone());
             let msg = dm::msg(vec![
                 text("`"),
@@ -718,7 +718,7 @@ pub fn check_not_shadowing_mutable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>
             let msg = dm::msg(vec![
                 text("mutable variable `"),
                 slean_data::vocab::message::message_of_name(
-                    lean_calls::init::prelude::simp_macro_scopes(n),
+                    slean_init::core_data::init::prelude::name_simp_macro_scopes(n),
                 ),
                 text("` cannot be shadowed"),
             ]);
@@ -843,7 +843,7 @@ pub fn do_match_to_code(
     let opt_motive = arg(&do_match, 3);
     let discrs = arg(&do_match, 4);
     // Array of `doMatchAlt`
-    let match_alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&arg(&do_match, 6), 0))
+    let match_alts: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&arg(&do_match, 6), 0))
         .iter()
         .flat_map(|a| {
             let alt = lean_types::init::prelude::TSyntax::from_obj(a.clone().into_obj());
@@ -856,7 +856,7 @@ pub fn do_match_to_code(
     let mut alts = Vec::with_capacity(match_alts.len());
     for match_alt in match_alts {
         let patterns = arg(&arg(&match_alt, 1), 0);
-        let pats = lean_calls::init::meta::defs::get_sep_args(&patterns);
+        let pats = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&patterns);
         let vars = crate::do_::legacy::get_patterns_vars_ex(m.inner_mut(), &pats)?;
         tcb_with_ref(m, &patterns, |m| check_not_shadowing_mutable(m, &vars))?;
         let rhs = arg(&match_alt, 3);
@@ -1124,7 +1124,7 @@ pub fn mk_ite(
     then_branch: CodeBlock,
     else_branch: CodeBlock,
 ) -> R<CodeBlock> {
-    let x_q = lean_calls::init::prelude::get_optional_q(&opt_ident);
+    let x_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&opt_ident);
     let p = homogenize(m, then_branch, else_branch)?;
     let (then_branch, else_branch) = (p.view().0.clone(), p.view().1.clone());
     Ok(CodeBlock::mk(
@@ -1277,7 +1277,7 @@ pub fn get_do_have_vars(m: &mut TermM<'_>, do_have: &Syntax) -> R<LArray<Syntax>
 /// `getDoLetRecVars doLetRec`.
 pub fn get_do_let_rec_vars(m: &mut TermM<'_>, do_let_rec: &Syntax) -> R<LArray<Syntax>> {
     // letRecDecls is an array of `(group (optional attributes >> letDecl))`
-    let let_rec_decls = lean_calls::init::meta::defs::get_sep_args(&arg(&arg(do_let_rec, 1), 0));
+    let let_rec_decls = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&arg(do_let_rec, 1), 0));
     let mut all_vars: Vec<Syntax> = Vec::new();
     for p in let_rec_decls.iter() {
         let vars = get_let_decl_vars(m, &arg(p, 2))?;
@@ -1419,7 +1419,7 @@ pub fn do_return_to_code(
     tcb_with_ref(m, do_return, |m| {
         ensure_eos(m, do_elems)?;
         let arg_opt = arg(&dr, 1);
-        let a = if lean_calls::init::meta::defs::is_none(&arg_opt) {
+        let a = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg_opt) {
             Syntax::from_obj(tcb_lift_macro(m, |c, st| {
                 crate::do_::legacy::mk_unit(c, st).into_obj()
             })?)
@@ -1437,23 +1437,23 @@ pub fn do_match_expr_to_code(
     do_elems: List<Syntax>,
 ) -> R<CodeBlock> {
     let r = do_match_expr.clone();
-    let meta = lean_calls::init::meta::defs::is_none(&arg(&do_match_expr, 1));
+    let meta = slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_match_expr, 1));
     let discr = arg(&do_match_expr, 2);
     // Array of `doMatchExprAlt`
-    let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&arg(&do_match_expr, 4), 0))
+    let alts: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&arg(&do_match_expr, 4), 0))
         .iter()
         .cloned()
         .collect();
     let mut new_alts = Vec::with_capacity(alts.len());
     for alt in alts {
         let pat = arg(&alt, 1);
-        let var_q = if lean_calls::init::meta::defs::is_none(&arg(&pat, 0)) {
+        let var_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&pat, 0)) {
             None
         } else {
             Some(arg(&arg(&pat, 0), 0))
         };
         let fun_name = arg(&pat, 1);
-        let pvars = lean_calls::init::prelude::get_args(&arg(&pat, 2));
+        let pvars = slean_init::core_data::init::prelude::syntax_get_args(&arg(&pat, 2));
         let rhs = arg(&alt, 3);
         let rhs = crate::do_::legacy::do_seq_to_code(m, get_do_seq_elems(rhs))?;
         new_alts.push(AltExpr::<CodeBlock>::mk(
@@ -1520,7 +1520,7 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
                 .check_system("`do`-expander")?;
             let d1 = do_elem.clone();
             let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                lean_calls::init::prelude::expand_macro_q(d1.clone(), c, st).into_obj()
+                slean_init::core_data::init::prelude::macro_expand_macro_q(d1.clone(), c, st).into_obj()
             })?);
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::cons(d.clone(), do_elems_rest));
@@ -1601,8 +1601,8 @@ fn do_elem_to_code(
     } else if name_is(&k, &K_DO_UNLESS) {
         do_unless_to_code(m, &do_elem, do_elems)
     } else if name_is(&k, &K_DO_REPEAT) {
-        if !(lean_calls::init::meta::defs::is_none(&arg(&do_elem, 1))
-            && lean_calls::init::meta::defs::is_none(&arg(&do_elem, 2)))
+        if !(slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_elem, 1))
+            && slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_elem, 2)))
         {
             return crate::do_::basic::throw_unsupported_syntax();
         }
@@ -1844,7 +1844,7 @@ pub fn to_term_mk_ite(
     st: MSt,
 ) -> MRes<Syntax> {
     let q = crate::quote::Q::of_macro(ctx);
-    if lean_calls::init::meta::defs::is_none(opt_ident) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(opt_ident) {
         // ``(if $cond then $thenBranch else $elseBranch)``
         return mres_ok(
             q.node(
@@ -2066,7 +2066,7 @@ fn macro_with_ref_fresh<T: Value>(
     x: impl FnOnce(&MCtx, MSt) -> MRes<T>,
 ) -> MRes<T> {
     use lean_types::init::prelude::{ContextApi as _, StateApi as _};
-    let rr = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let rr = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     let fresh = st.macro_scope().clone();
     let st = st.with_macro_scope(lean_obj::Nat::add(&fresh, &lean_obj::Nat::small(1)));
     let c2 = ctx.clone().with_ref(rr).with_curr_macro_scope(fresh);
@@ -2168,7 +2168,7 @@ pub fn seq_to_term(
     let a2 = action.clone();
     macro_with_ref_fresh(&action, ctx, st, move |ctx, st| {
         let q = crate::quote::Q::of_macro(ctx);
-        let ak = lean_calls::init::prelude::get_kind(a2.clone());
+        let ak = slean_init::core_data::init::prelude::syntax_get_kind(a2.clone());
         let prefixed = |kind: &'static LeanLazy<Name>, kw: &str| {
             q.node(
                 kind.get(),
@@ -2187,7 +2187,7 @@ pub fn seq_to_term(
         // `withRef action ``(($action : $((←read).m) PUnit))`
         let action = {
             use lean_types::init::prelude::ContextApi as _;
-            let rr = lean_calls::init::prelude::replace_ref(&a2, ctx.r#ref());
+            let rr = slean_init::core_data::init::prelude::replace_ref(&a2, ctx.r#ref());
             let c2 = ctx.clone().with_ref(rr);
             let q2 = crate::quote::Q::of_macro(&c2);
             let ty = q_app_n(
@@ -2254,7 +2254,7 @@ fn macro_error<T: Value>(r: &Syntax, msg: &str, st: MSt) -> MRes<T> {
 /// `withRef r x` in `MacroM`.
 fn macro_with_ref<T: Value>(r: &Syntax, ctx: &MCtx, x: impl FnOnce(&MCtx) -> MRes<T>) -> MRes<T> {
     use lean_types::init::prelude::ContextApi as _;
-    let rr = lean_calls::init::prelude::replace_ref(r, ctx.r#ref());
+    let rr = slean_init::core_data::init::prelude::replace_ref(r, ctx.r#ref());
     x(&ctx.clone().with_ref(rr))
 }
 
@@ -2272,7 +2272,7 @@ fn mk_node_none(k: &Name, args: Vec<Syntax>) -> Syntax {
 fn mk_atom_from(src: &Syntax, val: &str) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
     Syntax::atom(
-        lean_calls::init::prelude::from_ref(src, false),
+        slean_init::core_data::init::prelude::source_info_from_ref(src, false),
         lean_obj::LString::new(val),
     )
 }
@@ -2287,7 +2287,7 @@ pub fn decl_to_term(
 ) -> MRes<Syntax> {
     let d = decl.clone();
     macro_with_ref_fresh(&decl, ctx, st, move |ctx, st| {
-        let kind = lean_calls::init::prelude::get_kind(d.clone());
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(d.clone());
         let is = |kk: &'static LeanLazy<Name>| crate::dm::name_eq(&kind, kk.get());
         let q = crate::quote::Q::of_macro(ctx);
         if is(&QK_DO_LET) {
@@ -2310,7 +2310,7 @@ pub fn decl_to_term(
         if is(&QK_DO_LET_ARROW) {
             let a = arg(&d, 3);
             if crate::dm::name_eq(
-                &lean_calls::init::prelude::get_kind(a.clone()),
+                &slean_init::core_data::init::prelude::syntax_get_kind(a.clone()),
                 QK_DO_ID_DECL.get(),
             ) {
                 let id = arg(&a, 0);
@@ -2320,7 +2320,7 @@ pub fn decl_to_term(
                     Some(action) => {
                         // `withRef action `(($action : $((← read).m) $type))`
                         let action = {
-                            let rr = lean_calls::init::prelude::replace_ref(action, {
+                            let rr = slean_init::core_data::init::prelude::replace_ref(action, {
                                 use lean_types::init::prelude::ContextApi as _;
                                 ctx.r#ref()
                             });
@@ -2354,7 +2354,7 @@ pub fn decl_to_term(
         }
         if is(&QK_DO_HAVE) {
             // The `have` term is of the form  `"have " >> letDecl >> optSemicolon termParser`
-            let mut args: Vec<Syntax> = lean_calls::init::prelude::get_args(&d)
+            let mut args: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&d)
                 .iter()
                 .cloned()
                 .collect();
@@ -2368,7 +2368,7 @@ pub fn decl_to_term(
 
 /// `quote s` of a string literal (`Syntax.mkStrLit`).
 fn mk_str_lit(s: &str) -> Syntax {
-    let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(s));
+    let quoted = slean_init::core_data::init::data::repr::string_quote(lean_obj::LString::new(s));
     use lean_types::init::prelude::SyntaxApi;
     let atom = Syntax::atom(lean_types::init::prelude::SourceInfo::none(), quoted);
     mk_node_none(&name_of(&["str"]), vec![atom])
@@ -2404,24 +2404,24 @@ pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MR
             )
         };
         if crate::dm::name_eq(
-            &lean_calls::init::prelude::get_kind(r.clone()),
+            &slean_init::core_data::init::prelude::syntax_get_kind(r.clone()),
             QK_DO_REASSIGN.get(),
         ) {
             let d = arg(&r, 0);
-            let dk = lean_calls::init::prelude::get_kind(d.clone());
+            let dk = slean_init::core_data::init::prelude::syntax_get_kind(d.clone());
             // `(doElem| $x:ident := $rhs)`
             if crate::dm::name_eq(&dk, QK_LET_ID_DECL_NO_BINDERS.get()) {
                 let x = arg(&arg(&d, 0), 0);
                 if crate::dm::name_eq(
-                    &lean_calls::init::prelude::get_kind(arg(&d, 0)),
+                    &slean_init::core_data::init::prelude::syntax_get_kind(arg(&d, 0)),
                     QK_LET_ID.get(),
                 ) && crate::dm::name_eq(
-                    &lean_calls::init::prelude::get_kind(x.clone()),
+                    &slean_init::core_data::init::prelude::syntax_get_kind(x.clone()),
                     QK_IDENT.get(),
-                ) && lean_calls::init::prelude::matches_null(
+                ) && slean_init::core_data::init::prelude::syntax_matches_null(
                     arg(&d, 1),
                     &lean_obj::Nat::small(0),
-                ) && lean_calls::init::prelude::matches_null(
+                ) && slean_init::core_data::init::prelude::syntax_matches_null(
                     arg(&d, 2),
                     &lean_obj::Nat::small(0),
                 ) {
@@ -2441,8 +2441,8 @@ pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MR
             }
             // `(doElem| $e:term := $rhs)`
             if crate::dm::name_eq(&dk, QK_LET_PAT_DECL.get())
-                && lean_calls::init::prelude::matches_null(arg(&d, 1), &lean_obj::Nat::small(0))
-                && lean_calls::init::prelude::matches_null(arg(&d, 2), &lean_obj::Nat::small(0))
+                && slean_init::core_data::init::prelude::syntax_matches_null(arg(&d, 1), &lean_obj::Nat::small(0))
+                && slean_init::core_data::init::prelude::syntax_matches_null(arg(&d, 2), &lean_obj::Nat::small(0))
             {
                 let (e, rhs) = (arg(&d, 0), arg(&d, 4));
                 let decl = q.node(
@@ -2503,7 +2503,7 @@ pub fn mk_join_point(
             .collect();
         // `mkIdentFromRef j`
         let jid = Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_ident_from(ctx.r#ref(), j.clone(), false).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident_from(ctx.r#ref(), j.clone(), false).into_obj(),
         );
         let ty = q_app_n(
             &q,
@@ -2744,7 +2744,7 @@ fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax
                     return MRes::error(a0.clone(), a1.clone());
                 }
             };
-            let hole = lean_calls::init::meta::defs::mk_hole(r#ref, false);
+            let hole = slean_init::core_data::init::meta::defs::mk_hole(r#ref, false);
             let else_alt = mk_node_none(
                 QK_MATCH_EXPR_ELSE_ALT.get(),
                 vec![
@@ -3844,13 +3844,13 @@ pub fn do_let_arrow_to_code(
     if name_is(&dk, &QK_DO_PAT_DECL) {
         let (pattern, opt_type, do_elem, opt_else) =
             (arg(&decl, 0), arg(&decl, 1), arg(&decl, 3), arg(&decl, 4));
-        let ty = if lean_calls::init::meta::defs::is_none(&opt_type) {
+        let ty = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_type) {
             None
         } else {
             Some(arg(&arg(&opt_type, 0), 1))
         };
         let is_mut = is_mutable_let(do_let_arrow.clone());
-        if lean_calls::init::meta::defs::is_none(&opt_else) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_else) {
             let aux = tcb_with_fresh_macro_scope(m, |m| {
                 let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
                 // `(do let%$doLetArrow __discr $[: $ty]? ← $doElem; let%$doLetArrow $[mut]? $pattern:term := __discr)`
@@ -3980,8 +3980,8 @@ pub fn do_reassign_arrow_to_code(
     if name_is(&dk, &QK_DO_PAT_DECL) {
         let (pattern, opt_type, do_elem, opt_else) =
             (arg(&decl, 0), arg(&decl, 1), arg(&decl, 3), arg(&decl, 4));
-        if lean_calls::init::meta::defs::is_none(&opt_else) {
-            let ty = if lean_calls::init::meta::defs::is_none(&opt_type) {
+        if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_else) {
+            let ty = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_type) {
                 None
             } else {
                 Some(arg(&arg(&opt_type, 0), 1))
@@ -4239,19 +4239,19 @@ pub fn do_for_to_code(
 ) -> R<CodeBlock> {
     // The `invariant` and `decreasing` clauses elaborate to `vcgen` gadgets, which only the new
     // `do` elaborator builds.
-    if !(lean_calls::init::meta::defs::is_none(&arg(&do_for, 2))
-        && lean_calls::init::meta::defs::is_none(&arg(&do_for, 3)))
+    if !(slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_for, 2))
+        && slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_for, 3)))
     {
         return crate::do_::basic::throw_unsupported_syntax();
     }
-    let decls: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&arg(&do_for, 1))
+    let decls: Vec<Syntax> = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&do_for, 1))
         .iter()
         .cloned()
         .collect();
     if decls.len() > 1 {
         // Extract second element
         let decl = decls[1].clone();
-        if !lean_calls::init::meta::defs::is_none(&arg(&decl, 0)) {
+        if !slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&decl, 0)) {
             return term_throw_error_at(
                 m.inner_mut(),
                 &arg(&decl, 0),
@@ -4377,7 +4377,7 @@ pub fn do_for_to_code(
             let mut sep = Vec::new();
             for (i, d) in rest_decls.iter().enumerate() {
                 if i > 0 {
-                    sep.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+                    sep.push(slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new(
                         ",",
                     )));
                 }
@@ -4401,7 +4401,7 @@ pub fn do_for_to_code(
     let df = do_for.clone();
     tcb_with_ref(m, &df, move |m| {
         let d0 = decls[0].clone();
-        let h_q = if lean_calls::init::meta::defs::is_none(&arg(&d0, 0)) {
+        let h_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&d0, 0)) {
             None
         } else {
             Some(arg(&arg(&d0, 0), 0))
@@ -4631,11 +4631,11 @@ pub fn do_try_to_code(
     let try_code = do_seq_to_code(m, get_do_seq_elems(arg(&do_try, 1)))?;
     let opt_finally = arg(&do_try, 3);
     let mut catches: Vec<Catch> = Vec::new();
-    for catch_stx in lean_calls::init::prelude::get_args(&arg(&do_try, 2)).iter() {
+    for catch_stx in slean_init::core_data::init::prelude::syntax_get_args(&arg(&do_try, 2)).iter() {
         let ck = kind(catch_stx);
         if name_is(&ck, &QK_DO_CATCH) {
             let x = arg(catch_stx, 1);
-            if lean_calls::init::prelude::is_ident(&x) {
+            if slean_init::core_data::init::prelude::syntax_is_ident(&x) {
                 let xs = LArray::from_vec(vec![x.clone()]);
                 tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &xs))?;
             }
@@ -4670,7 +4670,7 @@ pub fn do_try_to_code(
             return tcb_throw_error(m, text("unexpected kind of `catch`"));
         }
     }
-    let finally_q = if lean_calls::init::meta::defs::is_none(&opt_finally) {
+    let finally_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_finally) {
         None
     } else {
         Some(do_seq_to_code(
@@ -4724,7 +4724,7 @@ pub fn do_try_to_code(
         let q = crate::quote::Q::of_core(m.inner().inner().inner().ctx());
         // `(fun $(«catch».x):ident => $catchTerm)`
         let f = q_paren(&q, q_fun_n(&q, vec![c.x().clone()], catch_term));
-        let t = if lean_calls::init::meta::defs::is_none(c.opt_type()) {
+        let t = if slean_init::core_data::init::meta::defs::syntax_is_none(c.opt_type()) {
             // ``(MonadExcept.tryCatch $term (fun $(«catch».x):ident => $catchTerm))``
             q_app_n(
                 &q,
@@ -4827,7 +4827,7 @@ fn expand_nested_action_aux(
             a.len() == lifts.len()
                 && a.iter()
                     .zip(lifts.iter())
-                    .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(x, y))
+                    .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(x, y))
         };
         if !alts.iter().all(|a| same(&a.1)) {
             return term_throw_error_at(
@@ -4883,7 +4883,7 @@ fn expand_nested_action_aux(
                     use lean_types::lean::core_m::StateApi as _;
                     m.inner().inner().inner().with_state(|s| s.env().clone())
                 };
-                let ak = lean_calls::init::prelude::get_kind(a.clone());
+                let ak = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
                 slean_parser::safe::entries2::get_parser_category(env, QK_DO_ELEM_CAT.get())
                     .get()
                     .map(|c| crate::do_::basic::kinds_contains(c.kinds().as_obj(), &ak))
@@ -4911,7 +4911,7 @@ fn expand_nested_action_aux(
                 lean_obj::Nat::small(st.len()),
             );
             let id = Syntax::from_obj(
-                lean_calls::init::meta::defs::mk_ident_from(core.r#ref(), n, false).into_obj(),
+                slean_init::core_data::init::meta::defs::mk_ident_from(core.r#ref(), n, false).into_obj(),
             );
             // `(doElem| let $id:ident ← $term:term)`
             let q = crate::quote::Q::of_core(core);
@@ -4964,7 +4964,7 @@ pub fn expand_nested_action(
     // `withFreshMacroScope (MonadQuotation.addMacroScope `__do_lift)`
     let base_id = tcb_with_fresh_macro_scope(m, |m| {
         let cold = m.inner().inner().inner().ctx().to_cold().clone();
-        lean_calls::init::prelude::lean_add_macro_scope(
+        slean_init::core_data::init::prelude::add_macro_scope(
             cold.quot_context().clone(),
             name_of(&["__do_lift"]),
             cold.curr_macro_scope().clone(),
@@ -4989,7 +4989,7 @@ lkinds! {
 }
 
 fn lmatches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &lean_obj::Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &lean_obj::Nat::small(n))
 }
 
 /// `expandDoIf? stx` (private): an `if` with `else if`s or `if let`s as nested `if`s and
@@ -5012,7 +5012,7 @@ pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>>
     // `(doElem|if $cond:doIfCond then $t $[else if $conds:doIfCond then $ts]* $[else $e?]?)`
     let mut conds = Vec::new();
     let mut ts = Vec::new();
-    for v in lean_calls::init::prelude::get_args(&arg(stx, 4)).iter() {
+    for v in slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 4)).iter() {
         if !(is_kind(v, &QK_GROUP) && is_kind(&arg(v, 0), &QK_GROUP)) {
             return none(st);
         }
@@ -5020,7 +5020,7 @@ pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>>
         ts.push(arg(v, 3));
     }
     let opt = arg(stx, 5);
-    let e_q = if lean_calls::init::meta::defs::is_none(&opt) {
+    let e_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
     } else if lmatches_null(&opt, 2) {
         Some(arg(&opt, 1))
@@ -5163,11 +5163,11 @@ pub fn get_let_id_vars(let_id: Syntax) -> LArray<Syntax> {
     }
     // def letId := leading_parser binderIdent <|> hygieneInfo
     let a = arg(&let_id, 0);
-    if lean_calls::init::prelude::is_ident(&a) {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&a) {
         LArray::from_vec(vec![a])
     } else if is_kind(&a, &QK_HYGIENE_INFO) {
         let t = lean_types::init::prelude::TSyntax::from_obj(a.into_obj());
-        let id = lean_calls::init::meta::defs::hygiene_info_mk_ident(&t, name_of(&["this"]), true);
+        let id = slean_init::core_data::init::meta::defs::hygiene_info_mk_ident(&t, name_of(&["this"]), true);
         LArray::from_vec(vec![Syntax::from_obj(id.into_obj())])
     } else {
         LArray::new()
@@ -5217,7 +5217,7 @@ fn code_block_to_message_data_loop(us: &MessageData, c: Code) -> MessageData {
     use lean_types::lean::elab::r#do::legacy::{AltApi, AltExprApi};
     let lp = |c: &Code| code_block_to_message_data_loop(us, c.clone());
     let simp = |n: &Name| {
-        slean_data::vocab::message::message_of_name(lean_calls::init::prelude::simp_macro_scopes(
+        slean_data::vocab::message::message_of_name(slean_init::core_data::init::prelude::name_simp_macro_scopes(
             n.clone(),
         ))
     };

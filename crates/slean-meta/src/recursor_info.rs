@@ -568,9 +568,10 @@ pub fn attribute_recursor_get_major_pos(
             Err(lean_types::lean::exception::Exception::error(r, msg))
         })
     }
-    if lean_calls::init::prelude::get_kind(stx.clone()) == *K_ATTR_RECURSOR.get() {
-        let arg = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-        let pos = lean_calls::init::meta::defs::is_nat_lit_q(&arg)
+    if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == *K_ATTR_RECURSOR.get()
+    {
+        let arg = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
+        let pos = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg)
             .get()
             .cloned()
             .unwrap_or_else(|| Nat::small(0));

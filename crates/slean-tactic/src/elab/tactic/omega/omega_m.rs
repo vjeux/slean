@@ -668,10 +668,10 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
     let mut index = Nat::small(0);
     st.update(|c| {
         let atoms = c.atoms().clone();
-        let size = lean_calls::lean_std::data::hash_map::basic::size(
-            &expr_beq(),
-            &expr_hashable(),
-            &atoms,
+        let size = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_size(
+            ::lean_obj::retype_ref(&expr_beq()),
+            ::lean_obj::retype_ref(&expr_hashable()),
+            ::lean_obj::retype_ref(&atoms),
         );
         index = size.clone();
         let atoms = lean_calls::lean_std::data::hash_map::basic::insert(

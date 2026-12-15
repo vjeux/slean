@@ -531,30 +531,42 @@ pub mod monad_entries {
         let nil = lean_types::init::prelude::Inhabited::<List<CodeDecl>>::from_obj(
             List::<CodeDecl>::nil().into_obj(),
         );
-        lean_calls::lean_std::data::hash_map::basic::get_bang(
-            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
-                .get()
-                .clone(),
-            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
-                .get()
-                .clone(),
-            &nil,
-            arms,
-            d.clone(),
+        ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_bang(
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype_ref(&nil),
+                ::lean_obj::retype_ref(arms),
+                ::lean_obj::retype(d.clone()),
+            ),
         )
     }
 
     fn arms_insert(arms: ArmsMap, d: LeanDecision, v: List<CodeDecl>) -> ArmsMap {
-        lean_calls::lean_std::data::hash_map::basic::insert(
-            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
-                .get()
-                .clone(),
-            crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
-                .get()
-                .clone(),
-            arms,
-            d,
-            v,
+        ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype(
+                    crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION
+                        .get()
+                        .clone(),
+                ),
+                ::lean_obj::retype(arms),
+                ::lean_obj::retype(d),
+                ::lean_obj::retype(v),
+            ),
         )
     }
 

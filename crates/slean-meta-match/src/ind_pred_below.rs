@@ -631,11 +631,12 @@ fn convert_to_below(
                 },
                 |m| {
                     let ctor_info = crate::constructions::get_const_info_ctor(m, &ctor_name)?;
-                    let short_ctor_name = lean_calls::init::meta::defs::replace_prefix(
-                        ctor_name.clone(),
-                        ctor_info.induct(),
-                        &crate::names::anonymous(),
-                    );
+                    let short_ctor_name =
+                        slean_init::core_data::init::meta::defs::name_replace_prefix(
+                            ctor_name.clone(),
+                            ctor_info.induct(),
+                            &crate::names::anonymous(),
+                        );
                     let below_ctor = crate::constructions::get_const_info_ctor(
                         m,
                         &name_append(below_ind_name, &short_ctor_name),

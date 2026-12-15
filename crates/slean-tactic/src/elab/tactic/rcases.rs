@@ -1169,7 +1169,8 @@ pub fn expand_rintro_pat(pat: &Syntax, acc: &mut Vec<Syntax>, ty: Option<&Syntax
         match ty {
             Some(ty) => {
                 // `Unhygienic.run <| withRef p `(rcasesPat| ($p:rcasesPat : $ty))`
-                let info: SourceInfo = lean_calls::init::prelude::from_ref(&p, false);
+                let info: SourceInfo =
+                    slean_init::core_data::init::prelude::source_info_from_ref(&p, false);
                 let node = |k: &Name, args: Vec<Syntax>| {
                     Syntax::node(info.clone(), k.clone(), LArray::from_vec(args))
                 };

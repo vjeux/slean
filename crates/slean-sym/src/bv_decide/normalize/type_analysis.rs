@@ -447,27 +447,27 @@ pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         MessageData::compose(
             of_str("Type analysis found structures: "),
-            names_msg(lean_calls::lean_std::data::hash_set::basic::to_list(
-                beq, hashable, structures,
-            )),
+            names_msg(::lean_obj::retype(slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_list(
+                ::lean_obj::retype_ref(beq), ::lean_obj::retype_ref(hashable), ::lean_obj::retype(structures),
+            ))),
         )
     })?;
     let enums = analysis.interesting_enums().clone();
     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         MessageData::compose(
             of_str("Type analysis found enums: "),
-            names_msg(lean_calls::lean_std::data::hash_set::basic::to_list(
-                beq, hashable, enums,
-            )),
+            names_msg(::lean_obj::retype(slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_list(
+                ::lean_obj::retype_ref(beq), ::lean_obj::retype_ref(hashable), ::lean_obj::retype(enums),
+            ))),
         )
     })?;
     let matchers = analysis.interesting_matchers().clone();
     slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         MessageData::compose(
             of_str("Type analysis found matchers: "),
-            names_msg(lean_calls::lean_std::data::hash_map::basic::keys(
-                beq, hashable, matchers,
-            )),
+            names_msg(::lean_obj::retype(slean_init::core_data::lean_std::data::hash_map::basic::hash_map_keys(
+                ::lean_obj::retype_ref(beq), ::lean_obj::retype_ref(hashable), ::lean_obj::retype(matchers),
+            ))),
         )
     })?;
     Ok(false)

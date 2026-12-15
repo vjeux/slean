@@ -940,8 +940,8 @@ fn apply_default_decr_tactic_lam_0(m: &mut lean_types::monad::TacticM<'_>) -> Re
     use lean_types::lean::core_m::ContextApi;
     crate::elab::pre_definition::wf::basic::apply_clean_wf_tactic(m)?;
     let r = m.inner().inner().inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
-    let stx = lean_calls::init::prelude::node1(
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+    let stx = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
         TACTIC_DECREASING_TACTIC.get().clone(),
         Syntax::atom(info, lean_obj::LString::new("decreasing_tactic")),
@@ -1065,7 +1065,7 @@ fn with_ref_t<R>(
 ) -> R {
     use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().ctx();
-    let r = lean_calls::init::prelude::replace_ref(stx, core.r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(stx, core.r#ref());
     let ctx = core.clone().with_ref(r);
     m.with_inner(|meta| meta.map_inner(|core| core.rebind(&ctx)), x)
 }

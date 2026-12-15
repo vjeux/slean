@@ -27,11 +27,11 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
 
 /// `` `(binderIdent| $h:ident) ``: the identifier of a `binderIdent` that is not a hole.
 fn binder_ident(stx: &Syntax) -> Option<Syntax> {
-    if !lean_calls::init::prelude::is_of_kind(stx.clone(), K_BINDER_IDENT.get()) {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_BINDER_IDENT.get()) {
         return None;
     }
-    let h = lean_calls::init::prelude::get_arg(stx, &Nat::small(0));
-    if lean_calls::init::prelude::is_ident(&h) {
+    let h = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(0));
+    if slean_init::core_data::init::prelude::syntax_is_ident(&h) {
         Some(h)
     } else {
         None
@@ -57,7 +57,9 @@ pub fn rename_inaccessibles(
     let n = calls::nat_to_usize(&slean_data::vocab::local_context::num_indices(lctx.clone()));
     let Some(caller_scopes) = hs.iter().find_map(|h| {
         binder_ident(h).map(|h| {
-            lean_calls::init::prelude::extract_macro_scopes(lean_calls::init::prelude::get_id(&h))
+            slean_init::core_data::init::prelude::extract_macro_scopes(
+                slean_init::core_data::init::prelude::syntax_get_id(&h),
+            )
         })
     }) else {
         return Ok(mvar_id.clone());
@@ -75,7 +77,7 @@ pub fn rename_inaccessibles(
         }
         let user_name = slean_data::vocab::local_context::user_name(&local_decl);
         let inaccessible = !slean_elab::util::macro_scopes_view_equal_scope(
-            &lean_calls::init::prelude::extract_macro_scopes(user_name.clone()),
+            &slean_init::core_data::init::prelude::extract_macro_scopes(user_name.clone()),
             &caller_scopes,
         );
         let shadowed = found.iter().any(|f| calls::name_beq(f, &user_name));
@@ -89,7 +91,7 @@ pub fn rename_inaccessibles(
                 lctx = slean_data::vocab::local_context::lctx_set_user_name(
                     lctx,
                     fvar_id.clone(),
-                    lean_calls::init::prelude::get_id(&h),
+                    slean_init::core_data::init::prelude::syntax_get_id(&h),
                 );
                 info.push((fvar_id, h));
             }

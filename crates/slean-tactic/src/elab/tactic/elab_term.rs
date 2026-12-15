@@ -109,12 +109,12 @@ pub fn without_tactic_incrementality<R>(
             use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
             let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
             if calls::options_get_bool(&opts, OPT_TRACE_ELAB_REUSE.get(), false) {
-                let f = lean_calls::init::data::format::syntax::format_stx(
+                let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),
                     false,
                 );
-                let s = lean_calls::init::data::format::basic::pretty(
+                let s = slean_init::core_data::init::data::format::basic::pretty(
                     f,
                     &Nat::small(120),
                     Nat::small(0),

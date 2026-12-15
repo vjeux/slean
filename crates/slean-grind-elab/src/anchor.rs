@@ -14,8 +14,8 @@ use slean_core::rt::trace::TraceM;
 
 /// `elabAnchorRef anchor`: the anchor's digit count and value, which must fit in 64 bits.
 pub fn elab_anchor_ref(c: &mut CoreM<'_>, anchor: &TSyntax) -> Res<AnchorRef> {
-    let num_digits = lean_calls::init::meta::defs::get_hex_num_size(anchor);
-    let val = lean_calls::init::meta::defs::get_hex_num_val(anchor);
+    let num_digits = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_size(anchor);
+    let val = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_val(anchor);
     let Some(prefix) = val.to_u64() else {
         // `val ≥ UInt64.size`: `throwError` at `CoreM`.
         let r = c.ref_();

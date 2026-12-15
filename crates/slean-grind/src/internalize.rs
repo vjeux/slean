@@ -161,11 +161,11 @@ pub fn update_app_map(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let key = slean_core::head_index::to_head_index(e.clone());
     update_indices_found(g, key.clone())?;
     if is_tracing_enabled(g, CLS_DEBUG_APP_MAP.get()) {
-        let r = lean_calls::init::data::repr::repr(
-            slean_core::lean_globals::lean::head_index::INST_REPR_HEAD_INDEX
+        let r = slean_init::core_data::init::data::repr::repr(
+            ::lean_obj::retype(slean_core::lean_globals::lean::head_index::INST_REPR_HEAD_INDEX
                 .get()
-                .clone(),
-            key.clone(),
+                .clone()),
+            ::lean_obj::retype(key.clone()),
         );
         let e2 = e.clone();
         trace_goal(g, CLS_DEBUG_APP_MAP.get(), |_| {

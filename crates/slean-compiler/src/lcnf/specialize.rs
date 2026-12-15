@@ -316,11 +316,12 @@ impl Spec {
     ) -> Res<Decl> {
         let at = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_at_")));
         let spec = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("spec")));
-        let n = lean_calls::init::prelude::name_append_core(decl.to_signature().name(), at);
-        let n = lean_calls::init::prelude::name_append_core(&n, self.decl_name.clone());
-        let n = lean_calls::init::prelude::name_append_core(&n, spec);
+        let n =
+            slean_init::core_data::init::prelude::name_append_core(decl.to_signature().name(), at);
+        let n = slean_init::core_data::init::prelude::name_append_core(&n, self.decl_name.clone());
+        let n = slean_init::core_data::init::prelude::name_append_core(&n, spec);
         let idx = Nat::small(self.processed_decls.len() + self.working_decls.len());
-        let name_new = lean_calls::init::meta::defs::append_index_after(n, idx);
+        let name_new = slean_init::core_data::init::meta::defs::name_append_index_after(n, idx);
         let decl = {
             let mut i = Internalize {
                 m: &mut *m,

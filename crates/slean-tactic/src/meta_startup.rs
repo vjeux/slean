@@ -507,24 +507,31 @@ pub fn norm_cast_attr_add(
     use lean_types::init::prelude::Syntax;
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     let stx = Syntax::from_obj(stx);
-    let get_arg =
-        |s: &Syntax, i: usize| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(i));
+    let get_arg = |s: &Syntax, i: usize| {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::small(i))
+    };
     let is_none = |s: &Syntax| crate::syntax::is_none(s);
     let one = lean_obj::Nat::small(1);
     run_meta(c, |m| {
         let attr_kind = |s: &str| slean_core::rt::names::name(&["Lean", "Parser", "Attr", s]);
-        if !lean_calls::init::prelude::is_of_kind(stx.clone(), &attr_kind("norm_cast")) {
+        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+            stx.clone(),
+            &attr_kind("norm_cast"),
+        ) {
             return norm_cast_unreachable(158, 71);
         }
         let l = get_arg(&stx, 1);
         let label = if is_none(&l) {
             None
         } else {
-            if !lean_calls::init::prelude::matches_null(l.clone(), &one) {
+            if !slean_init::core_data::init::prelude::syntax_matches_null(l.clone(), &one) {
                 return norm_cast_unreachable(158, 71);
             }
             let lab = get_arg(&l, 0);
-            if !lean_calls::init::prelude::is_of_kind(lab.clone(), &attr_kind("normCastLabel")) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                lab.clone(),
+                &attr_kind("normCastLabel"),
+            ) {
                 return norm_cast_unreachable(158, 71);
             }
             Some(lab)
@@ -533,16 +540,16 @@ pub fn norm_cast_attr_add(
         let prio = if is_none(&p) {
             lean_obj::Nat::small(1000)
         } else {
-            if !lean_calls::init::prelude::matches_null(p.clone(), &one) {
+            if !slean_init::core_data::init::prelude::syntax_matches_null(p.clone(), &one) {
                 return norm_cast_unreachable(158, 71);
             }
-            lean_calls::init::meta::defs::is_nat_lit_q(&get_arg(&p, 0))
+            slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&get_arg(&p, 0))
                 .get()
                 .cloned()
                 .unwrap_or_else(|| lean_obj::Nat::small(1000))
         };
         let label = label.and_then(|l| {
-            lean_calls::init::meta::defs::is_str_lit_q(&l)
+            slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&l)
                 .get()
                 .cloned()
         });

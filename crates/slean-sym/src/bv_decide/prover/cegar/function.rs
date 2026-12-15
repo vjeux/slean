@@ -434,7 +434,7 @@ fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
         &LString::new("unreachable code has been reached"),
     );
     let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<Obj>(&none, msg);
+    let _ = slean_init::core_data::init::prelude::panic(&none, msg);
     Err(slean_env::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
         .get()
         .default()
@@ -500,9 +500,9 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
             slean_core::rt::trace::trace(d, &uf, move || {
                 let bv =
                     slean_init::arith::init::data::bit_vec::basic::repr(v.w().clone(), v.bv().clone());
-                let bv = lean_calls::init::data::format::basic::pretty(
+                let bv = slean_init::core_data::init::data::format::basic::pretty(
                     bv,
-                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                     Nat::small(0),
                     Nat::small(0),
                 );
@@ -678,7 +678,7 @@ pub fn congr_tactic_proof_lam_0(
     use lean_types::lean::core_m::ContextApi as _;
     let tactic = LString::from_obj(tactic);
     let r = m.inner().ctx().r#ref().clone();
-    let si = lean_calls::init::prelude::from_ref(&r, false);
+    let si = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let k = |s: &str| {
         Name::str(
             Name::str(
@@ -694,7 +694,7 @@ pub fn congr_tactic_proof_lam_0(
     let null = Name::str(Name::anonymous(), LString::new("null"));
     let ident = |s: &str| {
         Syntax::from_obj(
-            lean_calls::init::meta::defs::lean_mk_ident(Name::str(
+            slean_init::core_data::init::meta::defs::mk_ident(Name::str(
                 Name::anonymous(),
                 LString::new(s),
             ))

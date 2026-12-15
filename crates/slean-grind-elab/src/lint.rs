@@ -24,7 +24,7 @@ pub fn sum(cs: &lean_obj::Obj) -> Nat {
 pub fn name_ends_with_suffix(name: &Name, suff: Name) -> bool {
     match name.view() {
         NameView::Str { str, .. } => {
-            let s = lean_calls::init::data::to_string::name::to_string(suff, true);
+            let s = slean_init::core_data::init::data::to_string::name::name_to_string(suff, true);
             str.as_str().ends_with(s.as_str())
         }
         _ => false,
@@ -737,7 +737,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                     CAT_COMMAND.get().clone(),
                     stx.clone(),
                 )?;
-                let mut suggestion = lean_calls::init::data::format::basic::pretty(
+                let mut suggestion = slean_init::core_data::init::data::format::basic::pretty(
                     check_cmd,
                     &Nat::small(120),
                     Nat::small(0),
@@ -747,7 +747,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 .to_string();
                 suggestion.push('\n');
                 for decl_name in problematic {
-                    let n = lean_calls::init::data::to_string::name::to_string(decl_name, true);
+                    let n = slean_init::core_data::init::data::to_string::name::name_to_string(decl_name, true);
                     suggestion.push_str(&format!("#grind_lint inspect {}\n", n.as_str()));
                 }
                 let s = Suggestion::mk(

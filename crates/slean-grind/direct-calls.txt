@@ -1,6 +1,13 @@
 # slean-grind's generated code calls these Lean declarations through the Rust functions named here,
 # not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-grind
 # --write --record` (only calls that compiled), read by the crate's generators.
+BitVec.ofNat = slean_init::core_data::init::prelude::bit_vec_of_nat
+Lean.Name.append = slean_init::core_data::init::prelude::name_append
+Lean.Name.appendAfter = slean_init::core_data::init::meta::defs::name_append_after
+Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
+Lean.Name.eraseMacroScopes = slean_init::core_data::init::prelude::name_erase_macro_scopes
+Lean.Name.hasMacroScopes = slean_init::core_data::init::prelude::name_has_macro_scopes
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
 Lean.Parser.Term.attrKind.formatter = slean_grammar::gen_pp::term::term_attr_kind_formatter
 Lean.Parser.Term.attrKind.parenthesizer = slean_grammar::gen_pp::term::term_attr_kind_parenthesizer
 Lean.Parser.andthen = slean_parser::safe::entries::andthen
@@ -55,4 +62,21 @@ Lean.PrettyPrinter.Parenthesizer.checkColGe.parenthesizer = slean_pp::paren_entr
 Lean.PrettyPrinter.Parenthesizer.leadingNode.parenthesizer = slean_pp::paren_entries::leading_node_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.orelse.parenthesizer = slean_pp::paren_entries::orelse_parenthesizer
 Lean.PrettyPrinter.Parenthesizer.withAntiquot.parenthesizer = slean_pp::paren_entries::with_antiquot_parenthesizer
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.getArg = slean_init::core_data::init::prelude::syntax_get_arg
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.isNatLit? = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q
+Lean.Syntax.isNone = slean_init::core_data::init::meta::defs::syntax_is_none
+Lean.Syntax.isOfKind = slean_init::core_data::init::prelude::syntax_is_of_kind
+Lean.Syntax.matchesNull = slean_init::core_data::init::prelude::syntax_matches_null
+Lean.Syntax.mkNumLit = slean_init::core_data::init::meta::defs::syntax_mk_num_lit
+Lean.Syntax.structEq = slean_init::core_data::init::meta::defs::syntax_struct_eq
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
 Lean.ppLine.formatter = slean_grammar::gen_pp::extra::lean_pp_line_formatter
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+Std.Format.pretty = slean_init::core_data::init::data::format::basic::pretty
+panic = slean_init::core_data::init::prelude::panic
+repr = slean_init::core_data::init::data::repr::repr
+static init::grind::ring::comm_solver::INST_INHABITED_EXPR_DEFAULT = slean_init::lean_globals::init::grind::ring::comm_solver::INST_INHABITED_EXPR_DEFAULT
+static init::grind::ring::comm_solver::INST_INHABITED_POLY_DEFAULT = slean_init::lean_globals::init::grind::ring::comm_solver::INST_INHABITED_POLY_DEFAULT

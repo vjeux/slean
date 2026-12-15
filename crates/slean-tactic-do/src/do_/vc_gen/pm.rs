@@ -83,7 +83,7 @@ name! {
 pub fn binder_ident_hole(m: &MetaM<'_>) -> TSyntax {
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let r = m.inner().ctx().r#ref().clone();
-    let info: SourceInfo = lean_calls::init::prelude::from_ref(&r, false);
+    let info: SourceInfo = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let atom = Syntax::atom(info.clone(), lean_obj::LString::new("_"));
     let hole = Syntax::node(
         info.clone(),

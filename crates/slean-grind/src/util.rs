@@ -507,7 +507,7 @@ pub fn instantiate_lctx_mvars(
                 let ty = m.instantiate_mvars(r#type.clone());
                 if kind as u8 == LocalDeclKind::AuxDecl as u8 {
                     let Some(full_name) = aux.get(fvar_cmp, fvar_id).cloned() else {
-                        let user = lean_calls::init::data::to_string::name::to_string(
+                        let user = slean_init::core_data::init::data::to_string::name::name_to_string(
                             user_name.clone(),
                             true,
                         );

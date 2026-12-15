@@ -1157,7 +1157,9 @@ fn any_all_fvar_m(
 
 /// `anyFVar f x` / `allFVar f x`: `Id.run <| anyFVarM (pure <| f ·) x`.
 fn any_all_fvar(inst: Obj, f: Obj, x: Obj, stop: bool) -> bool {
-    let id_mon = lean_calls::init::control::id::INST_MONAD.get().clone();
+    let id_mon = slean_init::lean_globals::init::control::id::INST_MONAD
+        .get()
+        .clone();
     // `pure <| f ·` in `Id` is `f` itself.
     let r = any_all_fvar_m(id_mon, inst, f, x, stop);
     r.unbox().unwrap_or(0) != 0

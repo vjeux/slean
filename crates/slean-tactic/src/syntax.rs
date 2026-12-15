@@ -162,5 +162,5 @@ pub fn mk_null_node(args: Vec<Syntax>) -> Syntax {
 
 /// `stx.setArg i arg`.
 pub fn set_arg(stx: Syntax, i: usize, arg: Syntax) -> Syntax {
-    lean_calls::init::syntax::set_arg(stx, &lean_obj::Nat::small(i), arg)
+    slean_init::core_data::init::syntax::syntax_set_arg(stx, &lean_obj::Nat::small(i), arg)
 }

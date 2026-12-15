@@ -77,7 +77,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
             r.start().byte_idx().to_small().unwrap_or(usize::MAX),
             r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
         );
-        let k = lean_calls::init::prelude::get_kind(info_stx.clone());
+        let k = slean_init::core_data::init::prelude::syntax_get_kind(info_stx.clone());
         if !simp_kinds.contains(&k) {
             continue;
         }
@@ -208,12 +208,11 @@ pub fn warn_unused(
         lean_types::Option::none(),
         false,
     )?;
-    let is_inv = lean_calls::init::prelude::get_kind(arg_stx.clone())
+    let is_inv = slean_init::core_data::init::prelude::syntax_get_kind(arg_stx.clone())
         == name(&["Lean", "Parser", "Tactic", "simpLemma"])
-        && !lean_calls::init::meta::defs::is_none(&lean_calls::init::prelude::get_arg(
-            &arg_stx,
-            &Nat::small(1),
-        ));
+        && !slean_init::core_data::init::meta::defs::syntax_is_none(
+            &slean_init::core_data::init::prelude::syntax_get_arg(&arg_stx, &Nat::small(1)),
+        );
     if is_inv {
         hint = MessageData::compose(
             hint,

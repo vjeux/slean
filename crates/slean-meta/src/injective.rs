@@ -832,12 +832,12 @@ pub fn mk_h_injective_theorem_name_for(ctor_name: Name) -> Name {
 
 /// `mkInjectiveTheoremNameFor ctorName`: `ctorName ++ `inj`.
 pub fn mk_injective_theorem_name_for(ctor_name: Name) -> Name {
-    lean_calls::init::prelude::name_append(ctor_name, N_INJ_SUFFIX.get().clone())
+    slean_init::core_data::init::prelude::name_append(ctor_name, N_INJ_SUFFIX.get().clone())
 }
 
 /// `mkInjectiveEqTheoremNameFor ctorName`: `ctorName ++ `injEq`.
 pub fn mk_injective_eq_theorem_name_for(ctor_name: Name) -> Name {
-    lean_calls::init::prelude::name_append(ctor_name, N_INJ_EQ_SUFFIX.get().clone())
+    slean_init::core_data::init::prelude::name_append(ctor_name, N_INJ_EQ_SUFFIX.get().clone())
 }
 
 /// The compiled entries.

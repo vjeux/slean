@@ -19,7 +19,7 @@ pub fn init_fn_aux_decl_cache_ext() -> Result<CacheExtension<Obj, Obj>, IoError>
             crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().as_obj().clone(),
         ),
         lean_types::init::prelude::Inhabited::from_obj(
-            lean_calls::init::prelude::INST_INHABITED_NAME
+            slean_init::lean_globals::init::prelude::INST_INHABITED_NAME
                 .get()
                 .as_obj()
                 .clone(),

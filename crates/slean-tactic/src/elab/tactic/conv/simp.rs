@@ -178,7 +178,7 @@ fn mk_simp_call_stx(
     stx: &Syntax,
     used: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
 ) -> TacticResult<Syntax> {
-    let stx = lean_calls::init::meta::defs::unset_trailing(stx.clone());
+    let stx = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
     crate::elab::tactic::simp::mk_simp_only(meta(t), &stx, used)
 }
 

@@ -2039,7 +2039,7 @@ fn mk_context(
     let mk_name = |n: &Name| -> Name {
         match epoch {
             None => n.clone(),
-            Some(i) => lean_calls::init::meta::defs::append_index_after(n.clone(), Nat::small(i)),
+            Some(i) => slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), Nat::small(i)),
         }
     };
     let var_decls = decls.var_decls().obj().clone();

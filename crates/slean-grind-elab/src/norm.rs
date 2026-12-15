@@ -84,13 +84,13 @@ fn same_pp(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
     let f1 = slean_meta::basic_misc::exports::pp_expr(m, e1.clone())?;
     let f2 = slean_meta::basic_misc::exports::pp_expr(m, e2.clone())?;
     let w = lean_obj::Nat::small(120);
-    let p1 = lean_calls::init::data::format::basic::pretty(
+    let p1 = slean_init::core_data::init::data::format::basic::pretty(
         f1,
         &w,
         lean_obj::Nat::small(0),
         lean_obj::Nat::small(0),
     );
-    let p2 = lean_calls::init::data::format::basic::pretty(
+    let p2 = slean_init::core_data::init::data::format::basic::pretty(
         f2,
         &w,
         lean_obj::Nat::small(0),
@@ -197,7 +197,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         )?;
         // `stx[2].getOptional?`
         let opt = arg(&stx, 2);
-        let mode = match lean_calls::init::prelude::get_optional_q(&opt).get() {
+        let mode = match slean_init::core_data::init::prelude::syntax_get_optional_q(&opt).get() {
             None => NormMode::Legacy,
             Some(s) => {
                 if slean_data::vocab::syntax::get_atom_val(&arg(s, 0)).as_str() == "sym" {

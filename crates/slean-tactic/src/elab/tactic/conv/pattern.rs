@@ -323,7 +323,9 @@ fn get_context(
         slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     Ok(slean_simp::types::mk_context(
         m,
-        lean_calls::init::meta_types::NEUTRAL_CONFIG.get().clone(),
+        slean_init::lean_globals::init::meta_types::NEUTRAL_CONFIG
+            .get()
+            .clone(),
         lean_obj::LArray::new(),
         congr,
         slean_data::data::options::empty(),

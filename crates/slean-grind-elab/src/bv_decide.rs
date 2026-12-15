@@ -352,10 +352,10 @@ fn bv_quote(
     path: Option<&lean_obj::LString>,
 ) -> Syntax {
     use lean_types::init::prelude::SourceInfo;
-    let info = lean_calls::init::prelude::from_ref(r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(r, false);
     let types_node = Syntax::node(
         info.clone(),
-        lean_calls::init::prelude::NULL_KIND.get().clone(),
+        slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(),
         LArray::from_vec(types.into_iter().collect()),
     );
     let mut args = vec![
@@ -364,7 +364,7 @@ fn bv_quote(
         types_node,
     ];
     if let Some(p) = path {
-        let lit = lean_calls::init::meta::defs::mk_str_lit(p.clone(), SourceInfo::none());
+        let lit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit(p.clone(), SourceInfo::none());
         args.push(Syntax::from_obj(lit.into_obj()));
     }
     Syntax::node(info, kind.clone(), LArray::from_vec(args))
@@ -478,7 +478,7 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         opt_tsyntax(types_stx),
         &cfg,
     )?;
-    let file = lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(path.into_obj()));
+    let file = slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(path.into_obj()));
     let ctx = slean_tactic::elab::tactic::bv_decide::exports::bv_check_mk_context(
         crate::runtime::term(t),
         lean_types::init::system::file_path::FilePath::mk(file),
@@ -531,7 +531,7 @@ fn quote_atom(info: &lean_types::init::prelude::SourceInfo, val: &str) -> Syntax
 }
 
 fn quote_null(info: &lean_types::init::prelude::SourceInfo, args: Vec<Syntax>) -> Syntax {
-    quote_node(info, lean_calls::init::prelude::NULL_KIND.get(), args)
+    quote_node(info, slean_init::lean_globals::init::prelude::NULL_KIND.get(), args)
 }
 
 slean_version::if_ge_4_36! {
@@ -635,7 +635,7 @@ fn bv_trace_with_haves(
 ) -> Syntax {
     use lean_types::lean::core_m::ContextApi as _;
     let r = m.inner().ctx().r#ref().clone();
-    let info = lean_calls::init::prelude::from_ref(&r, false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     let steps: Vec<Syntax> = haves
         .iter()
         .cloned()
@@ -655,7 +655,7 @@ fn bv_trace_with_haves(
             // formatter reads as a line break.
             sep_steps.push(Syntax::node(
                 lean_types::init::prelude::SourceInfo::none(),
-                lean_calls::init::prelude::NULL_KIND.get().clone(),
+                slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(),
                 LArray::from_vec(vec![]),
             ));
         }

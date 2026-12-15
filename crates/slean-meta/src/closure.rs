@@ -75,7 +75,7 @@ impl Cl {
     }
 
     fn mk_new_level_param(&mut self, u: &Level) -> Level {
-        let p = lean_calls::init::meta::defs::append_index_after(
+        let p = slean_init::core_data::init::meta::defs::name_append_index_after(
             N_U.get().clone(),
             Nat::small(self.s.next_level_idx),
         );
@@ -126,7 +126,7 @@ impl Cl {
     }
 
     fn mk_next_user_name(&mut self) -> Name {
-        let n = lean_calls::init::meta::defs::append_index_after(
+        let n = slean_init::core_data::init::meta::defs::name_append_index_after(
             N_X.get().clone(),
             Nat::small(self.s.next_expr_idx),
         );

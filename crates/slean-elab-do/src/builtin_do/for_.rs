@@ -43,11 +43,11 @@ fn raw<T: Value>(s: &T) -> Syntax {
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 fn is_none(s: &Syntax) -> bool {
-    lean_calls::init::meta::defs::is_none(s)
+    slean_init::core_data::init::meta::defs::syntax_is_none(s)
 }
 
 fn c(parts: &[&str], us: Vec<Level>) -> Expr {
@@ -566,12 +566,12 @@ static K_DO_NESTED: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doNested"]));
 
 fn m_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `$[$x:k]?`: `Ok(None)`, `Ok(Some x)`, or `Err(())`.
 fn m_opt_kind(s: &Syntax, k: &'static LeanLazy<Name>) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if m_null(s, 1) && is_kind(&arg(s, 0), k) {
         Ok(Some(arg(s, 0)))
@@ -586,7 +586,7 @@ fn match_for_decl(d: &Syntax) -> Option<(Option<Syntax>, Syntax, Syntax)> {
         return None;
     }
     let h = arg(d, 0);
-    let h_q = if lean_calls::init::meta::defs::is_none(&h) {
+    let h_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&h) {
         None
     } else if m_null(&h, 2) {
         Some(arg(&h, 0))
@@ -606,7 +606,7 @@ fn macro_fresh_name(
     let fresh = st.macro_scope().clone();
     let st = st.with_macro_scope(Nat::add(&fresh, &Nat::small(1)));
     (
-        lean_calls::init::prelude::lean_add_macro_scope(ctx.quot_context().clone(), n, fresh),
+        slean_init::core_data::init::prelude::add_macro_scope(ctx.quot_context().clone(), n, fresh),
         st,
     )
 }
@@ -662,7 +662,7 @@ pub fn expand_do_for(
     // `(doFor| for%$tk $decls:doForDecl,* $[$inv:doLoopInvariant]? $[$dec:doLoopDecreasing]? do $body)`
     let tk = arg(&stx, 0);
     let mut body = arg(&stx, 5);
-    let decls: Vec<Syntax> = lean_calls::init::prelude::get_args(&decls_node)
+    let decls: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&decls_node)
         .iter()
         .step_by(2)
         .cloned()
@@ -683,14 +683,14 @@ pub fn expand_do_for(
     let mut st = st;
     let mut do_elems = Vec::new();
     // Expand `pattern` into an `Ident` `x`:
-    let x = if lean_calls::init::prelude::is_ident(&pattern) {
+    let x = if slean_init::core_data::init::prelude::syntax_is_ident(&pattern) {
         pattern.clone()
     } else {
         // `Term.mkFreshIdent pattern`
         let (n, st2) = macro_fresh_name(ctx, st, name_of(&["x"]));
         st = st2;
         let x = Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_ident_from(&pattern, n, false).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false).into_obj(),
         );
         if !is_kind(&pattern, &K_HOLE_KIND) {
             // This case is a last resort, because it introduces a `match` and that will cause
@@ -737,7 +737,7 @@ pub fn expand_do_for(
         }
         // `withRef ys `(@Std.toStream _ _ _ $ys)`
         let to_stream_app = {
-            let r = lean_calls::init::prelude::replace_ref(&ys, ctx.r#ref());
+            let r = slean_init::core_data::init::prelude::replace_ref(&ys, ctx.r#ref());
             let c2 = ctx.clone().with_ref(r);
             let q2 = Q::of_macro(&c2);
             let f = q2.node(
@@ -760,7 +760,7 @@ pub fn expand_do_for(
         let (sn, st2) = macro_fresh_name(ctx, st, name_of(&["__s"]));
         st = st2;
         let s = Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_ident_from(&ys, sn, false).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_ident_from(&ys, sn, false).into_obj(),
         );
         // `(doSeqItem| let mut $s := $toStreamApp:term)`
         let let_decl = q.node(
@@ -986,7 +986,7 @@ fn q_fun(q: &Q, binders: Vec<Syntax>, body: Syntax) -> Syntax {
 }
 
 fn mk_ident(n: Name) -> Syntax {
-    Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj())
+    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj())
 }
 
 fn expr_to_syntax(m: &mut DoElabM<'_>, e: Expr) -> R<Syntax> {
@@ -1190,7 +1190,7 @@ pub fn mk_state_pat(
             let mut sep = Vec::new();
             for (i, b) in binders.into_iter().enumerate() {
                 if i > 0 {
-                    sep.push(lean_calls::init::prelude::mk_atom(lean_obj::LString::new(
+                    sep.push(slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new(
                         ",",
                     )));
                 }
@@ -1342,7 +1342,7 @@ pub fn destruct_invariant(
     {
         return throw_unsupported_syntax();
     }
-    let binders = lean_calls::init::prelude::get_args(&arg(&f, 0));
+    let binders = slean_init::core_data::init::prelude::syntax_get_args(&arg(&f, 0));
     Ok(lean_types::Prod::new(binders.into_obj(), t(arg(&f, 3))))
 }
 
@@ -1426,7 +1426,7 @@ pub fn mk_for_in_loop_gadget(
             )?;
             let inv_body = mk_assertion_fun(m, assertion_binders.as_obj(), inv_body, &pred_q)?;
             let n = mk_fresh_user_name(m, name_of(&["__exit"]))?;
-            let exit_var = raw(&lean_calls::init::meta::defs::mk_ident_from(&ic, n, false));
+            let exit_var = raw(&slean_init::core_data::init::meta::defs::mk_ident_from(&ic, n, false));
             let inv_body = if is_kind(&exit_binder, &GK_HOLE) {
                 inv_body
             } else {
@@ -1478,7 +1478,7 @@ pub fn mk_for_in_loop_gadget(
             let a = arg(&s, 1);
             // `(doLoopDecreasing| decreasing $binders* => $body)` / `(doLoopDecreasing| decreasing $measure:term)`
             let (binders, body) = if is_kind(&a, &GK_BASIC_FUN) && matches_null(&arg(&a, 1), 0) {
-                (lean_calls::init::prelude::get_args(&arg(&a, 0)), arg(&a, 3))
+                (slean_init::core_data::init::prelude::syntax_get_args(&arg(&a, 0)), arg(&a, 3))
             } else {
                 (LArray::new(), a)
             };

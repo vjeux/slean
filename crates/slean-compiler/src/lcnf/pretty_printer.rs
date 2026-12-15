@@ -119,7 +119,7 @@ impl PP<'_, '_> {
                     Ok(if simple {
                         f
                     } else {
-                        lean_calls::init::data::format::basic::paren(f)
+                        slean_init::core_data::init::data::format::basic::paren(f)
                     })
                 } else {
                     Ok(text("_"))
@@ -213,12 +213,9 @@ impl PP<'_, '_> {
         let borrow = if p.borrow() { "@&" } else { "" };
         if opt(self.m, &["pp", "funBinderTypes"]) {
             let ty = self.expr(p.r#type())?;
-            Ok(lean_calls::init::data::format::basic::paren(cat([
-                fmt_name(p.binder_name()),
-                text(" : "),
-                text(borrow),
-                ty,
-            ])))
+            Ok(slean_init::core_data::init::data::format::basic::paren(
+                cat([fmt_name(p.binder_name()), text(" : "), text(borrow), ty]),
+            ))
         } else {
             let s = format!(
                 "{borrow}{}",
@@ -283,7 +280,7 @@ impl PP<'_, '_> {
             text(" : "),
             ty,
             text(" :="),
-            lean_calls::init::data::format::basic::indent_d(body),
+            slean_init::core_data::init::data::format::basic::indent_d(body),
         ]))
     }
 
@@ -294,7 +291,7 @@ impl PP<'_, '_> {
                 let body = self.code(pu, code)?;
                 cat([
                     text("| _ =>"),
-                    lean_calls::init::data::format::basic::indent_d(body),
+                    slean_init::core_data::init::data::format::basic::indent_d(body),
                 ])
             }
             AltView::Alt {
@@ -310,7 +307,7 @@ impl PP<'_, '_> {
                     fmt_name(ctor_name),
                     ps,
                     text(" =>"),
-                    lean_calls::init::data::format::basic::indent_d(body),
+                    slean_init::core_data::init::data::format::basic::indent_d(body),
                 ])
             }
             AltView::CtorAlt { info, code, .. } => {
@@ -319,7 +316,7 @@ impl PP<'_, '_> {
                     text("| "),
                     fmt_name(info.name()),
                     text(" =>"),
-                    lean_calls::init::data::format::basic::indent_d(body),
+                    slean_init::core_data::init::data::format::basic::indent_d(body),
                 ])
             }
         })
@@ -611,7 +608,7 @@ pub fn pp_decl(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<Format> {
             text(" : "),
             ty,
             text(" :="),
-            lean_calls::init::data::format::basic::indent_d(body),
+            slean_init::core_data::init::data::format::basic::indent_d(body),
         ]))
     })
 }
@@ -917,5 +914,5 @@ pub fn inst_to_format_ctor_info() -> lean_obj::Obj {
 
 /// `indentD f` (the module's private abbreviation of `Std.Format.indentD`).
 pub fn indent_d_entry(f: Format) -> Format {
-    lean_calls::init::data::format::basic::indent_d(f)
+    slean_init::core_data::init::data::format::basic::indent_d(f)
 }

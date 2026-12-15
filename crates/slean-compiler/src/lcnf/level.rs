@@ -50,10 +50,12 @@ fn norm_level(st: &mut NormState, u: &Level) -> Level {
                 return l.clone();
             }
             let base = Name::str(Name::anonymous(), LString::new("u"));
-            let l = Level::param(lean_calls::init::meta::defs::append_index_after(
-                base,
-                st.next_idx.clone(),
-            ));
+            let l = Level::param(
+                slean_init::core_data::init::meta::defs::name_append_index_after(
+                    base,
+                    st.next_idx.clone(),
+                ),
+            );
             st.next_idx = Nat::from_u64(
                 st.next_idx
                     .to_u64()

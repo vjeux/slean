@@ -48,12 +48,12 @@ static K_DO_BREAK: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doBreak"]));
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 /// `$[$x:k]?`: `Ok(None)` for an empty node, `Ok(Some x)` for one `k` node, `Err(())` otherwise.
 fn opt_of_kind(s: &Syntax, k: &'static LeanLazy<Name>) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if matches_null(s, 1) && is_kind(&arg(s, 0), k) {
         Ok(Some(arg(s, 0)))

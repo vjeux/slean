@@ -167,7 +167,7 @@ pub fn dischargable_with_rfl(
 /// `RewriteResult.ppResult r`.
 fn pp_result(m: &mut MetaM<'_>, r: &RewriteResult) -> MetaResult<String> {
     let f = slean_meta::basic_misc::exports::pp_expr(m, r.result().e_new().clone())?;
-    let s = lean_calls::init::data::format::basic::pretty(
+    let s = slean_init::core_data::init::data::format::basic::pretty(
         f,
         &Nat::from_u64(120),
         Nat::from_u64(0),

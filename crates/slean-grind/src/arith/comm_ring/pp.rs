@@ -322,12 +322,12 @@ impl<'b, 'a> slean_sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         );
         Ok(match x.to_small().and_then(|i| vars.get(i)) {
             Some(v) => v.clone(),
-            None => lean_calls::init::prelude::panic(
-                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+            None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                ::lean_obj::retype_ref(slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
                 lean_obj::LString::new(
                     "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
                 ),
-            ),
+            )),
         })
     }
     fn mk_var(&mut self, _: &lean_types::lean::expr::Expr) -> Res<Nat> {

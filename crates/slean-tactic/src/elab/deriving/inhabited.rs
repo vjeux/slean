@@ -522,7 +522,7 @@ impl Using {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             meta(t).inner().ctx().to_cold().curr_namespace().clone()
         };
-        let aux_fun_name = lean_calls::init::prelude::name_append(curr_ns, aux0);
+        let aux_fun_name = slean_init::core_data::init::prelude::name_append(curr_ns, aux0);
         let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
         let add = self.add_hypotheses;
         let mut caps = self.caps();

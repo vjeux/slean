@@ -498,7 +498,7 @@ pub fn pp_context_run_core_m(
         lean_obj::Nat::small(0),
         slean_env::core_m::get_max_heartbeats(&opts),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         lean_types::Option::none(),
@@ -531,7 +531,7 @@ pub fn pp_context_run_core_m(
     });
     let st = lean_types::compat::core_state_mk(
         pp.env().clone(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&lean_obj::Nat::small(1)),
         lean_types::init::meta_types::NameGenerator::mk(

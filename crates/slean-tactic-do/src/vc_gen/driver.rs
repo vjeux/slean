@@ -197,12 +197,12 @@ pub fn run(
     for (idx, vc) in state.vcs().iter().enumerate() {
         let id = vc.mvar_id().clone();
         let t = slean_tactic::meta::tactic::util::get_tag(m, &id)?;
-        let n = lean_calls::init::prelude::name_append(
+        let n = slean_init::core_data::init::prelude::name_append(
             lean_types::init::prelude::Name::str(
                 lean_types::init::prelude::Name::anonymous(),
                 lean_obj::LString::new(&format!("vc{}", idx + 1)),
             ),
-            lean_calls::init::prelude::erase_macro_scopes(&t),
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&t),
         );
         slean_tactic::meta::tactic::util::set_tag(m, &id, n);
     }
@@ -264,56 +264,56 @@ pub fn elab_invariant(
             Syntax::atom(info.clone(), lean_obj::LString::new(v))
         };
         let core_ctx = s.inner().inner().ctx().clone();
-        let tac = if lean_calls::init::prelude::is_of_kind(alt.clone(), INVARIANT_DOT_ALT.get()) {
-            let tk = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(0));
-            if !lean_calls::init::prelude::is_of_kind(tk, CDOT_TK.get()) {
+        let tac = if slean_init::core_data::init::prelude::syntax_is_of_kind(alt.clone(), INVARIANT_DOT_ALT.get()) {
+            let tk = slean_init::core_data::init::prelude::syntax_get_arg(&alt, &lean_obj::Nat::small(0));
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(tk, CDOT_TK.get()) {
                 return Ok(false);
             }
-            let rhs = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(1));
-            let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
-            lean_calls::init::prelude::node2(
+            let rhs = slean_init::core_data::init::prelude::syntax_get_arg(&alt, &lean_obj::Nat::small(1));
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
+            slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 TACTIC_EXACT.get().clone(),
                 atom(&info, "exact"),
                 rhs,
             )
-        } else if lean_calls::init::prelude::is_of_kind(alt.clone(), INVARIANT_CASE_ALT.get()) {
-            let case_arg = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(1));
-            if !lean_calls::init::prelude::is_of_kind(case_arg.clone(), CASE_ARG.get()) {
+        } else if slean_init::core_data::init::prelude::syntax_is_of_kind(alt.clone(), INVARIANT_CASE_ALT.get()) {
+            let case_arg = slean_init::core_data::init::prelude::syntax_get_arg(&alt, &lean_obj::Nat::small(1));
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(case_arg.clone(), CASE_ARG.get()) {
                 return Ok(false);
             }
-            let args = lean_calls::init::prelude::get_args(&lean_calls::init::prelude::get_arg(
+            let args = slean_init::core_data::init::prelude::syntax_get_args(&slean_init::core_data::init::prelude::syntax_get_arg(
                 &case_arg,
                 &lean_obj::Nat::small(1),
             ));
-            let rhs = lean_calls::init::prelude::get_arg(&alt, &lean_obj::Nat::small(3));
-            let info = lean_calls::init::prelude::from_ref(core_ctx.r#ref(), false);
-            let rename = lean_calls::init::prelude::node2(
+            let rhs = slean_init::core_data::init::prelude::syntax_get_arg(&alt, &lean_obj::Nat::small(3));
+            let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
+            let rename = slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 RENAME_I.get().clone(),
                 atom(&info, "rename_i"),
                 Syntax::node(info.clone(), NULL_KIND.get().clone(), args),
             );
-            let exact = lean_calls::init::prelude::node2(
+            let exact = slean_init::core_data::init::prelude::syntax_node2(
                 info.clone(),
                 TACTIC_EXACT.get().clone(),
                 atom(&info, "exact"),
                 rhs,
             );
-            let seq = lean_calls::init::prelude::node3(
+            let seq = slean_init::core_data::init::prelude::syntax_node3(
                 info.clone(),
                 NULL_KIND.get().clone(),
                 rename,
                 atom(&info, ";"),
                 exact,
             );
-            let seq = lean_calls::init::prelude::node1(
+            let seq = slean_init::core_data::init::prelude::syntax_node1(
                 info.clone(),
                 TACTIC_SEQ1_INDENTED.get().clone(),
                 seq,
             );
-            let seq = lean_calls::init::prelude::node1(info.clone(), TACTIC_SEQ.get().clone(), seq);
-            lean_calls::init::prelude::node3(
+            let seq = slean_init::core_data::init::prelude::syntax_node1(info.clone(), TACTIC_SEQ.get().clone(), seq);
+            slean_init::core_data::init::prelude::syntax_node3(
                 info.clone(),
                 TACTIC_PAREN.get().clone(),
                 atom(&info, "("),
@@ -324,7 +324,7 @@ pub fn elab_invariant(
             return Ok(false);
         };
         // `withRef alt <| discard <| Meta.withDefault <| runTactic mv tac {} {}`
-        let new_ref = lean_calls::init::prelude::replace_ref(&alt, core_ctx.r#ref());
+        let new_ref = slean_init::core_data::init::prelude::replace_ref(&alt, core_ctx.r#ref());
         let core_ctx2 = core_ctx.with_ref(new_ref);
         let mctx = s.inner().ctx().clone();
         let cfg = slean_meta::basic_state::exports::config_with_key_set_transparency(

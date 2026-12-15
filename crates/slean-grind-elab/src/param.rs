@@ -1418,7 +1418,7 @@ pub fn process_term_param(
             let mk_thm = |m: &mut lean_types::monad::TermM<'_>,
                           kind: EMatchTheoremKind|
              -> Res<EMatchTheorem> {
-                let id = lean_calls::init::meta::defs::append_index_after(
+                let id = slean_init::core_data::init::meta::defs::name_append_index_after(
                     EXTRA.get().clone(),
                     lean_obj::Nat::small(idx),
                 );

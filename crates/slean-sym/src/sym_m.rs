@@ -328,7 +328,7 @@ pub fn share_common_without_checks(s: &mut SymM<'_>, e: Expr, cache: Cache) -> R
 /// `unreachable!` in `SymM`: Lean's panic message, then `default` (an error).
 fn panic_unreachable<T>() -> Res<T> {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(
+    let _ = slean_init::core_data::init::prelude::panic(
         &none,
         lean_obj::LString::new(
             "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:399:16: unreachable code has been reached",
@@ -478,7 +478,7 @@ pub fn modify_share_set(
 /// printed (or aborting, under `LEAN_ABORT_ON_PANIC`) as compiled code does.
 pub fn lean_panic(msg: &str) {
     let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = lean_calls::init::prelude::panic::<lean_obj::Obj>(&none, lean_obj::LString::new(msg));
+    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(msg));
 }
 
 /// `panic! msg` at a `SymM` type: the panic, then `SymM`'s `default`
@@ -1230,7 +1230,7 @@ impl MacroQuot {
     fn of(ctx: &lean_types::init::prelude::Context) -> Self {
         use lean_types::init::prelude::ContextApi as _;
         MacroQuot {
-            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            info: slean_init::core_data::init::prelude::source_info_from_ref(ctx.r#ref(), false),
             main_module: ctx.quot_context().clone(),
             scp: ctx.curr_macro_scope().clone(),
         }
@@ -1257,8 +1257,10 @@ impl MacroQuot {
     ) -> lean_types::init::prelude::Syntax {
         lean_types::init::prelude::Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                lean_obj::LString::new(raw),
+            ),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 val,
                 self.scp.clone(),
@@ -1284,7 +1286,9 @@ fn report_message(
     s: lean_types::init::prelude::Syntax,
 ) -> lean_types::init::prelude::Syntax {
     let term = |k: &str| name_fresh(&["Lean", "Parser", "Term", k]);
-    if lean_calls::init::prelude::get_kind(s.clone()) == names(&["interpolatedStrKind"]) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(s.clone())
+        == names(&["interpolatedStrKind"])
+    {
         return q.node(names(&["Lean", "termM!_"]), vec![q.atom("m!"), s]);
     }
     let hygiene = q.node(

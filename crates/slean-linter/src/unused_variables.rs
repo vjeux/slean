@@ -142,7 +142,7 @@ fn range_contains(r: &Range, pos: &lean_types::init::prelude::PosRaw) -> bool {
 
 fn is_original(stx: &Syntax) -> bool {
     matches!(
-        lean_calls::init::prelude::get_head_info(stx).view(),
+        slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
         SourceInfoView::Original { .. }
     )
 }
@@ -423,7 +423,9 @@ fn pre_node(
                         let user_name = slean_data::vocab::local_context::user_name(ldecl);
                         use lean_types::lean::syntax::RangeApi;
                         if !range_contains(&cx.cmd_stx_range, range.start())
-                            || lean_calls::init::prelude::has_macro_scopes(&user_name)
+                            || slean_init::core_data::init::prelude::name_has_macro_scopes(
+                                &user_name,
+                            )
                         {
                             return true;
                         }
@@ -433,7 +435,7 @@ fn pre_node(
                         }
                         let stx = skip_decl_id_if_present(cx, info_stx);
                         if let NameView::Str { str, .. } =
-                            lean_calls::init::prelude::get_id(&stx).view()
+                            slean_init::core_data::init::prelude::syntax_get_id(&stx).view()
                         {
                             if str.as_str().starts_with('_') {
                                 return true;
@@ -986,7 +988,7 @@ pub fn run(
     // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`: distinct declarations' positions
     let pos = |stx: &Syntax| {
         use lean_types::init::prelude::PosRawApi as _;
-        lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+        slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
             .and_then(|p| p.byte_idx().to_small())
             .unwrap_or(0)
@@ -1000,7 +1002,11 @@ pub fn run(
         };
         let text = format!(
             "_{}",
-            lean_calls::init::data::to_string::name::to_string(user_name.clone(), true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                user_name.clone(),
+                true
+            )
+            .as_str()
         );
         let try_this = try_this::Suggestion::mk(
             SuggestionText::string(LString::new(&text)),
@@ -1100,7 +1106,9 @@ pub fn mk_ignore_fn_impl(
     use lean_types::lean::environment::ContextApi as _;
     let user_error =
         |s: String| lean_types::init::system::io_error::Error::user_error(LString::new(&s));
-    let shown = || lean_calls::init::data::to_string::name::to_string(const_name.clone(), true);
+    let shown = || {
+        slean_init::core_data::init::data::to_string::name::name_to_string(const_name.clone(), true)
+    };
     let Some(info) = slean_env::environment::find_q(ctx.env().clone(), const_name.clone(), false)
         .get()
         .cloned()

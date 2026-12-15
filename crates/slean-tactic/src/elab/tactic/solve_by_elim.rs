@@ -330,7 +330,11 @@ fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
         let m = t.inner_mut().inner_mut();
         if slean_env::environment::contains(m.env(), s.name().clone(), false) {
             let r = slean_core::rt::core_m::CoreOps::ref_(m.inner());
-            let id = lean_calls::init::meta::defs::mk_c_ident_from(&r, s.name().clone(), true);
+            let id = slean_init::core_data::init::meta::defs::mk_c_ident_from(
+                &r,
+                s.name().clone(),
+                true,
+            );
             out.push(Syntax::from_obj(id.into_obj()));
         }
     }

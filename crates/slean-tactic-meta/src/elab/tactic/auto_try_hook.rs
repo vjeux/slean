@@ -105,7 +105,7 @@ fn file_map(m: &CommandM<'_>) -> FileMap {
 }
 
 fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {
-    lean_calls::init::prelude::syntax_get_pos_q(stx, false)
+    slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
 }
@@ -261,7 +261,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let st = lean_types::compat::core_state_mk(
         env,
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::from_u64(1)),
         <lean_types::init::meta_types::NameGenerator as lean_types::init::meta_types::NameGeneratorApi>::mk(
@@ -692,7 +692,7 @@ fn emit_append_suggestions(
                 lean_types::init::prelude::TSyntax::from_obj(tac2.clone().into_obj()),
             )
         })?;
-        let clean_text = lean_calls::init::data::format::basic::pretty(
+        let clean_text = slean_init::core_data::init::data::format::basic::pretty(
             fmt,
             &Nat::from_u64(120),
             Nat::from_u64(0),
@@ -703,7 +703,7 @@ fn emit_append_suggestions(
             let pos = slean_data::data::position::to_position(fm.clone(), insert_pos);
             // `pos.line - cmdLine + 1` (natural subtraction)
             let d_line = pos.line().sub(cmd_line).add(&Nat::from_u64(1));
-            let rep = lean_calls::init::data::repr::string_quote(edit_text.clone());
+            let rep = slean_init::core_data::init::data::repr::string_quote(edit_text.clone());
             let msg = compose(
                 compose(
                     compose(
@@ -996,7 +996,7 @@ fn lift_core<T: Value>(
 fn with_ref_meta<T>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> T) -> T {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), f)
 }

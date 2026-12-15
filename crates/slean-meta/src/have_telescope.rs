@@ -347,12 +347,25 @@ pub mod exports {
 
     fn nat_set_empty() -> LeanHashSet<Nat> {
         let (beq, h) = nat_instances();
-        lean_calls::lean_std::data::hash_set::basic::empty_with_capacity(&beq, &h, &Nat::small(8))
+        ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity(
+                ::lean_obj::retype_ref(&beq),
+                ::lean_obj::retype_ref(&h),
+                &Nat::small(8),
+            ),
+        )
     }
 
     fn nat_set_insert(s: LeanHashSet<Nat>, n: usize) -> LeanHashSet<Nat> {
         let (beq, h) = nat_instances();
-        lean_calls::lean_std::data::hash_set::basic::insert(beq, h, s, Nat::small(n))
+        ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
+                ::lean_obj::retype(beq),
+                ::lean_obj::retype(h),
+                ::lean_obj::retype(s),
+                ::lean_obj::retype(Nat::small(n)),
+            ),
+        )
     }
 
     /// `getBackDeps a`: `a.collectLooseBVars.fold (init := {}) fun deps vidx => deps.insert
@@ -372,12 +385,14 @@ pub mod exports {
                 nat_set_insert(deps, n.saturating_sub(v).saturating_sub(1)).into_obj()
             },
         );
-        lean_calls::lean_std::data::hash_set::basic::fold(
-            &beq,
-            &h,
-            f.into_obj(),
-            nat_set_empty(),
-            bvars,
+        ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_set::basic::hash_set_fold(
+                ::lean_obj::retype_ref(&beq),
+                ::lean_obj::retype_ref(&h),
+                f.into_obj(),
+                ::lean_obj::retype(nat_set_empty()),
+                ::lean_obj::retype(bvars),
+            ),
         )
     }
 

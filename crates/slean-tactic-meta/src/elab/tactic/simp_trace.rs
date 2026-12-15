@@ -71,7 +71,7 @@ pub fn filter_suggestions_and_locals_from_simp_config(cfg: &TSyntax) -> TSyntax 
                         syntax::is_of_kind(&pos_config_item, POS_CONFIG_ITEM.get()),
                     ) {
                         (Some(ident), true) => {
-                            let id = lean_calls::init::prelude::erase_macro_scopes(
+                            let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                                 &syntax::get_id(&ident),
                             );
                             !slean_tactic::calls::name_beq(&id, SUGGESTIONS.get())
@@ -86,8 +86,13 @@ pub fn filter_suggestions_and_locals_from_simp_config(cfg: &TSyntax) -> TSyntax 
         .cloned()
         .collect();
     // The config rebuilt from the kept items.
-    let new_null_node = lean_calls::init::syntax::set_args(null_node, LArray::from_vec(filtered));
-    let raw = lean_calls::init::syntax::set_arg(cfg.raw().clone(), &Nat::small(0), new_null_node);
+    let new_null_node =
+        slean_init::core_data::init::syntax::syntax_set_args(null_node, LArray::from_vec(filtered));
+    let raw = slean_init::core_data::init::syntax::syntax_set_arg(
+        cfg.raw().clone(),
+        &Nat::small(0),
+        new_null_node,
+    );
     TSyntax::from_obj(lean_obj::Value::into_obj(raw))
 }
 
@@ -97,7 +102,7 @@ pub fn mk_simp_call_stx(
     stx: &Syntax,
     used_simps: &UsedSimps,
 ) -> MetaResult<TSyntax> {
-    let stx = lean_calls::init::meta::defs::unset_trailing(stx.clone());
+    let stx = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
     slean_tactic::elab::tactic::simp::exports::mk_simp_only(m, stx, used_simps)
         .map(|s| TSyntax::from_obj(lean_obj::Value::into_obj(s)))
 }
@@ -170,7 +175,8 @@ lean_obj::import! {
 fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
     if syntax::is_none(stx) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
+    {
         Some(Some(syntax::arg(stx, 0)))
     } else {
         None
@@ -185,7 +191,8 @@ fn wrapped_args(
 ) -> Option<Option<LArray<Syntax>>> {
     if syntax::is_none(stx) {
         Some(None)
-    } else if lean_calls::init::prelude::matches_null(stx.clone(), &Nat::small(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
+    {
         let a = syntax::arg(stx, 0);
         if !syntax::is_of_kind(&a, kind) {
             return None;
@@ -226,7 +233,7 @@ fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -
 /// `[$argsArray,*]` inline: `[`, the arguments separated by `mkAtom ","`, `]`.
 pub(crate) fn args_node(i: &lean_types::init::prelude::SourceInfo, args: &[Syntax]) -> Syntax {
     use crate::quote::{atom, null_node};
-    let sep = lean_calls::init::meta::defs::mk_sep_array(
+    let sep = slean_init::core_data::init::meta::defs::mk_sep_array(
         &LArray::from_vec(args.to_vec()),
         lean_types::init::prelude::Syntax::atom(
             lean_types::init::prelude::SourceInfo::none(),
@@ -281,7 +288,7 @@ pub(crate) fn args_with_suggestions(
         let suggestions =
             lean_calls::lean::library_suggestions::basic::select(meta(t), g, ls_config)?;
         for sugg in suggestions.iter() {
-            let ident = lean_calls::init::meta::defs::lean_mk_ident(sugg.name().clone());
+            let ident = slean_init::core_data::init::meta::defs::mk_ident(sugg.name().clone());
             let candidates = slean_env::resolve_name::direct::resolve_global_const(
                 meta(t),
                 ident.raw(),
@@ -289,7 +296,7 @@ pub(crate) fn args_with_suggestions(
             )?;
             for candidate in candidates.iter() {
                 let i = info(&meta(t).inner().ref_());
-                let id = lean_calls::init::meta::defs::mk_c_ident_from(
+                let id = slean_init::core_data::init::meta::defs::mk_c_ident_from(
                     ident.raw(),
                     candidate.clone(),
                     true,

@@ -116,7 +116,7 @@ pub fn get_let_id_vars(m: &mut TermM<'_>, let_id: TSyntax) -> R<LArray<TSyntax>>
         }
         if is_kind(&a, &K_HYGIENE_INFO) {
             return Ok(
-                LArray::new().push(lean_calls::init::meta::defs::hygiene_info_mk_ident(
+                LArray::new().push(slean_init::core_data::init::meta::defs::hygiene_info_mk_ident(
                     &t(a),
                     name_of(&["this"]),
                     true,
@@ -190,7 +190,7 @@ pub fn get_let_rec_decls_vars(m: &mut TermM<'_>, let_rec_decls: TSyntax) -> R<LA
         return throw_unsupported_syntax();
     }
     // `$[$letRecDecls:letRecDecl],*`: every element a `letRecDecl`.
-    let elems: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&stx, 0))
+    let elems: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 0))
         .iter()
         .step_by(2)
         .cloned()
@@ -215,9 +215,9 @@ pub fn get_expr_pattern_vars_ex(m: &mut TermM<'_>, expr_pattern: TSyntax) -> R<L
         return throw_unsupported_syntax();
     }
     let opt = arg(&stx, 0);
-    let var_q = if lean_calls::init::meta::defs::is_none(&opt) {
+    let var_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
-    } else if lean_calls::init::prelude::matches_null(opt.clone(), &Nat::small(2)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(opt.clone(), &Nat::small(2)) {
         Some(arg(&opt, 0))
     } else {
         return throw_unsupported_syntax();
@@ -225,9 +225,9 @@ pub fn get_expr_pattern_vars_ex(m: &mut TermM<'_>, expr_pattern: TSyntax) -> R<L
     if !is_kind(&arg(&stx, 1), &K_IDENT) {
         return throw_unsupported_syntax();
     }
-    let pvars: Vec<TSyntax> = lean_calls::init::prelude::get_args(&arg(&stx, 2))
+    let pvars: Vec<TSyntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 2))
         .iter()
-        .filter(|p| lean_calls::init::prelude::is_ident(p))
+        .filter(|p| slean_init::core_data::init::prelude::syntax_is_ident(p))
         .cloned()
         .map(t)
         .collect();

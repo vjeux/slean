@@ -472,7 +472,9 @@ fn simp_post(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
         slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let ctx = slean_simp::types::exports::mk_context(
         m,
-        lean_calls::init::meta_types::NEUTRAL_CONFIG.get().clone(),
+        slean_init::lean_globals::init::meta_types::NEUTRAL_CONFIG
+            .get()
+            .clone(),
         LArray::new(),
         congr,
         slean_data::lean_globals::lean::data::options::EMPTY

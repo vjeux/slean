@@ -33,7 +33,8 @@ pub fn syntax_find(stx: &Syntax, p: &dyn Fn(&Syntax) -> bool) -> Option<Syntax> 
 }
 
 fn is_omit(stx: &Syntax) -> bool {
-    lean_calls::init::prelude::get_kind(stx.clone()) == name(&["Lean", "Parser", "Command", "omit"])
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
+        == name(&["Lean", "Parser", "Command", "omit"])
 }
 
 /// `omit.run stx`: with `linter.omit` on, the first `omit` command in `stx` is linted.

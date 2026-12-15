@@ -24,7 +24,7 @@ pub fn elab_do_id_decl(
     let ty_stx = match x_type_q.get() {
         Some(t) => Syntax::from_obj(t.clone().into_obj()),
         None => Syntax::from_obj(
-            lean_calls::init::meta::defs::mk_hole(Syntax::cast_ref(x.as_obj()), false).into_obj(),
+            slean_init::core_data::init::meta::defs::mk_hole(Syntax::cast_ref(x.as_obj()), false).into_obj(),
         ),
     };
     let x_type = slean_elab::term::term_elab_m::elab_type(dm::term(m), ty_stx)?;

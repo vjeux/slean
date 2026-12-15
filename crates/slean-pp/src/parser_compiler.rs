@@ -246,7 +246,7 @@ pub fn compile_parser_expr(
     if let Some(p) = get_decl_for(&attr, env.clone(), &c).get().cloned() {
         return mk_call(m, p);
     }
-    let c2 = lean_calls::init::prelude::name_append(c.clone(), ctx.var_name().clone());
+    let c2 = slean_init::core_data::init::prelude::name_append(c.clone(), ctx.var_name().clone());
     let cinfo = get_const_info(m, c.clone())?;
     let cty = slean_data::vocab::declaration::ci_type(&cinfo);
     let result_ty = m.forall_telescope(cty.clone(), false, |_, _, b| Ok(b))?;
@@ -338,11 +338,11 @@ pub fn compile_parser_expr(
                 lean_types::init::prelude::SourceInfo::none(),
                 name(&["Lean", "Parser", "Attr", "simple"]),
                 LArray::from_vec(vec![
-                    lean_calls::init::meta::defs::lean_mk_ident(attr_name.clone())
+                    slean_init::core_data::init::meta::defs::mk_ident(attr_name.clone())
                         .raw()
                         .clone(),
-                    lean_calls::init::prelude::mk_null_node(LArray::from_vec(vec![
-                        lean_calls::init::meta::defs::lean_mk_ident(kind)
+                    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
+                        slean_init::core_data::init::meta::defs::mk_ident(kind)
                             .raw()
                             .clone(),
                     ])),

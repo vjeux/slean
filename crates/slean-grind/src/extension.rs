@@ -159,12 +159,12 @@ pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
     let entry = Entry::from_obj(e.clone());
     let origin_decl = |o: &lean_types::lean::meta::tactic::grind::theorems::Origin| match o.view() {
         OriginView::Decl { decl_name } => decl_name.clone(),
-        _ => lean_calls::init::prelude::panic::<Name>(
-            &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+        _ => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+            &lean_types::init::prelude::Inhabited::mk(::lean_obj::retype(Name::anonymous())),
             lean_obj::LString::new(
                 "PANIC at Lean.Meta.Grind.mkExtension Lean.Meta.Tactic.Grind.Extension:203:17: unreachable code has been reached",
             ),
-        ),
+        )),
     };
     let decl_name = match entry.view() {
         EntryView::Inj { thm } => origin_decl(thm.origin()),

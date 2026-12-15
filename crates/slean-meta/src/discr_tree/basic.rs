@@ -386,7 +386,9 @@ fn keys_as_pattern_go(
         }
         KeyView::Proj { a1, a2, .. } => {
             let s = keys_as_pattern_go(m, keys, true)?;
-            let i = lean_calls::init::data::repr::repr_fast(a1.add(&lean_obj::Nat::small(1)));
+            let i = slean_init::core_data::init::data::repr::nat_repr_fast(
+                a1.add(&lean_obj::Nat::small(1)),
+            );
             let f = slean_core::m!(s, ".", of_format(Format::text(i)));
             let args = go_n(m, keys, a2)?;
             Ok(keys_as_pattern_mk_app(f, args, paren_if_non_atomic))
@@ -403,7 +405,7 @@ fn keys_as_pattern_go(
         KeyView::Other => Ok(text("<other>")),
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => Ok(of_format(Format::text(
-                lean_calls::init::data::repr::repr_fast(val.clone()),
+                slean_init::core_data::init::data::repr::nat_repr_fast(val.clone()),
             ))),
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Ok(slean_data::vocab::message_format::string_to_message_data_port(val.clone()))
@@ -453,19 +455,18 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
     use lean_types::lean::meta::discr_tree::types::KeyView;
     let text = |s: &str| Format::text(lean_obj::LString::new(s));
     let name = |n: &Name| {
-        Format::text(lean_calls::init::data::to_string::name::to_string(
-            n.clone(),
-            true,
-        ))
+        Format::text(
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+        )
     };
     match k.view() {
         KeyView::Star => text("*"),
         KeyView::Other => text("◾"),
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => text(&val.to_string()),
-            lean_types::lean::expr::LiteralView::StrVal { val } => {
-                Format::text(lean_calls::init::data::repr::string_quote(val.clone()))
-            }
+            lean_types::lean::expr::LiteralView::StrVal { val } => Format::text(
+                slean_init::core_data::init::data::repr::string_quote(val.clone()),
+            ),
         },
         KeyView::Const { a0, .. } => name(a0),
         KeyView::Proj { a0, a1, .. } => {
@@ -528,7 +529,9 @@ pub mod exports {
                     .collect();
                 group(paren(Format::append(
                     Format::append(text("node"), vs_fmt),
-                    lean_calls::init::data::format::basic::join(lean_types::List::from_vec(parts)),
+                    slean_init::core_data::init::data::format::basic::join(
+                        lean_types::List::from_vec(parts),
+                    ),
                 )))
             }
             _ => unreachable!("Trie: a constructor"),
@@ -547,7 +550,7 @@ pub mod exports {
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let (_, r) = d.root().foldl((true, Format::nil()), |(first, acc), k, c| {
             let sep = if first { Format::nil() } else { Format::line() };
-            let entry = lean_calls::init::data::format::basic::paren(Format::append(
+            let entry = slean_init::core_data::init::data::format::basic::paren(Format::append(
                 Format::append(super::key_format(k), text(" => ")),
                 trie_format(&tofmt, c),
             ));

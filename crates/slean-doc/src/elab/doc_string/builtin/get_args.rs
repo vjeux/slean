@@ -101,7 +101,7 @@ fn scope_local() -> Obj {
 
 /// `mkIdent .anonymous`.
 fn anonymous_ident() -> Obj {
-    lean_calls::init::meta::defs::lean_mk_ident(Name::anonymous()).into_obj()
+    slean_init::core_data::init::meta::defs::mk_ident(Name::anonymous()).into_obj()
 }
 
 /// Asserts that an equality holds.

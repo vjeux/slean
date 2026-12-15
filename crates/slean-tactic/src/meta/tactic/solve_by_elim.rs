@@ -694,7 +694,7 @@ pub fn mk_assumption_set(
     }
     // `['(rfl), '(trivial), '(congrFun), '(congrArg)]`: hygienic identifiers at the current ref.
     let core_ctx = m.inner().ctx().clone();
-    let info = lean_calls::init::prelude::from_ref(&m.inner().ref_(), false);
+    let info = slean_init::core_data::init::prelude::source_info_from_ref(&m.inner().ref_(), false);
     let (quot_ctx, scope) = (
         core_ctx.to_cold().quot_context().clone(),
         core_ctx.to_cold().curr_macro_scope().clone(),
@@ -703,7 +703,7 @@ pub fn mk_assumption_set(
         .iter()
         .map(|s| {
             let n = names::simple(s);
-            let val = lean_calls::init::prelude::lean_add_macro_scope(
+            let val = slean_init::core_data::init::prelude::add_macro_scope(
                 quot_ctx.clone(),
                 n.clone(),
                 scope.clone(),
@@ -711,7 +711,9 @@ pub fn mk_assumption_set(
             let pre = List::cons(Preresolved::decl(n, List::nil()), List::nil());
             let id = Syntax::ident(
                 info.clone(),
-                lean_calls::init::prelude::to_raw_substring_prime(lean_obj::LString::new(s)),
+                slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                    lean_obj::LString::new(s),
+                ),
                 val,
                 pre,
             );
@@ -720,7 +722,7 @@ pub fn mk_assumption_set(
         .collect();
     let mut labelled = Vec::new();
     for id in use_.iter() {
-        let attr = lean_calls::init::prelude::get_id(id);
+        let attr = slean_init::core_data::init::prelude::syntax_get_id(id);
         for n in slean_env::label_attribute::labelled(m.inner_mut(), attr)?.iter() {
             labelled.push(const_thunk(n.clone()));
         }

@@ -207,8 +207,10 @@ pub fn mk_hcongr_with_arity(
                 let id = fvar_id(y);
                 let decl = slean_data::vocab::local_context::get_fvar_bang(lctx.clone(), y);
                 let user_name = local_decl_user_name(&decl);
-                let prime =
-                    lean_calls::init::meta::defs::append_after(user_name, LString::new("'"));
+                let prime = slean_init::core_data::init::meta::defs::name_append_after(
+                    user_name,
+                    LString::new("'"),
+                );
                 lctx = slean_data::vocab::local_context::lctx_set_user_name(lctx, id, prime);
             }
             for y in &ys {
@@ -286,8 +288,10 @@ fn with_new_eqs<T>(
     let (x, y) = (xs[i].clone(), ys[i].clone());
     let x_type = slean_data::vocab::expr2::cleanup_annotations(m.infer_type(x.clone())?);
     let y_type = slean_data::vocab::expr2::cleanup_annotations(m.infer_type(y.clone())?);
-    let name =
-        lean_calls::init::meta::defs::append_index_after(N_E.get().clone(), Nat::small(i + 1));
+    let name = slean_init::core_data::init::meta::defs::name_append_index_after(
+        N_E.get().clone(),
+        Nat::small(i + 1),
+    );
     let (ty, kind) = if slean_leanobj::expr_eq::expr_eqv(&x_type, &y_type) {
         (crate::app_builder::mk_eq(m, x, y)?, CongrArgKind::Eq)
     } else {
@@ -631,7 +635,7 @@ fn mk_congr_simp_go(
             let ty = decl.type_().clone();
             m.with_local_decl(user_name.clone(), bi, ty, |m, rhs| {
                 let eq_ty = crate::app_builder::mk_eq(m, lhss[i].clone(), rhs.clone())?;
-                let eq_name = lean_calls::init::meta::defs::append_before(
+                let eq_name = slean_init::core_data::init::meta::defs::name_append_before(
                     user_name,
                     lean_obj::LString::new("e_"),
                 );

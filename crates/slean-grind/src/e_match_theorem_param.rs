@@ -78,10 +78,10 @@ pub fn global_decl_to_grind_lemma_syntax(
     };
     let eqn = slean_meta::eqns::exports::is_eqn_thm_q(m.inner_mut(), &decl_name)?;
     let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
-    let i = lean_calls::init::prelude::from_ref(&r, false);
+    let i = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
     if let Some(eqn) = eqn.get().cloned() {
         let n = unresolve(m, eqn)?;
-        let decl = Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj());
+        let decl = Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj());
         let stx = node(
             &i,
             K_LEMMA.get(),
@@ -90,7 +90,7 @@ pub fn global_decl_to_grind_lemma_syntax(
         return Ok(TSyntax::from_obj(stx.into_obj()));
     }
     let n = unresolve(m, decl_name)?;
-    let decl = Syntax::from_obj(lean_calls::init::meta::defs::lean_mk_ident(n).into_obj());
+    let decl = Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj());
     // The modifier (`none` for a bare declaration) and whether it is `grindLemmaMin` (`! …`).
     let (modifier, min): (Option<Syntax>, bool) = match kind.view() {
         EMatchTheoremKindView::EqLhs { r#gen: g } => (

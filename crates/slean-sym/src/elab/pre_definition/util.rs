@@ -128,7 +128,7 @@ pub(crate) fn array_repr(reprs: Vec<Format>) -> Format {
     let joined = it.fold(first, |acc, f| {
         Format::append(Format::append(acc, sep.clone()), f)
     });
-    lean_calls::init::data::format::basic::bracket_fill(
+    slean_init::core_data::init::data::format::basic::bracket_fill(
         LString::new("#["),
         joined,
         LString::new("]"),

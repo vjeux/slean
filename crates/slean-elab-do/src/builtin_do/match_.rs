@@ -38,7 +38,7 @@ fn raw<T: Value>(s: &T) -> Syntax {
 }
 
 fn matches_null(s: &Syntax, n: usize) -> bool {
-    lean_calls::init::prelude::matches_null(s.clone(), &Nat::small(n))
+    slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(n))
 }
 
 fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
@@ -65,7 +65,7 @@ fn match_discr(discr: &Syntax) -> Option<(Option<Syntax>, Syntax)> {
         return None;
     }
     let opt = arg(discr, 0);
-    let h_q = if lean_calls::init::meta::defs::is_none(&opt) {
+    let h_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt) {
         None
     } else if matches_null(&opt, 2) {
         Some(arg(&opt, 0))
@@ -155,7 +155,7 @@ fn term_fresh_binder_name(m: &mut TermM<'_>) -> Name {
     });
     // `MonadQuotation.addMacroScope`: in the quotation context.
     let quot_context = core.ctx().to_cold().quot_context().clone();
-    lean_calls::init::prelude::lean_add_macro_scope(quot_context, name_of(&["x"]), fresh)
+    slean_init::core_data::init::prelude::add_macro_scope(quot_context, name_of(&["x"]), fresh)
 }
 
 /// `mkUserNameFor e` (private): a fresh user name, after `e`'s when it is a variable.
@@ -190,7 +190,7 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
                     m.inner_mut().inner_mut(),
                     name_of(&["h"]),
                 )?;
-                Some(raw(&lean_calls::init::meta::defs::mk_ident_from(
+                Some(raw(&slean_init::core_data::init::meta::defs::mk_ident_from(
                     &stx, n, false,
                 )))
             }
@@ -613,7 +613,7 @@ pub fn is_syntax_match(alts: &LArray<TSyntax>) -> bool {
         if !(is_kind(&a, &K_MATCH_ALT) && matches_null(&groups, 1)) {
             return false;
         }
-        lean_calls::init::prelude::get_args(&arg(&groups, 0))
+        slean_init::core_data::init::prelude::syntax_get_args(&arg(&groups, 0))
             .iter()
             .step_by(2)
             .any(|pat| {
@@ -636,7 +636,7 @@ pub fn get_alts_pattern_vars(m: &mut TermM<'_>, alts: &Obj) -> R<LArray<TSyntax>
         if !(is_kind(alt, &K_MATCH_ALT) && matches_null(&groups, 1)) {
             return throw_unsupported_syntax();
         }
-        let patterns: LArray<TSyntax> = lean_calls::init::prelude::get_args(&arg(&groups, 0))
+        let patterns: LArray<TSyntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&groups, 0))
             .iter()
             .step_by(2)
             .fold(LArray::new(), |a, p| {
@@ -677,7 +677,7 @@ static K_DO_SEQ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "
 
 /// `$[$x:k]?` with `x := stx[0][i]`: `Ok(None)`, `Ok(Some x)`, or `Err(())`.
 fn opt_param(s: &Syntax, k: &'static LeanLazy<Name>, i: u64) -> Result<Option<Syntax>, ()> {
-    if lean_calls::init::meta::defs::is_none(s) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(s) {
         Ok(None)
     } else if matches_null(s, 1) && is_kind(&arg(s, 0), k) {
         Ok(Some(arg(&arg(s, 0), i)))
@@ -755,15 +755,15 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
     ) else {
         return throw_unsupported_syntax();
     };
-    let motive_q = lean_calls::init::prelude::get_optional_q(&arg(&s, 3))
+    let motive_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&s, 3))
         .get()
         .cloned();
-    let discrs_sep = lean_calls::init::prelude::get_args(&arg(&s, 4));
+    let discrs_sep = slean_init::core_data::init::prelude::syntax_get_args(&arg(&s, 4));
     let alts_node = arg(&s, 6);
     if !is_kind(&alts_node, &K_MATCH_ALTS) {
         return throw_unsupported_syntax();
     }
-    let alts = lean_calls::init::prelude::get_args(&arg(&alts_node, 0));
+    let alts = slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts_node, 0));
     let discrs: LArray<Syntax> = discrs_sep
         .iter()
         .step_by(2)
@@ -812,7 +812,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         let discrs_node = Syntax::node(
             q.info.clone(),
             name_of(&["null"]),
-            lean_calls::init::meta::defs::mk_sep_array(&new_discrs, sep),
+            slean_init::core_data::init::meta::defs::mk_sep_array(&new_discrs, sep),
         );
         let new_stx = q.node(
             K_DO_MATCH.get(),
@@ -1000,12 +1000,12 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
     if !is_kind(&alts_node, &K_MATCH_ALTS) {
         return throw_unsupported_syntax();
     }
-    let discrs: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&s, 4))
+    let discrs: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&s, 4))
         .iter()
         .step_by(2)
         .cloned()
         .collect();
-    let alts: Vec<Syntax> = lean_calls::init::prelude::get_args(&arg(&alts_node, 0))
+    let alts: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts_node, 0))
         .iter()
         .cloned()
         .collect();
@@ -1078,7 +1078,7 @@ fn expand_to_term_match_loop(
         if !(is_kind(alt, &K_MATCH_ALT) && matches_null(&groups, 1)) {
             return throw_unsupported_syntax();
         }
-        let patterns_sep = lean_calls::init::prelude::get_args(&arg(&groups, 0));
+        let patterns_sep = slean_init::core_data::init::prelude::syntax_get_args(&arg(&groups, 0));
         let seq = arg(alt, 3);
         let patterns: LArray<Syntax> = patterns_sep
             .iter()
@@ -1172,7 +1172,7 @@ fn expand_to_term_match_loop(
     let discrs_node = Syntax::node(
         q.info.clone(),
         name_of(&["null"]),
-        lean_calls::init::meta::defs::mk_sep_array(&larray(discrs.clone()), sep),
+        slean_init::core_data::init::meta::defs::mk_sep_array(&larray(discrs.clone()), sep),
     );
     let term = q.node(
         K_TERM_MATCH.get(),

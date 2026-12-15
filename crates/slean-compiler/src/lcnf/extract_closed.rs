@@ -635,9 +635,9 @@ impl Extract<'_> {
         }
         let closed = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_closed")));
         let idx = Nat::small(self.decls.len());
-        let name = lean_calls::init::prelude::name_append(
+        let name = slean_init::core_data::init::prelude::name_append(
             self.base_name.clone(),
-            lean_calls::init::meta::defs::append_index_after(closed, idx),
+            slean_init::core_data::init::meta::defs::name_append_index_after(closed, idx),
         );
         let env = slean_compiler_ir::compiler::closed_term_cache::cache_closed_term_name(
             env,

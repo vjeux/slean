@@ -416,7 +416,7 @@ pub fn fold_rw_rules_seq<A: Clone>(
                             ),
                             Some((thm, rest)) => {
                                 let stx = Syntax::from_obj(
-                                    lean_calls::init::meta::defs::mk_c_ident_from(
+                                    slean_init::core_data::init::meta::defs::mk_c_ident_from(
                                         id,
                                         thm.clone(),
                                         false,

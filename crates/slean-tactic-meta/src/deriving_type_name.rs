@@ -43,8 +43,9 @@ fn type_name_commands(q: &Quot, decl_name: &Name) -> Syntax {
             Preresolved::namespace(name(&["TypeName"])),
         ],
     );
-    let c =
-        Syntax::from_obj(lean_calls::init::meta::defs::mk_c_ident(decl_name.clone()).into_obj());
+    let c = Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_c_ident(decl_name.clone()).into_obj(),
+    );
     let explicit = q.node(term("explicit"), vec![q.atom("@"), c]);
     let app = q.node(term("app"), vec![type_name, q.null(vec![explicit])]);
     let type_spec = q.node(term("typeSpec"), vec![q.atom(":"), app]);

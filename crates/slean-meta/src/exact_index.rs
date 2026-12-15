@@ -760,7 +760,8 @@ pub fn slices_for_import(
         std::collections::HashMap::with_capacity(n);
     for (i, m) in names.iter().enumerate() {
         by_name.insert(m.clone(), i);
-        let s = lean_calls::init::data::to_string::name::to_string(m.clone(), false);
+        let s =
+            slean_init::core_data::init::data::to_string::name::name_to_string(m.clone(), false);
         by_path.insert(s.as_str().replace('.', "/"), i);
     }
     // Each module's region files (their identities), by the longest module path ending each file.

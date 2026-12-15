@@ -110,7 +110,7 @@ pub fn mk_induct_arg_names(m: &mut MetaM<'_>, ind_val: &InductiveVal) -> MetaRes
         for x in xs {
             let decl = m.get_fvar_local_decl(x)?;
             let user = slean_data::vocab::local_context::user_name(&decl);
-            let base = lean_calls::init::prelude::erase_macro_scopes(&user);
+            let base = slean_init::core_data::init::prelude::name_erase_macro_scopes(&user);
             arg_names.push(slean_env::core_m_ops::mk_fresh_user_name(
                 m.inner_mut(),
                 base,
@@ -723,7 +723,7 @@ pub(crate) mod cmd {
         }
         match syntax::arg(&s, 0).view() {
             SyntaxView::Ident { val, .. } => crate::calls::name_beq(
-                &lean_calls::init::prelude::erase_macro_scopes(val),
+                &slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
                 &kinds.3,
             ),
             _ => false,

@@ -98,23 +98,28 @@ pub fn from_doc_arg_doc_scope(t: &mut TermM<'_>, v: DocArg) -> R<DocScope> {
             let stx = crate::doc_string::add::term_with_ref(t, s.raw(), |t| {
                 parsing::parse_quoted_str_lit(t, &p, &s)
             })?;
-            if !lean_calls::init::prelude::is_of_kind(stx.clone(), IMPORTS_KIND.get()) {
+            if !slean_init::core_data::init::prelude::syntax_is_of_kind(
+                stx.clone(),
+                IMPORTS_KIND.get(),
+            ) {
                 let msg = around("Expected comma-separated imports list, got `", &stx, "`");
                 return t.pm_throw_error_at(&stx, msg);
             }
-            let first = lean_calls::init::prelude::get_arg(&stx, &Nat::small(0));
-            let args = lean_calls::init::prelude::get_args(&first);
+            let first = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(0));
+            let args = slean_init::core_data::init::prelude::syntax_get_args(&first);
             // `TSepArray.getElems`: the elements, at the even indices.
             let names: Vec<Name> = args
                 .iter()
                 .step_by(2)
-                .map(|x| lean_calls::init::meta::defs::get_id(&TSyntax::mk(x.clone())))
+                .map(|x| {
+                    slean_init::core_data::init::meta::defs::tsyntax_get_id(&TSyntax::mk(x.clone()))
+                })
                 .collect();
             Ok(DocScope::import(LArray::from_vec(names)))
         }
         DocArgView::Ident { val: x } => {
-            let y = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::meta::defs::get_id(x),
+            let y = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::meta::defs::tsyntax_get_id(x),
             );
             if y == name_of(&["local"]) {
                 Ok(DocScope::local())

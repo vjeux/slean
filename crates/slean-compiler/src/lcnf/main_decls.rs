@@ -176,7 +176,7 @@ pub fn checkpoint(
     use crate::lcnf::compiler_m::CompilerTrace;
     use lean_types::lean::compiler::lcnf::basic::DeclApi as _;
     use slean_core::rt::trace::{add_trace, is_tracing_enabled_for};
-    let cls = lean_calls::init::prelude::name_append(name(&["Compiler"]), step_name);
+    let cls = slean_init::core_data::init::prelude::name_append(name(&["Compiler"]), step_name);
     let should_trace = is_tracing_enabled_for(m.inner(), &cls);
     let go = |m: &mut lean_types::monad::CompilerM<'_>| -> Res<()> {
         let stat = name(&["Compiler", "stat"]);

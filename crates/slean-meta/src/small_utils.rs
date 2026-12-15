@@ -293,7 +293,7 @@ fn with_shared_ctor_indices_go(
                         .clone(),
                 );
             };
-            let n = lean_calls::init::meta::defs::append_after(
+            let n = slean_init::core_data::init::meta::defs::name_append_after(
                 binder_name.clone(),
                 lean_obj::LString::new("'"),
             );

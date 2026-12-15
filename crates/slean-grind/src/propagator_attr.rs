@@ -79,7 +79,7 @@ pub fn register_builtin_downward_propagator(decl_name: Name, proc_: Obj) -> Resu
 fn with_ref<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
     use lean_types::lean::core_m::ContextApi as _;
     let core_ctx = m.inner().ctx().clone();
-    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
     let core_ctx = core_ctx.with_ref(new_ref);
     m.with_inner(|core| core.rebind(&core_ctx), f)
 }
@@ -191,8 +191,8 @@ fn resolve_global_const_no_overload(
 /// `MetaM.run'` and `withoutExporting`.
 pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Res<()> {
     use lean_obj::monad::MonadHandle as _;
-    let arg = |i: usize| lean_calls::init::prelude::get_arg(stx, &lean_obj::Nat::small(i));
-    let up = lean_calls::init::prelude::get_kind(arg(1)) == *K_SIMP_POST.get();
+    let arg = |i: usize| slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(i));
+    let up = slean_init::core_data::init::prelude::syntax_get_kind(arg(1)) == *K_SIMP_POST.get();
     let add_decl_name = if up {
         N_REGISTER_UP.get()
     } else {
@@ -221,7 +221,7 @@ pub fn add_builtin(c: &mut CoreM<'_>, propagator_name: Name, stx: &Syntax) -> Re
             let core = m.inner_mut();
             let init_decl_name = slean_env::core_m_ops::mk_fresh_user_name(
                 core,
-                lean_calls::init::prelude::name_append(
+                slean_init::core_data::init::prelude::name_append(
                     propagator_name.clone(),
                     N_DECLARE.get().clone(),
                 ),

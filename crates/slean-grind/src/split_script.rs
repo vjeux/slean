@@ -37,16 +37,16 @@ fn raw(t: &TSyntax) -> Syntax {
 }
 
 fn of_kind(s: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(s.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(s.clone(), k)
 }
 
 fn arg(s: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(s, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
 }
 
 fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {
     let r = slean_core::rt::core_m::CoreOps::ref_(m);
-    lean_calls::init::prelude::from_ref(&r, false)
+    slean_init::core_data::init::prelude::source_info_from_ref(&r, false)
 }
 
 fn quoted(info: &SourceInfo, kind: &Name, args: Vec<Syntax>) -> TSyntax {
@@ -110,7 +110,7 @@ fn seq_eq(a: &List<TSyntax>, b: &List<TSyntax>) -> bool {
     a.len() == b.len()
         && a.iter()
             .zip(b.iter())
-            .all(|(x, y)| lean_calls::init::meta::defs::struct_eq(&raw(x), &raw(y)))
+            .all(|(x, y)| slean_init::core_data::init::meta::defs::syntax_struct_eq(&raw(x), &raw(y)))
 }
 
 /// `isCompressibleAlts alts` (private): every alternative is the first, which is compressible.

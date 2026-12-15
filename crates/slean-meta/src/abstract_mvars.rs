@@ -176,7 +176,7 @@ impl State {
                 let fvar_id = FVarId::mk(self.mk_fresh_id());
                 let fvar = Expr::fvar(fvar_id.clone());
                 let user_name = if *decl.user_name() == Name::anonymous() {
-                    lean_calls::init::meta::defs::append_index_after(
+                    slean_init::core_data::init::meta::defs::name_append_index_after(
                         N_X.get().clone(),
                         Nat::small(self.fvars.len()),
                     )
@@ -247,32 +247,44 @@ impl State {
             .lmap_log
             .into_iter()
             .fold(orig.lmap().clone(), |m, (k, v)| {
-                lean_calls::lean_std::data::hash_map::basic::insert(
-                    slean_data::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID
-                        .get()
-                        .clone(),
-                    slean_data::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID
-                        .get()
-                        .clone(),
-                    m,
-                    k,
-                    v,
+                ::lean_obj::retype(
+                    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                        ::lean_obj::retype(
+                            slean_data::lean_globals::lean::level::INST_B_EQ_LEVEL_M_VAR_ID
+                                .get()
+                                .clone(),
+                        ),
+                        ::lean_obj::retype(
+                            slean_data::lean_globals::lean::level::INST_HASHABLE_LEVEL_M_VAR_ID
+                                .get()
+                                .clone(),
+                        ),
+                        ::lean_obj::retype(m),
+                        ::lean_obj::retype(k),
+                        ::lean_obj::retype(v),
+                    ),
                 )
             });
         let emap = self
             .emap_log
             .into_iter()
             .fold(orig.emap().clone(), |m, (k, v)| {
-                lean_calls::lean_std::data::hash_map::basic::insert(
-                    slean_data::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID
-                        .get()
-                        .clone(),
-                    slean_data::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID
-                        .get()
-                        .clone(),
-                    m,
-                    k,
-                    v,
+                ::lean_obj::retype(
+                    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                        ::lean_obj::retype(
+                            slean_data::lean_globals::lean::expr::INST_B_EQ_M_VAR_ID
+                                .get()
+                                .clone(),
+                        ),
+                        ::lean_obj::retype(
+                            slean_data::lean_globals::lean::expr::INST_HASHABLE_M_VAR_ID
+                                .get()
+                                .clone(),
+                        ),
+                        ::lean_obj::retype(m),
+                        ::lean_obj::retype(k),
+                        ::lean_obj::retype(v),
+                    ),
                 )
             });
         LeanState::mk(

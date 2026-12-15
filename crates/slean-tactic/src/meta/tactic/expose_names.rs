@@ -123,7 +123,10 @@ fn get_lctx_with_exposed_names(m: &mut MetaM<'_>) -> MetaResult<LocalContext> {
         let mut i = next.get(&base).unwrap_or(0);
         while map.contains(&name) {
             i += 1;
-            name = lean_calls::init::meta::defs::append_index_after(base.clone(), Nat::small(i));
+            name = slean_init::core_data::init::meta::defs::name_append_index_after(
+                base.clone(),
+                Nat::small(i),
+            );
         }
         next.insert(base, i);
         map.insert(name.clone(), f.clone());

@@ -624,7 +624,7 @@ pub fn name_append_index_after(n: &Name, idx: usize) -> Name {
 
 /// `toString n` (`Name.toString n (escape := true)`).
 pub fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -1088,7 +1088,7 @@ pub fn find_local_decl_depends_on(
 
 /// `n.hasMacroScopes`.
 pub fn has_macro_scopes(n: &Name) -> bool {
-    lean_calls::init::prelude::has_macro_scopes(n)
+    slean_init::core_data::init::prelude::name_has_macro_scopes(n)
 }
 
 /// `(← getConstInfo c).type` for a constant known to exist.

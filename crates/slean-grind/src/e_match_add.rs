@@ -381,14 +381,14 @@ pub fn assign_unassigned_level_mvars(
     for c in cs.iter() {
         let decl_name = match c.view() {
             ExprView::Const { decl_name, .. } => decl_name.clone(),
-            _ => lean_calls::init::prelude::panic::<lean_types::init::prelude::Name>(
+            _ => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
                 &lean_types::init::prelude::Inhabited::mk(
-                    lean_types::init::prelude::Name::anonymous(),
+                    ::lean_obj::retype(lean_types::init::prelude::Name::anonymous()),
                 ),
                 lean_obj::LString::new(
                     "PANIC at Lean.Expr.constName! Lean.Expr:985:17: constant expected",
                 ),
-            ),
+            )),
         };
         let apps = g.with_state(|goal| {
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::<

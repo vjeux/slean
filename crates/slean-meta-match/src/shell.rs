@@ -163,7 +163,7 @@ pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
             "invalid -D parameter, argument must contain '='",
         ));
     };
-    let name = lean_calls::init::meta::defs::string_to_name(LString::new(&s[..pos]));
+    let name = slean_init::core_data::init::meta::defs::string_to_name(LString::new(&s[..pos]));
     let val = LString::new(&s[pos + 1..]);
     let decls = opts_api::get_option_decls()?;
     match slean_data::data::name_map::basic::name_map_find_q(&decls, &name).get() {
@@ -312,7 +312,10 @@ fn uint32_size() -> Nat {
 
 /// `USize.size`: `2 ^ System.Platform.numBits`.
 fn usize_size() -> Nat {
-    lean_calls::init::prelude::pow(&Nat::small(2), lean_calls::init::prelude::NUM_BITS.get())
+    lean_calls::init::prelude::pow(
+        &Nat::small(2),
+        slean_init::lean_globals::init::prelude::NUM_BITS.get(),
+    )
 }
 
 /// `opt.set opts v` of a `Nat` option.
@@ -378,7 +381,11 @@ fn process_core(
             return Err(0);
         }
         'g' => {
-            lift_io(println(lean_calls::init::meta::defs::GITHASH.get().clone()))?;
+            lift_io(println(
+                slean_init::lean_globals::init::meta::defs::GITHASH
+                    .get()
+                    .clone(),
+            ))?;
             return Err(0);
         }
         'h' => {
@@ -539,7 +546,7 @@ fn process_core(
         'E' => {
             let arg = arg_of("E", &opt_arg)?;
             let mut kinds: Vec<Name> = opts.error_on_kinds().iter().cloned().collect();
-            kinds.push(lean_calls::init::meta::defs::string_to_name(arg));
+            kinds.push(slean_init::core_data::init::meta::defs::string_to_name(arg));
             return Ok(opts.with_error_on_kinds(LArray::from_vec(kinds)));
         }
         'Y' => {
@@ -610,7 +617,7 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
         Nat::small(0),
         max_heartbeats,
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         none(),
@@ -634,7 +641,7 @@ fn core_state(
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi};
-    let next_macro_scope = lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let next_macro_scope = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
         .get()
         .add(&Nat::small(1));
     let ngen = NameGenerator::mk(
@@ -1088,7 +1095,7 @@ pub fn version_header() -> LString {
     if !target.is_empty() {
         ver = format!("{ver}, {target}");
     }
-    let githash = lean_calls::init::meta::defs::GITHASH
+    let githash = slean_init::lean_globals::init::meta::defs::GITHASH
         .get()
         .as_str()
         .to_owned();

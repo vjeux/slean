@@ -467,9 +467,9 @@ pub fn mk_suggestions_message(
                     md.clone(),
                     lean_types::Option::none(),
                 );
-                let s = lean_calls::init::data::format::basic::pretty(
+                let s = slean_init::core_data::init::data::format::basic::pretty(
                     f,
-                    lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                     lean_obj::Nat::from_u64(0),
                     lean_obj::Nat::from_u64(0),
                 );

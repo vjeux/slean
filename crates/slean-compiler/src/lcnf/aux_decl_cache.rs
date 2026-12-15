@@ -35,7 +35,7 @@ fn cache_find_q(
             m,
             ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY.get().clone()),
             ::lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY.get().clone()),
-            ::lean_obj::retype_ref(lean_calls::init::prelude::INST_INHABITED_NAME.get()),
+            ::lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_INHABITED_NAME.get()),
             <CacheExtension<_, _> as lean_obj::Value>::cast_ref(ext),
             lean_obj::Value::from_obj(key.clone()),
         ))
@@ -58,7 +58,7 @@ fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, E
         crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY
             .get()
             .clone(),
-        lean_calls::init::prelude::INST_INHABITED_NAME.get(),
+        slean_init::lean_globals::init::prelude::INST_INHABITED_NAME.get(),
         lean_obj::Value::from_obj(ext),
         lean_obj::Value::from_obj(key),
         v,

@@ -417,7 +417,7 @@ fn add_exact_suggestion_core(
                     slean_pp::pretty_printer::entries3::pp_expr(m, ty)
                 })?;
                 let f = Format::append(Format::text(LString::new("\n-- ⊢ ")), e);
-                let p = lean_calls::init::data::format::basic::pretty(
+                let p = slean_init::core_data::init::data::format::basic::pretty(
                     f,
                     &lean_obj::Nat::small(120),
                     lean_obj::Nat::small(0),
@@ -674,7 +674,7 @@ pub fn add_rewrite_suggestion(
                 vec![null_node(&i, arrow), term.raw().clone()],
             ));
         }
-        let rules_stx = lean_calls::init::meta::defs::mk_sep_array(
+        let rules_stx = slean_init::core_data::init::meta::defs::mk_sep_array(
             &LArray::from_vec(rule_stxs),
             Syntax::atom(
                 lean_types::init::prelude::SourceInfo::none(),
