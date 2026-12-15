@@ -76,7 +76,7 @@
 | FR25 | `a_call_corpus_replays_against_the_recorded_answers` (slean-kcheck tests/corpus_replay.rs) | integration |
 | FR26 | `an_olean_closure_is_checked_with_its_proofs_left_out` (slean-kcheck tests/theorem_values.rs); `a_check_with_values_left_out_accepts_what_the_store_accepts`, `a_wrong_proof_left_out_is_rejected`, `values_left_out_decode_to_the_terms_read` (slean-kcheck tests/cold_proofs.rs); `oracle arena --mode kernel --slean-env SLEAN_TUNE=kcheck-cold-proofs=on`; review: the arena Mathlib export's peak memory and instructions at -j 4 with and without, in the commit message | unit, oracle, review |
 | FR27 | `lean_4_38s_inductive_flags_are_read`, `lean_4_38s_flags_on_some_inductive_types_only_are_refused` (slean-ndjson src/read/tests.rs), `lean_4_38s_inductive_flags_are_checked_and_obeyed` (slean-kcheck tests/renovation.rs) | unit, integration |
-| FR28 | `a_heavy_worker_past_the_budget_is_deferred_but_never_the_oldest`, `the_oldest_deferred_declaration_runs_past_the_budget`, `the_room_of_a_cgroup_is_its_tightest_ancestors` (slean-kernel nbe::heavy); review: six decide +kernel certificates of about 1 GiB each at -j 8 with and without a budget, peak memory and time in the commit message | unit, review |
+| FR28 | `a_heavy_worker_past_the_budget_is_deferred_but_never_the_oldest`, `big_numbers_count_by_their_digits`, `the_oldest_deferred_declaration_runs_past_the_budget`, `the_room_of_a_cgroup_is_its_tightest_ancestors` (slean-kernel nbe::heavy); review: six decide +kernel certificates of about 1 GiB each at -j 8 with and without a budget, peak memory and time in the commit message | unit, review |
 
 ## Decision log
 

@@ -536,6 +536,9 @@ pub(crate) struct Vk<
     /// The big natural numbers of the session's values (`Tag::NatBig`: `a` indexes them),
     /// hash-consed by value.
     big_nats: Vec<num_bigint::BigUint>,
+    /// The bytes of `big_nats`' digits (spec 014 FR28: a CFSG check's workers held 40 GiB of them,
+    /// against 24 GiB of values, gruszka-verify).
+    big_bytes: usize,
     /// Their hashes ([`Vk::big_hash`]).
     big_hashes: Vec<u64>,
     big_index: HashTable<u32>,
@@ -912,6 +915,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             memo: b.memo,
             spine: b.spine,
             big_nats: Vec::new(),
+            big_bytes: 0,
             big_hashes: Vec::new(),
             big_index: b.big_index,
             val_index: b.val_index,
@@ -1046,6 +1050,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.memo.clear();
         self.spine.clear();
         self.big_nats.clear();
+        self.big_bytes = 0;
         self.big_hashes.clear();
         self.big_index.clear();
         self.envs.clear();
@@ -1245,6 +1250,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + vec(&self.spine)
             + self.val_index.bytes()
             + vec(&self.big_nats)
+            + self.big_bytes
             + vec(&self.big_hashes)
             + self.big_index.capacity() * 4;
         let envs =
@@ -1348,10 +1354,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.limit_hit = true;
             return decline("step budget exhausted");
         }
-        // A worker of under 2^18 values, environment nodes and overlay terms holds well under
-        // [`heavy::HEAVY_FROM`].
+        // A worker of under 2^18 values, environment nodes and overlay terms, and of big numbers
+        // of under [`heavy::HEAVY_STEP`] bytes, holds well under [`heavy::HEAVY_FROM`].
         if self.heavy.is_some()
-            && (self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 18
+            && ((self.vals.len() | self.envs.len() | self.st.num_local_exprs()) >= 1 << 18
+                || self.big_bytes >= heavy::HEAVY_STEP)
         {
             self.heavy_poll()?;
         }
@@ -1868,6 +1875,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// (5 G instructions of the arena's perf/gf3-matrix-product, 609,961-bit numbers).
     fn push_big(&mut self, v: num_bigint::BigUint, h: u64) -> u32 {
         let i = self.big_nats.len() as u32;
+        self.big_bytes += (v.bits() as usize).div_ceil(8) + 16;
         self.big_nats.push(v);
         self.big_hashes.push(h);
         let hashes = &self.big_hashes;
@@ -2910,6 +2918,25 @@ mod buffers_tests {
         assert!(w.env_next(c).is_none());
         assert!(w.env_get(t, 70).is_err());
         assert_eq!(w.trim(e, body), t, "found again by its values");
+    }
+
+    /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
+    /// session ends.
+    #[test]
+    fn big_numbers_count_by_their_digits() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let before = w.held_bytes()[0];
+        // A number of 8 Mbit: 1 MiB of digits.
+        let big = num_bigint::BigUint::from(1u8) << (8u32 << 20);
+        w.mk_nat(&big);
+        assert!(
+            w.held_bytes()[0] >= before + (1 << 20),
+            "its digits are counted"
+        );
+        w.reset_session();
+        assert_eq!(w.big_bytes, 0);
     }
 
     /// spec 014 FR17: a worker's session is its share of the budget: 2^18 values alone and for up
