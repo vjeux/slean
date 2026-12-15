@@ -593,9 +593,10 @@ pub fn with_pattern_elab(
             .map_err(lean_obj::Value::into_obj)
         })
     });
-    lean_calls::lean::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info::<
-        lean_obj::Obj,
-    >(m, lean_obj::Value::into_obj(outer))
+    slean_elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
+        m,
+        lean_obj::Value::into_obj(outer),
+    )
 }
 
 /// `elabProgPattern progTy p`: the program pattern `p` elaborated against the program type

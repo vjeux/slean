@@ -282,7 +282,9 @@ pub fn count_uses_lctx(
         }
     }
     let arr =
-        lean_calls::lean::data::persistent_array::array_to_p_array_prime(&LArray::from_vec(out));
+        lean_obj::retype(slean_data::data::persistent_array::array_to_p_array(&lean_obj::retype(
+            LArray::from_vec(out),
+        )));
     Ok(ctx.clone().with_decls(arr))
 }
 

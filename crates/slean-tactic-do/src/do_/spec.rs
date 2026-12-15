@@ -90,7 +90,7 @@ pub fn find_spec(
     let prog = slean_meta::offset::instantiate_mvars_if_mvar_app(m, &args[4]);
     let prog = calls::head_beta(prog);
     let candidates =
-        lean_calls::lean::meta::discr_tree::main::get_match(m, database.specs(), prog.clone())?;
+        slean_meta::discr_tree::main::get_match(m, database.specs(), prog.clone())?;
     let mut candidates: Vec<DoSpecAttrSpecTheorem> = candidates
         .iter()
         .filter(|spec| !crate::do_::attr::do_spec_theorems_is_erased(database, spec.proof()))
