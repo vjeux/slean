@@ -682,6 +682,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Saves import images in the importing process rather than a forked child.",
     ),
     e(
+        "image-init-restore",
+        "An import image's hit restores the initializers' state instead of running them (spec 011 FR19; opt-in until the Rust-side registries they fill are part of the state).",
+    ),
+    e(
         "memcheck-sites",
         "Memcheck also records where each block was allocated and freed.",
     ),
