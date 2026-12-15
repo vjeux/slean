@@ -25,23 +25,45 @@ lean_obj::import! {
     fn f_l_lake_job_toopaque_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Job_toOpaque___redArg";
     fn f_l_lake_jobaction_merge(a0: u8, a1: u8) -> u8 = "l_Lake_JobAction_merge";
     fn f_l_lake_joinrelative(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_joinRelative";
+    fn f_l_lake_lowerhexuint64(a0: u64) -> lean_obj::Obj = "l_Lake_lowerHexUInt64";
+    fn f_l_lake_mkrelpathstring(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_mkRelPathString";
     fn f_l_lake_module_checkexists(a0: lean_obj::Obj, a1: u8, a2: u8) -> u8 = "l_Lake_Module_checkExists";
     fn f_l_lake_module_getmtime(a0: lean_obj::Obj, a1: u8, a2: u8) -> lean_obj::Obj = "l_Lake_Module_getMTime";
     fn f_l_lake_name_erasehead(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_Name_eraseHead";
+    fn f_l_lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lake_formatQuery___at___00__private_Lake_Build_Library_0__Lake_LeanLib_modulesFacetConfig_spec__0_spec__1";
+    fn f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importArtsFacetConfig_spec__0_spec__0";
+    fn f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importsFacetConfig_spec__0_spec__1";
+    fn f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Package_defaultModulesFacetConfig_spec__0_spec__1";
+    fn f_l_lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Array_toJson___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importArtsFacetConfig_spec__0_spec__0_spec__1";
+    fn f_l_lean_insttojsonmoduleheader_tojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instToJsonModuleHeader_toJson";
+    fn f_l_lean_insttojsonmodulesetup_tojson(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instToJsonModuleSetup_toJson";
     fn f_l_lean_json_compress(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_compress";
     fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_tostring(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toString";
     fn f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
+    fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_0(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_formatQuery___at___00__private_Lake_Build_Library_0__Lake_LeanLib_modulesFacetConfig_spec__0_spec__0";
+    fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_0(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_formatQuery___at___00Lake_Module_importsFacetConfig_spec__0_spec__0";
+    fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_0(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_formatQuery___at___00Lake_Package_defaultModulesFacetConfig_spec__0_spec__0";
+    fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_formatQuery___at___00Lake_Package_depsFacetConfig_spec__0_spec__0";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_1(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lake_formatQuery___at___00Lake_Package_depsFacetConfig_spec__0_spec__1";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1_spec_2(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00__private_Lake_Build_Library_0__Lake_LeanLib_modulesFacetConfig_spec__0_spec__1_spec__2";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_2(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importArtsFacetConfig_spec__0_spec__0_spec__2";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1_spec_2(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importsFacetConfig_spec__0_spec__1_spec__2";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1_spec_2(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Package_defaultModulesFacetConfig_spec__0_spec__1_spec__2";
+    fn f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1_spec_2(a0: usize, a1: usize, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Array_toJson___at___00Lean_Array_toJson___at___00Lake_formatQuery___at___00Lake_Module_importArtsFacetConfig_spec__0_spec__0_spec__1_spec__2";
     fn f_l_private_lake_build_module_0_lake_reccomputemodulelinkinfo(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_Build_Module_0__Lake_recComputeModuleLinkInfo";
     fn f_l_private_lake_build_package_0_lake_package_fetchbuildarchive(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj, a9: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_Build_Package_0__Lake_Package_fetchBuildArchive";
     fn f_l_private_lake_build_package_0_lake_package_getbarrelurl_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_Build_Package_0__Lake_Package_getBarrelUrl___redArg";
     fn f_l_private_lake_build_package_0_lake_package_getreleaseurl_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lake_Build_Package_0__Lake_Package_getReleaseUrl___redArg";
+    fn f_l_private_lean_data_name_0_lean_name_quickcmpimpl(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl";
     fn f_l_std_dtreemap_internal_impl_insert_at_00lake_leanlib_initfacetconfigs_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_LeanLib_initFacetConfigs_spec__0___redArg";
     fn f_l_std_dtreemap_internal_impl_insert_at_00lake_module_initfacetconfigs_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_Module_initFacetConfigs_spec__0___redArg";
     fn f_l_std_dtreemap_internal_impl_insert_at_00lake_package_initfacetconfigs_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_Package_initFacetConfigs_spec__0___redArg";
+    fn f_l_string_slice_pos_prevn(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_String_Slice_Pos_prevn";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+    fn f_lean_string_utf8_extract_fast(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "lean_string_utf8_extract_fast";
     fn f_lean_task_map(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: u8) -> lean_obj::Obj = "lean_task_map";
     pap fn p_l_lake_dsl_comparatorop_toexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_ComparatorOp_toExpr___boxed" / 1;
     pap fn p_l_lake_dsl_inputver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_InputVer_toExpr" / 1;
@@ -359,6 +381,22 @@ fn c_l_lake_formatquery_at_00lake_package_extradepfacetconfig_spec_0_redarg_clos
         let x_1 = lean_obj::Obj::boxed(0);
         f_l_lean_json_compress(x_1.clone())
     });
+    V.get().clone()
+}
+
+/// `Lake.formatQuery._at_.Lake.Package.optBuildCacheFacetConfig.spec_0._closed_0`
+fn c_l_lake_formatquery_at_00lake_package_optbuildcachefacetconfig_spec_0_closed_0() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("false")));
+    V.get().clone()
+}
+
+/// `Lake.formatQuery._at_.Lake.Package.optBuildCacheFacetConfig.spec_0._closed_1`
+fn c_l_lake_formatquery_at_00lake_package_optbuildcachefacetconfig_spec_0_closed_1() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("true")));
     V.get().clone()
 }
 
@@ -2822,6 +2860,30 @@ pub fn c_l_lake_package_transdepsfacetconfig() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_._private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig.spec_0.spec_0._closed_0`
+fn c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_0_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("\n")));
+    V.get().clone()
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_.Lake.Module.importsFacetConfig.spec_0.spec_0._closed_0`
+fn c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_0_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("\n")));
+    V.get().clone()
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_.Lake.Package.depsFacetConfig.spec_0.spec_0._closed_0`
+fn c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("\n")));
+    V.get().clone()
+}
+
 /// `_private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig._closed_2`
 fn c_l_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -2939,6 +3001,76 @@ pub fn c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1() -> lean_
     V.get().clone()
 }
 
+/// `Lake.formatQuery._at_._private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_10 =
+                c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_lam_0_closed_0(
+                );
+            let x_11 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+            let x_12 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+            ));
+            let x_13 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12)) as u8;
+            match x_13 {
+                0 => {
+                    let mut x_3 = x_10.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                1 => {
+                    let x_14 = 0usize;
+                    let x_15 = {
+                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12);
+                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+                    };
+                    let x_16 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_0(&x_2, x_14, x_15, x_10.clone());
+                    let mut x_3 = x_16.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_17 = f_l_lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1(x_2.clone());
+            let x_18 = f_l_lean_json_compress(x_17.clone());
+            return x_18;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
 /// `Lake.formatQuery._at_.Lake.LeanLib.elabArtsFacetConfig.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lake_formatquery_at_00lake_leanlib_elabartsfacetconfig_spec_0_redarg(
@@ -2956,6 +3088,74 @@ pub fn d_l_lake_formatquery_at_00lake_leanlib_elabartsfacetconfig_spec_0_redarg(
             let x_3 =
                 c_l_lake_formatquery_at_00lake_leanlib_elabartsfacetconfig_spec_0_redarg_closed_0();
             return x_3;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.LeanLib.sharedFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_leanlib_sharedfacetconfig_spec_0(
+    p_1: u8,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    match x_1 {
+        0 => {
+            let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+            return x_3;
+        }
+        1 => {
+            let x_4 = x_2.ctor().expect("a constructor object").field(0).clone();
+            let mut x_5 = lean_obj::Obj::new_ctor(3, [x_4.clone()], 0).finish();
+            let x_6 = f_l_lean_json_compress(x_5.clone());
+            return x_6;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.LeanLib.staticFacetConfig.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_leanlib_staticfacetconfig_spec_1(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            return x_2;
+        }
+        1 => {
+            let x_3 = f_l_lake_mkrelpathstring(x_2.clone());
+            let mut x_4 = lean_obj::Obj::new_ctor(3, [x_3.clone()], 0).finish();
+            let x_5 = f_l_lean_json_compress(x_4.clone());
+            return x_5;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Module.depHashFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_dephashfacetconfig_spec_0(
+    p_1: u8,
+    p_2: u64,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_3 = f_l_lake_lowerhexuint64(x_2);
+            return x_3;
+        }
+        1 => {
+            let x_4 = f_l_lake_lowerhexuint64(x_2);
+            let mut x_5 = lean_obj::Obj::new_ctor(3, [x_4.clone()], 0).finish();
+            let x_6 = f_l_lean_json_compress(x_5.clone());
+            return x_6;
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
@@ -3001,6 +3201,29 @@ pub fn d_l_lake_formatquery_at_00lake_module_deptracefacetconfig_spec_0_redarg(
     }
 }
 
+/// `Lake.formatQuery._at_.Lake.Module.dynlibFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_dynlibfacetconfig_spec_0(
+    p_1: u8,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    match x_1 {
+        0 => {
+            let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+            return x_3;
+        }
+        1 => {
+            let x_4 = x_2.ctor().expect("a constructor object").field(0).clone();
+            let mut x_5 = lean_obj::Obj::new_ctor(3, [x_4.clone()], 0).finish();
+            let x_6 = f_l_lean_json_compress(x_5.clone());
+            return x_6;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
 /// `Lake.formatQuery._at_.Lake.Module.elabArtsFacetConfig.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lake_formatquery_at_00lake_module_elabartsfacetconfig_spec_0_redarg(
@@ -3041,6 +3264,50 @@ pub fn d_l_lake_formatquery_at_00lake_module_exportinfofacetconfig_spec_0_redarg
     }
 }
 
+/// `Lake.formatQuery._at_.Lake.Module.headerFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_headerfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_3 = c_l_private_lake_build_module_0_lake_module_recfetchinput_closed_1();
+            return x_3;
+        }
+        1 => {
+            let x_4 = f_l_lean_insttojsonmoduleheader_tojson(x_2.clone());
+            let x_5 = f_l_lean_json_compress(x_4.clone());
+            return x_5;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Module.importArtsFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_3 = c_l_private_lake_build_module_0_lake_module_recfetchinput_closed_1();
+            return x_3;
+        }
+        1 => {
+            let x_4 = f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0(x_2.clone());
+            let x_5 = f_l_lean_json_compress(x_4.clone());
+            return x_5;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
 /// `Lake.formatQuery._at_.Lake.Module.importInfoFacetConfig.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lake_formatquery_at_00lake_module_importinfofacetconfig_spec_0_redarg(
@@ -3061,6 +3328,74 @@ pub fn d_l_lake_formatquery_at_00lake_module_importinfofacetconfig_spec_0_redarg
     }
 }
 
+/// `Lake.formatQuery._at_.Lake.Module.importsFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_importsfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_10 = c_l_private_lake_build_module_0_lake_module_recfetchinput_closed_1();
+            let x_11 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+            let x_12 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+            ));
+            let x_13 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12)) as u8;
+            match x_13 {
+                0 => {
+                    let mut x_3 = x_10.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                1 => {
+                    let x_14 = 0usize;
+                    let x_15 = {
+                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12);
+                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+                    };
+                    let x_16 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_0(&x_2, x_14, x_15, x_10.clone());
+                    let mut x_3 = x_16.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_17 = f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1(x_2.clone());
+            let x_18 = f_l_lean_json_compress(x_17.clone());
+            return x_18;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
 /// `Lake.formatQuery._at_.Lake.Module.inputFacetConfig.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lake_formatquery_at_00lake_module_inputfacetconfig_spec_0_redarg(
@@ -3076,6 +3411,28 @@ pub fn d_l_lake_formatquery_at_00lake_module_inputfacetconfig_spec_0_redarg(
             let x_3 =
                 c_l_lake_formatquery_at_00lake_module_inputfacetconfig_spec_0_redarg_closed_0();
             return x_3;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Module.leanFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_leanfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            return x_2;
+        }
+        1 => {
+            let x_3 = f_l_lake_mkrelpathstring(x_2.clone());
+            let mut x_4 = lean_obj::Obj::new_ctor(3, [x_3.clone()], 0).finish();
+            let x_5 = f_l_lean_json_compress(x_4.clone());
+            return x_5;
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
@@ -3141,6 +3498,167 @@ pub fn d_l_lake_formatquery_at_00lake_module_presetupfacetconfig_spec_0_redarg(
     }
 }
 
+/// `Lake.formatQuery._at_.Lake.Module.setupFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_module_setupfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_3 = c_l_private_lake_build_module_0_lake_module_recfetchinput_closed_1();
+            return x_3;
+        }
+        1 => {
+            let x_4 = f_l_lean_insttojsonmodulesetup_tojson(x_2.clone());
+            let x_5 = f_l_lean_json_compress(x_4.clone());
+            return x_5;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Package.defaultModulesFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_10 = c_l_private_lake_build_package_0_lake_package_recfetchdeps_redarg_closed_1();
+            let x_11 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+            let x_12 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+            ));
+            let x_13 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12)) as u8;
+            match x_13 {
+                0 => {
+                    let mut x_3 = x_10.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                1 => {
+                    let x_14 = 0usize;
+                    let x_15 = {
+                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12);
+                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+                    };
+                    let x_16 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_0(&x_2, x_14, x_15, x_10.clone());
+                    let mut x_3 = x_16.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_17 = f_l_lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1(x_2.clone());
+            let x_18 = f_l_lean_json_compress(x_17.clone());
+            return x_18;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Package.depsFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_package_depsfacetconfig_spec_0(
+    p_1: u8,
+    p_2: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            let x_10 = c_l_private_lake_build_package_0_lake_package_recfetchdeps_redarg_closed_1();
+            let x_11 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+            let x_12 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+            ));
+            let x_13 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_11)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12)) as u8;
+            match x_13 {
+                0 => {
+                    let mut x_3 = x_10.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                1 => {
+                    let x_14 = 0usize;
+                    let x_15 = {
+                        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_12);
+                        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+                    };
+                    let x_16 = f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0(&x_2, x_14, x_15, x_10.clone());
+                    let mut x_3 = x_16.clone();
+                    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                    let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                        <lean_obj::LString as lean_obj::Value>::cast_ref(&x_3)
+                            .as_str()
+                            .len() as u64,
+                    ));
+                    let mut x_7 =
+                        lean_obj::Obj::new_ctor(0, [x_3.clone(), x_5.clone(), x_6.clone()], 0)
+                            .finish();
+                    let x_8 = f_l_string_slice_pos_prevn(&x_7, x_6.clone(), x_4.clone());
+                    let x_9 = f_lean_string_utf8_extract_fast(&x_3, &x_5, &x_8);
+                    return x_9;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len();
+            let x_18 = 0usize;
+            let x_19 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_1(x_17, x_18, x_2.clone());
+            let mut x_20 = lean_obj::Obj::new_ctor(4, [x_19.clone()], 0).finish();
+            let x_21 = f_l_lean_json_compress(x_20.clone());
+            return x_21;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
 /// `Lake.formatQuery._at_.Lake.Package.extraDepFacetConfig.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lake_formatquery_at_00lake_package_extradepfacetconfig_spec_0_redarg(
@@ -3156,6 +3674,37 @@ pub fn d_l_lake_formatquery_at_00lake_package_extradepfacetconfig_spec_0_redarg(
             let x_3 =
                 c_l_lake_formatquery_at_00lake_package_extradepfacetconfig_spec_0_redarg_closed_0();
             return x_3;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lake.formatQuery._at_.Lake.Package.optBuildCacheFacetConfig.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lake_formatquery_at_00lake_package_optbuildcachefacetconfig_spec_0(
+    p_1: u8,
+    p_2: u8,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    match x_1 {
+        0 => {
+            match x_2 {
+                0 => {
+                    let x_3 = c_l_lake_formatquery_at_00lake_package_optbuildcachefacetconfig_spec_0_closed_0();
+                    return x_3;
+                }
+                1 => {
+                    let x_4 = c_l_lake_formatquery_at_00lake_package_optbuildcachefacetconfig_spec_0_closed_1();
+                    return x_4;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let mut x_5 = lean_obj::Obj::new_ctor(1, [], 1).u8(0, x_2).finish();
+            let x_6 = f_l_lean_json_compress(x_5.clone());
+            return x_6;
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
@@ -7391,6 +7940,674 @@ pub fn d_l_lake_package_optgithubreleasefacetconfig_lam_2(
     }
 }
 
+/// `Lean.Array.toJson._at_.Lake.formatQuery._at_._private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len();
+    let x_3 = 0usize;
+    let x_4 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1_spec_2(x_2, x_3, x_1.clone());
+    let mut x_5 = lean_obj::Obj::new_ctor(4, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importArtsFacetConfig.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len();
+    let x_3 = 0usize;
+    let x_4 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_2(x_2, x_3, x_1.clone());
+    let mut x_5 = lean_obj::Obj::new_ctor(4, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importsFacetConfig.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len();
+    let x_3 = 0usize;
+    let x_4 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1_spec_2(x_2, x_3, x_1.clone());
+    let mut x_5 = lean_obj::Obj::new_ctor(4, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Package.defaultModulesFacetConfig.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len();
+    let x_3 = 0usize;
+    let x_4 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1_spec_2(x_2, x_3, x_1.clone());
+    let mut x_5 = lean_obj::Obj::new_ctor(4, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `Lean.Array.toJson._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importArtsFacetConfig.spec_0.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let x_2 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len();
+    let x_3 = 0usize;
+    let x_4 = f_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1_spec_2(x_2, x_3, x_1.clone());
+    let mut x_5 = lean_obj::Obj::new_ctor(4, [x_4.clone()], 0).finish();
+    return x_5;
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_._private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_0(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = u8::from(x_2 == x_3);
+        match x_5 {
+            0 => {
+                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_7 = x_6.ctor().expect("a constructor object").field(1).clone();
+                let x_8 = 1u8;
+                let x_9 = f_l_lean_name_tostring(x_7.clone(), x_8);
+                let x_10 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_9).as_str()
+                )));
+                let x_11 = c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_0_closed_0();
+                let x_12 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_10).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_11).as_str()
+                )));
+                let x_13 = 1usize;
+                let x_14 = x_2.wrapping_add(x_13);
+                let a_0 = x_1.clone();
+                let a_1 = x_14;
+                let a_2 = x_3;
+                let a_3 = x_12.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                continue;
+            }
+            1 => {
+                return x_4;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_.Lake.Module.importsFacetConfig.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_0(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = u8::from(x_2 == x_3);
+        match x_5 {
+            0 => {
+                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_7 = x_6.ctor().expect("a constructor object").field(1).clone();
+                let x_8 = 1u8;
+                let x_9 = f_l_lean_name_tostring(x_7.clone(), x_8);
+                let x_10 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_9).as_str()
+                )));
+                let x_11 = c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_0_closed_0();
+                let x_12 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_10).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_11).as_str()
+                )));
+                let x_13 = 1usize;
+                let x_14 = x_2.wrapping_add(x_13);
+                let a_0 = x_1.clone();
+                let a_1 = x_14;
+                let a_2 = x_3;
+                let a_3 = x_12.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                continue;
+            }
+            1 => {
+                return x_4;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_.Lake.Package.defaultModulesFacetConfig.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_0(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = u8::from(x_2 == x_3);
+        match x_5 {
+            0 => {
+                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_7 = x_6.ctor().expect("a constructor object").field(1).clone();
+                let x_8 = 1u8;
+                let x_9 = f_l_lean_name_tostring(x_7.clone(), x_8);
+                let x_10 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_9).as_str()
+                )));
+                let x_11 = c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0_closed_0();
+                let x_12 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_10).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_11).as_str()
+                )));
+                let x_13 = 1usize;
+                let x_14 = x_2.wrapping_add(x_13);
+                let a_0 = x_1.clone();
+                let a_1 = x_14;
+                let a_2 = x_3;
+                let a_3 = x_12.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                continue;
+            }
+            1 => {
+                return x_4;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.formatQuery._at_.Lake.Package.depsFacetConfig.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = u8::from(x_2 == x_3);
+        match x_5 {
+            0 => {
+                let x_6 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_7 = x_6.ctor().expect("a constructor object").field(1).clone();
+                let x_8 = f_l_lean_name_tostring(x_7.clone(), x_5);
+                let x_9 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_4).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_8).as_str()
+                )));
+                let x_10 = c_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_0_closed_0();
+                let x_11 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
+                    "{}{}",
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_9).as_str(),
+                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_10).as_str()
+                )));
+                let x_12 = 1usize;
+                let x_13 = x_2.wrapping_add(x_12);
+                let a_0 = x_1.clone();
+                let a_1 = x_13;
+                let a_2 = x_3;
+                let a_3 = x_11.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                continue;
+            }
+            1 => {
+                return x_4;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lake.formatQuery._at_.Lake.Package.depsFacetConfig.spec_0.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lake_formatquery_at_00lake_package_depsfacetconfig_spec_0_spec_1(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = x_5.ctor().expect("a constructor object").field(2).clone();
+                let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_8 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let x_9 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(
+                    x_6.clone(),
+                    x_4,
+                );
+                let mut x_10 = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+                let x_11 = 1usize;
+                let x_12 = x_2.wrapping_add(x_11);
+                let x_13 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_12;
+                let a_2 = x_13.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_._private.Lake.Build.Library.0.Lake.LeanLib.modulesFacetConfig.spec_0.spec_1.spec_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00_private_lake_build_library_0_lake_leanlib_modulesfacetconfig_spec_0_spec_1_spec_2(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = x_5.ctor().expect("a constructor object").field(1).clone();
+                let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_8 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let x_9 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(
+                    x_6.clone(),
+                    x_4,
+                );
+                let mut x_10 = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+                let x_11 = 1usize;
+                let x_12 = x_2.wrapping_add(x_11);
+                let x_13 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_12;
+                let a_2 = x_13.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importArtsFacetConfig.spec_0.spec_0.spec_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_2(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_7 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let x_8 = f_l_lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1(x_5.clone());
+                let x_9 = 1usize;
+                let x_10 = x_2.wrapping_add(x_9);
+                let x_11 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_10;
+                let a_2 = x_11.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importsFacetConfig.spec_0.spec_1.spec_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importsfacetconfig_spec_0_spec_1_spec_2(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = x_5.ctor().expect("a constructor object").field(1).clone();
+                let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_8 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let x_9 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(
+                    x_6.clone(),
+                    x_4,
+                );
+                let mut x_10 = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+                let x_11 = 1usize;
+                let x_12 = x_2.wrapping_add(x_11);
+                let x_13 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_12;
+                let a_2 = x_13.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Package.defaultModulesFacetConfig.spec_0.spec_1.spec_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_package_defaultmodulesfacetconfig_spec_0_spec_1_spec_2(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = x_5.ctor().expect("a constructor object").field(1).clone();
+                let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_8 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let x_9 = f_l_lean_name_tostringwithtoken_at_00lean_name_tostring_spec_0(
+                    x_6.clone(),
+                    x_4,
+                );
+                let mut x_10 = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+                let x_11 = 1usize;
+                let x_12 = x_2.wrapping_add(x_11);
+                let x_13 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_12;
+                let a_2 = x_13.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Array.toJson._at_.Lake.formatQuery._at_.Lake.Module.importArtsFacetConfig.spec_0.spec_0.spec_1.spec_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_array_tojson_at_00lean_array_tojson_at_00lake_formatquery_at_00lake_module_importartsfacetconfig_spec_0_spec_0_spec_1_spec_2(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = u8::from(x_2 < x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
+                let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_7 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let mut x_8 = lean_obj::Obj::new_ctor(3, [x_5.clone()], 0).finish();
+                let x_9 = 1usize;
+                let x_10 = x_2.wrapping_add(x_9);
+                let x_11 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
+                let a_0 = x_1;
+                let a_1 = x_10;
+                let a_2 = x_11.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
 /// `_private.Lake.Build.Package.0.Lake.Package.mkBuildArchiveFacetConfig._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_private_lake_build_package_0_lake_package_mkbuildarchivefacetconfig_redarg_lam_1(
@@ -7458,6 +8675,3753 @@ pub fn d_l_private_lake_build_package_0_lake_package_mkbuildarchivefacetconfig_r
             let mut x_28 = lean_obj::Obj::new_ctor(1, [x_23.clone(), x_24.clone()], 0).finish();
             let mut x_27 = x_28.clone();
             return x_27;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Std.DTreeMap.Internal.Impl.insert._at_.Lake.LeanLib.initFacetConfigs.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_std_dtreemap_internal_impl_insert_at_00lake_leanlib_initfacetconfigs_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    match x_3
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
+    {
+        0 => {
+            let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
+            let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
+            let x_6 = x_3.ctor().expect("a constructor object").field(2).clone();
+            let x_7 = x_3.ctor().expect("a constructor object").field(3).clone();
+            let x_8 = x_3.ctor().expect("a constructor object").field(4).clone();
+            let mut _x_9 = lean_obj::Obj::boxed(0);
+            let x_11 = f_l_private_lean_data_name_0_lean_name_quickcmpimpl(&x_1, &x_5);
+            match x_11 {
+                0 => {
+                    let x_12 = f_l_std_dtreemap_internal_impl_insert_at_00lake_leanlib_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_7.clone());
+                    let x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_8
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_14 = x_8.ctor().expect("a constructor object").field(0).clone();
+                            let x_15 = x_12.ctor().expect("a constructor object").field(0).clone();
+                            let x_16 = x_12.ctor().expect("a constructor object").field(1).clone();
+                            let x_17 = x_12.ctor().expect("a constructor object").field(2).clone();
+                            let x_18 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            let x_19 = x_12.ctor().expect("a constructor object").field(4).clone();
+                            let x_20 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_21 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_20),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                    ),
+                                ),
+                            );
+                            let x_22 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_21)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_15))
+                                as u8;
+                            match x_22 {
+                                0 => {
+                                    let x_23 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
+                                            ),
+                                        ),
+                                    );
+                                    let x_24 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_23),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_26 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_24.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_12.clone(),
+                                            x_8.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_25 = x_26.clone();
+                                    return x_25;
+                                }
+                                1 => {
+                                    let mut _x_27 = lean_obj::Obj::boxed(0);
+                                    let x_29 =
+                                        x_18.ctor().expect("a constructor object").field(0).clone();
+                                    let x_30 =
+                                        x_19.ctor().expect("a constructor object").field(0).clone();
+                                    let x_31 =
+                                        x_19.ctor().expect("a constructor object").field(1).clone();
+                                    let x_32 =
+                                        x_19.ctor().expect("a constructor object").field(2).clone();
+                                    let x_33 =
+                                        x_19.ctor().expect("a constructor object").field(3).clone();
+                                    let x_34 =
+                                        x_19.ctor().expect("a constructor object").field(4).clone();
+                                    let x_35 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_36 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_35),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
+                                            ),
+                                        ),
+                                    );
+                                    let x_37 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_30)
+                                        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_36))
+                                        as u8;
+                                    match x_37 {
+                                        0 => {
+                                            let mut _x_38 = lean_obj::Obj::boxed(0);
+                                            let x_40 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_41 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_40,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_50 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_29,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_33.unbox().unwrap_or_else(|| {
+                                                usize::from(x_33.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_58 = x_33
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_51 = x_58.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_59 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_51 = x_59.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_66 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_67 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_66,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_68 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_69 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_68,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_30,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_81 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_69.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_19.clone(),
+                                                    x_8.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_70 = x_81.clone();
+                                            let mut _x_71 = lean_obj::Obj::boxed(0);
+                                            let mut x_74 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_67.clone(),
+                                                    x_16.clone(),
+                                                    x_17.clone(),
+                                                    x_18.clone(),
+                                                    x_70.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_73 = x_74.clone();
+                                            return x_73;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_88 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            match x_88
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_88.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_89 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    let x_90 =
+                                        x_12.ctor().expect("a constructor object").field(1).clone();
+                                    let x_91 =
+                                        x_12.ctor().expect("a constructor object").field(2).clone();
+                                    let mut _x_92 = lean_obj::Obj::boxed(0);
+                                    let x_94 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_98 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_13.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_89.clone(),
+                                            x_89.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_95 = x_98.clone();
+                                    let mut x_97 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_94.clone(),
+                                            x_90.clone(),
+                                            x_91.clone(),
+                                            x_88.clone(),
+                                            x_95.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_96 = x_97.clone();
+                                    return x_96;
+                                }
+                                1 => {
+                                    let x_102 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    match x_102.unbox().unwrap_or_else(|| {
+                                        usize::from(x_102.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_103 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_104 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_105 = lean_obj::Obj::boxed(0);
+                                            let x_107 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_108 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_109 = lean_obj::Obj::boxed(0);
+                                            let x_111 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_117 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_103.clone(),
+                                                    x_104.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_112 = x_117.clone();
+                                            let mut x_116 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_113 = x_116.clone();
+                                            let mut x_115 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_111.clone(),
+                                                    x_107.clone(),
+                                                    x_108.clone(),
+                                                    x_112.clone(),
+                                                    x_113.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_114 = x_115.clone();
+                                            return x_114;
+                                        }
+                                        1 => {
+                                            let x_126 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_128 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_126.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_12.clone(),
+                                                    x_102.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_127 = x_128.clone();
+                                            return x_127;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    let mut x_130 = lean_obj::Obj::new_ctor(
+                        0,
+                        [
+                            x_4.clone(),
+                            x_1.clone(),
+                            x_2.clone(),
+                            x_7.clone(),
+                            x_8.clone(),
+                        ],
+                        0,
+                    )
+                    .finish();
+                    let mut x_129 = x_130.clone();
+                    return x_129;
+                }
+                2 => {
+                    let x_131 = f_l_std_dtreemap_internal_impl_insert_at_00lake_leanlib_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_8.clone());
+                    let x_132 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_7
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_133 = x_7.ctor().expect("a constructor object").field(0).clone();
+                            let x_134 =
+                                x_131.ctor().expect("a constructor object").field(0).clone();
+                            let x_135 =
+                                x_131.ctor().expect("a constructor object").field(1).clone();
+                            let x_136 =
+                                x_131.ctor().expect("a constructor object").field(2).clone();
+                            let x_137 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            let x_138 =
+                                x_131.ctor().expect("a constructor object").field(4).clone();
+                            let x_139 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_140 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_139),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_133),
+                                    ),
+                                ),
+                            );
+                            let x_141 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_140)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_134))
+                                as u8;
+                            match x_141 {
+                                0 => {
+                                    let x_142 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_133,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_143 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_142),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_134,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_145 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_143.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_7.clone(),
+                                            x_131.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_144 = x_145.clone();
+                                    return x_144;
+                                }
+                                1 => {
+                                    let mut _x_146 = lean_obj::Obj::boxed(0);
+                                    let x_148 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_149 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_150 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let x_151 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(3)
+                                        .clone();
+                                    let x_152 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_153 = x_138
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_154 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_155 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_154),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_153,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_156 =
+                                        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_148)
+                                            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_155))
+                                            as u8;
+                                    match x_156 {
+                                        0 => {
+                                            let mut _x_157 = lean_obj::Obj::boxed(0);
+                                            let x_159 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_160 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_159,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_151.unbox().unwrap_or_else(|| {
+                                                usize::from(x_151.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_176 = x_151
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_169 = x_176.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_177 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_169 = x_177.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_184 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_185 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_186 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_148,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_198 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_186.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_7.clone(),
+                                                    x_137.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_187 = x_198.clone();
+                                            let mut _x_188 = lean_obj::Obj::boxed(0);
+                                            let mut x_191 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_185.clone(),
+                                                    x_135.clone(),
+                                                    x_136.clone(),
+                                                    x_187.clone(),
+                                                    x_138.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_190 = x_191.clone();
+                                            return x_190;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_205 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            match x_205
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_205.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_206 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_207 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_208 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_209 = lean_obj::Obj::boxed(0);
+                                    let x_211 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_212 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_213 = lean_obj::Obj::boxed(0);
+                                    let x_215 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_221 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_216 = x_221.clone();
+                                    let mut x_220 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_207.clone(),
+                                            x_208.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_217 = x_220.clone();
+                                    let mut x_219 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_215.clone(),
+                                            x_211.clone(),
+                                            x_212.clone(),
+                                            x_216.clone(),
+                                            x_217.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_218 = x_219.clone();
+                                    return x_218;
+                                }
+                                1 => {
+                                    let x_229 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    match x_229.unbox().unwrap_or_else(|| {
+                                        usize::from(x_229.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_230 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_231 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_232 = lean_obj::Obj::boxed(0);
+                                            let x_234 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_238 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_132.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_205.clone(),
+                                                    x_205.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_235 = x_238.clone();
+                                            let mut x_237 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_234.clone(),
+                                                    x_230.clone(),
+                                                    x_231.clone(),
+                                                    x_235.clone(),
+                                                    x_229.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_236 = x_237.clone();
+                                            return x_236;
+                                        }
+                                        1 => {
+                                            let x_243 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_245 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_243.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_229.clone(),
+                                                    x_131.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_244 = x_245.clone();
+                                            return x_244;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_247 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+            let mut x_248 = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    x_247.clone(),
+                    x_1.clone(),
+                    x_2.clone(),
+                    x_3.clone(),
+                    x_3.clone(),
+                ],
+                0,
+            )
+            .finish();
+            return x_248;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Std.DTreeMap.Internal.Impl.insert._at_.Lake.Module.initFacetConfigs.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_std_dtreemap_internal_impl_insert_at_00lake_module_initfacetconfigs_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    match x_3
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
+    {
+        0 => {
+            let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
+            let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
+            let x_6 = x_3.ctor().expect("a constructor object").field(2).clone();
+            let x_7 = x_3.ctor().expect("a constructor object").field(3).clone();
+            let x_8 = x_3.ctor().expect("a constructor object").field(4).clone();
+            let mut _x_9 = lean_obj::Obj::boxed(0);
+            let x_11 = f_l_private_lean_data_name_0_lean_name_quickcmpimpl(&x_1, &x_5);
+            match x_11 {
+                0 => {
+                    let x_12 = f_l_std_dtreemap_internal_impl_insert_at_00lake_module_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_7.clone());
+                    let x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_8
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_14 = x_8.ctor().expect("a constructor object").field(0).clone();
+                            let x_15 = x_12.ctor().expect("a constructor object").field(0).clone();
+                            let x_16 = x_12.ctor().expect("a constructor object").field(1).clone();
+                            let x_17 = x_12.ctor().expect("a constructor object").field(2).clone();
+                            let x_18 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            let x_19 = x_12.ctor().expect("a constructor object").field(4).clone();
+                            let x_20 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_21 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_20),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                    ),
+                                ),
+                            );
+                            let x_22 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_21)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_15))
+                                as u8;
+                            match x_22 {
+                                0 => {
+                                    let x_23 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
+                                            ),
+                                        ),
+                                    );
+                                    let x_24 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_23),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_26 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_24.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_12.clone(),
+                                            x_8.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_25 = x_26.clone();
+                                    return x_25;
+                                }
+                                1 => {
+                                    let mut _x_27 = lean_obj::Obj::boxed(0);
+                                    let x_29 =
+                                        x_18.ctor().expect("a constructor object").field(0).clone();
+                                    let x_30 =
+                                        x_19.ctor().expect("a constructor object").field(0).clone();
+                                    let x_31 =
+                                        x_19.ctor().expect("a constructor object").field(1).clone();
+                                    let x_32 =
+                                        x_19.ctor().expect("a constructor object").field(2).clone();
+                                    let x_33 =
+                                        x_19.ctor().expect("a constructor object").field(3).clone();
+                                    let x_34 =
+                                        x_19.ctor().expect("a constructor object").field(4).clone();
+                                    let x_35 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_36 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_35),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
+                                            ),
+                                        ),
+                                    );
+                                    let x_37 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_30)
+                                        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_36))
+                                        as u8;
+                                    match x_37 {
+                                        0 => {
+                                            let mut _x_38 = lean_obj::Obj::boxed(0);
+                                            let x_40 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_41 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_40,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_50 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_29,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_33.unbox().unwrap_or_else(|| {
+                                                usize::from(x_33.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_58 = x_33
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_51 = x_58.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_59 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_51 = x_59.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_66 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_67 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_66,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_68 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_69 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_68,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_30,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_81 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_69.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_19.clone(),
+                                                    x_8.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_70 = x_81.clone();
+                                            let mut _x_71 = lean_obj::Obj::boxed(0);
+                                            let mut x_74 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_67.clone(),
+                                                    x_16.clone(),
+                                                    x_17.clone(),
+                                                    x_18.clone(),
+                                                    x_70.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_73 = x_74.clone();
+                                            return x_73;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_88 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            match x_88
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_88.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_89 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    let x_90 =
+                                        x_12.ctor().expect("a constructor object").field(1).clone();
+                                    let x_91 =
+                                        x_12.ctor().expect("a constructor object").field(2).clone();
+                                    let mut _x_92 = lean_obj::Obj::boxed(0);
+                                    let x_94 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_98 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_13.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_89.clone(),
+                                            x_89.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_95 = x_98.clone();
+                                    let mut x_97 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_94.clone(),
+                                            x_90.clone(),
+                                            x_91.clone(),
+                                            x_88.clone(),
+                                            x_95.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_96 = x_97.clone();
+                                    return x_96;
+                                }
+                                1 => {
+                                    let x_102 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    match x_102.unbox().unwrap_or_else(|| {
+                                        usize::from(x_102.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_103 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_104 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_105 = lean_obj::Obj::boxed(0);
+                                            let x_107 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_108 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_109 = lean_obj::Obj::boxed(0);
+                                            let x_111 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_117 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_103.clone(),
+                                                    x_104.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_112 = x_117.clone();
+                                            let mut x_116 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_113 = x_116.clone();
+                                            let mut x_115 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_111.clone(),
+                                                    x_107.clone(),
+                                                    x_108.clone(),
+                                                    x_112.clone(),
+                                                    x_113.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_114 = x_115.clone();
+                                            return x_114;
+                                        }
+                                        1 => {
+                                            let x_126 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_128 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_126.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_12.clone(),
+                                                    x_102.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_127 = x_128.clone();
+                                            return x_127;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    let mut x_130 = lean_obj::Obj::new_ctor(
+                        0,
+                        [
+                            x_4.clone(),
+                            x_1.clone(),
+                            x_2.clone(),
+                            x_7.clone(),
+                            x_8.clone(),
+                        ],
+                        0,
+                    )
+                    .finish();
+                    let mut x_129 = x_130.clone();
+                    return x_129;
+                }
+                2 => {
+                    let x_131 = f_l_std_dtreemap_internal_impl_insert_at_00lake_module_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_8.clone());
+                    let x_132 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_7
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_133 = x_7.ctor().expect("a constructor object").field(0).clone();
+                            let x_134 =
+                                x_131.ctor().expect("a constructor object").field(0).clone();
+                            let x_135 =
+                                x_131.ctor().expect("a constructor object").field(1).clone();
+                            let x_136 =
+                                x_131.ctor().expect("a constructor object").field(2).clone();
+                            let x_137 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            let x_138 =
+                                x_131.ctor().expect("a constructor object").field(4).clone();
+                            let x_139 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_140 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_139),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_133),
+                                    ),
+                                ),
+                            );
+                            let x_141 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_140)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_134))
+                                as u8;
+                            match x_141 {
+                                0 => {
+                                    let x_142 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_133,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_143 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_142),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_134,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_145 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_143.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_7.clone(),
+                                            x_131.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_144 = x_145.clone();
+                                    return x_144;
+                                }
+                                1 => {
+                                    let mut _x_146 = lean_obj::Obj::boxed(0);
+                                    let x_148 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_149 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_150 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let x_151 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(3)
+                                        .clone();
+                                    let x_152 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_153 = x_138
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_154 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_155 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_154),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_153,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_156 =
+                                        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_148)
+                                            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_155))
+                                            as u8;
+                                    match x_156 {
+                                        0 => {
+                                            let mut _x_157 = lean_obj::Obj::boxed(0);
+                                            let x_159 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_160 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_159,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_151.unbox().unwrap_or_else(|| {
+                                                usize::from(x_151.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_176 = x_151
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_169 = x_176.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_171.clone();
+                                                            let mut x_162 = x_172.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_162)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_161.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_171.clone();
+                                                            let mut x_162 = x_172.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_162)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_161.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_177 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_169 = x_177.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_171.clone();
+                                                            let mut x_162 = x_172.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_162)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_161.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_171.clone();
+                                                            let mut x_162 = x_172.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_162)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_161.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_184 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_185 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_186 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_148,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_198 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_186.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_7.clone(),
+                                                    x_137.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_187 = x_198.clone();
+                                            let mut _x_188 = lean_obj::Obj::boxed(0);
+                                            let mut x_191 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_185.clone(),
+                                                    x_135.clone(),
+                                                    x_136.clone(),
+                                                    x_187.clone(),
+                                                    x_138.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_190 = x_191.clone();
+                                            return x_190;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_205 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            match x_205
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_205.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_206 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_207 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_208 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_209 = lean_obj::Obj::boxed(0);
+                                    let x_211 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_212 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_213 = lean_obj::Obj::boxed(0);
+                                    let x_215 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_221 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_216 = x_221.clone();
+                                    let mut x_220 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_207.clone(),
+                                            x_208.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_217 = x_220.clone();
+                                    let mut x_219 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_215.clone(),
+                                            x_211.clone(),
+                                            x_212.clone(),
+                                            x_216.clone(),
+                                            x_217.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_218 = x_219.clone();
+                                    return x_218;
+                                }
+                                1 => {
+                                    let x_229 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    match x_229.unbox().unwrap_or_else(|| {
+                                        usize::from(x_229.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_230 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_231 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_232 = lean_obj::Obj::boxed(0);
+                                            let x_234 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_238 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_132.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_205.clone(),
+                                                    x_205.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_235 = x_238.clone();
+                                            let mut x_237 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_234.clone(),
+                                                    x_230.clone(),
+                                                    x_231.clone(),
+                                                    x_235.clone(),
+                                                    x_229.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_236 = x_237.clone();
+                                            return x_236;
+                                        }
+                                        1 => {
+                                            let x_243 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_245 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_243.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_229.clone(),
+                                                    x_131.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_244 = x_245.clone();
+                                            return x_244;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_247 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+            let mut x_248 = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    x_247.clone(),
+                    x_1.clone(),
+                    x_2.clone(),
+                    x_3.clone(),
+                    x_3.clone(),
+                ],
+                0,
+            )
+            .finish();
+            return x_248;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Std.DTreeMap.Internal.Impl.insert._at_.Lake.Package.initFacetConfigs.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_std_dtreemap_internal_impl_insert_at_00lake_package_initfacetconfigs_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    match x_3
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
+    {
+        0 => {
+            let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
+            let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
+            let x_6 = x_3.ctor().expect("a constructor object").field(2).clone();
+            let x_7 = x_3.ctor().expect("a constructor object").field(3).clone();
+            let x_8 = x_3.ctor().expect("a constructor object").field(4).clone();
+            let mut _x_9 = lean_obj::Obj::boxed(0);
+            let x_11 = f_l_private_lean_data_name_0_lean_name_quickcmpimpl(&x_1, &x_5);
+            match x_11 {
+                0 => {
+                    let x_12 = f_l_std_dtreemap_internal_impl_insert_at_00lake_package_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_7.clone());
+                    let x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_8
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_14 = x_8.ctor().expect("a constructor object").field(0).clone();
+                            let x_15 = x_12.ctor().expect("a constructor object").field(0).clone();
+                            let x_16 = x_12.ctor().expect("a constructor object").field(1).clone();
+                            let x_17 = x_12.ctor().expect("a constructor object").field(2).clone();
+                            let x_18 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            let x_19 = x_12.ctor().expect("a constructor object").field(4).clone();
+                            let x_20 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_21 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_20),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                    ),
+                                ),
+                            );
+                            let x_22 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_21)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_15))
+                                as u8;
+                            match x_22 {
+                                0 => {
+                                    let x_23 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15),
+                                            ),
+                                        ),
+                                    );
+                                    let x_24 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_23),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_26 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_24.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_12.clone(),
+                                            x_8.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_25 = x_26.clone();
+                                    return x_25;
+                                }
+                                1 => {
+                                    let mut _x_27 = lean_obj::Obj::boxed(0);
+                                    let x_29 =
+                                        x_18.ctor().expect("a constructor object").field(0).clone();
+                                    let x_30 =
+                                        x_19.ctor().expect("a constructor object").field(0).clone();
+                                    let x_31 =
+                                        x_19.ctor().expect("a constructor object").field(1).clone();
+                                    let x_32 =
+                                        x_19.ctor().expect("a constructor object").field(2).clone();
+                                    let x_33 =
+                                        x_19.ctor().expect("a constructor object").field(3).clone();
+                                    let x_34 =
+                                        x_19.ctor().expect("a constructor object").field(4).clone();
+                                    let x_35 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_36 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_35),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29),
+                                            ),
+                                        ),
+                                    );
+                                    let x_37 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_30)
+                                        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_36))
+                                        as u8;
+                                    match x_37 {
+                                        0 => {
+                                            let mut _x_38 = lean_obj::Obj::boxed(0);
+                                            let x_40 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_41 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_40,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_50 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_29,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_33.unbox().unwrap_or_else(|| {
+                                                usize::from(x_33.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_58 = x_33
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_51 = x_58.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_59 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_51 = x_59.clone();
+                                                    let x_52 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_50)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_51))));
+                                                    let mut x_57 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_52.clone(),
+                                                            x_16.clone(),
+                                                            x_17.clone(),
+                                                            x_18.clone(),
+                                                            x_33.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_53 = x_57.clone();
+                                                    let x_54 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_14))));
+                                                    match x_34.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_34.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_55 = x_34
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_55.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        1 => {
+                                                            let x_56 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_42 = x_53.clone();
+                                                            let mut x_43 = x_54.clone();
+                                                            let mut x_44 = x_56.clone();
+                                                            let x_45 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_43)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_44))));
+                                                            let mut x_49 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_45.clone(),
+                                                                    x_5.clone(),
+                                                                    x_6.clone(),
+                                                                    x_34.clone(),
+                                                                    x_8.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_46 = x_49.clone();
+                                                            let mut x_48 = lean_obj::Obj::new_ctor(
+                                                                0,
+                                                                [
+                                                                    x_41.clone(),
+                                                                    x_31.clone(),
+                                                                    x_32.clone(),
+                                                                    x_42.clone(),
+                                                                    x_46.clone(),
+                                                                ],
+                                                                0,
+                                                            )
+                                                            .finish();
+                                                            let mut x_47 = x_48.clone();
+                                                            return x_47;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_66 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_15,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_67 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_66,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_68 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_13,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_14,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_69 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_68,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_30,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_81 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_69.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_19.clone(),
+                                                    x_8.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_70 = x_81.clone();
+                                            let mut _x_71 = lean_obj::Obj::boxed(0);
+                                            let mut x_74 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_67.clone(),
+                                                    x_16.clone(),
+                                                    x_17.clone(),
+                                                    x_18.clone(),
+                                                    x_70.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_73 = x_74.clone();
+                                            return x_73;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_88 = x_12.ctor().expect("a constructor object").field(3).clone();
+                            match x_88
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_88.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_89 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    let x_90 =
+                                        x_12.ctor().expect("a constructor object").field(1).clone();
+                                    let x_91 =
+                                        x_12.ctor().expect("a constructor object").field(2).clone();
+                                    let mut _x_92 = lean_obj::Obj::boxed(0);
+                                    let x_94 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_98 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_13.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_89.clone(),
+                                            x_89.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_95 = x_98.clone();
+                                    let mut x_97 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_94.clone(),
+                                            x_90.clone(),
+                                            x_91.clone(),
+                                            x_88.clone(),
+                                            x_95.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_96 = x_97.clone();
+                                    return x_96;
+                                }
+                                1 => {
+                                    let x_102 =
+                                        x_12.ctor().expect("a constructor object").field(4).clone();
+                                    match x_102.unbox().unwrap_or_else(|| {
+                                        usize::from(x_102.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_103 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_104 = x_12
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_105 = lean_obj::Obj::boxed(0);
+                                            let x_107 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_108 = x_102
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_109 = lean_obj::Obj::boxed(0);
+                                            let x_111 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_117 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_103.clone(),
+                                                    x_104.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_112 = x_117.clone();
+                                            let mut x_116 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_13.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_88.clone(),
+                                                    x_88.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_113 = x_116.clone();
+                                            let mut x_115 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_111.clone(),
+                                                    x_107.clone(),
+                                                    x_108.clone(),
+                                                    x_112.clone(),
+                                                    x_113.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_114 = x_115.clone();
+                                            return x_114;
+                                        }
+                                        1 => {
+                                            let x_126 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_128 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_126.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_12.clone(),
+                                                    x_102.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_127 = x_128.clone();
+                                            return x_127;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    let mut x_130 = lean_obj::Obj::new_ctor(
+                        0,
+                        [
+                            x_4.clone(),
+                            x_1.clone(),
+                            x_2.clone(),
+                            x_7.clone(),
+                            x_8.clone(),
+                        ],
+                        0,
+                    )
+                    .finish();
+                    let mut x_129 = x_130.clone();
+                    return x_129;
+                }
+                2 => {
+                    let x_131 = f_l_std_dtreemap_internal_impl_insert_at_00lake_package_initfacetconfigs_spec_0_redarg(x_1.clone(), x_2.clone(), x_8.clone());
+                    let x_132 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                    match x_7
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_133 = x_7.ctor().expect("a constructor object").field(0).clone();
+                            let x_134 =
+                                x_131.ctor().expect("a constructor object").field(0).clone();
+                            let x_135 =
+                                x_131.ctor().expect("a constructor object").field(1).clone();
+                            let x_136 =
+                                x_131.ctor().expect("a constructor object").field(2).clone();
+                            let x_137 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            let x_138 =
+                                x_131.ctor().expect("a constructor object").field(4).clone();
+                            let x_139 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                            let x_140 = lean_obj::Value::into_obj(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_139),
+                                )
+                                .mul(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_133),
+                                    ),
+                                ),
+                            );
+                            let x_141 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_140)
+                                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_134))
+                                as u8;
+                            match x_141 {
+                                0 => {
+                                    let x_142 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_133,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_143 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_142),
+                                        )
+                                        .add(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_134,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let mut x_145 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_143.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_7.clone(),
+                                            x_131.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_144 = x_145.clone();
+                                    return x_144;
+                                }
+                                1 => {
+                                    let mut _x_146 = lean_obj::Obj::boxed(0);
+                                    let x_148 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_149 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_150 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let x_151 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(3)
+                                        .clone();
+                                    let x_152 = x_137
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_153 = x_138
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(0)
+                                        .clone();
+                                    let x_154 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+                                    let x_155 = lean_obj::Value::into_obj(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_154),
+                                        )
+                                        .mul(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                    &x_153,
+                                                ),
+                                            ),
+                                        ),
+                                    );
+                                    let x_156 =
+                                        (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_148)
+                                            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_155))
+                                            as u8;
+                                    match x_156 {
+                                        0 => {
+                                            let mut _x_157 = lean_obj::Obj::boxed(0);
+                                            let x_159 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_160 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_159,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            match x_151.unbox().unwrap_or_else(|| {
+                                                usize::from(x_151.tag().expect("an object"))
+                                            }) {
+                                                0 => {
+                                                    let x_176 = x_151
+                                                        .ctor()
+                                                        .expect("a constructor object")
+                                                        .field(0)
+                                                        .clone();
+                                                    let mut x_169 = x_176.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                1 => {
+                                                    let x_177 = lean_obj::Value::into_obj(
+                                                        lean_obj::Nat::from_u64(0),
+                                                    );
+                                                    let mut x_169 = x_177.clone();
+                                                    let x_170 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_159)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_169))));
+                                                    let mut x_175 = lean_obj::Obj::new_ctor(
+                                                        0,
+                                                        [
+                                                            x_170.clone(),
+                                                            x_5.clone(),
+                                                            x_6.clone(),
+                                                            x_7.clone(),
+                                                            x_151.clone(),
+                                                        ],
+                                                        0,
+                                                    )
+                                                    .finish();
+                                                    let mut x_171 = x_175.clone();
+                                                    let x_172 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_132)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_153))));
+                                                    match x_152.unbox().unwrap_or_else(|| {
+                                                        usize::from(x_152.tag().expect("an object"))
+                                                    }) {
+                                                        0 => {
+                                                            let x_173 = x_152
+                                                                .ctor()
+                                                                .expect("a constructor object")
+                                                                .field(0)
+                                                                .clone();
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_173.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        1 => {
+                                                            let x_174 = lean_obj::Value::into_obj(
+                                                                lean_obj::Nat::from_u64(0),
+                                                            );
+                                                            let mut x_161 = x_172.clone();
+                                                            let mut x_162 = x_171.clone();
+                                                            let mut x_163 = x_174.clone();
+                                                            let x_164 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_161)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_163))));
+                                                            let mut x_168 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_164.clone(),
+                                                                        x_135.clone(),
+                                                                        x_136.clone(),
+                                                                        x_152.clone(),
+                                                                        x_138.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_165 = x_168.clone();
+                                                            let mut x_167 =
+                                                                lean_obj::Obj::new_ctor(
+                                                                    0,
+                                                                    [
+                                                                        x_160.clone(),
+                                                                        x_149.clone(),
+                                                                        x_150.clone(),
+                                                                        x_162.clone(),
+                                                                        x_165.clone(),
+                                                                    ],
+                                                                    0,
+                                                                )
+                                                                .finish();
+                                                            let mut x_166 = x_167.clone();
+                                                            return x_166;
+                                                        }
+                                                        _ => unreachable!(
+                                                            "a case with no alternative for its value"
+                                                        ),
+                                                    }
+                                                }
+                                                _ => unreachable!(
+                                                    "a case with no alternative for its value"
+                                                ),
+                                            }
+                                        }
+                                        1 => {
+                                            let x_184 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_132,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_133,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_185 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_134,
+                                                    ),
+                                                )),
+                                            );
+                                            let x_186 = lean_obj::Value::into_obj(
+                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_184,
+                                                    ),
+                                                )
+                                                .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                                        &x_148,
+                                                    ),
+                                                )),
+                                            );
+                                            let mut x_198 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_186.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_7.clone(),
+                                                    x_137.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_187 = x_198.clone();
+                                            let mut _x_188 = lean_obj::Obj::boxed(0);
+                                            let mut x_191 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_185.clone(),
+                                                    x_135.clone(),
+                                                    x_136.clone(),
+                                                    x_187.clone(),
+                                                    x_138.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_190 = x_191.clone();
+                                            return x_190;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_205 =
+                                x_131.ctor().expect("a constructor object").field(3).clone();
+                            match x_205
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(x_205.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let x_206 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    let x_207 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_208 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_209 = lean_obj::Obj::boxed(0);
+                                    let x_211 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(1)
+                                        .clone();
+                                    let x_212 = x_205
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(2)
+                                        .clone();
+                                    let mut _x_213 = lean_obj::Obj::boxed(0);
+                                    let x_215 =
+                                        lean_obj::Value::into_obj(lean_obj::Nat::from_u64(3));
+                                    let mut x_221 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_5.clone(),
+                                            x_6.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_216 = x_221.clone();
+                                    let mut x_220 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_132.clone(),
+                                            x_207.clone(),
+                                            x_208.clone(),
+                                            x_206.clone(),
+                                            x_206.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_217 = x_220.clone();
+                                    let mut x_219 = lean_obj::Obj::new_ctor(
+                                        0,
+                                        [
+                                            x_215.clone(),
+                                            x_211.clone(),
+                                            x_212.clone(),
+                                            x_216.clone(),
+                                            x_217.clone(),
+                                        ],
+                                        0,
+                                    )
+                                    .finish();
+                                    let mut x_218 = x_219.clone();
+                                    return x_218;
+                                }
+                                1 => {
+                                    let x_229 = x_131
+                                        .ctor()
+                                        .expect("a constructor object")
+                                        .field(4)
+                                        .clone();
+                                    match x_229.unbox().unwrap_or_else(|| {
+                                        usize::from(x_229.tag().expect("an object"))
+                                    }) {
+                                        0 => {
+                                            let x_230 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(1)
+                                                .clone();
+                                            let x_231 = x_131
+                                                .ctor()
+                                                .expect("a constructor object")
+                                                .field(2)
+                                                .clone();
+                                            let mut _x_232 = lean_obj::Obj::boxed(0);
+                                            let x_234 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(3),
+                                            );
+                                            let mut x_238 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_132.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_205.clone(),
+                                                    x_205.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_235 = x_238.clone();
+                                            let mut x_237 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_234.clone(),
+                                                    x_230.clone(),
+                                                    x_231.clone(),
+                                                    x_235.clone(),
+                                                    x_229.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_236 = x_237.clone();
+                                            return x_236;
+                                        }
+                                        1 => {
+                                            let x_243 = lean_obj::Value::into_obj(
+                                                lean_obj::Nat::from_u64(2),
+                                            );
+                                            let mut x_245 = lean_obj::Obj::new_ctor(
+                                                0,
+                                                [
+                                                    x_243.clone(),
+                                                    x_5.clone(),
+                                                    x_6.clone(),
+                                                    x_229.clone(),
+                                                    x_131.clone(),
+                                                ],
+                                                0,
+                                            )
+                                            .finish();
+                                            let mut x_244 = x_245.clone();
+                                            return x_244;
+                                        }
+                                        _ => {
+                                            unreachable!("a case with no alternative for its value")
+                                        }
+                                    }
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_247 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+            let mut x_248 = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    x_247.clone(),
+                    x_1.clone(),
+                    x_2.clone(),
+                    x_3.clone(),
+                    x_3.clone(),
+                ],
+                0,
+            )
+            .finish();
+            return x_248;
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
