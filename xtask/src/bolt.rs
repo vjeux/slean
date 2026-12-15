@@ -127,46 +127,61 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let n = util::jobs(&args);
         eprintln!("bolt: training on {} files ({n} jobs)", jobs.len());
         let started = Instant::now();
-        let outcomes = util::par_map(&jobs, n, |(dir, name, env)| {
-            let mut spec = slean_oracle::process::Spec::new(&gen_lean, dir)
-                .arg(name)
-                .timeout(Duration::from_secs(600));
-            for (k, v) in env {
-                spec = spec.env(k, v);
+        // In chunks, each chunk's profiles merged into the running total and removed: an
+        // instrumented process writes ~140 MB, and a whole training set's at once (60 GB, its
+        // dirty pages) put a shared box under oomd.
+        let _ = std::fs::remove_file(&fdata);
+        let (mut errors, mut profiles) = (0, 0);
+        for part in jobs.chunks((2 * n).max(1)) {
+            let outcomes = util::par_map(part, n, |(dir, name, env)| {
+                let mut spec = slean_oracle::process::Spec::new(&gen_lean, dir)
+                    .arg(name)
+                    .timeout(Duration::from_secs(600));
+                for (k, v) in env {
+                    spec = spec.env(k, v);
+                }
+                let log = logs.join(format!("{}.log", name.replace('/', "_")));
+                slean_oracle::process::run(&spec, &log)
+            });
+            errors += outcomes.iter().filter(|o| o.is_err()).count();
+            let raws: Vec<PathBuf> = std::fs::read_dir(&raw)
+                .map_err(|e| format!("{}: {e}", raw.display()))?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "fdata"))
+                .collect();
+            if raws.is_empty() {
+                continue;
             }
-            let log = logs.join(format!("{}.log", name.replace('/', "_")));
-            slean_oracle::process::run(&spec, &log)
-        });
-        let errors = outcomes.iter().filter(|o| o.is_err()).count();
-        eprintln!(
-            "bolt: trained in {:.0}s ({errors} runs could not start)",
-            started.elapsed().as_secs_f64()
-        );
-        let profiles: Vec<PathBuf> = std::fs::read_dir(&raw)
-            .map_err(|e| format!("{}: {e}", raw.display()))?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x == "fdata"))
-            .collect();
-        if profiles.is_empty() {
+            profiles += raws.len();
+            let mut inputs = raws.clone();
+            if fdata.is_file() {
+                inputs.push(fdata.clone());
+            }
+            let merged = Command::new(tool("merge-fdata"))
+                .args(&inputs)
+                .output()
+                .map_err(|e| format!("merge-fdata: {e}"))?;
+            if !merged.status.success() {
+                return Err(format!(
+                    "merge-fdata failed: {}",
+                    String::from_utf8_lossy(&merged.stderr)
+                ));
+            }
+            let tmp = work.join("slean.fdata.tmp");
+            std::fs::write(&tmp, &merged.stdout).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            std::fs::rename(&tmp, &fdata).map_err(|e| format!("{}: {e}", fdata.display()))?;
+            for p in &raws {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+        if profiles == 0 {
             return Err(format!("{}: no profiles written", raw.display()));
         }
-        let merged = Command::new(tool("merge-fdata"))
-            .args(&profiles)
-            .output()
-            .map_err(|e| format!("merge-fdata: {e}"))?;
-        if !merged.status.success() {
-            return Err(format!(
-                "merge-fdata failed: {}",
-                String::from_utf8_lossy(&merged.stderr)
-            ));
-        }
-        std::fs::write(&fdata, &merged.stdout).map_err(|e| format!("{}: {e}", fdata.display()))?;
         eprintln!(
-            "bolt: {} profiles merged into {} ({} bytes)",
-            profiles.len(),
-            fdata.display(),
-            merged.stdout.len()
+            "bolt: trained in {:.0}s ({errors} runs could not start), {profiles} profiles merged into {}",
+            started.elapsed().as_secs_f64(),
+            fdata.display()
         );
     }
     let bolted = work.join("slean.bolt");
