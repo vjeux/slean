@@ -122,6 +122,11 @@ impl IdTable {
     pub(crate) fn len(&self) -> usize {
         self.len
     }
+
+    /// The heap bytes of its slots.
+    pub(crate) fn bytes(&self) -> usize {
+        self.slots.capacity() * 8
+    }
 }
 
 #[cfg(test)]

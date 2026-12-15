@@ -1206,6 +1206,42 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vals.len() > limit || self.st.num_local_exprs() > limit
     }
 
+    /// About the heap bytes the worker holds, from the capacities, by kind: its values (with
+    /// their memo, spines and index), environments (with their frames and index), overlay
+    /// terms and caches (`SLEAN_LOG=nbe-heavy`, spec 014 FR17).
+    pub fn held_bytes(&self) -> [usize; 4] {
+        fn vec<T>(v: &Vec<T>) -> usize {
+            v.capacity() * std::mem::size_of::<T>()
+        }
+        fn map<K, T>(m: &FxHashMap<K, T>) -> usize {
+            m.capacity() * (std::mem::size_of::<(K, T)>() + 1)
+        }
+        let values = vec(&self.vals) + vec(&self.memo) + vec(&self.spine) + self.val_index.bytes();
+        let envs =
+            vec(&self.envs) + vec(&self.frame_vals) + self.env_index.bytes() + map(&self.collapsed);
+        let overlay = self.st.local_bytes() + vec(&self.lctx);
+        let caches = self.eval_memo.bytes()
+            + self.infer_memo.iter().map(MemoMap::bytes).sum::<usize>()
+            + self.deq_memo.bytes()
+            + self.deq_fail.bytes()
+            + map(&self.sub_index)
+            + map(&self.canon)
+            + map(&self.support_memo)
+            + map(&self.support_local)
+            + map(&self.wide_of)
+            + map(&self.arg_masks)
+            + map(&self.pi_typed_ty)
+            + map(&self.const_ty)
+            + map(&self.delta)
+            + map(&self.rules);
+        [values, envs, overlay, caches]
+    }
+
+    /// The values and overlay terms the worker holds.
+    pub fn held(&self) -> (usize, usize) {
+        (self.vals.len(), self.st.num_local_exprs())
+    }
+
     /// Bounds the checks that follow: at most `steps` counted steps (whnf, unfolding,
     /// definitional-equality and inference misses; `None`: no bound), and `cancel` asked every
     /// [`POLL_EVERY`] steps whether the check is cancelled. A check that runs out or is
