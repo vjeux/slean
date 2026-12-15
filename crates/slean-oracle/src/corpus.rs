@@ -1492,6 +1492,19 @@ fn transient(is_slean: bool, r: &ScriptRun) -> bool {
         && r.usage.user_s < 0.5
 }
 
+/// spec 040 FR61: the least time slean gets for a test, and how many times the reference's.
+pub const MIN_TEST_TIMEOUT: Duration = Duration::from_secs(300);
+pub const REFERENCE_TIME_FACTOR: f64 = 20.0;
+
+/// spec 040 FR61: slean's time limit for a test the reference ran in `reference_wall_s`: the
+/// test's own `limit`, but no more than 20 times the reference's time and no less than five
+/// minutes (Dec 15: a rare hang of a test stock Lean runs in 4 s held a post-merge cycle for
+/// the full 30 minutes).
+pub fn bounded_timeout(limit: Duration, reference_wall_s: f64) -> Duration {
+    let scaled = Duration::from_secs_f64((reference_wall_s.max(0.0)) * REFERENCE_TIME_FACTOR);
+    limit.min(scaled.max(MIN_TEST_TIMEOUT))
+}
+
 /// spec 040 FR48: whether a cached script run is served again: not a transient slean failure,
 /// and on the slean side not a failed test at all (a failure of one run, another run's
 /// interference or a loaded box, would otherwise be served again for the same binary; runtime
@@ -1776,7 +1789,12 @@ fn check_script(
     let Some(side) = slean_side else {
         return Ok(res);
     };
-    let s = run_script(ctx, side, item, t, src_tree)?;
+    // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
+    let ts = &ScriptTask {
+        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
+        ..t.clone()
+    };
+    let s = run_script(ctx, side, item, ts, src_tree)?;
     res.slean_usage = Some(s.usage);
     res.status = if s.exit.limit() {
         Status::Timeout
@@ -1815,7 +1833,7 @@ fn check_script(
         if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
             // A side ran before its parts were kept: both run again, once, keeping them.
             let r2 = run_script_once(ctx, reference, item, t, src_tree, true)?;
-            let s2 = run_script_once(ctx, side, item, t, src_tree, true)?;
+            let s2 = run_script_once(ctx, side, item, ts, src_tree, true)?;
             diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
         }
         if diffs.is_empty() {
@@ -2659,6 +2677,21 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR61: slean's time for a test is bounded by twenty times the reference's, never
+    /// under five minutes nor over the test's own limit (positive control: a slow reference keeps
+    /// the test's limit).
+    #[test]
+    fn slean_time_is_bounded_by_the_references() {
+        let limit = Duration::from_secs(1800);
+        assert_eq!(bounded_timeout(limit, 4.0), MIN_TEST_TIMEOUT);
+        assert_eq!(bounded_timeout(limit, 30.0), Duration::from_secs(600));
+        assert_eq!(bounded_timeout(limit, 200.0), limit);
+        assert_eq!(
+            bounded_timeout(Duration::from_secs(60), 1.0),
+            Duration::from_secs(60)
+        );
+    }
 
     /// spec 040 FR60: the reference files a test toolchain hard-links become read-only, so a test
     /// writing its toolchain's `bin/lean` fails instead of truncating the installed original;
