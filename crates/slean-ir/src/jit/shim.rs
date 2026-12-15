@@ -358,7 +358,7 @@ pub fn compile_objects(
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the `lib/lean` of the toolchain
 /// this binary runs from (`<toolchain>/bin/lean`), and when that holds a core store rather than
 /// `.ir` files (a release, spec 035 FR8), the store's IR written out ([`store_ir_dir`]).
-fn search_path() -> Vec<PathBuf> {
+pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
@@ -861,4 +861,11 @@ mod soname_tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// spec 002 FR30: the address of the Init/Std function whose C symbol is `symbol`, compiled just in
+/// time with its whole module at the first request ([`crate::jit::resolve`]): what the link-time
+/// stubs of a slean built with no Init/Std C call.
+pub fn resolve_symbol(symbol: &str) -> Result<usize, String> {
+    crate::jit::resolve::resolve_symbol(symbol)
 }
