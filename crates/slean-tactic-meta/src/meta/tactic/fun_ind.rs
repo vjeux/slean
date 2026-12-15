@@ -2581,13 +2581,8 @@ fn unpack_mutual_induction_do_realize(
                 })
                 .map(Value::into_obj)
             });
-            lean_calls::lean::meta::args_packer::curry_param::<Expr>(
-                m,
-                ei.args_packer().clone(),
-                value,
-                ty,
-                k,
-            )
+            slean_meta::args_packer::exports::curry_param(m, ei.args_packer().clone(), value, ty, k)
+                .map(Expr::from_obj)
         })?;
         let ty = m.infer_type(value.clone())?;
         let ty = slean_meta::injective::exports::elim_opt_param(m.inner_mut(), ty)?;

@@ -67,11 +67,13 @@ pub fn cbv_simprocs_add_core(
             .get()
             .clone();
     let insert = |d: &DiscrTree<CbvSimprocEntry>| {
-        lean_calls::lean::meta::discr_tree::basic::insert_key_value(
-            inst.clone(),
-            d.clone(),
-            keys.clone(),
-            entry.clone(),
+        lean_obj::retype::<_, DiscrTree<CbvSimprocEntry>>(
+            slean_meta::discr_tree::basic::exports::insert_key_value(
+                lean_obj::retype(inst.clone()),
+                lean_obj::retype(d.clone()),
+                keys.clone(),
+                lean_obj::Value::into_obj(entry.clone()),
+            ),
         )
     };
     match phase {
@@ -202,15 +204,13 @@ pub fn get_cbv_simproc_decl_keys_q(
         .cloned()
     {
         Some(mod_idx) => {
-            let entries = lean_calls::lean::environment::get_module_entries(
-                crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
-                    .get()
-                    .clone(),
-                &decl_ext(),
+            let entries: LArray<CbvSimprocDecl> = lean_obj::retype(slean_env::environment::get_module_entries(
+                lean_obj::retype(crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE.get().clone()),
+                lean_obj::retype_ref(&decl_ext()),
                 &env,
                 &mod_idx,
-                0,
-            );
+                lean_types::lean::environment::OLeanLevel::from_repr(0),
+            ));
             let k = CbvSimprocDecl::mk(decl_name.clone(), LArray::new());
             let es: Vec<CbvSimprocDecl> = entries.iter().cloned().collect();
             bin_search(&es, &k, cbv_simproc_decl_lt).map(|d| d.keys().clone())

@@ -108,12 +108,13 @@ pub fn classical(
         let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
         // `Meta.addInstance ``Classical.propDecidable .local 10`, lifted to `m`.
         let add = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, |meta, _| {
-            lean_calls::lean::meta::instances::add_instance(
+            slean_meta::instances::exports::add_instance(
                 meta,
                 N_PROP_DECIDABLE.get().clone(),
-                lean_types::lean::attributes::AttributeKind::Local as u8 as u8,
+                lean_types::lean::attributes::AttributeKind::Local,
                 Nat::small(10),
             )
+            .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
         });
         let lifted = Closure::from_obj(c[3].clone()).apply(vec![Obj::boxed(0), add.into_obj()]);

@@ -598,11 +598,14 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
             match lean_obj::except::try_catch(
                 mm,
                 |mm| {
-                    lean_calls::lean::elab::term::term_elab_m::run::<LArray<Syntax>>(
-                        mm,
-                        go.into_obj(),
-                        ctx,
-                        s,
+                    slean_elab::term::term_elab_m::term_elab_m_run(mm, go.into_obj(), ctx, s).map(
+                        lean_obj::retype::<
+                            _,
+                            lean_types::Prod<
+                                LArray<Syntax>,
+                                lean_types::lean::elab::term::term_elab_m::TermState,
+                            >,
+                        >,
                     )
                 },
                 |_, e| Err(e),

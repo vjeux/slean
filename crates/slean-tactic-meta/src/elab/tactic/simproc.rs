@@ -182,13 +182,15 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
             let key_ty = mk_const(N_KEY.get(), lean_types::List::nil());
             let nil = Expr::app(mk_const(N_LIST_NIL.get(), level_zero()), key_ty.clone());
             let cons = Expr::app(mk_const(N_LIST_CONS.get(), level_zero()), key_ty.clone());
-            let list = lean_calls::lean::to_expr::list_to_expr_aux(
-                lean_calls::lean::meta::discr_tree::basic::INST_TO_EXPR_KEY
-                    .get()
-                    .clone(),
+            let list = slean_data::vocab::to_expr::to_expr_entries::list_to_expr_aux(
+                lean_obj::retype(
+                    slean_meta::lean_globals::lean::meta::discr_tree::basic::INST_TO_EXPR_KEY
+                        .get()
+                        .clone(),
+                ),
                 &nil,
                 cons,
-                lean_types::List::from_vec(keys.iter().cloned().collect()),
+                lean_obj::retype(lean_types::List::from_vec(keys.iter().cloned().collect())),
             );
             let keys_expr = slean_data::vocab::expr::mk_app_b(
                 mk_const(N_LIST_TO_ARRAY.get(), level_zero()),

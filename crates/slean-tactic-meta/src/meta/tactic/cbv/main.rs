@@ -75,7 +75,7 @@ fn sym_m_run<T: Value>(
     let c = Closure::from_monadic_fn_local::<SymFamily>(0, move |s, _| {
         x(s).map(Value::into_obj).map_err(Value::into_obj)
     });
-    lean_calls::lean::meta::sym::sym_m::run(m, c.into_obj())
+    slean_sym::sym_m::entry_sym_m_run(m, c.into_obj()).map(lean_obj::Value::from_obj)
 }
 
 /// `SimpM.run' x methods config`, `x` a Rust function in `SimpM`.
@@ -88,7 +88,8 @@ fn simp_m_run_prime<T: Value>(
     let c = Closure::from_monadic_fn_local::<SimpFamily>(0, move |d, _| {
         x(d).map(Value::into_obj).map_err(Value::into_obj)
     });
-    lean_calls::lean::meta::sym::simp::simp_m::run_prime(s, c.into_obj(), methods, config)
+    slean_sym::simp::simp_m::entry_simp_m_run_prime(s, c.into_obj(), methods, config)
+        .map(lean_obj::Value::from_obj)
 }
 
 /// `Sym.withoutShareCommonChecks x`: `x` with the `shareCommon` invariant checks off.
