@@ -1,0 +1,79 @@
+//! spec 038 FR2: a store-only toolchain's core module part files read as the files would, at their
+//! stock paths (`native::held_part`, what `realPath`, `metadata` and `readModuleData` ask).
+
+use slean_db::native::{STORE_FILE, held_part, held_part_bytes, held_part_meta};
+use slean_db::values;
+use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use std::path::PathBuf;
+
+fn lib_lean() -> PathBuf {
+    let root = match std::env::var_os("LEAN_SYSROOT") {
+        Some(p) => PathBuf::from(p),
+        None => {
+            let out = std::process::Command::new("lean")
+                .arg("--print-prefix")
+                .output()
+                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
+            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
+        }
+    };
+    root.join("lib").join("lean")
+}
+
+/// spec 038 FR2: in a directory whose `.store.slean` holds part of the Lean core and no module
+/// file, a held module part's stock path is served: by the store, with the stock file's size and
+/// the store's modification time, its bytes the stock file's (byte for byte, spec 018 FR13); the
+/// IR parts too; a module the store does not hold, or a file that is not a part, is not served.
+#[test]
+fn a_store_held_part_reads_as_its_file() {
+    let stock = lib_lean();
+    let tmp = std::env::temp_dir().join(format!("slean-db-held-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let dir = tmp.join("lib");
+    std::fs::create_dir_all(&dir).unwrap();
+    let closure = open_closure(
+        &SearchPath::new(vec![stock.clone()]),
+        &[mod_name("Init.Core")],
+    )
+    .unwrap();
+    let store = values::to_file(values::encode(&closure).unwrap()).unwrap();
+    let store_path = dir.join(STORE_FILE);
+    std::fs::write(&store_path, store).unwrap();
+    let mtime = std::fs::metadata(&store_path).unwrap().modified().unwrap();
+    let search = || vec![dir.clone()];
+    let mut served = 0;
+    for part in [
+        "Init/Core.olean",
+        "Init/Prelude.olean",
+        "Init/Core.ir",
+        "Init/Core.ir.sig",
+    ] {
+        let want = match std::fs::read(stock.join(part)) {
+            Ok(b) => b,
+            // A toolchain without IR files for the module: nothing to compare.
+            Err(_) if part.contains(".ir") => continue,
+            Err(e) => panic!("{part}: {e}"),
+        };
+        let path = dir.join(part);
+        let (held, module, suffix) = held_part(&path, &search).expect("held by the store");
+        assert_eq!(held.path(), store_path.as_path());
+        let stem = part.split('.').next().unwrap();
+        assert_eq!(module, stem.replace('/', "."));
+        assert_eq!(suffix, &part[stem.len()..]);
+        let bytes = held_part_bytes(&path, &search).expect("its bytes");
+        assert!(*bytes == *want, "{part}: the stock file's bytes");
+        assert_eq!(
+            held_part_meta(&path, true, &search),
+            Some((want.len() as u64, mtime))
+        );
+        assert_eq!(held_part_meta(&path, false, &search), Some((0, mtime)));
+        served += 1;
+    }
+    assert!(served >= 2);
+    assert!(held_part(&dir.join("Init/NotAModule.olean"), &search).is_none());
+    assert!(
+        held_part(&dir.join("Init/Core.lean"), &search).is_none(),
+        "not a part"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+}

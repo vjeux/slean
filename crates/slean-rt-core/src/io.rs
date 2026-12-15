@@ -1379,6 +1379,54 @@ pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // File system
 
+/// spec 038 FR2: a file the file system lacks that slean serves (a store-only release's Lean core:
+/// the module part files `findOLean` names, which user code passes to `realPath` and `pathExists`):
+/// its size and modification time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VirtualFile {
+    pub size: u64,
+    pub mtime_sec: i64,
+    pub mtime_nsec: u32,
+}
+
+/// Whether slean serves `path` (its bytes) as a file the file system lacks ([`VirtualFile`]):
+/// `need_size` false when only its existence matters (its size is then 0).
+pub type VirtualFileHook = fn(path: &[u8], need_size: bool) -> Option<VirtualFile>;
+
+static VIRTUAL_FILE_HOOK: std::sync::OnceLock<VirtualFileHook> = std::sync::OnceLock::new();
+
+/// Sets the hook [`lean_io_realpath`] and `IO.FS.metadata` ask about a path the file system
+/// lacks (slean-env's store-held module parts; set once at startup).
+pub fn set_virtual_file_hook(hook: VirtualFileHook) {
+    let _ = VIRTUAL_FILE_HOOK.set(hook);
+}
+
+fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
+    VIRTUAL_FILE_HOOK.get()?(path, need_size)
+}
+
+/// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
+/// path, then the components after it.
+fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
+    virtual_file(path, false)?;
+    let p = std::path::Path::new(std::str::from_utf8(path).ok()?);
+    let mut rest: Vec<&std::ffi::OsStr> = Vec::new();
+    let mut at = p;
+    loop {
+        let probe = if at.as_os_str().is_empty() {
+            std::path::Path::new(".")
+        } else {
+            at
+        };
+        if let Ok(mut real) = std::fs::canonicalize(probe) {
+            real.extend(rest.iter().rev());
+            return Some(real);
+        }
+        rest.push(at.file_name()?);
+        at = at.parent()?;
+    }
+}
+
 unsafe fn mk_file_not_found_error(fname: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O2: the borrowed name gets the reference the error takes; the details are fresh.
     unsafe {
@@ -1405,7 +1453,16 @@ pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean
             let mut buf = [0 as c_char; libc::PATH_MAX as usize];
             let r = libc::realpath(p, buf.as_mut_ptr());
             if r.is_null() {
-                mk_file_not_found_error(filename)
+                // spec 038 FR2: a file slean serves, the file system lacking it.
+                match (errno() == libc::ENOENT)
+                    .then(|| virtual_realpath(lean_string_bytes(filename)))
+                    .flatten()
+                {
+                    Some(real) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
+                        real.as_os_str().as_encoded_bytes(),
+                    )),
+                    None => mk_file_not_found_error(filename),
+                }
             } else {
                 lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
                     core::ffi::CStr::from_ptr(r).to_bytes(),
@@ -1422,7 +1479,18 @@ pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean
                     let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
                     lean_io_result_mk_ok(crate::string::mk_string(s))
                 }
-                Err(_) => mk_file_not_found_error(filename),
+                // spec 038 FR2: a file slean serves, the file system lacking it.
+                Err(e) => match (e.kind() == std::io::ErrorKind::NotFound)
+                    .then(|| virtual_realpath(raw.as_bytes()))
+                    .flatten()
+                {
+                    Some(canon) => {
+                        let s = canon.to_string_lossy();
+                        let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
+                        lean_io_result_mk_ok(crate::string::mk_string(s))
+                    }
+                    None => mk_file_not_found_error(filename),
+                },
             }
         };
         lean_dec_ref(filename);
@@ -1547,7 +1615,24 @@ unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
                 libc::lstat(p, &mut st)
             };
             if r < 0 {
-                lean_io_result_mk_error(lean_decode_uv_error(-errno(), filename))
+                let e = errno();
+                // spec 038 FR2: a file slean serves, the file system lacking it: a regular file.
+                match (e == libc::ENOENT)
+                    .then(|| virtual_file(lean_string_bytes(filename), true))
+                    .flatten()
+                {
+                    Some(v) => {
+                        st.st_mode = libc::S_IFREG | 0o444;
+                        st.st_nlink = 1;
+                        st.st_size = v.size as libc::off_t;
+                        st.st_mtime = v.mtime_sec as libc::time_t;
+                        st.st_mtime_nsec = v.mtime_nsec as _;
+                        st.st_atime = st.st_mtime;
+                        st.st_atime_nsec = st.st_mtime_nsec;
+                        metadata_core(&st)
+                    }
+                    None => lean_io_result_mk_error(lean_decode_uv_error(-e, filename)),
+                }
             } else {
                 metadata_core(&st)
             }
@@ -1562,29 +1647,46 @@ unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
             } else {
                 std::fs::symlink_metadata(raw.as_ref())
             };
-            let md = match md {
-                Ok(m) => m,
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    return lean_io_result_mk_error(lean_decode_uv_error(-code, filename));
+            let ((asec, ansec), (msec, mnsec), size, ty) = match md {
+                Ok(md) => {
+                    let ft = md.file_type();
+                    let ty = if ft.is_symlink() {
+                        2
+                    } else if ft.is_dir() {
+                        0
+                    } else if ft.is_file() {
+                        1
+                    } else {
+                        3
+                    };
+                    (
+                        filetime_to_unix(md.last_access_time()),
+                        filetime_to_unix(md.last_write_time()),
+                        md.file_size(),
+                        ty,
+                    )
                 }
-            };
-            let (asec, ansec) = filetime_to_unix(md.last_access_time());
-            let (msec, mnsec) = filetime_to_unix(md.last_write_time());
-            let ft = md.file_type();
-            let ty = if ft.is_symlink() {
-                2
-            } else if ft.is_dir() {
-                0
-            } else if ft.is_file() {
-                1
-            } else {
-                3
+                Err(e) => {
+                    // spec 038 FR2: a file slean serves, the file system lacking it: a regular file.
+                    let v = (e.kind() == std::io::ErrorKind::NotFound)
+                        .then(|| virtual_file(raw.as_bytes(), true))
+                        .flatten();
+                    match v {
+                        Some(v) => {
+                            let t = (v.mtime_sec, i64::from(v.mtime_nsec));
+                            (t, t, v.size, 1)
+                        }
+                        None => {
+                            let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
+                            return lean_io_result_mk_error(lean_decode_uv_error(-code, filename));
+                        }
+                    }
+                }
             };
             let m = lean_alloc_ctor(0, 2, 2 * 8 + 1);
             lean_ctor_set(m, 0, timespec_to_obj(asec, ansec));
             lean_ctor_set(m, 1, timespec_to_obj(msec, mnsec));
-            lean_ctor_set_uint64(m, 16, md.file_size());
+            lean_ctor_set_uint64(m, 16, size);
             lean_ctor_set_uint64(m, 24, 1);
             lean_ctor_set_uint8(m, 32, ty);
             lean_io_result_mk_ok(m)

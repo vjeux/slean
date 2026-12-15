@@ -43,9 +43,32 @@ fn store_holds_root(dir: &str, pkg: &str) -> bool {
         .is_some_and(|s| s.roots.contains(pkg))
 }
 
-/// Registers [`store_holds_root`] with slean-data's `findOLean` (the driver, at startup).
+/// Registers [`store_holds_root`] with slean-data's `findOLean` (the driver at startup, and
+/// `lean_initialize` in a program linked against slean's `libleanshared`).
 pub fn install_store_hook() {
     slean_data::util::path::set_store_root_hook(store_holds_root);
+    slean_rt::io::set_virtual_file_hook(virtual_file);
+}
+
+/// slean-db's `native::held_part_meta` as slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a
+/// store-held module part file the file system lacks (spec 038 FR2).
+fn virtual_file(path: &[u8], need_size: bool) -> Option<slean_rt::io::VirtualFile> {
+    let path = Path::new(std::str::from_utf8(path).ok()?);
+    let (size, mtime) = slean_db::native::held_part_meta(path, need_size, &search)?;
+    let d = mtime.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(slean_rt::io::VirtualFile {
+        size,
+        mtime_sec: d.as_secs() as i64,
+        mtime_nsec: d.subsec_nanos(),
+    })
+}
+
+/// spec 038 FR2: the bytes of the module part file a search-path directory's store holds at `path`
+/// (slean-db's `native::held_part`), which the file system lacks: slean-olean-abi's
+/// `CompactedRegion.read` of such a path (`readModuleData (← findOLean m)` in a store-only
+/// release).
+pub fn held_part_bytes(path: &str) -> Option<std::sync::Arc<[u8]>> {
+    slean_db::native::held_part_bytes(Path::new(path), &search)
 }
 
 /// The module files decoded in memory (no writable cache) and not yet loaded, until both of a

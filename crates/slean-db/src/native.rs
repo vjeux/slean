@@ -227,6 +227,68 @@ pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
         .then(|| Held::Store(path.to_path_buf()))
 }
 
+/// The deepest module a held part's path is looked up as (`A.B.C` has 3 components).
+const MAX_MODULE_DEPTH: usize = 24;
+
+/// spec 038 FR2 (a store-only release's Lean core): the module part a search-path directory's
+/// store holds at `path`, a file the file system lacks: `<dir>/<A>/<B>.<suffix>` (a suffix of
+/// [`crate::values::DATA_SUFFIXES`] or `IR_SUFFIXES`) where `<dir>/.store.slean` holds the module
+/// `A.B`, the directory nearest the file first: the store, the module and the part's suffix. User
+/// code reaches such paths through `findOLean` (TorchLean's `realPath (← findOLean m)` under the
+/// toolchain's `lib/lean`, `readModuleData`, `pathExists`), and they read as the files would.
+pub fn held_part(
+    path: &Path,
+    search: &dyn Fn() -> Vec<PathBuf>,
+) -> Option<(Held, String, &'static str)> {
+    let name = path.file_name()?.to_str()?;
+    let suffix = crate::values::DATA_SUFFIXES
+        .iter()
+        .chain(crate::values::IR_SUFFIXES.iter())
+        .filter(|s| name.len() > s.len() && name.ends_with(**s))
+        .max_by_key(|s| s.len())?;
+    let mut comps = vec![&name[..name.len() - suffix.len()]];
+    let mut dir = path.parent()?;
+    for _ in 0..MAX_MODULE_DEPTH {
+        let module = comps.iter().rev().copied().collect::<Vec<_>>().join(".");
+        if let Some(h) = find_in_store(dir, &module, search) {
+            return Some((h, module, suffix));
+        }
+        comps.push(dir.file_name()?.to_str()?);
+        dir = dir.parent()?;
+    }
+    None
+}
+
+/// The bytes of the module part file a store holds at `path` ([`held_part`]), decoded (once per
+/// module and process, [`module_files`]): slean-olean-abi's `CompactedRegion.read` of a path the
+/// file system lacks.
+pub fn held_part_bytes(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<[u8]>> {
+    let (held, module, suffix) = held_part(path, search)?;
+    let files = module_files(&held, &module, search).ok()?;
+    files
+        .iter()
+        .find(|(s, _)| *s == suffix)
+        .map(|(_, b)| Arc::from(b.as_slice()))
+}
+
+/// The size and modification time of the module part file a store holds at `path`
+/// ([`held_part`]): the part's size when `need_size` (0 otherwise, nothing decoded), and the store
+/// file's modification time.
+pub fn held_part_meta(
+    path: &Path,
+    need_size: bool,
+    search: &dyn Fn() -> Vec<PathBuf>,
+) -> Option<(u64, std::time::SystemTime)> {
+    let (held, module, suffix) = held_part(path, search)?;
+    let mtime = std::fs::metadata(held.path()).ok()?.modified().ok()?;
+    if !need_size {
+        return Some((0, mtime));
+    }
+    let files = module_files(&held, &module, search).ok()?;
+    let size = files.iter().find(|(s, _)| *s == suffix)?.1.len() as u64;
+    Some((size, mtime))
+}
+
 /// (b) of [`find`]: the module's own `.slean` beside its `.olean` path `olean`, which the caller has
 /// found missing.
 pub fn find_own(olean: &Path) -> Option<Held> {

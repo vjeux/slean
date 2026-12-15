@@ -331,6 +331,17 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
     let _ = OLEAN_READ_HOOK.set(hook);
 }
 
+/// spec 038 FR2: the bytes of `path` when the file system lacks it and a search-path directory's
+/// store holds it (slean-env's `native_slean::held_part_bytes`): [`lean_compacted_region_read`] of
+/// such a path reads them, as user code's `readModuleData (← findOLean m)` expects of a store-only
+/// release's Lean core.
+fn held_part(path: &str) -> Option<std::sync::Arc<[u8]>> {
+    if std::fs::symlink_metadata(path).is_ok() {
+        return None;
+    }
+    slean_env::native_slean::held_part_bytes(path)
+}
+
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.
 ///
 /// # Safety
@@ -352,7 +363,17 @@ pub unsafe extern "C" fn lean_compacted_region_read(
         {
             hook(std::path::Path::new(&path));
         }
-        match read_file_with(&path, deps, crate::validate::Policy::DATA) {
+        let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
+            // spec 038 FR2: a part file a store holds, the file system none.
+            Err(m) => match held_part(&path) {
+                Some(b) => {
+                    crate::reader::read_bytes_with(&path, &b, deps, crate::validate::Policy::DATA)
+                }
+                None => Err(m),
+            },
+            ok => ok,
+        };
+        match read {
             Ok(l) => {
                 let pair = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(pair, 0, l.root);
