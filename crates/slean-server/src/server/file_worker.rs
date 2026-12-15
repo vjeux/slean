@@ -1437,6 +1437,11 @@ pub(crate) fn report_snapshots_fast(
                 .into_obj(),
         );
         send_out(ctx, output_message_of_msg(msg));
+        // (experiment) the version is reported: give back what the edit's elaboration freed, the
+        // C library's heap included (spec 010 FR16, FR19), as the Lake daemon does after a reply.
+        if std::env::var_os("SLEAN_EXP_NO_TRIM").is_none() {
+            slean_rt::task::collect_all();
+        }
         Obj::boxed(0)
     });
     ServerTask::from_obj(crate::server::server_task::base_io_as_task(act.into_obj()).into_obj())
