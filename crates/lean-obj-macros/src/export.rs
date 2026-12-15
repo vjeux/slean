@@ -1104,11 +1104,13 @@ fn registered_constants<'a>(
 }
 
 /// Whether module `module`'s compiled original can be in a build, so that its ports keep
-/// `slean_orig_<symbol>` and typed originals and its initializers share globals with it: only
-/// Init's and Std's, linked by design (spec 002 FR28: since `--hybrid` went, no build links the
-/// compiled code of Lean, Lake or LeanExport).
+/// `slean_orig_<symbol>` and typed originals and its initializers share globals with it: Init's
+/// and Std's, linked by design (spec 002 FR28: since `--hybrid` went, no build links the compiled
+/// code of Lean or LeanExport), and Lake's, which a cold-tail build compiles from its IR (`xtask
+/// slean --cold-tail --cold-tail-packages Init,Std,Lake`, spec 031 Step 2B's stock Lake), whose
+/// overrides call the original where it is linked (`port::original_addr_if_linked`).
 fn keeps_originals(module: &str) -> bool {
-    ["Init", "Std"].iter().any(|root| {
+    ["Init", "Std", "Lake"].iter().any(|root| {
         module
             .strip_prefix(root)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
@@ -2409,14 +2411,16 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
 mod tests {
     use super::*;
 
-    /// spec 002 FR28: a module whose compiled original no build links (all but Init's and Std's)
-    /// gets no `slean_orig_<symbol>` and no typed original, and its initializers share no global
-    /// with an original (`KEEPS_ORIGINALS` false).
+    /// spec 002 FR28: a module whose compiled original no build links (all but Init's, Std's and,
+    /// for cold-tail builds, Lake's) gets no `slean_orig_<symbol>` and no typed original, and its
+    /// initializers share no global with an original (`KEEPS_ORIGINALS` false).
     #[test]
     fn only_modules_with_originals_keep_original_glue() {
         assert!(!keeps_originals("Lean"));
         assert!(!keeps_originals("Lean.Meta.Basic"));
-        assert!(!keeps_originals("Lake.Config.Package"));
+        assert!(keeps_originals("Lake.Config.Package"));
+        assert!(keeps_originals("Lake"));
+        assert!(!keeps_originals("LakeMain"));
         assert!(!keeps_originals("LeanExport"));
         assert!(keeps_originals("Init"));
         assert!(keeps_originals("Init.Data.List.Basic"));

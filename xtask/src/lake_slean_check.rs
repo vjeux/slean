@@ -1527,10 +1527,113 @@ pub fn run(args: &Args) -> Result<(), String> {
         setup_wrong.is_empty(),
         setup_wrong.join("\n\n"),
     );
+    // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched in a build
+    // (the native build leaves the fetch to Lake's own): the archive's native binary removed, its
+    // other files kept, the build directory marked. On stock Lake compiled from its IR (a cold-tail
+    // toolchain) Lake's own `Package.fetchBuildArchive` runs, then FR18's strip and mark.
+    let fr = scratch.join("fr18");
+    let fr_dep = fr.join("dep");
+    self::write(
+        &fr_dep.join("lakefile.toml"),
+        &format!(
+            "name = \"dep\"\ndefaultTargets = [\"Dep\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+            fr.join("repo").display()
+        ),
+    )?;
+    self::write(&fr_dep.join("Dep.lean"), "def d := 1\n")?;
+    for args in [
+        &["init", "-q"][..],
+        &["add", "-A"],
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "dep",
+        ],
+        &["tag", "v1"],
+    ] {
+        git(&fr_dep, args)?;
+    }
+    // The release: a build directory holding a native binary beside a text file.
+    let staged = fr.join("staged");
+    self::write(&staged.join("lib/lean/fake.so"), "not code\n")?;
+    self::write(&staged.join("lib/lean/note.txt"), "kept\n")?;
+    let release = fr
+        .join("repo/releases/download/v1")
+        .join(format!("dep-{}.tar.gz", lean_target()));
+    std::fs::create_dir_all(release.parent().unwrap()).map_err(|e| e.to_string())?;
+    let tar = Command::new("tar")
+        .arg("-czf")
+        .arg(&release)
+        .arg("-C")
+        .arg(&staged)
+        .arg(".")
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !tar.success() {
+        return Err(format!("tar: {tar}"));
+    }
+    let fr_root = fr.join("root");
+    self::write(
+        &fr_root.join("lakefile.toml"),
+        &format!(
+            "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"v1\"\n\n[[lean_lib]]\nname = \"R\"\n",
+            fr_dep.display()
+        ),
+    )?;
+    self::write(&fr_root.join("R.lean"), "import Dep\ndef r := d\n")?;
+    run_in(&fr_root, &lake, &["update"], &native_env)?;
+    let fr_run = run_in(&fr_root, &lake, &["build"], &native_env)?;
+    let fr_build = fr_root.join(".lake/packages/dep/.lake/build");
+    step(
+        33,
+        "a dependency's release fetched in a build keeps no native binary (FR18)",
+        fr_run.code == 0
+            && fr_build.join("lib/lean/note.txt").is_file()
+            && !fr_build.join("lib/lean/fake.so").exists()
+            && fr_build.join(".slean-archive").is_file(),
+        format!(
+            "exit {}; note.txt {}, fake.so {}, marker {}\n{}{}",
+            fr_run.code,
+            fr_build.join("lib/lean/note.txt").is_file(),
+            fr_build.join("lib/lean/fake.so").exists(),
+            fr_build.join(".slean-archive").is_file(),
+            fr_run.out,
+            fr_run.err
+        ),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
+    }
+}
+
+/// `git <args>` in `dir`.
+fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
+    let s = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .map_err(|e| format!("git: {e}"))?;
+    if s.success() {
+        Ok(())
+    } else {
+        Err(format!("git {}: {s}", args.join(" ")))
+    }
+}
+
+/// `System.Platform.target` of this machine's Lean, as a release archive's name has it.
+fn lean_target() -> &'static str {
+    match (std::env::consts::ARCH, std::env::consts::OS) {
+        ("aarch64", "macos") => "arm64-apple-darwin",
+        ("x86_64", "macos") => "x86_64-apple-darwin",
+        ("aarch64", "linux") => "aarch64-unknown-linux-gnu",
+        ("x86_64", "windows") => "x86_64-w64-windows-gnu",
+        _ => "x86_64-unknown-linux-gnu",
     }
 }
 

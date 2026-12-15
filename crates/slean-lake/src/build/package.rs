@@ -678,7 +678,9 @@ pub fn from_archive(pkg: &Obj) -> bool {
         .exists()
 }
 
-/// `Package.fetchBuildArchive self url archiveFile headers`.
+/// `Package.fetchBuildArchive self url archiveFile headers`. Where the binary links Lake's own
+/// (stock Lake compiled from its IR, spec 031 Step 2B), it runs and the archive it unpacked is then
+/// stripped and marked (spec 031 FR18), else the port's own (`fetch_build_archive_in`).
 #[allow(clippy::too_many_arguments)]
 pub fn package_fetch_build_archive(
     p: Obj,
@@ -692,9 +694,84 @@ pub fn package_fetch_build_archive(
     ctx: &Obj,
     state: Obj,
 ) -> Obj {
+    // The compiled original of `Package.fetchBuildArchive` (a private declaration).
+    if slean_leanobj::port::original_addr_if_linked(
+        "l___private_Lake_Build_Package_0__Lake_Package_fetchBuildArchive",
+    )
+    .is_some()
+    {
+        return fetch_build_archive_original(
+            p, url, archive, headers, fetch, pkg, stack, store, ctx, state,
+        );
+    }
     let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
     let r = fetch_build_archive_in(&mut jm, &p, &url, &archive, headers).map(|()| Obj::boxed(0));
     jm.finish(r)
+}
+
+/// spec 031 FR18 over stock Lake: `Package.fetchBuildArchive`'s compiled original, then the
+/// build directory stripped and marked when it unpacked the archive into it: when the directory
+/// was missing before (Lake fetches only then, `maybeFetchBuildCache`), or the archive was fetched
+/// again (its trace rewritten: `buildUnlessUpToDate?` found it stale). A directory left as it was
+/// (the archive up to date, the directory there: a local build, say) is not touched.
+#[allow(clippy::too_many_arguments)]
+fn fetch_build_archive_original(
+    p: Obj,
+    url: LString,
+    archive: lean_types::init::system::file_path::FilePath,
+    headers: &LArray<LString>,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    use lean_types::init::system::file_path::FilePathApi;
+    let dir = std::path::PathBuf::from(
+        crate::config::package::build_dir(p.clone())
+            .to_string()
+            .as_str(),
+    );
+    let trace = std::path::PathBuf::from(format!("{}.trace", archive.to_string().as_str()));
+    let modified = |f: &std::path::Path| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+    let (dir_before, trace_before) = (dir.exists(), modified(&trace));
+    let r = crate::exports::lake_build_package::originals::package_fetch_build_archive(
+        p,
+        url.clone(),
+        archive,
+        headers,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        state,
+    );
+    let unpacked = dir.exists() && (!dir_before || modified(&trace) != trace_before);
+    if let Some(log) = slean_config::log("lake-native") {
+        log.write(&format!(
+            "lake: Package.fetchBuildArchive ran as Lake's own{}\n",
+            if unpacked { ", its archive stripped and marked (spec 031 FR18)" } else { "" }
+        ));
+    }
+    // `EResult Log.Pos JobState Unit`: `ok () s` (constructor 0) when the original succeeded.
+    let ok_state = r
+        .ctor()
+        .filter(|c| c.tag() == 0)
+        .map(|c| c.field(1).clone());
+    if let (true, Some(state)) = (unpacked, ok_state)
+        && let Err(e) = mark_archive(&dir, url.as_str())
+    {
+        // As the port fails: an error logged in the job, its position the failure.
+        let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, state);
+        let failed = jm.log.error(&format!(
+            "{}: removing the build archive's native binaries: {e}",
+            dir.display()
+        ));
+        return jm.finish(Err(failed));
+    }
+    r
 }
 
 // ----- Builds after the package's build cache (`afterBuildCacheAsync`, `afterBuildCacheSync`).
