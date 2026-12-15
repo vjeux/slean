@@ -90,7 +90,7 @@ fn deepest_nodes_at(trees: &PersistentArray<InfoTree>, stx: &Syntax) -> Vec<(Con
 
 /// `InfoTree.deepestNodes f t`.
 fn deepest_obj(f: &Obj, t: InfoTree) -> Obj {
-    lean_calls::lean::elab::info_tree::util::deepest_nodes::<Obj>(f.clone(), t).into_obj()
+    slean_elab::info_tree::util::deepest_nodes(f.clone(), t).into_obj()
 }
 
 /// `ci.runMetaM lctx x`, lifted into `DocM` (an IO error becomes an error at the reference).
@@ -106,11 +106,8 @@ fn run_meta<T: lean_obj::Value + 'static>(
         0,
         move |m, caps, _| x(m, caps).map(|v| v.into_obj()).map_err(|e| e.into_obj()),
     );
-    let r = lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<T>(
-        ci.clone(),
-        lctx,
-        k.into_obj(),
-    );
+    let r = slean_elab::info_tree::main::context_info_run_meta_m(ci.clone(), lctx, k.into_obj())
+        .map(T::from_obj);
     ds::lift(m, move |t: &mut TermM<'_>| match r {
         Ok(v) => Ok(v),
         Err(e) => {

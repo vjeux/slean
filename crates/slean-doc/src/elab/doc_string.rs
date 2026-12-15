@@ -5095,23 +5095,26 @@ fn mk_suggestion_edits(
             .iter()
             .map(|p| {
                 let s2 = format!("{}{}{}", pre.as_str(), p.fst().as_str(), post.as_str());
-                let d = lean_calls::lean::util::diff::diff(
-                    beq(),
-                    lean_calls::init::prelude::INST_HASHABLE_STRING
-                        .get()
-                        .clone(),
-                    inhabited(),
-                    lines.clone(),
-                    split(&s2),
-                );
+                let d: LArray<Prod<Boxed<Action>, LString>> =
+                    lean_obj::retype(slean_data::util::diff::diff(
+                        lean_obj::retype(beq()),
+                        lean_obj::retype(
+                            lean_calls::init::prelude::INST_HASHABLE_STRING
+                                .get()
+                                .clone(),
+                        ),
+                        lean_obj::retype(inhabited()),
+                        lean_obj::retype(lines.clone()),
+                        lean_obj::retype(split(&s2)),
+                    ));
                 let kept: Vec<Prod<Boxed<Action>, LString>> = d
                     .iter()
                     .filter(|e| e.fst().get() != Action::Skip)
                     .cloned()
                     .collect();
-                let text = lean_calls::lean::util::diff::lines_to_string(
-                    to_string(),
-                    LArray::from_vec(kept),
+                let text = slean_data::util::diff::lines_to_string(
+                    lean_obj::retype(to_string()),
+                    lean_obj::retype(LArray::from_vec(kept)),
                 );
                 slean_data::vocab::message_format::string_to_message_data_port(text)
             })
