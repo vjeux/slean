@@ -18,15 +18,16 @@ use std::sync::Arc;
 use crate::util::{self, Args};
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["out", "jobs", "ar"])?;
-    args.check(&["out", "jobs", "ar"])?;
+    let args = Args::parse(args, &["out", "jobs", "ar", "packages"])?;
+    args.check(&["out", "jobs", "ar", "packages"])?;
     let root = util::repo_root();
     let out = args
         .value("out")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/slean"));
     let ar = args.value("ar").unwrap_or("ar").to_string();
-    let archive = build(&out, &lib_lean()?, &ar, util::jobs(&args))?;
+    let pkgs = packages(args.value("packages"));
+    let archive = build(&out, &lib_lean()?, &pkgs, &ar, util::jobs(&args))?;
     eprintln!("cold-tail: {}", archive.display());
     Ok(())
 }
@@ -48,11 +49,21 @@ pub fn lib_lean() -> Result<PathBuf, String> {
     Ok(lib)
 }
 
-/// The modules of Init and Std whose IR `lib_lean` holds (`Init`, `Init.*`, `Std`, `Std.*`):
-/// those the C archives hold.
-pub fn init_std_modules(lib_lean: &Path) -> Vec<String> {
+/// The packages compiled from IR: a comma-separated list (`--packages Init,Std,Lake`), else Init and
+/// Std (spec 002 FR30's archive; Lake's modules can follow its ports out of the link).
+pub fn packages(list: Option<&str>) -> Vec<String> {
+    list.unwrap_or("Init,Std")
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect()
+}
+
+/// The modules of `pkgs` whose IR `lib_lean` holds (`<Pkg>` and `<Pkg>.*`): those their C archives
+/// hold.
+pub fn package_modules(lib_lean: &Path, pkgs: &[String]) -> Vec<String> {
     let mut out = BTreeSet::new();
-    for pkg in ["Init", "Std"] {
+    for pkg in pkgs {
         if lib_lean.join(format!("{pkg}.ir")).is_file() {
             out.insert(pkg.to_string());
         }
@@ -127,9 +138,20 @@ pub fn cache_key(
     h.finalize().to_hex().to_string()
 }
 
-/// Builds `<out>/lib/libInitStdIR.a` from `lib_lean`'s IR unless it is current; its path.
-pub fn build(out: &Path, lib_lean: &Path, ar: &str, jobs: usize) -> Result<PathBuf, String> {
-    let modules = init_std_modules(lib_lean);
+/// The IR archive of `pkgs` (`lib<Pkg><Pkg>...IR.a`: `libInitStdIR.a` for Init and Std).
+pub fn archive_name(pkgs: &[String]) -> String {
+    format!("lib{}IR.a", pkgs.concat())
+}
+
+/// Builds `<out>/lib/<archive_name>` from `lib_lean`'s IR of `pkgs` unless it is current; its path.
+pub fn build(
+    out: &Path,
+    lib_lean: &Path,
+    pkgs: &[String],
+    ar: &str,
+    jobs: usize,
+) -> Result<PathBuf, String> {
+    let modules = package_modules(lib_lean, pkgs);
     if modules.is_empty() {
         return Err(format!(
             "cold-tail: no Init or Std IR in {}",
@@ -147,8 +169,8 @@ pub fn build(out: &Path, lib_lean: &Path, ar: &str, jobs: usize) -> Result<PathB
     }
     let key = cache_key(&slean_ir::jit::aot::compiler_key(), &irs, &renamed);
     drop(irs);
-    let dir = out.join("cold-tail");
-    let archive = out.join("lib").join("libInitStdIR.a");
+    let dir = out.join("cold-tail").join(pkgs.concat());
+    let archive = out.join("lib").join(archive_name(pkgs));
     let key_file = dir.join("key");
     if archive.is_file() && std::fs::read_to_string(&key_file).is_ok_and(|k| k.trim() == key) {
         return Ok(archive);
@@ -218,15 +240,22 @@ pub fn build(out: &Path, lib_lean: &Path, ar: &str, jobs: usize) -> Result<PathB
     Ok(archive)
 }
 
-/// spec 002 FR30: `link-args.txt` with the C archives of Init and Std (`libInit.a`, `libStd.a`,
-/// `libInitStdOriginals.a`) replaced by `archive`, in the first one's place.
-pub fn replace_archives(link_args: &str, archive: &Path) -> String {
+/// spec 002 FR30: `link-args.txt` with the C archives of `pkgs` (`lib<Pkg>.a` and the originals,
+/// `lib<Pkg>Originals.a` or Init's and Std's `libInitStdOriginals.a`) replaced by `archive`, in the
+/// first one's place.
+pub fn replace_archives(link_args: &str, archive: &Path, pkgs: &[String]) -> String {
+    let mut c: Vec<String> = vec![];
+    for p in pkgs {
+        c.push(format!("/lib{p}.a"));
+        c.push(format!("/lib{p}Originals.a"));
+        if p == "Init" || p == "Std" {
+            c.push("/libInitStdOriginals.a".to_string());
+        }
+    }
     let mut out = vec![];
     let mut placed = false;
     for line in link_args.lines() {
-        let is_c = ["/libInit.a", "/libStd.a", "/libInitStdOriginals.a"]
-            .iter()
-            .any(|l| line.ends_with(l));
+        let is_c = c.iter().any(|l| line.ends_with(l.as_str()));
         if is_c {
             if !placed {
                 out.push(archive.display().to_string());
@@ -294,8 +323,39 @@ mod tests {
     fn the_ir_archive_replaces_the_c_archives() {
         let link = "a.o\n-Wl,--whole-archive\n/t/lib/libStd.a\n/t/lib/libInit.a\n/t/lib/libInitStdOriginals.a\n-Wl,--no-whole-archive\n-lm\n";
         assert_eq!(
-            replace_archives(link, Path::new("/t/lib/libInitStdIR.a")),
+            replace_archives(link, Path::new("/t/lib/libInitStdIR.a"), &packages(None)),
             "a.o\n-Wl,--whole-archive\n/t/lib/libInitStdIR.a\n-Wl,--no-whole-archive\n-lm\n"
         );
+    }
+}
+
+#[cfg(test)]
+mod package_tests {
+    use super::*;
+
+    /// spec 002 FR30: another package's modules (Lake's) can join the archive: its C archive and
+    /// its originals give way too, and the archive is named after the packages.
+    #[test]
+    fn a_package_list_replaces_each_packages_archives() {
+        let pkgs = packages(Some("Init, Std,Lake"));
+        assert_eq!(pkgs, ["Init", "Std", "Lake"]);
+        assert_eq!(archive_name(&pkgs), "libInitStdLakeIR.a");
+        assert_eq!(archive_name(&packages(None)), "libInitStdIR.a");
+        let link = "-Wl,--whole-archive\n/t/libLake.a\n/t/libStd.a\n/t/libInit.a\n/t/libInitStdOriginals.a\n/t/libLakeOriginals.a\n/t/libLeanOriginals.a\n-Wl,--no-whole-archive\n";
+        assert_eq!(
+            replace_archives(link, Path::new("/t/libInitStdLakeIR.a"), &pkgs),
+            "-Wl,--whole-archive\n/t/libInitStdLakeIR.a\n/t/libLeanOriginals.a\n-Wl,--no-whole-archive\n"
+        );
+        let d = std::env::temp_dir().join(format!("slean-cold-tail-pkgs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Lake/Util")).unwrap();
+        for f in ["Lake.ir", "Lake/Util/Log.ir", "Init.ir", "Other.ir"] {
+            std::fs::write(d.join(f), b"").unwrap();
+        }
+        assert_eq!(
+            package_modules(&d, &packages(Some("Lake"))),
+            ["Lake", "Lake.Util.Log"]
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

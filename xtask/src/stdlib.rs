@@ -181,6 +181,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "jobs",
         "runtime",
         "pgo-use",
+        "cold-tail-packages",
     ];
     let args = Args::parse(args, &flags)?;
     args.check(
@@ -206,6 +207,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         "toolchain-base",
         "runtime",
         "pgo-use",
+        "cold-tail-packages",
         "library-src",
     ];
     let raw: Vec<String> = args.collect();
@@ -2266,8 +2268,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let mut text = link.join("\n") + "\n";
     // spec 002 FR30: Init and Std compiled from their IR in place of their C archives.
     if args.has("cold-tail") {
-        let archive = crate::cold_tail::build(&out, &crate::cold_tail::lib_lean()?, &ar, jobs)?;
-        text = crate::cold_tail::replace_archives(&text, &archive);
+        let pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
+        let archive =
+            crate::cold_tail::build(&out, &crate::cold_tail::lib_lean()?, &pkgs, &ar, jobs)?;
+        text = crate::cold_tail::replace_archives(&text, &archive, &pkgs);
     }
     write_if_changed(&link_file, &text)?;
     eprintln!("stdlib: wrote {}", link_file.display());
