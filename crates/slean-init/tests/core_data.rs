@@ -2025,3 +2025,45 @@ fn small_init_functions_match_lean() {
         2
     );
 }
+
+/// spec 002 FR29: Init.Core's `flip` and `BEq (α × β)`'s lambda, and Init.Data.String's
+/// `List.asString`, `String.toSlice`, `String.decLE` and the `min`/`max` lambdas.
+#[test]
+fn core_and_string_functions_match_lean() {
+    use lean_types::init::data::string::defs::SliceApi;
+    use slean_init::core_data::init::core as c;
+    use slean_init::core_data::init::data::string::{bootstrap, compare, defs};
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    let sub = Closure::from_fn(2, |a| {
+        Nat::from_u64(nat_of(&a[0]) - nat_of(&a[1])).into_obj()
+    });
+    // flip (· - ·) 3 10 = 10 - 3
+    assert_eq!(nat_of(&c::flip(sub.into_obj(), n(3), n(10))), 7);
+    let pr = |a: u64, b: u64| Prod::<lean_obj::Obj, lean_obj::Obj>::new(n(a), n(b)).into_obj();
+    let beq = || nat_beq().into_obj();
+    assert_eq!(c::inst_beq_prod_lam(beq(), beq(), pr(1, 2), pr(1, 2)), 1);
+    assert_eq!(c::inst_beq_prod_lam(beq(), beq(), pr(1, 2), pr(1, 3)), 0);
+    let chars = List::from_vec(
+        ['a', 'é', 'z']
+            .iter()
+            .map(|&ch| lean_types::Boxed::new(ch as u32))
+            .collect(),
+    );
+    assert_eq!(bootstrap::list_as_string(chars).as_str(), "aéz");
+    let sl = defs::string_to_slice(s("héllo"));
+    assert_eq!(
+        (sl.str().as_str(), nat_of(sl.end_exclusive().as_obj())),
+        ("héllo", 6)
+    );
+    assert!(compare::string_dec_le(&s("ab"), &s("b")));
+    assert!(!compare::string_dec_le(&s("b"), &s("ab")));
+    let (b, ab) = (s("b").into_obj(), s("ab").into_obj());
+    assert_eq!(
+        LString::from_obj(compare::string_min_lam(&b, &ab)).as_str(),
+        "ab"
+    );
+    assert_eq!(
+        LString::from_obj(compare::string_max_lam(&b, &ab)).as_str(),
+        "b"
+    );
+}
