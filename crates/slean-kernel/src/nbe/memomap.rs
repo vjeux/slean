@@ -3,40 +3,47 @@
 use super::value::mix2;
 
 /// A memo map key.
-pub(crate) trait Key: Copy + Eq + Default {
-    /// A 32-bit hash, never 0 (0 marks an empty slot).
+pub(crate) trait Key: Copy + Eq {
+    /// The key no entry has: it marks an empty slot.
+    const EMPTY: Self;
+    /// A 32-bit hash.
     fn hash32(&self) -> u32;
 }
 
 impl Key for (u32, u32, u32) {
+    /// An expression id of `u32::MAX` is no expression (`ExprId::NONE`).
+    const EMPTY: Self = (u32::MAX, u32::MAX, u32::MAX);
     #[inline(always)]
     fn hash32(&self) -> u32 {
         let h = mix2(
             u64::from(self.0) | (u64::from(self.1) << 32),
             u64::from(self.2),
         );
-        ((h >> 32) as u32) | 1
+        (h >> 32) as u32
     }
 }
 
 impl Key for (u32, u32) {
+    /// Two values of `u32::MAX` are no values (`V::NONE`).
+    const EMPTY: Self = (u32::MAX, u32::MAX);
     #[inline(always)]
     fn hash32(&self) -> u32 {
         let h = mix2(u64::from(self.0), u64::from(self.1));
-        ((h >> 32) as u32) | 1
+        (h >> 32) as u32
     }
 }
 
 /// A map from keys to small values for a session: an open-addressing table with linear
-/// probing, kept at most half full, whose slots hold the key's hash (0: empty), the key and
-/// the value. A probe compares the stored hash before the key, and growing rehashes nothing.
-/// Entries are never removed one by one: a session empties the map whole.
+/// probing, kept at most half full, whose slots hold the key ([`Key::EMPTY`]: empty) and the
+/// value. Entries are never removed one by one: a session empties the map whole.
 ///
 /// Against hashbrown's maps (a hash of the key on every call, a group load, a tag match and a
 /// loop over the matches per lookup, a second probe to insert after a lookup missed), on the
-/// 200 M lookups and inserts of a Mathlib check.
+/// 200 M lookups and inserts of a Mathlib check. The slots hold no hash: a slot of the
+/// expression maps is 16 bytes (4 to a cache line, none across two) where a stored hash made it
+/// 20, and a probe compares the key itself.
 pub(crate) struct MemoMap<K, V> {
-    slots: Vec<(u32, K, V)>,
+    slots: Vec<(K, V)>,
     mask: usize,
     len: usize,
 }
@@ -51,7 +58,7 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     pub(crate) fn with_capacity(n: usize) -> Self {
         let size = size_for(n);
         MemoMap {
-            slots: vec![(0, K::default(), V::default()); size],
+            slots: vec![(K::EMPTY, V::default()); size],
             mask: size - 1,
             len: 0,
         }
@@ -66,15 +73,15 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     /// The value of `k`.
     #[inline(always)]
     pub(crate) fn get(&self, k: &K) -> Option<&V> {
-        let h = k.hash32();
-        let mut i = self.home(h);
+        debug_assert!(*k != K::EMPTY);
+        let mut i = self.home(k.hash32());
         loop {
             let s = &self.slots[i];
-            if s.0 == 0 {
-                return None;
+            if s.0 == *k {
+                return Some(&s.1);
             }
-            if s.0 == h && s.1 == *k {
-                return Some(&s.2);
+            if s.0 == K::EMPTY {
+                return None;
             }
             i = (i + 1) & self.mask;
         }
@@ -89,20 +96,20 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     /// Sets the value of `k`.
     #[inline(always)]
     pub(crate) fn insert(&mut self, k: K, v: V) {
+        debug_assert!(k != K::EMPTY);
         if (self.len + 1) * 2 > self.slots.len() {
             self.grow();
         }
-        let h = k.hash32();
-        let mut i = self.home(h);
+        let mut i = self.home(k.hash32());
         loop {
             let s = &mut self.slots[i];
-            if s.0 == 0 {
-                *s = (h, k, v);
-                self.len += 1;
+            if s.0 == k {
+                s.1 = v;
                 return;
             }
-            if s.0 == h && s.1 == k {
-                s.2 = v;
+            if s.0 == K::EMPTY {
+                *s = (k, v);
+                self.len += 1;
                 return;
             }
             i = (i + 1) & self.mask;
@@ -114,12 +121,12 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     fn grow(&mut self) {
         let old = std::mem::take(&mut self.slots);
         let size = old.len() * 2;
-        self.slots = vec![(0, K::default(), V::default()); size];
+        self.slots = vec![(K::EMPTY, V::default()); size];
         self.mask = size - 1;
         for s in old {
-            if s.0 != 0 {
-                let mut i = self.home(s.0);
-                while self.slots[i].0 != 0 {
+            if s.0 != K::EMPTY {
+                let mut i = self.home(s.0.hash32());
+                while self.slots[i].0 != K::EMPTY {
                     i = (i + 1) & self.mask;
                 }
                 self.slots[i] = s;
@@ -132,10 +139,10 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
     pub(crate) fn reset(&mut self, keep: usize) {
         let size = size_for(keep);
         if self.slots.len() > size {
-            self.slots = vec![(0, K::default(), V::default()); size];
+            self.slots = vec![(K::EMPTY, V::default()); size];
             self.mask = size - 1;
         } else if self.len > 0 {
-            self.slots.fill((0, K::default(), V::default()));
+            self.slots.fill((K::EMPTY, V::default()));
         }
         self.len = 0;
     }
@@ -175,5 +182,6 @@ mod tests {
         s.insert((u32::MAX, 0), ());
         assert!(s.contains_key(&(u32::MAX, 0)));
         assert!(!s.contains_key(&(0, u32::MAX)));
+        assert!(!s.contains_key(&(0, 0)));
     }
 }
