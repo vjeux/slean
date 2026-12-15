@@ -55,10 +55,12 @@ Windows and Linux ARM64 toolchains are not shipped yet.
   lean --slean-version
   ```
 
+[DIFFERENCES.md](DIFFERENCES.md) lists every intentional difference from stock Lean 4.
+
 ## Built-in features
 
 - **Built-in REPL (`lake env lean repl`):** 100% JSON-compatible with the [community Lean `repl`](https://github.com/leanprover-community/repl), plus proof-state snapshots, pipelined lookahead, multi-client `--serve` sharing one imported environment, and pointer-free `.slean` pickles.
-- **Compact `.slean` CDN (`SLEAN_CDN=1 lake build`):** downloads compact, pointer-free `.slean` Mathlib delta stores from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
+- **Compact `.slean` CDN (on by default; `SLEAN_CDN=0` turns it off):** downloads compact, pointer-free `.slean` Mathlib delta stores from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
 - **Safe disk loading (no arbitrary code execution):** structural validation of `.olean` regions (pointer bounds, alignment, tags, bignums), pointer-free `.slean` module stores, and Cranelift JIT/AOT execution for pure-Lean `precompileModules` libraries without downloading or `dlopen`-ing untrusted `.so` plugins.
 
 ## Benchmarks
@@ -73,7 +75,7 @@ Requirements: Rust (stable; `rust-toolchain.toml` selects it), clang, CMake and 
 ```bash
 git clone https://github.com/vjeux/slean && cd slean
 cargo xtask lean-deps    # GMP and libuv for Lean's build (skip with their development packages installed)
-cargo xtask lean-build   # Lean v4.36.0 from source, with lean-patches/ applied
+cargo xtask lean-build   # Lean v4.36.0 from source
 cargo xtask slean --lto  # the multi-call binary and a toolchain in target/slean-toolchain
 elan toolchain link slean target/slean-toolchain
 ```
@@ -86,6 +88,7 @@ Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the pro
 - [PLAN.md](PLAN.md) — roadmap and track ownership
 - [specs/](specs/README.md) — specifications and verification contracts
 - [SAFETY.md](SAFETY.md) — tier-1 `unsafe` audit rules (`#![forbid(unsafe_code)]` everywhere else)
+- [DIFFERENCES.md](DIFFERENCES.md) — every intentional difference from stock Lean 4
 - [SECURITY.md](SECURITY.md) — reporting vulnerabilities, and what slean treats as untrusted
 - [AGENTS.md](AGENTS.md) — contributor workflow (`cargo xtask ...`)
 
