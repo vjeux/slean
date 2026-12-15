@@ -8,6 +8,7 @@ use crate::mdata::{self, KVMap, SyntaxNode};
 use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
+use hashbrown::hash_table::Entry;
 use num_bigint::BigUint;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -518,13 +519,20 @@ impl Store {
         make: impl FnOnce() -> T,
     ) -> u32 {
         let mut t = self.index[kind][shard_of(hash)].lock();
-        if let Some(&id) = t.find(hash, |&id| eq(table.get(id))) {
-            return id;
+        // One probe finds the object or the slot for it.
+        match t.entry(
+            hash,
+            |&id| eq(table.get(id)),
+            |&id| table.get(id).stored_hash(),
+        ) {
+            Entry::Occupied(e) => *e.get(),
+            Entry::Vacant(v) => {
+                let id = block.alloc(&self.data.next[kind], BLOCK[kind]);
+                table.write(id, make());
+                v.insert(id);
+                id
+            }
         }
-        let id = block.alloc(&self.data.next[kind], BLOCK[kind]);
-        table.write(id, make());
-        t.insert_unique(hash, id, |&id| table.get(id).stored_hash());
-        id
     }
 }
 

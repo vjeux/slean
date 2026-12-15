@@ -7,6 +7,7 @@ use crate::node::*;
 use crate::store::{BoxEntry, Frozen, ListEntry, StrEntry};
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
+use hashbrown::hash_table::Entry;
 use num_bigint::BigUint;
 
 /// A per-worker store layered on a shared [`Frozen`] base.
@@ -436,18 +437,20 @@ impl TermsMut for Local<'_> {
         {
             return id;
         }
+        // One probe finds the term or the slot for it.
         let exprs = &self.exprs;
-        if let Some(&id) = self
-            .expr_idx
-            .find(node.hash(), |&id| exprs[local_index(id)].same(&node))
-        {
-            return ExprId(id);
+        match self.expr_idx.entry(
+            node.hash(),
+            |&id| exprs[local_index(id)].same(&node),
+            |&id| exprs[local_index(id)].hash(),
+        ) {
+            Entry::Occupied(e) => ExprId(*e.get()),
+            Entry::Vacant(v) => {
+                let id = Self::push(&mut self.exprs, node);
+                v.insert(id);
+                ExprId(id)
+            }
         }
-        let id = Self::push(&mut self.exprs, node);
-        let exprs = &self.exprs;
-        self.expr_idx
-            .insert_unique(node.hash(), id, |&id| exprs[local_index(id)].hash());
-        ExprId(id)
     }
 
     fn intern_big_nat(&mut self, n: BigUint) -> NatId {
