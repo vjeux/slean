@@ -41,6 +41,9 @@ run_meta do
     -- An ill-typed term: Lean's exception, in the query's local context.
     showE (Kernel.check env lctx (mkApp x x))
     showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``plus) (.bvar 0) (mkConst ``Bool.true)) .default))
+    -- A loaded constant whose type holds metadata (`@&`), given back.
+    showE (Kernel.check env lctx (mkConst ``Nat.add))
+    showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``Nat.add) (.bvar 0) (mkConst ``Bool.true)) .default))
     -- A variable outside the context: reduced around, reported where its type is needed.
     showE (Kernel.whnf env {} (dbl x))
     showE (Kernel.check env {} (dbl x))
