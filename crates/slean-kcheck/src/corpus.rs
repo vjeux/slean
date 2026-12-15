@@ -22,15 +22,15 @@ use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::*;
 use std::time::{Duration, Instant};
 
-/// Meta's reducibility status of a constant (`getReducibilityStatus`), with whether it is an
-/// instance (`reducibility-<n>.jsonl`).
+/// Meta's reducibility status of a constant (`getReducibilityStatus`, `reducibility-<n>.jsonl`):
+/// v4.36's `canUnfoldDefault` reads it, not the instance attribute.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Reducibility {
-    /// `reducible` (or `implicitReducible`).
     pub reducible: bool,
     pub irreducible: bool,
-    /// An instance (or `instanceReducible`).
-    pub instance: bool,
+    /// `instanceReducible` (what an instance gets).
+    pub instance_reducible: bool,
+    pub implicit_reducible: bool,
 }
 
 /// A projection function (`getProjectionFnInfo?`): its structure's constructor, the number of
@@ -55,6 +55,9 @@ pub struct CorpusCtx {
     /// Meta's reducibility of the constants the terms name (empty: emulated from hints).
     pub reducibility: std::rc::Rc<FxHashMap<NameId, Reducibility>>,
     pub projections: std::rc::Rc<FxHashMap<NameId, Projection>>,
+    /// Whether the call may unfold definitions (Meta's `whnf` and `isDefEq`; not `whnfCore`,
+    /// which leaves a projection function's application as it is).
+    pub delta: bool,
 }
 
 impl ReduceCtx for CorpusCtx {
@@ -83,11 +86,17 @@ impl ReduceCtx for CorpusCtx {
             .get(&c.name())
             .copied()
             .unwrap_or_default();
+        // TransparencyMode: 0 all, 1 default, 2 reducible, 3 instances, 4 none, 5 implicit
+        // (`canUnfoldDefault`, Lean/Meta/GetUnfoldableConst.lean).
         match self.transparency {
             0 => true,
             1 => !r.irreducible,
-            3 => r.reducible || r.instance,
-            _ => r.reducible,
+            4 => false,
+            m => {
+                r.reducible
+                    || (r.instance_reducible && (m == 3 || m == 5))
+                    || (r.implicit_reducible && m == 5)
+            }
         }
     }
 
@@ -99,6 +108,9 @@ impl ReduceCtx for CorpusCtx {
         let ExprView::Const(c, _) = chk.st.expr_view(f) else {
             return Ok(None);
         };
+        if !chk.ctx.delta {
+            return Ok(None);
+        }
         let Some(p) = chk.ctx.projections.get(&c).copied() else {
             return Ok(None);
         };
@@ -426,6 +438,7 @@ pub fn replay(
                 decls: FxHashMap::default(),
                 reducibility: reducibility.clone(),
                 projections: projections.clone(),
+                delta: class != "whnfCore",
             };
             for d in field(&v, "decls")?.as_array().ok_or("decls")? {
                 let value = match d.get("value") {
@@ -663,13 +676,13 @@ fn read_reducibility(
             serde_json::from_str(line).map_err(|e| format!("{}:{}: {e}", path.display(), k + 1))?;
         let name = ids.name(num(&v, "name")?)?;
         let status = v.get("reducibility").and_then(Value::as_str).unwrap_or("");
-        let instance = v.get("instance").and_then(Value::as_bool).unwrap_or(false);
         r.insert(
             name,
             Reducibility {
-                reducible: matches!(status, "reducible" | "implicitReducible"),
+                reducible: status == "reducible",
                 irreducible: status == "irreducible",
-                instance: instance || status == "instanceReducible",
+                instance_reducible: status == "instanceReducible",
+                implicit_reducible: status == "implicitReducible",
             },
         );
         if let Some(pr) = v.get("projection").filter(|x| !x.is_null()) {
