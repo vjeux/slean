@@ -706,9 +706,8 @@ pub fn subst_insert(s: FVarSubst, id: FVarId, v: Expr) -> FVarSubst {
 
 /// `{} : FVarSubst`.
 pub fn subst_empty() -> FVarSubst {
-    slean_meta::lean_globals::lean::meta::tactic::f_var_subst::EMPTY
-        .get()
-        .clone()
+    // The port, not the glue's global: v4.35's glue has no `FVarSubst.empty` global.
+    slean_meta::meta_tactic::fvar_subst::empty()
 }
 
 /// `localDecl.applyFVarSubst s`.
