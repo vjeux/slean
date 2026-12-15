@@ -14,6 +14,7 @@ const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
 const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
 const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
+const NEGATIVE_LITERAL: &str = "fast_kernel_negative_literal.lean";
 const LAZY_VALUES: &str = "fast_kernel_lazy_values.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
@@ -60,6 +61,23 @@ fn a_big_numeral_is_decoded_in_linear_time() {
                 && l.contains("reference=accept fast=accept")),
         "{text}"
     );
+}
+
+/// spec 014 FR15: a natural number literal holding a negative number (lake's
+/// tests/challenge-olean-issue) leaves the check to the reference kernel: the fast kernel decides
+/// on natural numbers, the reference computes with the runtime's number, sign included. With the
+/// fast kernel deciding, the output is the reference's and no disagreement is logged (it rejected
+/// the reference's acceptance of `boom`).
+#[test]
+fn a_negative_natural_number_literal_is_the_references() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let reference = run(&lean, NEGATIVE_LITERAL, &[("SLEAN_KERNEL", "ref".into())]);
+    let nbe = run(&lean, NEGATIVE_LITERAL, &[("SLEAN_KERNEL", "nbe".into())]);
+    assert!(!nbe.contains("disagreement"), "{nbe}");
+    assert_eq!(nbe, reference);
 }
 
 /// spec 014 FR15: the constants a check loads come without their definitions' values, which the

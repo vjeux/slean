@@ -418,6 +418,11 @@ struct Dec<'s, B: TermsMut> {
     /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
     /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
     values: bool,
+    /// A natural number literal holding a negative number was decoded (an `Int` cast to `Nat` by
+    /// `unsafeCast`: lake's tests/challenge-olean-issue): the reference computes with it as the
+    /// runtime does, the fast kernel's literals are natural numbers, so the check is the
+    /// reference's.
+    negative: bool,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Obj>,
     /// Constants already queued or looked up.
@@ -433,6 +438,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             max_depth: 0,
             scratch: false,
             values: true,
+            negative: false,
             pending: Vec::new(),
             queued: FxHashSet::default(),
         }
@@ -595,6 +601,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                         match k.limbs() {
                             None => ExprView::NatSmall(k.get_small_value() as u64),
                             Some(limbs) => {
+                                self.negative |= k.is_negative();
                                 ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs)))
                             }
                         }
@@ -928,6 +935,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         {
             return Err("a term nested near the reference's depth limit".into());
         }
+        if dec.negative {
+            return Err(NEGATIVE_LITERAL.into());
+        }
         if local_const {
             self.fresh.borrow_mut().push((n, ci.0.clone()));
         } else {
@@ -956,6 +966,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && dec.max_depth > limit / 2
         {
             return Err("a term nested near the reference's depth limit".into());
+        }
+        if dec.negative {
+            return Err(NEGATIVE_LITERAL.into());
         }
         self.values.set(self.values.get() + 1);
         self.asked.borrow_mut().push((n, ci.0.clone()));
@@ -1072,6 +1085,9 @@ thread_local! {
     /// With the fast kernel deciding, the recursion depth the reference allows the current check: a
     /// declaration nested deeper goes to the reference, which reports `deepRecursion`.
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// The current check's own terms hold a natural number literal with a negative number
+    /// ([`Dec::negative`]).
+    static NEGATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
@@ -1207,6 +1223,7 @@ fn check_with(
     let quot = kind == DeclKind::Quot;
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
+    NEGATIVE.with(|c| c.set(false));
     // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
     // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
     // needs more stack than is left declines.
@@ -1306,6 +1323,9 @@ fn check_with(
     // reports `deepRecursion` where the fast kernel would not.
     if too_deep_for_the_reference(depth.get()) {
         return Verdict::Unsupported("a term nested near the reference's depth limit");
+    }
+    if NEGATIVE.with(|c| c.get()) {
+        return Verdict::Unsupported(NEGATIVE_LITERAL);
     }
     match r {
         Ok(()) => Verdict::Accept,
@@ -1458,8 +1478,15 @@ fn decode_own_into(
     dec.scratch = true;
     let r = decode_own(d, kind, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
+    if dec.negative {
+        NEGATIVE.with(|c| c.set(true));
+    }
     r
 }
+
+/// Why a check whose terms hold a natural number literal with a negative number is the
+/// reference's ([`Dec::negative`]).
+const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
 
 /// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
 /// `deepRecursion` where the fast kernel would not: such a check is the reference's.
@@ -2107,6 +2134,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
         // the block's own terms decoded into the checker's overlay, gone with the check.
         let theorems = known.theorems;
         let depth = std::cell::Cell::new(0usize);
+        NEGATIVE.with(|c| c.set(false));
         let loading = slean_kernel::Loading::new(Loader::new(
             env,
             theorems,
@@ -2129,6 +2157,8 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             };
             let r = if too_deep_for_the_reference(depth.get()) {
                 slean_kernel::tc::decline("a term nested near the reference's depth limit")
+            } else if NEGATIVE.with(|c| c.get()) {
+                slean_kernel::tc::decline(NEGATIVE_LITERAL)
             } else {
                 r
             };

@@ -52,6 +52,14 @@ impl<'a> Nat<'a> {
     pub fn limbs(self) -> Option<&'a [u64]> {
         self.nat().limbs()
     }
+
+    /// Whether this is a big number object holding a negative number (an `Int` cast to `Nat`:
+    /// no natural number, which the runtime's operations still compute with by its sign).
+    pub fn is_negative(self) -> bool {
+        lean_obj::Int::cast_ref(self.0)
+            .parts()
+            .is_some_and(|(neg, _)| neg)
+    }
 }
 
 impl std::fmt::Display for Nat<'_> {
