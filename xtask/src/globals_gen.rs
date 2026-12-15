@@ -212,18 +212,26 @@ pub fn wire_lib(lib_rs: &str, krate: &str) -> Option<String> {
     Some(format!("{}{lines}{}", &lib_rs[..at], &lib_rs[at..]))
 }
 
-/// [`storage`] for one Lean version, completed from the default version's glue: another version's
-/// glue may not be generated yet when its lean-calls is (its exports come later in its build), and
-/// a global it does not list is where the default version's glue defines it (the same ports.txt:
-/// the same crate, `export!` module and symbol). spec 016 FR59.
+/// [`storage`] for one Lean version, keeping the default version's crate ownership first:
+/// callers across all versions name `<default-crate>::lean_globals::...` (e.g.
+/// `slean_init::lean_globals::init::meta::defs::GITHASH`), and non-default `lean_globals` files
+/// bind by C symbol (`lean_obj::global!`), so a symbol that also appears in an alphabetically
+/// earlier crate's exports on another version must stay in the default version's crate. Version-
+/// specific globals absent from the default version are filled in from `abi_dir`. spec 016 FR59.
 pub fn version_storage(
     root: &std::path::Path,
     abi_dir: Option<&std::path::Path>,
 ) -> BTreeMap<String, (String, String)> {
-    let mut out = storage(root, abi_dir);
+    let mut out = storage(root, None);
     if abi_dir.is_some() {
-        for (sym, at) in storage(root, None) {
-            out.entry(sym).or_insert(at);
+        for (sym, (krate, module)) in storage(root, abi_dir) {
+            match out.get_mut(&sym) {
+                Some((def_krate, def_mod)) if *def_krate == krate => *def_mod = module,
+                Some(_) => {}
+                None => {
+                    out.insert(sym, (krate, module));
+                }
+            }
         }
     }
     out
@@ -316,6 +324,16 @@ mod tests {
         let st = version_storage(&root, Some(&abi));
         assert_eq!(st["l_Lean_ppExt"].1, "lean_util_pp_ext_v");
         assert_eq!(st["l_Lean_instInhabitedPPFns"].1, "lean_util_pp_ext");
+        // An alphabetically earlier crate listing the same symbol in another version's glue must
+        // not steal ownership from the default version's crate (`slean-env`).
+        std::fs::create_dir_all(root.join("crates/slean-data/src/gen")).unwrap();
+        std::fs::write(
+            abi.join("exports/slean-data.rs"),
+            "    module other_mod {\n        globals [l_Lean_ppExt];\n",
+        )
+        .unwrap();
+        let st = version_storage(&root, Some(&abi));
+        assert_eq!(st["l_Lean_ppExt"].0, "slean-env");
         let _ = std::fs::remove_dir_all(&root);
     }
 

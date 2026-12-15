@@ -354,14 +354,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )
     .iter()
     .any(|f| f == "-Crelocation-model=static");
-    let pic_shared = if shared_from(
+    let shared_mode = shared_from(
         needs_pic_gate_shared(
             nonpic,
             cfg!(target_os = "linux") && (args.has("lto") || pgo != Pgo::Off),
         ),
         pgo == Pgo::Generate,
-    ) == SharedFrom::PicGate
-    {
+    );
+    let pic_shared = if shared_mode == SharedFrom::PicGate {
         Some(pic_shared_library(&args, minor, &root)?)
     } else {
         None
@@ -587,8 +587,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // through slean-cli). The library also defines the compiled-only Lean functions the stock
     // toolchain's bundled programs (lean-beam, ...) call, compiled from its IR
     // (`SLEAN_INTERNAL_SHARED_BUNDLED`).
-    let shared_out = (shared_from(nonpic, pgo == Pgo::Generate) == SharedFrom::Link)
-        .then(|| out.join(crate::shared_lib::SONAME));
+    let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
     let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
     if shared_out.is_some() {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
