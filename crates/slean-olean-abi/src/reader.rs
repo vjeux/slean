@@ -817,6 +817,14 @@ unsafe fn finish(
             if let (Some(d), Some(i)) = (&walked, &id) {
                 crate::valid_cache::note(i, policy, d);
             }
+            // spec 017 FR27: an IR file at its base address, found by its arrays' addresses
+            // (slean-ir's declaration lookups).
+            if let Some(i) = id
+                && at_base
+                && (path.ends_with(".ir") || path.ends_with(".ir.sig"))
+            {
+                slean_olean::archive::note_ir_region(buffer as usize, size, path.as_bytes(), i);
+            }
             Ok(Loaded {
                 root,
                 buffer,

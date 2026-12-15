@@ -1603,3 +1603,34 @@ pub fn read_identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<
 pub fn read_identity(path: &[u8]) -> Option<FileId> {
     read_identities().lock().unwrap().get(path).copied()
 }
+
+/// The IR region files mapped at their base address (`.ir`, `.ir.sig`), by where each starts: where
+/// it ends, its path and the identity of its bytes. slean-ir's declaration lookups find an IR
+/// entries array's file by the array's address (spec 017 FR27, `IrDecls`).
+fn ir_regions()
+-> &'static std::sync::Mutex<std::collections::BTreeMap<usize, (usize, Box<[u8]>, FileId)>> {
+    static R: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::BTreeMap<usize, (usize, Box<[u8]>, FileId)>>,
+    > = std::sync::OnceLock::new();
+    R.get_or_init(Default::default)
+}
+
+/// Notes the IR region file `path` of identity `id`, mapped at `start` for `size` bytes.
+pub fn note_ir_region(start: usize, size: usize, path: &[u8], id: FileId) {
+    ir_regions()
+        .lock()
+        .unwrap()
+        .insert(start, (start.saturating_add(size), path.into(), id));
+}
+
+/// Forgets the region mapped at `start` (it is about to be released), if it was noted.
+pub fn forget_region(start: usize) {
+    ir_regions().lock().unwrap().remove(&start);
+}
+
+/// The path and identity of the IR region file whose mapping holds `addr`.
+pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
+    let r = ir_regions().lock().unwrap();
+    let (_, (end, path, id)) = r.range(..=addr).next_back()?;
+    (addr < *end).then(|| (path.clone(), *id))
+}

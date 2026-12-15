@@ -2091,3 +2091,63 @@ slean_version::if_ge_4_37! {
         fn save_module_data_parts_v4_37(m: &Name, parts: LArray<Prod<FilePath, ModuleData>>) -> Result<Obj, IoError> = "l_Lean_saveModuleDataParts";
     }
 }
+
+/// spec 017 FR27: the cached hash (`Name.hash`) of each declaration's name in `entries`, a
+/// module's IR entries of `declMapExt` (`Lean.IR.Decl`s sorted by `Name.quickLt`, so by name hash
+/// first), in order: from the summary of the IR file the array is mapped from, made and recorded
+/// the first time a file's are asked for. slean-ir searches the hashes, then compares the names of
+/// equal hash only, rather than reading a declaration and its name at each step of a binary search
+/// (each in a page of its own: 70% of an `import Mathlib` image hit's `.ir` pages). `None` for an
+/// array not mapped from an IR file at its base address (the caller searches as before).
+pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
+    use lean_containers::Key as _;
+    // By the array's address and its file's identity (a region released and another file mapped
+    // there since has other declarations).
+    type Cache = slean_leanobj::fx::FxHashMap<
+        usize,
+        (slean_olean::archive::FileId, Option<std::sync::Arc<[u64]>>),
+    >;
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<Cache>> = std::sync::OnceLock::new();
+    let at = entries.as_obj().addr();
+    let (path, id) = slean_olean::archive::ir_region_of(at)?;
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some((known, h)) = cache.lock().unwrap().get(&at)
+        && *known == id
+    {
+        return h.clone();
+    }
+    let found = (|| {
+        let recorded = slean_olean::summary::lookup(&path, &id)
+            .and_then(|s| s.ir.clone())
+            .filter(|ir| ir.at == at as u64);
+        let hashes = match recorded {
+            Some(ir) => ir.hashes,
+            None => {
+                // Each `Decl`'s name is its first field (`fdecl f …`, `extern f …`).
+                let hashes: Option<Box<[u64]>> = entries
+                    .iter()
+                    .map(|d| match lean_obj::graph::node(d) {
+                        lean_obj::graph::Node::Ctor { fields, .. } => {
+                            fields.first().map(|n| Name::cast_ref(n).key_hash())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let hashes = hashes?;
+                slean_olean::summary::note_ir(
+                    &path,
+                    &id,
+                    slean_olean::summary::IrDecls {
+                        at: at as u64,
+                        hashes: hashes.clone(),
+                    },
+                );
+                slean_olean::summary::flush();
+                hashes
+            }
+        };
+        Some(std::sync::Arc::<[u64]>::from(hashes))
+    })();
+    cache.lock().unwrap().insert(at, (id, found.clone()));
+    found
+}

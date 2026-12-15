@@ -46,6 +46,21 @@ pub struct Summary {
     pub is_module: bool,
     /// The imports' records, checked well formed.
     imports: Box<[u8]>,
+    /// An IR file's declarations, for slean-ir's lookups ([`IrDecls`]).
+    pub ir: Option<IrDecls>,
+}
+
+/// The declarations of an IR file's `declMapExt` entries (`Lean.IR.Decl`s, sorted by
+/// `Name.quickLt`, so by name hash first): where their array is in the file's region, and the cached
+/// hash (`Name.hash`) of each one's name, in order. A lookup searches the hashes, then compares the
+/// names of equal hash only, rather than reading a declaration and its name at each step of a binary
+/// search (each in a page of its own; slean-ir: 70% of an `import Mathlib` image hit's `.ir` pages).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IrDecls {
+    /// The array's address, in the region mapped at its base address (a relocated region's array is
+    /// elsewhere, and finds no column).
+    pub at: u64,
+    pub hashes: Box<[u64]>,
 }
 
 /// One import of a [`Summary`], as its record.
@@ -96,6 +111,7 @@ impl Summary {
         Summary {
             is_module,
             imports: out.into_boxed_slice(),
+            ir: None,
         }
     }
 
@@ -149,8 +165,9 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 }
 
 /// Bumped when a summary's content or encoding changes: a log of another version is not read.
-/// Version 2: each import record starts with its length.
-const VERSION: u32 = 2;
+/// Version 2: each import record starts with its length. Version 3: an IR file's declarations
+/// ([`IrDecls`]).
+const VERSION: u32 = 3;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
@@ -175,20 +192,65 @@ fn words(id: &FileId) -> [u64; 7] {
 fn encode(s: &Summary, out: &mut Vec<u8>) {
     out.push(u8::from(s.is_module));
     out.extend_from_slice(&(s.imports().count() as u32).to_le_bytes());
+    out.extend_from_slice(&(s.imports.len() as u32).to_le_bytes());
     out.extend_from_slice(&s.imports);
+    match &s.ir {
+        None => out.push(0),
+        Some(ir) => {
+            out.push(1);
+            out.extend_from_slice(&ir.at.to_le_bytes());
+            out.extend_from_slice(&(ir.hashes.len() as u32).to_le_bytes());
+            for h in &ir.hashes {
+                out.extend_from_slice(&h.to_le_bytes());
+            }
+        }
+    }
 }
 
 fn decode(payload: &[u8]) -> Option<Summary> {
+    let u32_at = |o: usize| -> Option<u32> {
+        Some(u32::from_le_bytes(payload.get(o..o + 4)?.try_into().ok()?))
+    };
+    let u64_at = |o: usize| -> Option<u64> {
+        Some(u64::from_le_bytes(payload.get(o..o + 8)?.try_into().ok()?))
+    };
     let is_module = *payload.first()? != 0;
-    let n = u32::from_le_bytes(payload.get(1..5)?.try_into().ok()?);
-    let records = &payload[5..];
+    let n = u32_at(1)?;
+    let len = u32_at(5)? as usize;
+    let records = payload.get(9..9usize.checked_add(len)?)?;
     let mut at = 0;
     for _ in 0..n {
         at += 4 + record_at(records, at)?.0;
     }
-    (at == records.len()).then(|| Summary {
+    if at != records.len() {
+        return None;
+    }
+    let mut o = 9 + len;
+    let ir = match *payload.get(o)? {
+        0 => {
+            o += 1;
+            None
+        }
+        1 => {
+            let at = u64_at(o + 1)?;
+            let k = u32_at(o + 9)? as usize;
+            o += 13;
+            let mut hashes = Vec::with_capacity(k.min(1 << 20));
+            for i in 0..k {
+                hashes.push(u64_at(o + 8 * i)?);
+            }
+            o += 8 * k;
+            Some(IrDecls {
+                at,
+                hashes: hashes.into_boxed_slice(),
+            })
+        }
+        _ => return None,
+    };
+    (o == payload.len()).then(|| Summary {
         is_module,
         imports: records.into(),
+        ir,
     })
 }
 
@@ -471,6 +533,45 @@ pub fn note(path: &[u8], id: &FileId, s: Summary) -> std::sync::Arc<Summary> {
     s
 }
 
+/// Records the IR file `path` of identity `id`'s declarations ([`IrDecls`]) in its summary (one
+/// without imports when it has none: an IR file's are not read), replacing the summary this process
+/// knows; written by the next [`flush`].
+pub fn note_ir(path: &[u8], id: &FileId, ir: IrDecls) -> std::sync::Arc<Summary> {
+    let w = words(id);
+    let mut r = record().lock().unwrap();
+    let key = r.key;
+    let sh = shard(&mut r, library_of(path));
+    let mut s = match sh.known.get(&w) {
+        Some(k) => (**k).clone(),
+        None => match sh.index.get(&w) {
+            Some(&(start, end, _)) => sh
+                .bytes
+                .get(start..end)
+                .and_then(decode)
+                .unwrap_or_else(|| Summary::new(false, &[])),
+            None => Summary::new(false, &[]),
+        },
+    };
+    s.ir = Some(ir);
+    let s = std::sync::Arc::new(s);
+    sh.known.insert(w, s.clone());
+    let (Some(_), Some(key)) = (sh.file.as_ref(), key) else {
+        return s;
+    };
+    let mut payload = Vec::new();
+    encode(&s, &mut payload);
+    let mut body = Vec::with_capacity(56 + payload.len() + 32);
+    for x in &w {
+        body.extend_from_slice(&x.to_le_bytes());
+    }
+    body.extend_from_slice(&payload);
+    body.extend_from_slice(&seal(&key, &w, &payload));
+    sh.pending
+        .extend_from_slice(&(body.len() as u32).to_le_bytes());
+    sh.pending.extend_from_slice(&body);
+    s
+}
+
 /// Writes the entries [`note`] made to their libraries' logs, one write per log (an import calls
 /// it when its walk ends).
 pub fn flush() {
@@ -593,6 +694,28 @@ mod tests {
             None,
             "a changed byte"
         );
+    }
+
+    /// spec 017 FR27: an IR file's declaration hashes read back with its summary.
+    #[test]
+    fn an_ir_files_declaration_hashes_read_back() {
+        let mut s = Summary::new(false, &[]);
+        s.ir = Some(IrDecls {
+            at: 0x1234_5678,
+            hashes: vec![3, 3, 9, u64::MAX].into_boxed_slice(),
+        });
+        let mut payload = Vec::new();
+        encode(&s, &mut payload);
+        assert_eq!(decode(&payload), Some(s.clone()));
+        assert_eq!(
+            decode(&payload[..payload.len() - 1]),
+            None,
+            "a hash cut short"
+        );
+        let plain = sample();
+        let mut payload = Vec::new();
+        encode(&plain, &mut payload);
+        assert_eq!(decode(&payload).map(|d| d.ir), Some(None));
     }
 
     /// spec 017 FR27: a log's seal vouches for the bytes it was written over and no others: bytes
