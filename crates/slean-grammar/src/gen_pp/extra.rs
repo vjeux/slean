@@ -487,7 +487,7 @@ pub fn mk_antiquot_splice_parenthesizer(m: &mut ParenthesizerM<'_>, kind: Name, 
         pclo({ let kind = kind.clone(); let p = p.clone(); let suffix = suffix.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| { { { { { { prun(m, &suffix)?; symbol_parenthesizer(m,
         PP_S4.get().clone()) }?; slean_pp::paren_entries::node_parenthesizer(m,
-        lean_calls::init::prelude::NULL_KIND.get().clone(), p.clone()).map(drop) }?; symbol_parenthesizer(m,
+        slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(), p.clone()).map(drop) }?; symbol_parenthesizer(m,
         PP_S5.get().clone()) }?; slean_pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         slean_pp::paren_entries::many_no_antiquot_parenthesizer(m, pclo({ let kind = kind.clone(); let p = p.clone();
         let suffix = suffix.clone(); Box::new(move |m: &mut ParenthesizerM<'_>| { symbol_parenthesizer(m,
@@ -607,10 +607,11 @@ pub fn mk_antiquot_splice_formatter(m: &mut FormatterM<'_>, kind: Name, p: Obj, 
         let p = p.clone(); let suffix = suffix.clone(); Box::new(move |m: &mut FormatterM<'_>| atomic_formatter(m,
         fclo({ let kind = kind.clone(); let p = p.clone(); let suffix = suffix.clone();
         Box::new(move |m: &mut FormatterM<'_>| { { { { { { frun(m, &suffix)?; symbol_formatter(m, PP_S4.get().clone()) }?;
-        slean_pp::entries::node_formatter(m, lean_calls::init::prelude::NULL_KIND.get().clone(), p.clone()).map(drop) }?;
-        symbol_formatter(m, PP_S5.get().clone()) }?; slean_pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
-        slean_pp::entries::many_no_antiquot_formatter(m, fclo({ let kind = kind.clone(); let p = p.clone();
-        let suffix = suffix.clone(); Box::new(move |m: &mut FormatterM<'_>| { symbol_formatter(m, PP_S1.get().clone())?;
+        slean_pp::entries::node_formatter(m, slean_init::lean_globals::init::prelude::NULL_KIND.get().clone(),
+        p.clone()).map(drop) }?; symbol_formatter(m, PP_S5.get().clone()) }?;
+        slean_pp::entries::check_no_ws_before_formatter(m).map(drop) }?; slean_pp::entries::many_no_antiquot_formatter(m,
+        fclo({ let kind = kind.clone(); let p = p.clone(); let suffix = suffix.clone();
+        Box::new(move |m: &mut FormatterM<'_>| { symbol_formatter(m, PP_S1.get().clone())?;
         slean_pp::entries::check_no_ws_before_formatter(m).map(drop) }) })).map(drop) }?; set_expected_formatter(m,
         { let v: lean_types::List<LString> = lean_types::List::from_vec(vec![]); v }, fclo({ let kind = kind.clone();
         let p = p.clone(); let suffix = suffix.clone(); Box::new(move |m: &mut FormatterM<'_>| symbol_formatter(m,
@@ -870,7 +871,7 @@ pub fn non_reserved_symbol_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LStrin
 
 /// `Lean.Parser.group.formatter`
 pub fn group_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> { slean_pp::entries::node_formatter(m,
-        lean_calls::init::prelude::GROUP_KIND.get().clone(), p.clone()).map(drop) }
+        slean_init::lean_globals::init::prelude::GROUP_KIND.get().clone(), p.clone()).map(drop) }
 
 /// `Lean.Parser.antiquotExpr.formatter`
 pub fn antiquot_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
@@ -969,34 +970,34 @@ pub fn antiquot_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.group.parenthesizer`
 pub fn group_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(),
-        Exception> { slean_pp::paren_entries::node_parenthesizer(m, lean_calls::init::prelude::GROUP_KIND.get().clone(),
-        p.clone()).map(drop) }
+        Exception> { slean_pp::paren_entries::node_parenthesizer(m,
+        slean_init::lean_globals::init::prelude::GROUP_KIND.get().clone(), p.clone()).map(drop) }
 }
 
 pp_closures! {
     P PP_C0 pp_c0 |m| { mk_antiquot_parenthesizer(m, PP_S9.get().clone(),
-        lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false) };
     P PP_C1 pp_c1 |m| { slean_pp::paren_entries::scientific_lit_no_antiquot_parenthesizer(m).map(drop) };
     P PP_C2 pp_c2 |m| { { { { ident_parenthesizer(m)?;
         slean_pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?; symbol_parenthesizer(m,
         PP_S10.get().clone()) }?; slean_pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) } };
     F PP_C3 pp_c3 |m| { mk_antiquot_formatter(m, PP_S11.get().clone(),
-        lean_calls::init::prelude::CHAR_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::CHAR_LIT_KIND.get().clone(), true, false) };
     F PP_C4 pp_c4 |m| { slean_pp::entries::char_lit_no_antiquot_formatter(m).map(drop) };
     F PP_C5 pp_c5 |m| { mk_antiquot_formatter(m, PP_S9.get().clone(),
-        lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND.get().clone(), true, false) };
     F PP_C6 pp_c6 |m| { slean_pp::entries::scientific_lit_no_antiquot_formatter(m).map(drop) };
     P PP_C7 pp_c7 |m| { mk_antiquot_parenthesizer(m, PP_S12.get().clone(),
-        lean_calls::init::prelude::STR_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::STR_LIT_KIND.get().clone(), true, false) };
     P PP_C8 pp_c8 |m| { slean_pp::paren_entries::str_lit_no_antiquot_parenthesizer(m).map(drop) };
     P PP_C9 pp_c9 |m| { mk_antiquot_parenthesizer(m, PP_S13.get().clone(),
-        lean_calls::init::prelude::NAME_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::NAME_LIT_KIND.get().clone(), true, false) };
     P PP_C10 pp_c10 |m| { slean_pp::paren_entries::name_lit_no_antiquot_parenthesizer(m).map(drop) };
     F PP_C11 pp_c11 |m| { mk_antiquot_formatter(m, PP_S14.get().clone(),
-        lean_calls::init::prelude::IDENT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false) };
     F PP_C12 pp_c12 |m| { slean_pp::entries::ident_no_antiquot_formatter(m).map(drop) };
     F PP_C13 pp_c13 |m| { mk_antiquot_formatter(m, PP_S12.get().clone(),
-        lean_calls::init::prelude::STR_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::STR_LIT_KIND.get().clone(), true, false) };
     F PP_C14 pp_c14 |m| { slean_pp::entries::str_lit_no_antiquot_formatter(m).map(drop) };
     P PP_C15 pp_c15 |m| { term_parser_parenthesizer(m, Nat::small(0)) };
     P PP_C16 pp_c16 |m| { { { slean_pp::parenthesizer::entries3::symbol_no_antiquot_parenthesizer(m,
@@ -1004,33 +1005,33 @@ pp_closures! {
         PP_C15.get().clone()).map(drop) }?; slean_pp::parenthesizer::entries3::symbol_no_antiquot_parenthesizer(m,
         PP_S16.get().clone()).map(drop) } };
     P PP_C17 pp_c17 |m| { mk_antiquot_parenthesizer(m, PP_S14.get().clone(),
-        lean_calls::init::prelude::IDENT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::IDENT_KIND.get().clone(), true, false) };
     P PP_C18 pp_c18 |m| { slean_pp::paren_entries::raw_ident_no_antiquot_parenthesizer(m).map(drop) };
     F PP_C19 pp_c19 |m| { mk_antiquot_formatter(m, PP_S17.get().clone(),
-        lean_calls::init::prelude::NUM_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::NUM_LIT_KIND.get().clone(), true, false) };
     F PP_C20 pp_c20 |m| { slean_pp::entries::num_lit_no_antiquot_formatter(m).map(drop) };
     F PP_C21 pp_c21 |m| { slean_pp::entries::raw_ident_no_antiquot_formatter(m).map(drop) };
     P PP_C22 pp_c22 |m| { mk_antiquot_parenthesizer(m, PP_S18.get().clone(),
-        lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false) };
+        slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false) };
     P PP_C23 pp_c23 |m| { slean_pp::paren_entries::hygiene_info_no_antiquot_parenthesizer(m).map(drop) };
     F PP_C24 pp_c24 |m| { { { { ident_formatter(m)?; slean_pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         symbol_formatter(m, PP_S10.get().clone()) }?; slean_pp::entries::check_no_ws_before_formatter(m).map(drop) } };
     P PP_C25 pp_c25 |m| { mk_antiquot_parenthesizer(m, PP_S11.get().clone(),
-        lean_calls::init::prelude::CHAR_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::CHAR_LIT_KIND.get().clone(), true, false) };
     P PP_C26 pp_c26 |m| { slean_pp::paren_entries::char_lit_no_antiquot_parenthesizer(m).map(drop) };
     F PP_C27 pp_c27 |m| { term_parser_formatter(m, Nat::small(0)) };
     F PP_C28 pp_c28 |m| { { { slean_pp::formatter::entries2::symbol_no_antiquot_formatter(m,
         PP_S15.get().clone()).map(drop)?; crate::pp_hand::dec_quot_depth_formatter(m, PP_C27.get().clone()).map(drop) }?;
         slean_pp::formatter::entries2::symbol_no_antiquot_formatter(m, PP_S16.get().clone()).map(drop) } };
     F PP_C29 pp_c29 |m| { mk_antiquot_formatter(m, PP_S18.get().clone(),
-        lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false) };
+        slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false) };
     F PP_C30 pp_c30 |m| { slean_pp::entries::hygiene_info_no_antiquot_formatter(m).map(drop) };
     P PP_C31 pp_c31 |m| { slean_pp::paren_entries::ident_no_antiquot_parenthesizer(m).map(drop) };
     F PP_C32 pp_c32 |m| { mk_antiquot_formatter(m, PP_S13.get().clone(),
-        lean_calls::init::prelude::NAME_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::NAME_LIT_KIND.get().clone(), true, false) };
     F PP_C33 pp_c33 |m| { slean_pp::entries::name_lit_no_antiquot_formatter(m).map(drop) };
     P PP_C34 pp_c34 |m| { mk_antiquot_parenthesizer(m, PP_S17.get().clone(),
-        lean_calls::init::prelude::NUM_LIT_KIND.get().clone(), true, false) };
+        slean_init::lean_globals::init::prelude::NUM_LIT_KIND.get().clone(), true, false) };
     P PP_C35 pp_c35 |m| { slean_pp::paren_entries::num_lit_no_antiquot_parenthesizer(m).map(drop) };
 }
 

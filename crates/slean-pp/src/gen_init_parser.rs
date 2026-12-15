@@ -261,7 +261,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("num")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("numLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::NUM_LIT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::NUM_LIT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::NUM_LIT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -280,7 +284,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("str")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("strLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::STR_LIT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::STR_LIT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::STR_LIT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -299,7 +307,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("char")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("charLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::CHAR_LIT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::CHAR_LIT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::CHAR_LIT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -318,7 +330,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("name")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("nameLit")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::NAME_LIT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::NAME_LIT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::NAME_LIT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -341,7 +357,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -360,7 +380,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("ident")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("ident")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::IDENT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::IDENT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::IDENT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -379,7 +403,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("rawIdent")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("rawIdent")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::RAW_IDENT.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::IDENT_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::IDENT_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -398,7 +426,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("hygieneInfo")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("hygieneInfo")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::HYGIENE_INFO.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
@@ -706,7 +738,7 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("Lean"), P::S("Parser"), P::S("interpolatedStr")]),
         AliasValue::unary(lean_parser_interpolated_str_closure().into_obj()),
         lean_types::Option::some(
-            lean_calls::init::prelude::INTERPOLATED_STR_KIND
+            slean_init::lean_globals::init::prelude::INTERPOLATED_STR_KIND
                 .get()
                 .clone(),
         ),
@@ -732,7 +764,11 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
         name(&[P::S("hexnum")]),
         name(&[P::S("Lean"), P::S("Parser"), P::S("hexnum")]),
         AliasValue::r#const(lean_calls::lean::parser::extra::HEXNUM.get().clone()),
-        lean_types::Option::some(lean_calls::init::prelude::HEXNUM_KIND.get().clone()),
+        lean_types::Option::some(
+            slean_init::lean_globals::init::prelude::HEXNUM_KIND
+                .get()
+                .clone(),
+        ),
         ParserAliasInfo::mk(
             name(&[]),
             lean_types::Option::some(lean_obj::Nat::small(1)),
