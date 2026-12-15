@@ -426,6 +426,19 @@ pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
     (!p.is_null()).then_some(p as usize)
 }
 
+/// spec 002 FR30: runs phase `phase` of `slean_lean_static_initialize_<Module>` (`symbol` without the
+/// prefix) when the binary links it: the original compiled from IR for the Init/Std archive
+/// (`xtask slean --cold-tail`), whose initializers a port's Rust steps replace; 0 builds its
+/// literals, 1 and 2 compute the runtime and meta constants C keeps as static data. A C original
+/// has no such function.
+pub fn static_initialize_original(symbol: &str, phase: u8) {
+    if let Some(p) = original_addr_if_linked(symbol) {
+        // SAFETY: slean-ir's AOT backend defines the symbol as `extern "C" fn(u8)` (`static_init_fn`).
+        let f: extern "C" fn(u8) = unsafe { std::mem::transmute::<usize, extern "C" fn(u8)>(p) };
+        f(phase);
+    }
+}
+
 /// The object constants `init!` steps store (module, symbol, address of the Rust static), for
 /// [`check_registrations`].
 static INIT_CONSTANTS: std::sync::Mutex<Vec<(&'static str, &'static str, usize)>> =

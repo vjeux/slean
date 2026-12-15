@@ -680,16 +680,15 @@ fn compile_module_with(
             let ty = d.result_type().clone();
             let sym = jit.c_name(&d);
             let closed = is_closed_term(n);
-            // spec 002 FR30: a constant Rust defines is Rust's variable, which this module's
-            // initializer sets (as the C original's does through its alias).
-            let linkage = if jit.unit().renamed.contains_key(&sym) {
-                Linkage::Import
-            } else if closed {
-                Linkage::Local
-            } else {
-                Linkage::Export
+            // spec 002 FR30: a constant Rust defines keeps its own storage under its renamed name,
+            // which this module's initializer and code use (as the C original's do after
+            // `objcopy --redefine-syms`); Rust's variable, of the plain name, is the glue's.
+            let (data_sym, linkage) = match jit.unit().renamed.get(&sym) {
+                Some(new) => (new.clone(), Linkage::Export),
+                None if closed => (sym.clone(), Linkage::Local),
+                None => (sym.clone(), Linkage::Export),
             };
-            let value = jit.declare_data(&sym, linkage, size_of(&ty), true)?;
+            let value = jit.declare_data(&data_sym, linkage, size_of(&ty), true)?;
             // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
             // when the module is initialized as builtin, else the constant is computed from its
             // body when used, as the interpreter does for imported modules.
@@ -742,6 +741,9 @@ fn compile_module_with(
         legacy_init_fn(&mut jit, &info)?;
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
+    }
+    if !jit.unit().renamed.is_empty() {
+        static_init_fn(&mut jit, &info)?;
     }
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
@@ -1236,14 +1238,14 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             )
         })
         .collect();
-    calls.push((
-        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Runtime),
-        false,
-    ));
-    calls.push((
-        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Comptime),
-        false,
-    ));
+    // The module's own phases are this object's definitions: a ported module's under their
+    // `slean_lean_` names (spec 002 FR30), as the C original's initializer runs its own phases
+    // (clang inlines them), not the port's.
+    for phase in [IrPhases::Runtime, IrPhases::Comptime] {
+        let own = module_init_fn_name(&info.name, info.package.as_deref(), phase);
+        let own = jit.unit().renamed.get(&own).cloned().unwrap_or(own);
+        calls.push((own, false));
+    }
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1296,6 +1298,109 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         .map_err(|e| format!("{sym}: {e:?}"))?;
     jit.record_unwind(func, &ctx)?;
 
+    jit.m().clear_context(&mut ctx);
+    jit.ctx = ctx;
+    jit.fctx = fctx;
+    Ok(())
+}
+
+/// spec 002 FR30: `slean_lean_static_initialize_<Module>(phase)` of a ported module compiled from
+/// IR for the Init/Std archive, which the port's Rust steps call in place of its initializers
+/// (`export!`): phase 0 builds the module's literals (before the steps, whose native `[init]`
+/// functions use them); phases 1 and 2, after the runtime and the meta steps, compute that
+/// phase's object constants left null, those C emits as static data (which no initializer
+/// computes), and mark the ones the steps stored as computed.
+fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let sym = format!(
+        "slean_lean_static_{}",
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
+    );
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I8).uext());
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Export, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    let builtin_init: std::collections::HashSet<&Name> =
+        info.inits.iter().map(|(d, _, _)| d).collect();
+    let mut consts: Vec<(Name, LocalConst)> = info
+        .decls
+        .iter()
+        .filter(|d| !builtin_init.contains(d))
+        .filter_map(|d| {
+            let c = jit.unit().consts.get(&intern(d))?;
+            (c.once.is_some() && !c.closed && !c.ty.is_scalar()).then(|| (d.clone(), c.clone()))
+        })
+        .collect();
+    consts.sort_by_cached_key(|(d, _)| d.to_string());
+    let target = jit.m_ref().target_config();
+    let mut fctx = std::mem::take(&mut jit.fctx);
+    let fresh = jit.m_ref().make_context();
+    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+    ctx.func.signature = sig;
+    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+    {
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let phase = b.block_params(entry)[0];
+        let mut t = Translator {
+            jit: &mut *jit,
+            b,
+            vars: HashMap::new(),
+            self_id: intern(&info.name),
+            params: Vec::new(),
+            header: None,
+            callees: HashMap::new(),
+        };
+        let lits = t.b.create_block();
+        let fill = t.b.create_block();
+        t.b.ins().brif(phase, fill, &[], lits, &[]);
+        t.b.switch_to_block(lits);
+        if let Some(l) = t.jit.unit().lits_init {
+            let fr = t.jit.m().declare_func_in_func(l, t.b.func);
+            t.b.ins().call(fr, &[]);
+        }
+        t.b.ins().return_(&[]);
+        t.b.switch_to_block(fill);
+        // Phase 2 is the meta phase.
+        let meta = t.b.ins().icmp_imm_u(ir::condcodes::IntCC::Equal, phase, 2);
+        let (rt, mt) = (t.b.create_block(), t.b.create_block());
+        t.b.ins().brif(meta, mt, &[], rt, &[]);
+        for (block, is_meta) in [(rt, false), (mt, true)] {
+            t.b.switch_to_block(block);
+            for (d, c) in consts
+                .iter()
+                .filter(|(d, _)| info.meta.contains(d) == is_meta)
+            {
+                let _ = d;
+                let (cell, init) = c.once.unwrap();
+                let value = t.data_addr(c.value);
+                let v = t.b.ins().load(types::I64, NOTRAP, value, 0);
+                let (compute, mark, next) =
+                    (t.b.create_block(), t.b.create_block(), t.b.create_block());
+                t.b.ins().brif(v, mark, &[], compute, &[]);
+                t.b.switch_to_block(compute);
+                t.once(value, cell, init, &c.ty);
+                t.b.ins().jump(next, &[]);
+                t.b.switch_to_block(mark);
+                let cell = t.data_addr(cell);
+                let one = t.b.ins().iconst(types::I32, 1);
+                t.b.ins().store(NOTRAP, one, cell, 0);
+                t.b.ins().jump(next, &[]);
+                t.b.switch_to_block(next);
+            }
+            t.b.ins().return_(&[]);
+        }
+        let Translator { mut b, .. } = t;
+        b.seal_all_blocks();
+        b.finalize(target);
+    }
+    jit.m()
+        .define_function(func, &mut ctx)
+        .map_err(|e| format!("{sym}: {e:?}"))?;
+    jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;

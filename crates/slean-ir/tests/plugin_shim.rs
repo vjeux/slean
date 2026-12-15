@@ -213,7 +213,7 @@ fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) 
 /// defined as `slean_lean_<symbol>` (the forwarders' target, as the C original's alias), the
 /// module's own calls still reach `<symbol>` (Rust's), its initializer is
 /// `slean_lean_initialize_<Module>`, and every other function keeps its name; functions get
-/// sections of their own.
+/// sections of their own; a constant Rust defines is stored under its renamed name.
 #[test]
 fn forwarder_targets_are_named_slean_lean() {
     use slean_ir::fileenv::FileEnv;
@@ -225,7 +225,7 @@ fn forwarder_targets_are_named_slean_lean() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("Ported.lean"),
-        "def Ported.f (n : Nat) : Nat := n * 3 + 1\ndef Ported.g (n : Nat) : Nat := Ported.f (n + 2)\n",
+        "def Ported.f (n : Nat) : Nat := n * 3 + 1\ndef Ported.g (n : Nat) : Nat := Ported.f (n + 2)\ndef Ported.k : Nat := Ported.g 5\n",
     )
     .unwrap();
     let out = std::process::Command::new(tc.join("bin").join("lean"))
@@ -258,6 +258,10 @@ fn forwarder_targets_are_named_slean_lean() {
                 "slean_lean_l_Ported_f".to_string(),
             ),
             (
+                "l_Ported_k".to_string(),
+                "slean_lean_l_Ported_k".to_string(),
+            ),
+            (
                 "initialize_Ported".to_string(),
                 "slean_lean_initialize_Ported".to_string(),
             ),
@@ -272,6 +276,18 @@ fn forwarder_targets_are_named_slean_lean() {
     assert!(defined.contains("slean_lean_l_Ported_f"), "{defined:?}");
     assert!(!defined.contains("l_Ported_f"), "{defined:?}");
     assert!(defined.contains("l_Ported_g"), "{defined:?}");
+    // A constant Rust defines keeps its own storage under the renamed name, which the module's
+    // initializer and code use (`objcopy --redefine-syms` on the C original): Rust's variable of
+    // the plain name is the glue's, neither defined nor referred to here.
+    assert!(defined.contains("slean_lean_l_Ported_k"), "{defined:?}");
+    assert!(!defined.contains("l_Ported_k"), "{defined:?}");
+    assert!(!imported.contains("l_Ported_k"), "{imported:?}");
+    // Its literals and the constants C keeps as static data, which the port's Rust steps (run in place
+    // of its initializers) leave to it.
+    assert!(
+        defined.contains("slean_lean_static_initialize_Ported"),
+        "{defined:?}"
+    );
     assert!(
         imported.contains("l_Ported_f"),
         "g calls Rust's f: {imported:?}"

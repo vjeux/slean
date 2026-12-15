@@ -1731,6 +1731,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let (phase_rt, phase_meta) = (&m.phase_runtime, &m.phase_meta);
     let rt_s = rt.to_string();
     let mt_s = mt.to_string();
+    // spec 002 FR30: the original compiled from IR (`slean_lean_static_initialize_<M>`), if linked.
+    let static_s = rt_s.replacen("runtime_initialize_", "static_initialize_", 1);
     let mut ports = Tokens::new();
     let mut port_symbols = Vec::new();
     let mut originals = Vec::new();
@@ -2097,6 +2099,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
             (
                 quote! {
+                    __static_init(0);
                     #register_forcers
                     #(
                         ::slean_leanobj::port::register_init_constant(
@@ -2117,9 +2120,22 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                             *(p as *mut #srest_types) = v;
                         }
                     })*
-                    #rt_steps
+                    let __r: Option<O> = { #rt_steps };
+                    if __r.is_none() {
+                        __static_init(1);
+                    }
+                    __r
                 },
-                steps_body(ms)?,
+                {
+                    let ms_steps = steps_body(ms)?;
+                    quote! {
+                        let __r: Option<O> = { #ms_steps };
+                        if __r.is_none() {
+                            __static_init(2);
+                        }
+                        __r
+                    }
+                },
             )
         }
     };
@@ -2148,6 +2164,15 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     ::slean_leanobj::port::original_addr_if_linked(symbol)
                 } else {
                     None
+                }
+            }
+            /// spec 002 FR30: phase `phase` of the original compiled from IR, for a module that keeps its
+            /// original (`port::static_initialize_original`).
+            #[inline(always)]
+            #[allow(dead_code)]
+            fn __static_init(phase: u8) {
+                if KEEPS_ORIGINALS {
+                    ::slean_leanobj::port::static_initialize_original(#static_s, phase);
                 }
             }
             type O = *mut lean_object;

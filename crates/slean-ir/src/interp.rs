@@ -1562,8 +1562,8 @@ impl Interp {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
             // SAFETY: the symbol is the variable holding the constant, of type `t`.
-            unsafe {
-                return match t {
+            let v = unsafe {
+                match t {
                     Ty::Float => (*(n.addr as *const f64)).to_bits(),
                     Ty::Float32 => (*(n.addr as *const f32)).to_bits() as u64,
                     Ty::U8 => *(n.addr as *const u8) as u64,
@@ -1572,7 +1572,15 @@ impl Interp {
                     Ty::U64 => *(n.addr as *const u64),
                     Ty::USize => *(n.addr as *const usize) as u64,
                     Ty::Obj => *(n.addr as *const Obj) as u64,
-                };
+                }
+            };
+            // spec 002 FR30: a null object was never initialized natively. C emits closed
+            // constants as static data, which no initializer computes; Init and Std compiled from
+            // their IR (`xtask slean --cold-tail`) compute them in their module's initializer,
+            // which a ported module's Rust steps replace: such a constant is computed from its IR
+            // below.
+            if v != 0 || t.is_scalar() {
+                return v;
             }
         }
         // No native code, so it might be part of the current module.
