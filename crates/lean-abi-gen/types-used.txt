@@ -15,7 +15,9 @@ EmptyCollection
 Except
 Fin
 ForIn
+ForIn'
 ForInStep
+ForM
 Functor
 HAppend
 Hashable
@@ -1802,7 +1804,9 @@ Lean.Widget.WidgetSource
 LeanExport.Context
 LeanExport.ExportedEnv
 LeanExport.State
+Membership
 Monad
+MonadAttach
 MonadControl
 MonadControlT
 MonadExcept
@@ -1828,6 +1832,7 @@ Ord
 Ordering
 PUnit
 Pure
+RandomGen
 Rat
 Repr
 ReprTuple
@@ -1907,6 +1912,7 @@ Substring.Raw
 Subtype
 Sum
 System.FilePath
+ToBool
 ToString
 TypeName
 Vector

@@ -2,6 +2,17 @@
 //! Lean module `Init.Data.Random`.
 
 lean_structure! {
+    "RandomGen" RandomGen RandomGenView RandomGenApi [T0]
+    tag 0 shape(3, 0)
+    mk "RandomGen.mk" [0 [range, next, split] 0 []]
+    {
+        "range" range: obj(lean_obj::Obj, 0) with with_range;
+        "next" next: obj(lean_obj::Obj, 1) with with_next;
+        "split" split: obj(lean_obj::Obj, 2) with with_split;
+    }
+}
+
+lean_structure! {
     "StdGen" StdGen StdGenView StdGenApi []
     tag 0 shape(2, 0)
     mk "StdGen.mk" [0 [s1, s2] 0 []]
@@ -13,5 +24,6 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    pub struct RandomGen<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct StdGen;
 }
