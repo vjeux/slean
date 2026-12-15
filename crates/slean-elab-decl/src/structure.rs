@@ -738,7 +738,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
             false,
         )?;
         for mvar in mvars.iter() {
-            if lean_calls::lean::elab::term::term_elab_m::term_mvar_id_is_assigned(m, mvar)? {
+            if slean_elab::term::term_elab_m::mvar_id_is_assigned_typed(m, mvar)? {
                 continue;
             }
             let decl =
@@ -864,7 +864,7 @@ pub fn elab_field_type(
         let (forbidden, _scope_forbidden) = slean_elab::scoped::scoped_monadic_fn::<
             lean_types::monad::TermFamily,
         >(0, move |m, _| {
-            lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
+            slean_elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred_as::<
                 lean_obj::Obj,
             >(m, pred.clone().into_obj(), elab.clone().into_obj())
             .map_err(|e| e.into_obj())
@@ -4606,7 +4606,7 @@ fn elab_struct_field_default(
             // `withErasedFVars (fieldDeps.map (·.fvarId!))`
             let ids: Vec<lean_types::lean::expr::FVarId> = deps
                 .iter()
-                .map(lean_calls::lean::expr::fvar_id_bang)
+                .map(slean_data::vocab::expr::fvar_id_bang)
                 .collect();
             let mut lctx = m.inner().ctx().lctx().clone();
             for id in ids.iter() {

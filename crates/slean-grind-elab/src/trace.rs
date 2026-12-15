@@ -265,7 +265,7 @@ pub fn eval_finish_trace(
                                     lean_obj::LString::new("Try this:"),
                                     lean_types::Option::none(),
                                     4,
-                                    lean_calls::lean::message::NIL.get().clone(),
+                                    slean_data::lean_globals::lean::message::NIL.get().clone(),
                                 )?;
                             } else {
                                 slean_tactic_meta::meta::tactic::try_this::exports::add_suggestions(

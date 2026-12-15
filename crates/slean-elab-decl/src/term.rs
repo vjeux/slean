@@ -172,7 +172,7 @@ pub(crate) fn with_local_decl<T>(
     kind: u8,
     k: impl FnOnce(&mut TermM<'_>, Expr) -> R<T>,
 ) -> R<T> {
-    let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+    let fvar_id = slean_elab::binders::mk_fresh_fvar_id_typed(m)?;
     let ctx = m.inner().ctx().clone();
     let lctx = slean_data::vocab::local_context::mk_local_decl(
         ctx.lctx().clone(),
@@ -197,7 +197,7 @@ pub(crate) fn with_let_decl<T>(
     kind: u8,
     k: impl FnOnce(&mut TermM<'_>, Expr) -> R<T>,
 ) -> R<T> {
-    let fvar_id = lean_calls::lean::elab::binders::mk_fresh_fvar_id_at_elab_fun_binder_views(m)?;
+    let fvar_id = slean_elab::binders::mk_fresh_fvar_id_typed(m)?;
     let ctx = m.inner().ctx().clone();
     let lctx = slean_data::vocab::local_context::mk_let_decl(
         ctx.lctx().clone(),
