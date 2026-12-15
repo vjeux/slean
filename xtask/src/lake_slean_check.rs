@@ -1460,8 +1460,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 31. The fork-server (spec 030 FR29, `SLEAN_DEBUG=fork-server`): the root package's modules
     // built again in it (every job waiting for it: `SLEAN_TUNE=fork-server-start=wait`) give the
-    // same files, output and exit status as a build of them in fresh processes; and every part its
-    // children import was read by the server (SLEAN_LOG=part-memo: no read by another process).
+    // same files, output and exit status as a build of them in fresh processes; and no child reads
+    // a part the server preloaded (SLEAN_LOG=part-memo: no other process reads it again).
     // Each build with empty caches of its own (`XDG_CACHE_HOME`): the server's walk is a cold
     // import, whose files are validated on workers (spec 017 FR28) that it stops before forking.
     let root_build = ib_root.join(".lake/build");
@@ -1509,10 +1509,25 @@ pub fn run(args: &Args) -> Result<(), String> {
         .filter(|s| !s.is_empty())
         .unwrap_or("?")
         .to_string();
-    let child_reads: Vec<String> = std::fs::read_to_string(&pm_log)
-        .unwrap_or_default()
+    // `part-memo: <pid> read <module> <kind> <files>`. A child may read a module the server never
+    // read (a dependency module built after the server started: the server reads nothing after
+    // its preload), but none the server preloaded.
+    let pm_text = std::fs::read_to_string(&pm_log).unwrap_or_default();
+    let read_part = |l: &str| {
+        let w: Vec<&str> = l.split_whitespace().collect();
+        (w.len() >= 5).then(|| (w[1].to_string(), format!("{} {}", w[3], w[4])))
+    };
+    let preloaded: std::collections::HashSet<String> = pm_text
         .lines()
-        .filter(|l| l.split_whitespace().nth(1) != Some(server_pid.as_str()))
+        .filter_map(read_part)
+        .filter(|(pid, _)| *pid == server_pid)
+        .map(|(_, part)| part)
+        .collect();
+    let child_reads: Vec<String> = pm_text
+        .lines()
+        .filter(|l| {
+            read_part(l).is_some_and(|(pid, part)| pid != server_pid && preloaded.contains(&part))
+        })
         .map(String::from)
         .collect();
     let differing: Vec<&String> = fresh_files
