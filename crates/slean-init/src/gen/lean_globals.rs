@@ -2,13 +2,19 @@
 //! the globals this crate's generated glue defines (`crate::exports`) that the workspace reads,
 //! under the module paths of lean-calls: each reads the crate's own storage in place.
 pub mod init {
+    pub mod control {
+        pub mod id {
+            lean_obj::own_global! {
+                /// `Id.instMonad`
+                pub static INST_MONAD: lean_types::init::prelude::Monad<lean_obj::Obj> = crate::exports::init_control_id::l_Id_instMonad;
+            }
+        }
+    }
     pub mod data {
-        pub mod format {
-            pub mod basic {
-                lean_obj::own_global! {
-                    /// `Std.Format.defWidth`
-                    pub static DEF_WIDTH: lean_obj::Nat = crate::exports::init_data_format_basic::l_Std_Format_defWidth;
-                }
+        pub mod random {
+            lean_obj::own_global! {
+                /// `IO.stdGenRef`
+                pub static STD_GEN_REF: lean_obj::Obj = crate::exports::init_data_random::l_IO_stdGenRef;
             }
         }
     }
@@ -32,12 +38,6 @@ pub mod init {
                 /// `Lean.versionString`
                 pub static VERSION_STRING: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_versionString;
             }
-        }
-    }
-    pub mod meta_types {
-        lean_obj::own_global! {
-            /// `Lean.Meta.Simp.neutralConfig`
-            pub static NEUTRAL_CONFIG: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_neutralConfig;
         }
     }
     pub mod prelude {
