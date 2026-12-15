@@ -998,6 +998,20 @@ fn stderr_logger(min_lv: u8, ansi: u8) -> Obj {
     .into_obj()
 }
 
+/// spec 031 FR26: whether a load run with [`recording_stderr_logger`] logged an entry (at any
+/// level, printed or not: another verbosity would print it).
+static LOAD_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// [`stderr_logger`], recording in [`LOAD_LOGGED`] that it was given an entry.
+fn recording_stderr_logger(min_lv: u8, ansi: u8) -> Obj {
+    Closure::from_fn(2, move |a| {
+        LOAD_LOGGED.store(true, std::sync::atomic::Ordering::Relaxed);
+        crate::util::log::out_stream_log_entry(&Obj::boxed(1), &a[0], min_lv, ansi);
+        Obj::boxed(0)
+    })
+    .into_obj()
+}
+
 impl Cli {
     /// A `LoggerIO` computation lifted (`CliStateM.runLoggerIO`): run with the options'
     /// logger, a failure an exit 1.
@@ -1304,15 +1318,21 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
     let config = c.load_config()?;
-    let ws = c.load_workspace(config)?;
-    // slean: the workspace offered to the native build.
-    if let Some(dir) = opt(field(&opts, lo::SLEAN_DESCRIBE)) {
-        io(crate::cli::serve::slean_describe(
-            ws.clone(),
-            FilePath::cast_ref(dir).clone(),
-            lean_types::Option::none(),
-        ))?;
-    }
+    // slean: the workspace offered to the native build, and whether its load logged anything
+    // (spec 031 FR26: only a quiet load's description is recorded).
+    let Some(dir) = opt(field(&opts, lo::SLEAN_DESCRIBE)).cloned() else {
+        let ws = c.load_workspace(config)?;
+        return lake_build_loaded(c, &opts, &ws);
+    };
+    let lg = recording_stderr_logger(out_lv(&c.opts), byte(&c.opts, lob::ANSI_MODE));
+    let ws = load_workspace(config, &lg).map_err(|_| Halt::Exit(1))?;
+    let quiet = !LOAD_LOGGED.load(std::sync::atomic::Ordering::Relaxed);
+    io(crate::cli::serve::slean_describe(
+        ws.clone(),
+        FilePath::cast_ref(&dir).clone(),
+        lean_types::Option::none(),
+        quiet,
+    ))?;
     lake_build_loaded(c, &opts, &ws)
 }
 
@@ -2054,7 +2074,7 @@ impl DaemonLoad {
     /// lean-patches/0071's description of the workspace (`sleanDescribe`'s JSON, without the
     /// files): `None` when a package declares a target a `lakefile.toml` cannot express.
     pub fn description(&self) -> Option<String> {
-        crate::cli::serve::slean_description(&self.ws, &LOption::none())
+        crate::cli::serve::slean_description(&self.ws, &LOption::none(), false)
             .map(|s| s.as_str().to_string())
     }
 

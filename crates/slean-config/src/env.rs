@@ -141,6 +141,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "SLEAN_INTERNAL_OLEAN_VALIDATED",
         "The record of validated region files (spec 017 FR22), for tests (else the cache's `olean-validated-v<N>`); `0` keeps none: every region is walked.",
     ),
+    e(
+        "SLEAN_INTERNAL_LAKE_NO_RECORD",
+        "Set on the child `lake` that loads and describes a workspace (spec 031 FR14), and so on everything it starts: a `lake` under it never plans from a recorded description (FR26).",
+    ),
 ];
 
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
@@ -219,7 +223,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "server-fast",
-        "The language server's fast reports: each version's decision and why (spec 030 FR24).",
+        "The language server's fast reports: each version's decision and why (spec 030 FR26).",
     ),
     e(
         "exact-index",
@@ -291,7 +295,7 @@ pub const OFF_FEATURES: &[Entry] = &[
     ),
     e(
         "lazy-import",
-        "Pure extensions' imported states computed on first use; computed at import instead (spec 017 FR23).",
+        "Pure extensions' imported states computed on first use; computed at import instead (spec 017 FR25).",
     ),
     e(
         "parallel-import",

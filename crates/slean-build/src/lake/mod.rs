@@ -6,6 +6,7 @@ pub mod build;
 pub mod cdn;
 pub mod cli_args;
 pub mod config;
+pub mod describe_cache;
 pub mod exe;
 pub mod hash;
 pub mod header;

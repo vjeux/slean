@@ -41,9 +41,13 @@ pub enum Offer {
     Described(Pending),
 }
 
-/// A child Lake waiting for the verdict on its description.
+/// A child Lake waiting for the verdict on its description, or a recorded description (spec 031
+/// FR26) with no child yet: Lake then starts only for a verdict that needs it.
 pub struct Pending {
-    child: Child,
+    child: Option<Child>,
+    /// The child's executable and arguments, for a start on demand.
+    exe: PathBuf,
+    args: Vec<String>,
     dir: PathBuf,
     pub description: Description,
 }
@@ -55,22 +59,51 @@ impl Pending {
         std::fs::rename(&tmp, self.dir.join("verdict"))
     }
 
-    /// Lake runs the command with the workspace it loaded: its exit code.
+    /// Lake runs the command with the workspace it loaded: its exit code. With no child (a
+    /// recorded description), the describing child starts first: a plain `lake` would be this
+    /// native path again, which would offer the same record and start itself without end.
     pub fn lake_runs(mut self) -> i32 {
+        if self.child.is_none() {
+            match self.start_child() {
+                Ok(true) => {}
+                Ok(false) => {
+                    let child = self.child.as_mut().expect("a child");
+                    return child.wait().map_or(1, exit_code);
+                }
+                Err(_) => return 1,
+            }
+        }
         let _ = self.verdict("lake");
-        match self.child.wait() {
+        match self.child.as_mut().expect("a child").wait() {
             Ok(s) => exit_code(s),
             Err(_) => 1,
         }
     }
 
+    /// Starts the child that loads and describes the workspace (FR14), for a recorded description
+    /// whose verdict needs Lake: whether it described the workspace (`false`: it exited first).
+    fn start_child(&mut self) -> Result<bool, String> {
+        std::fs::create_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))?;
+        let mut child = child_command(&self.exe, &self.dir, &self.args)
+            .spawn()
+            .map_err(|e| format!("running {}: {e}", self.exe.display()))?;
+        let described = wait_described(&mut child, &self.dir);
+        self.child = Some(child);
+        Ok(described?.is_some())
+    }
+
     /// slean builds: Lake exits with [`NATIVE_CODE`]. `Err` carries any other exit code, Lake
-    /// having done something else (it is then the result).
+    /// having done something else (it is then the result). With no child there is nothing to
+    /// confirm.
     pub fn native(mut self) -> Result<(), i32> {
+        if self.child.is_none() {
+            return Ok(());
+        }
         if self.verdict("native").is_err() {
             return Err(self.lake_runs());
         }
-        match self.child.wait() {
+        let child = self.child.as_mut().expect("a child");
+        match child.wait() {
             Ok(s) if s.code() == Some(NATIVE_CODE) => Ok(()),
             Ok(s) => Err(exit_code(s)),
             Err(_) => Err(1),
@@ -80,11 +113,15 @@ impl Pending {
     /// Asks Lake to probe `libs` (each package's directory and the library's name; spec 031
     /// FR20): `<dir>/probe.txt` (a line each, the two separated by a tab), then the verdict `probe`;
     /// Lake answers in `<dir>/probes.json` and waits for the next verdict. `Err` when Lake exited instead (the verdict then has no
-    /// effect: [`Pending::lake_runs`] gives its exit code).
+    /// effect: [`Pending::lake_runs`] gives its exit code). With no child, the child that loads
+    /// and describes the workspace starts first.
     pub fn probe(
         &mut self,
         libs: &[(PathBuf, String)],
     ) -> Result<Vec<(PathBuf, LakeProbe)>, String> {
+        if self.child.is_none() && !self.start_child()? {
+            return Err("lake exited before describing the workspace".into());
+        }
         let req: String = libs
             .iter()
             .map(|(dir, lib)| format!("{}\t{lib}\n", dir.display()))
@@ -102,7 +139,7 @@ impl Pending {
                 let _ = std::fs::remove_file(&answer);
                 return parse_probes(&text);
             }
-            match self.child.try_wait() {
+            match self.child.as_mut().expect("a child").try_wait() {
                 Ok(Some(s)) => {
                     return Err(format!("lake exited ({}) instead of probing", exit_code(s)));
                 }
@@ -133,11 +170,16 @@ pub fn is_child(args: &[String]) -> bool {
         .any(|a| a == OPTION || a.starts_with(&format!("{OPTION}=")))
 }
 
-/// The child's command: this executable with the option first, then `args`, nothing else
-/// changed (no environment variable is set, so nothing reaches the processes Lake starts).
+/// The child's command: this executable with the option first, then `args`. The request itself is
+/// the argument, which the processes Lake starts do not inherit; the one variable set,
+/// [`super::describe_cache::NO_RECORD`], only keeps any `lake` under the child from planning from
+/// a recorded description (FR26), so that no route can bring a `lake` back to the record that
+/// started it.
 pub fn child_command(exe: &Path, dir: &Path, args: &[String]) -> Command {
     let mut cmd = Command::new(exe);
-    cmd.arg(format!("{OPTION}={}", dir.display())).args(args);
+    cmd.arg(format!("{OPTION}={}", dir.display()))
+        .args(args)
+        .env(super::describe_cache::NO_RECORD, "1");
     cmd
 }
 
@@ -146,6 +188,74 @@ pub fn child_command(exe: &Path, dir: &Path, args: &[String]) -> Command {
 pub fn offer(args: &[String]) -> Result<Offer, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
     offer_with(&as_lake(&exe), args)
+}
+
+/// [`offer`] for a `lake build` of the workspace at `root` with the toolchain at `sysroot`,
+/// through the description cache (spec 031 FR26): a recorded description whose inputs have not
+/// changed is the offer, with no child; otherwise the child's description is recorded.
+pub fn offer_cached(args: &[String], root: &Path, sysroot: &Path) -> Result<Offer, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
+    offer_cached_with(&as_lake(&exe), args, root, sysroot)
+}
+
+/// [`offer_cached`] with `exe` as the child.
+pub fn offer_cached_with(
+    exe: &Path,
+    args: &[String],
+    root: &Path,
+    sysroot: &Path,
+) -> Result<Offer, String> {
+    use super::describe_cache;
+    let key = describe_cache::key(root, sysroot);
+    let recorded = key.as_ref().and_then(describe_cache::lookup);
+    if let Some(description) = recorded.and_then(|t| parse_description(&t).ok())
+        && description.header.is_none()
+    {
+        return Ok(Offer::Described(Pending {
+            child: None,
+            exe: exe.to_path_buf(),
+            args: args.to_vec(),
+            dir: child_dir(),
+            description,
+        }));
+    }
+    let (offer, text) = offer_text(exe, args)?;
+    if let (Some(key), Offer::Described(p), Some(text)) = (&key, &offer, &text)
+        && p.description.header.is_none()
+    {
+        describe_cache::store(key, text);
+    }
+    Ok(offer)
+}
+
+/// A new directory name for a child's files.
+fn child_dir() -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("slean-lake-{}-{nanos}", std::process::id()))
+}
+
+/// Waits until `child` described its workspace in `dir` (its `workspace.json`'s text) or exited
+/// (`None`).
+fn wait_described(child: &mut Child, dir: &Path) -> Result<Option<String>, String> {
+    let json = dir.join("workspace.json");
+    let mut wait = Duration::from_millis(1);
+    loop {
+        if json.is_file() {
+            return std::fs::read_to_string(&json)
+                .map(Some)
+                .map_err(|e| e.to_string());
+        }
+        match child.try_wait() {
+            Ok(Some(_)) => return Ok(None),
+            Ok(None) => {}
+            Err(e) => return Err(format!("waiting for lake: {e}")),
+        }
+        std::thread::sleep(wait);
+        wait = (wait * 2).min(Duration::from_millis(10));
+    }
 }
 
 /// This executable as `lake`: the `lake` beside it when there is one. The toolchain's `bin/lake` is
@@ -163,11 +273,12 @@ pub fn as_lake(exe: &Path) -> PathBuf {
 
 /// [`offer`] with `exe` as the child (a test stands in for Lake with its own).
 pub fn offer_with(exe: &Path, args: &[String]) -> Result<Offer, String> {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("slean-lake-{}-{nanos}", std::process::id()));
+    offer_text(exe, args).map(|(offer, _)| offer)
+}
+
+/// [`offer_with`], with the description's text when the child described its workspace.
+fn offer_text(exe: &Path, args: &[String]) -> Result<(Offer, Option<String>), String> {
+    let dir = child_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut child = match child_command(exe, &dir, args).spawn() {
         Ok(c) => c,
@@ -176,48 +287,33 @@ pub fn offer_with(exe: &Path, args: &[String]) -> Result<Offer, String> {
             return Err(format!("running {}: {e}", exe.display()));
         }
     };
-    let json = dir.join("workspace.json");
-    let mut wait = Duration::from_millis(1);
-    loop {
-        if json.is_file() {
-            return match parse(&json) {
-                Ok(description) => Ok(Offer::Described(Pending {
-                    child,
-                    dir,
-                    description,
-                })),
-                // Lake decides: it runs the command.
-                Err(_) => Ok(Offer::Ran(
-                    Pending {
-                        child,
-                        dir,
-                        description: Description {
-                            root: PathBuf::new(),
-                            configs: HashMap::new(),
-                            header: None,
-                        },
-                    }
-                    .lake_runs(),
-                )),
+    let text = match wait_described(&mut child, &dir)? {
+        Some(text) => text,
+        None => {
+            let _ = std::fs::remove_dir_all(&dir);
+            let code = child.wait().map_or(1, exit_code);
+            return Ok((Offer::Ran(code), None));
+        }
+    };
+    let pending = |description| Pending {
+        child: Some(child),
+        exe: exe.to_path_buf(),
+        args: args.to_vec(),
+        dir,
+        description,
+    };
+    Ok(match parse_description(&text) {
+        Ok(description) => (Offer::Described(pending(description)), Some(text)),
+        // Lake decides: it runs the command.
+        Err(_) => {
+            let empty = Description {
+                root: PathBuf::new(),
+                configs: HashMap::new(),
+                header: None,
             };
+            (Offer::Ran(pending(empty).lake_runs()), None)
         }
-        match child.try_wait() {
-            Ok(Some(s)) => {
-                let _ = std::fs::remove_dir_all(&dir);
-                return Ok(Offer::Ran(exit_code(s)));
-            }
-            Ok(None) => {}
-            Err(e) => return Err(format!("waiting for lake: {e}")),
-        }
-        std::thread::sleep(wait);
-        wait = (wait * 2).min(Duration::from_millis(10));
-    }
-}
-
-/// Reads Lake's `workspace.json`.
-fn parse(json: &Path) -> Result<Description, String> {
-    let text = std::fs::read_to_string(json).map_err(|e| e.to_string())?;
-    parse_description(&text)
+    })
 }
 
 /// Reads a description as lean-patches/0071's `sleanDescribe` writes it (the child's
@@ -358,7 +454,15 @@ mod tests {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         assert_eq!(argv, ["--slean-describe=/tmp/d", "build", "Foo"]);
-        assert_eq!(cmd.get_envs().count(), 0);
+        // spec 031 FR26: the one variable keeps any `lake` under the child off the record.
+        let envs: Vec<_> = cmd.get_envs().collect();
+        assert_eq!(
+            envs,
+            [(
+                std::ffi::OsStr::new(super::super::describe_cache::NO_RECORD),
+                Some(std::ffi::OsStr::new("1"))
+            )]
+        );
         assert!(is_child(&argv));
         assert!(!is_child(&args));
         assert!(is_child(&["--slean-describe".to_string(), "/d".into()]));

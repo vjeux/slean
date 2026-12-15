@@ -52,6 +52,8 @@ slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
 # LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
 slean-leanexport = { path = "../slean-leanexport" }
+# The description of a loaded workspace (spec 031 FR25), from Lake's exported functions.
+slean-lake-runner = { path = "../slean-lake-runner" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.

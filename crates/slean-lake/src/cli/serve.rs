@@ -141,73 +141,19 @@ fn join(
     )
 }
 
-/// The description `Lake.sleanDescribe ws dir header?` writes (slean's lean-patches/0071), as its
-/// compressed JSON: when every package declares only targets a `lakefile.toml` can express
-/// (libraries, executables, input files and directories) or custom `target`s (whose libraries
-/// slean asks Lake to probe, [`slean_probes`]), the root's directory, the packages (directory,
-/// configuration file, and the TOML `translate-config` writes) and the setup header; `None`
-/// otherwise. A warm daemon's `lake build` takes it in-process (spec
-/// 030 FR19), the child of `--slean-describe` through files ([`slean_describe`]).
+/// The description of the loaded workspace `ws` (spec 031 FR14, FR25), as its JSON: the runner's
+/// (`slean_lake_runner::describe`, from Lake's exported functions), when every package declares
+/// only targets a `lakefile.toml` can express or custom `target`s (whose libraries slean asks
+/// Lake to probe, [`slean_probes`]); `None` otherwise. `quiet`: the load logged nothing (FR26). A
+/// warm daemon's `lake build` takes it in-process (spec 030 FR19), the child of
+/// `--slean-describe` through files ([`slean_describe`]).
 pub fn slean_description(
     ws: &Obj,
     header_q: &lean_types::Option<lean_types::lean::setup::ModuleHeader>,
+    quiet: bool,
 ) -> Option<LString> {
-    use crate::config::kinds::{
-        input_dir_config_kind, input_file_config_kind, lean_exe_config_kind, lean_lib_config_kind,
-    };
-    let packages = LArray::<Obj>::cast_ref(field(ws, 4));
-    let toml_kinds = [
-        lean_lib_config_kind(),
-        lean_exe_config_kind(),
-        input_file_config_kind(),
-        input_dir_config_kind(),
-        // A custom `target` (spec 031 FR20): what needs it is probed below.
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
-    ];
-    // `unless ws.packages.all (·.targetDecls.all (describable ·.kind)) do return`
-    let not_toml = packages.iter().any(|pkg| {
-        LArray::<Obj>::cast_ref(field(pkg, 15)).iter().any(|decl| {
-            let kind = lean_types::init::prelude::Name::cast_ref(field(decl, 2));
-            !toml_kinds.iter().any(|k| k == kind)
-        })
-    });
-    if not_toml {
-        return None;
-    }
-    // `ws.root` is the first package.
-    let root_dir = field(packages.get(0).expect("the root package"), 4).clone();
-    let pkgs: Vec<Obj> = packages
-        .iter()
-        .map(|pkg| {
-            let table = crate::cli::translate_toml::package_mk_toml_config(
-                pkg.clone(),
-                crate::toml::value::table_empty(),
-            );
-            json_mk_obj(vec![
-                ("dir", json_str(field(pkg, 4).clone())),
-                ("configFile", json_str(field(pkg, 7).clone())),
-                (
-                    "toml",
-                    json_str(crate::toml::value::pp_table(&table).into_obj()),
-                ),
-            ])
-        })
-        .collect();
-    let header = match header_q.get() {
-        None => Obj::boxed(0),
-        Some(h) => {
-            slean_env::derived::lean_inst_to_json_module_header_to_json(h.clone()).into_obj()
-        }
-    };
-    let desc = json_mk_obj(vec![
-        ("root", json_str(root_dir)),
-        (
-            "packages",
-            Obj::new_ctor(4, [LArray::from_vec(pkgs).into_obj()], 0).finish(),
-        ),
-        ("header", header),
-    ]);
-    Some(slean_data::data::json::compress(Value::from_obj(desc)))
+    let header = header_q.get().map(|h| h.clone().into_obj());
+    slean_lake_runner::describe::description(ws, header, quiet).map(|text| LString::new(&text))
 }
 
 /// A `Json.bool`.
@@ -357,16 +303,18 @@ fn probe_extra_dep(ws: &Obj, lib: &Obj) -> Vec<(&'static str, Obj)> {
 }
 
 /// `Lake.sleanDescribe ws dir header?` (slean's lean-patches/0071): the description
-/// ([`slean_description`]), when there is one, to `<dir>/workspace.json` (through a `.tmp` and a
-/// rename); then up to 600000 polls, a millisecond apart, for `<dir>/verdict`: `native` exits
-/// with 254, `probe` answers slean's probe request ([`slean_probes`]: `probe.txt` in,
-/// `probes.json` out) and waits for the next verdict, anything else returns.
+/// ([`slean_description`]; `quiet` when the load logged nothing, spec 031 FR26), when there is
+/// one, to `<dir>/workspace.json` (through a `.tmp` and a rename); then up to 600000 polls, a
+/// millisecond apart, for `<dir>/verdict`: `native` exits with 254, `probe` answers slean's probe
+/// request ([`slean_probes`]: `probe.txt` in, `probes.json` out) and waits for the next verdict,
+/// anything else returns.
 pub fn slean_describe(
     ws: Obj,
     dir: lean_types::init::system::file_path::FilePath,
     header_q: lean_types::Option<lean_types::lean::setup::ModuleHeader>,
+    quiet: bool,
 ) -> Result<Obj, IoError> {
-    let Some(text) = slean_description(&ws, &header_q) else {
+    let Some(text) = slean_description(&ws, &header_q, quiet) else {
         return Ok(Obj::boxed(0));
     };
     let tmp = join(&dir, "workspace.json.tmp");
@@ -582,7 +530,7 @@ pub fn setup_file(
         }
     };
     if let Some(dir) = slean_describe_q.get() {
-        let _ = slean_describe(ws.clone(), dir.clone(), header_q.clone());
+        let _ = slean_describe(ws.clone(), dir.clone(), header_q.clone(), false);
     }
     let build = setup_server_module_action(
         lean_file.to_string().clone().into_obj(),
