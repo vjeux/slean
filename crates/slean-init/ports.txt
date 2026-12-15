@@ -743,6 +743,14 @@ _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep.maybeEscape = 
 _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken.maybePseudoSyntax = core_data::init::meta::defs::meta_name_maybe_pseudo_syntax
 _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0 = core_data::init::meta::defs::meta_name_to_string_with_token_no_tokens
 _private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0.spec_0 = core_data::init::meta::defs::meta_name_to_string_with_sep_no_tokens
+String.Pos.Raw.isValidForSlice = core_data::init::data::string::slice::pos_raw_is_valid_for_slice
+String.Slice.Pos.get? = core_data::init::data::string::slice::slice_pos_get_q
+String.Slice.Pos.next = core_data::init::data::string::slice::slice_pos_next
+String.Slice.Pos.next? = core_data::init::data::string::slice::slice_pos_next_q
+String.Slice.Pos.nextn = core_data::init::data::string::slice::slice_pos_nextn
+String.Slice.posLE = core_data::init::data::string::find_pos::slice_pos_le
+String.Slice.Pos.prevn = core_data::init::data::string::find_pos::slice_pos_prevn
+_private.Init.Data.String.Basic.0.String.Pos.Raw.substrEq.loop = core_data::init::data::string::substring::string_pos_raw_substr_eq_loop
 # Restored (frontend): port lines the rebases' conflict resolution dropped (their Rust functions and tests landed)
 Array.append = core_data::init::data::array::basic::array_append
 Array.eraseIdxIfInBounds = core_data::init::data::array::basic::array_erase_idx_if_in_bounds

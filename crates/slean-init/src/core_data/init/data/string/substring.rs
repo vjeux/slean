@@ -178,8 +178,30 @@ pub fn string_pos_raw_substr_eq(
     if stop > Nat::small(s1.as_bytes().len()) || p2.add(sz) > Nat::small(s2.as_bytes().len()) {
         return false;
     }
-    let (mut o1, mut o2) = (p1.clone(), p2.clone());
-    while o1 < stop {
+    substr_eq_loop(s1, s2, p1.clone(), p2.clone(), &stop)
+}
+
+/// `Pos.Raw.substrEq.loop s1 s2 off1 off2 stop1` (private): the characters from `off1` up to
+/// `stop1` equal those from `off2`.
+pub fn string_pos_raw_substr_eq_loop(
+    s1: &LString,
+    s2: &LString,
+    off1: PosRaw,
+    off2: PosRaw,
+    stop1: &PosRaw,
+) -> bool {
+    substr_eq_loop(
+        s1,
+        s2,
+        off1.byte_idx().clone(),
+        off2.byte_idx().clone(),
+        stop1.byte_idx(),
+    )
+}
+
+fn substr_eq_loop(s1: &LString, s2: &LString, o1: Nat, o2: Nat, stop: &Nat) -> bool {
+    let (mut o1, mut o2) = (o1, o2);
+    while &o1 < stop {
         let (c1, c2) = (rt::utf8_get(s1, &o1), rt::utf8_get(s2, &o2));
         if c1 != c2 {
             return false;

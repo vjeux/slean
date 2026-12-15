@@ -2655,3 +2655,51 @@ fn name_printer_helpers_match_lean() {
     let t = d::meta_name_to_string_with_token_no_tokens(n.into_obj(), 1);
     assert_eq!(LString::from_obj(t).as_str(), "a.«b c»");
 }
+
+/// spec 002 FR29: String.Slice's position functions on `"héllo"`'s slice (offsets: h 0, é 1-2,
+/// l 3, l 4, o 5, end 6) and `Pos.Raw.substrEq.loop`.
+#[test]
+fn slice_positions_match_lean() {
+    use lean_types::init::data::string::defs::SlicePos;
+    use lean_types::init::prelude::{PosRaw, PosRawApi};
+    use slean_init::core_data::init::data::string::{
+        defs::string_to_slice, find_pos as fp, slice as sl, substring as sb,
+    };
+    let sc = string_to_slice(s("héllo"));
+    let p = |i: usize| SlicePos::from_obj(Nat::small(i).into_obj());
+    let off = |p: SlicePos| nat_of(p.as_obj());
+    let raw = |i: usize| PosRaw::mk(Nat::small(i));
+    assert_eq!(
+        sl::slice_pos_get_q(&sc, &p(1)).get().map(|c| c.get()),
+        Some('é' as u32)
+    );
+    assert!(sl::slice_pos_get_q(&sc, &p(6)).get().is_none());
+    assert_eq!(off(sl::slice_pos_next(&sc, &p(1))), 3);
+    assert!(sl::slice_pos_next_q(&sc, &p(6)).get().is_none());
+    assert_eq!(off(sl::slice_pos_nextn(&sc, p(0), Nat::small(2))), 3);
+    assert_eq!(off(sl::slice_pos_nextn(&sc, p(0), Nat::small(99))), 6);
+    assert!(!sl::pos_raw_is_valid_for_slice(&sc, &raw(2)));
+    assert!(
+        sl::pos_raw_is_valid_for_slice(&sc, &raw(3))
+            && sl::pos_raw_is_valid_for_slice(&sc, &raw(6))
+    );
+    assert_eq!(off(fp::slice_pos_le(&sc, raw(2))), 1);
+    assert_eq!(off(fp::slice_pos_le(&sc, raw(99))), 6);
+    assert_eq!(off(fp::slice_pos_prevn(&sc, p(5), Nat::small(2))), 3);
+    assert_eq!(off(fp::slice_pos_prevn(&sc, p(3), Nat::small(1))), 1);
+    assert_eq!(off(fp::slice_pos_prevn(&sc, p(3), Nat::small(9))), 0);
+    assert!(sb::string_pos_raw_substr_eq_loop(
+        &s("héllo"),
+        &s("xhéllo"),
+        raw(0),
+        raw(1),
+        &raw(6)
+    ));
+    assert!(!sb::string_pos_raw_substr_eq_loop(
+        &s("héllo"),
+        &s("xhello"),
+        raw(0),
+        raw(1),
+        &raw(6)
+    ));
+}

@@ -3,7 +3,8 @@
 
 use crate::core_data::init::prelude::panic_message;
 use lean_obj::{LString, Nat, Value};
-use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos};
+use lean_types::init::data::string::defs::{Slice, SliceApi, SlicePos, StringPos};
+use lean_types::prelude::*;
 
 /// The slice's text (its positions are valid by construction).
 fn text(s: &Slice) -> &str {
@@ -65,4 +66,83 @@ pub fn slice_trim_ascii(s: Slice) -> Slice {
         pos(nb),
         pos(ne),
     )
+}
+
+/// The slice's bytes and a position's offset in them (slice positions are their offsets).
+fn bytes(s: &Slice) -> &[u8] {
+    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
+    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
+    let all = s.str().as_bytes();
+    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
+}
+
+fn offset(p: &lean_obj::Obj) -> usize {
+    p.unbox().unwrap_or(usize::MAX)
+}
+
+fn pos(i: usize) -> lean_obj::Obj {
+    Nat::small(i).into_obj()
+}
+
+/// The character starting at byte `i` of `b` (a valid position before the end).
+fn char_at(b: &[u8], i: usize) -> char {
+    std::str::from_utf8(&b[i..])
+        .ok()
+        .or_else(|| {
+            let e = std::str::from_utf8(&b[i..]).err()?;
+            std::str::from_utf8(&b[i..i + e.valid_up_to()]).ok()
+        })
+        .and_then(|t| t.chars().next())
+        .unwrap_or('A')
+}
+
+/// `String.Pos.Raw.isValidForSlice s p`: `p` starts a character of `s` or is its end.
+pub fn pos_raw_is_valid_for_slice(s: &Slice, p: &lean_types::init::prelude::PosRaw) -> bool {
+    let b = bytes(s);
+    match offset(p.as_obj()) {
+        i if i < b.len() => (b[i] & 0xC0) != 0x80,
+        i => i == b.len(),
+    }
+}
+
+/// `String.Slice.Pos.get? pos`: the character at `pos`, `none` at the end.
+pub fn slice_pos_get_q(s: &Slice, p: &SlicePos) -> lean_types::Option<lean_types::Boxed<u32>> {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i >= b.len() {
+        return lean_types::Option::none();
+    }
+    lean_types::Option::some(lean_types::Boxed::new(char_at(b, i) as u32))
+}
+
+/// `pos.next` (a position before the end): the position after its character.
+fn next_off(b: &[u8], i: usize) -> usize {
+    i + char_at(b, i).len_utf8()
+}
+
+/// `String.Slice.Pos.next pos h`.
+pub fn slice_pos_next(s: &Slice, p: &SlicePos) -> SlicePos {
+    SlicePos::from_obj(pos(next_off(bytes(s), offset(p.as_obj()))))
+}
+
+/// `String.Slice.Pos.next? pos`: `none` at the end.
+pub fn slice_pos_next_q(s: &Slice, p: &SlicePos) -> lean_types::Option<SlicePos> {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i >= b.len() {
+        return lean_types::Option::none();
+    }
+    lean_types::Option::some(SlicePos::from_obj(pos(next_off(b, i))))
+}
+
+/// `String.Slice.Pos.nextn p n`: `next` `n` times, stopping at the end.
+pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
+    let b = bytes(s);
+    let mut i = offset(p.as_obj());
+    let mut n = n.to_u64().unwrap_or(u64::MAX);
+    while n > 0 && i < b.len() {
+        i = next_off(b, i);
+        n -= 1;
+    }
+    SlicePos::from_obj(pos(i))
 }

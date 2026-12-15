@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 893b516ae1993b68
+//! ports.txt fingerprint: 4d232b6f945efead
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -5366,8 +5366,6 @@ lean_obj::export! {
         l_String_Pos_Raw_extract_go_u2082(O, O, O) -> O; // String.Pos.Raw.extract.go₂ def (TObject, @& TObject, @& TObject) : TObject
         l_String_Pos_Raw_extract_go_u2082___boxed(O, O, O) -> O; // String.Pos.Raw.extract.go₂ (boxed)
         l_String_Pos_Raw_get_x27___boxed(O, O, O) -> O; // String.Pos.Raw.get' (boxed)
-        l_String_Pos_Raw_isValidForSlice(O, O) -> u8; // String.Pos.Raw.isValidForSlice def (@& Object, @& TObject) : UInt8
-        l_String_Pos_Raw_isValidForSlice___boxed(O, O) -> O; // String.Pos.Raw.isValidForSlice (boxed)
         l_String_Pos_Raw_next_x27___boxed(O, O, O) -> O; // String.Pos.Raw.next' (boxed)
         l_String_Pos_Raw_offsetOfPos(O, O) -> O; // String.Pos.Raw.offsetOfPos def (@& Object, @& TObject) : TObject
         l_String_Pos_Raw_offsetOfPosAux(O, O, O, O) -> O; // String.Pos.Raw.offsetOfPosAux def (@& Object, @& TObject, TObject, TObject) : TObject
@@ -5483,22 +5481,12 @@ lean_obj::export! {
         l_String_Slice_Pos_get___redArg___boxed(O, O) -> O; // String.Slice.Pos.get._redArg (boxed)
         l_String_Slice_Pos_get_x21(O, O) -> u32; // String.Slice.Pos.get! def (@& Object, @& TObject) : UInt32
         l_String_Slice_Pos_get_x21___boxed(O, O) -> O; // String.Slice.Pos.get! (boxed)
-        l_String_Slice_Pos_get_x3f(O, O) -> O; // String.Slice.Pos.get? def (@& Object, @& TObject) : TObject
-        l_String_Slice_Pos_get_x3f___boxed(O, O) -> O; // String.Slice.Pos.get? (boxed)
-        l_String_Slice_Pos_next(O, O, O) -> O; // String.Slice.Pos.next def (@& Object, @& TObject, Erased) : TObject
         l_String_Slice_Pos_nextFast(O, O, O) -> O; // String.Slice.Pos.nextFast def (@& Object, @& TObject, Erased) : TObject
         l_String_Slice_Pos_nextFast___boxed(O, O, O) -> O; // String.Slice.Pos.nextFast (boxed)
         l_String_Slice_Pos_nextFast___redArg(O, O) -> O; // String.Slice.Pos.nextFast._redArg def (@& Object, @& TObject) : TObject
         l_String_Slice_Pos_nextFast___redArg___boxed(O, O) -> O; // String.Slice.Pos.nextFast._redArg (boxed)
-        l_String_Slice_Pos_next___boxed(O, O, O) -> O; // String.Slice.Pos.next (boxed)
-        l_String_Slice_Pos_next___redArg(O, O) -> O; // String.Slice.Pos.next._redArg def (@& Object, @& TObject) : TObject
-        l_String_Slice_Pos_next___redArg___boxed(O, O) -> O; // String.Slice.Pos.next._redArg (boxed)
         l_String_Slice_Pos_next_x21(O, O) -> O; // String.Slice.Pos.next! def (@& Object, @& TObject) : TObject
         l_String_Slice_Pos_next_x21___boxed(O, O) -> O; // String.Slice.Pos.next! (boxed)
-        l_String_Slice_Pos_next_x3f(O, O) -> O; // String.Slice.Pos.next? def (@& Object, @& TObject) : TObject
-        l_String_Slice_Pos_next_x3f___boxed(O, O) -> O; // String.Slice.Pos.next? (boxed)
-        l_String_Slice_Pos_nextn(O, O, O) -> O; // String.Slice.Pos.nextn def (@& Object, TObject, TObject) : TObject
-        l_String_Slice_Pos_nextn___boxed(O, O, O) -> O; // String.Slice.Pos.nextn (boxed)
         l_String_Slice_Pos_ofReplaceEnd(O, O, O) -> O; // String.Slice.Pos.ofReplaceEnd def (@& Object, @& TObject, @& TObject) : TObject
         l_String_Slice_Pos_ofReplaceEnd___boxed(O, O, O) -> O; // String.Slice.Pos.ofReplaceEnd (boxed)
         l_String_Slice_Pos_ofReplaceEnd___redArg(O) -> O; // String.Slice.Pos.ofReplaceEnd._redArg def (@& TObject) : TObject
@@ -5663,6 +5651,31 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_panic___at___00String_Slice_Pos_get_x21_spec__0___boxed__const__1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" box u32 65] meta [];
+    port "String.Pos.Raw.isValidForSlice" = crate::core_data::init::data::string::slice::pos_raw_is_valid_for_slice {
+        fn l_String_Pos_Raw_isValidForSlice(x0: &lean_types::init::data::string::defs::Slice, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l_String_Pos_Raw_isValidForSlice___boxed;
+    }
+    port "String.Slice.Pos.get?" = crate::core_data::init::data::string::slice::slice_pos_get_q {
+        fn l_String_Slice_Pos_get_x3f(x0: &lean_types::init::data::string::defs::Slice, x1: &lean_types::init::data::string::defs::SlicePos) -> lean_types::Option<lean_types::Boxed<u32>>;
+        boxed l_String_Slice_Pos_get_x3f___boxed;
+    }
+    port "String.Slice.Pos.next" = crate::core_data::init::data::string::slice::slice_pos_next {
+        fn l_String_Slice_Pos_next(x0: &lean_types::init::data::string::defs::Slice, x1: &lean_types::init::data::string::defs::SlicePos, x2: _ O) -> lean_types::init::data::string::defs::SlicePos;
+        boxed l_String_Slice_Pos_next___boxed;
+        red_arg l_String_Slice_Pos_next___redArg(x0 borrowed, x1 borrowed) boxed l_String_Slice_Pos_next___redArg___boxed;
+    }
+    port "String.Slice.Pos.next?" = crate::core_data::init::data::string::slice::slice_pos_next_q {
+        fn l_String_Slice_Pos_next_x3f(x0: &lean_types::init::data::string::defs::Slice, x1: &lean_types::init::data::string::defs::SlicePos) -> lean_types::Option<lean_types::init::data::string::defs::SlicePos>;
+        boxed l_String_Slice_Pos_next_x3f___boxed;
+    }
+    port "String.Slice.Pos.nextn" = crate::core_data::init::data::string::slice::slice_pos_nextn {
+        fn l_String_Slice_Pos_nextn(x0: &lean_types::init::data::string::defs::Slice, x1: lean_types::init::data::string::defs::SlicePos, x2: lean_obj::Nat) -> lean_types::init::data::string::defs::SlicePos;
+        boxed l_String_Slice_Pos_nextn___boxed;
+    }
+    port "_private.Init.Data.String.Basic.0.String.Pos.Raw.substrEq.loop" = crate::core_data::init::data::string::substring::string_pos_raw_substr_eq_loop {
+        fn l___private_Init_Data_String_Basic_0__String_Pos_Raw_substrEq_loop(x0: &lean_obj::LString, x1: &lean_obj::LString, x2: lean_types::init::prelude::PosRaw, x3: lean_types::init::prelude::PosRaw, x4: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l___private_Init_Data_String_Basic_0__String_Pos_Raw_substrEq_loop___boxed;
+    }
     port "String.firstDiffPos" = crate::core_data::init::data::string::basic::string_first_diff_pos {
         fn l_String_firstDiffPos(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_types::init::prelude::PosRaw;
         boxed l_String_firstDiffPos___boxed;
@@ -5968,6 +5981,76 @@ lean_obj::export! {
     port "_private.Init.Data.String.Extra.0.String.removeNumLeadingSpaces" = crate::core_data::init::data::string::extra::string_remove_num_leading_spaces {
         fn l___private_Init_Data_String_Extra_0__String_removeNumLeadingSpaces(x0: lean_obj::Nat, x1: &lean_obj::LString) -> lean_obj::LString;
         boxed l___private_Init_Data_String_Extra_0__String_removeNumLeadingSpaces___boxed;
+    }
+}
+
+lean_obj::export! {
+    module init_data_string_findpos = "Init.Data.String.FindPos";
+    initializers runtime_initialize_Init_Data_String_FindPos, meta_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+    imports [
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances;
+        Init_Data_String_Lemmas_Basic: runtime_initialize_Init_Data_String_Lemmas_Basic, initialize_Init_Data_String_Lemmas_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_String_OrderInstances, runtime_initialize_Init_Data_String_Lemmas_Basic] meta [];
+    forward [
+        l_String_Pos_prev(O, O, O) -> O; // String.Pos.prev def (Object, @& TObject, Erased) : TObject
+        l_String_Pos_prev___boxed(O, O, O) -> O; // String.Pos.prev (boxed)
+        l_String_Pos_prev___redArg(O, O) -> O; // String.Pos.prev._redArg def (Object, @& TObject) : TObject
+        l_String_Pos_prev___redArg___boxed(O, O) -> O; // String.Pos.prev._redArg (boxed)
+        l_String_Pos_prev_x21(O, O) -> O; // String.Pos.prev! def (Object, @& TObject) : TObject
+        l_String_Pos_prev_x21___boxed(O, O) -> O; // String.Pos.prev! (boxed)
+        l_String_Pos_prev_x3f(O, O) -> O; // String.Pos.prev? def (Object, @& TObject) : TObject
+        l_String_Pos_prev_x3f___boxed(O, O) -> O; // String.Pos.prev? (boxed)
+        l_String_Pos_prevn(O, O, O) -> O; // String.Pos.prevn def (Object, TObject, TObject) : TObject
+        l_String_Slice_Pos_prev(O, O, O) -> O; // String.Slice.Pos.prev def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_Pos_prev___boxed(O, O, O) -> O; // String.Slice.Pos.prev (boxed)
+        l_String_Slice_Pos_prev___redArg(O, O) -> O; // String.Slice.Pos.prev._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_prev___redArg___boxed(O, O) -> O; // String.Slice.Pos.prev._redArg (boxed)
+        l_String_Slice_Pos_prev_x21(O, O) -> O; // String.Slice.Pos.prev! def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_prev_x21___boxed(O, O) -> O; // String.Slice.Pos.prev! (boxed)
+        l_String_Slice_Pos_prev_x3f(O, O) -> O; // String.Slice.Pos.prev? def (@& Object, @& TObject) : TObject
+        l_String_Slice_Pos_prev_x3f___boxed(O, O) -> O; // String.Slice.Pos.prev? (boxed)
+        l_String_Slice_findNextPos(O, O, O) -> O; // String.Slice.findNextPos def (@& TObject, @& Object, Erased) : TObject
+        l_String_Slice_findNextPos___boxed(O, O, O) -> O; // String.Slice.findNextPos (boxed)
+        l_String_Slice_findNextPos___redArg(O, O) -> O; // String.Slice.findNextPos._redArg def (@& TObject, @& Object) : TObject
+        l_String_Slice_findNextPos___redArg___boxed(O, O) -> O; // String.Slice.findNextPos._redArg (boxed)
+        l_String_Slice_posGE(O, O, O) -> O; // String.Slice.posGE def (@& Object, TObject, Erased) : TObject
+        l_String_Slice_posGE___boxed(O, O, O) -> O; // String.Slice.posGE (boxed)
+        l_String_Slice_posGE___redArg(O, O) -> O; // String.Slice.posGE._redArg def (@& Object, TObject) : TObject
+        l_String_Slice_posGE___redArg___boxed(O, O) -> O; // String.Slice.posGE._redArg (boxed)
+        l_String_Slice_posGT(O, O, O) -> O; // String.Slice.posGT def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_posGT___boxed(O, O, O) -> O; // String.Slice.posGT (boxed)
+        l_String_Slice_posGT___redArg(O, O) -> O; // String.Slice.posGT._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_posGT___redArg___boxed(O, O) -> O; // String.Slice.posGT._redArg (boxed)
+        l_String_Slice_posLT(O, O, O) -> O; // String.Slice.posLT def (@& Object, @& TObject, Erased) : TObject
+        l_String_Slice_posLT___boxed(O, O, O) -> O; // String.Slice.posLT (boxed)
+        l_String_Slice_posLT___redArg(O, O) -> O; // String.Slice.posLT._redArg def (@& Object, @& TObject) : TObject
+        l_String_Slice_posLT___redArg___boxed(O, O) -> O; // String.Slice.posLT._redArg (boxed)
+        l_String_posGE(O, O, O) -> O; // String.posGE def (Object, TObject, Erased) : TObject
+        l_String_posGE___redArg(O, O) -> O; // String.posGE._redArg def (Object, TObject) : TObject
+        l_String_posGT(O, O, O) -> O; // String.posGT def (Object, @& TObject, Erased) : TObject
+        l_String_posGT___boxed(O, O, O) -> O; // String.posGT (boxed)
+        l_String_posGT___redArg(O, O) -> O; // String.posGT._redArg def (Object, @& TObject) : TObject
+        l_String_posGT___redArg___boxed(O, O) -> O; // String.posGT._redArg (boxed)
+        l_String_posLE(O, O) -> O; // String.posLE def (Object, TObject) : TObject
+        l_String_posLT(O, O, O) -> O; // String.posLT def (Object, @& TObject, Erased) : TObject
+        l_String_posLT___boxed(O, O, O) -> O; // String.posLT (boxed)
+        l_String_posLT___redArg(O, O) -> O; // String.posLT._redArg def (Object, @& TObject) : TObject
+        l_String_posLT___redArg___boxed(O, O) -> O; // String.posLT._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "String.Slice.posLE" = crate::core_data::init::data::string::find_pos::slice_pos_le {
+        fn l_String_Slice_posLE(x0: &lean_types::init::data::string::defs::Slice, x1: lean_types::init::prelude::PosRaw) -> lean_types::init::data::string::defs::SlicePos;
+        boxed l_String_Slice_posLE___boxed;
+    }
+    port "String.Slice.Pos.prevn" = crate::core_data::init::data::string::find_pos::slice_pos_prevn {
+        fn l_String_Slice_Pos_prevn(x0: &lean_types::init::data::string::defs::Slice, x1: lean_types::init::data::string::defs::SlicePos, x2: lean_obj::Nat) -> lean_types::init::data::string::defs::SlicePos;
+        boxed l_String_Slice_Pos_prevn___boxed;
     }
 }
 
@@ -15566,5 +15649,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
 }
