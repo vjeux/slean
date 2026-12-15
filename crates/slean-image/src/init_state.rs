@@ -47,6 +47,9 @@ static CELL_WRITERS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 static RERUN: Mutex<Vec<Shared<Obj>>> = Mutex::new(Vec::new());
 /// The state the last import image loaded holds, until [`restore`] takes it.
 static LOADED: Mutex<Option<Shared<Obj>>> = Mutex::new(None);
+/// The objects the last recording's walks skip ([`skip_set`]): the import's environment and its
+/// nearest objects, by address (live until the import's save).
+static SKIPPED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
 /// What a state holds, for logs and measurements.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -112,6 +115,7 @@ fn pair(a: Obj, b: Obj) -> Obj {
 /// recording already runs (nothing is then kept for this import).
 pub fn begin() -> bool {
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    SKIPPED.lock().unwrap_or_else(|e| e.into_inner()).clear();
     if !lean_obj::init_snapshot::start() {
         return false;
     }
@@ -196,7 +200,10 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
         .filter_map(|(i, (_, old, _))| Some((i as u32, old.clone()?)))
         .collect();
     let t = std::time::Instant::now();
+    let skip = skip_set(skip);
+    *SKIPPED.lock().unwrap_or_else(|e| e.into_inner()) = skip.iter().copied().collect();
     let base = Baseline::build(&roots)?;
+    let indexed_in = t.elapsed();
     let mut rw = Rewrite::new(&base, skip);
     // No walk for external objects here: through the initializers' interpreted closures the values
     // reach the whole environment (tens of millions of objects for Mathlib), which the image's
@@ -227,8 +234,10 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
         rerun: 0,
     };
     stats!(
-        "slean-image: initializers' state: {} older objects indexed, {} references to them, {} copies, in {:?}",
+        "slean-image: initializers' state: {} older objects indexed (in {:?}), {} newer objects walked, {} references to the older ones, {} copies, in {:?}",
         base.index.len(),
+        indexed_in,
+        rw.memo.len(),
         rw.patches.len(),
         rw.dirty.len(),
         t.elapsed()
@@ -254,6 +263,50 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
     Ok(summary)
 }
 
+/// How many steps from the objects to skip [`skip_set`] reaches.
+const SKIP_DEPTH: usize = 3;
+/// The most objects [`skip_set`] gathers.
+const SKIP_CAP: usize = 1 << 20;
+
+/// The objects the walks of a recording skip: `roots` (the import's environment) and the objects
+/// within [`SKIP_DEPTH`] steps of them ([`path_children`]), at most [`SKIP_CAP`]. The initializers'
+/// interpreted closures hold the environments they ran in, earlier versions of the import's,
+/// whose objects past their first levels it shares (its kernel environment's maps, its
+/// extensions' states): a walk entering one stops there instead of covering the environment
+/// (olean/db's control: 4.2 million objects walked, the budget's, with the final environment
+/// alone skipped).
+fn skip_set(roots: &[Obj]) -> HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>> {
+    let mut set: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>> = HashSet::default();
+    let mut frontier: Vec<Obj> = roots
+        .iter()
+        .filter(|o| o.unbox().is_none())
+        .cloned()
+        .collect();
+    set.extend(frontier.iter().map(|o| o.addr()));
+    for _ in 0..SKIP_DEPTH {
+        let mut next = Vec::new();
+        for o in &frontier {
+            for k in path_children(o) {
+                if set.len() >= SKIP_CAP {
+                    return set;
+                }
+                if k.unbox().is_none() && set.insert(k.addr()) {
+                    next.push(k);
+                }
+            }
+        }
+        frontier = next;
+    }
+    set
+}
+
+/// The addresses the last recording skipped ([`skip_set`]), for the save's search of the values
+/// holding an external object ([`without_refused`]): the import's environment, which the save's
+/// root is, keeps them alive until then.
+pub(crate) fn skipped() -> Vec<usize> {
+    SKIPPED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// The children of an object as the baseline's paths walk them: constructor and closure fields
 /// and array elements. A reference cell's or a thunk's value is not followed: the recording may
 /// have set or computed it (a hit's own differs), so such an object is a leaf.
@@ -274,6 +327,7 @@ fn path_children(o: &Obj) -> Vec<Obj> {
 /// holding it (a registry\'s older elements hold the builtin initialization\'s Rust closures, which
 /// no image can hold), and a hit resolves the reference against its own cells, which its own
 /// builtin initialization filled the same way.
+#[derive(Default)]
 struct Baseline {
     index: HashMap<usize, (u32, Vec<u32>), std::hash::BuildHasherDefault<AddrHasher>>,
 }
@@ -319,7 +373,7 @@ impl Baseline {
 /// one copied (each copy `dirty`: a hit rebuilds it), every other object kept as it is.
 struct Rewrite<'a> {
     base: &'a Baseline,
-    /// Objects kept as they are without being walked ([`end_skipping`]).
+    /// Objects kept as they are without being walked ([`skip_set`]).
     skip: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>>,
     /// Each object visited: its copy, or none when it needs none.
     memo: HashMap<usize, Option<Obj>, std::hash::BuildHasherDefault<AddrHasher>>,
@@ -332,10 +386,13 @@ fn nat(n: usize) -> Obj {
 }
 
 impl<'a> Rewrite<'a> {
-    fn new(base: &'a Baseline, skip: &[Obj]) -> Rewrite<'a> {
+    fn new(
+        base: &'a Baseline,
+        skip: HashSet<usize, std::hash::BuildHasherDefault<AddrHasher>>,
+    ) -> Rewrite<'a> {
         Rewrite {
             base,
-            skip: skip.iter().map(|o| o.addr()).collect(),
+            skip,
             memo: HashMap::default(),
             patches: Vec::new(),
             dirty: Vec::new(),
@@ -1096,6 +1153,25 @@ mod tests {
         let fresh = bs[1].ctor().unwrap();
         assert_eq!(fresh.field(0).unbox(), Some(7));
         assert!(fresh.field(1).ptr_eq(&o1));
+
+        // an earlier version of the environment (an interpreted closure's), sharing an object two
+        // steps below the skipped one, is walked down to that object only
+        let shared = Obj::new_ctor(0, [registry(1)], 0).finish();
+        let final_env =
+            Obj::new_ctor(0, [Obj::new_ctor(0, [shared.clone()], 0).finish()], 0).finish();
+        let set = skip_set(std::slice::from_ref(&final_env));
+        assert!(set.contains(&shared.addr()) && set.contains(&final_env.addr()));
+        let earlier =
+            Obj::new_ctor(0, [Obj::new_ctor(0, [shared.clone()], 0).finish()], 0).finish();
+        let empty = Baseline::default();
+        let mut rw = Rewrite::new(&empty, set);
+        rw.value(&earlier).unwrap();
+        assert!(rw.memo.contains_key(&shared.addr()), "met");
+        assert_eq!(
+            rw.memo.len(),
+            3,
+            "earlier, its field and the shared object, not below it"
+        );
 
         // an object the importer names to skip (its environment, which the interpreted closures hold)
         // is kept as it is, not walked: an older object behind it is not referred to
