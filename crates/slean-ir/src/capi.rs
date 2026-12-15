@@ -11,8 +11,6 @@
 use std::sync::{Arc, OnceLock, RwLock};
 
 use lean_calls::init::prelude as lprelude;
-use lean_calls::lean::compiler::ir::compiler_m as ir_compiler_m;
-use lean_calls::lean::compiler::{export_attr, init_attr, mod_pkg_ext, name_mangling};
 use lean_obj::ffi::{as_raw, into_raw};
 use lean_obj::{LString, Nat, Obj as LObj, Value};
 use lean_types::init::prelude::Name as LName;
@@ -280,11 +278,10 @@ impl LeanEnv {
     /// The imported module that declares `f`, if any: a key (its name's object, which the imports
     /// keep alive) and the module.
     fn imported_module(&self, f: &Name) -> Option<(usize, ImportedModule)> {
-        use lean_calls::lean::environment as lenv;
         let env = self.env();
-        let opt_idx = lenv::get_module_idx_for_q(env, &name_obj(intern(f)));
+        let opt_idx = slean_env::environment::get_module_idx_for_q(env, &name_obj(intern(f)));
         let idx = opt_idx.get()?;
-        let names = lenv::all_imported_module_names(env);
+        let names = slean_env::environment::all_imported_module_names(env);
         let name = idx.to_u64().and_then(|i| names.get(i as usize))?.clone();
         Some((
             as_raw(&name) as usize,
@@ -297,7 +294,10 @@ impl LeanEnv {
 
     /// An imported module's name and its initializer's symbol.
     fn module_init_symbol(&self, m: &ImportedModule) -> (Name, String) {
-        let pkg = mod_pkg_ext::get_module_package_by_idx_q(self.env(), &m.idx);
+        let pkg = slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+            self.env(),
+            &m.idx,
+        );
         let module_name = name_of(name_id(m.name.as_obj()));
         let init = crate::name::module_init_fn_name(
             &module_name,
@@ -367,9 +367,9 @@ impl LeanEnv {
     /// `find_ir_decl` / `find_ir_decl_boxed`: the `Option Decl` of `f`.
     fn find_decl(&self, f: FnId, boxed: bool) -> lean_types::Option<IrDecl> {
         let find = if boxed {
-            ir_compiler_m::find_interp_decl_boxed
+            slean_compiler_ir::compiler::ir::compiler_m::find_interp_decl_boxed
         } else {
-            ir_compiler_m::find_interp_decl
+            slean_compiler_ir::compiler::ir::compiler_m::find_interp_decl
         };
         find(self.env().clone(), name_obj(f))
     }
@@ -403,28 +403,40 @@ impl Env for LeanEnv {
     }
 
     fn symbol_stem(&self, f: &Name) -> String {
-        mod_pkg_ext::get_symbol_stem(self.env().clone(), name_obj(intern(f)))
-            .as_str()
-            .to_string()
+        slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
+            self.env().clone(),
+            name_obj(intern(f)),
+        )
+        .as_str()
+        .to_string()
     }
 
     fn native_names(&self, f: &Name) -> (String, String) {
-        let s = mod_pkg_ext::get_symbol_stem(self.env().clone(), name_obj(intern(f)));
+        let s = slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem(
+            self.env().clone(),
+            name_obj(intern(f)),
+        );
         // `mk_mangled_boxed_name(mangled)` takes a new reference to the stem, which C++ keeps:
         // the stem is shared, so the append copies it, as in C++.
-        let b = name_mangling::mk_mangled_boxed_name(s.clone());
+        let b = slean_compiler_ir::compiler::name_mangling::mk_mangled_boxed_name(s.clone());
         (s.as_str().to_string(), b.as_str().to_string())
     }
 
     fn export_name(&self, f: &Name) -> Option<String> {
         // `name::get_string`: the last string component.
-        self.name_query(export_attr::get_export_name_for_q, f)
-            .map(|n| n.last_str().unwrap_or_default().to_string())
+        self.name_query(
+            slean_compiler_ir::compiler::export_attr::get_export_name_for_q,
+            f,
+        )
+        .map(|n| n.last_str().unwrap_or_default().to_string())
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {
-        self.name_query(init_attr::get_init_fn_name_for_q, f)
-            .is_some()
+        self.name_query(
+            slean_compiler_ir::compiler::init_attr::get_init_fn_name_for_q,
+            f,
+        )
+        .is_some()
     }
 
     fn module_has_native_code(&self, f: &Name) -> bool {
@@ -453,18 +465,23 @@ impl Env for LeanEnv {
     }
 
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
-        self.name_query(init_attr::get_regular_init_fn_name_for_q, f)
+        self.name_query(
+            slean_compiler_ir::compiler::init_attr::get_regular_init_fn_name_for_q,
+            f,
+        )
     }
 
     fn sorry_dep(&self, f: &Name) -> Option<Name> {
-        self.name_query(ir_compiler_m::get_sorry_dep, f)
+        self.name_query(
+            slean_compiler_ir::compiler::ir::compiler_m::get_sorry_dep,
+            f,
+        )
     }
 
     fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
-        use lean_calls::lean::util::profile;
         // `time_task t("interpretation", opts, fn)` in `with_interpreter`: nothing to time with the
         // profiler off.
-        if !profile::get_profiler(self.opts().clone()) {
+        if !slean_data::util::profile::get_profiler(self.opts().clone()) {
             return f();
         }
         /// The `Unit → α` closure `profileit` applies once: its fixed argument boxes the address
@@ -506,7 +523,7 @@ impl Env for LeanEnv {
         let prefer = name_obj(
             *PREFER.get_or_init(|| intern(&Name::from_dotted("interpreter.prefer_native"))),
         );
-        lean_calls::lean::data::options::option_get_bool(self.opts().clone(), prefer, true)
+        slean_data::data::options::option_get_bool(self.opts().clone(), prefer, true)
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
@@ -522,10 +539,12 @@ impl Env for LeanEnv {
     }
 
     fn main_returns_uint32(&self) -> bool {
-        use lean_calls::lean::environment as lenv;
         // Reading the `ConstantInfo` of `main` in the kernel environment.
-        let kenv = lenv::to_kernel_env(self.env().clone());
-        let o = lenv::environment_find_q(kenv, name_obj(intern(&Name::from_dotted("main"))));
+        let kenv = slean_env::environment::to_kernel_env(self.env().clone());
+        let o = slean_env::environment::kernel_find_q(
+            kenv,
+            name_obj(intern(&Name::from_dotted("main"))),
+        );
         o.get()
             .is_some_and(|ci| type_returns_uint32(LiveObj(raw(ci))).unwrap_or(false))
     }
@@ -561,7 +580,7 @@ impl crate::jit::JitEnv for LeanEnv {
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
         // the interpreter until that environment is ready.
         let n = name_obj(intern(f));
-        if lean_calls::lean::environment::get_module_idx_for_q(self.env(), &n)
+        if slean_env::environment::get_module_idx_for_q(self.env(), &n)
             .get()
             .is_none()
             && lean_calls::init::system::io::get_task_state(&self.env().checked()) != 2

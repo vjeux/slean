@@ -17,6 +17,12 @@ lean-types = { path = "../lean-types", optional = true }
 lean-calls = { path = "../lean-calls", optional = true }
 # Only with `capi`: the target Lean's entry point signatures (spec 036 FR3).
 slean-version = { path = "../slean-version", optional = true }
+# Only with `capi`: the ports its entry points call directly (spec 016 FR54, no lean-calls crossing):
+# the environment's module index (slean-env), the IR declarations (slean-compiler-ir), options
+# (slean-data).
+slean-env = { path = "../slean-env", optional = true }
+slean-compiler-ir = { path = "../slean-compiler-ir", optional = true }
+slean-data = { path = "../slean-data", optional = true }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }
 cranelift-module = { workspace = true }
@@ -46,7 +52,15 @@ windows-sys = { workspace = true, features = [
 # The C entry points of Lean's interpreter (lean_eval_const, ...), for binaries that link Lean's
 # compiled frontend and use slean-ir instead of ir_interpreter.cpp. Written on the safe API
 # (lean-obj, lean-calls), bound at link time: only such binaries reference them.
-capi = ["dep:lean-obj", "dep:lean-types", "dep:lean-calls", "dep:slean-version"]
+capi = [
+    "dep:lean-obj",
+    "dep:lean-types",
+    "dep:lean-calls",
+    "dep:slean-version",
+    "dep:slean-env",
+    "dep:slean-compiler-ir",
+    "dep:slean-data",
+]
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
 # count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).
 memcheck = []
