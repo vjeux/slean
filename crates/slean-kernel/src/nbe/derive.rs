@@ -226,6 +226,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             return Ok(Hot::Never);
         }
         self.derived.derivations += 1;
+        // A derived rule names values of this session: the open regions keep them (spec 014 FR30).
+        self.region_keep();
         self.derived.hot.insert((c, ls), Hot::Deriving);
         let f = self.mk_const(c, ls);
         let mut slots: Vec<Slot> = (0..arity)

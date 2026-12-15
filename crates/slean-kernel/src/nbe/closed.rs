@@ -92,6 +92,14 @@ pub(crate) struct Noted {
     steps: u64,
 }
 
+impl Noted {
+    /// The noted weak head normal form (spec 014 FR30's check after a rollback).
+    #[cfg(debug_assertions)]
+    pub(crate) fn whnf(&self) -> V {
+        self.whnf
+    }
+}
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {

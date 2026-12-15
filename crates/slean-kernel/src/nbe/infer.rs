@@ -122,6 +122,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 checked: true,
             };
             self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
+            self.log(super::region::Undo::Infer(slot as u32));
             return Ok(t);
         }
         if infer_only && let Some(&(t, _)) = self.infer_memo[1].get(&key) {
@@ -145,6 +146,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 self.infer_cache[slot] = InferEntry { env: env.0, ..c };
                 self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
+                self.log(super::region::Undo::Infer(slot as u32));
                 return Ok(c.t);
             }
         }
@@ -159,6 +161,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.uparams
         };
         self.infer_memo[infer_only as usize].insert(key, (t, tag));
+        self.log(super::region::Undo::InferMemo(infer_only as u8, key));
         let entry = InferEntry {
             e: e.0,
             env: env.0,
@@ -169,9 +172,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         self.infer_cache[slot] = entry;
         self.dirty[super::D_INFER].mark(slot, INFER_CACHE);
+        self.log(super::region::Undo::Infer(slot as u32));
         if proj {
             self.infer_proj[pslot] = entry;
             self.dirty[super::D_INFER_PROJ].mark(pslot, INFER_PROJ);
+            self.log(super::region::Undo::InferProj(pslot as u32));
         }
         Ok(t)
     }
@@ -305,6 +310,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     && !self.open(bt)
                 {
                     self.pi_typed_ty.insert(p.0, bt);
+                    self.log(super::region::Undo::PiTyped(p.0));
                 }
                 Ok(p)
             }
@@ -585,6 +591,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let sub = self.mk_sub(c, &d.cval().level_params, ls);
         let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;
         self.const_ty.insert((c, ls), t);
+        self.log(super::region::Undo::ConstTy(c, ls));
         Ok(t)
     }
 

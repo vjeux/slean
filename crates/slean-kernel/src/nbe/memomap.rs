@@ -122,6 +122,44 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         }
     }
 
+    /// Removes `k`'s entry, if any (spec 014 FR30: a region's entries go when it is rolled
+    /// back): the entries after it in its run move back over the hole, so that every entry
+    /// stays reachable from its home slot.
+    pub(crate) fn remove(&mut self, k: &K) {
+        let h = k.hash32();
+        let mut i = self.home(h);
+        loop {
+            let s = &self.slots[i];
+            if s.0 == 0 {
+                return;
+            }
+            if s.0 == h && s.1 == *k {
+                break;
+            }
+            i = (i + 1) & self.mask;
+        }
+        let mut j = i;
+        loop {
+            j = (j + 1) & self.mask;
+            let s = self.slots[j];
+            if s.0 == 0 {
+                break;
+            }
+            let home = self.home(s.0);
+            let movable = if i <= j {
+                home <= i || home > j
+            } else {
+                home <= i && home > j
+            };
+            if movable {
+                self.slots[i] = s;
+                i = j;
+            }
+        }
+        self.slots[i] = (0, K::default(), V::default());
+        self.len -= 1;
+    }
+
     /// Drops every entry, keeping the slots: a map at [`MAX_SLOTS`] that would grow.
     #[cold]
     #[inline(never)]
@@ -167,6 +205,12 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         self.len
     }
 
+    /// Its entries (spec 014 FR30's check after a rollback).
+    #[cfg(debug_assertions)]
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (&K, &V)> {
+        self.slots.iter().filter(|s| s.0 != 0).map(|s| (&s.1, &s.2))
+    }
+
     /// The heap bytes of its slots.
     pub(crate) fn bytes(&self) -> usize {
         self.slots.capacity() * std::mem::size_of::<(u32, K, V)>()
@@ -201,6 +245,29 @@ mod tests {
         s.insert((u32::MAX, 0), ());
         assert!(s.contains_key(&(u32::MAX, 0)));
         assert!(!s.contains_key(&(0, u32::MAX)));
+    }
+
+    /// spec 014 FR30: entries removed from a memo map, in any order and across growths, are gone,
+    /// and every other entry still has its value.
+    #[test]
+    fn a_memo_map_keeps_what_is_left_after_removals() {
+        let mut m: MemoMap<(u32, u32), u32> = MemoMap::with_capacity(4);
+        for i in 0..3000u32 {
+            m.insert((i % 7, i), i);
+        }
+        let gone = |i: u32| i % 5 == 2 || (2000..2600).contains(&i);
+        for i in (0..3000u32).rev().filter(|&i| gone(i) && i % 2 == 0) {
+            m.remove(&(i % 7, i));
+        }
+        for i in (0..3000u32).filter(|&i| gone(i) && i % 2 == 1) {
+            m.remove(&(i % 7, i));
+        }
+        // Removing what is not there changes nothing.
+        m.remove(&(9, 9));
+        for i in 0..3000u32 {
+            assert_eq!(m.get(&(i % 7, i)).copied(), (!gone(i)).then_some(i), "{i}");
+        }
+        assert_eq!(m.len(), (0..3000u32).filter(|&i| !gone(i)).count());
     }
 
     /// spec 014 FR17: a map stops growing at its bound and empties instead, its entries a cache's:
