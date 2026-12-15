@@ -409,30 +409,12 @@ pub fn run_linters(
             |m| {
                 let linters: LArray<Linter> =
                     linters(crate::lean_globals::lean::elab::command::LINTERS_REF.get());
-                let _ = crate::info_tree::batch::next_linter_epoch();
                 let mut produced = Produced::new();
                 let proof_cache_mark = crate::proof_cache::linters_mark(m);
-                // spec 023 FR8: when tracing is off and the command is not wrapped in
-                // `set_option ... in` (and no unknown `linter.*` set option is enabled), skip
-                // built-in linters whose option is `false` without state save/restore or closure
-                // dispatch.
-                let cmd_opts = options(m)?;
-                let can_fast_skip = !cmd_opts.has_trace()
-                    && !crate::info_tree::batch::stx_is_set_option_in(&stx)
-                    && !crate::info_tree::batch::has_unknown_true_linter_opt(&cmd_opts);
-                let main_mod = can_fast_skip.then(|| {
-                    slean_env::environment::main_module(&m.with_state(|s| s.env().clone()))
-                });
                 for linter in linters.iter() {
                     let n = linter.name().clone();
-                    if let Some(ref mm) = main_mod
-                        && crate::info_tree::batch::builtin_linter_enabled(&n, &cmd_opts, mm)
-                            == Some(false)
-                    {
-                        continue;
-                    }
                     // built only when a trace option is set: the node reads it only then
-                    let tag = cmd_opts.has_trace().then(|| {
+                    let tag = options(m)?.has_trace().then(|| {
                         lean_calls::init::data::to_string::name::to_string(n.clone(), true)
                     });
                     with_trace_node(

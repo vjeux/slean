@@ -75,7 +75,6 @@ pub mod inherit_doc;
 pub mod open;
 pub mod info_tree {
     pub mod basic;
-    pub mod batch;
     pub mod inlay_hints;
     pub mod main;
     pub mod types;

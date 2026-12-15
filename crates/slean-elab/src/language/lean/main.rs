@@ -572,24 +572,7 @@ pub fn process_do_elab(
         scope.opts(),
         slean_env::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
-    // spec 023 FR8: per-command non-LSP batch InfoTree policy.
-    let orig_info_enabled = init.info_state().enabled();
-    let batch_policy = if crate::info_tree::batch::is_batch() {
-        let main_mod = slean_env::environment::main_module(init.env());
-        let linters = crate::info_tree::batch::registered_linters();
-        crate::info_tree::batch::command_policy(scope.opts(), &stx, &main_mod, &linters)
-    } else {
-        crate::info_tree::batch::CommandPolicy::FULL
-    };
-    let auto_elided = orig_info_enabled && !batch_policy.needs_info_tree;
-    let init = if auto_elided {
-        let info = init.info_state().clone().with_enabled(false);
-        init.with_info_state(info)
-    } else {
-        init
-    };
-    let _policy_guard = crate::info_tree::batch::apply_command_policy(batch_policy, auto_elided);
-    let (output, ((), mut cmd_state)) = with_isolated_streams(isolate_stderr, || {
+    let (output, ((), cmd_state)) = with_isolated_streams(isolate_stderr, || {
         lean_obj::monad::Layer::run_io(&cmd_ctx, init, |m| {
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
@@ -614,10 +597,6 @@ pub fn process_do_elab(
             }
         })
     });
-    if auto_elided && !cmd_state.info_state().enabled() {
-        let info = cmd_state.info_state().clone().with_enabled(true);
-        cmd_state = cmd_state.with_info_state(info);
-    }
     let mut messages = cmd_state.messages().clone();
     if !output.as_str().is_empty() {
         use lean_types::lean::message::{BaseMessage, MessageSeverity};
@@ -1183,126 +1162,75 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             CommandResultSnapshot::mk(snap_base, reported_cmd_state)
         }),
     );
-    // report info tree when relevant tasks are finished (spec 023 FR8: resolve directly when
-    // InfoTree elision left `trees` empty and no lazy holes exist, avoiding a task spawn and
-    // guarding `get_bang(trees, 0)` against out-of-bounds panics).
-    use lean_containers::PersistentHashMapExt as _;
-    let no_trees = cmd_state.info_state().trees().size().to_small() == Some(0);
-    let no_lazy = cmd_state.info_state().lazy_assignment().is_empty();
-    if no_trees && no_lazy {
-        resolve(
-            &finished_promise,
-            lean_types::lean::language::basic::SnapshotLeaf::mk(snapshot(
-                &PARSE_CMD_DESC,
-                crate::language::basic::of_message_log(
-                    slean_data::lean_globals::lean::message::EMPTY.get().clone(),
-                ),
+    // report info tree when relevant tasks are finished
+    let k = Closure::from_fn_with(
+        vec![
+            ctx.clone().into_obj(),
+            a.begin_pos.clone().into_obj(),
+            scope_head(&cmd_state).opts().clone().into_obj(),
+            finished_promise.clone().into_obj(),
+        ],
+        2,
+        |caps, args| {
+            let ictx = LeanProcessingContext::cast_ref(&caps[0])
+                .to_processing_context()
+                .to_input_context()
+                .clone();
+            let begin_pos = PosRaw::cast_ref(&caps[1]);
+            let opts = Options::cast_ref(&caps[2]);
+            let info_st = lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
+            let info_tree = slean_data::data::persistent_array::get_bang(
+                slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
+                    .get(),
+                info_st.trees(),
+                &Nat::small(0),
+            );
+            let mut msg_log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
+            let elab_info = mk_name(&["Elab", "info"]);
+            if slean_data::util::trace::check_trace_option(
+                &inherited_trace_options(),
+                opts,
+                elab_info.clone(),
+            ) && let Ok(msg) = crate::info_tree::main::info_tree_format(
+                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(info_tree.clone())),
                 LOption::none(),
-                empty_traces(),
-                false,
-            )),
-        );
-    } else {
-        let k = Closure::from_fn_with(
-            vec![
-                ctx.clone().into_obj(),
-                a.begin_pos.clone().into_obj(),
-                scope_head(&cmd_state).opts().clone().into_obj(),
-                finished_promise.clone().into_obj(),
-            ],
-            2,
-            |caps, args| {
-                let ictx = LeanProcessingContext::cast_ref(&caps[0])
-                    .to_processing_context()
-                    .to_input_context()
-                    .clone();
-                let begin_pos = PosRaw::cast_ref(&caps[1]);
-                let opts = Options::cast_ref(&caps[2]);
-                let info_st =
-                    lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
-                let mut msg_log = slean_data::lean_globals::lean::message::EMPTY.get().clone();
-                let info_tree_q = if info_st.trees().size().to_small() == Some(0) {
-                    LOption::none()
-                } else {
-                    let info_tree = slean_data::data::persistent_array::get_bang(
-                        slean_data::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
-                            .get(),
-                        info_st.trees(),
-                        &Nat::small(0),
-                    );
-                    let elab_info = mk_name(&["Elab", "info"]);
-                    if slean_data::util::trace::check_trace_option(
-                        &inherited_trace_options(),
-                        opts,
-                        elab_info.clone(),
-                    ) && let Ok(msg) = crate::info_tree::main::info_tree_format(
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(info_tree.clone())),
-                        LOption::none(),
-                    ) {
-                        use lean_types::lean::message::{MessageData, TraceData};
-                        let data = MessageData::tagged(
-                            mk_name(&["trace"]),
-                            MessageData::trace(
-                                TraceData::mk(
-                                    elab_info,
-                                    LOption::none(),
-                                    0.0,
-                                    0.0,
-                                    true,
-                                    LString::new(""),
-                                ),
-                                slean_data::lean_globals::lean::message::NIL.get().clone(),
-                                LArray::from_vec(vec![
-                                    slean_data::vocab::message::message_of_format(msg),
-                                ]),
-                            ),
-                        );
-                        msg_log = slean_data::vocab::message::add(
-                            info_message(&ictx, begin_pos, data),
-                            msg_log,
-                        );
-                    }
-                    // spec 023 FR8: in non-LSP batch `run_frontend`, extract `.ilean` spans
-                    // per command (when `-i` is active) and drop the `InfoTree` immediately
-                    // instead of holding every command's tree in RAM until EOF.
-                    if crate::info_tree::batch::is_batch() {
-                        if crate::info_tree::batch::writes_ilean() {
-                            crate::info_tree::batch::record_command_ilean_tree(
-                                begin_pos.byte_idx().to_small().unwrap_or(0),
-                                ictx.file_map(),
-                                info_tree,
-                            );
-                        }
-                        LOption::none()
-                    } else {
-                        LOption::some(info_tree)
-                    }
-                };
-                resolve(
-                    &lean_types::init::system::promise::Promise::<
-                        lean_types::lean::language::basic::SnapshotLeaf,
-                    >::cast_ref(&caps[3])
-                    .clone(),
-                    lean_types::lean::language::basic::SnapshotLeaf::mk(snapshot(
-                        &PARSE_CMD_DESC,
-                        crate::language::basic::of_message_log(msg_log),
-                        info_tree_q,
-                        empty_traces(),
-                        false,
-                    )),
+            ) {
+                use lean_types::lean::message::{MessageData, TraceData};
+                let data = MessageData::tagged(
+                    mk_name(&["trace"]),
+                    MessageData::trace(
+                        TraceData::mk(elab_info, LOption::none(), 0.0, 0.0, true, LString::new("")),
+                        slean_data::lean_globals::lean::message::NIL.get().clone(),
+                        LArray::from_vec(vec![slean_data::vocab::message::message_of_format(msg)]),
+                    ),
                 );
-                Obj::boxed(0)
-            },
-        );
-        lean_calls::init::system::io::base_io_chain_task::<
-            lean_types::lean::elab::info_tree::types::InfoState,
-        >(
-            crate::info_tree::basic::info_state_substitute_lazy(cmd_state.info_state().clone()),
-            k.into_obj(),
-            Nat::small(0),
-            true,
-        );
-    }
+                msg_log =
+                    slean_data::vocab::message::add(info_message(&ictx, begin_pos, data), msg_log);
+            }
+            resolve(
+                &lean_types::init::system::promise::Promise::<
+                    lean_types::lean::language::basic::SnapshotLeaf,
+                >::cast_ref(&caps[3])
+                .clone(),
+                lean_types::lean::language::basic::SnapshotLeaf::mk(snapshot(
+                    &PARSE_CMD_DESC,
+                    crate::language::basic::of_message_log(msg_log),
+                    LOption::some(info_tree),
+                    empty_traces(),
+                    false,
+                )),
+            );
+            Obj::boxed(0)
+        },
+    );
+    lean_calls::init::system::io::base_io_chain_task::<
+        lean_types::lean::elab::info_tree::types::InfoState,
+    >(
+        crate::info_tree::basic::info_state_substitute_lazy(cmd_state.info_state().clone()),
+        k.into_obj(),
+        Nat::small(0),
+        true,
+    );
     // report traces when *all* tasks are finished
     let trace_task = if slean_data::util::trace::check_trace_option(
         &inherited_trace_options(),

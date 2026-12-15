@@ -128,11 +128,7 @@ pub fn mk_tactic_info(
 ) -> Res<Info> {
     let elaborator = t.ctx().to_context().elaborator().clone();
     let mctx_after = meta(t).mctx();
-    let goals_after = if slean_elab::info_tree::batch::elide_tactic_before_state() {
-        List::nil()
-    } else {
-        get_unsolved_goal_mvar_ids(t)?
-    };
+    let goals_after = get_unsolved_goal_mvar_ids(t)?;
     Ok(Info::of_tactic_info(TacticInfo::mk(
         ElabInfo::mk(elaborator, stx),
         mctx_before,
@@ -149,20 +145,8 @@ pub fn with_tactic_info_context<R>(
     stx: &Syntax,
     x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
 ) -> Res<R> {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    if !meta(t).inner().with_state(|s| s.info_state().enabled()) {
-        return x(t);
-    }
-    let (mctx_before, goals_before) = if slean_elab::info_tree::batch::elide_tactic_before_state()
-    {
-        (
-            slean_core::rt::imports::metavar_context_default(),
-            List::nil(),
-        )
-    } else {
-        (meta(t).mctx(), get_unsolved_goal_mvar_ids(t)?)
-    };
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
     let stx = stx.clone();
     with_info_context(t, x, move |t| {
         mk_tactic_info(t, mctx_before, goals_before, stx)
@@ -1494,18 +1478,8 @@ lean_obj::import! {
 /// `mkInitialTacticInfo stx`: the action building the tactic's info node from the metavariable
 /// context and unsolved goals before it runs.
 pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    let (mctx_before, goals_before) = if !meta(t).inner().with_state(|s| s.info_state().enabled())
-        || slean_elab::info_tree::batch::elide_tactic_before_state()
-    {
-        (
-            slean_core::rt::imports::metavar_context_default(),
-            List::nil(),
-        )
-    } else {
-        (meta(t).mctx(), get_unsolved_goal_mvar_ids(t)?)
-    };
+    let mctx_before = meta(t).mctx();
+    let goals_before = get_unsolved_goal_mvar_ids(t)?;
     Ok(mk_tactic_info_pap(
         mctx_before.into_obj(),
         goals_before.into_obj(),

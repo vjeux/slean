@@ -119,13 +119,6 @@ pub fn push_info_tree<M: InfoTreeM>(m: &mut M, t: InfoTree) {
 
 /// `pushInfoLeaf t`.
 pub fn push_info_leaf<M: InfoTreeM>(m: &mut M, t: Info) {
-    // spec 023 FR8: in non-LSP batch mode, skip LSP-only leaves (`CompletionInfo`,
-    // `ChoiceResolutionInfo`, `ErrorNameInfo`, `UserWidgetInfo`) that no linter or `.ilean` reads.
-    if crate::info_tree::batch::elide_lsp_only_leaves()
-        && crate::info_tree::batch::is_lsp_only_leaf(&t)
-    {
-        return;
-    }
     if m.get_info_state().enabled() {
         push_info_tree(
             m,
@@ -139,9 +132,6 @@ pub fn push_info_leaf<M: InfoTreeM>(m: &mut M, t: Info) {
 
 /// `addCompletionInfo info`.
 pub fn add_completion_info<M: InfoTreeM>(m: &mut M, info: CompletionInfo) {
-    if crate::info_tree::batch::elide_lsp_only_leaves() {
-        return;
-    }
     push_info_leaf(m, Info::of_completion_info(info));
 }
 

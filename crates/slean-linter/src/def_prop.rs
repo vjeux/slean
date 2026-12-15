@@ -5,7 +5,10 @@
 #![forbid(unsafe_code)]
 
 use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
+use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LString, Obj};
+use lean_types::init::prelude::Name;
+use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
@@ -39,11 +42,13 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     }
     let env = m.with_state(|st| st.env().clone());
     let trees = get_info_trees(m)?;
-    // spec 023 FR8: read `getDeclsByBody` from the shared single-pass command summary.
-    let summary = crate::info_summary::get_or_build(&trees);
-    for ts in &summary.per_tree {
-        for decl_name in &ts.decls_by_body {
-            let decl_name = decl_name.clone();
+    let trees: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
+        v.push(t.clone());
+        v
+    });
+    for t in trees {
+        let decls: Vec<Name> = crate::util::get_decls_by_body(&t);
+        for decl_name in decls {
             let found = slean_env::environment::find_q(env.clone(), decl_name.clone(), false);
             let Some(info) = found.get().cloned() else {
                 continue;

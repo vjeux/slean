@@ -8,8 +8,10 @@
 use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_containers::hash_map::raw;
 use lean_containers::key::Key;
+use lean_containers::persistent_array::PersistentArrayExt;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -18,6 +20,11 @@ use lean_types::prelude::*;
 use slean_core::rt::names::name;
 
 type R<T> = Result<T, Exception>;
+
+lean_obj::import! {
+    /// `getNewDecls t`.
+    fn get_new_decls(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getNewDecls";
+}
 
 lean_obj::global! {
     /// `linter.checkUnivs : Lean.Option Bool`.
@@ -204,11 +211,13 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     let env = m.with_state(|st| st.env().clone());
     let mut seen: std::collections::HashSet<Name> = std::collections::HashSet::new();
     let trees = get_info_trees(m)?;
-    // spec 023 FR8: read `getNewDecls` from the shared single-pass command summary.
-    let summary = crate::info_summary::get_or_build(&trees);
-    for ts in &summary.per_tree {
-        let decls = &ts.new_decls;
-        for decl_name in decls {
+    let trees: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
+        v.push(t.clone());
+        v
+    });
+    for t in trees {
+        let decls: Vec<Name> = get_new_decls(t).iter().cloned().collect();
+        for decl_name in &decls {
             if !seen.insert(decl_name.clone()) {
                 continue;
             }

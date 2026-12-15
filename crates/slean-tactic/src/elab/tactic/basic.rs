@@ -427,12 +427,7 @@ pub fn mk_tactic_info(
     use lean_types::lean::elab::tactic::basic::ContextApi;
     let elaborator = t.ctx().elaborator().clone();
     let mctx_after = meta(t).with_mctx_ref(|mctx| mctx.clone());
-    // spec 023 FR8: in slim batch mode no active linter inspects `goalsAfter` (only `mctxAfter`).
-    let goals_after = if slean_elab::info_tree::batch::elide_tactic_before_state() {
-        List::nil()
-    } else {
-        get_unsolved_goals(t)
-    };
+    let goals_after = get_unsolved_goals(t);
     Info::of_tactic_info(TacticInfo::mk(
         ElabInfo::mk(elaborator, stx),
         mctx_before,
@@ -446,22 +441,8 @@ pub fn mk_tactic_info(
 /// now.
 pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Obj {
     use lean_obj::Value;
-    // spec 023 FR8: avoid cloning `meta.mctx` (which pins `mctx` to `rc >= 2` and forces
-    // copy-on-write during the tactic) when info trees are disabled or slim batch mode elides
-    // `mctxBefore`/`goalsBefore`.
-    let (mctx_before, goals_before) = if !core(t).with_state(|s| s.info_state().enabled())
-        || slean_elab::info_tree::batch::elide_tactic_before_state()
-    {
-        (
-            slean_core::rt::imports::metavar_context_default(),
-            List::nil(),
-        )
-    } else {
-        (
-            meta(t).with_mctx_ref(|mctx| mctx.clone()),
-            get_unsolved_goals(t),
-        )
-    };
+    let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
+    let goals_before = get_unsolved_goals(t);
     let stx = stx.clone();
     lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
         0,
@@ -618,23 +599,8 @@ pub fn with_tactic_info_context<R>(
     stx: &Syntax,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
 ) -> TacticResult<R> {
-    // spec 023 FR8: skip capturing `mctxBefore`/`goalsBefore` completely when info trees are
-    // disabled, and elide them in slim batch mode so `meta.mctx` stays exclusive (`rc == 1`)
-    // throughout the tactic.
-    if !core(t).with_state(|s| s.info_state().enabled()) {
-        return x(t);
-    }
-    let (mctx_before, goals_before) = if slean_elab::info_tree::batch::elide_tactic_before_state() {
-        (
-            slean_core::rt::imports::metavar_context_default(),
-            List::nil(),
-        )
-    } else {
-        (
-            meta(t).with_mctx_ref(|mctx| mctx.clone()),
-            get_unsolved_goals(t),
-        )
-    };
+    let mctx_before = meta(t).with_mctx_ref(|mctx| mctx.clone());
+    let goals_before = get_unsolved_goals(t);
     let stx = stx.clone();
     with_info_tree_context(t, x, move |t, trees| {
         use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi};

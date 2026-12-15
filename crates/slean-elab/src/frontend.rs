@@ -600,12 +600,6 @@ pub fn run_frontend(
     // spec 038 FR6: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
     crate::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
-    // spec 023 FR8: enable safe non-LSP batch InfoTree elision (off when saving incremental
-    // snapshots).
-    let _batch_info_guard = crate::info_tree::batch::enter_batch(
-        ilean_file_name_q.get().is_some(),
-        incr_save_file_name_q.get().is_none(),
-    );
     let start_time = {
         let n = lean_calls::init::system::io::mono_nanos_now();
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
@@ -875,26 +869,20 @@ pub fn run_frontend(
         )?;
     }
     if let Some(ilean_file_name) = ilean_file_name_q.get() {
-        // spec 023 FR8: in non-LSP batch mode, `.ilean` spans were extracted per command before
-        // each command's `InfoTree` was dropped; merge those compact chunks in command order.
-        let refs = if let Some(streamed) = crate::info_tree::batch::take_merged_ilean_refs() {
-            streamed
-        } else {
-            let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> =
-                crate::language::basic::get_all(snaps.clone())
-                    .iter()
-                    .filter_map(|s| s.info_tree_q().get().cloned())
-                    .collect();
-            let references = lean_calls::lean::server::references::find_module_refs(
-                input_ctx.file_map().clone(),
-                &LArray::from_vec(trees),
-                false,
-                false,
-            );
-            lean_calls::lean::server::references::module_refs_to_lsp_module_refs(
-                references.into_obj(),
-            )
-        };
+        let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> =
+            crate::language::basic::get_all(snaps.clone())
+                .iter()
+                .filter_map(|s| s.info_tree_q().get().cloned())
+                .collect();
+        let references = lean_calls::lean::server::references::find_module_refs(
+            input_ctx.file_map().clone(),
+            &LArray::from_vec(trees),
+            false,
+            false,
+        );
+        let refs = lean_calls::lean::server::references::module_refs_to_lsp_module_refs(
+            references.into_obj(),
+        );
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
             Nat::small(slean_version::if_else_ge_4_37!({ 6 } else { 5 })),
