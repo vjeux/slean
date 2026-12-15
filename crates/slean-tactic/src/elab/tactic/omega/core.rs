@@ -4,7 +4,6 @@
 //! builders here (`Justification.proof`, `Problem.proveFalse`, `addInequality_proof`, ...).
 
 use crate::calls;
-use lean_calls::init::omega::{coeffs as coeffs_calls, constraint as cst};
 use lean_calls::lean_std::data::hash_map::basic as hm;
 use lean_calls::lean_std::data::hash_set::basic as hs;
 use lean_obj::closure::Closure;
@@ -22,6 +21,7 @@ use lean_types::monad::{MetaM, OmegaFamily, OmegaM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_core::m;
+use slean_init::tactics::init::omega::{coeffs as coeffs_calls, constraint as cst};
 use slean_meta::imports::MetaResult;
 
 type Coeffs = List<Int>;
@@ -776,7 +776,7 @@ pub fn deal_with_hard_equality(m: &mut OmegaM<'_>, p: Problem, c: &Coeffs) -> Me
     let j2 = Justification::bmod(mm.clone(), r.clone(), i.clone(), c.clone(), j);
     let b = slean_init::arith::init::data::int::div_mod::basic::bmod(&r, mm.clone());
     let fact = Fact::mk(
-        lean_calls::init::omega::constraint::bmod_coeffs(mm, &i, c.clone()),
+        slean_init::tactics::init::omega::constraint::bmod_coeffs(mm, &i, c.clone()),
         Constraint::mk(
             lean_types::Option::some(b.clone()),
             lean_types::Option::some(b),
@@ -1303,8 +1303,10 @@ fn int_list_to_string(l: &Coeffs) -> String {
 /// `toString (c : Constraint)` (`Constraint.instToString`).
 fn constraint_to_string(c: &Constraint) -> String {
     let f = Closure::from_obj(
-        lean_types::init::data::to_string::basic::ToStringApi::to_string(cst::INST_TO_STRING.get())
-            .clone(),
+        lean_types::init::data::to_string::basic::ToStringApi::to_string(
+            lean_calls::init::omega::constraint::INST_TO_STRING.get(),
+        )
+        .clone(),
     );
     lean_obj::LString::from_obj(f.apply1(c.clone().into_obj()))
         .as_str()

@@ -295,6 +295,48 @@ Nat.toUSize = arith::init::data::u_int::basic_aux::nat_to_u_size
 USize.instOfNat = arith::init::data::u_int::basic_aux::u_size_inst_of_nat
 
 # ---- tactics (tactics): Init.Tactics, Init.Omega.*, Init.Grind.*, Init.Simproc*, Std.Tactic.Do.* ----
+Lean.Omega.IntList.get = tactics::init::omega::int_list::get
+Lean.Omega.IntList.set = tactics::init::omega::int_list::set
+Lean.Omega.IntList.leading = tactics::init::omega::int_list::leading
+Lean.Omega.IntList.add = tactics::init::omega::int_list::add
+Lean.Omega.IntList.mul = tactics::init::omega::int_list::mul
+Lean.Omega.IntList.neg = tactics::init::omega::int_list::neg
+Lean.Omega.IntList.sub = tactics::init::omega::int_list::sub
+Lean.Omega.IntList.smul = tactics::init::omega::int_list::smul
+Lean.Omega.IntList.combo = tactics::init::omega::int_list::combo
+Lean.Omega.IntList.sum = tactics::init::omega::int_list::sum
+Lean.Omega.IntList.dot = tactics::init::omega::int_list::dot
+Lean.Omega.IntList.sdiv = tactics::init::omega::int_list::sdiv
+Lean.Omega.IntList.gcd = tactics::init::omega::int_list::gcd
+Lean.Omega.IntList.bmod = tactics::init::omega::int_list::bmod
+Lean.Omega.Coeffs.get = tactics::init::omega::coeffs::get
+Lean.Omega.Coeffs.set = tactics::init::omega::coeffs::set
+Lean.Omega.Coeffs.gcd = tactics::init::omega::coeffs::gcd
+Lean.Omega.Coeffs.smul = tactics::init::omega::coeffs::smul
+Lean.Omega.Coeffs.sdiv = tactics::init::omega::coeffs::sdiv
+Lean.Omega.Coeffs.dot = tactics::init::omega::coeffs::dot
+Lean.Omega.Coeffs.add = tactics::init::omega::coeffs::add
+Lean.Omega.Coeffs.sub = tactics::init::omega::coeffs::sub
+Lean.Omega.Coeffs.neg = tactics::init::omega::coeffs::neg
+Lean.Omega.Coeffs.combo = tactics::init::omega::coeffs::combo
+Lean.Omega.Coeffs.length = tactics::init::omega::coeffs::length
+Lean.Omega.Coeffs.leading = tactics::init::omega::coeffs::leading
+Lean.Omega.Coeffs.bmod = tactics::init::omega::coeffs::bmod
+Lean.Omega.LinearCombo.coordinate = tactics::init::omega::linear_combo::coordinate
+Lean.Omega.LinearCombo.add = tactics::init::omega::linear_combo::add
+Lean.Omega.LinearCombo.sub = tactics::init::omega::linear_combo::sub
+Lean.Omega.LinearCombo.neg = tactics::init::omega::linear_combo::neg
+Lean.Omega.LinearCombo.smul = tactics::init::omega::linear_combo::smul
+Lean.Omega.LinearCombo.mul = tactics::init::omega::linear_combo::mul
+Lean.Omega.Constraint.isImpossible = tactics::init::omega::constraint::is_impossible
+Lean.Omega.Constraint.isExact = tactics::init::omega::constraint::is_exact
+Lean.Omega.Constraint.scale = tactics::init::omega::constraint::scale
+Lean.Omega.Constraint.combo = tactics::init::omega::constraint::combo
+Lean.Omega.Constraint.combine = tactics::init::omega::constraint::combine
+Lean.Omega.tidy? = tactics::init::omega::constraint::tidy_q
+Lean.Omega.tidyConstraint = tactics::init::omega::constraint::tidy_constraint
+Lean.Omega.tidyCoeffs = tactics::init::omega::constraint::tidy_coeffs
+Lean.Omega.bmod_coeffs = tactics::init::omega::constraint::bmod_coeffs
 
 # ---- sat (perf-sat): Std.Sat.*, Std.Tactic.BVDecide.* (but Checker and Reflect, slean-sat-lean's) ----
 # owns: Std.Tactic.BVDecide.Bitblast.BVExpr.Basic

@@ -915,7 +915,7 @@ pub fn mk_coordinate_eval_atoms_eq(m: &mut OmegaM<'_>, e: &Expr, n: &Nat) -> Met
 /// `mkAtomLinearCombo e`.
 fn mk_atom_linear_combo(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
     let (n, facts) = super::omega_m::lookup(m, e.clone())?;
-    let lc = lean_calls::init::omega::linear_combo::coordinate(&n);
+    let lc = slean_init::tactics::init::omega::linear_combo::coordinate(&n);
     let prf = proof_fn_with(vec![e.clone().into_obj(), n.into_obj()], |m, c| {
         meta_err(mk_coordinate_eval_atoms_eq(
             m,
@@ -1049,7 +1049,7 @@ fn atoms_coeffs_err(m: &mut OmegaM<'_>) -> Result<Expr, Obj> {
 
 /// `asLinearComboImpl e`: `e` as a linear combination, pushing casts and unfolding `%`.
 pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult> {
-    use lean_calls::init::omega::linear_combo as lcf;
+    use slean_init::tactics::init::omega::linear_combo as lcf;
     slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
         slean_core::m!("processing ", e.clone())
     })?;
