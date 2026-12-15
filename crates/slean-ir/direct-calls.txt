@@ -1,3 +1,12 @@
 # slean-ir's generated code calls these Lean declarations through the Rust functions named here,
 # not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-ir
 # --write --record` (only calls that compiled), read by the crate's generators.
+Lean.Environment.allImportedModuleNames = slean_env::environment::all_imported_module_names
+Lean.Environment.getModuleIdxFor? = slean_env::environment::get_module_idx_for_q
+Lean.Environment.getModulePackageByIdx? = slean_compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
+Lean.Environment.toKernelEnv = slean_env::environment::to_kernel_env
+Lean.Kernel.Environment.find? = slean_env::environment::kernel_find_q
+Lean.getSymbolStem = slean_compiler_ir::compiler::mod_pkg_ext::get_symbol_stem
+Lean.mkMangledBoxedName = slean_compiler_ir::compiler::name_mangling::mk_mangled_boxed_name
+_private.Lean.Data.Options.0.Lean.Option.getBool = slean_data::data::options::option_get_bool
+_private.Lean.Util.Profile.0.Lean.get_profiler = slean_data::util::profile::get_profiler
