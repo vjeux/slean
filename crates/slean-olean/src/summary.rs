@@ -70,6 +70,9 @@ impl Summary {
     pub fn new(is_module: bool, imports: &[Import]) -> Summary {
         let mut out = Vec::new();
         for i in imports {
+            // The record's length, filled in once it is written.
+            let len_at = out.len();
+            out.extend_from_slice(&0u32.to_le_bytes());
             out.push(
                 u8::from(i.import_all) | u8::from(i.is_exported) << 1 | u8::from(i.is_meta) << 2,
             );
@@ -87,6 +90,8 @@ impl Summary {
                     }
                 }
             }
+            let len = (out.len() - len_at - 4) as u32;
+            out[len_at..len_at + 4].copy_from_slice(&len.to_le_bytes());
         }
         Summary {
             is_module,
@@ -98,9 +103,8 @@ impl Summary {
     pub fn imports(&self) -> impl Iterator<Item = RawImport<'_>> {
         let mut at = 0;
         std::iter::from_fn(move || {
-            let len = record_len(&self.imports[at..])?;
-            let bytes = &self.imports[at..at + len];
-            at += len;
+            let (len, bytes) = record_at(&self.imports, at)?;
+            at += 4 + len;
             let flags = bytes[0];
             Some(RawImport {
                 bytes,
@@ -134,32 +138,19 @@ impl<'a> RawImport<'a> {
     }
 }
 
-/// The length of the import record at the start of `b`, when it is well formed; `None` at the end
-/// or on a malformed record. Its strings are UTF-8 as written (the seal vouches for the bytes), and
-/// checked again only where a name is made ([`RawImport::components`]): checking them here too
-/// made UTF-8 checks 7% of `lean` on an empty file.
-fn record_len(b: &[u8]) -> Option<usize> {
-    let n = u32::from_le_bytes(b.get(1..5)?.try_into().ok()?);
-    let mut at = 5usize;
-    for _ in 0..n {
-        match *b.get(at)? {
-            0 => {
-                let len = u32::from_le_bytes(b.get(at + 1..at + 5)?.try_into().ok()?) as usize;
-                b.get(at + 5..(at + 5).checked_add(len)?)?;
-                at += 5 + len;
-            }
-            1 => {
-                b.get(at + 1..at + 9)?;
-                at += 9;
-            }
-            _ => return None,
-        }
-    }
-    Some(at)
+/// The import record at `at` in `b` (`[len: u32]`, then `len` bytes: `[flags: u8][components: u32]`
+/// and the components): its length and its bytes after the length; `None` at the end or past it.
+/// A record is found by its length alone: walking its components to find its end made reading
+/// summaries 3% of `lean` on an empty file.
+fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
+    let len = u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize;
+    let body = b.get(at + 4..(at + 4).checked_add(len)?)?;
+    (len >= 5).then_some((len, body))
 }
 
 /// Bumped when a summary's content or encoding changes: a log of another version is not read.
-const VERSION: u32 = 1;
+/// Version 2: each import record starts with its length.
+const VERSION: u32 = 2;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
@@ -193,7 +184,7 @@ fn decode(payload: &[u8]) -> Option<Summary> {
     let records = &payload[5..];
     let mut at = 0;
     for _ in 0..n {
-        at += record_len(&records[at..])?;
+        at += 4 + record_at(records, at)?.0;
     }
     (at == records.len()).then(|| Summary {
         is_module,
@@ -430,7 +421,8 @@ fn index_log_ends_clean(bytes: &[u8]) -> bool {
 
 /// Whether summaries are kept (a directory for the logs and a key to seal them).
 pub fn enabled() -> bool {
-    record().lock().unwrap().key.is_some()
+    static E: OnceLock<bool> = OnceLock::new();
+    *E.get_or_init(|| record().lock().unwrap().key.is_some())
 }
 
 /// The summary recorded for the module file `path` of identity `id`, if any.
