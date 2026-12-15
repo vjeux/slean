@@ -474,9 +474,13 @@ struct Dec<'s, B: TermsMut> {
     /// them back for the terms it returns ([`kernel_query`]).
     by_id: Option<FxHashMap<ExprId, Obj>>,
     /// Decoding a query's terms ([`kernel_query`]): a free variable is one of its context's (in
-    /// `m.fvars`, the checker's own variables), and metadata, which the store's terms do not keep, is
-    /// the reference's ([`Dec::unsupported`]).
+    /// `m.fvars`, the checker's own variables).
     query: bool,
+    /// Metadata kept as Lean's objects, for terms the fast kernel gives back ([`Enc`]): each
+    /// metadata object (by address) as a marker the kernel reads through, `[(anonymous, n)]` for the
+    /// n-th; otherwise every metadata node holds one empty map, as its contents never matter to
+    /// the kernel.
+    mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -493,6 +497,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             queued: FxHashSet::default(),
             by_id: None,
             query: false,
+            mdatas: None,
         }
     }
 
@@ -703,19 +708,29 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     }
                 }
                 ExprKind::MData => {
-                    if self.query {
-                        self.unsupported.get_or_insert(QUERY_MDATA);
+                    if let Some((objs, slots)) = &mut self.mdatas {
+                        let kv = mdata_data(e);
+                        let slot = *slots.entry(kv.addr()).or_insert_with(|| {
+                            objs.push(kv.clone());
+                            (objs.len() - 1) as u64
+                        });
+                        let m = self.b.intern_mdata(KVMap(vec![(
+                            NameId::ANONYMOUS,
+                            slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)),
+                        )]));
+                        ExprView::MData(m, k[0])
+                    } else {
+                        // The kernel reads through metadata: its contents never matter.
+                        let m = match self.m.mdata {
+                            Some(m) => m,
+                            None => {
+                                let m = self.b.intern_mdata(KVMap(Vec::new()));
+                                self.m.mdata = Some(m);
+                                m
+                            }
+                        };
+                        ExprView::MData(m, k[0])
                     }
-                    // The kernel reads through metadata: its contents never matter.
-                    let m = match self.m.mdata {
-                        Some(m) => m,
-                        None => {
-                            let m = self.b.intern_mdata(KVMap(Vec::new()));
-                            self.m.mdata = Some(m);
-                            m
-                        }
-                    };
-                    ExprView::MData(m, k[0])
                 }
                 ExprKind::Proj => {
                     let s = self.name(proj_sname(e));
@@ -1652,9 +1667,6 @@ const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative numb
 /// Why a query whose terms hold a free variable its context does not declare is the reference's
 /// (which reports it).
 const UNKNOWN_FVAR: &str = "a free variable outside the context";
-/// Why a query whose terms hold metadata is the reference's: the store's terms do not keep it, and
-/// the term returned would not be the reference's.
-const QUERY_MDATA: &str = "metadata in a query";
 /// Why a query whose terms hold a metavariable is the reference's (which reports it, or reduces
 /// around it).
 const QUERY_MVAR: &str = "a metavariable in a query";
@@ -2045,6 +2057,8 @@ struct Enc<'t, T: Terms> {
     /// The objects of the free variables a query's answer may hold, by the checker's variable
     /// ([`kernel_query`]).
     fvars: FxHashMap<u32, Obj>,
+    /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
+    mdatas: Vec<Obj>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2055,6 +2069,7 @@ impl<'t, T: Terms> Enc<'t, T> {
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
+            mdatas: Vec::new(),
         }
     }
 
@@ -2150,6 +2165,7 @@ impl<'t, T: Terms> Enc<'t, T> {
                         stack.push((t, false));
                     }
                     ExprView::Proj(_, _, s) => stack.push((s, false)),
+                    ExprView::MData(_, x) => stack.push((x, false)),
                     _ => {}
                 }
                 continue;
@@ -2200,6 +2216,14 @@ impl<'t, T: Terms> Enc<'t, T> {
                     mk_proj(&s, &Nat::from_u64(u64::from(i)), &get(&self.exprs, x)?)
                 }
                 ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
+                ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
+                    [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(k)))]
+                        if *n == NameId::ANONYMOUS =>
+                    {
+                        mk_mdata(self.mdatas.get(*k as usize)?, &get(&self.exprs, x)?)
+                    }
+                    _ => return None,
+                },
                 _ => return None,
             };
             self.exprs.insert(e, o);
@@ -2433,13 +2457,23 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
             // This thread's own stack: a check that needs more declines.
             tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
+            // The block's metadata, for the generated constants that hold it (a constructor's type
+            // with a `match`, its recursor's minor premise).
+            let mut kvs: Vec<Obj> = Vec::new();
             let r = if kind == DeclKind::Quot {
                 tc.add_quot()
             } else {
                 tc.add_inductive_decoded(|local| {
-                    decode_own_into(d, kind, theorems, local, &depth)
-                        .1
-                        .expect("an inductive block")
+                    let mut dec = Dec::new(local, Memo::default(), theorems);
+                    dec.scratch = true;
+                    dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                    let (_, ind) = decode_own(d, kind, &mut dec);
+                    depth.set(depth.get().max(dec.max_depth));
+                    if let Some(why) = dec.unsupported {
+                        UNSUPPORTED.with(|c| c.set(Some(why)));
+                    }
+                    kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                    ind.expect("an inductive block")
                 })
             };
             let r = if too_deep_for_the_reference(depth.get()) {
@@ -2452,6 +2486,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             match r {
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
+                    enc.mdatas = std::mem::take(&mut kvs);
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {
@@ -2556,8 +2591,8 @@ impl Query {
 /// context `lctx`, over the kernel environment `env`) answered by slean-kernel's reference port as
 /// the reference kernel's `type_checker` answers them: a term (Lean's objects, the original ones for
 /// the parts that came from `args` or `lctx`) or a `Bool`. `None` when the query is the
-/// reference's: with `SLEAN_KERNEL=ref`, a metavariable or metadata in the terms it reads, a free
-/// variable `lctx` does not declare, an error (the reference's exception and message stand), a
+/// reference's: with `SLEAN_KERNEL=ref`, a metavariable in the terms it reads, a free variable
+/// `lctx` does not declare, an error (the reference's exception and message stand), a
 /// decline, or an answer slean-term's terms cannot give back.
 pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj]) -> Option<Obj> {
     if mode() == Mode::Off || args.iter().any(|a| crate::expr::has_mvar(a)) {
@@ -2596,6 +2631,7 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
             let mut memo = Memo::default();
             let mut by_id: FxHashMap<ExprId, Obj> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Obj> = FxHashMap::default();
+            let mut mdatas = Some((Vec::new(), FxHashMap::default()));
             // The context's declarations as the checker's own variables, in the context's order.
             for d in &decls {
                 let (fv, name, ty, value) = {
@@ -2603,6 +2639,7 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
                     dec.scratch = true;
                     dec.query = true;
                     dec.by_id = Some(std::mem::take(&mut by_id));
+                    dec.mdatas = mdatas.take();
                     let ty = dec.expr(d.get_type());
                     let value = d.get_value().map(|v| dec.expr(&v));
                     let name = dec.name(d.get_user_name());
@@ -2611,6 +2648,7 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
                         return None;
                     }
                     by_id = dec.by_id.take().unwrap_or_default();
+                    mdatas = dec.mdatas.take();
                     memo = std::mem::take(&mut dec.m);
                     (fv, name, ty, value)
                 };
@@ -2627,11 +2665,13 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
                 dec.scratch = true;
                 dec.query = true;
                 dec.by_id = Some(std::mem::take(&mut by_id));
+                dec.mdatas = mdatas.take();
                 let ids = args.iter().map(|a| dec.expr(a)).collect();
                 if dec.unsupported.is_some() {
                     return None;
                 }
                 by_id = dec.by_id.take().unwrap_or_default();
+                mdatas = dec.mdatas.take();
                 ids
             };
             let answer = match q {
@@ -2644,6 +2684,7 @@ pub(crate) fn kernel_query(env: &Environment, lctx: &Obj, q: Query, args: &[&Obj
                     let mut enc = Enc::new(&tc.st);
                     enc.exprs = by_id;
                     enc.fvars = fvars;
+                    enc.mdatas = mdatas.map(|(v, _)| v).unwrap_or_default();
                     enc.expr(e)
                 }
                 Err(b) => Some(Obj::boxed(usize::from(b))),

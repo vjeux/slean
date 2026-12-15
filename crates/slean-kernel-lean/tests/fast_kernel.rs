@@ -198,9 +198,9 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
 }
 
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` in a local context of
-/// variables and `let` variables are answered by the fast kernel, with the reference's answers; an
-/// ill-typed term, metadata and a variable outside the context are the reference's (three queries
-/// of the census); held against the reference, no answer differs.
+/// variables and `let` variables (metadata included) are answered by the fast kernel, with the
+/// reference's answers; an ill-typed term and a variable outside the context are the reference's
+/// (two queries of the census); held against the reference, no answer differs.
 #[test]
 fn kernel_queries_are_the_fast_kernels() {
     let Some(lean) = lean() else {
@@ -239,7 +239,7 @@ fn kernel_queries_are_the_fast_kernels() {
     let _ = std::fs::remove_file(&shadow);
     assert!(disagreements.is_empty(), "{disagreements}");
     let queries: Vec<&str> = left.lines().filter(|l| l.contains("Kernel.")).collect();
-    assert_eq!(queries.len(), 3, "{left}");
+    assert_eq!(queries.len(), 2, "{left}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): the fast kernel keeps the imported

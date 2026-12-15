@@ -3,7 +3,8 @@ open Lean Meta
 
 /-! `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (spec 014 FR29) are answered by the fast
 kernel as the reference kernel answers them, in a local context of variables and `let`
-variables; an ill-typed term, metadata and a variable outside the context are the reference's. -/
+variables, metadata included; an ill-typed term and a variable outside the context are the
+reference's. -/
 
 def double (n : Nat) : Nat := n + n
 
@@ -32,7 +33,9 @@ run_meta do
     showE (Kernel.check env lctx (.lam `z (mkConst ``Nat) (mkApp2 (mkConst ``Nat.add) (dbl (.bvar 0)) x) .default))
     showE (Kernel.check env lctx y)
     showE (Kernel.check env lctx (mkConst ``List.map [Level.zero, Level.one]))
-    -- The reference's: an ill-typed term, metadata, a variable outside the context.
-    showE (Kernel.check env lctx (mkApp x x))
     showE (Kernel.whnf env lctx (.mdata {} (dbl y)))
+    showE (Kernel.whnf env lctx (mkApp (.mdata (KVMap.empty.insert `k (.ofBool true)) (mkConst ``double)) x))
+    showE (Kernel.whnf env lctx (mkProj ``String 0 (mkStrLit "ab")))
+    -- The reference's: an ill-typed term, a variable outside the context.
+    showE (Kernel.check env lctx (mkApp x x))
     showE (Kernel.whnf env {} (dbl x))

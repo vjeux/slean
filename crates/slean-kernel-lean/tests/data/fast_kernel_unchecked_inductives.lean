@@ -2,7 +2,8 @@ import Lean
 
 /-! The inductive types and structures the elaborator adds without checking (`add(d, false)`, which
 checks an inductive block and generates its constants all the same) are the fast kernel's
-(spec 014 FR15): a plain type, an indexed family, a structure, a mutual and a nested block. -/
+(spec 014 FR15): a plain type, an indexed family, a structure, a mutual and a nested block, and a structure whose
+constructor's type holds metadata (a `match`), which its generated recursor holds too. -/
 
 inductive Color where
   | red | green | blue
@@ -28,6 +29,10 @@ end
 inductive Tree where
   | node : List Tree → Tree
 
+structure WithMatch where
+  f : Nat → Option Nat
+  h : ∀ n, (match f n with | some e => e | none => 0) = 0
+
 def Tree.size : Tree → Nat
   | .node ts => 1 + (ts.attach.map fun ⟨t, _⟩ => t.size).sum
 
@@ -37,3 +42,4 @@ def Tree.size : Tree → Nat
 #check @Vec.rec
 #check @Even.rec
 #check @Tree.rec_1
+#check @WithMatch.rec
