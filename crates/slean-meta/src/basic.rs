@@ -405,7 +405,12 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
                 let g = lean_types::init::meta_types::NameGenerator::from_obj(sm.take(2));
                 let idx = g.idx().clone();
                 out = Some(Name::num(g.name_prefix().clone(), idx.clone()));
-                let next = Nat::small(idx.to_small().expect("fresh name index") + 1);
+                // A small index steps in place; one past a machine word (a memo's replayed counts,
+                // spec 027 FR12) steps as stock's `Nat.succ` does.
+                let next = match idx.to_small() {
+                    Some(i) => Nat::from_u64(i as u64 + 1),
+                    None => idx.add(&Nat::small(1)),
+                };
                 sm.set(2, g.with_idx(next).into_obj());
             }
             lean_types::lean::core_m::State::from_obj(o)

@@ -142,7 +142,8 @@ struct Entry {
     /// The result was the term itself (whnf left it as it was): a hit returns the caller's term,
     /// so that the callers' pointer-equality checks (`r == e`: nothing changed) still see it.
     result_is_input: bool,
-    ngen: u64,
+    /// How far the call moved the name generator's index.
+    ngen: Nat,
     heartbeats: u64,
     inserts: Vec<Insert>,
 }
@@ -304,11 +305,13 @@ fn fields(o: &Obj) -> Vec<usize> {
 }
 
 /// What a call may change, before and after it.
-#[derive(PartialEq, Eq)]
 struct Snap {
     ngen_obj: usize,
     prefix: usize,
-    idx: u64,
+    /// The name generator's index, a `Nat`: replayed counts can pass a machine word (a proof
+    /// stock Lean would never finish can replay a subproblem's names exponentially often, as
+    /// Lean-workbook 21397 does), as stock's index can.
+    idx: Nat,
     core: Vec<usize>,
     meta: Vec<usize>,
     cache: Vec<usize>,
@@ -321,7 +324,7 @@ fn snap(m: &MetaM<'_>) -> Snap {
         (
             ng.as_obj().addr(),
             ng.name_prefix().as_obj().addr(),
-            ng.idx().to_u64().unwrap_or(u64::MAX),
+            ng.idx().clone(),
             fields(s.as_obj()),
         )
     });
@@ -524,7 +527,7 @@ pub fn whnf(
                 } else {
                     en.result.clone()
                 },
-                en.ngen,
+                en.ngen.clone(),
                 en.heartbeats,
                 en.inserts.clone(),
             )
@@ -555,11 +558,8 @@ pub fn whnf(
         {
             m.inner_mut().state().update(|s| {
                 let ng = s.ngen().clone();
-                let idx = ng.idx().to_u64().unwrap_or(0).saturating_add(ngen);
-                s.with_ngen(NameGenerator::mk(
-                    ng.name_prefix().clone(),
-                    Nat::from_u64(idx),
-                ))
+                let idx = ng.idx().add(&ngen);
+                s.with_ngen(NameGenerator::mk(ng.name_prefix().clone(), idx))
             });
             crate::exact_index::set_heartbeats(
                 crate::exact_index::heartbeats().saturating_add(heartbeats),
@@ -648,7 +648,7 @@ pub fn whnf(
                         depth,
                         result_is_input,
                         result: result.clone(),
-                        ngen: after.idx - before.idx,
+                        ngen: after.idx.sub(&before.idx),
                         heartbeats: delta,
                         inserts: inserts.unwrap_or_default(),
                     });
@@ -717,7 +717,8 @@ struct DefEqEntry {
     decls: Vec<(Obj, Obj)>,
     depth: u64,
     result: bool,
-    ngen: u64,
+    /// How far the call moved the name generator's index.
+    ngen: Nat,
     heartbeats: u64,
     inserts: Vec<Insert>,
 }
@@ -832,7 +833,14 @@ pub fn is_def_eq(
                 && slean_leanobj::expr_eq::expr_equal(&en.s, &s)
                 && decls_match(lctx, &en.decls)
         };
-        let hit = |en: &DefEqEntry| (en.result, en.ngen, en.heartbeats, en.inserts.clone());
+        let hit = |en: &DefEqEntry| {
+            (
+                en.result,
+                en.ngen.clone(),
+                en.heartbeats,
+                en.inserts.clone(),
+            )
+        };
         if let Some(en) = memo
             .map
             .get(&key)
@@ -857,11 +865,8 @@ pub fn is_def_eq(
     if let Some((result, ngen, heartbeats, inserts)) = found {
         m.inner_mut().state().update(|st| {
             let ng = st.ngen().clone();
-            let idx = ng.idx().to_u64().unwrap_or(0).saturating_add(ngen);
-            st.with_ngen(NameGenerator::mk(
-                ng.name_prefix().clone(),
-                Nat::from_u64(idx),
-            ))
+            let idx = ng.idx().add(&ngen);
+            st.with_ngen(NameGenerator::mk(ng.name_prefix().clone(), idx))
         });
         crate::exact_index::set_heartbeats(
             crate::exact_index::heartbeats().saturating_add(heartbeats),
@@ -957,7 +962,7 @@ pub fn is_def_eq(
                         decls,
                         depth,
                         result,
-                        ngen: after.idx - before.idx,
+                        ngen: after.idx.sub(&before.idx),
                         heartbeats: delta,
                         inserts: inserts.unwrap_or_default(),
                     });
