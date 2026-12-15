@@ -634,6 +634,10 @@ pub fn process_do_elab(
         leaf.into_obj(),
     );
     lean_calls::init::system::promise::resolve(dynamic, snap.new());
+    // spec 010 FR31: a declaration that grew this thread's heap by a burst gives the burst's
+    // memory back now (a long-lived LSP worker, REPL or build keeps no peak until it idles); any
+    // other declaration costs a comparison
+    slean_rt::alloc::after_declaration();
     // The reported `cmdState` in the snapshot may be minimized, so the full state is returned
     // here for further processing on the same thread.
     cmd_state

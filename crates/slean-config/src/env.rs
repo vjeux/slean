@@ -386,6 +386,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "How long free memory stays unused before the allocator gives it back (default 5000).",
     ),
     e(
+        "burst-mib",
+        "How many MiB a declaration must grow its thread's heap by for its end to give memory back (default 16).",
+    ),
+    e(
+        "pool-reserve-mib",
+        "The MiB of empty segments kept for reuse when a burst's memory goes back (default 64).",
+    ),
+    e(
         "nbe-session-log2",
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
     ),

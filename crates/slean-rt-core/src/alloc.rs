@@ -120,6 +120,9 @@ struct Heap {
     /// How many segments the heap holds, and how many it took since it was last swept.
     seg_count: usize,
     grown_since_sweep: usize,
+    /// spec 010 FR31: how many segments it took since the last declaration ended
+    /// ([`after_declaration`]).
+    grown_since_declaration: usize,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -213,6 +216,7 @@ static EMPTY_HEAP: SyncCell<Heap> = SyncCell(Heap {
     segments: null_mut(),
     seg_count: 0,
     grown_since_sweep: 0,
+    grown_since_declaration: 0,
 });
 
 const fn empty_heap() -> *mut Heap {
@@ -491,6 +495,7 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         if seg.is_null() {
             seg = new_segment(heap);
             (*heap).grown_since_sweep += 1;
+            (*heap).grown_since_declaration += 1;
         }
         let pg = (*seg).free_pages;
         (*seg).free_pages = (*pg).next;
@@ -944,6 +949,7 @@ unsafe fn init_heap() -> *mut Heap {
                 segments: null_mut(),
                 seg_count: 0,
                 grown_since_sweep: 0,
+                grown_since_declaration: 0,
             });
             h
         } else {
@@ -1054,6 +1060,108 @@ enum Purge {
 /// takes them before mapping new ones. Linked through `next_free_seg`.
 static SEGMENT_POOL: WordLock = WordLock::new(0);
 
+/// The memory of `[start, end)` back to the system, from its first whole system page: Linux's
+/// `MADV_DONTNEED` (the pages fault back in, zeroed), macOS's `MADV_FREE` (spec 010 FR31: the
+/// kernel takes them back when it needs memory; their contents may stay until then, which nothing
+/// here reads: a reassigned page is rebuilt, and zeroed allocations clear their blocks).
+///
+/// # Safety
+/// `[start, end)` lies in a segment (I1) and holds no block handed out.
+unsafe fn give_back(start: usize, end: usize) {
+    let start = (start + 4095) & !4095;
+    #[cfg(target_os = "linux")]
+    if start < end {
+        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it is
+        // written again.
+        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED) };
+    }
+    #[cfg(target_os = "macos")]
+    if start < end {
+        // SAFETY: as above.
+        unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_FREE) };
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let _ = (start, end);
+}
+
+/// An empty segment's memory past its header back to the system, every page marked purged.
+///
+/// # Safety
+/// `seg` is an empty segment (I1) its caller holds: its heap's, or the pool's under its lock.
+unsafe fn purge_segment(seg: *mut Segment) {
+    // SAFETY: the caller's contract: past the header (which holds the page headers) the segment
+    // holds no block handed out.
+    unsafe {
+        let base = seg as usize;
+        give_back(base + SEG_HEADER, base + SEG_SIZE);
+        for i in 0..PAGES_PER_SEG {
+            (*seg).pages[i].purged = true;
+        }
+    }
+}
+
+/// spec 010 FR31: how much of the pool's empty segments stays warm for the next growth:
+/// `SLEAN_TUNE=pool-reserve-mib` (MiB), else 64 MiB; read once.
+pub fn pool_reserve_segments() -> usize {
+    static RESERVE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *RESERVE.get_or_init(|| {
+        let mib = slean_config::tune::<usize>("pool-reserve-mib").unwrap_or(64);
+        (mib << 20).div_ceil(SEG_SIZE)
+    })
+}
+
+/// spec 010 FR31: the pool's empty segments past the first `keep`, the most recently pooled ones
+/// (the next growth takes those first), give their memory back now, whatever their age: a burst's
+/// segments go back as soon as it ends, while steady work keeps reusing the reserve without
+/// faulting it back in.
+fn trim_pool(keep: usize) {
+    let head = SEGMENT_POOL.lock();
+    let mut seg = head.get() as *mut Segment;
+    let mut n = 0;
+    // SAFETY: I1: the pool's segments are empty and no heap's, touched only under its lock (held).
+    unsafe {
+        while !seg.is_null() {
+            n += 1;
+            if n > keep && (0..PAGES_PER_SEG).any(|i| !(*seg).pages[i].purged) {
+                purge_segment(seg);
+            }
+            seg = (*seg).next_free_seg;
+        }
+    }
+}
+
+/// spec 010 FR31: how much a declaration must grow its thread's heap to count as a burst:
+/// `SLEAN_TUNE=burst-mib` (MiB), else 16 MiB; read once.
+pub fn burst_segments() -> usize {
+    static BURST: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BURST.get_or_init(|| {
+        let mib = slean_config::tune::<usize>("burst-mib").unwrap_or(16);
+        (mib << 20).div_ceil(SEG_SIZE).max(1)
+    })
+}
+
+/// spec 010 FR31: called after each declaration (by the frontend). When the declaration grew the
+/// calling thread's heap by a burst ([`burst_segments`] segments or more), the heap's empty pages
+/// and segments go to the pool and every pooled segment past the reserve
+/// ([`pool_reserve_segments`]) gives its memory back to the system at once, so a long-lived
+/// process (an LSP worker, a REPL, a big build) does not keep a peak's memory until it goes idle.
+/// Any other declaration costs a thread-local read and a comparison.
+pub fn after_declaration() {
+    let heap = TLS.with(|t| t.heap.get());
+    if heap == empty_heap() {
+        return;
+    }
+    // SAFETY: I3: the calling thread's own live heap.
+    unsafe {
+        let grown = core::mem::take(&mut (*heap).grown_since_declaration);
+        if grown < burst_segments() {
+            return;
+        }
+        sweep_heap(heap, Purge::Old);
+    }
+    trim_pool(pool_reserve_segments());
+}
+
 /// spec 010 FR16: gives back what a heap's earlier threads left in it, on the thread that owns it
 /// (as it adopts the heap, and as it abandons it at exit): the blocks other threads freed into its
 /// pages are collected, its empty pages go back to their segments, and its empty segments to
@@ -1089,24 +1197,6 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         };
         let old = |since: u32| old_by(since, 1);
         let mut pending = false;
-        // the memory of `[start, end)` back to the system, from the first whole system page
-        let give_back = |start: usize, end: usize| {
-            let start = (start + 4095) & !4095;
-            #[cfg(target_os = "linux")]
-            if start < end {
-                libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED);
-            }
-            #[cfg(not(target_os = "linux"))]
-            let _ = (start, end);
-        };
-        // an empty segment's memory past its header, every page marked purged
-        let purge_segment = |seg: *mut Segment| {
-            let base = seg as usize;
-            give_back(base + SEG_HEADER, base + SEG_SIZE);
-            for i in 0..PAGES_PER_SEG {
-                (*seg).pages[i].purged = true;
-            }
-        };
         drain_remote_pages(heap);
         let segs = (*heap).segments;
         let mut seg = segs;
