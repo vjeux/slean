@@ -78,6 +78,25 @@ fn abi_out_dir(minor: slean_version::LeanMinor) -> PathBuf {
     PathBuf::from("target/lean-abi").join(minor.minor_str())
 }
 
+/// The module of a `ports.txt` entry's declaration (spec 002 FR17's owners): an auxiliary
+/// definition the compiler made (`._lam_0`, `._closed_3`, `._redArg`, `._boxed`, `._spec_1`) is no
+/// environment constant, so its trailing `_` components are dropped until one is (perf-sat's
+/// `instToStringBVBit._lam_0` made its module slean-init's only through generated-constants lines,
+/// which pruning removed).
+fn module_of_entry(decl: &str, module_of: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let mut name = decl;
+    loop {
+        if let Some(m) = module_of(name) {
+            return Some(m);
+        }
+        let (head, last) = name.rsplit_once('.')?;
+        if !last.starts_with('_') {
+            return None;
+        }
+        name = head;
+    }
+}
+
 /// The package of a module of Init's or Std's (spec 002 FR29), whose compiled original stays
 /// linked.
 fn init_std_package(module: &str) -> Option<&'static str> {
@@ -4802,14 +4821,14 @@ fn derived_exports(
             // are generated, not hand-written.
             if path.trim_start().starts_with("gen_constants::") {
                 other_gen.insert(decl.trim().to_string());
-                if let Some(m) = tdb.module_of(decl.trim()) {
+                if let Some(m) = module_of_entry(decl.trim(), |d| tdb.module_of(d)) {
                     owners.entry(m).or_insert_with(|| crate_name.clone());
                 }
                 continue;
             }
             hand_ported.insert(decl.trim().to_string());
             hand_entries.push((crate_name.clone(), decl.trim().to_string()));
-            if let Some(m) = tdb.module_of(decl.trim()) {
+            if let Some(m) = module_of_entry(decl.trim(), |d| tdb.module_of(d)) {
                 owners.entry(m).or_insert_with(|| crate_name.clone());
             }
         }
@@ -7159,6 +7178,33 @@ mod tests {
             &auto_on,
         );
         assert!(again.contains("\nM.c = gen_constants::c\n"), "{again}");
+    }
+
+    /// spec 002 FR17: a `ports.txt` entry for a compiler-made auxiliary definition (a lambda, a
+    /// closed term, a `_redArg` form) makes its declaration's module the crate's.
+    #[test]
+    fn an_auxiliary_entry_names_its_declaration_s_module() {
+        let module_of = |d: &str| {
+            (d == "Std.Tactic.BVDecide.instToStringBVBit")
+                .then(|| "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic".to_string())
+        };
+        for d in [
+            "Std.Tactic.BVDecide.instToStringBVBit",
+            "Std.Tactic.BVDecide.instToStringBVBit._lam_0",
+            "Std.Tactic.BVDecide.instToStringBVBit._closed_3._redArg",
+        ] {
+            assert_eq!(
+                super::module_of_entry(d, module_of).as_deref(),
+                Some("Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"),
+                "{d}"
+            );
+        }
+        // A trailing component that is no auxiliary one is not dropped.
+        assert_eq!(
+            super::module_of_entry("Std.Tactic.BVDecide.instToStringBVBit.foo", module_of),
+            None
+        );
+        assert_eq!(super::module_of_entry("Nope._lam_0", module_of), None);
     }
 
     /// spec 002 FR29: Init's and Std's modules, whose originals stay linked, take the forwarding
