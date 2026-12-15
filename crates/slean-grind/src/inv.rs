@@ -468,6 +468,7 @@ pub fn goal_check_invariants(
 
 /// `checkEqc`'s C entry signature.
 pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
+    // v4.37's change is gated in `check_eqc` (`if_else_ge_4_37!`).
     let root = &root;
     check_eqc(g, root)
 }
@@ -479,6 +480,7 @@ pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool>
 
 /// `checkMatchCondParent`'s C entry signature.
 pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
+    // v4.37's change is gated in `check_match_cond_parent` (`if_ge_4_37!`).
     let parent = &parent;
     check_match_cond_parent(g, e, parent)
 }

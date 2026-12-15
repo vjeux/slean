@@ -456,6 +456,8 @@ pub fn mk_semiring_add_right_cancel_prefix(pm: &mut PM<'_>, decl_name: Name) -> 
 
 /// `EqCnstr.toExprProof c`: the stepwise certificate of `c`, cached by `c`'s address.
 pub fn to_expr_proof(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let key = c.as_obj().clone();
     caching(pm, &key, move |pm| to_expr_proof_core(pm, c))
 }
@@ -646,6 +648,8 @@ pub fn mk_imp_eq_expr_proof(
     rhs: RingExpr,
     d: PolyDerivation,
 ) -> Res<Expr> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let dp = poly_derivation_p(&d);
     if !matches!(dp.view(), PolyView::Num { k } if *k == Int::from_i64(0)) {
         return super::eq_cnstr::panic_goal(
@@ -716,6 +720,8 @@ fn mk_let_of_map(
 /// expressions as `let`s over `h`, their variables renamed densely, and the variable context
 /// bound when used.
 pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let st = pm.inner_mut().with_state(|s| s.clone());
     let used = lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty();
     let used = collect_map_vars(st.mon_decls().as_obj(), used, |k, s| {

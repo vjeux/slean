@@ -343,6 +343,7 @@ pub fn entry_terminal_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
+    // v4.37's change is gated in `terminal_action` (`if_else_ge_4_37!`).
     terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
 
@@ -355,11 +356,13 @@ pub fn entry_solver_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
+    // v4.37's change is gated in `solver_action` (`if_else_ge_4_37!`).
     solver_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
 
 /// `Action.mbtc`'s C entry signature.
 pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    // v4.37's `recordIfNeeded` is the match `mbtc` makes (no `if_ge_4_37!` needed).
     mbtc(m, goal, &kna, &kp)
 }
 
@@ -514,6 +517,7 @@ pub fn entry_mk_grind_paren(
 
 /// `Action.group`'s C entry signature (`kna` unused).
 pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
+    // v4.37's change is gated in `group` (`if_else_ge_4_37!`).
     group(m, goal, &kp)
 }
 

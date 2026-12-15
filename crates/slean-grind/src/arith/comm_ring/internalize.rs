@@ -391,6 +391,8 @@ pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 
 /// `internalize e parent?`: the ring solver's internalization hook.
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+    // v4.37 holds CommRing's ports and its solver extension's registration (ports-compat.txt), so
+    // this port does not run there (no `if_ge_4_37!` dispatch needed).
     if !config(g).ring() {
         return Ok(());
     }

@@ -737,11 +737,13 @@ slean_version::if_ge_4_37! {
 
 /// `isSatisfied`'s C entry signature.
 pub fn entry_is_satisfied(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
+    // v4.37's change is gated in `is_satisfied` (`if_else_ge_4_37!`).
     is_satisfied(g, &e)
 }
 
 /// `mkMatchCondProof?`'s C entry signature.
 pub fn entry_mk_match_cond_proof_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    // v4.37's `isLitValue rhs` check is gated in `mk_proof_go` (`if_ge_4_37!`).
     Ok(LOption::from_option(mk_match_cond_proof_q(g, &e)?))
 }
 

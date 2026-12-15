@@ -563,6 +563,7 @@ pub fn propagate_bv_to_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, OF_NAT.get(), 2) {
         return Ok(());
     }
@@ -589,6 +590,7 @@ pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_of_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, OF_INT.get(), 2) {
         return Ok(());
     }
@@ -639,6 +641,7 @@ pub fn propagate_bv_sign_extend(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     extract_bv(g, &e, EXTRACT_LSB_PRIME.get(), |_, len| len.clone(), |n, start, len, v| {
         (len.clone(), bv::extract_lsb_prime(n, start, len, v))
     })
@@ -652,6 +655,7 @@ pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     extract_bv(
         g,
         &e,
@@ -674,6 +678,7 @@ pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_replicate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, REPLICATE.get(), 3) {
         return Ok(());
     }
@@ -733,6 +738,7 @@ pub fn propagate_bv_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, HAPPEND.get(), 6) {
         return Ok(());
     }
@@ -763,6 +769,7 @@ pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `checkShiftLeft` guard is `safe_left_shift` (`if_else_ge_4_37!`).
     shift_bv(g, &e, SHIFT_LEFT.get(), 3, true, |n, v, i| {
         bv::shift_left(n, v, i)
     })
@@ -828,6 +835,7 @@ pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     up
 )]
 pub fn propagate_bv_h_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `checkShiftLeft` guard is `safe_left_shift` (`if_else_ge_4_37!`).
     h_shift_bv(g, &e, HSHIFT_LEFT.get(), true, |n, v, i| bv::shift_left(n, v, i))
 }
 

@@ -598,6 +598,7 @@ pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 
 /// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
 pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
+    // v4.37 changed only `update` (gated there: `if_ge_4_37!`).
     if crate::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(());
     }

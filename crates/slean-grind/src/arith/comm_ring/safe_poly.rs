@@ -323,5 +323,7 @@ pub fn entry_poly_find_inv_numeral_var_q(
 }
 /// `Poly.simpM?`'s C entry signature.
 pub fn entry_poly_simp_m_q(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<LOption<SimpResult>> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     poly_simp_m_q(m, &p1, &p2)
 }

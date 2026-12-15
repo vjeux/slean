@@ -826,6 +826,7 @@ pub fn entry_check_size(m: &mut MetaM<'_>, e: Expr, threshold: &Nat) -> Res<bool
 
 /// `isValue`'s C entry signature.
 pub fn entry_is_value(m: &mut MetaM<'_>, e: Expr, strict: bool) -> Res<bool> {
+    // v4.37's change is gated in `is_value` (`if_else_ge_4_37!`).
     is_value(m, &e, strict)
 }
 

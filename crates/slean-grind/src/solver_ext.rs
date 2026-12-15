@@ -243,6 +243,7 @@ pub fn is_same_solver_terms(a: &SolverTerms, b: &SolverTerms) -> bool {
 
 /// `SolverExtension.markTerm`'s C entry signature.
 pub fn entry_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<lean_obj::Obj>, e: Expr) -> Res<()> {
+    // `solver_extension_mark_term` dispatches to v4.37's port (`if_ge_4_37!`).
     solver_extension_mark_term(g, &ext, e)
 }
 

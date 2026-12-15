@@ -19,7 +19,8 @@ name! {
 
 /// `isCastLikeDeclName declName`.
 pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
-    // v4.37 splits out `isEnvelopeEmbeddingDeclName` (`toQ`s); the result is unchanged.
+    // v4.37 splits out `isEnvelopeEmbeddingDeclName` (`toQ`s); the result is unchanged (no
+    // `if_ge_4_37!` needed).
     [
         OF_SEMIRING_TO_Q.get(),
         OF_NAT_MODULE_TO_Q.get(),

@@ -399,6 +399,8 @@ fn mark_var(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 /// `markVars e`: the variables of an int-module term (multiplication by numerals and scalars
 /// looked through).
 pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
+    // v4.37's `isIntValue a`/`isNatValue a` are `(getIntValue? a).isSome`/`(getNatValue? a).isSome`
+    // (no `if_ge_4_37!` needed).
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());

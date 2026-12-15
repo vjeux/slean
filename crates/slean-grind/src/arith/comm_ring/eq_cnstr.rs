@@ -298,6 +298,8 @@ fn to_semiring_expr_q(
 /// `Mon.findSimp? k m`: an equation of the basis whose leading monomial divides `m` (and, with
 /// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let check_coeff = check_coeff_dvd(m)?;
     let no_zero_div = no_zero_divisors(m)?;
     let basis = get_comm_ring_state(m)?.basis().clone();
@@ -1053,6 +1055,8 @@ fn mk_not_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
 
 /// `processNewDiseqCommRing a b` (private).
 pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     trace_goal_lazy!(goal(m), CLS_ASSERT.get(), m!(mk_not_eq(goal(m), &a, &b)?));
     let Some(ra) = ring_to_ring_expr_q(m, &a)? else {
         return Ok(());
@@ -1087,6 +1091,8 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
 /// `processNewDiseqCommSemiring a b` (private): through the envelope ring when the semiring
 /// cancels additions, otherwise only a check of the normal forms.
 pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) -> Res<()> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     if slean_sym::arith::functions::get_add_right_cancel_inst_q(
         &mut super::arith_insts::SemiringArith(s),
     )?
@@ -1175,6 +1181,8 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
 
 /// `processNewDiseqNonCommRing a b` (private): a contradiction when both sides normalize alike.
 pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Expr) -> Res<()> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let st = nc_get_ring_state(n)?;
     let Some(ra) = to_ring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());
@@ -1203,6 +1211,8 @@ pub fn process_new_diseq_non_comm_semiring(
     a: Expr,
     b: Expr,
 ) -> Res<()> {
+    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
+    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let st = nc_get_semiring_state(n)?;
     let Some(sa) = to_semiring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());

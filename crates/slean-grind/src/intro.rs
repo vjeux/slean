@@ -343,6 +343,7 @@ pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name>
 
 /// `intro1`'s C entry signature.
 pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
+    // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
     intro1(g)
 }
 
@@ -613,6 +614,7 @@ pub fn entry_intro_next(
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
     generation: Nat,
 ) -> Res<IntroResult> {
+    // v4.37's `registerFVarAnchor` is gated in `intro_next_step` (`if_ge_4_37!`).
     intro_next(m, goal, &generation)
 }
 

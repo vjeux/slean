@@ -471,6 +471,8 @@ fn add_eq_go(
 /// into the larger, interpreted values and constructors kept as roots), with the conflicts it
 /// reveals (`True = False`, distinct values, constructors).
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    // v4.37's re-read `rhsRoot` and `mergeTerms … heqProofs` are gated in `add_eq_go`
+    // (`if_else_ge_4_37!`).
     let lhs_node = get_enode(g, &lhs)?;
     let rhs_node = get_enode(g, &rhs)?;
     if lhs_node.root().ptr_eq(rhs_node.root()) {
@@ -1179,11 +1181,13 @@ pub fn entry_propagate_unit_const_funs(
     lams1: &LArray<Expr>,
     lams2: &LArray<Expr>,
 ) -> Res<()> {
+    // v4.37's change is gated in `propagate_unit_const_funs` (`if_else_ge_4_37!`).
     propagate_unit_const_funs(g, lams1, lams2)
 }
 
 /// `isCongruentCheck`'s C entry signature.
 pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
+    // v4.37's `hasSameTypeI` is gated in `same_type_for_congr` (`if_else_ge_4_37!`).
     is_congruent_check(g, &e1, &e2)
 }
 

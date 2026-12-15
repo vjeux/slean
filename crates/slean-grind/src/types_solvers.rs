@@ -407,6 +407,7 @@ pub fn pending_solver_propagations_propagate(
 
 /// `Solvers.propagateDiseqs`'s C entry signature.
 pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
+    // `solvers_propagate_diseqs` dispatches to v4.37's port (`if_ge_4_37!`).
     solvers_propagate_diseqs(g, lhs, rhs)
 }
 

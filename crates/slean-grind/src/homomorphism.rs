@@ -542,6 +542,7 @@ fn rewrite_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Option<(Expr, Expr, 
 
 /// `processNewEq a b`: the rewritten equality asserted.
 pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
+    // v4.37's dropped `hasSameType` check is gated in `rewrite_eq` (`if_lt_4_37!`).
     let Some((eq, t, h_eq_prop)) = rewrite_eq(g, &a, &b)? else {
         return Ok(());
     };
@@ -568,6 +569,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `processNewDiseq a b`: the rewritten disequality asserted.
 pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
+    // v4.37's dropped `hasSameType` check is gated in `rewrite_eq` (`if_lt_4_37!`).
     let Some((eq, t, h_eq_prop)) = rewrite_eq(g, &a, &b)? else {
         return Ok(());
     };
@@ -599,6 +601,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `internalize`'s C entry signature.
 pub fn entry_internalize(g: &mut GoalM<'_>, e: Expr, parent: &lean_types::Option<Expr>) -> Res<()> {
+    // v4.37's change is gated in `internalize` (`if_else_ge_4_37!`).
     internalize(g, e, parent)
 }
 
