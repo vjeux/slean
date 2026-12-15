@@ -69,6 +69,9 @@ jobs:
           L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
           sides="head"
           if [ -n "$BASE_REF" ]; then sides="base head"; fi
+          # With two sides, odd runs time base first and even runs head first: the second of two
+          # back-to-back runs was the faster by up to 10% on a macos-15 runner (Dec 15), so a fixed
+          # order favors one side.
           # A first, untimed check reads the .olean files into the page cache.
           /tmp/kcheck-head check --olean --roots=Lean "$L" -j 3 > /dev/null
           echo '| side | closure | -j | run | verdict | real s | user s | max RSS |' >> "$GITHUB_STEP_SUMMARY"
@@ -76,7 +79,9 @@ jobs:
           for spec in "Lean 3" "Init 1"; do
             set -- $spec
             for i in $(seq "$RUNS"); do
-              for side in $sides; do
+              order=$sides
+              if [ $((i % 2)) -eq 0 ] && [ -n "$BASE_REF" ]; then order="head base"; fi
+              for side in $order; do
                 v=$(/usr/bin/time -l "/tmp/kcheck-$side" check --olean --roots=$1 "$L" -j $2 2> /tmp/t.txt | tail -1)
                 real=$(awk '/ real /{print $1}' /tmp/t.txt)
                 user=$(awk '/ real /{print $3}' /tmp/t.txt)
