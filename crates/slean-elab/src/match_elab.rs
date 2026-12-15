@@ -4364,7 +4364,6 @@ pub fn precheck_match(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
 ) -> core::result::Result<(), Exception> {
-    use lean_calls::lean::elab::quotation::precheck as qp;
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());
     if !is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "match"])) {
         return unsupported();
@@ -4420,7 +4419,11 @@ pub fn precheck_match(
         let names = lean_calls::lean::elab::pattern_var::get_pattern_var_names(vars);
         let (k, _scope_k) = crate::scoped::scoped_monadic_fn::<lean_types::monad::PrecheckFamily>(
             0,
-            move |m, _| qp::precheck(m, rhs.clone()).map_err(|e| e.into_obj()),
+            move |m, _| {
+                crate::quotation::precheck::entries::precheck(m, rhs.clone())
+                    .map(|()| lean_obj::Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            },
         );
         crate::quotation::precheck::entry_with_new_locals(m, &names, k.into_obj())?;
     }
