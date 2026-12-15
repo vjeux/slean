@@ -1044,7 +1044,11 @@ pub fn try_this_provider(
     });
     let tree = lean_calls::lean::server::snapshots::info_tree(snap);
     slean_version::if_else_ge_4_35!({
-        lean_calls::lean::elab::info_tree::util::fold_info(f.into_obj(), lean_obj::LArray::new(), tree)
+        lean_obj::retype(slean_elab::info_tree::util::fold_info(
+            f.into_obj(),
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new()),
+            tree,
+        ))
     } else {
         fold_info_v433(f.into_obj(), lean_obj::LArray::new(), tree)
     })

@@ -694,11 +694,9 @@ pub fn init_fn_cbv_simproc_extension()
             false,
             <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         );
-    lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe::<
-        lean_obj::Obj,
-        lean_obj::Obj,
-        lean_obj::Obj,
-    >(lean_obj::Shared::new(descr).into_inner())
+    slean_env::scoped_env_extension::register_scoped_env_extension_unsafe(lean_obj::retype(
+        lean_obj::Shared::new(descr).into_inner(),
+    ))
     .map(lean_obj::Value::into_obj)
 }
 }
