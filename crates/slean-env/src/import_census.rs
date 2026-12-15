@@ -186,10 +186,13 @@ pub fn census(env: &LeanEnvironment) -> String {
     let mut parts: Vec<(String, (u64, u64))> = Vec::new();
     let consts = kenv.constants();
     parts.push(("constants (map\u{2081})".into(), c.walk(consts.as_obj())));
-    parts.push((
-        "const2ModIdx".into(),
-        c.walk(kenv.const2_mod_idx().as_obj()),
-    ));
+    // v4.37 keeps the imports' constant index in the constants' map (`ConstMap.map₁`).
+    slean_version::if_lt_4_37! {
+        parts.push((
+            "const2ModIdx".into(),
+            c.walk(kenv.const2_mod_idx().as_obj()),
+        ));
+    }
     let header = kenv.header();
     parts.push(("header".into(), c.walk(header.as_obj())));
     // Each extension's state, named by its persistent extension when it is one.
