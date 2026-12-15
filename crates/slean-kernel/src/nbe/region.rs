@@ -40,6 +40,14 @@ pub(super) fn region_min() -> usize {
     *S.get_or_init(|| slean_config::tune::<usize>("nbe-region-min").unwrap_or(8))
 }
 
+/// The bytes of big numbers' digits a session holds from which regions open whatever its values
+/// (when regions are on, [`region_from`]).
+const REGION_BIG_FROM: usize = 64 << 20;
+
+/// The bytes of big numbers' digits a region makes that are worth its rollback, whatever its
+/// values ([`region_min`]).
+const REGION_BIG_MIN: usize = 64 << 10;
+
 /// The memo fields of older values a rollback carries, at most.
 const MAX_CARRIED_MEMOS: usize = 64;
 
@@ -69,6 +77,7 @@ pub(super) struct RegionMark {
     lctx: u32,
     closed_noted: u32,
     undo: u32,
+    big_bytes: usize,
     /// The mark of the region around it ([`Vk::region_vals`] while it is open).
     outer_vals: u32,
 }
@@ -128,7 +137,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`region_from`] values and `v` is closed.
     #[inline]
     pub(super) fn region_open(&mut self, v: V) -> Option<RegionMark> {
-        if self.vals.len() < self.region_from
+        // A session of few values holding big numbers of many digits opens them too: a CFSG
+        // certificate's worker held 6 GiB of them in 572 k values (below 2^20).
+        if (self.vals.len() < self.region_from
+            && (self.region_from == usize::MAX || self.big_bytes < REGION_BIG_FROM))
             || self.regions >= MAX_REGIONS
             || self.debug
             || self.derived.exploring
@@ -154,6 +166,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             lctx: self.lctx.len() as u32,
             closed_noted: self.closed_noted.len() as u32,
             undo: self.undo.len() as u32,
+            big_bytes: self.big_bytes,
             outer_vals: self.region_vals,
         };
         self.regions += 1;
@@ -177,7 +190,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let mut out = r;
         if let Ok(v) = out
-            && self.vals.len() - m.vals as usize >= region_min()
+            && (self.vals.len() - m.vals as usize >= region_min()
+                || self.big_bytes.saturating_sub(m.big_bytes) >= REGION_BIG_MIN)
             && !kept
             && !self.in_scope[m.lctx as usize..].iter().any(|&b| b)
             // A free variable in scope that the region made (a local declaration from before it,

@@ -3004,6 +3004,31 @@ mod buffers_tests {
     }
 
     /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
+    /// spec 014 FR30: regions open in a session of few values holding many big numbers' digits,
+    /// and a region that made big numbers of many digits is rolled back, few values as it made.
+    #[test]
+    fn regions_open_and_roll_back_for_big_numbers() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.region_from = 1 << 30;
+        let closed = w.mk_nat_small(1);
+        assert!(
+            w.region_open(closed).is_none(),
+            "few values, no big numbers"
+        );
+        w.big_bytes = 64 << 20;
+        let m = w
+            .region_open(closed)
+            .expect("a region: the session holds big numbers");
+        let big = num_bigint::BigUint::from(1u8) << (1u32 << 20);
+        w.mk_nat_owned(big);
+        let r = w.region_close(m, Ok(closed)).expect("a result");
+        assert_eq!(r, closed);
+        assert_eq!(w.region_rollbacks, 1, "a megabit number made: rolled back");
+        assert_eq!(w.big_bytes, 64 << 20, "its digits given back");
+    }
+
     /// naming a literal it made is made again past the rollback), and a region that found what
     /// it cannot carry (a closure) is kept.
     #[test]
