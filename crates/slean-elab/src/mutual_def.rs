@@ -1167,7 +1167,7 @@ pub fn elab_fun_values(
         if let Some(snap) = header.body_snap_q().get() {
             if let Some(old) = snap.old_q().get() {
                 let task = old.val().clone();
-                match lean_calls::lean::language::basic::get(task.clone()).get() {
+                match crate::language::basic::get_as(task.clone()).get() {
                     Some(o) => {
                         lean_calls::init::system::promise::resolve(
                             LOption::some(o.clone()),
@@ -1880,7 +1880,7 @@ fn elab_headers_core(
         > = LOption::none();
         if let Some(snap) = view.header_snap_q().get() {
             let old: Option<HeaderProcessedSnapshot> = snap.old_q().get().and_then(|o| {
-                lean_calls::lean::language::basic::get(o.val().clone())
+                crate::language::basic::get_as(o.val().clone())
                     .get()
                     .cloned()
             });
@@ -2124,9 +2124,10 @@ fn elab_header_act(
                         .map(Value::into_obj)
                         .map_err(|e| e.into_obj())
                     });
-                    lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit::<
-                        DefViewElabHeader,
-                    >(m, k.into_obj())
+                    crate::term::term_elab_m::with_auto_bound_implicit_as::<DefViewElabHeader>(
+                        m,
+                        k.into_obj(),
+                    )
                 })
             })
         },
@@ -2432,10 +2433,8 @@ pub fn command_elab_mutual_def(
             use lean_types::lean::elab::command::StateApi;
             s.env().clone()
         });
-        let is_exporting = lean_calls::lean::elab::decl_modifiers::visibility_is_inferred_public(
-            &env,
-            modifiers.visibility() as u8,
-        );
+        let is_exporting =
+            crate::decl_modifiers::visibility_is_inferred_public(&env, modifiers.visibility());
         let (mods, d1) = (modifiers.clone(), arg(&d, 1));
         let mut view = with_exporting_cmd(m, is_exporting, |m| {
             crate::def_view::mk_def_view(m, mods.clone(), d1.clone())
@@ -2482,9 +2481,9 @@ pub fn command_elab_mutual_def(
                         return None;
                     }
                     let old = snap.old_q().get()?;
-                    let typed = lean_calls::lean::language::basic::to_typed_q(
+                    let typed = crate::language::basic::entry_to_typed_q_as(
                         &defs_parsed_type_name,
-                        &lean_calls::lean::language::basic::get(old.val().clone()),
+                        &crate::language::basic::get_as(old.val().clone()),
                     );
                     let old = typed.get()?.clone();
                     let old_parsed = old.defs().get(i)?.clone();
@@ -2722,9 +2721,8 @@ pub fn log_goals_accomplished_snapshot_task(
                 match kind {
                     DefKind::Theorem => log_goals_accomplished(m)?,
                     DefKind::Example => {
-                        let processed = lean_calls::lean::language::basic::get(
-                            d.header_processed_snap().clone(),
-                        );
+                        let processed =
+                            crate::language::basic::get_as(d.header_processed_snap().clone());
                         let Some(processed) = processed.get() else {
                             continue;
                         };

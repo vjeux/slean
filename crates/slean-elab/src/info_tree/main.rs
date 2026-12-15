@@ -1354,9 +1354,8 @@ pub fn context_info_run_meta_m(
         x,
         meta_ctx.into_obj(),
     );
-    let r = lean_calls::lean::elab::info_tree::main::run_core_m::<
-        lean_types::Prod<lean_obj::Obj, lean_obj::Obj>,
-    >(info, f.into_obj());
+    let r = crate::info_tree::main::context_info_run_core_m(info, f.into_obj())
+        .map(lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj);
     r.map(|p| p.fst().clone())
 }
 

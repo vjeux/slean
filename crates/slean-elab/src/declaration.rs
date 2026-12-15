@@ -426,9 +426,11 @@ fn elab_axiom_body(
     });
     let pred = lean_obj::Shared::new(pred.into_obj());
     let forbidden = crate::port_util::closure_monadic_fn::<TermFamily>(0, move |m, _args| {
-        lean_calls::lean::elab::term::term_elab_m::with_auto_bound_implicit_forbidden_pred::<
-            lean_obj::Obj,
-        >(m, pred.get().clone(), with_decl.get().clone())
+        crate::term::term_elab_m::with_auto_bound_implicit_forbidden_pred_as::<lean_obj::Obj>(
+            m,
+            pred.get().clone(),
+            with_decl.get().clone(),
+        )
         .map_err(|e| e.into_obj())
     });
     crate::term::term_elab_m::with_auto_bound_implicit(m, forbidden.into_obj())?;
@@ -564,7 +566,7 @@ fn elab_axiom_main(
             let (decl_id, dn) = (decl_id.get(), dn.get());
             (|| -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
                 let c = crate::log::term_mk_const_with_level_params(m, &dn)?;
-                lean_calls::lean::elab::term::term_elab_m::add_term_info_prime(
+                crate::term::term_elab_m::add_term_info_prime(
                     m,
                     decl_id.clone(),
                     c,
@@ -574,6 +576,7 @@ fn elab_axiom_main(
                     true,
                     false,
                 )
+                .map(|()| lean_obj::Obj::boxed(0))
             })()
             .map_err(|e| e.into_obj())
         },
@@ -618,7 +621,8 @@ pub fn elab_mutual(
                 &Nat::from_u64(1),
             ));
             if def_like {
-                return lean_calls::lean::elab::mutual_def::command_elab_mutual_def(m, elems)
+                return crate::mutual_def::command_elab_mutual_def(m, elems)
+                    .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj());
             }
             let stx2 = stx.clone();
@@ -1698,7 +1702,10 @@ fn elab_initialize_named(
         false,
     )?;
     let env = m.with_state(|s| s.env().clone());
-    if !lean_calls::lean::elab::decl_modifiers::visibility_is_inferred_public(&env, visibility) {
+    if !crate::decl_modifiers::visibility_is_inferred_public(
+        &env,
+        lean_types::lean::elab::decl_modifiers::Visibility::from_repr(visibility),
+    ) {
         let env = m.with_state(|s| s.env().clone());
         full_id = slean_core::modifiers::mk_private_name(&env, full_id);
     }

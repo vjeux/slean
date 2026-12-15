@@ -786,7 +786,8 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
     let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(
         0,
         move |m, _args| {
-            lean_calls::lean::elab::command::elab_command(m, cmd.get().clone())
+            crate::command::elab_command(m, cmd.get().clone())
+                .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         },
     );
@@ -1522,7 +1523,7 @@ fn lift_core_r<T: lean_obj::Value + 'static>(
         crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, move |m, _| {
             f(m).map(|d| d.into_obj()).map_err(|e| e.into_obj())
         });
-    lean_calls::lean::elab::command::lift_core_m::<T>(m, k.into_obj())
+    crate::command::lift_core_m_as::<T>(m, k.into_obj())
 }
 
 /// `mkSingleScopeReplacementHint? scopes`: with one active scope, the hint replacing the name
@@ -2221,12 +2222,9 @@ pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()
     let check_stx = lean_obj::Shared::new(check_stx);
     let x =
         crate::port_util::closure_monadic_fn::<lean_types::monad::CommandFamily>(0, move |m, _| {
-            lean_calls::lean::elab::builtin_command::elab_check_core(
-                m,
-                false,
-                check_stx.get().clone(),
-            )
-            .map_err(|e| e.into_obj())
+            crate::builtin_command::elab_check_core(m, false, check_stx.get().clone())
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
         });
     fail_if_succeeds(m, x.into_obj())
 }
