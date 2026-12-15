@@ -89,410 +89,53 @@ pub fn lean_meta_lazy_discr_tree_inst_inhabited_trie_default() -> lean_obj::Obj 
         .clone();
     x_2
 }
-/// `Lean.Meta.LazyDiscrTree.Key.const.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_const_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.const.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_const_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.other.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_other_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.other.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_other_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.arrow.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_arrow_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.arrow.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_arrow_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.star.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_star_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.star.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_star_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.proj.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_proj_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.proj.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_proj_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.fvar.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_fvar_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.fvar.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_fvar_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
-/// `Lean.Meta.LazyDiscrTree.Key.lit.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_lazy_discr_tree_key_lit_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            1 => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_8: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone(), i1_7.clone()]);
-                i1_8
-            }
-            2 => {
-                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_10: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_9.clone()]);
-                i1_10
-            }
-            6 => {
-                let i1_11: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_12: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_13: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_14: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_11.clone(), i1_12.clone(), i1_13.clone()]);
-                i1_14
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Meta.LazyDiscrTree.Key.lit.elim`: an eliminator (its IR's `case`).
+    pub fn lean_meta_lazy_discr_tree_key_lit_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0), 6 => (0, 1, 2), _ => k
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_red_arg() -> lean_obj::Obj {

@@ -339,30 +339,11 @@ pub fn lean_constant_kind_recursor_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.EnvExtension.WriteLog.decl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_env_extension_write_log_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.EnvExtension.WriteLog.decl.elim`: an eliminator (its IR's `case`).
+    pub fn lean_env_extension_write_log_decl_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), _ => k
 }
 /// `Lean.AsyncBranch.mainEnv.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_async_branch_main_env_elim<A2, A4: lean_obj::Value>(
@@ -372,15 +353,11 @@ pub fn lean_async_branch_main_env_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.interrupted.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_interrupted_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.interrupted.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_interrupted_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.ConstantKind.induct.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_constant_kind_induct_elim<A2, A4: lean_obj::Value>(
@@ -390,15 +367,11 @@ pub fn lean_constant_kind_induct_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.invalidProj.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_invalid_proj_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.invalidProj.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_invalid_proj_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.ConstantKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_constant_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
@@ -433,35 +406,23 @@ pub fn lean_async_branch_async_env_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.exprTypeMismatch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_expr_type_mismatch_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.exprTypeMismatch.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_expr_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.unknownConstant.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_unknown_constant_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.unknownConstant.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_unknown_constant_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.appTypeMismatch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_app_type_mismatch_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.appTypeMismatch.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_app_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.AsyncBranch.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_async_branch_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
@@ -477,25 +438,17 @@ pub fn lean_constant_kind_quot_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4)
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.thmTypeIsNotProp.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_thm_type_is_not_prop_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.thmTypeIsNotProp.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_thm_type_is_not_prop_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.typeExpected.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_type_expected_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.typeExpected.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_type_expected_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.EnvExtension.AsyncMode.sync.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_env_extension_async_mode_sync_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
@@ -597,40 +550,28 @@ pub fn lean_olean_level_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
-/// `Lean.Kernel.Exception.alreadyDeclared.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_already_declared_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.alreadyDeclared.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_already_declared_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.declHasMVars.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_decl_has_mvars_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.declHasMVars.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_decl_has_mvars_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.ConstantKind.thm.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_constant_kind_thm_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.letTypeMismatch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_let_type_mismatch_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.letTypeMismatch.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_let_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.Environment.Visibility.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_environment_visibility_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
@@ -646,93 +587,40 @@ pub fn lean_constant_kind_axiom_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.declTypeMismatch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_decl_type_mismatch_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.declTypeMismatch.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_decl_type_mismatch_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.OLeanLevel.private.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_olean_level_private_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.deterministicTimeout.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_deterministic_timeout_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.deterministicTimeout.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_deterministic_timeout_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.EnvExtension.WriteLog.unlogged.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_env_extension_write_log_unlogged_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.EnvExtension.WriteLog.unlogged.elim`: an eliminator (its IR's `case`).
+    pub fn lean_env_extension_write_log_unlogged_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), _ => k
 }
-/// `Lean.EnvExtension.WriteLog.missing.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_env_extension_write_log_missing_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.EnvExtension.WriteLog.missing.elim`: an eliminator (its IR's `case`).
+    pub fn lean_env_extension_write_log_missing_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    1 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.excessiveMemory.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_excessive_memory_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.excessiveMemory.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_excessive_memory_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.EnvExtension.AsyncMode.local.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_env_extension_async_mode_local_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
@@ -765,75 +653,35 @@ pub fn lean_olean_level_server_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4)
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `Lean.Kernel.Exception.deepRecursion.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_deep_recursion_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.deepRecursion.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_deep_recursion_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.EnvExtension.WriteLog.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_env_extension_write_log_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => i1_2,
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.EnvExtension.WriteLog.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_env_extension_write_log_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    1 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.other.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_other_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.other.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_other_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.funExpected.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_fun_expected_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.funExpected.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_fun_expected_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
-/// `Lean.Kernel.Exception.declHasFVars.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_kernel_exception_decl_has_fvars_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = call_l_lean_kernel_exception_ctorelim_redarg(x_2.clone(), x_4.clone());
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Kernel.Exception.declHasFVars.elim`: an eliminator (its IR's `case`).
+    pub fn lean_kernel_exception_decl_has_fvars_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => (0, 1), 1 => (0, 1), 2 => (0, 1, 2), 3 => (0, 1, 2), 4 => (0, 1, 2), 5 => (0, 1, 2), 6 => (0, 1, 2), 7 => (0, 1, 2, 3, 4), 8 => (0, 1, 2, 3), 9 => (0, 1, 2, 3, 4), 10 => (0, 1, 2), 11 => (0, 1, 2), 12 => (0), _ => k
 }
 /// `Lean.ConstantKind.defn.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_constant_kind_defn_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {

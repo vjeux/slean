@@ -68,35 +68,11 @@ pub fn lean_server_server_request_response_failure_elim<
     };
     x_6
 }
-/// `Lean.Server.RequestHandlerCompleteness.complete.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_request_handler_completeness_complete_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Server.RequestHandlerCompleteness.complete.elim`: an eliminator (its IR's `case`).
+    pub fn lean_server_request_handler_completeness_complete_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => k, 1 => (0, 1), _ => unreachable
 }
 /// `Lean.Server.ServerRequestResponse.success.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_server_request_response_success_elim<
@@ -135,67 +111,17 @@ pub fn lean_server_server_request_response_success_elim<
     };
     x_6
 }
-/// `Lean.Server.RequestHandlerCompleteness.partial.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_request_handler_completeness_partial_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `Lean.Server.RequestHandlerCompleteness.partial.elim`: an eliminator (its IR's `case`).
+    pub fn lean_server_request_handler_completeness_partial_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => k, 1 => (0, 1), _ => unreachable
 }
-/// `Lean.Server.RequestHandlerCompleteness.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_request_handler_completeness_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Server.RequestHandlerCompleteness.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_server_request_handler_completeness_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => k, 1 => (0, 1), _ => unreachable
 }
 /// `Lean.Server.ServerRequestResponse.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_server_server_request_response_ctor_elim<

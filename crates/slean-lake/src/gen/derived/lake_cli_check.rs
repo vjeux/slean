@@ -79,34 +79,11 @@ pub fn _private_lake_cli_check_0_lake_check_inst_repr_module_kind()
 -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::check::ModuleKind>>>::mk(lean_obj::Value::into_obj(_private_lake_cli_check_0_lake_check_inst_repr_module_kind_closure()))
 }
-/// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_sandbox_location_path_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_cli_check_0_lake_check_sandbox_location_path_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => k, 1 => (0), _ => unreachable
 }
 /// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.check.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_cli_check_0_lake_check_module_kind_check_elim<A2, A4: lean_obj::Value>(
@@ -116,36 +93,11 @@ pub fn _private_lake_cli_check_0_lake_check_module_kind_check_elim<A2, A4: lean_
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_sandbox_location_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_cli_check_0_lake_check_sandbox_location_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    0 => k, 1 => (0), _ => unreachable
 }
 /// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.challenge.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_cli_check_0_lake_check_module_kind_challenge_elim<A2, A4: lean_obj::Value>(
@@ -176,34 +128,11 @@ pub fn _private_lake_cli_check_0_lake_check_module_kind_solution_elim<A2, A4: le
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
-/// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_cli_check_0_lake_check_sandbox_location_no_sandbox_elim<
-    A2: lean_obj::Value,
-    A4: lean_obj::Value,
->(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
-    x_5
+lean_types::lean_elim! {
+    /// `_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim`: an eliminator (its IR's `case`).
+    pub fn _private_lake_cli_check_0_lake_check_sandbox_location_no_sandbox_elim<A2, A4>(x_2: A2, x_4: A4);
+    case x_2 owned, k x_4 owned;
+    0 => k, 1 => (0), _ => unreachable
 }
 /// `_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_cli_check_0_lake_check_module_kind_of_nat<A1: lean_obj::Value>(

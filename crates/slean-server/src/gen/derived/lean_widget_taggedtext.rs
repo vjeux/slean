@@ -31,138 +31,29 @@ pub fn lean_widget_inst_inhabited_tagged_text_default() -> lean_obj::Obj {
         .clone();
     x_2
 }
-/// `Lean.Widget.TaggedText.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_tagged_text_ctor_elim<
-    A3: lean_obj::Value,
-    A4: lean_obj::Value,
-    A6: lean_obj::Value,
->(
-    _x_3: &A3,
-    x_4: A4,
-    x_6: A6,
-) -> lean_obj::Obj {
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_7: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_4.clone(), x_6.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-        }
-    };
-    x_7
+lean_types::lean_elim! {
+    /// `Lean.Widget.TaggedText.ctorElim`: an eliminator (its IR's `case`).
+    pub fn lean_widget_tagged_text_ctor_elim<A3, A4, A6>(_x_3: &A3, x_4: A4, x_6: A6);
+    case x_4 owned, k x_6 owned;
+    2 => (0, 1), _ => (0)
 }
-/// `Lean.Widget.TaggedText.tag.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_tagged_text_tag_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Widget.TaggedText.tag.elim`: an eliminator (its IR's `case`).
+    pub fn lean_widget_tagged_text_tag_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    2 => (0, 1), _ => (0)
 }
-/// `Lean.Widget.TaggedText.append.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_tagged_text_append_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Widget.TaggedText.append.elim`: an eliminator (its IR's `case`).
+    pub fn lean_widget_tagged_text_append_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    2 => (0, 1), _ => (0)
 }
-/// `Lean.Widget.TaggedText.text.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_tagged_text_text_elim<A3: lean_obj::Value, A5: lean_obj::Value>(
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            2 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone()]);
-                i1_5
-            }
-            _ => {
-                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_7: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_6.clone()]);
-                i1_7
-            }
-        }
-    };
-    x_6
+lean_types::lean_elim! {
+    /// `Lean.Widget.TaggedText.text.elim`: an eliminator (its IR's `case`).
+    pub fn lean_widget_tagged_text_text_elim<A3, A5>(x_3: A3, x_5: A5);
+    case x_3 owned, k x_5 owned;
+    2 => (0, 1), _ => (0)
 }
 /// `Lean.Widget.instBEqTaggedText`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_widget_inst_beq_tagged_text<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
