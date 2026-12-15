@@ -59,6 +59,11 @@ jobs:
         run: df -h / && sudo rm -rf "$ANDROID_HOME" "$HOME/Library/Android" && sel="$(xcode-select -p | sed 's|/Contents/Developer$||')" && for x in /Applications/Xcode_*.app; do [ "$x" = "$sel" ] || sudo rm -rf "$x"; done; df -h /
       - if: runner.os == 'Linux'
         run: df -h / /mnt && sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && sudo mkdir -p /mnt/target && sudo chown "$USER" /mnt/target && df -h / /mnt
+      # Linux: `release verify` hides this machine's home and checkout in a private mount namespace,
+      # which Ubuntu 24.04 refuses to unprivileged processes (AppArmor; "unshare: write failed
+      # /proc/self/uid_map", Dec 15).
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Memory for the PGO build's links: the runner has 16 GB, and the first run lost its runner after
       # 73 minutes of `release build` (Dec 15). 24 GB of swap on /mnt, and three jobs.
       - if: runner.os == 'Linux'
