@@ -626,12 +626,18 @@ fn mathlib_bisect(
 }
 
 /// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
-/// feature that selects it (4.37 is the final release since multi-version's c975c384). Every
+/// feature that selects it: every supported version but the default (vjeux, Dec 15: all four;
+/// 4.37 is the final release since multi-version's c975c384). Every
 /// `--versions-hours` (default 2) a cycle generates their glue
 /// (gen-check's abi-gen generators, into target/lean-abi/<minor>) and checks that
 /// slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
 /// the other versions unnoticed for hours).
-pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0", "lean_4_37")];
+pub const OTHER_VERSIONS: &[(&str, &str)] = &[
+    ("4.33.1", "lean_4_33"),
+    ("4.34.1", "lean_4_34"),
+    ("4.35.0", "lean_4_35"),
+    ("4.37.0", "lean_4_37"),
+];
 
 /// The xtask runs that generate `version`'s glue: every `abi-gen` generator of gen-check, in its
 /// order, with `--lean-version`.
@@ -1653,7 +1659,12 @@ mod tests {
         assert!(line.ends_with("v4.37.0 compiles"), "{line}");
         let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0", None)], 1);
         assert!(all, "{line}");
-        assert_eq!(OTHER_VERSIONS.len(), 2);
+        assert_eq!(OTHER_VERSIONS.len(), 4);
+        assert!(
+            OTHER_VERSIONS
+                .iter()
+                .all(|(v, f)| f.ends_with(&v.split('.').nth(1).unwrap_or_default().to_string()))
+        );
     }
 
     /// spec 004 FR6: slean-tests failures join a cycle's failures under their prefix and are
