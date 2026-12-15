@@ -266,7 +266,7 @@ impl Workspace {
     /// (what `translate-config` writes for it), and `lakefile.toml` files are decoded as usual.
     pub fn load_described(
         root_dir: &Path,
-        described: &std::collections::HashMap<PathBuf, String>,
+        d: &super::offer::Description,
         lake: &Path,
     ) -> Result<Workspace, ConfigError> {
         let config_of = |file: &Path| {
@@ -277,8 +277,8 @@ impl Workspace {
                 .parent()
                 .and_then(|d| std::fs::canonicalize(d).ok())
                 .unwrap_or_default();
-            match described.get(&dir) {
-                Some(toml) => config::parse_toml_config(toml),
+            match d.configs.get(&dir) {
+                Some(toml) => described_config(toml, d.facets.get(&dir), d.targets.get(&dir)),
                 None => Err(ConfigError(format!(
                     "{}: not in Lake's description of the workspace",
                     file.display()
@@ -380,4 +380,46 @@ impl Workspace {
     pub fn root(&self) -> &Package {
         &self.packages[0]
     }
+}
+
+/// spec 031 FR25: a described package's configuration: its TOML (Lake's `mkTomlConfig`), with each
+/// library's default facets from the description when it gives them (full names: `lean_lib.static`
+/// is `static`, as the TOML would say; the TOML's own `defaultFacets` lines are left out, since
+/// Lake's `encodeFacets` writes an unqualified facet as `[anonymous]`), and the declarations the
+/// TOML cannot express.
+pub fn described_config(
+    toml: &str,
+    facets: Option<&std::collections::HashMap<String, Vec<String>>>,
+    targets: Option<&Vec<config::DescribedTarget>>,
+) -> Result<PackageConfig, ConfigError> {
+    let mut cfg = match facets {
+        Some(_) => {
+            let text: String = toml
+                .split_inclusive('\n')
+                .filter(|l| !l.trim_start().starts_with("defaultFacets ="))
+                .collect();
+            config::parse_toml_config(&text)?
+        }
+        None => config::parse_toml_config(toml)?,
+    };
+    if let Some(facets) = facets {
+        for lib in cfg.lean_libs.iter_mut() {
+            let name = display_unescaped(&lib.name);
+            // A name without the `lean_lib.` kind is not one of Lake's library facets
+            // (`LeanLib.recBuildDefaultFacets` fetches it as written): kept apart, as `` `x``.
+            lib.default_facets = facets.get(&name).map(|names| {
+                names
+                    .iter()
+                    .map(|n| match n.strip_prefix("lean_lib.") {
+                        Some(facet) => Name::from_dotted(facet),
+                        None => Name::from_dotted(&format!("`{n}")),
+                    })
+                    .collect()
+            });
+        }
+    }
+    if let Some(targets) = targets {
+        cfg.described_targets = targets.clone();
+    }
+    Ok(cfg)
 }

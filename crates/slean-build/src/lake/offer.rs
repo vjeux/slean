@@ -30,6 +30,11 @@ pub struct Description {
     pub root: PathBuf,
     pub configs: HashMap<PathBuf, String>,
     pub header: Option<serde_json::Value>,
+    /// spec 031 FR25: per package directory, each library's default facets as Lake names them
+    /// (full names, which the TOML's `defaultFacets` may have lost: `encodeFacets` erases a head).
+    pub facets: HashMap<PathBuf, HashMap<String, Vec<String>>>,
+    /// spec 031 FR25: per package directory, the declarations its TOML cannot express.
+    pub targets: HashMap<PathBuf, Vec<super::config::DescribedTarget>>,
 }
 
 /// What the child Lake did with the offer.
@@ -310,6 +315,8 @@ fn offer_text(exe: &Path, args: &[String]) -> Result<(Offer, Option<String>), St
                 root: PathBuf::new(),
                 configs: HashMap::new(),
                 header: None,
+                facets: HashMap::new(),
+                targets: HashMap::new(),
             };
             (Offer::Ran(pending(empty).lake_runs()), None)
         }
@@ -324,9 +331,48 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
     let canonical = |p: &str| std::fs::canonicalize(p).map_err(|e| format!("{p}: {e}"));
     let root = canonical(v["root"].as_str().ok_or("root")?)?;
     let mut configs = HashMap::new();
+    let mut facets = HashMap::new();
+    let mut targets = HashMap::new();
     for p in v["packages"].as_array().ok_or("packages")? {
         let dir = canonical(p["dir"].as_str().ok_or("dir")?)?;
         let toml = p["toml"].as_str().ok_or("toml")?.to_string();
+        if let Some(f) = p["facets"].as_object() {
+            let libs = f
+                .iter()
+                .map(|(lib, names)| {
+                    let names = names
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|n| n.as_str().map(str::to_string))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    (lib.clone(), names)
+                })
+                .collect::<HashMap<String, Vec<String>>>();
+            facets.insert(dir.clone(), libs);
+        }
+        if let Some(ts) = p["targets"].as_array() {
+            let decls = ts
+                .iter()
+                .filter_map(|t| {
+                    Some(super::config::DescribedTarget {
+                        name: t["name"].as_str()?.to_string(),
+                        kind: t["kind"].as_str().unwrap_or("").to_string(),
+                        libs: t["libs"]
+                            .as_array()
+                            .map(|a| {
+                                a.iter()
+                                    .filter_map(|l| l.as_str().map(str::to_string))
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                    })
+                })
+                .collect::<Vec<_>>();
+            targets.insert(dir.clone(), decls);
+        }
         configs.insert(dir, toml);
     }
     let header = match &v["header"] {
@@ -337,6 +383,8 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
         root,
         configs,
         header,
+        facets,
+        targets,
     })
 }
 
@@ -410,6 +458,48 @@ mod tests {
         std::os::unix::fs::symlink("lean", d.join("lake")).unwrap();
         assert_eq!(as_lake(&d.join("lean")), d.join("lake"));
         assert_eq!(as_lake(&d.join("lake")), d.join("lake"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 031 FR25: a description's per-package `facets` (full names) and `targets` are read,
+    /// by the package's canonical directory; a description without them (an older Lake's) has
+    /// none.
+    #[test]
+    fn descriptions_give_facets_and_targets() {
+        let d = std::env::temp_dir().join(format!("slean-offer-facets-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("dep")).unwrap();
+        let text = serde_json::json!({
+            "root": d,
+            "packages": [
+                {"dir": d, "configFile": d.join("lakefile.lean"), "toml": "name = \"w\"\n",
+                 "facets": {"W": ["lean_lib.static", "shared"]},
+                 "targets": [{"name": "ffi", "kind": "extern_lib", "pkg": "w", "libs": []},
+                             {"name": "gen", "kind": "", "pkg": "w", "libs": ["W"]}]},
+                {"dir": d.join("dep"), "configFile": d.join("dep/lakefile.toml"), "toml": ""},
+            ],
+            "header": null,
+            "quiet": true,
+        })
+        .to_string();
+        let desc = parse_description(&text).unwrap();
+        let root = std::fs::canonicalize(&d).unwrap();
+        assert_eq!(
+            desc.facets[&root]["W"],
+            ["lean_lib.static".to_string(), "shared".to_string()]
+        );
+        let targets = &desc.targets[&root];
+        assert_eq!(targets.len(), 2);
+        assert_eq!(
+            (targets[0].name.as_str(), targets[0].kind.as_str()),
+            ("ffi", "extern_lib")
+        );
+        assert_eq!(
+            (targets[1].kind.as_str(), targets[1].libs.as_slice()),
+            ("", &["W".to_string()][..])
+        );
+        let dep = std::fs::canonicalize(d.join("dep")).unwrap();
+        assert!(!desc.facets.contains_key(&dep) && !desc.targets.contains_key(&dep));
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -417,3 +417,99 @@ fn executables_plan_as_lake_does() {
     assert!(err.contains("C compiler"), "{err}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR25: a described package's library takes its default facets from the description
+/// (full names; the TOML's `defaultFacets`, where Lake's `encodeFacets` wrote an unqualified facet
+/// as `[anonymous]`, is left out), and keeps the declarations its TOML cannot express.
+#[test]
+fn described_facets_replace_the_tomls() {
+    use slean_build::lake::config::DescribedTarget;
+    use slean_build::lake::workspace::described_config;
+    use std::collections::HashMap;
+    let toml = "name = \"beam\"\n\n[[lean_lib]]\nname = \"Beam\"\ndefaultFacets = [\"[anonymous]\"]\n\n[[lean_lib]]\nname = \"Other\"\n";
+    assert!(
+        described_config(toml, None, None).is_err(),
+        "the TOML alone does not decode"
+    );
+    let facets: HashMap<String, Vec<String>> = [
+        ("Beam".to_string(), vec!["lean_lib.leanArts".to_string()]),
+        (
+            "Other".to_string(),
+            vec!["lean_lib.static".to_string(), "shared".to_string()],
+        ),
+    ]
+    .into_iter()
+    .collect();
+    let targets = vec![DescribedTarget {
+        name: "ffi".into(),
+        kind: "extern_lib".into(),
+        libs: vec![],
+    }];
+    let cfg = described_config(toml, Some(&facets), Some(&targets)).unwrap();
+    let names = |i: usize| -> Vec<String> {
+        cfg.lean_libs[i]
+            .default_facets
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|n| n.to_string())
+            .collect()
+    };
+    assert_eq!(names(0), ["leanArts"]);
+    assert_eq!(names(1)[0], "static");
+    assert_ne!(
+        names(1)[1],
+        "shared",
+        "an unqualified name is not Lake's `lean_lib.shared`"
+    );
+    assert_eq!(cfg.described_targets, targets);
+}
+
+/// spec 031 FR25: a package's `extern_lib` (described by Lake) sends a build to Lake only when the
+/// build needs its native code: a precompiled library of the package, or an executable linking a
+/// module of it; its other libraries plan natively.
+#[test]
+fn described_extern_libs_go_to_lake_when_needed() {
+    use slean_build::lake::config::DescribedTarget;
+    let root = fresh("externlib");
+    let sysroot = root.join("toolchain");
+    write(&sysroot.join("bin/clang"), "");
+    let tc = Toolchain {
+        sysroot: sysroot.clone(),
+        ..toolchain()
+    };
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"ext\"\n\n[[lean_lib]]\nname = \"Lib\"\n\n[[lean_lib]]\nname = \"Pre\"\nprecompileModules = true\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+    );
+    write(&root.join("Lib.lean"), "def l := 1\n");
+    write(&root.join("Pre.lean"), "def p := 1\n");
+    write(
+        &root.join("Main.lean"),
+        "import Lib\ndef main : IO Unit := pure ()\n",
+    );
+    let plan_with = |targets: &[&str], externs: bool| {
+        let mut ws = Workspace::load(&root, Path::new("/nonexistent/bin/lake")).map_err(|e| e.0)?;
+        if externs {
+            ws.packages[0].config.described_targets = vec![DescribedTarget {
+                name: "ffi".into(),
+                kind: "extern_lib".into(),
+                libs: vec![],
+            }];
+        }
+        let targets: Vec<String> = targets.iter().map(|t| t.to_string()).collect();
+        Plan::new(ws, tc.clone(), &targets)
+    };
+    for t in ["Lib", "Pre", "main"] {
+        assert!(plan_with(&[t], false).is_ok(), "{t} without an extern_lib");
+    }
+    assert!(plan_with(&["Lib"], true).is_ok());
+    for t in ["Pre", "main"] {
+        let err = match plan_with(&[t], true) {
+            Ok(p) => panic!("{t} planned: {} modules", p.modules.len()),
+            Err(e) => e,
+        };
+        assert!(err.contains("extern_lib ffi"), "{t}: {err}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

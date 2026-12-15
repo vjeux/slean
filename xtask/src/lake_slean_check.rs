@@ -36,7 +36,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       (`--wfail`, `--iofail`, `--fail-level`, `--log-level`, `-q`) must run natively and report as
       Lake's own build does, a replay included; and a bare build with no default targets must
       print Lake's warning and summary natively; and Lake's artifact cache holding only another
-      project's entries must leave a build native; and `-K`/`-R` builds must run natively. BIN is a
+      project's entries must leave a build native; `-K`/`-R` builds must run natively; and a
+      described library's default facets must come from Lake's description. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -977,6 +978,35 @@ pub fn run(args: &Args) -> Result<(), String> {
             "lakefile.lean -R -Kflag=1 (exit {}): {k_path}{}{}\nlakefile.toml -R -Kx=y (exit {}): {t_path}{}{}",
             k1.code, k1.out, k1.err, k2.code, k2.out, k2.err
         ),
+    );
+    // 23. A `lakefile.lean` library's default facets come from Lake's description (full names):
+    // an unqualified facet, which Lake's TOML encoding writes as `[anonymous]` (a TOML that does
+    // not decode), is declined for what it is, and Lake reports its unknown facet (spec 031 FR25).
+    let bf = scratch.join("beamfacets");
+    std::fs::create_dir_all(&bf).map_err(|e| e.to_string())?;
+    std::fs::write(
+        bf.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage beam\n\n@[default_target]\nlean_lib Beam where\n  defaultFacets := #[`shared]\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(bf.join("Beam.lean"), "def b := 1\n").map_err(|e| e.to_string())?;
+    let bf_log = scratch.join("beamfacets.log");
+    let bf_log_arg = format!("lake-native={}", bf_log.to_string_lossy());
+    let b1 = run_in(
+        &bf,
+        &lake,
+        &["build"],
+        &[native_env[0], ("SLEAN_LOG", bf_log_arg.as_str())],
+    )?;
+    let bf_path = std::fs::read_to_string(&bf_log).unwrap_or_default();
+    step(
+        23,
+        "described default facets: an unqualified facet declined for what it is",
+        b1.code == 1
+            && bf_path.contains("default facets")
+            && !bf_path.contains("expected name")
+            && format!("{}{}", b1.out, b1.err).contains("unknown facet 'shared'"),
+        format!("exit {}: {bf_path}{}{}", b1.code, b1.out, b1.err),
     );
     if failures.is_empty() {
         Ok(())

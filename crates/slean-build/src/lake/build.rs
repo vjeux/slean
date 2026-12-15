@@ -1168,6 +1168,25 @@ impl Plan {
                 objs,
             });
         }
+        // spec 031 FR25: an executable links the `extern_lib`s of the packages of the modules it
+        // links (`LeanExe.recBuildExe`), whose native code only Lake builds.
+        for e in &self.exes {
+            let mut pkgs: Vec<usize> = e.objs.iter().map(|&i| self.modules[i].pkg).collect();
+            pkgs.push(e.pkg);
+            pkgs.sort_unstable();
+            pkgs.dedup();
+            let externs: Vec<&str> = pkgs
+                .into_iter()
+                .flat_map(|pi| self.extern_libs(pi))
+                .collect();
+            if !externs.is_empty() {
+                return Err(format!(
+                    "{}: not supported by slean build yet: extern_lib {} (Lake builds its native code)",
+                    e.name,
+                    externs.join(", ")
+                ));
+            }
+        }
         self.co_of = vec![None; self.modules.len()];
         for e in &self.exes {
             for &m in &e.objs {
@@ -1752,6 +1771,17 @@ impl Plan {
                     ));
                 }
             }
+            // spec 031 FR25: a precompiled library of a package that declares an `extern_lib`:
+            // Lake links the library's native code into its shared libraries
+            // (`Module.recBuildDynlib`), from a recipe only Lake evaluates.
+            let externs = self.extern_libs(m.pkg);
+            if !precompiled.is_empty() && !externs.is_empty() {
+                bad.push(format!(
+                    "{} with extern_lib {} (Lake builds its native code)",
+                    precompiled.join(", "),
+                    externs.join(", ")
+                ));
+            }
             if !precompiled.is_empty() {
                 let mods: Vec<&Module> = self
                     .modules
@@ -1812,6 +1842,17 @@ impl Plan {
             }
         }
         Ok(())
+    }
+
+    /// spec 031 FR25: the `extern_lib`s package `pi` declares (as Lake's description lists them).
+    fn extern_libs(&self, pi: usize) -> Vec<&str> {
+        self.ws.packages[pi]
+            .config
+            .described_targets
+            .iter()
+            .filter(|t| t.kind == "extern_lib")
+            .map(|t| t.name.as_str())
+            .collect()
     }
 
     /// `LeanLib.recBuildExtraDepTargets` for every library with modules in the plan. A library

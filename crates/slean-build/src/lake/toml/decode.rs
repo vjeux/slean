@@ -1165,6 +1165,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         lean_libs: Vec::new(),
         lean_exes: Vec::new(),
         inputs: Vec::new(),
+        described_targets: Vec::new(),
     };
     d.package(&table, &mut p);
     // `decodeTargetDecls`: per kind, the tables with a decodable name, first definition wins.

@@ -316,6 +316,19 @@ pub struct PackageConfig {
     pub lean_exes: Vec<LeanExeConfig>,
     /// Declared input files and directories (`input_file`, `input_dir`).
     pub inputs: Vec<Name>,
+    /// spec 031 FR25: the declarations a `lakefile.toml` cannot express, as Lake's description
+    /// lists them (empty for a `lakefile.toml`): custom targets, `extern_lib`s, facets.
+    pub described_targets: Vec<DescribedTarget>,
+}
+
+/// spec 031 FR25: a declaration of a described package that its TOML cannot express (`kind` is
+/// `""` for a custom `target`, else e.g. `extern_lib`), with the package's libraries that need it
+/// (their `extraDepTargets`, or all when the package's own name it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DescribedTarget {
+    pub name: String,
+    pub kind: String,
+    pub libs: Vec<String>,
 }
 
 #[derive(Debug)]

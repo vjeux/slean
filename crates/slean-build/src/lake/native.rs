@@ -712,7 +712,7 @@ fn needs_lake_loader(dir: &std::path::Path) -> bool {
 /// The workspace Lake described, loaded with its configurations, and its toolchain.
 fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Toolchain), String> {
     let toolchain = lake_toolchain(&d.root)?;
-    let ws = Workspace::load_described(&d.root, &d.configs, &toolchain.lake)
+    let ws = Workspace::load_described(&d.root, d, &toolchain.lake)
         .map_err(|e| format!("workspace: {e}"))?;
     if artifact_cache_in_use(&d.root, Some(&cache_scopes(&ws))) {
         return Err("artifact cache".into());
