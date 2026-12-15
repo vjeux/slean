@@ -556,7 +556,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                                     let hyp = alts[i].clone();
                                                     let hyp = if zs1.is_empty() && zs2.is_empty() { Expr::app(hyp, mk_const0(UNIT_UNIT.get())) } else { hyp };
                                                     let cfg = { use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals}; ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true) };
-                                                    let gs = lean_calls::lean::meta::tactic::apply::apply(m, goal.clone(), hyp.clone(), cfg, lean_types::Option::none())?;
+                                                    let gs = slean_meta::meta_tactic::apply::exports::apply(m, goal.clone(), hyp.clone(), cfg, lean_types::Option::none())?;
                                                     if !gs.is_nil() {
                                                         return throw_error(m, m!("could not apply ", hyp, " to close\n", of_goal(&goal)));
                                                     }

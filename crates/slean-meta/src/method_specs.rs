@@ -506,7 +506,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
         }
         let congr =
             lc::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.core_mut())?;
-        let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
             .get()
             .clone();
         let ctx = lc::meta::tactic::simp::types::mk_context(

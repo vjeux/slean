@@ -495,12 +495,12 @@ pub fn entry_reorder_diseq_splits(m: &Obj, old2new: LArray<Nat>) -> Obj {
         .into_iter()
         .fold(
             lean_obj::retype::<_, M>(slean_data::data::persistent_hash_map::empty(
-                lean_obj::retype_ref(lean_calls::init::data::int::linear::INST_B_EQ_POLY.get()),
+                lean_obj::retype_ref(slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get()),
                 lean_obj::retype_ref(crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get()),
             )),
             |acc: M, (p, h)| {
             slean_data::data::persistent_hash_map::insert(
-                lean_calls::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
+                slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
                 crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
                 acc,
                 poly_reorder(p, old2new),

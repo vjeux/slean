@@ -182,7 +182,7 @@ pub fn nth_constructor(
         }
         if idx < ctors.len() {
             let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
-            let gs = lc::meta::tactic::apply::apply(
+            let gs = crate::meta_tactic::apply::exports::apply(
                 m,
                 goal.clone(),
                 konst(&ctors[idx], us),
@@ -449,7 +449,7 @@ fn shape_of_lean(s: &LShape) -> Shape {
 
 /// `toCases mvar shape`.
 pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
-    let r = lc::meta::tactic::intro::intro1(m, mvar.clone())?;
+    let r = crate::meta_tactic::intro::exports::intro1(m, mvar.clone())?;
     let (h, mvar2) = (r.fst().clone(), r.snd().clone());
     let subgoals = lc::meta::tactic::cases::m_var_id_cases(
         m,
@@ -647,7 +647,7 @@ pub fn to_inductive(
                         Nat::small(0),
                     ))
                 });
-                let mv3 = lc::meta::tactic::clear::try_clear(m, mv2, last)?;
+                let mv3 = crate::meta_tactic::clear::exports::try_clear(m, mv2, last)?;
                 (mv3, fvars)
             }
             Some(e) => {
@@ -658,7 +658,7 @@ pub fn to_inductive(
                     ))
                 });
                 let (mv3, fvars2) = n_cases_prod(m, e - 1, &mv2, &last)?;
-                let r = lc::meta::tactic::revert::revert(
+                let r = crate::meta_tactic::revert::exports::revert(
                     m,
                     mv3,
                     LArray::from_vec(fvars2.clone()),
@@ -667,7 +667,7 @@ pub fn to_inductive(
                 )?;
                 let mut mv4 = r.snd().clone();
                 for _ in &fvars2 {
-                    let r = lc::meta::tactic::intro::intro1(m, mv4)?;
+                    let r = crate::meta_tactic::intro::exports::intro1(m, mv4)?;
                     let (fv, mv5) = (r.fst().clone(), r.snd().clone());
                     let sgs = lc::meta::tactic::cases::m_var_id_cases(
                         m,
@@ -789,10 +789,10 @@ pub fn mk_iff_of_inductive_prop_impl(
         Name::anonymous(),
     )?;
     let mvar_id = mvar_id_of(&mvar);
-    let r = lc::meta::tactic::intro::intros(m, mvar_id)?;
+    let r = crate::meta_tactic::intro::exports::intros(m, mvar_id)?;
     let (fvars, mvar_id2) = (r.fst().clone(), r.snd().clone());
     let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
-    let gs = lc::meta::tactic::apply::apply(
+    let gs = crate::meta_tactic::apply::exports::apply(
         m,
         mvar_id2,
         konst(N_IFF_INTRO.get(), List::nil()),
@@ -805,7 +805,7 @@ pub fn mk_iff_of_inductive_prop_impl(
     };
     let (mp, mpr) = (mp.clone(), mpr.clone());
     to_cases(m, &mp, &shape)?;
-    let r = lc::meta::tactic::intro::intro1(m, mpr)?;
+    let r = crate::meta_tactic::intro::exports::intro1(m, mpr)?;
     let (mpr_fvar, mpr2) = (r.fst().clone(), r.snd().clone());
     let gs: Vec<Expr> = fvars
         .iter()

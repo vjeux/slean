@@ -205,8 +205,10 @@ pub fn synthesize_args(
     bis: &[BinderInfo],
     xs: &[Expr],
 ) -> R<bool> {
-    let skip_assigned_instances =
-        option_bool(m, lc::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get());
+    let skip_assigned_instances = option_bool(
+        m,
+        slean_meta::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get(),
+    );
     for (x, bi) in xs.iter().zip(bis.iter()) {
         let ty = m.meta_m().infer_type(x.clone())?;
         if !skip_assigned_instances
@@ -1566,7 +1568,7 @@ pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> 
     lean_obj::except::try_catch(
         m,
         |m| {
-            let r = lc::meta::tactic::intro::intro1(m, mvar_id)?;
+            let r = slean_meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
             let (fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
             m.with_mvar_context(&mvar_id.clone(), |m| {
                 use slean_meta::basic::LocalDeclExt as _;
@@ -1581,7 +1583,7 @@ pub fn discharge_eqn_thm_hypothesis_go_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> 
                     let empty = lean_types::lean::meta::tactic::f_var_subst::FVarSubst::from_obj(
                         lean_obj::Obj::boxed(0),
                     );
-                    match lc::meta::tactic::unify_eq::unify_eq_q(
+                    match slean_meta::meta_tactic::unify_eq::exports::unify_eq_q(
                         m,
                         mvar_id,
                         fvar_id,
@@ -1750,7 +1752,7 @@ pub fn mk_seval_context(
     let s = crate::attr::get_s_eval_theorems(m.inner_mut())?;
     let c = crate::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
     let thms = LArray::new().push(s);
-    let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+    let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
         .get()
         .clone()
         .with_ground(true);

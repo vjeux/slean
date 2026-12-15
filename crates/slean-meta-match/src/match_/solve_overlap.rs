@@ -3,7 +3,6 @@
 //! overlap assumptions.
 
 use crate::util::*;
-use lean_calls::lean::meta::tactic::{injection, intro, subst};
 use lean_containers::TreeSetExt;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -127,7 +126,7 @@ fn injection_any(
             let r = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    injection::injection(
+                    slean_meta::meta_tactic::injection::exports::injection(
                         m,
                         mvar_id.clone(),
                         local_decl.fvar_id().clone(),
@@ -182,7 +181,7 @@ pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<()> {
             indent_d(of_goal(mvar_id))
         ))
     })?;
-    let r = intro::intros(m, mvar_id.clone())?;
+    let r = slean_meta::meta_tactic::intro::exports::intros(m, mvar_id.clone())?;
     let mvar_id = r.snd().clone();
     solve_overlap_loop(m, mvar_id, TreeSet::empty())
 }
@@ -201,7 +200,8 @@ fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVa
         match injection_any(m, &mvar_id, &forbidden)? {
             InjectionAnyResult::Solved => return Ok(()),
             InjectionAnyResult::Failed => {
-                let mvar_id2 = subst::subst_vars(m, mvar_id.clone())?;
+                let mvar_id2 =
+                    slean_meta::meta_tactic::subst::exports::subst_vars(m, mvar_id.clone())?;
                 if mvar_id2 == mvar_id {
                     let cfg = Config::mk(true, true, Nat::small(16), false);
                     if lean_calls::lean::meta::tactic::contradiction::contradiction_core(

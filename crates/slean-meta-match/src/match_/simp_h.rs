@@ -3,7 +3,6 @@
 //! `contradiction`.
 
 use crate::util::*;
-use lean_calls::lean::meta::tactic::{clear, injection, intro, revert, subst};
 use lean_containers::TreeSetExt;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
@@ -37,7 +36,7 @@ fn apply_subst(s: &FVarSubst, fvar_ids: &[FVarId]) -> Vec<FVarId> {
 
 /// `SimpH.substRHS eq rhs`: `lhs = rhs` with `rhs` a variable of `xs`, replaced by `lhs`.
 fn subst_rhs(m: &mut MetaM<'_>, st: &mut State, eq: &FVarId, rhs: &FVarId) -> R<()> {
-    let r = subst::subst_core(
+    let r = slean_meta::meta_tactic::subst::exports::subst_core(
         m,
         st.mvar_id.clone(),
         eq.clone(),
@@ -92,8 +91,8 @@ fn try_subst_vars_and_contradiction(
     forbidden: TreeSet<FVarId>,
 ) -> R<bool> {
     commit_when(m, |m| {
-        let mvar_id = subst::subst_vars(m, mvar_id.clone())?;
-        let r = injection::injections(
+        let mvar_id = slean_meta::meta_tactic::subst::exports::subst_vars(m, mvar_id.clone())?;
+        let r = slean_meta::meta_tactic::injection::exports::injections(
             m,
             mvar_id.clone(),
             lean_types::List::nil(),
@@ -128,7 +127,11 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
             let eq_type = infer_type(m, &mk_fvar(&eq))?;
             if let Some((_, lhs, rhs)) = slean_meta::match_util::match_eq_q(m, &eq_type)? {
                 if is_def_eq(m, &lhs, &rhs)? {
-                    st.mvar_id = clear::clear(m, s_mvar_id.clone(), eq.clone())?;
+                    st.mvar_id = slean_meta::meta_tactic::clear::exports::clear(
+                        m,
+                        s_mvar_id.clone(),
+                        eq.clone(),
+                    )?;
                     return Ok(true);
                 }
                 if is_fvar(&rhs) && s_xs.contains(&fvar_id_of(&rhs)) {
@@ -137,7 +140,12 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
                 }
             }
             if slean_meta::match_util::match_heq_q(m, &eq_type)?.is_some() {
-                let r = subst::heq_to_eq(m, s_mvar_id.clone(), eq.clone(), true)?;
+                let r = slean_meta::meta_tactic::subst::exports::heq_to_eq(
+                    m,
+                    s_mvar_id.clone(),
+                    eq.clone(),
+                    true,
+                )?;
                 let (eq_new, mvar_id) = (r.fst().clone(), r.snd().clone());
                 if mvar_id != s_mvar_id {
                     st.mvar_id = mvar_id;
@@ -150,8 +158,13 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
             let r = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    injection::injection(m, s_mvar_id.clone(), eq.clone(), lean_types::List::nil())
-                        .map(Some)
+                    slean_meta::meta_tactic::injection::exports::injection(
+                        m,
+                        s_mvar_id.clone(),
+                        eq.clone(),
+                        lean_types::List::nil(),
+                    )
+                    .map(Some)
                 },
                 |_, _| Ok(None),
             )?;
@@ -195,8 +208,9 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
         let num_vars =
             m.forall_telescope(ty, false, |_, ys, _| Ok(ys.len().saturating_sub(num_eqs)))?;
         let fvar_ids = slean_data::vocab::local_context::get_fvar_ids(m.lctx());
-        let mvar_id = clear::try_clear_many(m, mvar_id.clone(), &fvar_ids)?;
-        let r = intro::intro_n(
+        let mvar_id =
+            slean_meta::meta_tactic::clear::exports::try_clear_many(m, mvar_id.clone(), &fvar_ids)?;
+        let r = slean_meta::meta_tactic::intro::exports::intro_n(
             m,
             mvar_id,
             Nat::small(num_vars),
@@ -204,7 +218,7 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
             false,
         )?;
         let (xs, mvar_id) = (vec_of_array(r.fst()), r.snd().clone());
-        let r = intro::intro_n(
+        let r = slean_meta::meta_tactic::intro::exports::intro_n(
             m,
             mvar_id,
             Nat::small(num_eqs),
@@ -222,9 +236,15 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
             let s_mvar_id = st.mvar_id.clone();
             m.with_mvar_context(&s_mvar_id, |m| {
                 let eqs = LArray::from_vec(st.eqs_new_rev.clone());
-                let mvar_id2 = revert::revert(m, s_mvar_id.clone(), eqs, false, false)?
-                    .snd()
-                    .clone();
+                let mvar_id2 = slean_meta::meta_tactic::revert::exports::revert(
+                    m,
+                    s_mvar_id.clone(),
+                    eqs,
+                    false,
+                    false,
+                )?
+                .snd()
+                .clone();
                 let r = get_mvar_type(m, &mvar_id2)?;
                 m.with_mvar_context(&mvar_id2, |m| {
                     let mut xs = Vec::new();
@@ -233,10 +253,15 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
                             xs.push(x.clone());
                         }
                     }
-                    let mvar_id3 =
-                        revert::revert(m, mvar_id2.clone(), LArray::from_vec(xs), false, false)?
-                            .snd()
-                            .clone();
+                    let mvar_id3 = slean_meta::meta_tactic::revert::exports::revert(
+                        m,
+                        mvar_id2.clone(),
+                        LArray::from_vec(xs),
+                        false,
+                        false,
+                    )?
+                    .snd()
+                    .clone();
                     Ok(Some(mvar_id3))
                 })
             })

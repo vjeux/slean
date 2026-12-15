@@ -14,11 +14,15 @@ use lean_types::lean::meta::r#match::match_eqs_ext::{
 use lean_types::prelude::*;
 
 fn name_beq() -> lean_types::init::prelude::BEq<Name> {
-    lean_calls::init::prelude::INST_B_EQ.get().clone()
+    slean_init::lean_globals::init::prelude::INST_B_EQ
+        .get()
+        .clone()
 }
 
 fn name_hash() -> lean_types::init::prelude::Hashable<Name> {
-    lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone()
+    slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+        .get()
+        .clone()
 }
 
 /// `MatchEqns.size e`.

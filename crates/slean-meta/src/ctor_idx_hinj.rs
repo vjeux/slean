@@ -86,17 +86,17 @@ fn repeat_intro_subst_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
     loop {
         let ty = m.get_mvar_decl(&mvar_id)?.r#type().clone();
         if !ty.is_forall() {
-            lc::meta::tactic::refl::refl(m, mvar_id, true)?;
+            crate::meta_tactic::refl::exports::refl(m, mvar_id, true)?;
             return Ok(());
         }
-        let r = lc::meta::tactic::intro::intro1(m, mvar_id)?;
+        let r = crate::meta_tactic::intro::exports::intro1(m, mvar_id)?;
         let (h, g) = (r.fst().clone(), r.snd().clone());
-        let r = lc::meta::tactic::subst::heq_to_eq(m, g, h, true)?;
+        let r = crate::meta_tactic::subst::exports::heq_to_eq(m, g, h, true)?;
         let (h, g) = (r.fst().clone(), r.snd().clone());
         let empty = lean_types::lean::meta::tactic::f_var_subst::FVarSubst::from_obj(
             lean_obj::Obj::boxed(0),
         );
-        let r = lc::meta::tactic::subst::subst_eq(m, g, h, empty)?;
+        let r = crate::meta_tactic::subst::exports::subst_eq(m, g, h, empty)?;
         mvar_id = r.snd().clone();
     }
 }
@@ -200,7 +200,7 @@ pub fn mk_hinjective_theorem_q(
     let ExprView::Mvar { mvar_id } = thm_val.view() else {
         unreachable!("a fresh metavariable")
     };
-    let r = lc::meta::tactic::intro::intro_n(
+    let r = crate::meta_tactic::intro::exports::intro_n(
         m,
         mvar_id.clone(),
         Nat::small(2 * (n + 1)),

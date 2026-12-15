@@ -10,10 +10,7 @@ use crate::handles::Res;
 use crate::meta_calls::is_proof;
 use crate::meta_calls::is_prop;
 use crate::meta_calls::{infer_type, whnf};
-use lean_calls::lean::meta::tactic::assert::{assert, assert_ext};
 use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;
-use lean_calls::lean::meta::tactic::induction::mk_recursor_app_prefix;
-use lean_calls::lean::meta::tactic::intro::intro1;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -207,7 +204,7 @@ fn cases_k(
     indices: &[FVarId],
 ) -> Res<List<MVarId>> {
     let indices_expr: Vec<Expr> = indices.iter().map(|f| Expr::fvar(f.clone())).collect();
-    let recursor = mk_recursor_app_prefix(
+    let recursor = slean_meta::meta_tactic::induction::exports::mk_recursor_app_prefix(
         m,
         mvar_id.clone(),
         GRIND_CASES.get().clone(),
@@ -326,9 +323,9 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
         }
         let x = slean_env::core_m_ops::mk_fresh_user_name(m.inner_mut(), X.get().clone())?;
         let new_id = if is_proof(m, e.clone())? {
-            assert(m, mvar_id.clone(), x, ty.clone(), e.clone())?
+            slean_meta::meta_tactic::assert::exports::assert(m, mvar_id.clone(), x, ty.clone(), e.clone())?
         } else {
-            assert_ext(
+            slean_meta::meta_tactic::assert::exports::assert_ext(
                 m,
                 mvar_id.clone(),
                 x,
@@ -337,7 +334,7 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
                 H.get().clone(),
             )?
         };
-        let r = intro1(m, new_id)?;
+        let r = slean_meta::meta_tactic::intro::exports::intro1(m, new_id)?;
         let (fvar_id, new_id) = (r.fst().clone(), r.snd().clone());
         m.with_mvar_context(&new_id.clone(), |m| {
             cases_k(m, &tag, &info, new_id, fvar_id, &[])

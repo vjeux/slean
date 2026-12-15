@@ -48,7 +48,7 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         };
         let all =
             lean_obj::closure::Closure::from_fn(1, |_| lean_types::Boxed::new(true).into_obj());
-        let delta = lean_calls::lean::meta::tactic::delta::delta_q(
+        let delta = slean_meta::meta_tactic::delta::exports::delta_q(
             m.inner_mut(),
             lhs.clone(),
             all.into_obj(),
@@ -309,7 +309,7 @@ pub fn mk_binary_unfold_eq(
                     lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
                 let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
-                let mvar_ids = lean_calls::lean::meta::tactic::apply::apply_const(
+                let mvar_ids = slean_meta::meta_tactic::apply::exports::apply_const(
                     m,
                     mvar_id.clone(),
                     unary_eq_name.clone(),
@@ -727,7 +727,7 @@ fn mk_match_arg_pusher_body(
                                 let mvar_id = slean_data::vocab::expr::mvar_id_bang(&value);
                                 let mvar_ids = split_match_or_cases_on(m, &mvar_id, &rhs, matcher_info)?;
                                 for g in mvar_ids.iter() {
-                                    lean_calls::lean::meta::tactic::refl::refl(m, g.clone(), true)?;
+                                    slean_meta::meta_tactic::refl::exports::refl(m, g.clone(), true)?;
                                 }
                                 let value = m.instantiate_mvars(value);
                                 let mut all: Vec<Expr> = params.clone();
@@ -816,7 +816,7 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
         let Some(g) = r.fst().get().cloned() else {
             return Ok(());
         };
-        lean_calls::lean::meta::tactic::refl::refl(m, g, true).map(|_| ()).map_err(|ex| {
+        slean_meta::meta_tactic::refl::exports::refl(m, g, true).map(|_| ()).map_err(|ex| {
             crate::elab::pre_definition::util::prepend_error(
                 ex,
                 c(

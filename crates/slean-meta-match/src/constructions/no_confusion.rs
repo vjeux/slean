@@ -470,7 +470,7 @@ pub fn mk_eq_nd_rec_telescope(
             m.with_mvar_context(&mvar_id, |m| {
                 trace(m, MK_NO_CONFUSION.get(), || m!("substituting ", eq))
             })?;
-            let r = lean_calls::lean::meta::tactic::subst::subst_eq(
+            let r = slean_meta::meta_tactic::subst::exports::subst_eq(
                 m,
                 mvar_id.clone(),
                 fvar_id_of(&eq),

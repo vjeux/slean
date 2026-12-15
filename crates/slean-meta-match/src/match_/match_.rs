@@ -871,7 +871,7 @@ fn process_leaf_go(m: &mut MetaM<'_>, p: &Problem, alts: &[Alt], st: &mut State)
     let p_mvar_id = p.mvar_id().clone();
     match alts.split_first() {
         None => {
-            let mvar_id = lean_calls::lean::meta::tactic::apply::exfalso(m, p_mvar_id.clone())?;
+            let mvar_id = slean_meta::meta_tactic::apply::exports::exfalso(m, p_mvar_id.clone())?;
             if contradiction(m, &mvar_id)? {
                 trace(m, MATCH_MATCH.get(), || m!("contradiction succeeded"))?;
             } else {
@@ -1643,7 +1643,7 @@ pub fn is_ex_falso_transition(m: &mut MetaM<'_>, p: &Problem) -> R<bool> {
 
 /// `processExFalso p`.
 pub fn process_ex_falso(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
-    let mvar_id = lean_calls::lean::meta::tactic::apply::exfalso(m, p.mvar_id().clone())?;
+    let mvar_id = slean_meta::meta_tactic::apply::exports::exfalso(m, p.mvar_id().clone())?;
     Ok(p.with_mvar_id(mvar_id))
 }
 

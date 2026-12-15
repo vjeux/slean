@@ -86,7 +86,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                 return throw_error(m, m!("mkSparseCasesOnEq: unexpected hyp type ", t));
             };
             let (mask, ctor_idx_app) = (a[0].clone(), a[1].clone());
-            let mvar_id = lean_calls::lean::meta::tactic::assert::assert_ext(
+            let mvar_id = slean_meta::meta_tactic::assert::exports::assert_ext(
                 m,
                 mvar_id,
                 IDX.get().clone(),
@@ -94,9 +94,9 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                 ctor_idx_app,
                 HIDX.get().clone(),
             )?;
-            let r = lean_calls::lean::meta::tactic::intro::intro1_p(m, mvar_id)?;
+            let r = slean_meta::meta_tactic::intro::exports::intro1p(m, mvar_id)?;
             let (ctor_idx_app, mvar_id) = (r.fst().clone(), r.snd().clone());
-            let r = lean_calls::lean::meta::tactic::intro::intro1_p(m, mvar_id)?;
+            let r = slean_meta::meta_tactic::intro::exports::intro1p(m, mvar_id)?;
             let (ctor_idx_app_eq, mvar_id) = (r.fst().clone(), r.snd().clone());
             m.with_mvar_context(&mvar_id, |m| {
                 let hyp2_type = mk_app_n(
@@ -109,7 +109,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                         hyp2_type.clone(),
                         crate::names::anonymous(),
                     )?;
-                    let r = lean_calls::lean::meta::tactic::subst::subst_eq(
+                    let r = slean_meta::meta_tactic::subst::exports::subst_eq(
                         m,
                         mvar_id_of(&v),
                         ctor_idx_app_eq.clone(),
@@ -119,7 +119,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                     assign(m, &hyp_mvar_id, expr_apply_fvar_subst(&subst, &hyp));
                     v
                 };
-                let r = lean_calls::lean::meta::tactic::assert::note(
+                let r = slean_meta::meta_tactic::assert::exports::note(
                     m,
                     mvar_id.clone(),
                     H.get().clone(),
@@ -155,7 +155,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                             let subst0 = s.to_induction_subgoal().subst().clone();
                             let hyp = subst_get(&subst0, &hyp2);
                             let eqv = subst_get(&subst0, &ctor_idx_app_eq);
-                            let r = lean_calls::lean::meta::tactic::subst::subst_eq(
+                            let r = slean_meta::meta_tactic::subst::exports::subst_eq(
                                 m,
                                 s_mvar.clone(),
                                 fvar_id_of(&eqv),
@@ -189,7 +189,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                                 Ok(())
                             })
                         } else {
-                            lean_calls::lean::meta::tactic::refl::refl(m, s_mvar.clone(), true)
+                            slean_meta::meta_tactic::refl::exports::refl(m, s_mvar.clone(), true)
                                 .map(drop)
                         }
                     })?;

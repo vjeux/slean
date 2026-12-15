@@ -99,7 +99,7 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     with_options_meta(
         m,
         set,
-        |m| match lean_calls::lean::meta::tactic::refl::refl(m, mvar_id, true) {
+        |m| match slean_meta::meta_tactic::refl::exports::refl(m, mvar_id, true) {
             Ok(_) => Ok(true),
             Err(e) if !slean_core::rt::trace::is_uncatchable(&e) => Ok(false),
             Err(e) => Err(e),
@@ -146,7 +146,7 @@ pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "equality expected");
         };
         let (any, _scope_any) = crate::scoped::scoped_fn(1, |_| lean_obj::Obj::boxed(1));
-        let lhs2 = lean_calls::lean::meta::tactic::delta::delta_q(
+        let lhs2 = slean_meta::meta_tactic::delta::exports::delta_q(
             m.inner_mut(),
             lhs,
             any.into_obj(),
@@ -156,7 +156,7 @@ pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "failed to delta reduce lhs");
         };
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
-        lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
+        slean_meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)
     })
 }
 
@@ -196,7 +196,11 @@ pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LO
         }
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         Ok(LOption::some(
-            lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+            slean_meta::meta_tactic::replace::exports::replace_target_def_eq(
+                m,
+                mvar_id.clone(),
+                eq,
+            )?,
         ))
     })
 }

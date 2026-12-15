@@ -352,9 +352,9 @@ fn inj_theorem_failure_header(ctor: &Name) -> MessageData {
 
 /// `splitAndAssumption mvarId ctorName`.
 fn split_and_assumption(m: &mut MetaM<'_>, mvar_id: MVarId, ctor: &Name) -> R<()> {
-    let goals = lc::meta::tactic::apply::split_and(m, mvar_id)?;
+    let goals = crate::meta_tactic::apply::exports::split_and(m, mvar_id)?;
     for g in goals.iter() {
-        if !lc::meta::tactic::assumption::assumption_core(m, g.clone())? {
+        if !crate::meta_tactic::assumption::exports::assumption_core(m, g.clone())? {
             let msg = m!(
                 inj_theorem_failure_header(ctor),
                 slean_core::rt::message::indent_d(MessageData::of_goal(g.clone()))
@@ -378,7 +378,7 @@ fn solve_eq_of_ctor_eq(m: &mut MetaM<'_>, ctor: &Name, mvar_id: MVarId, h: FVarI
         );
         add_trace(m, C_META_INJECTIVE.get(), msg)?;
     }
-    let r = lc::meta::tactic::injection::injection(m, mvar_id, h, List::nil())?;
+    let r = crate::meta_tactic::injection::exports::injection(m, mvar_id, h, List::nil())?;
     match r.view() {
         InjectionResultView::Subgoal { mvar_id, .. } => {
             split_and_assumption(m, mvar_id.clone(), ctor)
@@ -468,7 +468,7 @@ fn mk_injective_eq_theorem_value(
     m.forall_telescope_reducing(target_type, false, false, |m, xs, ty| {
         let mvar = mk_synthetic_opaque(m, ty)?;
         let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
-        let goals = lc::meta::tactic::apply::apply(
+        let goals = crate::meta_tactic::apply::exports::apply(
             m,
             mvar_id_of(&mvar),
             konst(N_EQ_PROP_INTRO.get(), List::nil()),
@@ -499,18 +499,18 @@ fn mk_injective_eq_theorem_value(
             let Some((conj, body)) = arrow else { break };
             if let Some(a) = crate::expr_match::safe::app_args_m(m, &conj, N_AND.get(), 2) {
                 let helper = app_n(konst(N_INJ_EQ_HELPER.get(), List::nil()), &[a[0].clone(), a[1].clone(), body]);
-                let gs = lc::meta::tactic::apply::apply_n(m, g2.clone(), helper, Nat::small(1), true)?;
+                let gs = crate::meta_tactic::apply::exports::apply_n(m, g2.clone(), helper, Nat::small(1), true)?;
                 let gs: Vec<MVarId> = gs.iter().cloned().collect();
                 let [g] = gs.as_slice() else {
                     return throw(m, m!("unexpected number of goals after applying `Lean.and_imp`"));
                 };
                 g2 = g.clone();
             }
-            let r = lc::meta::tactic::subst::intro_subst_eq(m, g2.clone(), false)?;
+            let r = crate::meta_tactic::subst::exports::intro_subst_eq(m, g2.clone(), false)?;
             g2 = r.snd().clone();
         }
         let saved = g2.clone();
-        match lc::meta::tactic::refl::refl(m, saved, true) {
+        match crate::meta_tactic::refl::exports::refl(m, saved, true) {
             Ok(_) => {}
             Err(ex) => {
                 if !crate::meta_basic::caught(&ex) {
@@ -794,7 +794,7 @@ fn mk_hinjective_theorem_value_q(
         };
         let mvar = mk_synthetic_opaque(m, d.clone())?;
         let no_confusion = Expr::app(no_confusion, mvar.clone());
-        let r = lc::meta::tactic::intro::intros(m, mvar_id_of(&mvar))?;
+        let r = crate::meta_tactic::intro::exports::intros(m, mvar_id_of(&mvar))?;
         split_and_assumption(m, r.snd().clone(), &ctor_name(ctor))?;
         let result = m.instantiate_mvars(no_confusion);
         Ok(Some(lambda_fvars(m, xs, result)?))

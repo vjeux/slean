@@ -525,7 +525,7 @@ pub fn mk_b_rec_on_from_rec(
                 use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
                 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
                 let mv = case.to_induction_subgoal().mvar_id().clone();
-                lean_calls::lean::meta::tactic::refl::refl(m, mv, false)?;
+                slean_meta::meta_tactic::refl::exports::refl(m, mv, false)?;
             }
             let thm_val = instantiate_mvars(m, thm_val);
             let thm_type = mk_forall_fvars(m, &below_params, thm_type)?;

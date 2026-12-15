@@ -2,7 +2,6 @@
 //! values of a variable of a type with decidable equality.
 
 use crate::util::*;
-use lean_calls::lean::meta::tactic::{clear, intro, subst};
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
@@ -123,8 +122,9 @@ fn case_values_loop(
             then_mvar_id.clone(),
             &append_index_after(CASE.get(), i),
         )?;
-        let then_mvar_id = clear::try_clear_many(m, then_mvar_id, &larray(&hs))?;
-        let r = subst::intro_subst_eq(m, then_mvar_id, true)?;
+        let then_mvar_id =
+            slean_meta::meta_tactic::clear::exports::try_clear_many(m, then_mvar_id, &larray(&hs))?;
+        let r = slean_meta::meta_tactic::subst::exports::intro_subst_eq(m, then_mvar_id, true)?;
         let (s, then_mvar_id) = (r.fst().clone(), r.snd().clone());
         subgoals.push(CaseValuesSubgoal::mk(
             then_mvar_id,
@@ -132,11 +132,11 @@ fn case_values_loop(
             s,
         ));
         let else_mvar_id = if need_hyps {
-            let r = intro::intro1_p(m, else_mvar_id)?;
+            let r = slean_meta::meta_tactic::intro::exports::intro1p(m, else_mvar_id)?;
             hs.push(r.fst().clone());
             r.snd().clone()
         } else {
-            intro::intro1_(m, else_mvar_id)?
+            slean_meta::meta_tactic::intro::exports::intro1_underscore(m, else_mvar_id)?
         };
         if vs.peek().is_none() {
             slean_meta::tactic_util::exports::append_tag_suffix(

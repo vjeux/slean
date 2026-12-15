@@ -116,8 +116,12 @@ fn subst_some_var(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarId>> {
             if let Some((_, lhs, rhs)) = slean_meta::match_util::match_eq_q(m, local_decl.type_())?
                 && is_fvar(&lhs)
                 && !depends_on(m, &rhs, &fvar_id_of(&lhs))?
-                && let Some(mvar_id) =
-                    tac::subst::subst_q(m, mvar_id.clone(), fvar_id_of(&lhs))?.get()
+                && let Some(mvar_id) = slean_meta::meta_tactic::subst::exports::subst_q(
+                    m,
+                    mvar_id.clone(),
+                    fvar_id_of(&lhs),
+                )?
+                .get()
             {
                 return Ok(vec![mvar_id.clone()]);
             }
@@ -151,7 +155,7 @@ fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
             m!("goal's target does not contain `Nat.Internal.elimOffset`"),
         );
     }
-    tac::delta::delta_target(
+    slean_meta::meta_tactic::delta::exports::delta_target(
         m,
         mvar_id.clone(),
         name_eq_closure(NAT_INTERNAL_ELIM_OFFSET.get()),
@@ -194,11 +198,11 @@ fn prove_cond_eq_thm_go(
 ) -> R<()> {
     m.with_inc_rec_depth(|m| {
         trace(m, MATCH_EQS.get(), || m!("proveCondEqThm.go ", of_goal(&mvar_id)))?;
-        let mvar_id = tac::replace::modify_target_eq_lhs(m, mvar_id.clone(), whnf_core_closure())?;
+        let mvar_id = slean_meta::meta_tactic::replace::exports::modify_target_eq_lhs(m, mvar_id.clone(), whnf_core_closure())?;
         let mv = &mvar_id;
         let subgoals: Vec<MVarId> = or_else(
             m,
-            |m| tac::refl::refl(m, mv.clone(), true).map(|_| Vec::new()),
+            |m| slean_meta::meta_tactic::refl::exports::refl(m, mv.clone(), true).map(|_| Vec::new()),
             |m| {
                 or_else(
                     m,
@@ -270,8 +274,11 @@ fn prove_cond_eq_thm_go_rest(
                 {
                     Some(r) => {
                         let (s1, s2) = (r.fst(), r.snd());
-                        let mvar_id1 =
-                            tac::subst::try_subst(m, s1.mvar_id().clone(), s1.fvar_id().clone())?;
+                        let mvar_id1 = slean_meta::meta_tactic::subst::exports::try_subst(
+                            m,
+                            s1.mvar_id().clone(),
+                            s1.fvar_id().clone(),
+                        )?;
                         Ok(vec![mvar_id1, s2.mvar_id().clone()])
                     }
                     None => throw_error(m, m!("spliIf failed")),
@@ -329,25 +336,25 @@ pub fn prove_cond_eq_thm(
         })?;
         let mut mvar_id = mvar_id_of(&mvar0);
         if heq_num > 0 {
-            mvar_id = tac::intro::intro_n(m, mvar_id, heq_pos.clone(), List::nil(), false)?
+            mvar_id = slean_meta::meta_tactic::intro::exports::intro_n(m, mvar_id, heq_pos.clone(), List::nil(), false)?
                 .snd()
                 .clone();
             for _ in 0..heq_num {
-                mvar_id = tac::subst::intro_subst_eq(m, mvar_id, false)?.snd().clone();
+                mvar_id = slean_meta::meta_tactic::subst::exports::intro_subst_eq(m, mvar_id, false)?.snd().clone();
             }
             trace(m, MATCH_EQS.get(), || {
                 m!("proveCondEqThm after subst", of_goal(&mvar_id))
             })?;
         }
-        mvar_id = tac::intro::intros(m, mvar_id)?.snd().clone();
+        mvar_id = slean_meta::meta_tactic::intro::exports::intros(m, mvar_id)?.snd().clone();
         let mv = mvar_id.clone();
         lean_obj::except::try_catch(
             m,
-            |m| tac::refl::refl(m, mv.clone(), true).map(drop),
+            |m| slean_meta::meta_tactic::refl::exports::refl(m, mv.clone(), true).map(drop),
             |m, _| {
                 let mvar_id =
-                    tac::delta::delta_target(m, mv.clone(), name_eq_closure(match_decl_name))?;
-                let mvar_id = tac::refl::heq_of_eq(m, mvar_id)?;
+                    slean_meta::meta_tactic::delta::exports::delta_target(m, mv.clone(), name_eq_closure(match_decl_name))?;
+                let mvar_id = slean_meta::meta_tactic::refl::exports::heq_of_eq(m, mvar_id)?;
                 prove_cond_eq_thm_go(m, match_decl_name, mvar_id, 0)
             },
         )?;

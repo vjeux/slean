@@ -235,7 +235,7 @@ fn find_simp_ac(m: &mut ACM<'_>, s: &Seq) -> Res<Option<(EqCnstr, SubsetResult)>
 }
 
 fn seq_eq(a: &Seq, b: &Seq) -> bool {
-    lean_calls::init::grind::ac::inst_b_eq_seq_beq(a, b)
+    slean_init::derived::lean_grind_ac_inst_beq_seq_beq(a, b)
 }
 
 fn append(a: &Seq, b: &Seq) -> Seq {
@@ -1143,7 +1143,7 @@ fn propagate_eqs_process(
     let h = seq_hash(&s);
     let found = map
         .get(&h)
-        .and_then(|v| v.iter().find(|(k, _)| lean_calls::init::grind::ac::inst_b_eq_seq_beq(k, &s)))
+        .and_then(|v| v.iter().find(|(k, _)| slean_init::derived::lean_grind_ac_inst_beq_seq_beq(k, &s)))
         .map(|(_, d2)| d2.clone());
     match found {
         Some(d2) => {

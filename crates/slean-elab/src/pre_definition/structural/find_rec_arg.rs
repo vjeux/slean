@@ -46,7 +46,7 @@ pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult
         .cloned()
         .expect("prettyParam: index out of bounds");
     let n = slean_meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
-    let msg = if lean_calls::init::prelude::has_macro_scopes(&n) {
+    let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
         let k = i
             .to_u64()
             .map_or_else(|| "#?".to_string(), |k| format!("#{}", k + 1));

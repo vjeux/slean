@@ -500,7 +500,7 @@ pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
             .iter()
-            .find(|p| lean_calls::init::data::rat::basic::dec_eq(v, p.fst()))
+            .find(|p| slean_init::derived::inst_decidable_eq_rat_dec_eq(v, p.fst()))
             .map(|p| p.snd().clone()),
     )
 }
@@ -711,7 +711,7 @@ pub fn diseq_split(m: &mut SearchM<'_>, c: DiseqCnstr) -> Res<LeCnstr> {
         let g = goal(m);
         let s = get(g)?;
         slean_data::data::persistent_hash_map::find_q(
-            lean_calls::init::data::int::linear::INST_B_EQ_POLY
+            slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY
                 .get()
                 .clone(),
             crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN
@@ -744,7 +744,7 @@ pub fn diseq_split(m: &mut SearchM<'_>, c: DiseqCnstr) -> Res<LeCnstr> {
             let (p, f3) = (c.p().clone(), fvar_id.clone());
             modify(g, move |s| {
                 let m2 = slean_data::data::persistent_hash_map::insert(
-                    lean_calls::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
+                    slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
                     crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
                     DiseqSplits::from_obj(s.diseq_splits().clone()),
                     p,

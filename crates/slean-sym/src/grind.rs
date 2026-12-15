@@ -332,5 +332,5 @@ pub fn entry_goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
 
 /// `goal.assumption`: the goal closed by a hypothesis matching its target.
 pub fn entry_goal_assumption(m: &mut MetaM<'_>, goal: Goal) -> Res<bool> {
-    lean_calls::lean::meta::tactic::assumption::assumption_core(m, goal.mvar_id().clone())
+    slean_meta::meta_tactic::assumption::exports::assumption_core(m, goal.mvar_id().clone())
 }

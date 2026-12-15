@@ -50,7 +50,7 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: 
         ApplyNewGoals::NonDependentFirst,
     );
     let r = lc::meta::tactic::rewrite::rewrite(m, goal.clone(), ty, eq.clone(), symm, cfg)?;
-    lc::meta::tactic::replace::replace_target_eq(
+    crate::meta_tactic::replace::exports::replace_target_eq(
         m,
         goal.clone(),
         r.e_new().clone(),
@@ -66,7 +66,7 @@ fn unfold_target_lhs(m: &mut MetaM<'_>, goal: &MVarId) -> R<MVarId> {
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
-    lc::meta::tactic::replace::modify_target_eq_lhs(m, goal.clone(), f.into_obj())
+    crate::meta_tactic::replace::exports::modify_target_eq_lhs(m, goal.clone(), f.into_obj())
 }
 
 /// The sparse `casesOn` application on the goal's left-hand side.

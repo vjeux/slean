@@ -1524,7 +1524,7 @@ pub fn apply_simp_result_to_target(
     r: &SimpResult,
 ) -> R<MVarId> {
     match r.proof_q().get() {
-        Some(proof) => lc::meta::tactic::replace::replace_target_eq(
+        Some(proof) => slean_meta::meta_tactic::replace::exports::replace_target_eq(
             m,
             mvar_id,
             r.expr().clone(),
@@ -1532,7 +1532,11 @@ pub fn apply_simp_result_to_target(
         ),
         None => {
             if target != r.expr() {
-                lc::meta::tactic::replace::replace_target_def_eq(m, mvar_id, r.expr().clone())
+                slean_meta::meta_tactic::replace::exports::replace_target_def_eq(
+                    m,
+                    mvar_id,
+                    r.expr().clone(),
+                )
             } else {
                 Ok(mvar_id)
             }
@@ -1635,9 +1639,12 @@ pub fn apply_simp_result_to_local_decl_core(
     let decl = slean_meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
     if *decl.type_() != type_new {
         let user_name = slean_data::vocab::local_context::user_name(&decl);
-        let mvar_id = lc::meta::tactic::assert::assert(m, mvar_id, user_name, type_new, value)?;
-        let mvar_id = lc::meta::tactic::clear::try_clear(m, mvar_id, decl.fvar_id().clone())?;
-        let p = lc::meta::tactic::intro::intro1_p(m, mvar_id)?;
+        let mvar_id = slean_meta::meta_tactic::assert::exports::assert(
+            m, mvar_id, user_name, type_new, value,
+        )?;
+        let mvar_id =
+            slean_meta::meta_tactic::clear::exports::try_clear(m, mvar_id, decl.fvar_id().clone())?;
+        let p = slean_meta::meta_tactic::intro::exports::intro1p(m, mvar_id)?;
         use lean_types::ProdApi as _;
         Ok(Some((p.fst().clone(), p.snd().clone())))
     } else {
@@ -1656,7 +1663,7 @@ pub fn apply_simp_result_to_local_decl(
     may_close_goal: bool,
 ) -> R<Option<(FVarId, MVarId)>> {
     if r.proof_q().get().is_none() {
-        let mvar_id = lc::meta::tactic::replace::replace_local_decl_def_eq(
+        let mvar_id = slean_meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
             m,
             mvar_id,
             fvar_id.clone(),
@@ -2106,12 +2113,13 @@ pub fn simp_goal(
                         slean_meta::imports::mvar_id_assign(m, mvar_id_new, pf)?;
                         return Ok((None, stats));
                     }
-                    mvar_id_new = lc::meta::tactic::replace::replace_local_decl_def_eq(
-                        m,
-                        mvar_id_new,
-                        fvar_id.clone(),
-                        r.expr().clone(),
-                    )?;
+                    mvar_id_new =
+                        slean_meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
+                            m,
+                            mvar_id_new,
+                            fvar_id.clone(),
+                            r.expr().clone(),
+                        )?;
                     replaced.push(fvar_id.clone());
                 }
             }
@@ -2133,7 +2141,7 @@ pub fn simp_goal(
                 }
             }
         }
-        let p = lc::meta::tactic::assert::assert_hypotheses(
+        let p = slean_meta::meta_tactic::assert::exports::assert_hypotheses(
             m,
             mvar_id_new,
             LArray::from_vec(to_assert),
@@ -2144,7 +2152,7 @@ pub fn simp_goal(
             .filter(|f| !replaced.contains(f))
             .cloned()
             .collect();
-        let mvar_id_new = lc::meta::tactic::clear::try_clear_many(m, g, &to_clear)?;
+        let mvar_id_new = slean_meta::meta_tactic::clear::exports::try_clear_many(m, g, &to_clear)?;
         if ctx.config().fail_if_unchanged() && mvar_id == mvar_id_new {
             return slean_meta::imports::throw_error_meta(m, m!("`simp` made no progress"));
         }
@@ -2255,7 +2263,7 @@ pub fn dsimp_goal(
                 return Ok((None, stats));
             }
             if type_new != ty {
-                mvar_id_new = lc::meta::tactic::replace::replace_local_decl_def_eq(
+                mvar_id_new = slean_meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
                     m,
                     mvar_id_new,
                     fvar_id.clone(),
@@ -2299,8 +2307,11 @@ pub fn dsimp_goal(
                 }
             }
             if target != target_new {
-                mvar_id_new =
-                    lc::meta::tactic::replace::replace_target_def_eq(m, mvar_id_new, target_new)?;
+                mvar_id_new = slean_meta::meta_tactic::replace::exports::replace_target_def_eq(
+                    m,
+                    mvar_id_new,
+                    target_new,
+                )?;
             }
         }
         if ctx.config().fail_if_unchanged() && mvar_id == mvar_id_new {

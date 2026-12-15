@@ -577,7 +577,6 @@ slean_sym::name! {
 /// `type` whose `x` is one of its own variables not in `e` become `Grind.genPattern`
 /// (`genHEqPattern`) markers on `x` in the conclusion; `type` itself when none applies.
 pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
-    use lean_calls::lean::meta::tactic::f_var_subst as fvs;
     use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
     slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, GEN_PATTERN.get(), false)?;
     let ty0 = ty.clone();
@@ -596,10 +595,10 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             if slean_data::vocab::expr2::contains_fvar(rhs, fvar_id) {
                 return None;
             }
-            if fvs::contains(s, fvar_id) {
+            if slean_meta::meta_tactic::fvar_subst::exports::contains(s, fvar_id) {
                 return None;
             }
-            Some((fvar_id.clone(), fvs::apply(s.clone(), rhs)))
+            Some((fvar_id.clone(), slean_meta::meta_tactic::fvar_subst::exports::apply(s.clone(), rhs)))
         };
         // `{}`: the empty association list.
         let mut s = FVarSubst::from_obj(lean_obj::Obj::boxed(0));
@@ -618,7 +617,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                     lhs,
                     rhs,
                 );
-                s = fvs::insert(s, fvar_id, p);
+                s = slean_meta::meta_tactic::fvar_subst::exports::insert(s, fvar_id, p);
             } else if let Some(a) = app_of(&f, &args, HEQ.get(), 4) {
                 let (alpha, lhs, beta, rhs) =
                     (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
@@ -633,13 +632,13 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
                     lhs,
                     rhs,
                 );
-                s = fvs::insert(s, fvar_id, p);
+                s = slean_meta::meta_tactic::fvar_subst::exports::insert(s, fvar_id, p);
             }
         }
-        if fvs::is_empty(&s) {
+        if slean_meta::meta_tactic::fvar_subst::exports::is_empty(&s) {
             return Ok(ty0);
         }
-        let result_type2 = fvs::apply(s, &result_type);
+        let result_type2 = slean_meta::meta_tactic::fvar_subst::exports::apply(s, &result_type);
         if slean_leanobj::expr_eq::expr_eqv(&result_type2, &result_type) {
             return Ok(ty0);
         }

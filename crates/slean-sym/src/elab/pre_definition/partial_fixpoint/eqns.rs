@@ -84,14 +84,14 @@ pub fn delta_lhs_until_fix(
                 || lean_calls::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()
         });
-        let lhs2 = lean_calls::lean::meta::tactic::delta::delta_expand(
+        let lhs2 = slean_meta::meta_tactic::delta::exports::delta_expand(
             m.inner_mut(),
             lhs,
             p.into_obj(),
             false,
         )?;
         let eq = slean_meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
-        lean_calls::lean::meta::tactic::replace::replace_target_def_eq(m, mvar_id.clone(), eq)
+        slean_meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)
     }))
 }
 
@@ -658,7 +658,7 @@ fn mk_unfold_eq_do_realize(
                                         )
                                     },
                                     &|m| {
-                                        lean_calls::lean::meta::tactic::refl::refl(
+                                        slean_meta::meta_tactic::refl::exports::refl(
                                             m,
                                             mvar_id.clone(),
                                             true,

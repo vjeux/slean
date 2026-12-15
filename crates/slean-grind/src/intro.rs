@@ -320,7 +320,7 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     };
     let name = mk_clean_name(g, name, &ty)?;
     let mvar_id = g.with_state(|s| s.mvar_id().clone());
-    let r = lean_calls::lean::meta::tactic::intro::intro(meta(g), mvar_id, name)?;
+    let r = slean_meta::meta_tactic::intro::exports::intro(meta(g), mvar_id, name)?;
     let (fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
     g.state().update(move |s| s.with_mvar_id(mvar_id));
     slean_version::if_ge_4_37! {
@@ -561,7 +561,7 @@ fn intro_next_step(
                 if is_prop(g, &ty)? {
                     let n = mk_clean_name(g, H.get().clone(), &ty)?;
                     let mid = get_goal(g).mvar_id().clone();
-                    let new_id = lean_calls::lean::meta::tactic::assert::assert(
+                    let new_id = slean_meta::meta_tactic::assert::exports::assert(
                         meta(g),
                         mid,
                         n,
@@ -684,7 +684,7 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
         if crate::meta_calls::is_prop(mm, ty)? {
             Ok(goal)
         } else {
-            let id = lean_calls::lean::meta::tactic::apply::exfalso(mm, goal.mvar_id().clone())?;
+            let id = slean_meta::meta_tactic::apply::exports::exfalso(mm, goal.mvar_id().clone())?;
             Ok(goal.with_mvar_id(id))
         }
     })
@@ -701,13 +701,13 @@ fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
         }
         let mm = grind_meta(m);
         let id = match r.proof_q().get() {
-            Some(h) => lean_calls::lean::meta::tactic::replace::replace_target_eq(
+            Some(h) => slean_meta::meta_tactic::replace::exports::replace_target_eq(
                 mm,
                 goal.mvar_id().clone(),
                 r.expr().clone(),
                 h.clone(),
             )?,
-            None => lean_calls::lean::meta::tactic::replace::replace_target_def_eq(
+            None => slean_meta::meta_tactic::replace::exports::replace_target_def_eq(
                 mm,
                 goal.mvar_id().clone(),
                 r.expr().clone(),
@@ -932,7 +932,7 @@ fn assert_at(
     if is_eager_cases_candidate(m, &prop)? {
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
         let n = slean_env::core_m_ops::mk_fresh_user_name(core, H.get().clone())?;
-        let id = lean_calls::lean::meta::tactic::assert::assert(
+        let id = slean_meta::meta_tactic::assert::exports::assert(
             grind_meta(m),
             goal.mvar_id().clone(),
             n,
