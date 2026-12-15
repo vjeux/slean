@@ -295,11 +295,48 @@ pub enum Seen {
 
 /// [`known`], for a region file whose bytes are `bytes` (see [`Seen`]).
 pub fn known_bytes(id: &FileId, policy: Policy, bytes: &[u8]) -> Seen {
-    lookup(id, policy, Some(bytes))
+    lookup(id, policy, Some(&|| digest(bytes)))
 }
 
-fn lookup(id: &FileId, policy: Policy, bytes: Option<&[u8]>) -> Seen {
-    if policy.allow_code && lookup(id, Policy::DATA, bytes) == Seen::Known {
+/// [`known_bytes`], for the region file at `path` mapped as `bytes`: a digest it needs is of the
+/// file read through the page cache ([`digest_file`]), not of its mapping, whose every page it
+/// would make resident in this process (the toolchain's files, hard-linked by every tree built from
+/// it, had their change times moved at nearly every import on a shared machine: slean-ir, Dec 15).
+pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8]) -> Seen {
+    lookup(
+        id,
+        policy,
+        Some(&|| digest_file(path, id).unwrap_or_else(|| digest(bytes))),
+    )
+}
+
+/// The digest of the file at `path` read through the page cache, when the file there is the one of
+/// identity `id` before and after the read (the same bytes as its mapping: an identity covers its
+/// change time, which a write moves).
+pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
+    use std::io::Read as _;
+    let mut f = std::fs::File::open(path).ok()?;
+    let same_file =
+        |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of_metadata(&m)) == Some(*id);
+    if !same_file(&f) {
+        return None;
+    }
+    let mut h = blake3::Hasher::new();
+    let mut buf = vec![0u8; 1 << 18];
+    loop {
+        match f.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                h.update(&buf[..n]);
+            }
+            Err(_) => return None,
+        }
+    }
+    same_file(&f).then(|| *h.finalize().as_bytes())
+}
+
+fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>) -> Seen {
+    if policy.allow_code && lookup(id, Policy::DATA, digest_of) == Seen::Known {
         return Seen::Known;
     }
     let w = words(id, policy);
@@ -320,7 +357,7 @@ fn lookup(id: &FileId, policy: Policy, bytes: Option<&[u8]>) -> Seen {
     let Some(e) = logged.or_else(|| index_find(&index, &stable(&w))) else {
         return Seen::New;
     };
-    match verdict(&keyed, &e, &w, bytes) {
+    match verdict(&keyed, &e, &w, digest_of) {
         Verdict::Known => {
             record(shard).lock().unwrap().known.insert(w);
             Seen::Known
@@ -351,15 +388,20 @@ enum Verdict {
 
 /// [`Verdict`] of the entry `e` (found by `w`'s identity without change time) for `w`, whose bytes
 /// are `bytes` when given.
-fn verdict(keyed: &Keyed, e: &Entry, w: &Words, bytes: Option<&[u8]>) -> Verdict {
+fn verdict(
+    keyed: &Keyed,
+    e: &Entry,
+    w: &Words,
+    digest_of: Option<&dyn Fn() -> [u8; 32]>,
+) -> Verdict {
     if stable(&e.words) != stable(w) || !same(&keyed.seal(&e.words, &e.digest), &e.seal) {
         return Verdict::Unknown;
     }
     if e.words == *w {
         return Verdict::Known;
     }
-    match bytes {
-        Some(b) if e.digest != NO_DIGEST && same(&digest(b), &e.digest) => Verdict::Moved,
+    match digest_of {
+        Some(d) if e.digest != NO_DIGEST && same(&d(), &e.digest) => Verdict::Moved,
         _ => Verdict::Churned,
     }
 }
@@ -817,8 +859,14 @@ mod tests {
         let moved = words(&linked, Policy::DATA);
         assert_eq!(stable(&moved), stable(&w));
         assert_eq!(verdict(&keyed, &e, &w, None), Verdict::Known);
-        assert_eq!(verdict(&keyed, &e, &moved, Some(bytes)), Verdict::Moved);
-        assert_eq!(verdict(&keyed, &e, &moved, Some(other)), Verdict::Churned);
+        assert_eq!(
+            verdict(&keyed, &e, &moved, Some(&|| digest(bytes))),
+            Verdict::Moved
+        );
+        assert_eq!(
+            verdict(&keyed, &e, &moved, Some(&|| digest(other))),
+            Verdict::Churned
+        );
         assert_eq!(verdict(&keyed, &e, &moved, None), Verdict::Churned);
         let undigested = Entry {
             digest: NO_DIGEST,
@@ -827,7 +875,7 @@ mod tests {
         };
         assert_eq!(verdict(&keyed, &undigested, &w, None), Verdict::Known);
         assert_eq!(
-            verdict(&keyed, &undigested, &moved, Some(bytes)),
+            verdict(&keyed, &undigested, &moved, Some(&|| digest(bytes))),
             Verdict::Churned
         );
         // Another key's seal, or another digest under this one: nothing.
@@ -841,7 +889,7 @@ mod tests {
             ..e
         };
         assert_eq!(
-            verdict(&keyed, &swapped, &moved, Some(other)),
+            verdict(&keyed, &swapped, &moved, Some(&|| digest(other))),
             Verdict::Unknown
         );
         // A rewrite in place (other size or modification time) is another identity.
@@ -1022,6 +1070,23 @@ mod tests {
 
     /// emptied) whose entries a binary search finds with their seals; past the cap, the identities
     /// of the oldest merges go; a merge that finds the lock taken leaves the log as it is.
+    /// spec 017 FR22: a file's digest read through the page cache is its bytes' digest, and none is
+    /// given for a file that is not (or no longer) the one of the identity.
+    #[test]
+    fn a_files_digest_is_read_only_while_it_is_the_identitys() {
+        let dir = std::env::temp_dir().join(format!("slean-digest-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("r.olean");
+        let bytes: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&p, &bytes).unwrap();
+        let path = p.to_str().unwrap();
+        let id = FileId::of_path(path.as_bytes()).unwrap();
+        assert_eq!(digest_file(path, &id), Some(digest(&bytes)));
+        std::fs::write(&p, b"another file").unwrap();
+        assert_eq!(digest_file(path, &id), None, "another file at the path");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 017 FR22: an identity and the same with another change time are in one shard (an entry
     /// is found by its identity without change time), and identities spread over the shards.
     #[test]

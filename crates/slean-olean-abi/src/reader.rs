@@ -730,6 +730,9 @@ unsafe fn finish(
     // One whose change time alone moved (a hard link made or removed) and whose bytes have the
     // digest recorded with it is not walked either.
     let seen = match &id {
+        Some(i) if !policy.allow_code && is_mmap => {
+            crate::valid_cache::known_file(i, Policy::DATA, path, bytes)
+        }
         Some(i) if !policy.allow_code => crate::valid_cache::known_bytes(i, Policy::DATA, bytes),
         _ => crate::valid_cache::Seen::New,
     };
@@ -760,7 +763,10 @@ unsafe fn finish(
     // its base address), so that its next move is checked by them; a first walk hashes nothing.
     let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
         if seen == crate::valid_cache::Seen::Moved {
-            crate::valid_cache::digest(bytes)
+            id.as_ref()
+                .filter(|_| is_mmap)
+                .and_then(|i| crate::valid_cache::digest_file(path, i))
+                .unwrap_or_else(|| crate::valid_cache::digest(bytes))
         } else {
             crate::valid_cache::NO_DIGEST
         }
