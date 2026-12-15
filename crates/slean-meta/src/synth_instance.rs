@@ -1331,7 +1331,13 @@ fn synth_instance_search(
                 return Ok(result);
             }
             trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
+            let census = crate::synth_census::start(
+                kind as u8,
+                &ty,
+                m.env().as_obj().addr(),
+            );
             let abst = lean_types::Option::from_option(run_search(m)?);
+            crate::synth_census::finish(census, abst.get().is_some());
             let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
             let result_opt: Option<Expr> = result.get().cloned();
             trace_m(m, C_SYNTH.get(), |_| {

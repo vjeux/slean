@@ -278,6 +278,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 038 FR6).",
     ),
     e(
+        "synth-census",
+        "Each type class search that missed the cache: kind, class, canonical and raw hashes, environment, microseconds, found (a measurement for spec 027).",
+    ),
+    e(
         "whnf-memo",
         "Each thread's counts of the replay memo of `whnf` on terms with free variables, every 10 s: lookups, hits, stores, calls not recorded (spec 027 FR12).",
     ),
