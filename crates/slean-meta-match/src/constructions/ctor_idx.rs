@@ -166,7 +166,7 @@ slean_version::if_lt_4_34! {
     lean_obj::import! {
         /// `Lean.mkCtorIdx indName`: v4.33's compiled original (emits deprecated `<Ind>.toCtorIdx`
         /// enum alias; held in `ports-compat.txt` on `<= 4.33`).
-        fn mk_ctor_idx_v433(m: &mut MetaM<'_>, ind_name: Name) -> core::result::Result<(), lean_types::lean::exception::Exception> = "l_Lean_mkCtorIdx"(ind_name, m..4);
+        fn mk_ctor_idx_v433(m: &mut MetaM<'_>, ind_name: Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_mkCtorIdx"(ind_name, m..4);
     }
 }
 
@@ -184,7 +184,7 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
         })
     }} else {
-        mk_ctor_idx_v433(m, ind_name.clone())
+        mk_ctor_idx_v433(m, ind_name.clone()).map(drop)
     })
 }
 

@@ -1015,10 +1015,7 @@ fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
 
 /// The modules of `env` with their files' modification times now.
 fn module_files(env: &LeanEnvironment) -> Vec<(std::path::PathBuf, Option<std::time::SystemTime>)> {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    let header = slean_env::environment::header(env);
-    header
-        .module_names()
+    slean_env::environment::all_imported_module_names(env)
         .iter()
         .filter_map(|m| slean_data::util::path::find_olean(m.clone()).ok())
         .map(|f| {
