@@ -112,7 +112,7 @@ fn workspace_present_with(
     if !all_packages_present(dir) {
         return Err("a dependency is missing".into());
     }
-    if artifact_cache_in_use_with(dir, env_var) {
+    if artifact_cache_in_use_with(dir, None, env_var) {
         return Err("artifact cache".into());
     }
     Ok(())
@@ -353,13 +353,27 @@ fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
 /// (it reads the cache by default, `Package.isArtifactCacheReadable`). The cache is Lake's
 /// `lakeCache`: `LAKE_CACHE_DIR` (empty: the workspace's `.lake/cache`), else the toolchain's
 /// directory under elan, else the system cache's `lake`, else the workspace's.
-fn artifact_cache_in_use(root: &std::path::Path) -> bool {
-    artifact_cache_in_use_with(root, &env_var)
+fn artifact_cache_in_use(root: &std::path::Path, scopes: Option<&[String]>) -> bool {
+    artifact_cache_in_use_with(root, scopes, &env_var)
 }
 
-/// [`artifact_cache_in_use`] with `env` as the environment.
+/// The cache scopes of `ws`'s packages (`Package.cacheScope`: each one's name, unescaped), under
+/// which Lake's cache holds a package's input-to-output mappings.
+fn cache_scopes(ws: &Workspace) -> Vec<String> {
+    ws.packages
+        .iter()
+        .map(|p| super::workspace::display_unescaped(&p.base_name))
+        .collect()
+}
+
+/// [`artifact_cache_in_use`] with `env` as the environment. With the workspace's `scopes`, only
+/// mappings under them count: Lake looks up a stale artifact's input hash under its package's scope
+/// alone (`Cache.outputsFile scope inputHash`, `getArtifacts?`), so another project's entries
+/// (a package with `enableArtifactCache` built on the same machine) restore nothing here; without
+/// them, any artifact does.
 fn artifact_cache_in_use_with(
     root: &std::path::Path,
+    scopes: Option<&[String]>,
     env_var: &dyn Fn(&str) -> Option<String>,
 ) -> bool {
     if env_var("LAKE_ARTIFACT_CACHE")
@@ -392,8 +406,11 @@ fn artifact_cache_in_use_with(
             }
         }
     }
-    dirs.iter().any(|d| {
-        std::fs::read_dir(d.join("artifacts")).is_ok_and(|mut entries| entries.next().is_some())
+    let non_empty =
+        |d: PathBuf| std::fs::read_dir(d).is_ok_and(|mut entries| entries.next().is_some());
+    dirs.iter().any(|d| match scopes {
+        Some(scopes) => scopes.iter().any(|s| non_empty(d.join("outputs").join(s))),
+        None => non_empty(d.join("artifacts")),
     })
 }
 
@@ -403,9 +420,6 @@ fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, b
     if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
         return Err("lakefile.lean".into());
     }
-    if artifact_cache_in_use(dir) {
-        return Err("artifact cache".into());
-    }
     let manifest_missing = !dir.join("lake-manifest.json").is_file();
     // Every package must be configured by `lakefile.toml`: checked from the manifest before
     // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
@@ -414,6 +428,9 @@ fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, b
     }
     let toolchain = lake_toolchain(dir)?;
     let ws = Workspace::load(dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
+    if artifact_cache_in_use(dir, Some(&cache_scopes(&ws))) {
+        return Err("artifact cache".into());
+    }
     if ws
         .packages
         .iter()
@@ -671,12 +688,12 @@ fn needs_lake_loader(dir: &std::path::Path) -> bool {
 
 /// The workspace Lake described, loaded with its configurations, and its toolchain.
 fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Toolchain), String> {
-    if artifact_cache_in_use(&d.root) {
-        return Err("artifact cache".into());
-    }
     let toolchain = lake_toolchain(&d.root)?;
     let ws = Workspace::load_described(&d.root, &d.configs, &toolchain.lake)
         .map_err(|e| format!("workspace: {e}"))?;
+    if artifact_cache_in_use(&d.root, Some(&cache_scopes(&ws))) {
+        return Err("artifact cache".into());
+    }
     Ok((ws, toolchain))
 }
 
@@ -1227,7 +1244,8 @@ mod tests {
     }
 
     /// spec 031 FR15: Lake's artifact cache, when it is written (`LAKE_ARTIFACT_CACHE`) or holds
-    /// artifacts in the cache Lake reads (`LAKE_CACHE_DIR`, empty for the workspace's own), sends
+    /// what Lake would restore in the cache it reads (`LAKE_CACHE_DIR`, empty for the workspace's
+    /// own): mappings under a workspace package's scope, or any artifact without the scopes; sends
     /// the build to Lake (tests/lake/tests/ltar).
     #[test]
     fn artifact_caches_go_to_lake() {
@@ -1242,17 +1260,37 @@ mod tests {
             }
         };
         let local = env(&[("LAKE_CACHE_DIR", "")]);
-        assert!(!artifact_cache_in_use_with(&root, &local));
+        assert!(!artifact_cache_in_use_with(&root, None, &local));
         assert!(artifact_cache_in_use_with(
             &root,
+            None,
             &env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")])
         ));
         let arts = root.join(".lake/cache/artifacts");
         std::fs::create_dir_all(&arts).unwrap();
         // An empty artifact directory holds nothing to restore.
-        assert!(!artifact_cache_in_use_with(&root, &local));
+        assert!(!artifact_cache_in_use_with(&root, None, &local));
         std::fs::write(arts.join("0123.olean"), "x").unwrap();
-        assert!(artifact_cache_in_use_with(&root, &local));
+        assert!(artifact_cache_in_use_with(&root, None, &local));
+        // spec 031 FR15: with the workspace's scopes, only their mappings count (Lake looks a
+        // stale artifact up under its package's scope alone): another project's leave it native.
+        let scopes = ["root".to_string(), "dep".to_string()];
+        let outputs = root.join(".lake/cache/outputs");
+        std::fs::create_dir_all(outputs.join("other")).unwrap();
+        std::fs::write(outputs.join("other/12ab.json"), "{}").unwrap();
+        assert!(!artifact_cache_in_use_with(&root, Some(&scopes), &local));
+        std::fs::create_dir_all(outputs.join("dep")).unwrap();
+        assert!(
+            !artifact_cache_in_use_with(&root, Some(&scopes), &local),
+            "an empty scope"
+        );
+        std::fs::write(outputs.join("dep/34cd.json"), "{}").unwrap();
+        assert!(artifact_cache_in_use_with(&root, Some(&scopes), &local));
+        assert!(artifact_cache_in_use_with(
+            &root,
+            Some(&scopes[..1]),
+            &env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")])
+        ));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

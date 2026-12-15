@@ -35,7 +35,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       mode) must run natively and show what Lake's own build shows; and the log-level options
       (`--wfail`, `--iofail`, `--fail-level`, `--log-level`, `-q`) must run natively and report as
       Lake's own build does, a replay included; and a bare build with no default targets must
-      print Lake's warning and summary natively. BIN is a
+      print Lake's warning and summary natively; and Lake's artifact cache holding only another
+      project's entries must leave a build native. BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
@@ -888,6 +889,51 @@ pub fn run(args: &Args) -> Result<(), String> {
         "no default targets: Lake's warning and Nothing to build, natively",
         nt_wrong.is_empty(),
         nt_wrong.join("\n\n"),
+    );
+    // 21. Lake's artifact cache holding another project's entries leaves the build native (Lake
+    // looks a stale artifact up under its own package's scope only), and an entry under the
+    // workspace's own package sends it to Lake (spec 031 FR15).
+    let ac = scratch.join("artcache");
+    std::fs::create_dir_all(ac.join("Ac")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        ac.join("lakefile.toml"),
+        "name = \"ac\"\ndefaultTargets = [\"Ac\"]\n\n[[lean_lib]]\nname = \"Ac\"\n",
+    )
+    .map_err(|e| e.to_string())?;
+    std::fs::write(ac.join("Ac.lean"), "def a := 1\n").map_err(|e| e.to_string())?;
+    let cache = scratch.join("artcache-cache");
+    for (f, text) in [
+        ("artifacts/0123.olean", "x"),
+        ("outputs/other/12ab.json", "{}"),
+    ] {
+        let p = cache.join(f);
+        std::fs::create_dir_all(p.parent().unwrap_or(&cache)).map_err(|e| e.to_string())?;
+        std::fs::write(&p, text).map_err(|e| e.to_string())?;
+    }
+    let cache_s = cache.to_string_lossy().into_owned();
+    let ac_log = scratch.join("artcache.log");
+    let ac_log_arg = format!("lake-native={}", ac_log.to_string_lossy());
+    let ac_env = [
+        native_env[0],
+        ("LAKE_CACHE_DIR", cache_s.as_str()),
+        ("SLEAN_LOG", ac_log_arg.as_str()),
+    ];
+    run_in(&ac, &lake, &["update"], &native_env)?;
+    let a1 = run_in(&ac, &lake, &["build"], &ac_env)?;
+    let first = std::fs::read_to_string(&ac_log).unwrap_or_default();
+    std::fs::create_dir_all(cache.join("outputs/ac")).map_err(|e| e.to_string())?;
+    std::fs::write(cache.join("outputs/ac/34cd.json"), "{}").map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&ac_log);
+    let a2 = run_in(&ac, &lake, &["build"], &ac_env)?;
+    let second = std::fs::read_to_string(&ac_log).unwrap_or_default();
+    step(
+        21,
+        "another project's artifact cache entries leave the build native",
+        a1.code == 0
+            && first.lines().any(|l| l.starts_with("native:"))
+            && a2.code == 0
+            && second.contains("artifact cache"),
+        format!("with another project's entries: {first}with the workspace's own: {second}"),
     );
     if failures.is_empty() {
         Ok(())
