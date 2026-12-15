@@ -14,7 +14,8 @@
 //! from it before, with the same fields. The memo is [`lean_containers::id_memo`]'s, keyed by the
 //! starting context and the site, released when a task manager worker goes idle and at the end of
 //! the thread's Lean code (spec 010 FR24), and forgotten if regions were unmapped (spec 003 FR17).
-//! Heartbeats charge allocations (spec 001 FR5): a hit allocates nothing.
+//! Heartbeats charge allocations (spec 001 FR5): a hit charges the heartbeats the derivation
+//! counted when it ran, as the copy it skips would (tests/lean/simp/heartbeat_simp.lean).
 
 use crate::basic::MetaOps;
 use lean_containers::id_memo::{IdMemo, id_memoized};
@@ -25,8 +26,17 @@ use lean_types::monad::MetaM;
 use std::cell::RefCell;
 
 thread_local! {
-    static DERIVED: RefCell<IdMemo<MetaContext>> = const { RefCell::new(IdMemo::new()) };
-    static DERIVED_CORE: RefCell<IdMemo<CoreContext>> = const { RefCell::new(IdMemo::new()) };
+    /// The derived context, with the heartbeats its derivation counted.
+    static DERIVED: RefCell<IdMemo<(MetaContext, u64)>> = const { RefCell::new(IdMemo::new()) };
+    static DERIVED_CORE: RefCell<IdMemo<(CoreContext, u64)>> =
+        const { RefCell::new(IdMemo::new()) };
+}
+
+/// `derive()` with the heartbeats it counted.
+fn counted<T>(derive: impl FnOnce() -> T) -> (T, u64) {
+    let h0 = slean_leanobj::abi::heartbeats();
+    let v = derive();
+    (v, slean_leanobj::abi::heartbeats().saturating_sub(h0))
 }
 
 /// The derivations memoized, one key each.
@@ -68,7 +78,14 @@ pub(crate) fn with_derived_ctx_key<R>(
     k: impl FnOnce(&mut MetaM<'_>) -> R,
 ) -> R {
     let ctx = m.context();
-    let derived = id_memoized(&DERIVED, ctx.obj(), &Obj::boxed(key), || derive(ctx));
+    let mut ran = false;
+    let (derived, cost) = id_memoized(&DERIVED, ctx.obj(), &Obj::boxed(key), || {
+        ran = true;
+        counted(|| derive(ctx))
+    });
+    if !ran {
+        slean_leanobj::abi::add_heartbeats(cost);
+    }
     m.with_meta_ctx(&derived, k)
 }
 
@@ -79,7 +96,13 @@ pub(crate) fn derived_core_ctx(
     site: Site,
     derive: impl FnOnce(&CoreContext) -> CoreContext,
 ) -> CoreContext {
-    id_memoized(&DERIVED_CORE, ctx.obj(), &Obj::boxed(site as usize), || {
-        derive(ctx)
-    })
+    let mut ran = false;
+    let (derived, cost) = id_memoized(&DERIVED_CORE, ctx.obj(), &Obj::boxed(site as usize), || {
+        ran = true;
+        counted(|| derive(ctx))
+    });
+    if !ran {
+        slean_leanobj::abi::add_heartbeats(cost);
+    }
+    derived
 }
