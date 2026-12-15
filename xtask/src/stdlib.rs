@@ -2821,7 +2821,7 @@ fn cold_packages(args: &Args, minor: slean_version::LeanMinor, zero_c: bool) -> 
 
 /// Whether [`cold_tail_on`] holds without a flag: the default Lean version on Linux.
 fn cold_tail_default(minor: slean_version::LeanMinor) -> bool {
-    minor.is_default() && cfg!(target_os = "linux")
+    minor.is_default()
 }
 
 /// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
