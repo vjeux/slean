@@ -1506,6 +1506,7 @@ lean::meta::tactic::util::set_tag
 lean::meta::tactic::util::throw_nested_tactic_ex
 lean::meta::tactic::util::throw_tactic_ex
 lean::meta::whnf::get_structural_rec_arg_pos_q
+lean::meta::whnf::smart_unfolding_reduce_q
 lean::meta::whnf::to_ctor_when_structure
 lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
 lean::metavar_context::instantiate_expr_m_vars_imp

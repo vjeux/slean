@@ -228,6 +228,11 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     Ok(Some(result))
 }
 
+/// Whether the reuse checks' `isDefEq new arg` and `isDefEq proj arg` run without exporting too
+/// (`withoutExporting (when := !exposeAux)`): from v4.36; v4.35 and earlier run them as they are
+/// (spec 036 FR5).
+const DEFEQ_WITHOUT_EXPORTING: bool = slean_version::if_else_ge_4_36!({ true } else { false });
+
 /// `withoutExporting (when := w) k` in `MetaM`.
 fn without_exporting<T>(
     m: &mut MetaM<'_>,
@@ -478,11 +483,15 @@ fn go_core(
                         None,
                     )?;
                     if let crate::basic::LOption::Some(new) = synth {
-                        let ok = without_exporting(m, !flags.expose_aux, |m| {
-                            m.with_transparency(TransparencyMode::Default, |m| {
-                                m.is_def_eq(new.clone(), arg.clone())
-                            })
-                        })?;
+                        let ok = without_exporting(
+                            m,
+                            !flags.expose_aux && DEFEQ_WITHOUT_EXPORTING,
+                            |m| {
+                                m.with_transparency(TransparencyMode::Default, |m| {
+                                    m.is_def_eq(new.clone(), arg.clone())
+                                })
+                            },
+                        )?;
                         if ok {
                             trace(m, || m!("using existing instance ", new.clone()))?;
                             crate::imports::mvar_id_assign(m, mvar_id.clone(), new)?;
@@ -556,11 +565,15 @@ fn go_core(
                                 existing.clone(),
                                 field_info.field_name().clone(),
                             )?;
-                            let ok = without_exporting(m, !flags.expose_aux, |m| {
-                                m.with_transparency(TransparencyMode::Default, |m| {
-                                    m.is_def_eq(proj.clone(), arg.clone())
-                                })
-                            })?;
+                            let ok = without_exporting(
+                                m,
+                                !flags.expose_aux && DEFEQ_WITHOUT_EXPORTING,
+                                |m| {
+                                    m.with_transparency(TransparencyMode::Default, |m| {
+                                        m.is_def_eq(proj.clone(), arg.clone())
+                                    })
+                                },
+                            )?;
                             if ok {
                                 trace(m, || {
                                     m!(

@@ -876,7 +876,10 @@ fn check_types_and_assign(m: &mut MetaM<'_>, mvar: &Expr, v: &Expr) -> MetaResul
                 trace(m, C_CHECK_TYPES.get(), |_| Ok(m!("metavariable expected")))?;
                 return Ok(false);
             };
-            if is_instance_typed(m, &id)
+            // The instance-typed path is v4.35's; v4.34 and earlier go straight to the type check
+            // (spec 036 FR5).
+            if slean_version::if_else_ge_4_35!({ true } else { false })
+                && is_instance_typed(m, &id)
                 && flags(m) & FLAG_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES != 0
             {
                 let v = m.instantiate_mvars(v.clone());
@@ -3197,6 +3200,16 @@ fn is_def_eq_singleton(
 
 /// `isDefEqApp t s`.
 fn is_def_eq_app(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
+    let ok = is_def_eq_app_core(m, t, s)?;
+    // v4.34 and earlier try `isDefEqOnFailure t s` when the arguments do not unify; v4.35 dropped
+    // it (spec 036 FR5).
+    if !ok && slean_version::if_else_ge_4_35!({ false } else { true }) {
+        return is_def_eq_on_failure(m, t, s);
+    }
+    Ok(ok)
+}
+
+fn is_def_eq_app_core(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     let t_fn = t.get_app_fn().clone();
     let s_fn = s.get_app_fn().clone();
     match (const_name(&t_fn), const_name(&s_fn)) {

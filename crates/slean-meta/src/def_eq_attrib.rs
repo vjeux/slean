@@ -117,6 +117,8 @@ fn run_meta<T>(
     r
 }
 
+const V436: bool = slean_version::if_else_ge_4_36!({ true } else { false });
+
 /// The explanation `validateDefEqAttr` throws, computed when the message is printed
 /// (`MessageData.ofLazyM`): the two sides with the implicit arguments that differ made explicit,
 /// and, for an exported theorem that holds privately, a note that the definitions must be exposed.
@@ -129,10 +131,17 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
             let lhs = Expr::cast_ref(&c[0]).clone();
             let rhs = Expr::cast_ref(&c[1]).clone();
             let config = crate::imports::MetaConfig::cast_ref(&c[2]).clone();
-            crate::imports::with_config(m, config, |m| {
-                let (lhs, rhs) = with_options(m, no_smart_unfolding, &|m| {
-                    crate::check::add_pp_explicit_to_expose_diff(m, lhs.clone(), rhs.clone())
-                })?;
+            // From v4.36 the explanation runs under the check's config and without smart
+            // unfolding (`withConfig`, `withOptions (smartUnfolding.set · false)`); v4.35 and
+            // earlier run it as the message is printed (spec 036 FR5).
+            let body = |m: &mut MetaM<'_>| {
+                let (lhs, rhs) = if V436 {
+                    with_options(m, no_smart_unfolding, &|m| {
+                        crate::check::add_pp_explicit_to_expose_diff(m, lhs.clone(), rhs.clone())
+                    })?
+                } else {
+                    crate::check::add_pp_explicit_to_expose_diff(m, lhs.clone(), rhs.clone())?
+                };
                 let mut msg = slean_core::m!(
                     of_str("Not a definitional equality: the left-hand side"),
                     indent_expr(&lhs),
@@ -153,7 +162,12 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
                     }
                 }
                 Ok(msg.into_obj())
-            })
+            };
+            if V436 {
+                crate::imports::with_config(m, config, body)
+            } else {
+                body(m)
+            }
             .map_err(|e| e.into_obj())
         },
     );
