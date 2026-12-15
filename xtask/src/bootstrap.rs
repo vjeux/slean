@@ -117,7 +117,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err(format!("bootstrap: {}: no bin/lean", b0.display()));
     }
     // (1b) The closure, measured: B0 builds the library with the release's IR as its resolver's
-    // fallback (`SLEAN_B0_IR`, never imports) and logs every symbol it resolves or fills
+    // fallback (`SLEAN_INTERNAL_B0_IR`, never imports) and logs every symbol it resolves or fills
     // (`SLEAN_LOG=b0-resolve=`); those first needed before their module's `.slean` was written are
     // what the lanes still owe (functions and data alike, `xtask link-check --hits --built`).
     if args.value("b0").is_none() {
@@ -260,7 +260,10 @@ fn measure_closure(
     let _ = std::fs::remove_file(&log);
     let lib0 = out.join("library-0");
     let env = [
-        ("SLEAN_B0_IR", release.join("lib/lean").into_os_string()),
+        (
+            "SLEAN_INTERNAL_B0_IR",
+            release.join("lib/lean").into_os_string(),
+        ),
         ("SLEAN_LOG", format!("b0-resolve={}", log.display()).into()),
     ];
     if let Err(e) = crate::library_src::build_and_install(&tc, src, &lib0, &env) {
