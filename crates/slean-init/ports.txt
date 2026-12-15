@@ -704,6 +704,11 @@ Std.DHashMap.Internal.AssocList.foldlM = core_data::lean_std::data::d_hash_map::
 Std.DHashMap.Internal.AssocList.get? = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_get_q
 Std.DHashMap.Internal.AssocList.contains = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_contains
 Std.DHashMap.Internal.Raw₀.insert = core_data::lean_std::data::d_hash_map::internal::defs::raw0_insert
+Std.DHashMap.Internal.Raw₀.contains = core_data::lean_std::data::d_hash_map::internal::defs::raw0_contains
+Std.DHashMap.Internal.Raw₀.insertIfNew = core_data::lean_std::data::d_hash_map::internal::defs::raw0_insert_if_new
+Std.DHashMap.Internal.Raw₀.Const.get? = core_data::lean_std::data::d_hash_map::internal::defs::raw0_const_get_q
+Std.DHashMap.Internal.Raw₀.filter = core_data::lean_std::data::d_hash_map::internal::defs::raw0_filter
+_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.numBucketsForCapacity = core_data::lean_std::data::d_hash_map::internal::defs::num_buckets_for_capacity
 
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
@@ -1832,7 +1837,6 @@ System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1 = gen_constan
 System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1
 System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1
 System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1 = gen_constants::c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1
-Std.DHashMap.Internal.Raw₀.Const.get?._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_redarg
 Std.DHashMap.Internal.Raw₀.Const.getD._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg
 # pending (generated constants, off until their landing gate): Std.Internal.Parsec.instToStringError = gen_constants::c_l_std_internal_parsec_insttostringerror
 # pending (generated constants, off until their landing gate): Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat = gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat
