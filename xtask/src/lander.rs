@@ -4,7 +4,7 @@
 //! `cargo xtask push`, which also takes the push lock for the push itself), lands it, and bounces
 //! a branch that conflicts or fails (`bounced/<holder>`, the error in its message).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
@@ -108,7 +108,7 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
-    pre_submit_checks(&dir, !args.iter().any(|a| a == "--no-check"))?;
+    pre_submit_checks(&dir, !args.iter().any(|a| a == "--no-check"), &h)?;
     let (ok, out) = git(
         &dir,
         &["push", "-f", "origin", &format!("HEAD:refs/heads/land/{h}")],
@@ -214,13 +214,143 @@ fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
     hits
 }
 
+/// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
+pub fn deny_terms_path() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
+}
+
+/// spec 004 FR32: the terms of a deny-rules file: its non-empty lines not starting with `#`,
+/// trimmed and lowercased (matching ignores case); none when there is no such file.
+pub fn deny_terms(path: &Path) -> Vec<String> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// spec 004 FR32: the places where a submission matches a local deny rule: an added line of
+/// `diff` (`git diff -U0`) as `file:line`, an added or changed file name (`names`, one per line),
+/// the branch names and a commit message line. Places only: never the rule, nor a name that
+/// holds it (a file whose name matches is named by its position among `names`).
+pub fn deny_hits(
+    terms: &[String],
+    diff: &str,
+    names: &str,
+    branches: &[&str],
+    messages: &str,
+) -> Vec<String> {
+    if terms.is_empty() {
+        return vec![];
+    }
+    let hit = |s: &str| {
+        let l = s.to_lowercase();
+        terms.iter().any(|t| l.contains(t.as_str()))
+    };
+    let names: Vec<&str> = names.lines().filter(|n| !n.is_empty()).collect();
+    let shown = |f: &str| -> String {
+        if hit(f) {
+            match names.iter().position(|n| *n == f) {
+                Some(k) => format!("changed file #{}", k + 1),
+                None => "a changed file".to_string(),
+            }
+        } else {
+            f.to_string()
+        }
+    };
+    let mut out = vec![];
+    let (mut file, mut line) = (String::new(), 0usize);
+    for l in diff.lines() {
+        if let Some(f) = l.strip_prefix("+++ ") {
+            file = f.strip_prefix("b/").unwrap_or(f).to_string();
+            continue;
+        }
+        if l.starts_with("--- ") {
+            continue;
+        }
+        if let Some(h) = l.strip_prefix("@@ ") {
+            line = h
+                .split_whitespace()
+                .find_map(|p| p.strip_prefix('+'))
+                .and_then(|p| p.split(',').next())
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
+            continue;
+        }
+        if let Some(added) = l.strip_prefix('+') {
+            if hit(added) {
+                out.push(format!("{}:{line}", shown(&file)));
+            }
+            line += 1;
+        } else if l.starts_with(' ') {
+            line += 1;
+        }
+    }
+    for (k, n) in names.iter().enumerate() {
+        if hit(n) {
+            out.push(format!("the name of changed file #{}", k + 1));
+        }
+    }
+    if branches.iter().any(|b| hit(b)) {
+        out.push("the branch name".to_string());
+    }
+    for (i, l) in messages.lines().enumerate() {
+        if hit(l) {
+            out.push(format!("a commit message (line {} of the log)", i + 1));
+        }
+    }
+    out
+}
+
+/// spec 004 FR32: where the commits `base..tip` match this machine's deny rules (none without
+/// rules).
+fn range_deny_hits(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    branches: &[&str],
+) -> Result<Vec<String>, String> {
+    let terms = deny_terms(&deny_terms_path());
+    if terms.is_empty() {
+        return Ok(vec![]);
+    }
+    let range = format!("{base}..{tip}");
+    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
+    let (_, names) = git(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
+    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
+    Ok(deny_hits(&terms, &diff, &names, branches, &messages))
+}
+
+/// spec 004 FR32: a branch matching a local deny rule leaves the queue without a record of its
+/// content (no `bounced/` copy, and the push log names only the rule's kind).
+fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
+    delete_land(dir, &b.holder, &b.tip);
+    println!(
+        "lander: bounced land/{}: it matches a local deny rule at {}",
+        b.holder,
+        hits.join(", ")
+    );
+    crate::push::append_push_log(
+        dir,
+        "origin",
+        &crate::push::auth_options(),
+        &format!(
+            "lander: bounced {} [{}] (a local deny rule)",
+            b.holder,
+            &b.tip[..12.min(b.tip.len())]
+        ),
+    );
+}
+
 /// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
 /// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
 /// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
 /// against the commits' base on main: fmt, gen-check, build, spec-check, unsafe-report,
 /// byname-check, direct-calls and ports-check. `--no-check` skips those (not the hostname check).
-fn pre_submit_checks(dir: &Path, pre_push: bool) -> Result<(), String> {
+fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
         dir,
         &[
@@ -244,6 +374,16 @@ fn pre_submit_checks(dir: &Path, pre_push: bool) -> Result<(), String> {
     if !hits.is_empty() {
         return Err(format!(
             "submit: refused, nothing pushed: the commits hold internal hostnames or paths (AGENTS.md):\n  {}",
+            hits.join("\n  ")
+        ));
+    }
+    // spec 004 FR32: this machine's local deny rules, over the same commits and the branch names.
+    let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let land = format!("land/{holder}");
+    let hits = range_deny_hits(dir, &base, "HEAD", &[&land, current.trim()])?;
+    if !hits.is_empty() {
+        return Err(format!(
+            "submit: refused, nothing pushed: the commits match a local deny rule (~/.config/slean/deny-terms.txt) at:\n  {}",
             hits.join("\n  ")
         ));
     }
@@ -1025,6 +1165,23 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 let set: Vec<Branch> = all
                     .into_iter()
                     .filter(|b| !held.contains(&b.holder))
+                    .collect();
+                // spec 004 FR32: a branch matching a local deny rule leaves the queue, unrecorded.
+                let set: Vec<Branch> = set
+                    .into_iter()
+                    .filter(|b| {
+                        let base = git(&dir, &["merge-base", "origin/main", &b.tip])
+                            .map(|(_, s)| s.trim().to_string())
+                            .unwrap_or_default();
+                        let land = format!("land/{}", b.holder);
+                        match range_deny_hits(&dir, &base, &b.tip, &[&land]) {
+                            Ok(h) if !h.is_empty() => {
+                                drop_denied(&dir, b, &h);
+                                false
+                            }
+                            _ => true,
+                        }
+                    })
                     .collect();
                 if let Ok(mut s) = STATUS.lock() {
                     let s = s.get_or_insert_with(Status::default);
@@ -1948,6 +2105,61 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    /// spec 004 FR32: a local deny-rules file's terms (comments and blank lines left out, case
+    /// ignored) are refused in a submission's added lines, file names, branch names and commit
+    /// messages, each named by its place only, never by the rule or a name holding it (positive
+    /// controls: no file, or a submission without the terms, refuses nothing).
+    #[test]
+    fn local_deny_rules_refuse_by_place_only() {
+        let dir = std::env::temp_dir().join(format!("slean-deny-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rules = dir.join("deny-terms.txt");
+        assert!(super::deny_terms(&rules).is_empty());
+        std::fs::write(
+            &rules,
+            "# a comment\n\n  Secret_Codename_XYZ  \nother_dummy_term\n",
+        )
+        .unwrap();
+        let terms = super::deny_terms(&rules);
+        assert_eq!(terms, ["secret_codename_xyz", "other_dummy_term"]);
+        let diff = "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -3,0 +4,2 @@\n+let ok = 1;\n+// SECRET_CODENAME_XYZ here\ndiff --git a/notes/other_dummy_term.md b/notes/other_dummy_term.md\n--- /dev/null\n+++ b/notes/other_dummy_term.md\n@@ -0,0 +1 @@\n+other_dummy_term\n";
+        let names = "src/a.rs\nnotes/other_dummy_term.md\n";
+        let hits = super::deny_hits(
+            &terms,
+            diff,
+            names,
+            &["land/x"],
+            "fix\n\nmentions secret_codename_xyz\n",
+        );
+        assert_eq!(
+            hits,
+            [
+                "src/a.rs:5",
+                "changed file #2:1",
+                "the name of changed file #2",
+                "a commit message (line 3 of the log)"
+            ]
+        );
+        assert!(
+            hits.iter()
+                .all(|h| !h.to_lowercase().contains("codename") && !h.contains("dummy"))
+        );
+        let hits = super::deny_hits(&terms, "", "", &["land/secret_codename_xyz"], "");
+        assert_eq!(hits, ["the branch name"]);
+        assert!(
+            super::deny_hits(
+                &terms,
+                "+++ b/x.rs\n@@ -1 +1 @@\n+fine\n",
+                "x.rs\n",
+                &["land/x"],
+                "fine"
+            )
+            .is_empty()
+        );
+        assert!(super::deny_hits(&[], diff, names, &["land/x"], "secret_codename_xyz").is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
     /// messages, not in removed lines or context (positive control: a clean diff passes).
     #[test]
