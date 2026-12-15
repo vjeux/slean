@@ -464,11 +464,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// spec 004 FR6, spec 036 FR5 (layer 1): the other supported Lean versions, each with the Cargo
-/// feature that selects it. Every `--versions-hours` (default 2) a cycle generates their glue
+/// feature that selects it (4.37 is the final release since multi-version's c975c384). Every
+/// `--versions-hours` (default 2) a cycle generates their glue
 /// (`abi-gen --safe --calls`, then `--exports`, into target/lean-abi/<minor>) and checks that
 /// slean-init and slean-cli compile for them (the coordinator, Dec 14: v4.36 ports twice broke
 /// the other versions unnoticed for hours).
-pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0-rc2", "lean_4_37")];
+pub const OTHER_VERSIONS: &[(&str, &str)] = &[("4.35.0", "lean_4_35"), ("4.37.0", "lean_4_37")];
 
 /// Whether `version` compiles: `None`, or the first errors. LEAN_SYSROOT is unset so that the
 /// generators read that version's own toolchain (elan's); the check builds into its own
@@ -1477,11 +1478,11 @@ mod tests {
             e,
             "error[E0432]: unresolved import `lean_types::init::grind::ring::field_solver` (crates/slean-init/src/tactics/init/grind/ring/field_solver.rs:10:36); error[E0433]: cannot find `field_solver` in `ring` (crates/slean-init/src/gen/derived/x.rs:12:84)"
         );
-        let (line, all) = versions_line("abc", &[("4.35.0", Some(e)), ("4.37.0-rc2", None)], 600);
+        let (line, all) = versions_line("abc", &[("4.35.0", Some(e)), ("4.37.0", None)], 600);
         assert!(!all);
         assert!(line.starts_with("post-merge: abc: other Lean versions (600 s): v4.35.0 does not compile: error[E0432]"), "{line}");
-        assert!(line.ends_with("v4.37.0-rc2 compiles"), "{line}");
-        let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0-rc2", None)], 1);
+        assert!(line.ends_with("v4.37.0 compiles"), "{line}");
+        let (line, all) = versions_line("abc", &[("4.35.0", None), ("4.37.0", None)], 1);
         assert!(all, "{line}");
         assert_eq!(OTHER_VERSIONS.len(), 2);
     }
