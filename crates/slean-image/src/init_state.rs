@@ -62,6 +62,8 @@ pub struct Summary {
     pub named: usize,
     /// `[init]` values left out (an external object), whose declarations run again on a hit.
     pub rerun: usize,
+    /// Rust-side registries saved or put back (`lean_obj::init_snapshot::Participant`).
+    pub rust: usize,
 }
 
 fn key(n: &Name) -> String {
@@ -227,11 +229,22 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
         .filter(|(c, _)| cells_used.contains(c))
         .map(|(c, old)| pair(nat(*c as usize), nat(shape(old) as usize)))
         .collect();
+    // spec 011 FR19: the Rust-side state the initializers wrote outside reference cells
+    let rust: Vec<Obj> = lean_obj::init_snapshot::participants()
+        .iter()
+        .map(|p| {
+            pair(
+                LString::new(p.name).into_obj(),
+                lean_obj::LScalarArray::<u8>::from_slice(&(p.save)()).into_obj(),
+            )
+        })
+        .collect();
     let summary = Summary {
         globals: cell_globals.len(),
         named_cells: cell_named.len(),
         named: named.len(),
         rerun: 0,
+        rust: rust.len(),
     };
     stats!(
         "slean-image: initializers' state: {} older objects indexed (in {:?}), {} newer objects walked, {} references to the older ones, {} copies, in {:?}",
@@ -254,6 +267,8 @@ fn end_with(slots: &[(&[u8], usize, usize)], skip: &[Obj]) -> Result<Summary, St
             LArray::from_vec(rw.patches).into_obj(),
             LArray::from_vec(rw.dirty).into_obj(),
             LArray::from_vec(shapes).into_obj(),
+            // the Rust-side registries the initializers filled, each by its participant's name
+            LArray::from_vec(rust).into_obj(),
         ],
         0,
     )
@@ -735,6 +750,7 @@ pub(crate) fn without_refused(state: &Obj, skip: &[usize]) -> Result<(Obj, usize
             field(4),
             field(5),
             field(6),
+            field(7),
         ],
         0,
     )
@@ -894,12 +910,31 @@ fn restore_with(slot: &dyn Fn(&str) -> Option<usize>) -> Result<Summary, String>
     for r in &rerun {
         name(r)?;
     }
+    // the Rust-side registries, put back last before the writes: a participant missing here or
+    // refusing its bytes refuses the restore (the initializers then run)
+    let registered = lean_obj::init_snapshot::participants();
+    let mut rust = Vec::new();
+    for e in list(7) {
+        let p = e.ctor().ok_or_else(malformed)?;
+        let n = LString::cast_ref(p.field(0)).as_str().to_string();
+        let part = *registered
+            .iter()
+            .find(|q| q.name == n)
+            .ok_or_else(|| format!("no participant {n} in this process"))?;
+        rust.push((part, p.field(1).clone()));
+    }
+    for (part, bytes) in &rust {
+        if !(part.restore)(lean_obj::LScalarArray::<u8>::cast_ref(bytes).as_slice()) {
+            return Err(format!("{}: its saved state was refused", part.name));
+        }
+    }
     // write
     let summary = Summary {
         globals: cells.len() - named_cells.len(),
         named_cells: named_cells.len(),
         named: named.len(),
         rerun: rerun.len(),
+        rust: rust.len(),
     };
     *RERUN.lock().unwrap_or_else(|e| e.into_inner()) = rerun.into_iter().map(Shared::new).collect();
     for (n, v) in named {
@@ -950,7 +985,8 @@ mod tests {
                 globals: 1,
                 named_cells: 0,
                 named: 1,
-                rerun: 0
+                rerun: 0,
+                rust: lean_obj::init_snapshot::participants().len(),
             }
         );
         let state = take_pending().expect("a state kept");
@@ -961,6 +997,41 @@ mod tests {
         let why = restore_with(&lookup).unwrap_err();
         assert!(why.contains("already stored"), "{why}");
         assert_eq!(cell_value(&cell), Some(1), "a refusal writes nothing");
+
+        // a Rust-side registry an initializer fills (a participant): saved with the state, put back
+        // on a hit; refusing its bytes refuses the restore, nothing written
+        static BITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        static REFUSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
+            name: "test.bits",
+            save: || BITS.load(Ordering::SeqCst).to_le_bytes().to_vec(),
+            restore: |b| match <[u8; 8]>::try_from(b) {
+                Ok(a) if !REFUSE.load(Ordering::SeqCst) => {
+                    BITS.fetch_or(u64::from_le_bytes(a), Ordering::SeqCst);
+                    true
+                }
+                _ => false,
+            },
+        });
+        assert!(begin());
+        cell.set(Obj::boxed(6));
+        BITS.fetch_or(0b101, Ordering::SeqCst);
+        assert!(end_with(&slots, &[]).unwrap().rust >= 1);
+        let state = take_pending().unwrap();
+        (BITS.store(0, Ordering::SeqCst), cell.set(Obj::boxed(1)));
+        REFUSE.store(true, Ordering::SeqCst);
+        set_loaded(Some(state.clone()));
+        let why = restore_with(&lookup).unwrap_err();
+        assert!(
+            why.contains("test.bits: its saved state was refused"),
+            "{why}"
+        );
+        assert_eq!(cell_value(&cell), Some(1), "a refusal writes nothing");
+        REFUSE.store(false, Ordering::SeqCst);
+        set_loaded(Some(state));
+        assert!(restore_with(&lookup).unwrap().rust >= 1);
+        assert_eq!(BITS.load(Ordering::SeqCst), 0b101, "put back");
+        assert_eq!(cell_value(&cell), Some(6));
 
         // a recording with no new value: restored in full
         assert!(begin());

@@ -44,3 +44,39 @@ pub fn stop() -> Recorded {
         foreign: r.foreign,
     }
 }
+
+/// spec 011 FR19: a crate's Rust-side state that the initializers write outside reference cells
+/// (registries the ports an `[init]` declaration calls fill, such as slean-env's marks of the
+/// extensions it registers), which an import image's initializers' state saves at the end of a
+/// recording and a hit puts back instead of running the initializers.
+#[derive(Clone, Copy)]
+pub struct Participant {
+    /// Unique, and the same in every process (the state names its bytes with it).
+    pub name: &'static str,
+    /// Its whole state once the initializers have run, as bytes (at the end of a recording).
+    pub save: fn() -> Vec<u8>,
+    /// Puts a saved state back on a hit, before anything reads it: merged into what this process's
+    /// builtin initialization made. False when it cannot take the bytes (then nothing of the
+    /// state is restored and the initializers run).
+    pub restore: fn(&[u8]) -> bool,
+}
+
+static PARTICIPANTS: std::sync::Mutex<Vec<Participant>> = std::sync::Mutex::new(Vec::new());
+
+/// Registers `p`, once per name: during startup (a builtin initializer, or the first call of the
+/// port that fills the registry), so that it is registered before a miss's recording ends and
+/// before a hit restores.
+pub fn participate(p: Participant) {
+    let mut ps = PARTICIPANTS.lock().unwrap_or_else(|e| e.into_inner());
+    if !ps.iter().any(|q| q.name == p.name) {
+        ps.push(p);
+    }
+}
+
+/// The registered participants, in registration order.
+pub fn participants() -> Vec<Participant> {
+    PARTICIPANTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
