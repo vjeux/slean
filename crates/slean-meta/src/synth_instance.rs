@@ -1223,7 +1223,7 @@ fn synth_instance_core_body(
                 option_trace_result,
                 |m, _| Ok(m!(m.instantiate_mvars(ty.clone()))),
                 |m| {
-                    let keyed = lean::config_to_config_with_key(lean::synth_instance_config());
+                    let keyed = lean::config_to_config_with_key(query_config(m));
                     let ctx = slean_core::rt::core_m::copy_of(m.ctx())
                         .with_keyed_config(keyed)
                         .with_in_type_class_resolution(true);
@@ -1236,6 +1236,30 @@ fn synth_instance_core_body(
             )
         },
     )
+}
+
+/// The `Meta.Config` a type class resolution query runs under. From v4.36, `synthInstanceConfig`,
+/// which replaces the ambient configuration. Up to v4.35, `synthInstanceCore?` overrode six of the
+/// ambient configuration's fields (`withConfig fun config => { config with isDefEqStuckEx := true,
+/// transparency := .instances, foApprox := true, ctxApprox := true, constApprox := false,
+/// univApprox := false }`), and the others stayed the caller's: under `simp` (`zetaDelta := false`)
+/// a query does not see through a `let` variable's value, so `Field F` for `let F := RatFunc K`
+/// finds no instance there (spec 036 FR3).
+fn query_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
+    slean_version::if_else_ge_4_36!({
+        lean::synth_instance_config()
+    } else {
+        {
+            use lean_types::lean::meta::basic::ConfigApi as _;
+            m.config()
+                .with_is_def_eq_stuck_ex(true)
+                .with_transparency(lean_types::init::meta_types::TransparencyMode::Instances)
+                .with_fo_approx(true)
+                .with_ctx_approx(true)
+                .with_const_approx(false)
+                .with_univ_approx(false)
+        }
+    })
 }
 
 fn synth_instance_search(
