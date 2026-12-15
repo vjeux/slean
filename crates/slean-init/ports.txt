@@ -12,6 +12,19 @@
 
 # ---- core_data (frontend): Init.Prelude, Init.Core, Init.Meta.*, Init.Data's containers, strings and formatting, Std.Data.* ----
 
+# -- core_data, perf-meta's modules (Init.Data.Random, Init.Control.*), agreed with frontend --
+mkStdGen = core_data::init::data::random::mk_std_gen
+stdNext = core_data::init::data::random::std_next
+stdSplit = core_data::init::data::random::std_split
+_private.Init.Data.Random.0.randNatAux = core_data::init::data::random::rand_nat_aux
+randNat = core_data::init::data::random::rand_nat
+randBool = core_data::init::data::random::rand_bool
+IO.setRandSeed = core_data::init::data::random::io_set_rand_seed
+IO.rand = core_data::init::data::random::io_rand
+instRandomGenStdGen._lam_0 = core_data::init::data::random::inst_random_gen_std_gen_lam_0
+instReprStdGen._lam_0 = core_data::init::data::random::inst_repr_std_gen_lam_0
+_private.Init.Data.Random.0.initFn._@.Init.Data.Random.2456098205._hygCtx._hyg.2 = core_data::init::data::random::init_fn_std_gen_ref
+
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
 BitVec.abs = arith::init::data::bit_vec::basic::abs
@@ -176,6 +189,10 @@ BitVec.toHex._boxed_const_1 = gen_constants::c_l_bitvec_tohex_boxed_const_1
 # pending (generated constants, off until their landing gate): Nat.instXorOp = gen_constants::c_l_nat_instxorop
 Nat.Internal.Linear.fixedVar = gen_constants::c_l_nat_internal_linear_fixedvar
 Nat.Internal.Linear.hugeFuel = gen_constants::c_l_nat_internal_linear_hugefuel
+instInhabitedStdGen = gen_constants::c_l_instinhabitedstdgen
+instRandomGenStdGen = gen_constants::c_l_instrandomgenstdgen
+instReprStdGen = gen_constants::c_l_instreprstdgen
+stdRange = gen_constants::c_l_stdrange
 # pending (generated constants, off until their landing gate): Rat.instAdd = gen_constants::c_l_rat_instadd
 # pending (generated constants, off until their landing gate): Rat.instDiv = gen_constants::c_l_rat_instdiv
 # pending (generated constants, off until their landing gate): Rat.instIntCast = gen_constants::c_l_rat_instintcast

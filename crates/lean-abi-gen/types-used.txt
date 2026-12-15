@@ -1828,6 +1828,7 @@ Ord
 Ordering
 PUnit
 Pure
+RandomGen
 Rat
 Repr
 ReprTuple
