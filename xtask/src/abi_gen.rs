@@ -6561,16 +6561,24 @@ fn derived_exports(
         let Some(ir) = module_ir(&module) else {
             continue;
         };
-        let constants: Vec<String> = ir
-            .decls
-            .iter()
-            .filter_map(|d| match d {
-                slean_ir::types::Decl::Fdecl { name, params, .. } if params.is_empty() => {
-                    Some(name.to_string_escaped(false))
-                }
-                _ => None,
-            })
-            .collect();
+        // The constants init! would compute are those the module's initializer computes (its
+        // schedule's constant steps, FR46's `must`), not every nullary declaration: a closed term
+        // or static datum is never interpreted at init, and counting one held the module's derived
+        // globals while its generated constants waited on them in turn (Init.Core).
+        let constants: Vec<String> =
+            match lean_abi_gen::calls::init_schedule(&[lib.to_path_buf()], &module) {
+                Ok(steps) => init_computed_constants(steps),
+                Err(_) => ir
+                    .decls
+                    .iter()
+                    .filter_map(|d| match d {
+                        slean_ir::types::Decl::Fdecl { name, params, .. } if params.is_empty() => {
+                            Some(name.to_string_escaped(false))
+                        }
+                        _ => None,
+                    })
+                    .collect(),
+            };
         if !interprets_at_init(&constants, &is_provided) {
             no_init_interp.insert(e.clone());
         }
@@ -7015,6 +7023,18 @@ fn remove_fn(text: &mut String, f: &str) {
     text.replace_range(start..end, "");
 }
 
+/// spec 016 FR22: the constants a module's initializer computes (its schedule's constant steps),
+/// the ones init! would interpret without Rust; init entries are not among them.
+fn init_computed_constants(steps: Vec<lean_abi_gen::calls::Step>) -> Vec<String> {
+    steps
+        .into_iter()
+        .filter_map(|step| match step {
+            lean_abi_gen::calls::Step::Constant { name, .. } => Some(name.to_string_escaped(false)),
+            lean_abi_gen::calls::Step::Init(_) => None,
+        })
+        .collect()
+}
+
 /// spec 016 FR22: whether a module's init! interprets: a computed constant (a nullary
 /// declaration) without Rust. A `global` port makes init! compute the module's other constants,
 /// so derived globals wait (`# pending (init! would interpret)`) only where this holds.
@@ -7027,6 +7047,29 @@ fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> 
 
 #[cfg(test)]
 mod tests {
+    /// spec 016 FR22: the constants init! would interpret are the schedule's constant steps (a
+    /// module's derived globals wait on these alone, not on every nullary declaration).
+    #[test]
+    fn a_module_s_init_computed_constants_are_its_schedule_s_constant_steps() {
+        let steps = vec![
+            lean_abi_gen::calls::Step::Constant {
+                name: slean_ir::name::Name::from_dotted("Task.Priority.default"),
+                meta: false,
+            },
+            lean_abi_gen::calls::Step::Constant {
+                name: slean_ir::name::Name::from_dotted("instInhabitedPUnit"),
+                meta: true,
+            },
+        ];
+        assert_eq!(
+            super::init_computed_constants(steps),
+            vec![
+                "Task.Priority.default".to_string(),
+                "instInhabitedPUnit".to_string()
+            ]
+        );
+    }
+
     /// spec 016 FR59: another Lean version's `lean_globals` file is `include!`d by
     /// `abi_non_default_leaf_mod!`, where inner doc comments do not compile (E0753).
     #[test]
