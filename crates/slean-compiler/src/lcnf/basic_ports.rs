@@ -6,7 +6,6 @@
 
 pub mod entries {
     use crate::lcnf::basic::same;
-    use lean_calls::lean::compiler::lcnf::basic as lb;
     use lean_containers::key::Key;
     use lean_obj::{LArray, Nat, Obj};
     use lean_types::init::prelude::Name;
@@ -22,6 +21,11 @@ pub mod entries {
     use slean_core::rt::core_m::CoreOps;
 
     use crate::lcnf::basic::FVarIdHashSet;
+
+    /// The `default` of a derived `Inhabited` instance (Lean represents `Inhabited` by its field).
+    fn inhabited<T: lean_obj::Value>(inst: Obj) -> T {
+        T::from_obj(inst)
+    }
 
     const MODULE: &str = "Lean.Compiler.LCNF.Basic";
 
@@ -39,19 +43,27 @@ pub mod entries {
     }
 
     fn default_code(pu: Purity) -> Code {
-        lb::inst_inhabited_code(pu as u8).default().clone()
+        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_code(
+            pu as u8,
+        ))
     }
 
     fn default_let_value(pu: Purity) -> LetValue {
-        lb::inst_inhabited_let_value(pu as u8).default().clone()
+        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_let_value(
+            pu as u8,
+        ))
     }
 
     fn default_arg(pu: Purity) -> Arg {
-        lb::inst_inhabited_arg(pu as u8).default().clone()
+        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_arg(
+            pu as u8,
+        ))
     }
 
     fn default_alt(pu: Purity) -> Alt {
-        lb::inst_inhabited_alt(pu as u8).default().clone()
+        inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_alt(
+            pu as u8,
+        ))
     }
 
     /// `Arg.updateTypeImp` (lines 120–123).
@@ -989,7 +1001,9 @@ pub mod entries {
             ),
             CodeView::Del { fvar_id, .. } => CodeDecl::del(fvar_id.clone()),
             _ => crate::panic_at(
-                lb::inst_inhabited_code_decl(pu as u8).default().clone(),
+                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_code_decl(
+                    pu as u8,
+                )),
                 "Lean.Compiler.LCNF.Code.toCodeDecl!",
                 MODULE,
                 495,
@@ -1365,7 +1379,9 @@ pub mod entries {
         }
         let name = |p: Purity| if p == Purity::Pure { "pure" } else { "impure" };
         crate::panic_at(
-            lb::inst_inhabited_decl(pu2 as u8).default().clone(),
+            inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_decl(
+                pu2 as u8,
+            )),
             "Lean.Compiler.LCNF.Decl.castPurity!",
             MODULE,
             1061,
@@ -1679,6 +1695,31 @@ pub mod entries {
     /// (`getModuleEntries`' default level, `.exported`), else from the local state, which is
     /// always read (in `leanir` the current module has a module index). Each `<|>` evaluates its
     /// right side only when the left is `none`, as Lean's `OrElse Option` does.
+    /// [`find_ext_entry_q`] generic over the views of its types, as lean-calls' `findExtEntry?` is
+    /// (spec 016 FR54: its Rust callers call it directly; the export keeps the `Obj` signature).
+    pub fn find_ext_entry_q_as<
+        T0: lean_obj::Value,
+        T1: lean_obj::Value,
+        T2: lean_obj::Value,
+        T3: lean_obj::Value,
+    >(
+        inst: lean_types::init::prelude::Inhabited<T0>,
+        env: lean_types::lean::environment::LeanEnvironment,
+        ext: &lean_types::lean::environment::PersistentEnvExtension<T1, T2, T0>,
+        decl_name: Name,
+        find_at_sorted: Obj,
+        find_in_state: Obj,
+    ) -> lean_types::Option<T3> {
+        lean_obj::retype(find_ext_entry_q(
+            lean_obj::retype(inst),
+            env,
+            lean_obj::retype_ref(ext),
+            decl_name,
+            find_at_sorted,
+            find_in_state,
+        ))
+    }
+
     pub fn find_ext_entry_q(
         inst: lean_types::init::prelude::Inhabited<Obj>,
         env: lean_types::lean::environment::LeanEnvironment,
@@ -1790,8 +1831,12 @@ pub mod entries {
         }
         crate::panic_at(
             lean_types::Prod::new(
-                lb::inst_inhabited_alt(pu as u8).default().clone(),
-                lb::inst_inhabited_cases(pu as u8).default().clone(),
+                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_alt(
+                    pu as u8,
+                )),
+                inhabited(crate::derived::lean_compiler_lcnf_inst_inhabited_cases(
+                    pu as u8,
+                )),
             ),
             "Lean.Compiler.LCNF.Cases.extractAlt!",
             MODULE,

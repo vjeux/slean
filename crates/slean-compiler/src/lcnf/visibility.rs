@@ -260,11 +260,11 @@ fn check_meta_go(
             &opts,
             &name(&["compiler", "relaxedMetaCheck"]),
             false,
-        ) && !lean_calls::lean::environment::is_imported_const(&env, &r);
+        ) && !slean_env::environment::is_imported_const(&env, &r);
         let ir_phases =
-            lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), r.clone());
-        if !relaxed_check && ir_phases == 0 && is_meta {
-            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+            slean_compiler_ir::compiler::meta_attr::get_ir_phases(env.clone(), r.clone());
+        if !relaxed_check && ir_phases == lean_types::lean::setup::IRPhases::Runtime && is_meta {
+            if let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(&env, &r)
                 .get()
                 .cloned()
             {
@@ -288,8 +288,8 @@ fn check_meta_go(
             );
             return throw(m, msg);
         }
-        if !relaxed_check && ir_phases == 1 && !is_meta {
-            if let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+        if !relaxed_check && ir_phases == lean_types::lean::setup::IRPhases::Comptime && !is_meta {
+            if let Some(mod_idx) = slean_env::environment::get_module_idx_for_q(&env, &r)
                 .get()
                 .cloned()
             {
@@ -315,7 +315,9 @@ fn check_meta_go(
             );
             return throw(m, msg);
         }
-        if ir_phases == 2 || (is_public && lean_calls::lean::private_name::is_private_name(&r)) {
+        if ir_phases == lean_types::lean::setup::IRPhases::All
+            || (is_public && slean_core::private_name::is_private_name(&r))
+        {
             let found = crate::lcnf::phase_ext::get_local_decl_q(m, &r)?;
             if let Some(sigma) = found.get().cloned() {
                 // `refDecl.castPurity! pu`.

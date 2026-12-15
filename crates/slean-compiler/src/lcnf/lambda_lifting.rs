@@ -9,13 +9,11 @@ use crate::lcnf::basic::{
 };
 
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::aux_decl_cache;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::compiler::lcnf::aux_decl_cache::CacheAuxDeclResultView;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetDecl,
     LetValue, LetValueView, Param, Purity, Signature,
@@ -193,9 +191,12 @@ impl Lift<'_> {
             .into_iter()
             .rev()
             .fold(List::nil(), |t, h| List::cons(h, t));
-        let aux_decl_name = match aux_decl_cache::cache_aux_decl(m, PURE, aux_decl.clone())?.view()
-        {
-            CacheAuxDeclResultView::New => {
+        let aux_decl_name = match crate::lcnf::aux_decl_cache::cache_aux_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+            &aux_decl,
+        )? {
+            crate::lcnf::aux_decl_cache::CacheAuxDeclResult::New => {
                 crate::lcnf::phase_ext::decl_save(
                     m,
                     lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
@@ -208,8 +209,7 @@ impl Lift<'_> {
                 self.next_idx = 0;
                 name
             }
-            CacheAuxDeclResultView::AlreadyCached { decl_name } => {
-                let decl_name = decl_name.clone();
+            crate::lcnf::aux_decl_cache::CacheAuxDeclResult::AlreadyCached(decl_name) => {
                 crate::lcnf::compiler_m_ports::entries::erase_decl(
                     m,
                     lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),

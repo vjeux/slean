@@ -1543,7 +1543,10 @@ fn builtin_folder(name_str: &str) -> Option<F> {
         ),
         "Char.ofNat" => CharOfNat,
         "Char.utf8Size" => Unary(Ty::Char, |c| match c {
-            Lit::Char(c) => Lit::Nat(lean_calls::init::prelude::utf8_size(c)),
+            Lit::Char(c) => Lit::Nat(slean_init::core_data::init::prelude::char_utf8_size(
+                // A Lean `Char` is a Unicode scalar value; U+FFFD has the surrogates' 3 bytes.
+                char::from_u32(c).unwrap_or(char::REPLACEMENT_CHARACTER),
+            )),
             _ => unreachable!(),
         }),
         "UInt8.toUInt16" => Unary(U8, |a| Lit::U16(u8ops::g(a) as u16)),

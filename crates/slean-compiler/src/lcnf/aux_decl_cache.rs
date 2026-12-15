@@ -50,19 +50,20 @@ fn cache_find_q(
 
 /// `auxDeclCacheExt.insert key v` (`CacheExtension.insert`), as [`cache_find_q`].
 fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, Exception> {
-    lean_calls::lean::compiler::lcnf::compiler_m::insert(
+    crate::lcnf::compiler_m_ports::m_entries::cache_extension_insert(
         m,
-        crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY
+        lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY
             .get()
-            .clone(),
-        crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY
+            .clone()),
+        lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY
             .get()
-            .clone(),
-        slean_init::lean_globals::init::prelude::INST_INHABITED_NAME.get(),
+            .clone()),
+        lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_INHABITED_NAME.get()),
         lean_obj::Value::from_obj(ext),
-        lean_obj::Value::from_obj(key),
-        v,
+        key,
+        lean_obj::Value::into_obj(v),
     )
+    .map(|()| Obj::boxed(0))
 }
 
 /// `AuxDeclCacheKey.mk pu decl`: a constructor with the `decl` field and the `pu` scalar.

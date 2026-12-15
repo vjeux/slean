@@ -169,7 +169,7 @@ pub fn get_relevant_ctor_fields_q(
         );
     };
     let val = val.clone();
-    let private = lean_calls::lean::private_name::is_private_name;
+    let private = slean_core::private_name::is_private_name;
     if !private(val.induct()) && private(ctor_name) {
         match with_exporting_core(m, true, |m| relevant_ctor_fields_go(m, &val, trivial_type)) {
             Ok(r) => Ok(Some(r)),
