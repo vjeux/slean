@@ -88,6 +88,14 @@ fn crate_of(p: &str) -> Option<&str> {
     None
 }
 
+/// Whether `path` is generated glue (`<crate>/src/gen/…`) or one of its generators.
+pub fn is_generated_glue(path: &str) -> bool {
+    path.contains("/src/gen/") || GLUE_GENERATORS.contains(&path)
+}
+
+/// The xtask sources that write the crates' generated glue.
+pub const GLUE_GENERATORS: &[&str] = &["xtask/src/abi_gen.rs"];
+
 /// The tier of a change from the paths it touches.
 pub fn tier(changed: &[String]) -> Tier {
     let changed: Vec<&str> = changed
@@ -116,6 +124,13 @@ pub fn tier(changed: &[String]) -> Tier {
     }
     let crates_v: Vec<String> = crates.iter().cloned().collect();
     if outside {
+        return Tier::Core { crates: crates_v };
+    }
+    // spec 004 FR2: generated glue and its generator reach every crate that calls through it, so
+    // they take the whole fast gate, slean-tests included (the coordinator, Dec 14: f4fe7a36
+    // changed abi_gen.rs and the crates' gen/exports.rs, ran only the touched crates' tests, and
+    // broke three slean-tests in six lanes' gates).
+    if code.iter().any(|p| is_generated_glue(p)) {
         return Tier::Core { crates: crates_v };
     }
     if crates.len() == 1 && crates.contains("xtask") {
@@ -408,6 +423,25 @@ mod tests {
 
     fn v(xs: &[&str]) -> Vec<String> {
         xs.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// spec 004 FR2: generated glue (`<crate>/src/gen/…`) and its generator (abi_gen.rs) take the
+    /// whole fast gate, slean-tests included, even in a subsystem crate (positive control: the
+    /// same crate's own source stays local).
+    #[test]
+    fn generated_glue_takes_the_whole_gate() {
+        assert!(matches!(
+            tier(&v(&["xtask/src/abi_gen.rs"])),
+            Tier::Core { .. }
+        ));
+        assert!(matches!(
+            tier(&v(&["crates/slean-grind/src/gen/exports.rs"])),
+            Tier::Core { .. }
+        ));
+        assert!(matches!(
+            tier(&v(&["crates/slean-grind/src/core.rs"])),
+            Tier::Local { .. }
+        ));
     }
 
     /// spec 004 FR2: documentation needs no build; xtask alone its own tests; subsystem crates
