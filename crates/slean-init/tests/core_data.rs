@@ -2331,3 +2331,44 @@ fn string_internal_impls_match_lean() {
     assert_eq!(idx(pos_raw::string_pos_min_impl(pos(3), pos(5))), 3);
     assert_eq!(idx(pos_raw::string_pos_sub_impl(pos(3), pos(5))), 0);
 }
+
+/// spec 002 FR29: `Raw₀.contains`, `insertIfNew` (an existing key keeps its value),
+/// `Const.get?` and `filter` agree with the `HashMap` operations Lean defines over them;
+/// `numBucketsForCapacity 10` is 13.
+#[test]
+fn raw0_operations_match_hash_map() {
+    use slean_init::core_data::lean_std::data::d_hash_map::internal::defs as rd;
+    let (beq, hash) = (nat_beq(), nat_hashable());
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    let mut m = hm::hash_map_empty_with_capacity(&beq, &hash, &Nat::small(4)).into_obj();
+    for (k, v) in [(5u64, 1u64), (3, 2), (5, 3), (9, 4)] {
+        m = rd::raw0_insert_if_new(beq.clone(), hash.clone(), m, n(k), n(v));
+    }
+    assert!(rd::raw0_contains(beq.clone(), hash.clone(), &m, n(9)));
+    assert!(!rd::raw0_contains(beq.clone(), hash.clone(), &m, n(7)));
+    assert_eq!(
+        rd::raw0_const_get_q(beq.clone(), hash.clone(), &m, n(5))
+            .get()
+            .map(nat_of),
+        Some(1)
+    );
+    let odd_key = Closure::from_fn(2, |a| {
+        lean_types::Boxed::new(nat_of(&a[0]) % 2 == 1).into_obj()
+    });
+    let f = rd::raw0_filter(odd_key.into_obj(), m.clone());
+    let keys: Vec<u64> = hm::hash_map_keys(
+        &beq,
+        &hash,
+        lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(f),
+    )
+    .iter()
+    .map(nat_of)
+    .collect();
+    let mut sorted = keys.clone();
+    sorted.sort();
+    assert_eq!(sorted, vec![3, 5, 9]);
+    assert_eq!(
+        rd::num_buckets_for_capacity(&Nat::small(10)).to_string(),
+        "13"
+    );
+}
