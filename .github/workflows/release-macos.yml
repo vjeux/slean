@@ -49,6 +49,17 @@ jobs:
       # With the Lean core as a value store (lib/lean/.store.slean), as every release since 1.2.0.
       - run: cargo xtask release build --tag "$TAG" --profile release --core-store
       - run: cargo xtask release verify target/slean-release/slean-*-darwin_aarch64.tar.zst
+      # Diagnosis, never a failure: what a warm `import Lean` of the verified archive did with its
+      # regions (SLEAN_LOG=region-stats: read, relocated, walked). On macOS it takes 2.5 s of user
+      # time against Linux's 0.2 s (olean/db, Dec 14).
+      - continue-on-error: true
+        run: |
+          d="$RUNNER_TEMP/diag" && mkdir -p "$d/home" && cd "$d"
+          zstd -dc "$GITHUB_WORKSPACE"/target/slean-release/slean-*-darwin_aarch64.tar.zst | tar -x
+          tc="$(ls -d "$d"/slean-*/ | head -1)" && printf 'import Lean\n' > ImportLean.lean
+          HOME="$d/home" SLEAN_LOG="region-stats=$d/cold.txt" "$tc/bin/lean" ImportLean.lean
+          HOME="$d/home" SLEAN_LOG="region-stats=$d/warm.txt" /usr/bin/time -l "$tc/bin/lean" ImportLean.lean
+          echo cold: && cat cold.txt && echo warm: && cat warm.txt
       - if: always()
         run: df -h / && ls -l target/slean-release || true
       - uses: actions/upload-artifact@v7
