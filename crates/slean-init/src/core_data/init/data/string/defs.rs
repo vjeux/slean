@@ -12,3 +12,16 @@ pub fn string_to_slice(s: LString) -> Slice {
         StringPos::from_obj(end.into_obj()),
     )
 }
+
+/// `String.Internal.pushnImpl s c n` (`lean_string_pushn`): `c` pushed `n` times.
+pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
+    let n = n.to_u64().unwrap_or(0) as usize;
+    let mut t = s.as_str().to_string();
+    t.extend(std::iter::repeat_n(c, n));
+    LString::new(&t)
+}
+
+/// `String.Internal.isEmptyImpl s` (`lean_string_isempty`).
+pub fn string_is_empty_impl(s: LString) -> bool {
+    s.as_bytes().is_empty()
+}

@@ -5,4 +5,8 @@ pub mod bootstrap;
 pub mod compare;
 pub mod defs;
 pub mod extra;
+pub mod iterate;
+pub mod pos_raw;
+pub mod search;
 pub mod substring;
+pub mod take_drop;
