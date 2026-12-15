@@ -55,10 +55,10 @@ pub fn set_all_diag_ranges(
                 .into_obj()
         },
     );
-    let unreported = lc::data::persistent_array::map::<Message, Message>(
+    let unreported = lean_obj::retype(slean_data::data::persistent_array::map(
         set_range.into_obj(),
-        msg_log.unreported().clone(),
-    );
+        lean_obj::retype(msg_log.unreported().clone()),
+    ));
     let msg_log = msg_log.with_unreported(unreported);
     // `Diagnostics.ofMessageLog msgLog`: `{ msgLog, interactiveDiagsRef? := some (← IO.mkRef none) }`.
     let slot: lean_types::init::system::st::Ref<Obj, lean_types::Option<Obj>> =

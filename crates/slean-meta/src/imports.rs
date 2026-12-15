@@ -768,7 +768,7 @@ pub fn metavar_context_find_decl_q(mctx: &MetavarContext, id: &MVarId) -> Option
 
 /// `fvarId.throwUnknown`.
 pub fn fvar_id_throw_unknown<T: Value>(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<T> {
-    lc::meta::basic::throw_unknown::<T>(m.inner_mut(), id)
+    crate::basic_misc::fvar_id_throw_unknown(m.inner_mut(), &id)
 }
 
 /// `Core.checkInterrupted`.

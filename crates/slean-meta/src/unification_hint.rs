@@ -282,13 +282,14 @@ pub fn unification_hints_add(
     };
     // A one-field structure is its field (unboxed): the tree moves out of `hints` instead of being
     // cloned, so an exclusive tree is updated in place.
-    let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(hints.into_obj());
-    let tree = lc::meta::discr_tree::basic::insert_key_value(
-        lean_calls::init::prelude::INST_B_EQ.get().clone(),
+    let tree: lean_types::lean::meta::discr_tree::types::DiscrTree<Obj> =
+        lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(hints.into_obj());
+    let tree = lean_obj::retype(crate::discr_tree::basic::exports::insert_key_value(
+        lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
         tree,
         e.keys().clone(),
-        e.val().clone(),
-    );
+        lean_obj::Value::into_obj(e.val().clone()),
+    ));
     lean_types::lean::meta::unification_hint::UnificationHints::mk(tree)
 }
 
