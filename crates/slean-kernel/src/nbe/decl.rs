@@ -670,8 +670,14 @@ fn check_nbe_impl<
         // The constants of every term, in one pass beside the workers (only a worker
         // that checks a declaration after a later one needs them). One worker checking
         // the whole export runs the pass first: it is a tenth of what finding them term
-        // by term costs.
-        if threads > 1 {
+        // by term costs. One worker checking most of a closure's declarations (an `.olean`
+        // closure's check names them all) runs it beside: term by term, its lookups took 2%
+        // of its time on Init (3% on Apple Silicon, Dec 15).
+        let most = opts
+            .only
+            .as_ref()
+            .is_some_and(|o| 2 * o.len() >= decls.len());
+        if threads > 1 || most {
             s.spawn(move || orders.fill(store, env));
         } else if opts.only.is_none() {
             orders.fill(store, env);
