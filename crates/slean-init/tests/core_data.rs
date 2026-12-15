@@ -1808,3 +1808,46 @@ fn quote_and_coercion_lambdas_match_lean() {
     ));
     assert!(matches!(second.view(), SyntaxView::Atom { val, .. } if val.as_str() == "b"));
 }
+
+/// spec 002 FR29: Init.Data.Repr's compiled instance lambdas render as stock Lean v4.36.0's
+/// `repr` does (`'a'`, `'\n'`, `()`, `{ byteIdx := 3 }`, `"ab".toRawSubstring`, `"a\"b"`, the
+/// fixed-width numbers' extremes); `instReprPUnit`'s is `PUnit.unit` as its IR says.
+#[test]
+fn repr_instance_lambdas_match_lean() {
+    use slean_init::core_data::init::data::repr as r;
+    let fmt = |o: lean_obj::Obj| render(Format::from_obj(o));
+    let prec = Nat::small(0).into_obj();
+    assert_eq!(fmt(r::inst_repr_char_lam('a' as u32, &prec)), "'a'");
+    assert_eq!(fmt(r::inst_repr_char_lam('\n' as u32, &prec)), "'\\n'");
+    assert_eq!(
+        fmt(r::inst_repr_unit_lam(Nat::small(0).into_obj(), &prec)),
+        "()"
+    );
+    assert_eq!(
+        fmt(r::inst_repr_punit_lam(Nat::small(0).into_obj(), &prec)),
+        "PUnit.unit"
+    );
+    assert_eq!(
+        fmt(r::inst_repr_pos_raw_lam(Nat::small(3).into_obj(), &prec)),
+        "{ byteIdx := 3 }"
+    );
+    assert_eq!(
+        fmt(r::inst_repr_substring_raw_lam(
+            p::string_to_raw_substring(s("ab")).into_obj(),
+            &prec
+        )),
+        "\"ab\".toRawSubstring"
+    );
+    assert_eq!(
+        fmt(r::inst_repr_string_lam(s("a\"b").into_obj(), &prec)),
+        "\"a\\\"b\""
+    );
+    assert_eq!(fmt(r::inst_repr_uint8_lam(255, &prec)), "255");
+    assert_eq!(fmt(r::inst_repr_uint16_lam(65535, &prec)), "65535");
+    assert_eq!(fmt(r::inst_repr_uint32_lam(u32::MAX, &prec)), "4294967295");
+    assert_eq!(
+        fmt(r::inst_repr_uint64_lam(u64::MAX, &prec)),
+        "18446744073709551615"
+    );
+    assert_eq!(fmt(r::inst_repr_usize_lam(7, &prec)), "7");
+}
