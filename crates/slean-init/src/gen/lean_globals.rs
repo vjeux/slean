@@ -14,15 +14,37 @@ pub mod init {
         pub mod format {
             pub mod basic {
                 lean_obj::own_global! {
+                    /// `Std.instToFormatString`
+                    pub static INST_TO_FORMAT_STRING: lean_types::init::data::format::basic::ToFormat<lean_obj::LString> = crate::exports::init_data_format_basic::l_Std_instToFormatString;
                     /// `Std.Format.defWidth`
                     pub static DEF_WIDTH: lean_obj::Nat = crate::exports::init_data_format_basic::l_Std_Format_defWidth;
                 }
+            }
+            pub mod syntax {
+                lean_obj::own_global! {
+                    /// `Lean.Syntax.instToString`
+                    pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::init::prelude::Syntax> = crate::exports::init_data_format_syntax::l_Lean_Syntax_instToString;
+                }
+            }
+        }
+        pub mod hashable {
+            lean_obj::own_global! {
+                /// `instHashableNat`
+                pub static INST_HASHABLE_NAT: lean_types::init::prelude::Hashable<lean_obj::Nat> = crate::exports::init_data_hashable::l_instHashableNat;
             }
         }
         pub mod random {
             lean_obj::own_global! {
                 /// `IO.stdGenRef`
                 pub static STD_GEN_REF: lean_obj::Obj = crate::exports::init_data_random::l_IO_stdGenRef;
+            }
+        }
+        pub mod rat {
+            pub mod basic {
+                lean_obj::own_global! {
+                    /// `Rat.instNatCast`
+                    pub static INST_NAT_CAST: lean_types::init::data::cast::NatCast<lean_types::init::data::rat::basic::Rat> = crate::exports::init_data_rat_basic::l_Rat_instNatCast;
+                }
             }
         }
     }
@@ -43,8 +65,12 @@ pub mod init {
             lean_obj::own_global! {
                 /// `Lean.githash`
                 pub static GITHASH: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_githash;
+                /// `Lean.Name.instRepr`
+                pub static NAME_INST_REPR: lean_types::init::data::repr::Repr<lean_types::init::prelude::Name> = crate::exports::init_meta_defs::l_Lean_Name_instRepr;
                 /// `Lean.versionString`
                 pub static VERSION_STRING: lean_obj::LString = crate::exports::init_meta_defs::l_Lean_versionString;
+                /// `Lean.instQuoteNameMkStr1`
+                pub static INST_QUOTE_NAME_MK_STR1: lean_types::init::meta::defs::Quote<lean_types::init::prelude::Name> = crate::exports::init_meta_defs::l_Lean_instQuoteNameMkStr1;
             }
         }
     }
@@ -52,6 +78,20 @@ pub mod init {
         lean_obj::own_global! {
             /// `Lean.Meta.Simp.neutralConfig`
             pub static NEUTRAL_CONFIG: lean_types::init::meta_types::SimpConfig = crate::exports::init_metatypes::l_Lean_Meta_Simp_neutralConfig;
+        }
+    }
+    pub mod omega {
+        pub mod constraint {
+            lean_obj::own_global! {
+                /// `Lean.Omega.Constraint.instToString`
+                pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::init::omega::constraint::Constraint> = crate::exports::init_omega_constraint::l_Lean_Omega_Constraint_instToString;
+            }
+        }
+        pub mod linear_combo {
+            lean_obj::own_global! {
+                /// `Lean.Omega.LinearCombo.instToString`
+                pub static INST_TO_STRING: lean_types::init::data::to_string::basic::ToString<lean_types::init::omega::linear_combo::LinearCombo> = crate::exports::init_omega_linearcombo::l_Lean_Omega_LinearCombo_instToString;
+            }
         }
     }
     pub mod prelude {
@@ -68,6 +108,8 @@ pub mod init {
             pub static STR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_strLitKind;
             /// `ByteArray.empty`
             pub static BYTE_ARRAY_EMPTY: lean_types::ByteArray = crate::exports::init_prelude::l_ByteArray_empty;
+            /// `instHashableString`
+            pub static INST_HASHABLE_STRING: lean_types::init::prelude::Hashable<lean_obj::LString> = crate::exports::init_prelude::l_instHashableString;
             /// `Lean.charLitKind`
             pub static CHAR_LIT_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_charLitKind;
             /// `System.Platform.numBits`
@@ -92,10 +134,14 @@ pub mod init {
             pub static FIELD_IDX_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_fieldIdxKind;
             /// `Lean.instInhabitedSyntax`
             pub static INST_INHABITED_SYNTAX: lean_types::init::prelude::Inhabited<lean_types::init::prelude::Syntax> = crate::exports::init_prelude::l_Lean_instInhabitedSyntax;
+            /// `Lean.Name.instBEq`
+            pub static INST_B_EQ: lean_types::init::prelude::BEq<lean_types::init::prelude::Name> = crate::exports::init_prelude::l_Lean_Name_instBEq;
             /// `Lean.hygieneInfoKind`
             pub static HYGIENE_INFO_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_hygieneInfoKind;
             /// `Lean.groupKind`
             pub static GROUP_KIND: lean_types::init::prelude::Name = crate::exports::init_prelude::l_Lean_groupKind;
+            /// `Lean.instHashableName`
+            pub static INST_HASHABLE_NAME: lean_types::init::prelude::Hashable<lean_types::init::prelude::Name> = crate::exports::init_prelude::l_Lean_instHashableName;
         }
     }
     pub mod system {
@@ -103,6 +149,18 @@ pub mod init {
             lean_obj::own_global! {
                 /// `System.FilePath.exeExtension`
                 pub static EXE_EXTENSION: lean_obj::LString = crate::exports::init_system_filepath::l_System_FilePath_exeExtension;
+            }
+        }
+        pub mod io {
+            lean_obj::own_global! {
+                /// `instMonadBaseIO`
+                pub static INST_MONAD_BASE_IO: lean_types::init::prelude::Monad<lean_obj::Obj> = crate::exports::init_system_io::l_instMonadBaseIO;
+            }
+        }
+        pub mod io_error {
+            lean_obj::own_global! {
+                /// `instInhabitedError`
+                pub static INST_INHABITED_ERROR: lean_types::init::prelude::Inhabited<lean_types::init::system::io_error::Error> = crate::exports::init_system_ioerror::l_instInhabitedError;
             }
         }
         pub mod platform {
