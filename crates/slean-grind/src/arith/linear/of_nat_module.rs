@@ -415,8 +415,8 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
     let mut st = ReifyState::default();
     let ea = reify(m, &mut st, &a)?;
     let eb = reify(m, &mut st, &b)?;
-    let pa = lean_calls::init::grind::module::nat_module_norm::to_poly_n(ea.clone());
-    let pb = lean_calls::init::grind::module::nat_module_norm::to_poly_n(eb.clone());
+    let pa = slean_init::tactics::init::grind::module::nat_module_norm::to_poly_n(ea.clone());
+    let pb = slean_init::tactics::init::grind::module::nat_module_norm::to_poly_n(eb.clone());
     if !lean_calls::init::grind::ordered::linarith::inst_b_eq_poly_beq(&pa, &pb) {
         return Ok(());
     }

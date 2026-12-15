@@ -15,7 +15,7 @@ use super::linear_m::{get_struct, get_var, modify_struct_with, poly_eval_q};
 use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr};
 use crate::handles::{Res, panic_m, throw_error, trace};
 use slean_init::arith::init::data::rat::basic as rat;
-use lean_calls::init::grind::ordered::linarith::{combine, mul};
+use slean_init::tactics::init::grind::ordered::linarith::{combine, mul};
 use lean_containers::PersistentArrayExt;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -531,7 +531,7 @@ pub fn resolve_lower_diseq_conflict(
     c1: IneqCnstr,
     c: DiseqCnstr,
 ) -> Res<()> {
-    let c = if lean_calls::init::grind::ordered::linarith::lead_coeff(c.p()) < Int::from_i64(0) {
+    let c = if slean_init::tactics::init::grind::ordered::linarith::lead_coeff(c.p()) < Int::from_i64(0) {
         let p = mul(c.p().clone(), &Int::from_i64(-1));
         DiseqCnstr::mk(p, DiseqCnstrProof::neg(c))
     } else {
@@ -797,7 +797,7 @@ fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
                 ),
             );
         };
-        let a = lean_calls::init::grind::ordered::linarith::coeff(c.p(), &x);
+        let a = slean_init::tactics::init::grind::ordered::linarith::coeff(c.p(), &x);
         if a == Int::from_i64(0) {
             return throw_unexpected_eq(m.inner_mut(), &c);
         }

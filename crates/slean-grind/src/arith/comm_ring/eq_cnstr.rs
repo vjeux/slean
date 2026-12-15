@@ -1212,8 +1212,8 @@ pub fn process_new_diseq_non_comm_semiring(
         return Ok(());
     };
     if poly_beq(
-        &lean_calls::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sa.clone()),
-        &lean_calls::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sb.clone()),
+        &slean_init::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sa.clone()),
+        &slean_init::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sb.clone()),
     ) {
         set_non_comm_semiring_diseq_unsat(n, a, b, sa, sb)?;
     }

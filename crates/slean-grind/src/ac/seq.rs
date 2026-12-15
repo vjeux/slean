@@ -6,7 +6,8 @@
 //! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; entries from
 //! export!.
 
-use lean_calls::init::grind::ac::{concat, inst_b_eq_seq_beq};
+use lean_calls::init::grind::ac::inst_b_eq_seq_beq;
+use slean_init::tactics::init::grind::ac::concat;
 use lean_obj::Nat;
 use lean_types::containers::ListView;
 use lean_types::init::grind::ac::{Seq, SeqView};
