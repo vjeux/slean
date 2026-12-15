@@ -659,34 +659,87 @@ pub fn elim_macro(
         let arm = match (&instrs[..], &b.term) {
             ([], Terminal::Ret(Arg::Var(v))) if same_k(*v) => "k".to_string(),
             (_, Terminal::Ret(Arg::Var(r))) if !instrs.is_empty() => {
-                let (last, projs) = instrs.split_last()?;
+                let (last, decls) = instrs.split_last()?;
                 let Instr::Vdecl(r2, _, Expr::Ap(kv, args)) = last else {
                     return None;
                 };
                 if r2 != r || !same_k(*kv) {
                     return None;
                 }
-                // Each argument a projection of the major premise declared just above.
-                let fields: HashMap<u32, u32> = projs
-                    .iter()
-                    .map(|i| match i {
-                        Instr::Vdecl(v, t, Expr::Proj(idx, y)) if y == x && is_obj(t) => {
-                            Some((*v, *idx))
+                // The matched constructor's object field count, the base of its scalar reads
+                // (known in a constructor's alternative; the default one reads objects only).
+                let size = match alt {
+                    Alt::Ctor(info, _) => Some(info.size),
+                    Alt::Default(_) => None,
+                };
+                // Each variable declared above the application: an object field, a scalar read
+                // (`[s acc off]`, `[b ty acc off]`, `[u i]` once boxed), as the translation reads
+                // it.
+                let mut objs: HashMap<u32, u32> = HashMap::new();
+                let mut scalars: HashMap<u32, (&'static str, u32, IrType)> = HashMap::new();
+                let mut usizes: HashMap<u32, u32> = HashMap::new();
+                let mut boxed: HashMap<u32, String> = HashMap::new();
+                for i in decls {
+                    let Instr::Vdecl(v, t, e) = i else {
+                        return None;
+                    };
+                    match e {
+                        Expr::Proj(idx, y) if y == x && is_obj(t) => {
+                            objs.insert(*v, *idx);
                         }
-                        _ => None,
-                    })
-                    .collect::<Option<_>>()?;
-                if fields.len() != projs.len() || args.len() != projs.len() {
-                    return None;
+                        Expr::SProj(n, off, y) if y == x => {
+                            let acc = match t {
+                                IrType::UInt8 => "u8",
+                                IrType::UInt16 => "u16",
+                                IrType::UInt32 => "u32",
+                                IrType::UInt64 => "u64",
+                                IrType::Float => "f64",
+                                _ => return None,
+                            };
+                            scalars.insert(*v, (acc, 8 * (n.checked_sub(size?)?) + off, t.clone()));
+                        }
+                        Expr::UProj(i, y) if y == x => {
+                            usizes.insert(*v, i.checked_sub(size?)?);
+                        }
+                        Expr::Box(_, w) if is_obj(t) => {
+                            let item = if let Some((acc, off, ty)) = scalars.get(w) {
+                                match ty {
+                                    IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => {
+                                        format!("[s {acc} {off}]")
+                                    }
+                                    IrType::UInt64 => format!("[b u64 {acc} {off}]"),
+                                    IrType::Float => format!("[b f64 {acc} {off}]"),
+                                    _ => return None,
+                                }
+                            } else {
+                                format!("[u {}]", usizes.get(w)?)
+                            };
+                            boxed.insert(*v, item);
+                        }
+                        _ => return None,
+                    }
                 }
-                let idx: Vec<String> = args
+                let items: Vec<(Option<u32>, String)> = args
                     .iter()
                     .map(|a| match a {
-                        Arg::Var(v) => fields.get(v).map(u32::to_string),
+                        Arg::Var(v) => match (objs.get(v), boxed.get(v)) {
+                            (Some(i), _) => Some((Some(*i), format!("[o {i}]"))),
+                            (None, Some(s)) => Some((None, s.clone())),
+                            _ => None,
+                        },
                         Arg::Erased => None,
                     })
                     .collect::<Option<_>>()?;
-                format!("({})", idx.join(", "))
+                if items.iter().all(|(i, _)| i.is_some()) {
+                    let idx: Vec<String> = items
+                        .iter()
+                        .filter_map(|(i, _)| i.map(|i| i.to_string()))
+                        .collect();
+                    format!("({})", idx.join(", "))
+                } else {
+                    let its: Vec<&str> = items.iter().map(|(_, s)| s.as_str()).collect();
+                    format!("({})", its.join(" "))
+                }
             }
             _ => return None,
         };
@@ -2299,8 +2352,9 @@ mod tests {
             )],
             Terminal::Ret(Arg::Var(5)),
         );
-        // spec 016 FR62: a scalar field read: no `lean_elim!`.
-        assert!(elim_macro(&elim, "t_ctor_elim", &lookup).is_none());
+        // spec 016 FR62: a scalar field read and boxed, as the translation reads it.
+        let (m, _) = elim_macro(&elim, "t_ctor_elim", &lookup).expect("an eliminator");
+        assert!(m.contains("0 => ([o 0] [s u8 0]), _ => k"), "{m}");
         let src = lams
             .lambda_fn(&elim, "t_ctor_elim", true)
             .expect("translated");
