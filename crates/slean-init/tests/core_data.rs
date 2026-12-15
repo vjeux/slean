@@ -1979,3 +1979,49 @@ fn name_to_string_with_sep_spec_matches_lean() {
         "7"
     );
 }
+
+/// spec 002 FR29: `Bool.toNat`, `Option.isNone`, `compareOn` and the `Ord Bool`/`Ord Nat`
+/// lambdas (`Ordering` as its constructor index), as Lean computes them.
+#[test]
+fn small_init_functions_match_lean() {
+    use lean_types::init::data::ord::basic::Ord;
+    use slean_init::core_data::init::data::{bool as b, option::basic as o, ord::basic as ord};
+    assert_eq!(
+        (
+            b::bool_to_nat(true).to_string(),
+            b::bool_to_nat(false).to_string()
+        ),
+        ("1".into(), "0".into())
+    );
+    assert!(o::option_is_none(&lean_types::Option::none()));
+    assert!(!o::option_is_none(&lean_types::Option::some(
+        Nat::small(1).into_obj()
+    )));
+    assert_eq!(
+        (
+            ord::inst_ord_bool_lam(0, 1),
+            ord::inst_ord_bool_lam(1, 1),
+            ord::inst_ord_bool_lam(1, 0)
+        ),
+        (0, 1, 2)
+    );
+    let n = |x: u64| Nat::from_u64(x).into_obj();
+    assert_eq!(
+        (
+            ord::inst_ord_nat_lam(&n(2), &n(3)),
+            ord::inst_ord_nat_lam(&n(3), &n(3)),
+            ord::inst_ord_nat_lam(&n(4), &n(3))
+        ),
+        (0, 1, 2)
+    );
+    let cmp = Closure::from_fn(2, |a| {
+        let (x, y) = (nat_of(&a[0]), nat_of(&a[1]));
+        lean_obj::Obj::boxed((x.cmp(&y) as i8 + 1) as usize)
+    });
+    let neg = Closure::from_fn(1, |a| Nat::from_u64(100 - nat_of(&a[0])).into_obj());
+    // compareOn (100 - ·) 3 5 compares 97 with 95: gt.
+    assert_eq!(
+        ord::compare_on(Ord::from_obj(cmp.into_obj()), neg.into_obj(), n(3), n(5)),
+        2
+    );
+}
