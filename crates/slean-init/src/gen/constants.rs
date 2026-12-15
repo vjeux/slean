@@ -16,7 +16,6 @@ lean_obj::import! {
     fn f_l_panic_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_panic___redArg";
     fn f_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
-    fn f_l_std_dhashmap_internal_assoclist_get_x3f_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DHashMap_Internal_AssocList_get_x3f___redArg";
     fn f_l_std_dhashmap_internal_assoclist_getd_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DHashMap_Internal_AssocList_getD___redArg";
     fn f_l_std_format_joinsep_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Format_joinSep___redArg";
     pap fn p_l_bool_repr_boxed_0() -> lean_obj::closure::Closure = "l_Bool_repr___boxed" / 2;
@@ -5747,34 +5746,6 @@ pub fn d_l_statet_instmonadexceptof_redarg_lam_3(p_1: lean_obj::Obj, p_3: lean_o
         let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3).apply1(x_5.clone());
         let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(lean_obj::Obj::boxed(0), x_8.clone(), x_7.clone());
         return x_9;
-}
-
-/// `Std.DHashMap.Internal.Raw₀.Const.get?._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_redarg(p_1: lean_obj::Obj, p_2: lean_obj::Obj, p_3: &lean_obj::Obj, p_4: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3.clone();
-    let mut x_4 = p_4;
-        let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
-        let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_5).len() as u64));
-        let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2).apply1(x_4.clone());
-        let x_8 = 32u64;
-        let x_9 = <u64 as lean_obj::ffi::FromBoxed>::from_boxed(x_7.clone());
-        let x_10 = lean_obj::lean_h::uint64_shift_right(x_9, x_8);
-        let x_11 = <u64 as lean_obj::ffi::FromBoxed>::from_boxed(x_7.clone());
-        let x_12 = lean_obj::lean_h::uint64_xor(x_11, x_10);
-        let x_13 = 16u64;
-        let x_14 = lean_obj::lean_h::uint64_shift_right(x_12, x_13);
-        let x_15 = lean_obj::lean_h::uint64_xor(x_12, x_14);
-        let x_16 = lean_obj::lean_h::uint64_to_usize(x_15);
-        let x_17 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_6); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize };
-        let x_18 = 1usize;
-        let x_19 = x_17.wrapping_sub(x_18);
-        let x_20 = lean_obj::lean_h::usize_land(x_16, x_19);
-        let x_21 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5)).get(x_20).expect("an index in bounds").clone();
-        let x_22 = f_l_std_dhashmap_internal_assoclist_get_x3f_redarg(x_1.clone(), x_4.clone(), x_21.clone());
-        return x_22;
 }
 
 /// `Std.DHashMap.Internal.Raw₀.Const.getD._redArg` (spec 016 FR53: compiled code downstream calls it)

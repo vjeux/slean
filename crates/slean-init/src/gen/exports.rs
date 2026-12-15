@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 63442674bc3fd455
+//! ports.txt fingerprint: cfe2c8771e1b9623
 
 lean_obj::export! {
     module init_control_basic = "Init.Control.Basic";
@@ -7301,8 +7301,6 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_Const_get_x21___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get! (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_Const_get_x21___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get!._redArg def (Object, Object, @& TObject, @& Object, TObject) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_Const_get_x21___redArg___boxed(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get!._redArg (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f(O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get? def (Erased, Erased, Object, Object, @& Object, TObject) : TObject
-        l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___boxed(O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get? (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_Const_insertMany(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.insertMany def (Erased, Erased, Erased, TObject, Object, Object, Object, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_insertManyIfNewUnit(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit def (Erased, Erased, TObject, Object, Object, Object, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_insertManyIfNewUnit___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.insertManyIfNewUnit._redArg def (TObject, Object, Object, Object, TObject) : Object
@@ -7315,14 +7313,10 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_beq___boxed(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.beq (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_beq___redArg(O, O, O, O, O) -> u8; // Std.DHashMap.Internal.Raw₀.beq._redArg def (Object, Object, Object, Object, Object) : UInt8
         l_Std_DHashMap_Internal_Raw_u2080_beq___redArg___boxed(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.beq._redArg (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_contains(O, O, O, O, O, O) -> u8; // Std.DHashMap.Internal.Raw₀.contains def (Erased, Erased, Object, Object, @& Object, TObject) : UInt8
         l_Std_DHashMap_Internal_Raw_u2080_containsThenInsert(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.containsThenInsert def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_containsThenInsertIfNew(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.containsThenInsertIfNew def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_containsThenInsertIfNew___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.containsThenInsertIfNew._redArg def (Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_containsThenInsert___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.containsThenInsert._redArg def (Object, Object, Object, TObject, TObject) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_contains___boxed(O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.contains (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_contains___redArg(O, O, O, O) -> u8; // Std.DHashMap.Internal.Raw₀.contains._redArg def (Object, Object, @& Object, TObject) : UInt8
-        l_Std_DHashMap_Internal_Raw_u2080_contains___redArg___boxed(O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.contains._redArg (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_diff(O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.diff def (Erased, Erased, Object, Object, Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_diff___redArg(O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.diff._redArg def (Object, Object, Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_emptyWithCapacity(O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.emptyWithCapacity def (Erased, Erased, @& TObject) : Object
@@ -7338,10 +7332,8 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_expandIfNecessary___boxed(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.expandIfNecessary (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_expandIfNecessary___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.expandIfNecessary._redArg def (Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_expand___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.expand._redArg def (Object, Object) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_filter(O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.filter def (Erased, Erased, Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_filterMap(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.filterMap def (Erased, Erased, Erased, Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_filterMap___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.filterMap._redArg def (Object, Object) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_filter___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.filter._redArg def (Object, Object) : Object
         l_Std_DHashMap_Internal_Raw_u2080_get(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.get def (Erased, Erased, Object, Erased, Object, @& Object, TObject, Erased) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_getD(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.getD def (Erased, Erased, Object, Erased, Object, @& Object, TObject, @& TObject) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_getD___boxed(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.getD (boxed)
@@ -7392,8 +7384,6 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_get_x3f___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.get? (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_get_x3f___redArg(O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.get?._redArg def (Object, Object, @& Object, TObject) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_get_x3f___redArg___boxed(O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.get?._redArg (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_insertIfNew(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insertIfNew def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insertIfNew._redArg def (Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_insertMany(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insertMany def (Erased, Erased, Erased, TObject, Object, Object, Object, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_insertManyIfNew(O, O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insertManyIfNew def (Erased, Erased, Erased, TObject, Object, Object, Object, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_insertManyIfNew___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insertManyIfNew._redArg def (TObject, Object, Object, Object, TObject) : Object
@@ -7427,9 +7417,27 @@ lean_obj::export! {
         fn l_Std_DHashMap_Internal_Raw_u2080_insert(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(x2, x3, x4, x5, x6);
     }
-    port "Std.DHashMap.Internal.Raw₀.Const.get?._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_redarg {
-        fn l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg___boxed;
+    port "Std.DHashMap.Internal.Raw₀.contains" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_contains {
+        fn l_Std_DHashMap_Internal_Raw_u2080_contains(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> bool;
+        boxed l_Std_DHashMap_Internal_Raw_u2080_contains___boxed;
+        red_arg l_Std_DHashMap_Internal_Raw_u2080_contains___redArg(x2, x3, x4 borrowed, x5) boxed l_Std_DHashMap_Internal_Raw_u2080_contains___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.insertIfNew" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_insert_if_new {
+        fn l_Std_DHashMap_Internal_Raw_u2080_insertIfNew(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___redArg(x2, x3, x4, x5, x6);
+    }
+    port "Std.DHashMap.Internal.Raw₀.Const.get?" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_const_get_q {
+        fn l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f(x0: _ O, x1: _ O, x2: lean_types::init::prelude::BEq<lean_obj::Obj>, x3: lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___boxed;
+        red_arg l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg(x2, x3, x4 borrowed, x5) boxed l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.filter" = crate::core_data::lean_std::data::d_hash_map::internal::defs::raw0_filter {
+        fn l_Std_DHashMap_Internal_Raw_u2080_filter(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Std_DHashMap_Internal_Raw_u2080_filter___redArg(x2, x3);
+    }
+    port "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.numBucketsForCapacity" = crate::core_data::lean_std::data::d_hash_map::internal::defs::num_buckets_for_capacity {
+        fn l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_numBucketsForCapacity(x0: &lean_obj::Nat) -> lean_obj::Nat;
+        boxed l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_numBucketsForCapacity___boxed;
     }
     port "Std.DHashMap.Internal.Raw₀.Const.getD._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg {
         fn l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
