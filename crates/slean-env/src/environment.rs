@@ -904,13 +904,16 @@ fn map1_find_read<R>(
     n: &Name,
     read: impl Fn(&ConstantInfo) -> R,
 ) -> Option<R> {
+    stats::bump(0);
     id_memoized_read(
         &ENV_MAP1_FIND_MEMO,
         env.as_obj(),
         n.obj(),
         || {
+            stats::bump(1);
             let consts = base_get(env).constants();
             id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
+                stats::bump(2);
                 consts.imported_get(n).cloned()
             })
         },
@@ -1210,6 +1213,7 @@ thread_local! {
 /// pointer comparisons. A new map version (a constant added) starts its way over.
 fn async_consts_find_memo(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     id_memoized(&ASYNC_FIND_MEMO, ac.map(), n.obj(), || {
+        stats::bump(7);
         async_consts_find(ac, n).cloned()
     })
 }
@@ -1234,11 +1238,12 @@ fn env_async_find_read<R>(
     n: &Name,
     read: impl Fn(&AsyncConst) -> R,
 ) -> Option<R> {
+    stats::bump(5);
     id_memoized_read(
         &ENV_ASYNC_FIND_MEMO,
         env.as_obj(),
         n.obj(),
-        || async_consts_find_memo(async_consts(env), n),
+        || { stats::bump(6); async_consts_find_memo(async_consts(env), n) },
         |c| c.as_ref().map(&read),
     )
 }
@@ -1353,6 +1358,15 @@ fn find_found<'a>(env: &'a LeanEnvironment, n: &Name, skip_realize: bool) -> Opt
 /// [`find_found`] after the direct `AsyncConsts.find?` (which the callers read through
 /// [`env_async_find_read`]).
 fn find_found_rest<'a>(
+    env: &'a LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<Found<'a>> {
+    let r = find_found_rest_inner(env, n, skip_realize);
+    stats::bump(if r.is_some() { 3 } else { 4 });
+    r
+}
+fn find_found_rest_inner<'a>(
     env: &'a LeanEnvironment,
     n: &Name,
     skip_realize: bool,
@@ -5773,4 +5787,19 @@ pub fn dbg_format_async_state(env: LeanEnvironment) -> lean_obj::LString {
 lean_obj::import! {
     /// `List.repr` (Init's compiled code) with an element `Repr` instance.
     fn list_repr_names(inst: Obj, l: Obj) -> Obj = "l_List_repr___redArg";
+}
+
+/// (local experiment) lookup counters, printed every 2^22 lookups with SLEAN_EXP_FIND_STATS set:
+/// 0 map1 probes, 1 env-memo misses, 2 map-memo misses (hash map lookups), 3/4 rest found/none,
+/// 5 async probes, 6 env-memo misses, 7 map-memo misses (tree lookups).
+mod stats {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static C: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+    pub fn bump(i: usize) {
+        let v = C[i].fetch_add(1, Ordering::Relaxed);
+        if i == 0 && v & ((1 << 22) - 1) == 0 && v > 0 && std::env::var_os("SLEAN_EXP_FIND_STATS").is_some() {
+            let c: Vec<u64> = C.iter().map(|c| c.load(Ordering::Relaxed)).collect();
+            eprintln!("find-stats {c:?}");
+        }
+    }
 }
