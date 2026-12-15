@@ -104,6 +104,7 @@ mod types_used;
 mod unsafe_report;
 mod util;
 mod verify_batch;
+mod version_diff;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
 /// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
@@ -143,6 +144,7 @@ fn usage() -> String {
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
         remaining::USAGE,
         port_drift::USAGE,
+        version_diff::USAGE,
         import_drift::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
@@ -247,6 +249,7 @@ fn main() {
         Some("port-context") => port_context::run(args),
         Some("remaining") => remaining::run(args),
         Some("port-drift") => port_drift::run(args),
+        Some("version-diff") => version_diff::run(args),
         Some("import-drift") => import_drift::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),

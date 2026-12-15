@@ -24,12 +24,12 @@ pub const USAGE: &str =
       behavior there: each must follow the target itself).
 ";
 
-type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
+pub(crate) type Range = (lean_abi_gen::calls::Position, lean_abi_gen::calls::Position);
 
 /// A toolchain's declarations with a source range: name → (module, range), and its sources.
-struct Toolchain {
+pub(crate) struct Toolchain {
     sysroot: PathBuf,
-    decls: HashMap<String, (String, Range)>,
+    pub(crate) decls: HashMap<String, (String, Range)>,
     /// `[init initFn] global` entries: initFn → global, and global → initFn. A release that
     /// changes an initializer's hygiene hash renames its initFn (and its lambdas); abi-gen maps
     /// the ports of the old name onto the new one by the global they initialize.
@@ -41,7 +41,7 @@ struct Toolchain {
 }
 
 impl Toolchain {
-    fn load(sysroot: PathBuf) -> Result<Toolchain, String> {
+    pub(crate) fn load(sysroot: PathBuf) -> Result<Toolchain, String> {
         let lib = sysroot.join("lib/lean");
         let mut modules = Vec::new();
         collect_modules(&lib, &lib, &mut modules);
@@ -104,7 +104,7 @@ impl Toolchain {
     /// that has one (`f._lam_0`, `f._redArg`, `f.match_1`, `f._at_.g.spec_1` → `f`). A hygienic
     /// name keeps its macro scope at the end (`initFn._lam_0._@.M.123._hygCtx._hyg.2` →
     /// `initFn._@.M.123._hygCtx._hyg.2`): the prefixes are taken before it.
-    fn locate(&self, name: &str) -> Option<String> {
+    pub(crate) fn locate(&self, name: &str) -> Option<String> {
         let (base, scope) = name.find("._@.").map_or((name, ""), |i| name.split_at(i));
         let mut n = base;
         loop {
@@ -120,7 +120,11 @@ impl Toolchain {
     }
 
     /// The source text of `decl` (located), each line's trailing whitespace dropped.
-    fn text(&self, decl: &str, files: &mut HashMap<PathBuf, Vec<String>>) -> Option<String> {
+    pub(crate) fn text(
+        &self,
+        decl: &str,
+        files: &mut HashMap<PathBuf, Vec<String>>,
+    ) -> Option<String> {
         let (module, ((l0, c0), (l1, c1))) = self.decls.get(decl)?;
         let rel = module.replace('.', "/") + ".lean";
         let path = [
@@ -152,6 +156,28 @@ impl Toolchain {
             out.push('\n');
         }
         Some(out)
+    }
+
+    /// Resolve a declaration `r` from `self` inside `other`, following hygiene-hash renames of
+    /// `[init]` functions via their initialized global or per-module unnamed init index.
+    pub(crate) fn resolve_in<'a>(&self, r: &'a str, other: &'a Toolchain) -> Option<&'a str> {
+        if other.decls.contains_key(r) {
+            return Some(r);
+        }
+        let (module, _) = self.decls.get(r)?;
+        self.init_global
+            .get(r)
+            .and_then(|g| other.init_fn.get(g))
+            .or_else(|| {
+                let k = self
+                    .unnamed_inits
+                    .get(module)?
+                    .iter()
+                    .position(|d| d == r)?;
+                other.unnamed_inits.get(module)?.get(k)
+            })
+            .map(String::as_str)
+            .filter(|r2| other.decls.contains_key(*r2))
     }
 }
 
