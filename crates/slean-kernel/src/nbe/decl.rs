@@ -342,7 +342,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // The reference port checks the block; the evaluation-based checker type-checks
             // the block's own terms for it, with its session's caches.
             if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
-                self.tc.reset_session();
+                // Giving back what a heavy block grew the overlay and caches to (gruszka-verify on
+                // FLT: 0.86 GiB held after them).
+                self.tc.reset_declaration(REF_SESSION_EXPRS);
             }
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();
@@ -405,7 +407,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         } else {
             if self.tc.st.num_local_exprs() > REF_SESSION_EXPRS {
-                self.tc.reset_session();
+                // Giving back what a heavy block grew the overlay and caches to (gruszka-verify on
+                // FLT: 0.86 GiB held after them).
+                self.tc.reset_declaration(REF_SESSION_EXPRS);
             }
             #[cfg(feature = "nbe-stats")]
             let t = std::time::Instant::now();

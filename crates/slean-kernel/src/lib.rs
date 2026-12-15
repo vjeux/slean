@@ -316,7 +316,8 @@ pub fn check_export_with(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptio
                         }
                         for &k in &todo[start..(start + CHUNK).min(todo.len())] {
                             if tc.st.num_local_exprs() > SESSION_EXPRS {
-                                tc.reset_session();
+                                // Giving back what a heavy declaration grew the overlay to.
+                                tc.reset_declaration(SESSION_EXPRS);
                             }
                             let t = (opts.slowest > 0).then(std::time::Instant::now);
                             let r = check_decl(&mut tc, decls, k);
