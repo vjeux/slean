@@ -194,8 +194,11 @@ fn reprove_body(tm: &mut TermM<'_>, ty: Expr, tactic_seq: Obj) -> TermResult<Exp
         slean_meta::meta_basic::mk_fresh_expr_mvar(tm.inner_mut(), Some(ty), 0, Name::anonymous());
     let goal_mvar = slean_data::vocab::expr::mvar_id_bang(&goal);
     let tac = Closure::from_monadic_fn_with::<TacticFamily>(vec![tactic_seq], 0, |tac, caps, _| {
-        lean_calls::lean::elab::tactic::basic::eval_tactic(tac, Syntax::cast_ref(&caps[0]).clone())
-            .map_err(Value::into_obj)
+        slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(
+            tac,
+            Syntax::cast_ref(&caps[0]).clone(),
+        )
+        .map_err(Value::into_obj)
     });
     let _goals =
         slean_tactic::elab::tactic::basic::exports::tactic_run(tm, goal_mvar, tac.into_obj())?;

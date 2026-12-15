@@ -408,8 +408,8 @@ fn mk_alts(
                     ctor_args.push(a.clone());
                 }
                 let decl = m.get_fvar_local_decl(x)?;
-                let bi = lean_calls::lean::local_context::binder_info(&decl);
-                if bi == lean_types::lean::expr::BinderInfo::Default as u8 {
+                let bi = slean_data::vocab::local_context::binder_info(&decl);
+                if bi == lean_types::lean::expr::BinderInfo::Default {
                     let x_ty = m.infer_type(x.clone())?;
                     let q = mkq(m);
                     let is_rec = matches!(

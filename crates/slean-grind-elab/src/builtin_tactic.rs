@@ -1837,7 +1837,7 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                     // `Tactic.withRecover recover (evalTactic seq)`
                                     let ctx = tac.ctx().clone().with_recover(recover);
                                     let mut tac2 = tac.rebind(&ctx);
-                                    lean_calls::lean::elab::tactic::basic::eval_tactic(
+                                    slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(
                                         &mut tac2,
                                         Syntax::from_obj(caps[0].clone()),
                                     )

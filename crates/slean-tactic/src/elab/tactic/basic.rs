@@ -1899,6 +1899,12 @@ pub mod exports {
         super::eval_tactic_impl(t, &stx)
     }
 
+    /// [`eval_tactic_export`] with lean-calls' signature (its unit result an object), for Rust callers
+    /// (spec 016 FR54).
+    pub fn eval_tactic_obj(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
+        eval_tactic_export(t, stx).map(|()| lean_obj::Obj::boxed(0))
+    }
+
     pub fn eval_alts(
         t: &mut TacticM<'_>,
         stx: Syntax,

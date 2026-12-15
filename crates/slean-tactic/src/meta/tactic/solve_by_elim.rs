@@ -265,7 +265,7 @@ pub fn test_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
         let test = &caps[0];
         let sols_obj = args.pop().expect("one argument");
         let sols = List::<Expr>::from_obj(sols_obj.clone());
-        if sols.iter().any(lean_calls::lean::expr::has_m_var) {
+        if sols.iter().any(slean_data::vocab::expr::has_mvar) {
             Ok(Obj::boxed(1))
         } else {
             Closure::from_obj(test.clone()).call(m, vec![sols_obj])

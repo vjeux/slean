@@ -83,7 +83,7 @@ fn refl_lemmas(m: &mut MetaM<'_>, rel: &Expr) -> MetaResult<Vec<Name>> {
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
         slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);
-    let r = lean_calls::lean::meta::discr_tree::main::get_match(m, &tree, rel.clone())?;
+    let r = slean_meta::discr_tree::main::get_match(m, &tree, rel.clone())?;
     Ok(r.iter().cloned().collect())
 }
 

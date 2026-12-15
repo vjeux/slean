@@ -1860,7 +1860,7 @@ fn add_thm_decl(
 /// The level parameters of `funUs` that `eTyp` mentions, in order, and their mask.
 fn used_level_params(fun_us: &List<Name>, e_typ: &Expr) -> (Vec<bool>, List<Name>) {
     use lean_types::lean::util::collect_level_params::StateApi;
-    let s0 = lean_calls::lean::util::collect_level_params::INST_INHABITED_STATE
+    let s0 = slean_data::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
         .clone();

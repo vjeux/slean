@@ -144,7 +144,7 @@ fn eval_rwa_core<A>(
             t.or_else(
                 |t| {
                     let i = info(&t.inner().inner().inner().ref_());
-                    let _: Obj = lean_calls::lean::elab::tactic::basic::eval_tactic(
+                    let _: Obj = slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(
                         t,
                         with_reducible_rfl(&i),
                     )?;
@@ -188,7 +188,7 @@ fn eval_rwa_core<A>(
             ALL_GOALS.get(),
             vec![atom(&i, "all_goals"), seq(&i, paren)],
         );
-        let _: Obj = lean_calls::lean::elab::tactic::basic::eval_tactic(t, all_goals)?;
+        let _: Obj = slean_tactic::elab::tactic::basic::exports::eval_tactic_obj(t, all_goals)?;
         Ok(())
     })
 }

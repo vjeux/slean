@@ -44,12 +44,10 @@ pub fn get_symm_lems(m: &mut MetaM<'_>, tgt: &Expr) -> MetaResult<Vec<Name>> {
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
         slean_core::rt::compat::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);
-    Ok(
-        lean_calls::lean::meta::discr_tree::main::get_match(m, &tree, rel)?
-            .iter()
-            .cloned()
-            .collect(),
-    )
+    Ok(slean_meta::discr_tree::main::get_match(m, &tree, rel)?
+        .iter()
+        .cloned()
+        .collect())
 }
 
 fn no_lemma_error<T>(m: &mut MetaM<'_>, tgt: &Expr) -> MetaResult<T> {

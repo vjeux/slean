@@ -230,7 +230,7 @@ pub fn apply_deriving_handlers(
     use lean_types::lean::message::MessageData;
     let is_public = !type_names
         .iter()
-        .any(lean_calls::lean::private_name::is_private_name);
+        .any(slean_core::private_name::is_private_name);
     with_scope(
         m,
         |sc| {

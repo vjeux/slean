@@ -280,8 +280,12 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
     use lean_types::lean::environment::{OLeanEntriesApi, PersistentEnvExtensionStateApi};
     let mode = ext.to_env_extension().async_mode().clone();
     let dflt = || lean_types::init::prelude::Inhabited::<S>::from_obj(tree::empty());
-    let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<A, S>(
-        dflt(),
+    let inst: lean_types::init::prelude::Inhabited<
+        lean_types::lean::environment::PersistentEnvExtensionState<A, S>,
+    > = lean_obj::retype(
+        slean_env::environment::inst_inhabited_persistent_env_extension_state(lean_obj::retype(
+            dflt(),
+        )),
     );
     let st = slean_core::rt::compat::env_ext_get_state_unsafe(
         &inst,
