@@ -486,6 +486,8 @@ pub(crate) const FORBID: &[&str] = &[
     // itself has no unsafe code.
     "lean-abi-gen",
     "lean-derive",
+    // Lean's constructor layout for #[lean_struct]/#[lean_enum] (spec 016 FR68): arithmetic only.
+    "lean-layout",
     "lean-obj-macros",
     "slean-kcheck",
     "slean-leanc",

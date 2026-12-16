@@ -38,6 +38,7 @@ pub mod linter;
 pub mod load_dynlib;
 pub mod local_context;
 pub mod log;
+#[path = "../lean/message.rs"]
 pub mod message;
 pub mod meta;
 pub mod metavar_context;

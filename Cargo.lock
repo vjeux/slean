@@ -744,6 +744,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-layout"
+version = "0.0.0"
+
+[[package]]
 name = "lean-obj"
 version = "0.0.0"
 dependencies = [
@@ -760,6 +764,7 @@ dependencies = [
 name = "lean-obj-macros"
 version = "0.0.0"
 dependencies = [
+ "lean-layout",
  "proc-macro2",
  "quote",
  "syn",
@@ -2494,6 +2499,7 @@ dependencies = [
  "clap",
  "cpp_demangle",
  "lean-abi-gen",
+ "lean-layout",
  "memchr",
  "nix",
  "object",

@@ -1133,7 +1133,7 @@ pub mod lean {
     pub mod local_context;
     #[path = "../src/gen/lean/log.rs"]
     pub mod log;
-    #[path = "../src/gen/lean/message.rs"]
+    #[path = "../src/lean/message.rs"]
     pub mod message;
     #[path = "."]
     pub mod meta {

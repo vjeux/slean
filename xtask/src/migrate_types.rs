@@ -1,0 +1,1450 @@
+//! `cargo xtask migrate-types-to-macro <Lean.Module>...` (spec 016 FR68, FR69; DEC-7): moves a
+//! Lean module's types out of lean-types' generated views (`src/gen`, `lean_structure!`,
+//! `lean_inductive!`, `lean_enum!` and the kind markers' lean-derive attributes) into an ordinary
+//! Rust source file at the module's path (`Lean.Message` → `crates/lean-types/src/lean/message.rs`):
+//! each structure a `#[lean_struct]` struct, each inductive a `#[lean_enum]` enum, with its
+//! instances as `#[derive(Lean..)]`.
+//!
+//! The migration is mechanical and checked: every field's place in the generated view (object
+//! index, scalar offset, shape) must be the one `#[lean_struct]`/`#[lean_enum]` computes from the
+//! field's type (lean-layout), and lean-derive's description of each instance must be the one the
+//! item macro derives from the fields, or it is written out on the item. It also writes the
+//! layout tests (`src/macro_abi_tests.rs`), which build each type's objects through the new
+//! constructors and check them against the generated view's places. `cargo xtask abi-gen --safe`
+//! then leaves the module to its file (a `#[path]` module in `src/gen`).
+
+use proc_macro2::TokenStream;
+use quote::ToTokens;
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use syn::parse::{ParseStream, Parser};
+use syn::{Attribute, Ident, LitInt, LitStr, Token, Type, braced, bracketed, parenthesized};
+
+pub const USAGE: &str = "  migrate-types-to-macro <Lean.Module>...
+      Move Lean modules' lean-types views (e.g. Lean.Message) to #[lean_struct]/#[lean_enum]
+      items in crates/lean-types/src/<module path>.rs, each field's place checked against the
+      generated view, and write their layout tests (spec 016 FR68)";
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let modules: Vec<String> = args.collect();
+    if modules.is_empty() || modules.iter().any(|m| m.starts_with('-')) {
+        return Err(format!("usage:\n{USAGE}"));
+    }
+    for m in &modules {
+        let (out, tests) = migrate(m)?;
+        println!(
+            "migrate-types-to-macro: {m} -> {} ({} types); now run `cargo xtask abi-gen --safe`",
+            out.display(),
+            tests
+        );
+    }
+    Ok(())
+}
+
+/// The file of module `rel` (`lean::message`) under `root`.
+fn module_file(root: &Path, rel: &str) -> PathBuf {
+    let parts: Vec<&str> = rel
+        .split("::")
+        .map(|p| p.trim_start_matches("r#"))
+        .collect();
+    root.join(parts.join("/") + ".rs")
+}
+
+/// The hand-written file of a migrated Lean module, if it was migrated (spec 016 FR68):
+/// `crates/lean-types/src/<path>.rs`, which `abi-gen --safe` leaves the module to.
+pub fn migrated_file(module: &str) -> Option<PathBuf> {
+    let rel = lean_abi_gen::types::module_path(module);
+    let p = module_file(Path::new("crates/lean-types/src"), &rel);
+    p.exists().then_some(p)
+}
+
+/// The generated file's text, for items and attributes kept as written.
+struct Source {
+    text: String,
+    /// The byte offset of each line's start.
+    lines: Vec<usize>,
+}
+
+impl Source {
+    fn new(text: String) -> Source {
+        let mut lines = vec![0];
+        lines.extend(text.match_indices('\n').map(|(i, _)| i + 1));
+        Source { text, lines }
+    }
+    fn byte(&self, lc: proc_macro2::LineColumn) -> usize {
+        let start = self.lines[lc.line - 1];
+        self.text[start..]
+            .char_indices()
+            .nth(lc.column)
+            .map_or(self.text.len(), |(i, _)| start + i)
+    }
+    /// The text `span` covers.
+    fn slice(&self, span: proc_macro2::Span) -> String {
+        self.text[self.byte(span.start())..self.byte(span.end())].to_string()
+    }
+}
+
+/// A field's place in a generated view.
+#[derive(Clone, Debug, PartialEq)]
+enum Place {
+    Obj(usize),
+    Bool(usize),
+    /// An enumeration stored as `repr` (`u8`).
+    Enm(String, usize),
+    /// A Rust scalar read with accessor `acc`.
+    Scalar(String, usize),
+    USize(usize, usize),
+}
+
+struct DslField {
+    lean: String,
+    ident: Ident,
+    ty: Type,
+    place: Place,
+}
+
+struct DslStruct {
+    lean: String,
+    name: Ident,
+    view: Ident,
+    api: Ident,
+    gs: Vec<Ident>,
+    tag: usize,
+    shape: (usize, usize),
+    ctor: String,
+    fields: Vec<DslField>,
+}
+
+struct DslCtor {
+    full: String,
+    variant: Ident,
+    func: Ident,
+    tag: usize,
+    /// `None` for a boxed (nullary) constructor.
+    shape: Option<(usize, usize)>,
+    fields: Vec<DslField>,
+}
+
+struct DslInductive {
+    lean: String,
+    name: Ident,
+    view: Ident,
+    api: Ident,
+    gs: Vec<Ident>,
+    ctors: Vec<DslCtor>,
+}
+
+struct DslEnum {
+    lean: String,
+    name: Ident,
+    repr: Ident,
+    attrs: Vec<Attribute>,
+    ctors: Vec<(String, Ident, usize)>,
+}
+
+struct Trivial {
+    lean: String,
+    name: Ident,
+    gs: Vec<Ident>,
+    field: Ident,
+    lean_field: String,
+    ty: Type,
+    ctor: String,
+}
+
+enum Ty {
+    Struct(DslStruct),
+    Inductive(DslInductive),
+    Enum(DslEnum),
+    Trivial(Trivial),
+    /// Any other item of the module, kept as written (`impl lean_obj::HashEq for kinds::X`).
+    Other(String),
+}
+
+fn kw(input: ParseStream, k: &str) -> syn::Result<()> {
+    let id: Ident = input.call(syn::ext::IdentExt::parse_any)?;
+    if id != k {
+        return Err(syn::Error::new(id.span(), format!("expected `{k}`")));
+    }
+    Ok(())
+}
+
+fn lit_usize(input: ParseStream) -> syn::Result<usize> {
+    input.parse::<LitInt>()?.base10_parse()
+}
+
+fn gens(input: ParseStream) -> syn::Result<Vec<Ident>> {
+    let c;
+    bracketed!(c in input);
+    let p = syn::punctuated::Punctuated::<Ident, Token![,]>::parse_terminated(&c)?;
+    Ok(p.into_iter().collect())
+}
+
+/// `obj(T, i)`, `bool(acc, off)`, `enm(F, R, acc, off)`, `scalar(F, acc, off)`, `usize(i, b)`.
+fn field_kind(input: ParseStream) -> syn::Result<(Type, Place)> {
+    let k: Ident = input.call(syn::ext::IdentExt::parse_any)?;
+    let c;
+    parenthesized!(c in input);
+    let r = match k.to_string().as_str() {
+        "obj" => {
+            let t: Type = c.parse()?;
+            c.parse::<Token![,]>()?;
+            (t, Place::Obj(lit_usize(&c)?))
+        }
+        "bool" => {
+            let _acc: Ident = c.parse()?;
+            c.parse::<Token![,]>()?;
+            (syn::parse_quote!(bool), Place::Bool(lit_usize(&c)?))
+        }
+        "enm" => {
+            let t: Type = c.parse()?;
+            c.parse::<Token![,]>()?;
+            let r: Type = c.parse()?;
+            c.parse::<Token![,]>()?;
+            let _acc: Ident = c.parse()?;
+            c.parse::<Token![,]>()?;
+            let r = r.to_token_stream().to_string();
+            (t, Place::Enm(r, lit_usize(&c)?))
+        }
+        "scalar" => {
+            let t: Type = c.parse()?;
+            c.parse::<Token![,]>()?;
+            let acc: Ident = c.parse()?;
+            c.parse::<Token![,]>()?;
+            (t, Place::Scalar(acc.to_string(), lit_usize(&c)?))
+        }
+        "usize" => {
+            let i = lit_usize(&c)?;
+            c.parse::<Token![,]>()?;
+            (syn::parse_quote!(usize), Place::USize(i, lit_usize(&c)?))
+        }
+        _ => {
+            return Err(syn::Error::new(
+                k.span(),
+                "a field kind #[lean_struct] does not model",
+            ));
+        }
+    };
+    Ok(r)
+}
+
+fn parse_structure(input: ParseStream) -> syn::Result<DslStruct> {
+    let lean = input.parse::<LitStr>()?.value();
+    let name: Ident = input.parse()?;
+    let view: Ident = input.parse()?;
+    let api: Ident = input.parse()?;
+    let gs = gens(input)?;
+    kw(input, "tag")?;
+    let tag = lit_usize(input)?;
+    kw(input, "shape")?;
+    let c;
+    parenthesized!(c in input);
+    let no = lit_usize(&c)?;
+    c.parse::<Token![,]>()?;
+    let ss = lit_usize(&c)?;
+    kw(input, "mk")?;
+    let ctor = input.parse::<LitStr>()?.value();
+    let mk;
+    bracketed!(mk in input);
+    let _: TokenStream = mk.parse()?;
+    let body;
+    braced!(body in input);
+    let mut fields = Vec::new();
+    while !body.is_empty() {
+        let flean = body.parse::<LitStr>()?.value();
+        let ident: Ident = body.call(syn::ext::IdentExt::parse_any)?;
+        body.parse::<Token![:]>()?;
+        let (ty, place) = field_kind(&body)?;
+        // `with with_f`, `update update_f i`: the generated subset of what the macro emits.
+        while !body.peek(Token![;]) {
+            let _: proc_macro2::TokenTree = body.parse()?;
+        }
+        body.parse::<Token![;]>()?;
+        fields.push(DslField {
+            lean: flean,
+            ident,
+            ty,
+            place,
+        });
+    }
+    Ok(DslStruct {
+        lean,
+        name,
+        view,
+        api,
+        gs,
+        tag,
+        shape: (no, ss),
+        ctor,
+        fields,
+    })
+}
+
+fn parse_inductive(input: ParseStream) -> syn::Result<DslInductive> {
+    let lean = input.parse::<LitStr>()?.value();
+    let name: Ident = input.parse()?;
+    let view: Ident = input.parse()?;
+    let api: Ident = input.parse()?;
+    let gs = gens(input)?;
+    let mut ctors = Vec::new();
+    kw(input, "boxed")?;
+    let b;
+    braced!(b in input);
+    while !b.is_empty() {
+        let full = b.parse::<LitStr>()?.value();
+        let variant: Ident = b.parse()?;
+        let func: Ident = b.call(syn::ext::IdentExt::parse_any)?;
+        let tag = lit_usize(&b)?;
+        b.parse::<Token![;]>()?;
+        ctors.push(DslCtor {
+            full,
+            variant,
+            func,
+            tag,
+            shape: None,
+            fields: Vec::new(),
+        });
+    }
+    kw(input, "units")?;
+    let u;
+    braced!(u in input);
+    if !u.is_empty() {
+        return Err(u.error("scalar-only constructors (`units`) are not modelled"));
+    }
+    kw(input, "objs")?;
+    let o;
+    braced!(o in input);
+    while !o.is_empty() {
+        let full = o.parse::<LitStr>()?.value();
+        let variant: Ident = o.parse()?;
+        let func: Ident = o.call(syn::ext::IdentExt::parse_any)?;
+        let tag = lit_usize(&o)?;
+        kw(&o, "shape")?;
+        let c;
+        parenthesized!(c in o);
+        let no = lit_usize(&c)?;
+        c.parse::<Token![,]>()?;
+        let ss = lit_usize(&c)?;
+        let fs;
+        braced!(fs in o);
+        let mut fields = Vec::new();
+        while !fs.is_empty() {
+            let flean = fs.parse::<LitStr>()?.value();
+            let ident: Ident = fs.call(syn::ext::IdentExt::parse_any)?;
+            fs.parse::<Token![:]>()?;
+            let (ty, place) = field_kind(&fs)?;
+            fs.parse::<Token![;]>()?;
+            fields.push(DslField {
+                lean: flean,
+                ident,
+                ty,
+                place,
+            });
+        }
+        let mk;
+        bracketed!(mk in o);
+        let _: TokenStream = mk.parse()?;
+        o.parse::<Token![;]>()?;
+        ctors.push(DslCtor {
+            full,
+            variant,
+            func,
+            tag,
+            shape: Some((no, ss)),
+            fields,
+        });
+    }
+    ctors.sort_by_key(|c| c.tag);
+    Ok(DslInductive {
+        lean,
+        name,
+        view,
+        api,
+        gs,
+        ctors,
+    })
+}
+
+fn parse_enum(input: ParseStream) -> syn::Result<DslEnum> {
+    let lean = input.parse::<LitStr>()?.value();
+    let name: Ident = input.parse()?;
+    let repr: Ident = input.parse()?;
+    let attrs = input.call(Attribute::parse_outer)?;
+    let b;
+    braced!(b in input);
+    let mut ctors = Vec::new();
+    while !b.is_empty() {
+        let full = b.parse::<LitStr>()?.value();
+        let v: Ident = b.parse()?;
+        b.parse::<Token![=]>()?;
+        let i = lit_usize(&b)?;
+        let _vattrs = b.call(Attribute::parse_outer)?;
+        b.parse::<Token![;]>()?;
+        ctors.push((full, v, i));
+    }
+    Ok(DslEnum {
+        lean,
+        name,
+        repr,
+        attrs,
+        ctors,
+    })
+}
+
+/// The doc comment text of `attrs`, joined.
+fn doc_text(attrs: &[Attribute]) -> String {
+    attrs
+        .iter()
+        .filter_map(|a| match &a.meta {
+            syn::Meta::NameValue(nv) if nv.path.is_ident("doc") => match &nv.value {
+                syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(s),
+                    ..
+                }) => Some(s.value().trim().to_string()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn generic_idents(g: &syn::Generics) -> Vec<Ident> {
+    g.type_params().map(|t| t.ident.clone()).collect()
+}
+
+/// `file_name` → `fileName` (lean-obj-macros' default Lean name of a field).
+fn lower_camel(rust: &str) -> String {
+    let rust = rust.strip_prefix("r#").unwrap_or(rust);
+    let mut out = String::new();
+    let mut up = false;
+    for (i, c) in rust.chars().enumerate() {
+        if c == '_' && i > 0 {
+            up = true;
+        } else if up {
+            out.extend(c.to_uppercase());
+            up = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `OfGoal` → `ofGoal` (the default Lean constructor name of a variant).
+fn lower_first(v: &str) -> String {
+    let mut cs = v.chars();
+    match cs.next() {
+        Some(c) => c.to_lowercase().chain(cs).collect(),
+        None => String::new(),
+    }
+}
+
+/// `ofGoal` → `of_goal` (the default constructor function), as lean-obj-macros computes it.
+fn snake_fn(lean_ctor: &str) -> String {
+    let mut s = String::new();
+    for (i, c) in lean_ctor.chars().enumerate() {
+        if c.is_uppercase() {
+            if i > 0 {
+                s.push('_');
+            }
+            s.extend(c.to_lowercase());
+        } else {
+            s.push(c);
+        }
+    }
+    let s = s.replace(['?', '!', '\''], "");
+    if syn::parse_str::<Ident>(&s).is_ok() {
+        s
+    } else {
+        format!("r#{s}")
+    }
+}
+
+/// The store lean-obj-macros gives a field of type `ty` (`None`: an object), mirroring
+/// `lean_struct::store_of` without `#[lean(scalar = ..)]`.
+fn prim_store(ty: &Type) -> Option<lean_layout::FieldKind> {
+    use lean_layout::FieldKind;
+    let Type::Path(p) = ty else { return None };
+    let id = p.path.get_ident()?.to_string();
+    Some(match id.as_str() {
+        "bool" | "u8" | "i8" => FieldKind::Scalar(1),
+        "u16" | "i16" => FieldKind::Scalar(2),
+        "u32" | "i32" | "f32" => FieldKind::Scalar(4),
+        "u64" | "i64" | "f64" => FieldKind::Scalar(8),
+        "usize" | "isize" => FieldKind::USize,
+        _ => return None,
+    })
+}
+
+fn repr_size(r: &str) -> Option<u8> {
+    Some(match r {
+        "u8" => 1,
+        "u16" => 2,
+        "u32" => 4,
+        "u64" => 8,
+        _ => return None,
+    })
+}
+
+/// Checks that lean-layout, from the fields' types, puts every field where the generated view
+/// does, with the view's shape.
+fn check_layout(
+    what: &str,
+    fields: &[DslField],
+    shape: (usize, usize),
+) -> Result<lean_layout::Layout, String> {
+    use lean_layout::{FieldKind, Place as P};
+    let mut kinds = Vec::new();
+    for f in fields {
+        let derived = prim_store(&f.ty);
+        let k = match &f.place {
+            Place::Obj(_) => {
+                if derived.is_some() {
+                    return Err(format!(
+                        "{what}.{}: an object field of a scalar type",
+                        f.lean
+                    ));
+                }
+                FieldKind::Object
+            }
+            Place::Enm(r, _) => {
+                if derived.is_some() {
+                    return Err(format!(
+                        "{what}.{}: an enumeration of a scalar type",
+                        f.lean
+                    ));
+                }
+                FieldKind::Scalar(repr_size(r).ok_or(format!("{what}.{}: repr {r}", f.lean))?)
+            }
+            Place::Bool(_) | Place::Scalar(..) | Place::USize(..) => {
+                derived.ok_or(format!("{what}.{}: a scalar of a non-scalar type", f.lean))?
+            }
+        };
+        kinds.push(k);
+    }
+    let l = lean_layout::layout(&kinds).map_err(|e| format!("{what}: {e}"))?;
+    if (l.num_objs, l.scalar_size) != shape {
+        return Err(format!(
+            "{what}: the view's shape is {shape:?}, lean-layout's ({}, {})",
+            l.num_objs, l.scalar_size
+        ));
+    }
+    for (f, p) in fields.iter().zip(&l.places) {
+        let ok = match (&f.place, p) {
+            (Place::Obj(i), P::Object(j)) => i == j,
+            (Place::Bool(o), P::Scalar { size: 1, offset }) => o == offset,
+            (Place::Enm(_, o), P::Scalar { offset, .. }) => o == offset,
+            (Place::Scalar(_, o), P::Scalar { offset, .. }) => o == offset,
+            (Place::USize(i, b), P::USize { index, byte }) => i == index && b == byte,
+            _ => false,
+        };
+        if !ok {
+            return Err(format!(
+                "{what}.{}: the view's place {:?}, lean-layout's {p:?}",
+                f.lean, f.place
+            ));
+        }
+    }
+    Ok(l)
+}
+
+/// Token text, normalized (`quote`'s spacing), with module prefix `pre` (`crate::lean::message::`)
+/// dropped.
+fn norm(s: &str, pre: &str) -> String {
+    let t: TokenStream = s.parse().unwrap_or_default();
+    let p: TokenStream = pre.trim_end_matches("::").parse().unwrap_or_default();
+    let pre_n = format!("{} :: ", p);
+    t.to_string().replace(&pre_n, "")
+}
+
+/// Shortens paths into the module itself (`crate::lean::message::X` → `X`).
+fn short(s: &str, pre: &str) -> String {
+    s.replace(pre, "")
+}
+
+fn ty_text(t: &Type, pre: &str) -> String {
+    short(&tokens_text(t.to_token_stream()), pre)
+}
+
+/// Tokens as Rust source text (prettyplease-free: rustfmt formats the file afterwards).
+fn tokens_text(t: TokenStream) -> String {
+    let s = t.to_string();
+    // `quote` spaces every token; rustfmt joins most, these not.
+    s.replace(" :: ", "::")
+        .replace(":: ", "::")
+        .replace(" < ", "<")
+        .replace("< ", "<")
+        .replace(" >", ">")
+        .replace(" ,", ",")
+        .replace("& ", "&")
+        .replace(" (", "(")
+        .replace("( ", "(")
+        .replace(" )", ")")
+}
+
+/// lean-derive's derive names → the `Lean*` names `#[lean_struct]`/`#[lean_enum]` take.
+fn derive_name(p: &str) -> Option<&'static str> {
+    Some(match p.trim().trim_start_matches("lean_derive ::").trim() {
+        "BEq" => "LeanBEq",
+        "Hashable" => "LeanHashable",
+        "Repr" => "LeanRepr",
+        "ToJson" => "LeanToJson",
+        "FromJson" => "LeanFromJson",
+        "Inhabited" => "LeanInhabited",
+        "Ord" => "LeanOrd",
+        "DecidableEq" => "LeanDecidableEq",
+        "LeanConfig" => "LeanConfig",
+        "RpcEncodable" => "LeanRpcEncodable",
+        _ => return None,
+    })
+}
+
+/// A kind marker's derives and lean-derive items.
+#[derive(Default)]
+struct Marker {
+    derives: Vec<&'static str>,
+    /// `(kind, item tokens, attribute source)` of each `#[lean(..)]`, the type item
+    /// (`name = ..`) left out.
+    items: Vec<(String, String, String)>,
+    /// The type item's kind (`structure`, `inductive`, `trivial`).
+    kind: Option<String>,
+}
+
+fn marker_of(attrs: &[Attribute], src: &Source) -> Result<Marker, String> {
+    let mut m = Marker::default();
+    for a in attrs {
+        if a.path().is_ident("derive") {
+            let list = a.meta.require_list().map_err(|e| e.to_string())?;
+            for p in list.tokens.to_string().split(',') {
+                if p.trim().is_empty() {
+                    continue;
+                }
+                m.derives
+                    .push(derive_name(p).ok_or(format!("unknown derive {p}"))?);
+            }
+        } else if a.path().is_ident("lean") {
+            let list = a.meta.require_list().map_err(|e| e.to_string())?;
+            let text = list.tokens.to_string();
+            let k = text
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            if k == "name" {
+                m.kind = text.rsplit(',').next().map(|s| s.trim().to_string());
+            } else {
+                m.items
+                    .push((k, text, src.slice(syn::spanned::Spanned::span(a))));
+            }
+        }
+    }
+    Ok(m)
+}
+
+/// Which item kinds lean-derive's derives read (lean-obj-macros' `lean_derive.rs` derives each
+/// of them for exactly these).
+fn wants(derives: &[&str], kind: &str) -> bool {
+    let users: &[&str] = match kind {
+        "field" => &[
+            "LeanToJson",
+            "LeanFromJson",
+            "LeanConfig",
+            "LeanRpcEncodable",
+        ],
+        "mk" => &["LeanFromJson", "LeanRpcEncodable"],
+        "raw" => &["LeanBEq", "LeanHashable", "LeanDecidableEq", "LeanOrd"],
+        "reprfield" | "reprctor" => &["LeanRepr"],
+        "ctor" => &[
+            "LeanToJson",
+            "LeanFromJson",
+            "LeanHashable",
+            "LeanBEq",
+            "LeanConfig",
+            "LeanDecidableEq",
+            "LeanOrd",
+            "LeanRpcEncodable",
+        ],
+        _ => return false,
+    };
+    derives.iter().any(|d| users.contains(d))
+}
+
+/// The `#[derive(..)]` line and the `#[lean(..)]` items an item must state: lean-derive items of a
+/// kind the macro derives are left out when equal to the derived ones (`derived`, as abi-gen wrote
+/// them), written out otherwise; lean-derive's other items pass through.
+fn derive_lines(
+    what: &str,
+    m: &Marker,
+    derived: &BTreeMap<&str, Vec<String>>,
+    pre: &str,
+) -> Result<String, String> {
+    if m.derives.is_empty() {
+        if !m.items.is_empty() {
+            return Err(format!("{what}: lean-derive items without a derive"));
+        }
+        return Ok(String::new());
+    }
+    let mut out = format!("#[derive({})]\n", m.derives.join(", "));
+    let mut by_kind: BTreeMap<&str, Vec<(&String, &String)>> = BTreeMap::new();
+    for (k, t, a) in &m.items {
+        by_kind.entry(k.as_str()).or_default().push((t, a));
+    }
+    let described = ["field", "mk", "raw", "reprfield", "ctor", "reprctor"];
+    for (k, _, a) in &m.items {
+        if described.contains(&k.as_str()) {
+            continue;
+        }
+        let _ = writeln!(out, "{}", short(a, pre));
+    }
+    for k in described {
+        let given = by_kind.get(k).cloned().unwrap_or_default();
+        if !wants(&m.derives, k) {
+            continue;
+        }
+        let ours = derived.get(k).cloned().unwrap_or_default();
+        let same = given.len() == ours.len()
+            && given
+                .iter()
+                .zip(&ours)
+                .all(|((g, _), o)| norm(g, pre) == norm(o, pre));
+        if same {
+            continue;
+        }
+        if given.is_empty() {
+            return Err(format!(
+                "{what}: the derives read `{k}` items abi-gen did not write"
+            ));
+        }
+        for (_, a) in given {
+            let _ = writeln!(out, "{}", short(a, pre));
+        }
+    }
+    Ok(out)
+}
+
+fn gparams(gs: &[Ident]) -> String {
+    if gs.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<{}>",
+            gs.iter()
+                .map(|g| g.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+
+/// One field line of a struct or a struct-like variant, with its `#[lean(..)]`.
+fn field_line(f: &DslField, pre: &str) -> String {
+    let mut opts = Vec::new();
+    if f.lean != lower_camel(&f.ident.to_string()) {
+        opts.push(format!("{:?}", f.lean));
+    }
+    if let Place::Enm(r, _) = &f.place {
+        opts.push(format!("scalar = {r}"));
+    }
+    let attr = if opts.is_empty() {
+        String::new()
+    } else {
+        format!("#[lean({})] ", opts.join(", "))
+    };
+    format!("{attr}{}: {},", f.ident, ty_text(&f.ty, pre))
+}
+
+fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
+    let rel = lean_abi_gen::types::module_path(module);
+    let gen_file = module_file(Path::new("crates/lean-types/src/gen"), &rel);
+    let out = module_file(Path::new("crates/lean-types/src"), &rel);
+    if out.exists() {
+        return Err(format!("{module}: already migrated ({})", out.display()));
+    }
+    if gen_file.with_extension("").is_dir() {
+        return Err(format!(
+            "{module}: has child modules ({}), which a migrated module does not hold yet",
+            gen_file.with_extension("").display()
+        ));
+    }
+    let text =
+        std::fs::read_to_string(&gen_file).map_err(|e| format!("{}: {e}", gen_file.display()))?;
+    let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", gen_file.display()))?;
+    let src = Source::new(text);
+    let pre = format!("crate::{rel}::");
+    let mut tys: Vec<Ty> = Vec::new();
+    let mut markers: BTreeMap<String, (Vec<Ident>, Marker)> = BTreeMap::new();
+    let mut marker_order: Vec<String> = Vec::new();
+    let items = &file.items;
+    let mut i = 0;
+    while i < items.len() {
+        let item = &items[i];
+        i += 1;
+        match item {
+            syn::Item::Macro(m) => {
+                let name = m
+                    .mac
+                    .path
+                    .get_ident()
+                    .map(|i| i.to_string())
+                    .unwrap_or_default();
+                let tokens = m.mac.tokens.clone();
+                let ty = match name.as_str() {
+                    "lean_structure" => Ty::Struct(
+                        parse_structure
+                            .parse2(tokens)
+                            .map_err(|e| format!("{module}: lean_structure!: {e}"))?,
+                    ),
+                    "lean_inductive" => Ty::Inductive(
+                        parse_inductive
+                            .parse2(tokens)
+                            .map_err(|e| format!("{module}: lean_inductive!: {e}"))?,
+                    ),
+                    "lean_enum" => Ty::Enum(
+                        parse_enum
+                            .parse2(tokens)
+                            .map_err(|e| format!("{module}: lean_enum!: {e}"))?,
+                    ),
+                    _ => Ty::Other(src.slice(syn::spanned::Spanned::span(item))),
+                };
+                tys.push(ty);
+            }
+            syn::Item::Impl(imp)
+                if doc_text(&imp.attrs).contains(", represented by its field `") =>
+            {
+                // `impl Kind`, then the alias, `<N>Api` and its impl.
+                let doc = doc_text(&imp.attrs);
+                let lean = doc
+                    .trim_start_matches('`')
+                    .split('`')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
+                let lean_field = doc
+                    .rsplit("represented by its field `")
+                    .next()
+                    .and_then(|s| s.split('`').next())
+                    .unwrap_or_default()
+                    .to_string();
+                let (
+                    Some(syn::Item::Type(alias)),
+                    Some(syn::Item::Trait(tr)),
+                    Some(syn::Item::Impl(_)),
+                ) = (items.get(i), items.get(i + 1), items.get(i + 2))
+                else {
+                    return Err(format!(
+                        "{module}: {lean}: not the trivial structure's four items"
+                    ));
+                };
+                i += 3;
+                let mk = tr
+                    .items
+                    .iter()
+                    .find_map(|t| match t {
+                        syn::TraitItem::Fn(f) if f.sig.ident == "mk" => Some(f),
+                        _ => None,
+                    })
+                    .ok_or(format!("{module}: {lean}: no mk"))?;
+                let Some(syn::FnArg::Typed(arg)) = mk.sig.inputs.first() else {
+                    return Err(format!("{module}: {lean}: mk takes no field"));
+                };
+                let syn::Pat::Ident(field) = &*arg.pat else {
+                    return Err(format!("{module}: {lean}: mk's field"));
+                };
+                tys.push(Ty::Trivial(Trivial {
+                    lean,
+                    name: alias.ident.clone(),
+                    gs: generic_idents(&alias.generics),
+                    field: field.ident.clone(),
+                    lean_field,
+                    ty: (*arg.ty).clone(),
+                    ctor: doc_text(&mk.attrs).trim_matches('`').to_string(),
+                }));
+            }
+            syn::Item::Mod(md) if md.ident == "kinds" => {
+                for it in md.content.as_ref().map(|c| &c.1).into_iter().flatten() {
+                    let syn::Item::Struct(s) = it else {
+                        return Err(format!("{module}: kinds: an item other than a marker"));
+                    };
+                    let m = marker_of(&s.attrs, &src)
+                        .map_err(|e| format!("{module}: {}: {e}", s.ident))?;
+                    marker_order.push(s.ident.to_string());
+                    markers.insert(s.ident.to_string(), (generic_idents(&s.generics), m));
+                }
+            }
+            _ => tys.push(Ty::Other(src.slice(syn::spanned::Spanned::span(item)))),
+        }
+    }
+    let mut body = String::new();
+    let mut tests = String::new();
+    let mut count = 0;
+    let marker = |n: &Ident| -> Marker {
+        markers
+            .get(&n.to_string())
+            .map(|(_, m)| Marker {
+                derives: m.derives.clone(),
+                items: m.items.clone(),
+                kind: m.kind.clone(),
+            })
+            .unwrap_or_default()
+    };
+    for t in &tys {
+        match t {
+            Ty::Other(s) => {
+                let _ = writeln!(body, "{s}\n");
+            }
+            Ty::Trivial(tr) => {
+                count += 1;
+                let m = marker(&tr.name);
+                if !m.derives.is_empty() && m.kind.as_deref() != Some("trivial") {
+                    return Err(format!(
+                        "{module}: {}: derives of kind {:?}",
+                        tr.lean, m.kind
+                    ));
+                }
+                let mut opts = format!("{:?}", tr.lean);
+                if tr.ctor != format!("{}.mk", tr.lean) {
+                    let _ = write!(opts, ", ctor = {:?}", tr.ctor);
+                }
+                opts.push_str(", trivial");
+                let fattr = if tr.lean_field != lower_camel(&tr.field.to_string()) {
+                    format!("#[lean({:?})] ", tr.lean_field)
+                } else {
+                    String::new()
+                };
+                let derives = derive_lines(&tr.lean, &m, &BTreeMap::new(), &pre)?;
+                let _ = writeln!(
+                    body,
+                    "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{} {{\n    {fattr}{}: {},\n}}\n",
+                    tr.name,
+                    gparams(&tr.gs),
+                    tr.field,
+                    ty_text(&tr.ty, &pre)
+                );
+            }
+            Ty::Struct(s) => {
+                count += 1;
+                if s.tag != 0 {
+                    return Err(format!(
+                        "{module}: {}: a structure of tag {}",
+                        s.lean, s.tag
+                    ));
+                }
+                check_layout(&s.lean, &s.fields, s.shape)?;
+                let m = marker(&s.name);
+                if !m.derives.is_empty() && m.kind.as_deref() != Some("structure") {
+                    return Err(format!(
+                        "{module}: {}: derives of kind {:?}",
+                        s.lean, m.kind
+                    ));
+                }
+                let mut opts = format!("{:?}", s.lean);
+                if s.ctor != format!("{}.mk", s.lean) {
+                    let _ = write!(opts, ", ctor = {:?}", s.ctor);
+                }
+                if s.view != format!("{}View", s.name) {
+                    let _ = write!(opts, ", view = {}", s.view);
+                }
+                if s.api != format!("{}Api", s.name) {
+                    let _ = write!(opts, ", api = {}", s.api);
+                }
+                let g = gparams(&s.gs);
+                let rust = format!("{pre}{}{g}", s.name);
+                let api = format!("{pre}{}{g}", s.api);
+                let mut derived: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+                for f in &s.fields {
+                    let ty = tokens_text(f.ty.to_token_stream());
+                    derived.entry("field").or_default().push(format!(
+                        "field = {:?}, get = {}, ty = {ty}",
+                        f.lean, f.ident
+                    ));
+                    derived
+                        .entry("raw")
+                        .or_default()
+                        .push(format!("raw = {}", f.ident));
+                    derived
+                        .entry("reprfield")
+                        .or_default()
+                        .push(format!("reprfield = {:?}, get = {}", f.lean, f.ident));
+                }
+                let args: Vec<String> = s.fields.iter().map(|f| f.ident.to_string()).collect();
+                derived.insert(
+                    "mk",
+                    vec![format!("mk = <{rust} as {api}>::mk({})", args.join(", "))],
+                );
+                let derives = derive_lines(&s.lean, &m, &derived, &pre)?;
+                let fields: String = s
+                    .fields
+                    .iter()
+                    .map(|f| format!("    {}\n", field_line(f, &pre)))
+                    .collect();
+                let _ = writeln!(
+                    body,
+                    "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{g} {{\n{fields}}}\n",
+                    s.name
+                );
+                tests.push_str(&struct_test(s, &pre));
+            }
+            Ty::Inductive(d) => {
+                count += 1;
+                let m = marker(&d.name);
+                if !m.derives.is_empty() && m.kind.as_deref() != Some("inductive") {
+                    return Err(format!(
+                        "{module}: {}: derives of kind {:?}",
+                        d.lean, m.kind
+                    ));
+                }
+                for (k, c) in d.ctors.iter().enumerate() {
+                    if c.tag != k {
+                        return Err(format!(
+                            "{module}: {}: constructor {} has tag {}, not its position {k}",
+                            d.lean, c.full, c.tag
+                        ));
+                    }
+                    if let Some(shape) = c.shape {
+                        check_layout(&c.full, &c.fields, shape)?;
+                    }
+                }
+                let mut opts = format!("{:?}", d.lean);
+                if d.view != format!("{}View", d.name) {
+                    let _ = write!(opts, ", view = {}", d.view);
+                }
+                if d.api != format!("{}Api", d.name) {
+                    let _ = write!(opts, ", api = {}", d.api);
+                }
+                if d.ctors.iter().all(|c| c.shape.is_none()) {
+                    opts.push_str(", inductive");
+                }
+                let g = gparams(&d.gs);
+                let rust = format!("{pre}{}{g}", d.name);
+                let api = format!("{pre}{}{g}", d.api);
+                let mut derived: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+                let mut variants = String::new();
+                for c in &d.ctors {
+                    let short_name = c.full.strip_prefix(&format!("{}.", d.lean)).ok_or(
+                        format!("{module}: {}: not a constructor of {}", c.full, d.lean),
+                    )?;
+                    let tuple = !c.fields.is_empty()
+                        && c.fields
+                            .iter()
+                            .enumerate()
+                            .all(|(k, f)| f.ident == format!("a{k}") && f.lean.contains("._@."));
+                    let args: Vec<String> = c.fields.iter().map(|f| f.ident.to_string()).collect();
+                    let binders: Vec<String> = c
+                        .fields
+                        .iter()
+                        .map(|f| {
+                            let user = if tuple {
+                                "_".to_string()
+                            } else {
+                                format!("{:?}", f.lean)
+                            };
+                            format!(
+                                "{}: {} = {user}",
+                                f.ident,
+                                tokens_text(f.ty.to_token_stream())
+                            )
+                        })
+                        .collect();
+                    derived.entry("ctor").or_default().push(format!(
+                        "ctor = {short_name:?}, variant = {}, mk = <{rust} as {api}>::{}({}), fields({})",
+                        c.variant,
+                        c.func,
+                        args.join(", "),
+                        binders.join(", ")
+                    ));
+                    derived.entry("reprctor").or_default().push(format!(
+                        "reprctor = {:?}, variant = {}, args({})",
+                        c.full,
+                        c.variant,
+                        args.join(", ")
+                    ));
+                    let mut vopts = Vec::new();
+                    if short_name != lower_first(&c.variant.to_string()) {
+                        vopts.push(format!("{short_name:?}"));
+                    }
+                    if c.func != snake_fn(short_name) {
+                        vopts.push(format!("fn = {}", c.func));
+                    }
+                    let vattr = if vopts.is_empty() {
+                        String::new()
+                    } else {
+                        format!("#[lean({})]\n    ", vopts.join(", "))
+                    };
+                    let fields = if c.shape.is_none() {
+                        String::new()
+                    } else if tuple {
+                        format!(
+                            "({})",
+                            c.fields
+                                .iter()
+                                .map(|f| ty_text(&f.ty, &pre))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    } else {
+                        format!(
+                            " {{ {} }}",
+                            c.fields
+                                .iter()
+                                .map(|f| field_line(f, &pre))
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        )
+                    };
+                    if tuple && c.fields.iter().any(|f| matches!(f.place, Place::Enm(..))) {
+                        return Err(format!(
+                            "{module}: {}: an enumeration in a tuple constructor",
+                            c.full
+                        ));
+                    }
+                    let _ = writeln!(variants, "    {vattr}{}{fields},", c.variant);
+                }
+                let derives = derive_lines(&d.lean, &m, &derived, &pre)?;
+                let _ = writeln!(
+                    body,
+                    "#[lean_obj::lean_enum({opts})]\n{derives}pub enum {}{g} {{\n{variants}}}\n",
+                    d.name
+                );
+                tests.push_str(&inductive_test(d, &pre));
+            }
+            Ty::Enum(e) => {
+                count += 1;
+                let n = e.ctors.len();
+                let want = if n < 256 {
+                    "u8"
+                } else if n < 65536 {
+                    "u16"
+                } else {
+                    "u32"
+                };
+                if e.repr != want {
+                    return Err(format!(
+                        "{module}: {}: repr {} for {n} constructors",
+                        e.lean, e.repr
+                    ));
+                }
+                let m = marker_of(&e.attrs, &src)
+                    .map_err(|err| format!("{module}: {}: {err}", e.lean))?;
+                let mut variants = String::new();
+                for (k, (full, v, idx)) in e.ctors.iter().enumerate() {
+                    if *idx != k {
+                        return Err(format!(
+                            "{module}: {full}: index {idx}, not its position {k}"
+                        ));
+                    }
+                    let short_name = full
+                        .strip_prefix(&format!("{}.", e.lean))
+                        .ok_or(format!("{module}: {full}: not a constructor of {}", e.lean))?;
+                    let vattr = if short_name != lower_first(&v.to_string()) {
+                        format!("#[lean({short_name:?})]\n    ")
+                    } else {
+                        String::new()
+                    };
+                    let _ = writeln!(variants, "    {vattr}{v},");
+                }
+                let derives = derive_lines(&e.lean, &m, &BTreeMap::new(), &pre)?;
+                let _ = writeln!(
+                    body,
+                    "#[lean_obj::lean_enum({:?})]\n{derives}pub enum {} {{\n{variants}}}\n",
+                    e.lean, e.name
+                );
+                tests.push_str(&enum_test(e));
+            }
+        }
+    }
+    let mut kinds = String::new();
+    for n in &marker_order {
+        let (gs, _) = &markers[n];
+        if gs.is_empty() {
+            let _ = writeln!(kinds, "    pub struct {n};");
+        } else {
+            let _ = writeln!(
+                kinds,
+                "    pub struct {n}{}(core::marker::PhantomData<fn() -> ({},)>);",
+                gparams(gs),
+                gs.iter()
+                    .map(|g| g.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+    let text = format!(
+        "//! Lean module `{module}`: its structures and inductive types as Rust items (spec 016 FR68):\n//! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and\n//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).\n\n{body}/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{kinds}}}\n"
+    );
+    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+    rustfmt(&out)?;
+    write_tests(module, &rel, &tests)?;
+    Ok((out, count))
+}
+
+fn rustfmt(p: &Path) -> Result<(), String> {
+    let st = std::process::Command::new("rustfmt")
+        .args(["--edition", "2024"])
+        .arg(p)
+        .status()
+        .map_err(|e| format!("rustfmt: {e}"))?;
+    if !st.success() {
+        return Err(format!("rustfmt {} failed", p.display()));
+    }
+    Ok(())
+}
+
+/// The value a `Bool` field `k` of `fields` gets in the layout tests: `true` and `false` in turn,
+/// so two neighbouring flags read in each other's place fail.
+fn bool_dummy(fields: &[DslField], k: usize) -> bool {
+    fields[..k]
+        .iter()
+        .filter(|f| matches!(f.place, Place::Bool(_)))
+        .count()
+        % 2
+        == 0
+}
+
+/// A dummy value of field `k` of `fields` for the layout tests: object `k` boxed, scalars
+/// distinct.
+fn dummy(fields: &[DslField], k: usize, pre: &str) -> String {
+    let f = &fields[k];
+    let t = ty_text(&f.ty, pre);
+    match &f.place {
+        Place::Obj(_) => format!(
+            "lean_obj::Value::from_obj(lean_obj::Obj::boxed({}))",
+            100 + k
+        ),
+        Place::Bool(_) => bool_dummy(fields, k).to_string(),
+        Place::Enm(..) => format!("<{t}>::from_repr(1)"),
+        Place::Scalar(acc, _) => match acc.as_str() {
+            "f64" | "f32" => format!("{}.5{acc}", k),
+            _ => format!("{}{acc}", 0x11 * (k + 1) % 251),
+        },
+        Place::USize(..) => format!("{}usize", 7 + k),
+    }
+}
+
+/// The assertions that the constructor object `c` holds `fields` (given `dummy` values, object
+/// field `updated` the boxed 200 instead) at the generated view's places, and that the getters of
+/// `x` read them back.
+fn field_asserts(fields: &[DslField], pre: &str, getters: bool, updated: Option<usize>) -> String {
+    let mut s = String::new();
+    for (k, f) in fields.iter().enumerate() {
+        let id = &f.ident;
+        match &f.place {
+            Place::Obj(i) => {
+                let v = if updated == Some(k) { 200 } else { 100 + k };
+                let _ = writeln!(s, "    assert_eq!(c.field({i}).unbox(), Some({v}));");
+                if getters {
+                    let _ = writeln!(
+                        s,
+                        "    assert_eq!(lean_obj::Value::as_obj(x.{id}()).unbox(), Some({v}));"
+                    );
+                }
+            }
+            Place::Bool(o) => {
+                let b = bool_dummy(fields, k);
+                let _ = writeln!(s, "    assert_eq!(c.u8({o}), {});", u8::from(b));
+                if getters {
+                    let not = if b { "" } else { "!" };
+                    let _ = writeln!(s, "    assert!({not}x.{id}());");
+                }
+            }
+            Place::Enm(r, o) => {
+                let _ = writeln!(s, "    assert_eq!(c.{r}({o}), 1);");
+                if getters {
+                    let _ = writeln!(s, "    assert_eq!(x.{id}() as {r}, 1);");
+                }
+            }
+            Place::Scalar(acc, o) => {
+                let v = dummy(fields, k, pre);
+                let _ = writeln!(s, "    assert_eq!(c.{acc}({o}), {v});");
+                if getters {
+                    let _ = writeln!(s, "    assert_eq!(x.{id}(), {v});");
+                }
+            }
+            Place::USize(i, _) => {
+                let _ = writeln!(s, "    assert_eq!(c.usize({i}), {});", 7 + k);
+                if getters {
+                    let _ = writeln!(s, "    assert_eq!(x.{id}(), {});", 7 + k);
+                }
+            }
+        }
+    }
+    s
+}
+
+fn obj_gens(gs: &[Ident]) -> String {
+    if gs.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<{}>",
+            gs.iter()
+                .map(|_| "lean_obj::Obj")
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+
+fn test_name(lean: &str) -> String {
+    let s: String = lean
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '_' })
+        .collect();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if c.is_uppercase() && i > 0 && !s[..i].ends_with('_') {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
+fn struct_test(s: &DslStruct, pre: &str) -> String {
+    let g = obj_gens(&s.gs);
+    let args: Vec<String> = (0..s.fields.len())
+        .map(|k| dummy(&s.fields, k, pre))
+        .collect();
+    let (no, ss) = s.shape;
+    let mut t = format!(
+        "/// spec 016 FR68: `{}` (`#[lean_struct]`) lays out its constructor where abi-gen's view did:\n/// tag 0, shape({no}, {ss}) (its scalar area allocated in 8-byte words), each field at the view's\n/// place, read back by its getter.\n#[test]\nfn {}_layout() {{\n    let x = <{n}{g} as {a}{g}>::mk({});\n    let c = lean_obj::Value::as_obj(&x).ctor().unwrap();\n    assert_eq!((c.tag(), c.num_objs(), c.scalar_size()), (0, {no}, {alloc}));\n    assert!(c.has_shape({no}, {ss}));\n",
+        s.lean,
+        test_name(&s.lean),
+        args.join(", "),
+        n = s.name,
+        a = s.api,
+        alloc = ss.next_multiple_of(8),
+    );
+    t.push_str(&field_asserts(&s.fields, pre, true, None));
+    // A functional update writes its field in place and keeps the others.
+    if let Some((k, f)) = s
+        .fields
+        .iter()
+        .enumerate()
+        .find(|(_, f)| matches!(f.place, Place::Obj(_)))
+    {
+        let _ = writeln!(
+            t,
+            "    let x = x.with_{}(lean_obj::Value::from_obj(lean_obj::Obj::boxed(200)));\n    let c = lean_obj::Value::as_obj(&x).ctor().unwrap();",
+            f.ident.to_string().trim_start_matches("r#"),
+        );
+        t.push_str(&field_asserts(&s.fields, pre, true, Some(k)));
+    }
+    t.push_str("}\n\n");
+    t
+}
+
+fn inductive_test(d: &DslInductive, pre: &str) -> String {
+    let g = obj_gens(&d.gs);
+    let mut t = format!(
+        "/// spec 016 FR68: `{}` (`#[lean_enum]`) builds each constructor where abi-gen's view did: a\n/// nullary one boxed, the others of the view's tag and shape, each field at the view's place.\n#[test]\nfn {}_layout() {{\n",
+        d.lean,
+        test_name(&d.lean)
+    );
+    for c in &d.ctors {
+        let args: Vec<String> = (0..c.fields.len())
+            .map(|k| dummy(&c.fields, k, pre))
+            .collect();
+        let _ = writeln!(
+            t,
+            "    let x = <{n}{g} as {a}{g}>::{}({});",
+            c.func,
+            args.join(", "),
+            n = d.name,
+            a = d.api
+        );
+        match c.shape {
+            None => {
+                let _ = writeln!(
+                    t,
+                    "    assert_eq!(lean_obj::Value::as_obj(&x).unbox(), Some({}));\n    assert!(matches!(x.view(), {}::{} {{ .. }}));",
+                    c.tag, d.view, c.variant
+                );
+            }
+            Some((no, ss)) => {
+                let _ = writeln!(
+                    t,
+                    "    let c = lean_obj::Value::as_obj(&x).ctor().unwrap();\n    assert_eq!((c.tag(), c.num_objs(), c.scalar_size()), ({}, {no}, {}));\n    assert!(c.has_shape({no}, {ss}));\n    assert!(matches!(x.view(), {}::{} {{ .. }}));",
+                    c.tag,
+                    ss.next_multiple_of(8),
+                    d.view,
+                    c.variant
+                );
+                t.push_str(&field_asserts(&c.fields, pre, false, None));
+            }
+        }
+    }
+    t.push_str("}\n\n");
+    t
+}
+
+fn enum_test(e: &DslEnum) -> String {
+    let mut t = format!(
+        "/// spec 016 FR68: `{}` (`#[lean_enum]`) is an enumeration of `{}` constructor indices.\n#[test]\nfn {}_indices() {{\n    assert_eq!(core::mem::size_of::<{n}>(), core::mem::size_of::<{r}>());\n",
+        e.lean,
+        e.repr,
+        test_name(&e.lean),
+        n = e.name,
+        r = e.repr
+    );
+    for (_, v, i) in &e.ctors {
+        let _ = writeln!(
+            t,
+            "    assert_eq!({n}::{v} as {r}, {i});\n    assert_eq!({n}::from_repr({i}), {n}::{v});\n    assert_eq!(<{n} as crate::BoxedScalar>::from_bits({i}), {n}::{v});",
+            n = e.name,
+            r = e.repr
+        );
+    }
+    t.push_str("}\n\n");
+    t
+}
+
+/// Writes module `module`'s layout tests into `src/macro_abi_tests.rs` (one submodule per
+/// migrated module, sorted).
+fn write_tests(module: &str, rel: &str, tests: &str) -> Result<(), String> {
+    let path = Path::new("crates/lean-types/src/macro_abi_tests.rs");
+    let header = "//! spec 016 FR68: the layout tests of the modules `cargo xtask migrate-types-to-macro` moved to\n//! `#[lean_struct]`/`#[lean_enum]`: each type's objects, built through the macros' constructors,\n//! hold their fields where abi-gen's generated views put them (written by the migration from the\n//! views' places, which lean-layout recomputed from the fields' types).\n\n";
+    let old = std::fs::read_to_string(path).unwrap_or_default();
+    let mut sections: BTreeMap<String, String> = BTreeMap::new();
+    // Sections: `/// Lean module `M`.` + `mod m { .. }`, up to the next section.
+    let mut cur: Option<String> = None;
+    for line in old.lines() {
+        if let Some(m) = line
+            .strip_prefix("/// Lean module `")
+            .and_then(|s| s.strip_suffix("`."))
+        {
+            cur = Some(m.to_string());
+        }
+        if let Some(c) = &cur {
+            let e = sections.entry(c.clone()).or_default();
+            e.push_str(line);
+            e.push('\n');
+        }
+    }
+    let modname = rel.replace("::", "_").replace("r#", "");
+    sections.insert(
+        module.to_string(),
+        format!(
+            "/// Lean module `{module}`.\nmod {modname} {{\n    use crate::{rel}::*;\n\n{}}}\n\n",
+            tests
+                .lines()
+                .map(|l| if l.is_empty() {
+                    String::new()
+                } else {
+                    format!("    {l}")
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        ),
+    );
+    let mut text = String::from(header);
+    for s in sections.values() {
+        text.push_str(s.trim_end());
+        text.push_str("\n\n");
+    }
+    std::fs::write(path, text.trim_end().to_string() + "\n").map_err(|e| e.to_string())?;
+    rustfmt(path)
+}

@@ -53,6 +53,7 @@ mod lint_exceptions;
 mod lsp_replay;
 mod merge_lines;
 mod merge_queue;
+mod migrate_types;
 mod module_ab;
 mod nightly;
 mod oracle;
@@ -122,6 +123,7 @@ fn usage() -> String {
         compiler_diff::USAGE,
         export_diff::USAGE,
         lint_exceptions::USAGE,
+        migrate_types::USAGE,
         port_sigs::PORT_SIGS_USAGE,
         port_sigs::DECL_SIGS_USAGE,
         stdlib::USAGE,
@@ -302,6 +304,7 @@ fn main() {
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("abi-gen") => abi_gen::run(args),
+        Some("migrate-types-to-macro") => migrate_types::run(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),

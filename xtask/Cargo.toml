@@ -30,6 +30,7 @@ slean-version = { path = "../crates/slean-version" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
 lean-abi-gen = { path = "../crates/lean-abi-gen" }
+lean-layout = { path = "../crates/lean-layout" }
 # `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
 # crate elan itself unpacks them with, and their SHA-256 checksums.
 tar = { workspace = true }

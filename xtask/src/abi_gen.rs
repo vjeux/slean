@@ -5192,6 +5192,44 @@ fn safe_views(
             "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
         );
     }
+    // spec 016 FR68: a module `cargo xtask migrate-types-to-macro` moved to `#[lean_struct]`/
+    // `#[lean_enum]` items is its own file outside `src/gen`, which its parent names by `#[path]`.
+    if is_default {
+        for m in &modules {
+            let Some(hand) = crate::migrate_types::migrated_file(m) else {
+                continue;
+            };
+            let rel = lean_abi_gen::types::module_path(m);
+            let parts: Vec<&str> = rel
+                .split("::")
+                .map(|p| p.trim_start_matches("r#"))
+                .collect();
+            files.remove(&(parts.join("/") + ".rs"));
+            let n = parts.len();
+            let parent_file = if n == 1 {
+                "mod.rs".to_string()
+            } else {
+                parts[..n - 1].join("/") + ".rs"
+            };
+            let target = hand
+                .strip_prefix("crates/lean-types/src")
+                .map_err(|e| e.to_string())?
+                .display()
+                .to_string();
+            let path = format!("{}{target}", "../".repeat((n - 1).max(1)));
+            let leaf = rel.rsplit("::").next().unwrap_or_default();
+            let decl = format!("pub mod {leaf};\n");
+            let parent = files
+                .get_mut(&parent_file)
+                .ok_or(format!("abi-gen --safe: no parent module file for {m}"))?;
+            if !parent.contains(&decl) {
+                return Err(format!(
+                    "abi-gen --safe: {parent_file} declares no module {leaf}"
+                ));
+            }
+            *parent = parent.replace(&decl, &format!("#[path = \"{path}\"]\n{decl}"));
+        }
+    }
     let (out, prelude_path, glue_dir) = if is_default {
         (
             PathBuf::from("crates/lean-types/src/gen"),

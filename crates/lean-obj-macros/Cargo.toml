@@ -1,6 +1,6 @@
 [package]
 name = "lean-obj-macros"
-description = "Procedural macros of lean-obj's tier-2 glue (import!): syntax by IR, invoked only from generated glue files (SAFETY.md, spec 016)"
+description = "Procedural macros of lean-obj's tier-2 glue (import!, syntax by IR, invoked from generated glue files) and of lean-types' Lean structures and inductives (#[lean_struct], #[lean_enum], spec 016 FR68) (SAFETY.md, spec 016)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,6 +10,7 @@ repository.workspace = true
 proc-macro = true
 
 [dependencies]
+lean-layout = { path = "../lean-layout" }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
 syn = { workspace = true, features = ["full"] }

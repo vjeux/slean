@@ -42,6 +42,8 @@ pub use lean_obj_macros::{
     builtin_simproc, builtin_sym_discharger, builtin_sym_dsimproc, builtin_sym_simproc,
     builtin_tactic, builtin_term_elab, builtin_try_tactic,
 };
+/// spec 016 FR68: Lean structures and inductives written as Rust items (lean-types' modules).
+pub use lean_obj_macros::{lean_enum, lean_struct};
 
 pub mod builtin;
 pub mod closure;

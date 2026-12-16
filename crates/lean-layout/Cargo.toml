@@ -1,0 +1,9 @@
+[package]
+name = "lean-layout"
+description = "Lean's constructor object layout (src/Lean/Compiler/LCNF/ToImpureType.lean's setCtorLayout): where each field of a constructor lives, for lean-obj-macros' #[lean_struct]/#[lean_enum] and xtask's checks (spec 016 FR68)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

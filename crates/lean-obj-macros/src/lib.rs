@@ -526,6 +526,9 @@ pub fn import(input: TokenStream) -> TokenStream {
 
 mod builtin;
 mod export;
+mod lean_derive;
+mod lean_enum;
+mod lean_struct;
 
 /// SAFETY.md, tier 3: `#[c_entry] pub extern "C" fn slean_<name>() { … }` exports the function
 /// under its own name (`#[unsafe(no_mangle)]`) from a crate that forbids unsafe code, for a C
@@ -817,5 +820,29 @@ pub fn builtin_parser(args: TokenStream, item: TokenStream) -> TokenStream {
 pub fn builtin_doc(args: TokenStream, item: TokenStream) -> TokenStream {
     builtin::expand("builtin_doc", args.into(), item.into())
         .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR68 (DEC-7): a Lean structure written as a Rust `struct` (see `lean_struct.rs`): the
+/// macro lays out its constructor from the fields' types and emits the handle, its view, `Kind`
+/// and `<N>Api` (constructor, getters, `with_*`, `update_*`).
+#[proc_macro_attribute]
+pub fn lean_struct(args: TokenStream, item: TokenStream) -> TokenStream {
+    let opts = syn::parse_macro_input!(args as lean_struct::ItemOpts);
+    let item = syn::parse_macro_input!(item as syn::ItemStruct);
+    lean_struct::expand(opts, item)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// spec 016 FR68 (DEC-7): a Lean inductive type written as a Rust `enum` (see `lean_enum.rs`): an
+/// enumeration (every constructor nullary) stays a `#[repr]` enum, an inductive with fields gets
+/// the handle, its view enum, `Kind` and `<N>Api` (a function per constructor).
+#[proc_macro_attribute]
+pub fn lean_enum(args: TokenStream, item: TokenStream) -> TokenStream {
+    let opts = syn::parse_macro_input!(args as lean_struct::ItemOpts);
+    let item = syn::parse_macro_input!(item as syn::ItemEnum);
+    lean_enum::expand(opts, item)
+        .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
