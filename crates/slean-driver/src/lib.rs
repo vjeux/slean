@@ -607,10 +607,14 @@ mod repl_name_tests {
 
 /// spec 038 FR4 (`SLEAN_LOG=region-stats`), as the process exits: the region cache's mappings
 /// (`regions <mapped> <resident>`, where `/proc` is) and the regions read
-/// (`region-reads <read> <relocated> <walked>`: those away from their base address, whose every
-/// pointer the reader fixed, and those walked to validate them), on every system.
+/// (`region-reads <read> <relocated> <walked> <shared>`: those away from their base address, whose
+/// every pointer the reader fixed, those walked to validate them, and the reads a region an earlier
+/// read loaded served, spec 011 FR32), on every system.
 fn write_region_stats() {
     slean_db::native::write_region_stats();
-    let (read, relocated, walked) = slean_olean_abi::reader::read_counts();
-    slean_config::logln!("region-stats", "region-reads {read} {relocated} {walked}");
+    let (read, relocated, walked, shared) = slean_olean_abi::reader::read_counts();
+    slean_config::logln!(
+        "region-stats",
+        "region-reads {read} {relocated} {walked} {shared}"
+    );
 }
