@@ -6,14 +6,6 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{ByteArray, OptionApi as _};
 use slean_init::system::init::system::{file_path, io, io_error};
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 /// The runtime initialized once (its handles' class, its standard streams through the ported
 /// `IO.FS.Stream.ofHandle`).
 fn init() {
@@ -298,7 +290,7 @@ fn references_task_states_and_directory_entries() {
 fn eio_actions_convert_and_catch() {
     use lean_obj::Obj;
     use lean_obj::closure::Closure;
-    use lean_types::init::prelude::{ExceptApi as _, ExceptView};
+    use lean_types::init::prelude::ExceptView;
     init();
     // an `EIO` action: the world, then an `EStateM`-shaped result (`lean_obj::closure::est_out`)
     let failing = Closure::from_fn(1, |_| lean_obj::closure::est_out(Err(Obj::boxed(3))));

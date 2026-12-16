@@ -5,14 +5,6 @@ use lean_types::init::system::io_error::{Error, ErrorApi as _};
 use lean_types::{Option, OptionApi as _};
 use slean_init::system::init::system::io_error;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 fn s(x: &str) -> LString {
     LString::new(x)
 }

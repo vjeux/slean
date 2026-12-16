@@ -8,14 +8,6 @@ use lean_types::{Option as LOption, OptionApi as _, Task};
 use slean_init::system::lean_std::sync::channel;
 use std::sync::Mutex;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 /// The runtime and a task manager of four workers, initialized once.
 fn init() {
     static INIT: std::sync::Once = std::sync::Once::new();

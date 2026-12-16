@@ -25,14 +25,6 @@ use slean_init::core_data::init::meta::defs as d;
 use slean_init::core_data::init::prelude as p;
 use slean_init::core_data::init::syntax::{syntax_set_arg, syntax_set_args};
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 fn s(x: &str) -> LString {
     LString::new(x)
 }

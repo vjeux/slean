@@ -11,14 +11,6 @@ use lean_types::init::prelude::{
 use lean_types::{Prod, ProdApi as _};
 use slean_init::system::init::control::state;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 fn nat(n: u64) -> Obj {
     Nat::from_u64(n).into_obj()
 }

@@ -7,14 +7,6 @@ use slean_init::system::init::share_common;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt::lean::lean_object,
-) -> *mut slean_rt::lean::lean_object {
-    slean_rt::lean::lean_box(0)
-}
-
 fn init() {
     static INIT: std::sync::Once = std::sync::Once::new();
     // SAFETY: initializes slean-rt once for the test process, before any test uses it.
