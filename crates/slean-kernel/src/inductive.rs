@@ -564,9 +564,20 @@ impl Checker<'_> {
             DefinitionSafety::Safe
         };
         let r = (|| -> R<()> {
+            // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
+            // its exception's), then in an empty one.
+            self.ambient = res
+                .params
+                .iter()
+                .filter_map(|&p| match self.st.expr_view(p) {
+                    ExprView::FVar(FVarId(i)) => Some(i),
+                    _ => None,
+                })
+                .collect();
             for &(_, nested) in &res.aux2nested {
                 self.check(nested, &d.lparams)?;
             }
+            self.ambient.clear();
             for t in &d.types {
                 for c in &t.ctors {
                     let ty = self.get_overlay_or_env(c.name)?.cval().ty;

@@ -3434,13 +3434,18 @@ fn encode_rejection<T: Terms>(
     } else {
         env.clone()
     };
-    // An inductive block's types and constructors declared by then (the overlay holds a checked
-    // definition's own constants too): Lean's kernel's environment at the rejection, where the
-    // names its exception prints are resolved, in the order it declares them.
+    // An inductive block's types, constructors and recursors declared by then (the overlay holds
+    // a checked definition's own constants too): Lean's kernel's environment at the rejection,
+    // where the names its exception prints are resolved, in the order it declares them.
     let mut declared: Vec<&ConstantInfo> = rej
         .declared
         .iter()
-        .filter(|c| matches!(c, ConstantInfo::Induct(_) | ConstantInfo::Ctor(_)))
+        .filter(|c| {
+            matches!(
+                c,
+                ConstantInfo::Induct(_) | ConstantInfo::Ctor(_) | ConstantInfo::Rec(_)
+            )
+        })
         .collect();
     let types: Vec<NameId> = declared
         .iter()

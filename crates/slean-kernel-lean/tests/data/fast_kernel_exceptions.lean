@@ -35,3 +35,16 @@ run_meta addDecl <| .defnDecl { name := `bad12, levelParams := [], type := .sort
 run_meta addDecl <| .defnDecl { name := `bad13, levelParams := [], type := .const ``Nat [], value := .app (.const ``Nat.succ []) (.const ``Bool.true []), hints := .opaque, safety := .unsafe }
 -- an inductive type whose constructor does not return it
 run_meta addDecl <| .inductDecl [] 0 [{ name := `BadInd, type := .sort 1, ctors := [{ name := `BadInd.mk, type := .const ``Nat [] }] }] false
+-- a nested occurrence that is not well-typed (Lean's tests/elab/issue_14576_min.lean), reported in
+-- the local context of the block's parameters
+structure C14576 where b : Bool
+inductive W14576 : Type where | mk (p : Bool)
+inductive L14576 (α : Type) (b : Bool) : Type where | mk
+run_meta do
+  let w := mkBVar 0
+  let Ew := mkApp (mkConst `E14576) w
+  let b := mkProj ``C14576 0 (mkProj ``C14576 0 w)
+  let l := mkApp2 (mkConst ``L14576) Ew b
+  let Et := mkForall `w .default (mkConst ``W14576) (mkSort 1)
+  let ct := mkForall `w .default (mkConst ``W14576) <| mkForall `l .default l (mkApp (mkConst `E14576) (mkBVar 1))
+  addDecl <| .inductDecl [] 1 [{ name := `E14576, type := Et, ctors := [{ name := `E14576.mk, type := ct }] }] false

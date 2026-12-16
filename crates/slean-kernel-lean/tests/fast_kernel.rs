@@ -254,7 +254,8 @@ fn kernel_queries_are_the_fast_kernels() {
 /// each kind of Lean's kernel exception (mismatched declaration, application and `let` types, a
 /// projection, a theorem that is not a proposition, a type and a function expected under binders of
 /// one name, unknown and declared constants, free variables, an unsafe constant, an undefined
-/// universe, an unsafe definition's value, an inductive type) with the reference's output; none
+/// universe, an unsafe definition's value, an inductive type, a nested occurrence that is not
+/// well-typed, in the local context of the parameters) with the reference's output; none
 /// left to the reference (the census), none different from the reference's (held against it).
 #[test]
 fn rejections_are_reported_as_the_reference_reports_them() {
