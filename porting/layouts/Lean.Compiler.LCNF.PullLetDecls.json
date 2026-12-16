@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.PullLetDecls", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.PullLetDecls":16},"ctor":"Lean.Compiler.LCNF.PullLetDecls.Context.mk","field_reads":{"included":{"Lean.Compiler.LCNF.PullLetDecls":9},"isCandidateFn":{"Lean.Compiler.LCNF.PullLetDecls":13}},"fields":["isCandidateFn","included"],"matched_by":{"Lean.Compiler.LCNF.PullLetDecls":13}}],"type":"Lean.Compiler.LCNF.PullLetDecls.Context"}
+]}

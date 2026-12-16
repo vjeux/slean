@@ -1,0 +1,4 @@
+{"module": "Lean.Data.Lsp.Ipc", "types": [
+{"ctors":[{"built_by":{"Lean.Data.Lsp.Ipc":5},"ctor":"Lean.Lsp.Ipc.CallHierarchy.mk","field_reads":{"children":{"Lean.Data.Lsp.Ipc":1},"fromRanges":{"Lean.Data.Lsp.Ipc":1},"item":{"Lean.Data.Lsp.Ipc":1}},"fields":["item","fromRanges","children"],"matched_by":{"Lean.Data.Lsp.Ipc":1}}],"type":"Lean.Lsp.Ipc.CallHierarchy"},
+{"ctors":[{"built_by":{"Lean.Data.Lsp.Ipc":5},"ctor":"Lean.Lsp.Ipc.ModuleHierarchy.mk","field_reads":{"children":{"Lean.Data.Lsp.Ipc":1},"item":{"Lean.Data.Lsp.Ipc":1}},"fields":["item","children"],"matched_by":{"Lean.Data.Lsp.Ipc":1}}],"type":"Lean.Lsp.Ipc.ModuleHierarchy"}
+]}

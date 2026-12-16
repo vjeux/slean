@@ -1,0 +1,3 @@
+{"module": "Lean.Server.FileWorker.InlayHints", "types": [
+{"ctors":[{"built_by":{"Lean.Server.FileWorker.InlayHints":7},"ctor":"Lean.Server.FileWorker.InlayHintState.mk","field_reads":{"isFirstRequestAfterEdit":{"Lean.Server.FileWorker.InlayHints":1},"lastEditTimestamp?":{"Lean.Server.FileWorker.InlayHints":1},"oldFinishedSnaps":{"Lean.Server.FileWorker.InlayHints":1},"oldInlayHints":{"Lean.Server.FileWorker.InlayHints":2}},"fields":["oldInlayHints","oldFinishedSnaps","lastEditTimestamp?","isFirstRequestAfterEdit"],"matched_by":{"Lean.Server.FileWorker.InlayHints":2}}],"type":"Lean.Server.FileWorker.InlayHintState"}
+]}

@@ -1,0 +1,47 @@
+# slean-elab-decl's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-elab-decl
+# --write --record` (only calls that compiled), read by the crate's generators.
+Array.filterM = slean_init::core_data::init::data::array::basic::array_filter_m
+Array.repr = slean_init::core_data::init::data::array::basic::array_repr
+Lean.MacroScopesView.review = slean_init::core_data::init::prelude::macro_scopes_view_review
+Lean.Name.append = slean_init::core_data::init::prelude::name_append
+Lean.Name.appendIndexAfter = slean_init::core_data::init::meta::defs::name_append_index_after
+Lean.Name.eraseMacroScopes = slean_init::core_data::init::prelude::name_erase_macro_scopes
+Lean.Name.hasMacroScopes = slean_init::core_data::init::prelude::name_has_macro_scopes
+Lean.Name.mkSimple = slean_init::core_data::init::prelude::name_mk_simple
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.getArg = slean_init::core_data::init::prelude::syntax_get_arg
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getHeadInfo = slean_init::core_data::init::prelude::syntax_get_head_info
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.getOptional? = slean_init::core_data::init::prelude::syntax_get_optional_q
+Lean.Syntax.getPos? = slean_init::core_data::init::prelude::syntax_get_pos_q
+Lean.Syntax.getSepArgs = slean_init::core_data::init::meta::defs::syntax_get_sep_args
+Lean.Syntax.getTailPos? = slean_init::core_data::init::prelude::syntax_get_tail_pos_q
+Lean.Syntax.getTrailingTailPos? = slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q
+Lean.Syntax.mkApp = slean_init::core_data::init::meta::defs::syntax_mk_app
+Lean.Syntax.mkStrLit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit
+Lean.Syntax.mkSynthetic = slean_init::core_data::init::meta::defs::syntax_mk_synthetic
+Lean.Syntax.node1 = slean_init::core_data::init::prelude::syntax_node1
+Lean.Syntax.node2 = slean_init::core_data::init::prelude::syntax_node2
+Lean.Syntax.node3 = slean_init::core_data::init::prelude::syntax_node3
+Lean.Syntax.node4 = slean_init::core_data::init::prelude::syntax_node4
+Lean.Syntax.node5 = slean_init::core_data::init::prelude::syntax_node5
+Lean.Syntax.node6 = slean_init::core_data::init::prelude::syntax_node6
+Lean.Syntax.setArg = slean_init::core_data::init::syntax::syntax_set_arg
+Lean.Syntax.structEq = slean_init::core_data::init::meta::defs::syntax_struct_eq
+Lean.addMacroScope = slean_init::core_data::init::prelude::add_macro_scope
+Lean.expandMacros = slean_init::core_data::init::meta::defs::expand_macros
+Lean.extractMacroScopes = slean_init::core_data::init::prelude::extract_macro_scopes
+Lean.mkAtomFrom = slean_init::core_data::init::prelude::mk_atom_from
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
+Lean.mkSepArray = slean_init::core_data::init::meta::defs::mk_sep_array
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+Lean.withRef = slean_init::core_data::init::prelude::with_ref
+Lean.withRef? = slean_init::core_data::init::prelude::with_ref_q
+Nat.reprFast = slean_init::core_data::init::data::repr::nat_repr_fast
+Std.HashMap.filter = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_filter
+String.fromUTF8? = slean_init::core_data::init::data::string::basic::string_from_utf8_q
+String.toRawSubstring' = slean_init::core_data::init::prelude::string_to_raw_substring_prime
+static init::prelude::FIRST_FRONTEND_MACRO_SCOPE = slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE

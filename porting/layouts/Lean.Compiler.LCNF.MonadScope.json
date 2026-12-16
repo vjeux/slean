@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.MonadScope", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.InferBorrow":1,"Lean.Compiler.LCNF.MonadScope":2,"Lean.Compiler.LCNF.Specialize":1},"ctor":"Lean.Compiler.LCNF.MonadScope.mk","field_reads":{"getScope":{"Lean.Compiler.LCNF.MonadScope":2},"withScope":{"Lean.Compiler.LCNF.MonadScope":7}},"fields":["getScope","withScope"],"matched_by":{"Lean.Compiler.LCNF.MonadScope":8}}],"type":"Lean.Compiler.LCNF.MonadScope"}
+]}

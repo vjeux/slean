@@ -1,0 +1,143 @@
+# Entry-point C-ABI trampolines for non-default Lean versions (spec 036 FR2, FR4).
+
+<=4.35 Lean.Meta.SavedState.restore = compat_entries::saved_state_restore
+<=4.35 Lean.PPContext.runCoreM = compat_entries::pp_context_run_core_m
+<=4.35 Lean.PPContext.runMetaM = compat_entries::pp_context_run_meta_m
+<=4.35 Lean.Meta.DiscrTree.Trie.nodeChildren = compat_entries::trie_node_children
+<=4.35 Lean.Expr.instantiateBetaRevRange = compat_entries::instantiate_beta_rev_range
+<=4.35 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = compat_entries::check_prop
+<=4.33 _private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go = wrap_instance::exports::go_v433
+<=4.33 Lean.Meta.wrapInstance = wrap_instance::exports::wrap_instance_v433
+<=4.35 _private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError = compat_entries::throw_apply_error
+
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Environment.setSynthCache = pending
+>=4.37 Lean.Environment.synthCache = pending
+>=4.37 Lean.Expr.instantiateLevelParams = pending
+>=4.37 Lean.Expr.toCtorIfLit = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.mkCodomain = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.pack = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.packType = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryND = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryWithType = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.unpack = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.asNode = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.ctorElim = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.foldM = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.foldValuesM = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.isEmptyNode = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.mapArraysM = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.nodeChildren = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.nodeValues = pending
+>=4.37 Lean.Meta.DiscrTree.Trie.size = pending
+>=4.37 Lean.Meta.DiscrTree.getUnify = pending
+>=4.37 Lean.Meta.Instances.eraseCore = pending
+>=4.37 Lean.Meta.SynthInstance.getInstances = pending
+>=4.37 Lean.Meta.SynthInstanceCache.rollBack = pending
+>=4.37 Lean.Meta.addInstance = pending
+>=4.37 Lean.Meta.addInstanceEntry = pending
+>=4.37 Lean.Meta.constructorApp'? = pending
+>=4.37 Lean.Meta.getBitVecValue? = pending
+>=4.37 Lean.Meta.getLitValueModulus? = pending
+>=4.37 Lean.Meta.getRatValue? = pending
+>=4.37 Lean.Meta.isConstructorApp'? = pending
+>=4.37 Lean.Meta.isLitValue = pending
+>=4.37 Lean.Meta.isProofQuick = pending
+>=4.37 Lean.Meta.isPropFormerType = pending
+>=4.37 Lean.Meta.isPropQuick = pending
+>=4.37 Lean.Meta.isTypeQuick = pending
+>=4.37 Lean.Meta.kabstract = pending
+>=4.37 Lean.Meta.mkGeneralizationForbiddenSet = pending
+>=4.37 Lean.Meta.mkStringLitNeProof = pending
+>=4.37 Lean.Meta.modifyDefEqPermCache = pending
+>=4.37 Lean.Meta.modifyDefEqTransientCache = pending
+>=4.37 Lean.Meta.modifyInferTypeCache = pending
+>=4.37 Lean.Meta.normLitValue = pending
+>=4.37 Lean.Meta.reduceNat? = pending
+>=4.37 Lean.Meta.synthInstanceCore? = pending
+>=4.37 Lean.Meta.whnfImp = pending
+>=4.37 Lean.Meta.smartUnfoldingReduce? = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.go = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.smartUnfoldingReduce?.goMatch = pending
+>=4.37 Lean.Meta.withLocalInstancesImp = pending
+>=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes = pending
+>=4.37 _private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux = pending
+>=4.37 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqEtaStruct = pending
+>=4.37 _private.Lean.Meta.ExprDefEq.0.Lean.Meta.isExprDefEqExpensive = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.checkInferTypeCache = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition' = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isProofQuickApp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isPropQuickApp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.isTypeQuickApp = pending
+>=4.37 _private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmNameFor = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenK = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.unfoldDefault = pending
+# ---- end of port-drift 4.37 ----
+# ---- elaborator core: v4.37 holds port-drift does not see (spec 036 FR2) ----
+# v4.37's `registerReservedNamePredicate` takes an `isCandidate` filter first: these initFns (held in port-drift's block) pass one, and their `_lam_0` is now that filter (`String → Bool`), so the v4.36 predicate ports, which abi-gen retargets across the hygiene hashes, are held too and the compiled originals register Lean's own predicates. These lines name v4.37's hashes.
+>=4.37 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1460259042._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3092447631._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.293013915._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2160816523._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.1656109947._hygCtx._hyg.2 = pending
+# v4.37 logs each class's instance changes (`Instances.classChanges`) and keeps the instance names in a `DeclKeyedMap`: the instance extension's initFn is held (port-drift's block) with `addInstance`, `addInstanceEntry` and `Instances.eraseCore`, and so are the readers of the new map.
+>=4.37 Lean.Meta.isInstanceCore = pending
+>=4.37 Lean.Meta.getInstancePriority? = pending
+>=4.37 Lean.Meta.getInstanceAttrKind? = pending
+>=4.37 Lean.Meta.Instances.erase = pending
+# v4.37's inference cache is a `BudgetedCache` (`checkInferTypeCache`, held above), so type inference runs its compiled original there.
+>=4.37 Lean.Meta.inferTypeImp = pending
+>=4.37 _private.Lean.Meta.InferType.0.Lean.Meta.inferTypeImp.infer = pending
+# ---- elaborator core: re-ported for v4.37 ----
+>=4.37 _private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey = basic_state::exports::config_to_key
+>=4.37 Lean.Meta.withErasedFVars = generic::with_erased_fvars
+# ---- elaborator core: held for v4.37, their private helpers changed (spec 036 FR2) ----
+# reduceRec leaves a proof major unreduced (isMajorProof) and toCtorWhenStructure decides eta by the recursor's universes; whnfCore(.go) and reduceRecMatcher? reach them. Rust callers forward (whnf.rs).
+>=4.37 Lean.Meta.whnfCore = pending
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.whnfCore.go = pending
+>=4.37 Lean.Meta.reduceRecMatcher? = pending
+# ---- elaborator core: held for v4.37, ArgsPacker (spec 036 FR2) ----
+# v4.37 packs mutual functions' arguments in a balanced tree of PSums (numLeft), so every ArgsPacker port that builds or takes apart the packing is held, not only the ones whose own source changed: a Rust port calling the v4.36 Rust packType/unpack would mix both layouts. Rust callers (slean-sym's uncurry_nd) forward.
+>=4.37 Lean.Meta.ArgsPacker.Unary.packType = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.pack = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.unpack = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.Unary.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurryTypeND = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.Mutual.curryType = pending
+>=4.37 Lean.Meta.ArgsPacker.pack = pending
+>=4.37 Lean.Meta.ArgsPacker.unpack = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryType = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurry = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryWithType = pending
+>=4.37 Lean.Meta.ArgsPacker.uncurryND = pending
+>=4.37 Lean.Meta.ArgsPacker.curryProj = pending
+>=4.37 Lean.Meta.ArgsPacker.curryType = pending
+>=4.37 Lean.Meta.ArgsPacker.curry = pending
+>=4.37 Lean.Meta.ArgsPacker.curryParam = pending
+# ---- elaborator core: redone for v4.37 (spec 036 FR2) ----
+# getMatchLiberal's getAllValuesForKey reads v4.37's lazy and suffix trie nodes, which the Rust traversal sees through compat::discr_trie_force (the merged root; a suffix with its first key unfolded): the same values in the same order. cleanupNatOffsetMajor is the same code (its docstring names reduceRec).
+>=4.37 Lean.Meta.DiscrTree.getMatchLiberal = discr_tree::main::exports::get_match_liberal
+>=4.37 _private.Lean.Meta.WHNF.0.Lean.Meta.cleanupNatOffsetMajor = whnf::exports::cleanup_nat_offset_major
+# MVarId.clear redone for v4.37 (`localInsts.erase fvarId`: the Rust port already erases the first
+# local instance that is that free variable, the array itself when none is); moved from slean-tactic
+# with Lean.Meta.Tactic.Clear.
+>=4.37 Lean.MVarId.clear = meta_tactic::clear::exports::clear

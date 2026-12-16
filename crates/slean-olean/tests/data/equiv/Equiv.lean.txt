@@ -1,0 +1,4 @@
+theorem disj (x y z : Int) (_h1 : x < y ∨ y < z) (_h2 : y < x ∨ z < y) (h3 : x < z ∨ z < x)
+    (h4 : x + y + z = 0) (_h5 : x * 2 ≠ y) : x ≠ z := by
+  omega
+def d : Nat := 1

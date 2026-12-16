@@ -1,0 +1,41 @@
+# slean-tactic-do's generated code calls these Lean declarations through the Rust functions named here,
+# not through lean-calls (spec 016 FR54). Written by `cargo xtask direct-calls --crate slean-tactic-do
+# --write --record` (only calls that compiled), read by the crate's generators.
+Lean.Macro.hasDecl = slean_init::core_data::init::prelude::macro_has_decl
+Lean.Name.append = slean_init::core_data::init::prelude::name_append
+Lean.Name.eraseMacroScopes = slean_init::core_data::init::prelude::name_erase_macro_scopes
+Lean.Name.hasMacroScopes = slean_init::core_data::init::prelude::name_has_macro_scopes
+Lean.Name.toString = slean_init::core_data::init::data::to_string::name::name_to_string
+Lean.Parser.Tactic.appendConfig = slean_init::core_data::init::meta::defs::tactic_append_config
+Lean.SourceInfo.fromRef = slean_init::core_data::init::prelude::source_info_from_ref
+Lean.Syntax.SepArray.ofElems = slean_init::core_data::init::meta::defs::sep_array_of_elems
+Lean.Syntax.getArg = slean_init::core_data::init::prelude::syntax_get_arg
+Lean.Syntax.getArgs = slean_init::core_data::init::prelude::syntax_get_args
+Lean.Syntax.getId = slean_init::core_data::init::prelude::syntax_get_id
+Lean.Syntax.getKind = slean_init::core_data::init::prelude::syntax_get_kind
+Lean.Syntax.getNumArgs = slean_init::core_data::init::prelude::syntax_get_num_args
+Lean.Syntax.getOptional? = slean_init::core_data::init::prelude::syntax_get_optional_q
+Lean.Syntax.getSepArgs = slean_init::core_data::init::meta::defs::syntax_get_sep_args
+Lean.Syntax.isNone = slean_init::core_data::init::meta::defs::syntax_is_none
+Lean.Syntax.isOfKind = slean_init::core_data::init::prelude::syntax_is_of_kind
+Lean.Syntax.matchesIdent = slean_init::core_data::init::prelude::syntax_matches_ident
+Lean.Syntax.matchesNull = slean_init::core_data::init::prelude::syntax_matches_null
+Lean.Syntax.mkStrLit = slean_init::core_data::init::meta::defs::syntax_mk_str_lit
+Lean.Syntax.node1 = slean_init::core_data::init::prelude::syntax_node1
+Lean.Syntax.node2 = slean_init::core_data::init::prelude::syntax_node2
+Lean.Syntax.node3 = slean_init::core_data::init::prelude::syntax_node3
+Lean.Syntax.node5 = slean_init::core_data::init::prelude::syntax_node5
+Lean.Syntax.setArg = slean_init::core_data::init::syntax::syntax_set_arg
+Lean.Syntax.setKind = slean_init::core_data::init::prelude::syntax_set_kind
+Lean.TSyntax.getId = slean_init::core_data::init::meta::defs::tsyntax_get_id
+Lean.addMacroScope = slean_init::core_data::init::prelude::add_macro_scope
+Lean.mkAtom = slean_init::core_data::init::prelude::mk_atom
+Lean.mkCIdent = slean_init::core_data::init::meta::defs::mk_c_ident
+Lean.mkIdent = slean_init::core_data::init::meta::defs::mk_ident
+Lean.mkIdentFrom = slean_init::core_data::init::meta::defs::mk_ident_from
+Lean.mkNullNode = slean_init::core_data::init::prelude::mk_null_node
+Lean.replaceRef = slean_init::core_data::init::prelude::replace_ref
+Nat.reprFast = slean_init::core_data::init::data::repr::nat_repr_fast
+Nat.toSuperscriptString = slean_init::core_data::init::data::repr::nat_to_superscript_string
+String.toRawSubstring' = slean_init::core_data::init::prelude::string_to_raw_substring_prime
+instDecidableEqNat = slean_init::core_data::init::prelude::inst_decidable_eq_nat

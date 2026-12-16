@@ -1,0 +1,21 @@
+[package]
+name = "slean-core"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "The monad runtime every port builds on, and Lean's small core modules (Lean.PrivateName, Lean.Runtime, Lean.HeadIndex, ...) ported to safe Rust over lean-types (SAFETY.md tier 3; frontend track)"
+
+[dependencies]
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-containers = { path = "../lean-containers" }
+lean-calls = { path = "../lean-calls" }
+slean-record = { path = "../slean-record" }
+# The derived instances' runtime (gen/derived, spec 002 FR17).
+slean-data = { path = "../slean-data" }
+slean-version = { path = "../slean-version" }
+
+[dev-dependencies]
+slean-rt = { path = "../slean-rt", features = ["abi"] }

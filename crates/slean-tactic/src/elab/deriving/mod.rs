@@ -1,0 +1,25 @@
+//! `Lean.Elab.Deriving.*`: the deriving handlers.
+
+use lean_types::init::prelude::{Name, NameApi};
+
+pub mod basic;
+pub mod beq;
+pub mod dec_eq;
+pub mod from_to_json;
+pub mod hashable;
+pub mod inhabited;
+pub mod lawful_beq;
+pub mod nonempty;
+pub mod ord;
+pub mod refl_beq;
+pub mod repr;
+pub mod size_of;
+pub mod to_expr;
+pub mod util;
+
+/// The name `a.b.c` of its components.
+pub(crate) fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(crate::names::anonymous(), |n, s| {
+        Name::str(n, lean_obj::LString::new(s))
+    })
+}

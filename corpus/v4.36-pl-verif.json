@@ -1,0 +1,105 @@
+{
+  "description": "PL and systems verification tier: flagship Lean 4 verification projects on Lean v4.36.0 (Rust verification, distributed protocols, an authorization language, a verified ISA/OS), each pinned at its default branch head on Dec 12 2026.",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "AeneasVerif/aeneas",
+      "url": "https://github.com/AeneasVerif/aeneas",
+      "rev": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+      "category": "pl-verification",
+      "subdir": "backends/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "AeneasVerif/aeneas",
+      "url": "https://github.com/AeneasVerif/aeneas",
+      "rev": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+      "category": "pl-verification",
+      "subdir": "tests/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "verse-lab/veil",
+      "url": "https://github.com/verse-lab/veil",
+      "rev": "d618dab314bf67d96f78e1ef226e9b2eb45f9080",
+      "category": "pl-verification",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "cedar-policy/cedar-spec",
+      "url": "https://github.com/cedar-policy/cedar-spec",
+      "rev": "b182068fb59ab06789b565e177156b7abceeafce",
+      "category": "pl-verification",
+      "subdir": "cedar-lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mischa-thisness/physproof-system",
+      "url": "https://github.com/mischa-thisness/physproof-system",
+      "rev": "5d8c7ba274bd4877c326615eb013c3ac647444c2",
+      "category": "pl-verification",
+      "subdir": "isa",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mischa-thisness/physproof-system",
+      "url": "https://github.com/mischa-thisness/physproof-system",
+      "rev": "5d8c7ba274bd4877c326615eb013c3ac647444c2",
+      "category": "pl-verification",
+      "subdir": "os",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mischa-thisness/physproof-system",
+      "url": "https://github.com/mischa-thisness/physproof-system",
+      "rev": "5d8c7ba274bd4877c326615eb013c3ac647444c2",
+      "category": "pl-verification",
+      "subdir": "silicon",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mischa-thisness/physproof-system",
+      "url": "https://github.com/mischa-thisness/physproof-system",
+      "rev": "5d8c7ba274bd4877c326615eb013c3ac647444c2",
+      "category": "pl-verification",
+      "subdir": "os-aeneas",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    },
+    {
+      "name": "mischa-thisness/physproof-system",
+      "url": "https://github.com/mischa-thisness/physproof-system",
+      "rev": "5d8c7ba274bd4877c326615eb013c3ac647444c2",
+      "category": "pl-verification",
+      "subdir": "integration",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "Iris",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "IrisITree",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "IrisMath",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+    }
+  ]
+}

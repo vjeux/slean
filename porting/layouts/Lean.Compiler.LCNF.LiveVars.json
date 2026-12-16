@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.LiveVars", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.LiveVars":1},"ctor":"_private.Lean.Compiler.LCNF.LiveVars.0.Lean.Compiler.LCNF.Context.mk","field_reads":{"targetSet":{"Lean.Compiler.LCNF.LiveVars":3}},"fields":["targetSet","targetId"],"matched_by":{"Lean.Compiler.LCNF.LiveVars":3}}],"type":"_private.Lean.Compiler.LCNF.LiveVars.0.Lean.Compiler.LCNF.Context"}
+]}

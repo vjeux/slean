@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.ComputedFields", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.ComputedFields":1},"ctor":"Lean.Elab.ComputedFields.Context.mk","field_reads":{"compFieldVars":{"Lean.Elab.ComputedFields":4},"compFields":{"Lean.Elab.ComputedFields":2},"indices":{"Lean.Elab.ComputedFields":2},"lparams":{"Lean.Elab.ComputedFields":4},"params":{"Lean.Elab.ComputedFields":4},"toInductiveVal":{"Lean.Elab.ComputedFields":4},"val":{"Lean.Elab.ComputedFields":2}},"fields":["toInductiveVal","lparams","params","compFields","compFieldVars","indices","val"],"matched_by":{"Lean.Elab.ComputedFields":5}}],"type":"Lean.Elab.ComputedFields.Context"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.MBTC", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC":2,"Lean.Meta.Tactic.Grind.Arith.Linear.MBTC":2},"ctor":"Lean.Meta.Grind.MBTC.Context.mk","field_reads":{"eqAssignment":{"Lean.Meta.Tactic.Grind.MBTC":1},"hasTheoryVar":{"Lean.Meta.Tactic.Grind.MBTC":1},"isInterpreted":{"Lean.Meta.Tactic.Grind.MBTC":4}},"fields":["isInterpreted","hasTheoryVar","eqAssignment"],"matched_by":{"Lean.Meta.Tactic.Grind.MBTC":6}}],"type":"Lean.Meta.Grind.MBTC.Context"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.MBTC":1},"ctor":"_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.ArgInfo.mk","field_reads":{"app":{"Lean.Meta.Tactic.Grind.MBTC":2},"arg":{"Lean.Meta.Tactic.Grind.MBTC":4}},"fields":["arg","app"],"matched_by":{"Lean.Meta.Tactic.Grind.MBTC":4}}],"type":"_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.ArgInfo"}
+]}

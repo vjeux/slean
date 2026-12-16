@@ -1,0 +1,3 @@
+{"module": "Lean.Util.NumObjs", "types": [
+{"ctors":[{"built_by":{"Lean.Util.NumObjs":3},"ctor":"Lean.Expr.NumObjs.State.mk","field_reads":{"counter":{"Lean.Util.NumObjs":2},"visited":{"Lean.Util.NumObjs":1}},"fields":["visited","counter"],"matched_by":{"Lean.Util.NumObjs":2}}],"type":"Lean.Expr.NumObjs.State"}
+]}

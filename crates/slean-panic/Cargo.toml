@@ -1,0 +1,9 @@
+[package]
+name = "slean-panic"
+description = "slean's panic hook: every Rust panic reported (message, location, backtrace) and a deliberate abort; a leaf crate, so that every crate that catches panics on purpose can say so"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.Main", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.Main":2},"ctor":"Lean.Compiler.LCNF.PostponedCompileDecls.mk","field_reads":{"declNames":{"Lean.Compiler.LCNF.Main":5},"options":{"Lean.Compiler.LCNF.Main":3}},"fields":["declNames","options"],"matched_by":{"Lean.Compiler.LCNF.Main":5}}],"type":"Lean.Compiler.LCNF.PostponedCompileDecls"}
+]}

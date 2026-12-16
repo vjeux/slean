@@ -1,0 +1,449 @@
+//! The slean bootstrapper (spec 037 FR7): a small binary, not the multi-call toolchain (DEC-3),
+//! that installs a slean release where elan keeps its toolchains. It downloads the machine's
+//! archive of a release (spec 035), checks it against the release's `SHA256SUMS`, unpacks it as
+//! elan 4.5.0 does (the code `xtask release verify` runs too), and writes the toolchain's Lean
+//! core out of its store (spec 035 FR8) or, for a toolchain whose core is `lib/lean/.store.slean`,
+//! fills the region cache with it (spec 038 DEC-2), so that the first `lean` starts at once.
+#![forbid(unsafe_code)]
+
+use sha2::{Digest, Sha256};
+use std::ffi::OsStr;
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
+
+/// The repository releases come from.
+pub const REPO: &str = slean_cdn::SLEAN_REPO;
+
+/// The release platform for `(os, arch)`, as archives name it (spec 035 FR3), if slean ships one.
+pub fn platform_for(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("linux", "x86_64") => Some("linux"),
+        ("linux", "aarch64") => Some("linux_aarch64"),
+        ("macos", "aarch64") => Some("darwin_aarch64"),
+        ("macos", "x86_64") => Some("darwin"),
+        ("windows", "x86_64") => Some("windows"),
+        _ => None,
+    }
+}
+
+/// The release platform of this machine, as archives name it (spec 035 FR3), if slean ships one.
+pub fn platform() -> Option<&'static str> {
+    platform_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+/// The archive's top-level directory: `slean-4.36.0-slean.1.0.0-linux` for tag
+/// `v4.36.0-slean.1.0.0` (spec 035 FR3).
+pub fn stem(tag: &str, platform: &str) -> String {
+    format!("slean-{}-{platform}", tag.trim_start_matches('v'))
+}
+
+/// The directory elan installs `<repo>:<tag>` into, under `$ELAN_HOME/toolchains`:
+/// `vjeux--slean---v4.36.0-slean.1.0.0`.
+pub fn toolchain_dir_name(repo: &str, tag: &str) -> String {
+    format!("{}---{tag}", repo.replace('/', "--"))
+}
+
+/// `$ELAN_HOME`, else `~/.elan`.
+pub fn elan_home() -> Option<PathBuf> {
+    std::env::var_os("ELAN_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| PathBuf::from(h).join(".elan"))
+        })
+}
+
+/// The digest `SHA256SUMS` gives `name` (lines `<hex>  <name>`).
+pub fn sums_entry(sums: &str, name: &str) -> Option<String> {
+    sums.lines().find_map(|l| {
+        let (hex, n) = l.split_once(char::is_whitespace)?;
+        (n.trim_start_matches([' ', '*']) == name).then(|| hex.to_ascii_lowercase())
+    })
+}
+
+/// The SHA-256 of a file, lowercase hex.
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>())
+}
+
+/// elan 4.5.0's `is_plain_name`: one normal component not ending with `.` or ` `.
+pub fn is_plain_name(c: Component<'_>) -> bool {
+    match c {
+        Component::Normal(name) => {
+            let mut parsed = Path::new(name).components();
+            matches!(parsed.next(), Some(Component::Normal(_)))
+                && parsed.next().is_none()
+                && !name.to_string_lossy().ends_with(['.', ' '])
+        }
+        _ => false,
+    }
+}
+
+/// elan 4.5.0's `strip_first_dir`.
+pub fn strip_first_dir(path: &Path) -> Result<PathBuf, String> {
+    let mut components = path.components();
+    components.next();
+    let mut rel = PathBuf::new();
+    for c in components {
+        match c {
+            Component::CurDir => {}
+            c if is_plain_name(c) => rel.push(c),
+            _ => return Err(format!("invalid path in archive: '{}'", path.display())),
+        }
+    }
+    Ok(rel)
+}
+
+/// elan 4.5.0's symlink rule: a target of plain names (and `.`) only, so the link's own
+/// directory or below.
+pub fn symlink_is_contained(target: &Path) -> bool {
+    target
+        .components()
+        .all(|c| c == Component::CurDir || is_plain_name(c))
+}
+
+/// What [`unpack_like_elan`] wrote.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Unpacked {
+    pub files: u64,
+    pub dirs: u64,
+    pub symlinks: u64,
+    pub bytes: u64,
+}
+
+/// Unpacks a tar stream into `dest` the way elan 4.5.0's `unpack_without_first_dir` does, and
+/// checks what elan does not: every entry under the one directory `top`, only files,
+/// directories and symlinks (spec 035 FR3).
+pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacked, String> {
+    let mut archive = tar::Archive::new(r);
+    let mut u = Unpacked::default();
+    let e = |e: std::io::Error| format!("tar: {e}");
+    for entry in archive.entries().map_err(e)? {
+        let mut entry = entry.map_err(e)?;
+        let rel = entry.path().map_err(e)?.into_owned();
+        if rel.components().next() != Some(Component::Normal(OsStr::new(top))) {
+            return Err(format!(
+                "'{}' is outside the archive's top-level directory {top}",
+                rel.display()
+            ));
+        }
+        let stripped = strip_first_dir(&rel)?;
+        let kind = entry.header().entry_type();
+        if stripped.as_os_str().is_empty() && !kind.is_dir() {
+            return Err(format!("invalid path in archive: '{}'", rel.display()));
+        }
+        if kind.is_hard_link() {
+            return Err(format!(
+                "unsupported hard link in archive: '{}'",
+                rel.display()
+            ));
+        }
+        if kind.is_symlink() {
+            let target = entry.link_name().map_err(e)?;
+            if !target.as_ref().is_some_and(|t| symlink_is_contained(t)) {
+                return Err(format!("invalid symlink in archive: '{}'", rel.display()));
+            }
+            u.symlinks += 1;
+        } else if kind.is_dir() {
+            u.dirs += 1;
+        } else if kind.is_file() {
+            u.files += 1;
+            u.bytes += entry.header().size().map_err(e)?;
+        } else {
+            return Err(format!("'{}': an entry of type {kind:?}", rel.display()));
+        }
+        let full = dest.join(&stripped);
+        if let Some(parent) = full.parent()
+            && !parent.exists()
+        {
+            std::fs::create_dir_all(parent).map_err(e)?;
+        }
+        entry
+            .unpack(&full)
+            .map_err(|err| format!("{}: {err}", rel.display()))?;
+    }
+    Ok(u)
+}
+
+/// Unpacks a `.tar.zst` archive as [`unpack_like_elan`] does, decompressing with the libzstd linked
+/// in (a machine need not have the `zstd` program).
+pub fn unpack_archive(archive: &Path, dest: &Path, top: &str) -> Result<Unpacked, String> {
+    let f = std::fs::File::open(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    let r = std::io::BufReader::with_capacity(1 << 20, f);
+    let mut z = zstd::stream::read::Decoder::with_buffer(r)
+        .map_err(|e| format!("{}: {e}", archive.display()))?;
+    // Any window `zstd --long` writes.
+    z.window_log_max(31)
+        .map_err(|e| format!("{}: {e}", archive.display()))?;
+    unpack_like_elan(std::io::BufReader::with_capacity(1 << 20, z), dest, top)
+}
+
+/// Where a release's assets are: `https://github.com/<repo>/releases/download/<tag>`, or a
+/// local copy (`file:///dir`) holding the same files.
+#[derive(Clone, Debug)]
+pub struct Install {
+    pub repo: String,
+    pub tag: String,
+    /// The assets' base URL; `None` for the repository's release.
+    pub base_url: Option<String>,
+    pub elan_home: PathBuf,
+    pub curl: PathBuf,
+    /// Replace an installed toolchain of the same name.
+    pub force: bool,
+    /// Fill the region cache with the toolchain's Lean core (spec 038 DEC-2), so that its first
+    /// `lean` reads it as is; `--no-fill` leaves that to the first `lean`.
+    pub fill: bool,
+}
+
+/// What [`install`] did.
+#[derive(Clone, Debug)]
+pub struct Installed {
+    pub dir: PathBuf,
+    pub toolchain: String,
+    pub unpacked: Option<Unpacked>,
+    pub core_written: bool,
+    /// The Lean core's modules written to the region cache (spec 038 DEC-2): `Some(0)` when
+    /// there was nothing to write or no fill was asked for, `None` when the region cache is off.
+    pub core_cached: Option<usize>,
+}
+
+/// The latest release's tag, from GitHub's API.
+pub fn latest_tag(repo: &str, curl: &Path) -> Result<String, String> {
+    let url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let out = std::process::Command::new(curl)
+        .args(["-fsSL", "--retry", "3", "--proto", "=https"])
+        .arg(&url)
+        .output()
+        .map_err(|e| format!("{}: {e}", curl.display()))?;
+    if !out.status.success() {
+        return Err(format!(
+            "curl {url}: {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let v: serde_json::Value =
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("{url}: {e}"))?;
+    v["tag_name"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| format!("{url}: no tag_name"))
+}
+
+/// Installs `opts.tag` for this machine (FR7): downloaded into `$ELAN_HOME/tmp`, checked against
+/// `SHA256SUMS`, unpacked beside its place and renamed into it, its Lean core written out.
+pub fn install(opts: &Install) -> Result<Installed, String> {
+    let platform = platform().ok_or_else(|| {
+        format!(
+            "slean has no release for {} {}",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )
+    })?;
+    let stem = stem(&opts.tag, platform);
+    let name = format!("{stem}.tar.zst");
+    let toolchain = toolchain_dir_name(&opts.repo, &opts.tag);
+    let toolchains = opts.elan_home.join("toolchains");
+    let dir = toolchains.join(&toolchain);
+    if dir.join("bin").is_dir() && !opts.force {
+        let core_written = slean_cdn::core::hydrate(&dir.join("lib/lean"))?;
+        let core_cached = fill(opts, &dir)?;
+        return Ok(Installed {
+            dir,
+            toolchain,
+            unpacked: None,
+            core_written,
+            core_cached,
+        });
+    }
+    let base = opts.base_url.clone().unwrap_or_else(|| {
+        format!(
+            "https://github.com/{}/releases/download/{}",
+            opts.repo, opts.tag
+        )
+    });
+    let tmp = opts.elan_home.join("tmp");
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let sums_path = tmp.join(format!("{stem}.SHA256SUMS"));
+    slean_cdn::curl(&opts.curl, &format!("{base}/SHA256SUMS"), &sums_path, false)?;
+    let sums = std::fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&sums_path);
+    let want = sums_entry(&sums, &name).ok_or_else(|| format!("SHA256SUMS: no {name}"))?;
+    let archive = tmp.join(&name);
+    if !archive.is_file() || sha256_file(&archive)? != want {
+        slean_cdn::curl(&opts.curl, &format!("{base}/{name}"), &archive, true)?;
+    }
+    let got = sha256_file(&archive)?;
+    if got != want {
+        let _ = std::fs::remove_file(&archive);
+        return Err(format!("{name}: sha256 {got}, but SHA256SUMS says {want}"));
+    }
+    std::fs::create_dir_all(&toolchains).map_err(|e| format!("{}: {e}", toolchains.display()))?;
+    let part = toolchains.join(format!(".{toolchain}.part.{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&part);
+    let unpacked = unpack_archive(&archive, &part, &stem).inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&part);
+    })?;
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    std::fs::rename(&part, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let _ = std::fs::remove_file(&archive);
+    let core_written = slean_cdn::core::hydrate(&dir.join("lib/lean"))?;
+    let core_cached = fill(opts, &dir)?;
+    Ok(Installed {
+        dir,
+        toolchain,
+        unpacked: Some(unpacked),
+        core_written,
+        core_cached,
+    })
+}
+
+/// spec 038 DEC-2: the installed toolchain's Lean core into the region cache, unless `--no-fill`.
+fn fill(opts: &Install, dir: &Path) -> Result<Option<usize>, String> {
+    if !opts.fill {
+        return Ok(Some(0));
+    }
+    slean_cdn::core::fill(&dir.join("lib/lean"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("slean-install-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A release directory holding a tiny archive for this machine and its `SHA256SUMS`.
+    fn release(d: &Path, tag: &str, corrupt: bool) -> String {
+        let stem = stem(tag, platform().unwrap());
+        let mut b = tar::Builder::new(Vec::new());
+        for (path, body, mode) in [
+            (format!("{stem}/bin/lean"), "#!/bin/sh\n", 0o755),
+            (format!("{stem}/lib/lean/Init.olean"), "olean", 0o644),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(body.len() as u64);
+            h.set_mode(mode);
+            h.set_entry_type(tar::EntryType::Regular);
+            b.append_data(&mut h, &path, body.as_bytes()).unwrap();
+        }
+        let tarball = b.into_inner().unwrap();
+        let rel = d.join("release");
+        std::fs::create_dir_all(&rel).unwrap();
+        let archive = rel.join(format!("{stem}.tar.zst"));
+        let z = zstd::encode_all(&tarball[..], 1).unwrap();
+        std::fs::write(&archive, z).unwrap();
+        let mut sum = sha256_file(&archive).unwrap();
+        if corrupt {
+            sum = "0".repeat(64);
+        }
+        std::fs::write(rel.join("SHA256SUMS"), format!("{sum}  {stem}.tar.zst\n")).unwrap();
+        format!("file://{}", rel.display())
+    }
+
+    /// spec 037 FR7: the bootstrapper installs a release from its assets where elan finds it,
+    /// checked against `SHA256SUMS`, and refuses an archive whose digest differs.
+    #[test]
+    fn the_bootstrapper_installs_a_checked_release_for_elan() {
+        if platform().is_none() {
+            return;
+        }
+        let d = scratch("ok");
+        let tag = "v4.36.0-slean.9.9.9";
+        let opts = Install {
+            repo: REPO.into(),
+            tag: tag.into(),
+            base_url: Some(release(&d, tag, false)),
+            elan_home: d.join("elan"),
+            curl: "curl".into(),
+            force: false,
+            fill: true,
+        };
+        let done = install(&opts).unwrap();
+        assert_eq!(done.toolchain, "vjeux--slean---v4.36.0-slean.9.9.9");
+        assert_eq!(done.dir, d.join("elan/toolchains").join(&done.toolchain));
+        assert_eq!(
+            std::fs::read(done.dir.join("lib/lean/Init.olean")).unwrap(),
+            b"olean"
+        );
+        assert_eq!(done.unpacked.unwrap().files, 2);
+        assert!(!done.core_written, "no store in this archive");
+        assert_eq!(
+            done.core_cached,
+            Some(0),
+            "no .store.slean to fill the region cache from"
+        );
+        let again = install(&opts).unwrap();
+        assert!(again.unpacked.is_none(), "installed already");
+        let bad = scratch("bad");
+        let opts = Install {
+            base_url: Some(release(&bad, tag, true)),
+            elan_home: bad.join("elan"),
+            ..opts
+        };
+        assert!(install(&opts).unwrap_err().contains("SHA256SUMS says"));
+        assert!(
+            !bad.join("elan/toolchains/vjeux--slean---v4.36.0-slean.9.9.9")
+                .exists()
+        );
+        let _ = std::fs::remove_dir_all(d);
+        let _ = std::fs::remove_dir_all(bad);
+    }
+
+    /// spec 037 FR7: names follow spec 035's archives and elan's toolchain directories.
+    #[test]
+    fn names_follow_releases_and_elan() {
+        assert_eq!(
+            stem("v4.36.0-slean.1.0.0", "linux"),
+            "slean-4.36.0-slean.1.0.0-linux"
+        );
+        assert_eq!(
+            toolchain_dir_name("vjeux/slean", "v4.36.0-slean.1.0.0"),
+            "vjeux--slean---v4.36.0-slean.1.0.0"
+        );
+        let sums = "ab12  slean-4.36.0-slean.1.0.0-linux.tar.zst\ncd34  other\n";
+        assert_eq!(
+            sums_entry(sums, "slean-4.36.0-slean.1.0.0-linux.tar.zst").as_deref(),
+            Some("ab12")
+        );
+        assert_eq!(sums_entry(sums, "missing"), None);
+    }
+
+    /// spec 035 FR3, FR9: `platform_for` maps all five release architectures to elan's target names.
+    #[test]
+    fn platform_for_names_all_five_release_architectures() {
+        assert_eq!(platform_for("linux", "x86_64"), Some("linux"));
+        assert_eq!(platform_for("linux", "aarch64"), Some("linux_aarch64"));
+        assert_eq!(platform_for("macos", "aarch64"), Some("darwin_aarch64"));
+        assert_eq!(platform_for("macos", "x86_64"), Some("darwin"));
+        assert_eq!(platform_for("windows", "x86_64"), Some("windows"));
+        assert_eq!(platform_for("linux", "riscv64"), None);
+        assert_eq!(
+            platform(),
+            platform_for(std::env::consts::OS, std::env::consts::ARCH)
+        );
+    }
+}

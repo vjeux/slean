@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec":1},"ctor":"_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.Literal.mk","field_reads":{"n":{"Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec":99},"value":{"Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec":109}},"fields":["n","value"],"matched_by":{"Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec":109}}],"type":"_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.Literal"}
+]}

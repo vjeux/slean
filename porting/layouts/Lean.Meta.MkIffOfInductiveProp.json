@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.MkIffOfInductiveProp", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.MkIffOfInductiveProp":1},"ctor":"_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.Shape.mk","field_reads":{"neqs":{"Lean.Meta.MkIffOfInductiveProp":2},"variablesKept":{"Lean.Meta.MkIffOfInductiveProp":2}},"fields":["variablesKept","neqs"],"matched_by":{"Lean.Meta.MkIffOfInductiveProp":2}}],"type":"_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.Shape"}
+]}

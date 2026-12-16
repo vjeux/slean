@@ -1,0 +1,29 @@
+[package]
+name = "slean-kernel-lean"
+description = "Lean's C++ kernel ported to Rust over Lean objects: the kernel the elaborator calls, with identical allocations, timeouts and exceptions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-rt = { path = "../slean-rt" }
+# The speculative checks (spec 013 FR9): `addDecl`'s kernel check hook and the handles it passes.
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-env = { path = "../slean-env" }
+# The fast kernel on `addDecl` (spec 014 FR15, `SLEAN_KERNEL=nbe`, `SLEAN_DEBUG=fast-kernel-check`).
+slean-config = { path = "../slean-config" }
+slean-kernel = { path = "../slean-kernel" }
+slean-term = { path = "../slean-term" }
+num-bigint = { workspace = true }
+slean-version = { path = "../slean-version" }
+
+
+[dev-dependencies]
+libc = { workspace = true }
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

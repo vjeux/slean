@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.AuxLemma", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.AuxLemma":2},"ctor":"Lean.Meta.AuxLemmaKey.mk","field_reads":{"defeq":{"Lean.Meta.Tactic.AuxLemma":3},"isPrivate":{"Lean.Meta.Tactic.AuxLemma":3},"type":{"Lean.Meta.Tactic.AuxLemma":3}},"fields":["type","isPrivate","defeq"],"matched_by":{"Lean.Meta.Tactic.AuxLemma":3}}],"type":"Lean.Meta.AuxLemmaKey"}
+]}

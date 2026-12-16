@@ -1,0 +1,248 @@
+//! spec 014 FR28: the memory the heavy declarations of a run hold together, at most.
+//!
+//! A worker of a run whose values, environments, overlay and caches pass [`HEAVY_FROM`] in the
+//! middle of a declaration's check is heavy: it registers what it holds with the run's gate, in
+//! steps of [`HEAVY_STEP`]. When the run's heavy workers together pass the gate's budget and its
+//! declaration is not the oldest of theirs (so that one of them always runs), its check stops,
+//! its session gives its bytes back, and the declaration is deferred: checked again, with the
+//! bytes it had reached reserved, when the heavy workers leave room for them. A worker never waits
+//! holding memory (waiting, 64 of 88 workers held 95 GiB on the CFSG closure, gruszka-verify).
+//! Its session's reset gives its part back. A run of many workers keeps checking its light
+//! declarations at full width and its heavy ones (computations of `decide +kernel` certificates,
+//! up to 9 GiB a worker on the CFSG closure) a few at a time, rather than all at once past the
+//! machine's memory.
+
+use std::collections::BTreeSet;
+use std::sync::{Mutex, MutexGuard};
+
+/// The bytes from which a worker is heavy (a Mathlib check's workers stay under 200 MiB).
+pub(crate) const HEAVY_FROM: usize = 128 << 20;
+
+/// The growth a heavy worker registers at a time.
+pub(crate) const HEAVY_STEP: usize = 32 << 20;
+
+/// A worker's claim on its run's gate: the bytes it registered and its ticket (0: none).
+pub(crate) struct Claim {
+    pub gate: std::sync::Arc<HeavyGate>,
+    pub held: usize,
+    pub ticket: u64,
+}
+
+impl Claim {
+    /// Gives back what the claim registered.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn release(&mut self) {
+        if self.ticket != 0 {
+            self.gate.release(self.ticket, self.held);
+            self.ticket = 0;
+            self.held = 0;
+            // The session it was gave back what it held: the C library's arenas keep it
+            // otherwise (spec 014 FR28).
+            crate::alloc::trim_system_heap();
+        }
+    }
+}
+
+/// A run's heavy workers' budget: what they hold together, and which declarations are theirs.
+pub(crate) struct HeavyGate {
+    budget: usize,
+    state: Mutex<HeavyState>,
+}
+
+#[derive(Default)]
+struct HeavyState {
+    /// The bytes the heavy workers registered.
+    used: usize,
+    /// Their tickets, the oldest first.
+    heavy: BTreeSet<u64>,
+    next: u64,
+}
+
+impl HeavyGate {
+    pub(crate) fn new(budget: usize) -> HeavyGate {
+        HeavyGate {
+            budget,
+            state: Mutex::new(HeavyState::default()),
+        }
+    }
+
+    /// The gate of a run: a budget of `SLEAN_TUNE=nbe-heavy-budget-mib`, or of three quarters of
+    /// the memory the machine and the process's cgroup have available when the run starts (the
+    /// light workers, under [`HEAVY_FROM`] each, and the margin take the rest); none when that is
+    /// not known.
+    pub(crate) fn for_run() -> Option<HeavyGate> {
+        let budget = match slean_config::tune::<usize>("nbe-heavy-budget-mib") {
+            Some(mib) => mib.saturating_mul(1 << 20),
+            None => available_memory()? / 4 * 3,
+        };
+        Some(HeavyGate::new(budget))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HeavyState> {
+        self.state.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Registers the `more` bytes the worker of `ticket` (a new ticket when 0, written back) grew
+    /// by, which it holds already. Returns `false` when the heavy workers are then past the
+    /// budget and its declaration is not the oldest of theirs: its check stops, its session gives
+    /// its bytes back, and the declaration is checked again when there is room
+    /// ([`HeavyGate::try_reserve`]), rather than wait holding them.
+    pub(crate) fn grow(&self, ticket: &mut u64, more: usize) -> bool {
+        let mut st = self.lock();
+        if *ticket == 0 {
+            st.next += 1;
+            *ticket = st.next;
+            st.heavy.insert(*ticket);
+        }
+        st.used += more;
+        st.used <= self.budget || st.heavy.first() == Some(ticket)
+    }
+
+    /// Takes room for the `bytes` a deferred declaration of `ticket` reached: when the heavy
+    /// workers leave it, hold nothing, or are all younger (it is then the oldest, and they stop
+    /// at their next growth).
+    pub(crate) fn try_reserve(&self, ticket: u64, bytes: usize) -> bool {
+        let mut st = self.lock();
+        let room = st.used + bytes <= self.budget
+            || st.heavy.is_empty()
+            || st.heavy.first().is_some_and(|&t| ticket < t);
+        if room {
+            st.heavy.insert(ticket);
+            st.used += bytes;
+        }
+        room
+    }
+
+    /// Gives back the `held` bytes of the worker of `ticket`.
+    pub(crate) fn release(&self, ticket: u64, held: usize) {
+        let mut st = self.lock();
+        st.used = st.used.saturating_sub(held);
+        st.heavy.remove(&ticket);
+    }
+
+    /// The heavy workers' bytes and their number.
+    pub(crate) fn held(&self) -> (usize, usize) {
+        let st = self.lock();
+        (st.used, st.heavy.len())
+    }
+
+    pub(crate) fn budget(&self) -> usize {
+        self.budget
+    }
+}
+
+/// The bytes the machine has available (`MemAvailable`) or, when less, the room under the
+/// memory limits of the process's cgroup and its ancestors (cgroup v2: `memory.max` less
+/// `memory.current`); `None` when neither is known.
+pub(crate) fn available_memory() -> Option<usize> {
+    let machine = std::fs::read_to_string("/proc/meminfo").ok().and_then(|s| {
+        let line = s.lines().find(|l| l.starts_with("MemAvailable:"))?;
+        let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+        Some(kb.saturating_mul(1024))
+    });
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
+        .ok()
+        .and_then(|s| cgroup_room(&s, &|p| std::fs::read_to_string(p).ok()));
+    let room = match (machine, cgroup) {
+        (Some(a), Some(b)) => a.min(b),
+        (a, b) => a.or(b)?,
+    };
+    Some(usize::try_from(room).unwrap_or(usize::MAX))
+}
+
+/// The room under the memory limits of the cgroup v2 path in `proc_cgroup` (the contents of
+/// `/proc/self/cgroup`) and its ancestors, its files read with `read`.
+fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
+    let path = proc_cgroup
+        .lines()
+        .find_map(|l| l.strip_prefix("0::"))?
+        .trim_end_matches('/');
+    let mut room: Option<u64> = None;
+    let mut p = path;
+    loop {
+        let dir = format!("/sys/fs/cgroup{p}");
+        let max = read(&format!("{dir}/memory.max")).and_then(|s| s.trim().parse::<u64>().ok());
+        let current =
+            read(&format!("{dir}/memory.current")).and_then(|s| s.trim().parse::<u64>().ok());
+        if let (Some(max), Some(current)) = (max, current) {
+            let r = max.saturating_sub(current);
+            room = Some(room.map_or(r, |x| x.min(r)));
+        }
+        match p.rfind('/') {
+            Some(i) if !p.is_empty() => p = &p[..i],
+            _ => break,
+        }
+    }
+    room
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR28: a heavy worker past the budget is deferred (its bytes stay registered
+    /// until its session gives them back), and the oldest heavy declaration never is.
+    #[test]
+    fn a_heavy_worker_past_the_budget_is_deferred_but_never_the_oldest() {
+        let gate = HeavyGate::new(100);
+        let mut first = 0;
+        assert!(gate.grow(&mut first, 80));
+        // The oldest grows past the budget.
+        assert!(gate.grow(&mut first, 60));
+        assert_eq!(gate.held(), (140, 1));
+        let mut second = 0;
+        assert!(!gate.grow(&mut second, 50), "the second is deferred");
+        assert_eq!(gate.held(), (190, 2));
+        gate.release(second, 50);
+        assert_eq!(gate.held(), (140, 1));
+        // No room for its 50 bytes while the first holds 140.
+        assert!(!gate.try_reserve(second, 50));
+        gate.release(first, 140);
+        assert!(gate.try_reserve(second, 50));
+        assert_eq!(gate.held(), (50, 1));
+    }
+
+    /// spec 014 FR28: a deferred declaration older than every heavy worker running takes its
+    /// room past the budget (they are deferred at their next growth).
+    #[test]
+    fn the_oldest_deferred_declaration_runs_past_the_budget() {
+        let gate = HeavyGate::new(100);
+        let (mut a, mut b) = (0, 0);
+        assert!(gate.grow(&mut a, 10));
+        assert!(gate.grow(&mut b, 10));
+        assert!(gate.grow(&mut a, 70));
+        assert!(!gate.grow(&mut b, 30), "b is deferred");
+        gate.release(b, 40);
+        assert!(!gate.try_reserve(b, 40), "a is older and holds the budget");
+        gate.release(a, 80);
+        let mut c = 0;
+        assert!(gate.grow(&mut c, 90));
+        assert!(gate.try_reserve(b, 40), "b is older than c");
+        assert_eq!(gate.held(), (130, 2));
+        assert!(!gate.grow(&mut c, 40), "c is deferred at its next growth");
+    }
+
+    /// spec 014 FR28: the room under a cgroup's limits is the least over it and its ancestors
+    /// that have one.
+    #[test]
+    fn the_room_of_a_cgroup_is_its_tightest_ancestors() {
+        let files = |p: &str| -> Option<String> {
+            Some(
+                match p {
+                    "/sys/fs/cgroup/a/memory.max" => "1000",
+                    "/sys/fs/cgroup/a/memory.current" => "400",
+                    "/sys/fs/cgroup/a/b/memory.max" => "max",
+                    "/sys/fs/cgroup/a/b/memory.current" => "300",
+                    "/sys/fs/cgroup/memory.max" => "10000",
+                    "/sys/fs/cgroup/memory.current" => "1000",
+                    _ => return None,
+                }
+                .to_string(),
+            )
+        };
+        assert_eq!(cgroup_room("0::/a/b\n", &files), Some(600));
+        assert_eq!(cgroup_room("0::/\n", &files), Some(9000));
+        assert_eq!(cgroup_room("1:memory:/x\n", &files), None);
+    }
+}

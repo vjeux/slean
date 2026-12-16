@@ -1,0 +1,79 @@
+# Multi-version overrides for slean-linter (spec 036 FR2, FR4).
+# Read ONLY by `cargo xtask abi-gen --exports --lean-version <V>` when V != 4.36.
+# `hold` / `pending`: the version's own compiled declaration runs (its source drifted from v4.36's port).
+# v4.33 and v4.34 (port-drift 4.33 -> 4.35; 4.34 matches 4.33):
+<=4.34 Lean.Linter.checkDeprecated = hold
+<=4.34 Lean.Linter.constructorNameAsVariable._lam_0 = hold
+<=4.34 Lean.Linter.unusedSimpArgs._lam_0 = hold
+# v4.33 only (4.34 matches 4.35):
+<=4.33 Lean.Linter.CheckUnivs.checkUnivsLinter._lam_0 = hold
+<=4.33 Lean.Linter.getAllLints = hold
+<=4.33 Lean.Linter.EnvLinter.formatLinterResults = hold
+<=4.33 Lean.withSetOptionIn = hold
+# v4.33's Lean.Linter.PersistentLintLog has one initFn (lintLogExt, another hygiene hash): with v4.36's
+# lintLogExt initFn held there (port-drift), abi-gen matched it to the codeQualityLogExt one, whose port
+# exists from v4.35 only. That one is held too, so v4.33 runs its compiled initFn.
+<=4.33 _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2 = hold
+# Lean.Linter.CodeQuality.Frontend: v4.34's own (it differs from v4.35's; the Rust module is v4.35+):
+<=4.34 Lean.Linter.CodeQuality.getPackageCheck = hold
+<=4.34 Lean.Linter.CodeQuality.getPackageChecks = hold
+<=4.34 Lean.Linter.CodeQuality.runPackageChecks = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
+<=4.34 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = hold
+# Lean.Linter.Deprecated: its initFn lambdas changed arity in v4.35, so hold the initFn on <= 4.34
+# (both 4.33's and 4.34's hygiene hashes, plus 4.36's) so the version's compiled initFn registers
+# `@[deprecated]` with its own compiled lambdas (spec 036 FR4).
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = hold
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1161159230._hygCtx._hyg.2 = hold
+==4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.2338762012._hygCtx._hyg.2 = hold
+# v4.37 rewrote Lean.Linter.Deprecated's `deprecatedAttr` initFn (v4.37.0-rc2: findConstVal?, lambdas under
+# another hygiene hash): with the initFn (held above) its v4.36 Rust lambdas are held too, v4.37's compiled
+# ones run.
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# CoreInternal's initFn redone for v4.37 (its linter set gains linter.csimpNoncomputable and
+# linter.redundantVisibility under if_else_ge_4_37!): the Rust port runs there too.
+>=4.37 _private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2 = init_startup::init_fn_core_internal_linter_set
+# ---- port-drift 4.36 → 4.37: ports whose Lean source 4.37 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+>=4.37 Lean.Linter.EnvLinter.getAllDecls = pending
+>=4.37 Lean.Linter.EnvLinter.getDeclsInPackage = pending
+>=4.37 Lean.Linter.checkDeprecated = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+>=4.37 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# ---- end of port-drift 4.37 ----
+# ---- port-drift 4.36 → 4.35: ports whose Lean source 4.35 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+<=4.35 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.35 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.35 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.35 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.35 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# ---- end of port-drift 4.35 ----
+# ---- port-drift 4.36 → 4.34: ports whose Lean source 4.34 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+<=4.34 Lean.Linter.constructorNameAsVariable = pending
+<=4.34 Lean.Linter.unusedSimpArgs = pending
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+# ---- end of port-drift 4.34 ----
+# ---- port-drift 4.36 → 4.33: ports whose Lean source 4.33 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
+<=4.33 Lean.Linter.CheckUnivs.checkUnivsLinter = pending
+<=4.33 Lean.Linter.addBuiltinLinterSet = pending
+<=4.33 Lean.Linter.constructorNameAsVariable = pending
+<=4.33 Lean.Linter.unusedSimpArgs = pending
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.33 _private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = pending
+<=4.33 _private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2 = pending
+# ---- end of port-drift 4.33 ----

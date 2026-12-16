@@ -1,0 +1,343 @@
+//! `bv_decide`'s bitblasting by slean-sat's flat bitblaster (spec 028 FR9): a `BVLogicalExpr`
+//! read once into slean-sat's arenas, bitblasted to a flat AIG with exactly the nodes of
+//! `Std.Tactic.BVDecide`'s bitblaster, and turned into CNF with exactly `AIG.toCNF`'s clauses,
+//! with no Lean object built in between.
+//!
+//! - `Std.Tactic.BVDecide.Reflect.verifyBVExpr` (src/Std/Tactic/BVDecide/Reflect.lean, Copyright
+//!   (c) 2024 Lean FRO, LLC, Apache 2.0), which `bv_decide`'s proof term evaluates: the CNF goes
+//!   straight into the flat LRAT buffer, then the certificate, then the check.
+//! - [`read`] and [`slean_sat::bitblast::bitblast`] for the tactic's own bitblasting
+//!   (`lratBitblaster`).
+//!
+//! An expression with a number beyond the flat structures (a width or a variable index past
+//! 32 bits), a CNF the LRAT buffer cannot hold, or a certificate slean-sat's parser rejects goes
+//! to the compiled original, so every verdict is Lean's.
+
+use lean_obj::{LString, Nat as LNat, Value};
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+    BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOpView,
+};
+use slean_sat::aig::FxHashMap;
+use slean_sat::bitblast::{
+    BinOp, BinPred, BoolId, BoolNode, BvId, BvNode, GateOp, Pred, Problem, UnOp,
+};
+use slean_sat::lrat::Nat;
+
+slean_version::if_else_ge_4_37!({
+    /// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
+    /// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
+    pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVLogicalExprView as BoolExprView, Gate,
+    };
+} else {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
+        BoolExpr, BoolExprView, Gate,
+    };
+    /// `Std.Tactic.BVDecide.BVLogicalExpr`.
+    pub type BVLogicalExpr = BoolExpr<BVPred>;
+});
+
+/// Widths and indices past this are left to the compiled original.
+const LIMIT: u64 = 1 << 32;
+
+/// A number the flat structures hold exactly.
+fn small(n: &LNat) -> Option<u64> {
+    n.to_small().map(|v| v as u64).filter(|&v| v <= LIMIT)
+}
+
+/// A distance or an index, saturated: past `u64::MAX` it selects the same bits.
+fn saturated(n: &LNat) -> u64 {
+    n.to_small().map_or(u64::MAX, |v| v as u64)
+}
+
+/// `n % m` for `m > 0`.
+fn rem(n: &LNat, m: u64) -> u64 {
+    match n.to_small() {
+        Some(v) => v as u64 % m,
+        None => n
+            .limbs()
+            .expect("a big number")
+            .iter()
+            .rev()
+            .fold(0u128, |acc, &l| ((acc << 64) | l as u128) % m as u128) as u64,
+    }
+}
+
+/// The little-endian limbs of a constant, without leading zeros.
+fn limbs(n: &LNat) -> Vec<u64> {
+    match n.to_small() {
+        Some(0) => Vec::new(),
+        Some(v) => vec![v as u64],
+        None => n.limbs().expect("a big number").to_vec(),
+    }
+}
+
+/// Reads a `BVLogicalExpr` into arenas, each Lean object once.
+#[derive(Default)]
+struct Reader {
+    p: Problem,
+    bv_memo: FxHashMap<usize, BvId>,
+    bool_memo: FxHashMap<usize, BoolId>,
+}
+
+impl Reader {
+    fn bv_operands(e: &BVExpr) -> ([&BVExpr; 2], usize) {
+        match e.view() {
+            BVExprView::Var { .. } | BVExprView::Const { .. } => ([e, e], 0),
+            BVExprView::Extract { expr, .. }
+            | BVExprView::Un { operand: expr, .. }
+            | BVExprView::Replicate { expr, .. } => ([expr, expr], 1),
+            BVExprView::Bin { lhs, rhs, .. }
+            | BVExprView::Append { lhs, rhs, .. }
+            | BVExprView::ShiftLeft { lhs, rhs, .. }
+            | BVExprView::ShiftRight { lhs, rhs, .. }
+            | BVExprView::ArithShiftRight { lhs, rhs, .. } => ([lhs, rhs], 2),
+            BVExprView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    fn bv(&mut self, root: &BVExpr) -> Option<BvId> {
+        let mut stack: Vec<(&BVExpr, bool)> = vec![(root, false)];
+        while let Some((e, expanded)) = stack.pop() {
+            let addr = e.as_obj().addr();
+            if self.bv_memo.contains_key(&addr) {
+                continue;
+            }
+            let (ops, n) = Self::bv_operands(e);
+            if !expanded {
+                stack.push((e, true));
+                for op in ops[..n].iter().rev() {
+                    if !self.bv_memo.contains_key(&op.as_obj().addr()) {
+                        stack.push((op, false));
+                    }
+                }
+                continue;
+            }
+            let id = |r: &Reader, o: &BVExpr| r.bv_memo[&o.as_obj().addr()];
+            let node = match e.view() {
+                BVExprView::Var { w, idx } => BvNode::Var {
+                    w: small(w)?,
+                    idx: small(idx)?,
+                },
+                BVExprView::Const { w, val } => BvNode::Const {
+                    w: small(w)?,
+                    limbs: limbs(<LNat as Value>::cast_ref(val.as_obj())),
+                },
+                BVExprView::Extract {
+                    w,
+                    start,
+                    len,
+                    expr,
+                } => BvNode::Extract {
+                    w: small(w)?,
+                    start: saturated(start),
+                    len: small(len)?,
+                    expr: id(self, expr),
+                },
+                BVExprView::Bin { w, lhs, op, rhs } => BvNode::Bin {
+                    w: small(w)?,
+                    lhs: id(self, lhs),
+                    op: match op {
+                        BVBinOp::And => BinOp::And,
+                        BVBinOp::Or => BinOp::Or,
+                        BVBinOp::Xor => BinOp::Xor,
+                        BVBinOp::Add => BinOp::Add,
+                        BVBinOp::Mul => BinOp::Mul,
+                        BVBinOp::Udiv => BinOp::Udiv,
+                        BVBinOp::Umod => BinOp::Umod,
+                    },
+                    rhs: id(self, rhs),
+                },
+                BVExprView::Un { w, op, operand } => {
+                    let w = small(w)?;
+                    let rot = |n: &LNat| if w == 0 { 0 } else { rem(n, w) };
+                    BvNode::Un {
+                        w,
+                        op: match op.view() {
+                            BVUnOpView::Not => UnOp::Not,
+                            BVUnOpView::RotateLeft { n } => UnOp::RotateLeft(rot(n)),
+                            BVUnOpView::RotateRight { n } => UnOp::RotateRight(rot(n)),
+                            BVUnOpView::ArithShiftRightConst { n } => {
+                                UnOp::ArithShiftRightConst(saturated(n))
+                            }
+                            BVUnOpView::Reverse => UnOp::Reverse,
+                            BVUnOpView::Clz => UnOp::Clz,
+                            BVUnOpView::Cpop => UnOp::Cpop,
+                            BVUnOpView::_Phantom(..) => unreachable!(),
+                        },
+                        expr: id(self, operand),
+                    }
+                }
+                BVExprView::Append { l, r, w, lhs, rhs } => BvNode::Append {
+                    l: small(l)?,
+                    r: small(r)?,
+                    w: small(w)?,
+                    lhs: id(self, lhs),
+                    rhs: id(self, rhs),
+                },
+                BVExprView::Replicate {
+                    w,
+                    w_prime,
+                    n,
+                    expr,
+                } => BvNode::Replicate {
+                    w: small(w)?,
+                    w2: small(w_prime)?,
+                    n: small(n)?,
+                    expr: id(self, expr),
+                },
+                BVExprView::ShiftLeft { m, n, lhs, rhs } => BvNode::ShiftLeft {
+                    m: small(m)?,
+                    n: small(n)?,
+                    lhs: id(self, lhs),
+                    rhs: id(self, rhs),
+                },
+                BVExprView::ShiftRight { m, n, lhs, rhs } => BvNode::ShiftRight {
+                    m: small(m)?,
+                    n: small(n)?,
+                    lhs: id(self, lhs),
+                    rhs: id(self, rhs),
+                },
+                BVExprView::ArithShiftRight { m, n, lhs, rhs } => BvNode::ArithShiftRight {
+                    m: small(m)?,
+                    n: small(n)?,
+                    lhs: id(self, lhs),
+                    rhs: id(self, rhs),
+                },
+                BVExprView::_Phantom(..) => unreachable!(),
+            };
+            let id = self.p.bv(node);
+            self.bv_memo.insert(addr, id);
+        }
+        Some(self.bv_memo[&root.as_obj().addr()])
+    }
+
+    fn pred(&mut self, p: &BVPred) -> Option<Pred> {
+        Some(match p.view() {
+            BVPredView::Bin { lhs, op, rhs, .. } => Pred::Bin {
+                lhs: self.bv(lhs)?,
+                op: match op {
+                    BVBinPred::Eq => BinPred::Eq,
+                    BVBinPred::Ult => BinPred::Ult,
+                },
+                rhs: self.bv(rhs)?,
+            },
+            BVPredView::GetLsbD { expr, idx, .. } => Pred::GetLsbD {
+                expr: self.bv(expr)?,
+                idx: saturated(idx),
+            },
+            BVPredView::_Phantom(..) => unreachable!(),
+        })
+    }
+
+    fn bool_operands(e: &BVLogicalExpr) -> ([&BVLogicalExpr; 3], usize) {
+        match e.view() {
+            BoolExprView::Literal { .. } | BoolExprView::Const { .. } => ([e, e, e], 0),
+            BoolExprView::Not { a0 } => ([a0, a0, a0], 1),
+            BoolExprView::Gate { a1, a2, .. } => ([a1, a2, a2], 2),
+            BoolExprView::Ite { a0, a1, a2 } => ([a0, a1, a2], 3),
+            BoolExprView::_Phantom(..) => unreachable!(),
+        }
+    }
+
+    fn boolean(&mut self, root: &BVLogicalExpr) -> Option<BoolId> {
+        let mut stack: Vec<(&BVLogicalExpr, bool)> = vec![(root, false)];
+        while let Some((e, expanded)) = stack.pop() {
+            let addr = e.as_obj().addr();
+            if self.bool_memo.contains_key(&addr) {
+                continue;
+            }
+            let (ops, n) = Self::bool_operands(e);
+            if !expanded {
+                stack.push((e, true));
+                for op in ops[..n].iter().rev() {
+                    if !self.bool_memo.contains_key(&op.as_obj().addr()) {
+                        stack.push((op, false));
+                    }
+                }
+                continue;
+            }
+            let id = |r: &Reader, o: &BVLogicalExpr| r.bool_memo[&o.as_obj().addr()];
+            let node = match e.view() {
+                BoolExprView::Literal { a0 } => BoolNode::Literal(self.pred(a0)?),
+                BoolExprView::Const { a0 } => BoolNode::Const(a0),
+                BoolExprView::Not { a0 } => BoolNode::Not(id(self, a0)),
+                BoolExprView::Gate { a0, a1, a2 } => BoolNode::Gate(
+                    match a0 {
+                        Gate::And => GateOp::And,
+                        Gate::Xor => GateOp::Xor,
+                        Gate::Beq => GateOp::Beq,
+                        Gate::Or => GateOp::Or,
+                    },
+                    id(self, a1),
+                    id(self, a2),
+                ),
+                BoolExprView::Ite { a0, a1, a2 } => {
+                    BoolNode::Ite(id(self, a0), id(self, a1), id(self, a2))
+                }
+                BoolExprView::_Phantom(..) => unreachable!(),
+            };
+            let id = self.p.bool(node);
+            self.bool_memo.insert(addr, id);
+        }
+        Some(self.bool_memo[&root.as_obj().addr()])
+    }
+}
+
+/// `expr` in slean-sat's arenas, with its root; `None` for a number beyond them.
+pub fn read(expr: &BVLogicalExpr) -> Option<(Problem, BoolId)> {
+    let mut r = Reader::default();
+    let root = r.boolean(expr)?;
+    Some((r.p, root))
+}
+
+/// The flat verdict of `verifyBVExpr`; `None` when the original must decide.
+fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> Option<bool> {
+    let (p, root) = read(bv)?;
+    let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
+    let bytes = cert.as_str().as_bytes();
+    let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len() + bytes.len() / 3);
+    let mut ok = true;
+    let mut clauses = 0u64;
+    aig.to_cnf(out, |c| {
+        clauses += 1;
+        if ok {
+            ok = prob
+                .push_formula_clause(c.iter().map(|&(v, b)| (Nat::Small(v), b)))
+                .is_ok();
+        }
+    });
+    // spec 001 FR5: a heartbeat per node and per clause, where Lean's bitblaster allocates
+    // several objects for each.
+    lean_obj::charge(aig.len() as u64 + clauses);
+    if !ok {
+        return None;
+    }
+    slean_sat::lrat::parse(bytes, &mut prob).ok()?;
+    Some(crate::lrat::check_charged(&prob))
+}
+
+/// Whether the flat bitblaster runs: `SLEAN_OFF=sat-bitblast` switches it off, and both callers
+/// run Std's compiled code.
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| !slean_config::off("sat-bitblast"))
+}
+
+/// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
+/// <= v4.35 (spec 036 FR4).
+type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LString });
+
+/// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
+/// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
+/// indices), so the flat AIG's CNF is the one `verifyCert` gets.
+pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
+    let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
+    if enabled()
+        && let Some(v) = verify_flat(&bv, cert_ref)
+    {
+        return v;
+    }
+    crate::exports::std_tactic_bvdecide_reflect::originals::verify_bv_expr(bv, cert)
+}
