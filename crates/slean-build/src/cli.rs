@@ -31,10 +31,10 @@ options:
                     previous build's times), without building
   -h, --help        this message";
 
+/// What `lake build` would run at once (spec 031 FR37: `LEAN_NUM_THREADS`, else the machine's
+/// parallelism).
 fn default_jobs() -> usize {
-    std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
+    crate::lake::native::lake_jobs(&|k| std::env::var(k).ok())
 }
 
 /// `Lake.reportResult`'s list of failed jobs: the modules whose job logged an error.

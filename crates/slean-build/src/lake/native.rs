@@ -276,7 +276,7 @@ fn run_build_mode(plan: &Plan, inv: &Invocation, mode: BuildMode) -> i32 {
         super::cdn::fill(plan);
     }
     let opts = BuildOptions {
-        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        jobs: lake_jobs(&env_var),
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
         verbose: inv.opts.verbose,
@@ -1060,7 +1060,7 @@ fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
 /// (its report's failures).
 fn silent_dry_run() -> BuildOptions {
     BuildOptions {
-        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        jobs: lake_jobs(&env_var),
         rehash: false,
         no_build: false,
         verbose: false,
@@ -1342,7 +1342,7 @@ fn prepare_setup(
 /// Builds the imports of `edited` and prints its setup, as `lake setup-file` does: its exit code.
 fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation) -> i32 {
     let opts = BuildOptions {
-        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        jobs: lake_jobs(&env_var),
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
         verbose: false,
@@ -1590,6 +1590,17 @@ pub(super) fn elan_binary() -> Option<String> {
 
 fn env_var(k: &str) -> Option<String> {
     std::env::var(k).ok()
+}
+
+/// How many jobs a build runs at once: as many as Lean's task pool has threads, which bounds
+/// Lake's own build (`LEAN_NUM_THREADS`, a positive number; else the machine's parallelism).
+/// perf-corpus-lake: with `LEAN_NUM_THREADS=8` on 192 cores, stock Lake kept ~8.5 cores busy
+/// while slean's build ran ~92 `lean` processes at once.
+pub(crate) fn lake_jobs(env_var: &dyn Fn(&str) -> Option<String>) -> usize {
+    env_var("LEAN_NUM_THREADS")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()))
 }
 
 /// `envToBool?` (`Lake.Config.InstallPath`).
@@ -1984,6 +1995,27 @@ mod tests {
         );
         assert_eq!(unhandled_option(&s(&["-K", "a=b", "--old"])), Some("--old"));
         assert_eq!(unhandled_option(&s(&["-U"])), Some("-U"));
+    }
+
+    /// spec 031 FR37: a build runs as many jobs at once as Lean's task pool has threads
+    /// (`LEAN_NUM_THREADS`), the machine's parallelism without it or with a value that is no
+    /// positive number.
+    #[test]
+    fn jobs_follow_lean_num_threads() {
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let with = |v: Option<&'static str>| {
+            lake_jobs(&move |k: &str| {
+                (k == "LEAN_NUM_THREADS")
+                    .then_some(v)
+                    .flatten()
+                    .map(str::to_string)
+            })
+        };
+        assert_eq!(with(Some("8")), 8);
+        assert_eq!(with(Some(" 3 ")), 3);
+        assert_eq!(with(None), cores);
+        assert_eq!(with(Some("0")), cores);
+        assert_eq!(with(Some("lots")), cores);
     }
 
     /// spec 031 FR15: Lake's artifact cache, when Lake writes it for every package
