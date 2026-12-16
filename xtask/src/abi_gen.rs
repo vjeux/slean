@@ -5318,6 +5318,8 @@ fn safe_views(
             let Some(hand) = crate::migrate_types::migrated_file(m) else {
                 continue;
             };
+            // Nothing regenerates its file: its items are checked against this view instead.
+            crate::migrate_types::verify(m, code.get(m).map_or("", String::as_str))?;
             let rel = lean_abi_gen::types::module_path(m);
             let parts: Vec<&str> = rel
                 .split("::")
