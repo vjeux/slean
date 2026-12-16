@@ -2149,15 +2149,18 @@ fn write_exports(
             }
         }
         if !is_default && minor.minor() >= 37 {
-            // spec 036 FR4: Lake, Grind-Elab, and Tactic-Do run as compiled originals on >= v4.37
-            // (their Rust modules are gated behind `if_lt_4_37!`), and SemanticHighlighting is
+            // spec 036 FR4: Lake, grind's tactic frontend (slean-tactic-meta's grind_elab, the former
+            // slean-grind-elab) and Tactic-Do run as compiled originals on >= v4.37 (their Rust
+            // modules are gated behind `if_lt_4_37!`), and SemanticHighlighting is
             // gated out of `slean-server`. slean-grind's ports run there except the ones its
             // ports-compat.txt holds (cutsat, CommRing, start-up, port-drift).
             let skip_37: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
                     (krate == "slean-lake" && m.as_str() != "Lake.Build.Actions")
-                        || matches!(krate.as_str(), "slean-grind-elab" | "slean-tactic-do")
+                        || krate == "slean-tactic-do"
+                        || (krate == "slean-tactic-meta"
+                            && is_module_tree(m, "Lean.Elab.Tactic.Grind"))
                         || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
                         || m.as_str()
                             == "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
@@ -8375,7 +8378,10 @@ const WITH_USED: &str = "crates/lean-abi-gen/with-used.txt";
 /// spec 036 FR4: the modules of Lean's `do` elaborator (`Lean.Elab.Do`, `Lean.Elab.BuiltinDo` and
 /// their submodules), which run as compiled originals on <= v4.34.
 fn is_do_elaborator_module(m: &str) -> bool {
-    ["Lean.Elab.Do", "Lean.Elab.BuiltinDo"]
-        .iter()
-        .any(|p| m == *p || m.strip_prefix(p).is_some_and(|r| r.starts_with('.')))
+    is_module_tree(m, "Lean.Elab.Do") || is_module_tree(m, "Lean.Elab.BuiltinDo")
+}
+
+/// Whether `m` is the module `root` or one of its submodules.
+fn is_module_tree(m: &str, root: &str) -> bool {
+    m == root || m.strip_prefix(root).is_some_and(|r| r.starts_with('.'))
 }

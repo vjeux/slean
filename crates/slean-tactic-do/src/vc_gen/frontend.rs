@@ -1295,7 +1295,7 @@ pub fn eval_sym_vcgen(
     use lean_types::lean_std::tactic::r#do::syntax::ConfigApi;
     use lean_types::monad::GrindFamily;
     use slean_core::m;
-    let goal = slean_grind_elab::basic::get_main_goal(t)?;
+    let goal = slean_tactic_meta::grind_elab::basic::get_main_goal(t)?;
     let args = parse_args(t.inner_mut(), stx, goal.mvar_id())?;
     let (goal2, args2) = (goal.clone(), args.clone());
     let k = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
@@ -1318,7 +1318,7 @@ pub fn eval_sym_vcgen(
         Ok(Value::into_obj(res))
     });
     let result: DriverResult =
-        ::lean_obj::retype(slean_grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k))?);
+        ::lean_obj::retype(slean_tactic_meta::grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k))?);
     if let Some(frame_stx) = result.unmatched_frames().iter().next() {
         return slean_tactic::calls::throw_error_at(
             t.inner_mut().inner_mut(),
@@ -1343,8 +1343,8 @@ pub fn eval_sym_vcgen(
         Ok(Value::into_obj(lean_types::List::from_vec(goals)))
     });
     let new_goals: lean_types::List<Goal> =
-        ::lean_obj::retype(slean_grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k2))?);
-    slean_grind_elab::basic::replace_main_goal(t, new_goals).map(drop)
+        ::lean_obj::retype(slean_tactic_meta::grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k2))?);
+    slean_tactic_meta::grind_elab::basic::replace_main_goal(t, new_goals).map(drop)
 }
 
 crate::name! {
@@ -1698,15 +1698,15 @@ pub fn elab_vcgen(
         let k = lean_obj::closure::Closure::from_monadic_fn_local::<
             lean_types::monad::GrindTacticFamily,
         >(0, move |gt, _| {
-            let goals = slean_grind_elab::basic::get_unsolved_goals(gt)
+            let goals = slean_tactic_meta::grind_elab::basic::get_unsolved_goals(gt)
                 .map_err(Value::into_obj)?;
             if goals.iter().next().is_some() {
-                slean_grind_elab::basic::eval_grind_tactic(gt, step.clone())
+                slean_tactic_meta::grind_elab::basic::eval_grind_tactic(gt, step.clone())
                     .map_err(Value::into_obj)?;
             }
             Ok(lean_obj::Obj::boxed(0))
         });
-        let p = slean_grind_elab::basic::entry_grind_tactic_m_run_at_goal(
+        let p = slean_tactic_meta::grind_elab::basic::entry_grind_tactic_m_run_at_goal(
             t,
             goal,
             params,

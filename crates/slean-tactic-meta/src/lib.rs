@@ -45,6 +45,15 @@ pub fn init_ports() {
 
 pub mod auto_try_startup;
 pub mod deriving_type_name;
+
+// Lean's grind tactic frontend, merged from the former slean-grind-elab crate (spec 016 FR58).
+// spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled
+// originals run there; it is built on v4.36 only.
+slean_version::if_ge_4_36! {
+slean_version::if_lt_4_37! {
+pub mod grind_elab;
+}
+}
 #[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
