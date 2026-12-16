@@ -4684,6 +4684,198 @@ pub fn run(args: &Args) -> Result<(), String> {
         um_wrong.is_empty(),
         um_wrong.join("\n\n"),
     );
+    // 63. A cache service's artifacts downloaded when a module is restored (spec 031 FR47,
+    // `resolveArtifact`): a package's outputs saved in a seed cache (`LAKE_ARTIFACT_CACHE`), served
+    // by a mock S3 service, and its mappings alone recorded with the service and scope (as `lake
+    // cache get --mappings-only` records them); a build without the build directory downloads
+    // each artifact (`Fetched`, the downloads logged), and an artifact whose bytes do not match
+    // its hash, or one the service does not have, leaves Lake's note on the mapping and the module
+    // built (or failing under `--no-build`). Each natively (`.olean` artifacts, `SLEAN_OLEAN=1`,
+    // whose names are Lake hashes) and with stock Lake's output and exit code, hashes and
+    // directories aside.
+    let dl = scratch.join("cache-download");
+    let _ = std::fs::remove_dir_all(&dl);
+    let dl_log = dl.join("native.log");
+    let dl_log_arg = format!("lake-native={}", dl_log.to_string_lossy());
+    let mut dl_wrong = Vec::new();
+    let hex16 = |s: &str| -> String {
+        // Each run of 16 hexadecimal digits (a Lake hash) as `<h>`, and the input's 7 as `<i>`.
+        let mut out = String::new();
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            let run = b[i..]
+                .iter()
+                .take_while(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+                .count();
+            if run == 16 {
+                out.push_str("<h>");
+                i += 16;
+            } else if run == 7 && i > 0 && b[i - 1] == b'\'' && b.get(i + 7) == Some(&b'\'') {
+                out.push_str("<i>");
+                i += 7;
+            } else if run > 0 {
+                out.push_str(&s[i..i + run]);
+                i += run;
+            } else {
+                let ch = s[i..].chars().next().unwrap_or(' ');
+                out.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+        out
+    };
+    for case in ["ok", "mismatch", "missing", "missing-no-build"] {
+        let mut outcomes = Vec::new();
+        for side in ["native", "own"] {
+            let root = dl.join(case).join(side);
+            let ws = root.join("ws");
+            self::write(
+                &ws.join("lakefile.toml"),
+                "name = \"dl\"\ndefaultTargets = [\"Dl\"]\n\n[[lean_lib]]\nname = \"Dl\"\n",
+            )?;
+            self::write(&ws.join("Dl.lean"), "import Dl.B\ndef a := b + 1\n")?;
+            self::write(&ws.join("Dl/B.lean"), "def b := 1\n")?;
+            let seed = root.join("seed-cache");
+            let seed_s = seed.to_string_lossy().into_owned();
+            let mut env: Vec<(&str, &str)> = vec![native_env[0], ("SLEAN_OLEAN", "1")];
+            if side == "own" {
+                env.push(REFERENCE);
+            }
+            run_in(&ws, &lake, &["update"], &env)?;
+            let mut seed_env = env.clone();
+            seed_env.extend([
+                ("LAKE_ARTIFACT_CACHE", "true"),
+                ("LAKE_CACHE_DIR", seed_s.as_str()),
+            ]);
+            run_in(&ws, &lake, &["build"], &seed_env)?;
+            // The service: every seed artifact at `/a/dl/<hash>.art`.
+            let mut routes: Vec<(String, Vec<u8>)> = Vec::new();
+            let mut names: Vec<String> = std::fs::read_dir(seed.join("artifacts"))
+                .map_err(|e| e.to_string())?
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            for (k, n) in names.iter().enumerate() {
+                let hash = n.split('.').next().unwrap_or("");
+                let mut bytes =
+                    std::fs::read(seed.join("artifacts").join(n)).map_err(|e| e.to_string())?;
+                if case == "mismatch"
+                    && n.ends_with(".ilean")
+                    && k == names
+                        .iter()
+                        .position(|x| x.ends_with(".ilean"))
+                        .unwrap_or(0)
+                {
+                    bytes.extend_from_slice(b" ");
+                }
+                if case.starts_with("missing") && n.ends_with(".c") {
+                    continue;
+                }
+                routes.push((format!("/a/dl/{hash}.art"), bytes));
+            }
+            let url = mock_files(routes)?;
+            let config = root.join("lake-config.toml");
+            self::write(
+                &config,
+                &format!(
+                    "[[cache.service]]\nname = \"mock\"\nkind = \"s3\"\nartifactEndpoint = \"{url}/a\"\nrevisionEndpoint = \"{url}/r\"\n"
+                ),
+            )?;
+            // The mappings alone, with the service and scope.
+            let cache = root.join("cache");
+            for e in std::fs::read_dir(seed.join("outputs/dl"))
+                .map_err(|e| e.to_string())?
+                .flatten()
+            {
+                let text = std::fs::read_to_string(e.path()).map_err(|e| e.to_string())?;
+                let mut v: serde_json::Value =
+                    serde_json::from_str(&text).map_err(|e| e.to_string())?;
+                if let Some(o) = v.as_object_mut() {
+                    o.insert("service".into(), "mock".into());
+                    o.insert("scope".into(), "dl".into());
+                }
+                self::write(
+                    &cache.join("outputs/dl").join(e.file_name()),
+                    &v.to_string(),
+                )?;
+            }
+            let _ = std::fs::remove_dir_all(ws.join(".lake/build"));
+            let cache_s = cache.to_string_lossy().into_owned();
+            let config_s = config.to_string_lossy().into_owned();
+            let mut run_env = env.clone();
+            run_env.extend([
+                ("LAKE_CACHE_DIR", cache_s.as_str()),
+                ("LAKE_CONFIG", config_s.as_str()),
+            ]);
+            if side == "native" {
+                run_env.push(("SLEAN_LOG", dl_log_arg.as_str()));
+            }
+            let _ = std::fs::remove_file(&dl_log);
+            let args: &[&str] = if case == "missing-no-build" {
+                &["build", "-v", "--no-build"]
+            } else {
+                &["build", "-v"]
+            };
+            let o = run_in(&ws, &lake, args, &run_env)?;
+            let path = std::fs::read_to_string(&dl_log).unwrap_or_default();
+            let mut restored: Vec<String> = Vec::new();
+            for f in [
+                "lib/lean/Dl.olean",
+                "lib/lean/Dl/B.olean",
+                "lib/lean/Dl.ilean",
+                "ir/Dl.c",
+            ] {
+                if ws.join(".lake/build").join(f).exists() {
+                    restored.push(f.to_string());
+                }
+            }
+            let root_s = root.to_string_lossy().into_owned();
+            let host = url.trim_start_matches("http://").to_string();
+            // (Each side's own mock service, its port; a build's time.)
+            let norm = |s: &str| {
+                let s = hex16(&s.replace(&root_s, "<root>").replace(&host, "<service>"));
+                s.lines()
+                    .map(|l| match (l.rfind(" ("), l.ends_with(')')) {
+                        (Some(at), true)
+                            if l[at + 2..l.len() - 1]
+                                .trim_end_matches("ms")
+                                .trim_end_matches('s')
+                                .chars()
+                                .all(|c| c.is_ascii_digit() || c == '.') =>
+                        {
+                            format!("{} (<time>)", &l[..at])
+                        }
+                        _ => l.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            outcomes.push((
+                o.code,
+                unordered_jobs(&norm(&o.out)),
+                norm(&o.err),
+                restored,
+                path,
+            ));
+        }
+        let (n, own) = (&outcomes[0], &outcomes[1]);
+        if (n.0, &n.1, &n.2, &n.3) != (own.0, &own.1, &own.2, &own.3)
+            || !n.4.lines().last().is_some_and(|l| l.starts_with("native:"))
+        {
+            dl_wrong.push(format!(
+                "{case}: {}native exit {} (restored {:?}):\n{}\n{}\nLake's own exit {} ({:?}):\n{}\n{}",
+                n.4, n.0, n.3, n.1, n.2, own.0, own.3, own.1, own.2
+            ));
+        }
+    }
+    step(
+        63,
+        "a cache service's artifacts downloaded when a module is restored, as stock Lake (FR47)",
+        dl_wrong.is_empty(),
+        dl_wrong.join("\n\n"),
+    );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
@@ -5778,6 +5970,40 @@ fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
         }
     });
     Ok(format!("http://127.0.0.1:{port}/v1"))
+}
+
+/// A mock file server on 127.0.0.1 (spec 031 FR47's check): each request's path answered with its
+/// bytes (HTTP 200), any other with a 404, until the check ends; its URL.
+fn mock_files(routes: Vec<(String, Vec<u8>)>) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = l.local_addr().map_err(|e| e.to_string())?.port();
+    std::thread::spawn(move || {
+        for stream in l.incoming() {
+            let Ok(mut s) = stream else { continue };
+            let mut req = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                match s.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => req.extend_from_slice(&buf[..n]),
+                }
+            }
+            let text = String::from_utf8_lossy(&req);
+            let path = text.split_whitespace().nth(1).unwrap_or("").to_string();
+            let (status, body): (&str, &[u8]) = match routes.iter().find(|(p, _)| *p == path) {
+                Some((_, b)) => ("200 OK", b),
+                None => ("404 Not Found", b"Not Found"),
+            };
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = s.write_all(head.as_bytes());
+            let _ = s.write_all(body);
+        }
+    });
+    Ok(format!("http://127.0.0.1:{port}"))
 }
 
 /// A build log compared without the order parallel jobs finish in: each monitor line's job number

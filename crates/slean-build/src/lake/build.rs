@@ -4023,16 +4023,18 @@ impl Plan {
             ));
         }
         // spec 031 FR47: restored from Lake's artifact cache, when it has the module's outputs.
-        if !opts.dry_run
-            && let Some(log) = self.restore_from_cache(
-                i,
-                trace.hash,
-                saved.as_ref().and_then(|s| s.as_ref().ok()),
-            )?
-        {
+        let mut pre_log: Vec<LogEntry> = Vec::new();
+        let restored = if opts.dry_run {
+            Restore::Miss(Vec::new())
+        } else {
+            self.restore_from_cache(i, trace.hash, saved.as_ref().and_then(|s| s.as_ref().ok()))?
+        };
+        if let Restore::Miss(log) = restored {
+            pre_log = log;
+        } else if let Restore::Done(verb, log) = restored {
             let k = self.take_index(finished, opts, 2);
             if opts.lake_output {
-                self.lake_report(k, "Reused", &m.name.to_string(), None, &log, opts);
+                self.lake_report(k, verb, &m.name.to_string(), None, &log, opts);
             }
             let out = self.outputs(i, false, true)?;
             let export = ExportInfo::new(m, &out, &info)?;
@@ -4050,10 +4052,11 @@ impl Plan {
                 // `Lake.Build.Common`'s check under `--no-build`: the job fails with this error
                 // (and Lake exits with `noBuildCode`).
                 let k = self.take_index(finished, opts, 2);
-                let log = [LogEntry {
+                let mut log = pre_log.clone();
+                log.push(LogEntry {
                     level: "error".into(),
                     message: "target is out-of-date and needs to be rebuilt".into(),
-                }];
+                });
                 self.lake_report_failed(k, &m.name.to_string(), 0, &log, opts);
             }
             return Err(format!(
@@ -4072,10 +4075,13 @@ impl Plan {
             Ok(log) => log,
             Err(e) => {
                 if opts.lake_output && !fail_log.is_empty() {
-                    // Lake's report of a failed job: its log replayed at trace level.
+                    // Lake's report of a failed job: its log replayed at trace level (what the
+                    // cache lookup logged first).
                     let k = self.take_index(finished, opts, 2);
                     let ms = start.elapsed().as_millis() as u64;
-                    self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log, opts);
+                    let mut shown = pre_log.clone();
+                    shown.extend(fail_log.iter().cloned());
+                    self.lake_report_failed(k, &m.name.to_string(), ms, &shown, opts);
                 }
                 return Err(e);
             }
@@ -4096,12 +4102,15 @@ impl Plan {
         let k = self.take_index(finished, opts, 2);
         built.fetch_add(1, Ordering::Relaxed);
         if opts.lake_output {
+            // (What the cache lookup logged comes first; the trace keeps the build's log only.)
+            let mut shown = pre_log;
+            shown.extend(tf.log.iter().cloned());
             self.lake_report(
                 k,
                 "Built",
                 &m.name.to_string(),
                 Some(start.elapsed().as_millis() as u64),
-                &tf.log,
+                &shown,
                 opts,
             );
         } else {
@@ -4226,96 +4235,99 @@ impl Plan {
 
     /// spec 031 FR47: an out-of-date module of a package that reads Lake's artifact cache, restored
     /// from it as `fetchFromCache?` restores it (`getArtifacts?`): its outputs found by the saved
-    /// trace's (when its input hash is the module's) or by the cache's mapping under the package's
-    /// scope, each artifact in `artifacts/`; then the module's old outputs cleared, the artifacts
-    /// copied into the build directory (all of them: slean reads a module where its library
-    /// directory holds it, DIFFERENCES.md), each with its `.hash` file, and a fetch trace written.
-    /// The log: each artifact's `found artifact in cache` and `restored artifact from cache to`
-    /// entries (trace level). A module kept natively is restored from its `.slean` file (`s`,
-    /// leftover `.olean` and `.ir` files of it removed, since they would shadow it), else from its
-    /// `.olean` files; a mapping of a cache service (whose artifacts Lake would download) is not
-    /// used. `None`: nothing to restore.
+    /// trace's (when its input hash is the module's and its artifacts are all in `artifacts/`;
+    /// otherwise nothing is logged) or by the cache's mapping under the package's scope, whose
+    /// missing artifacts its cache service, if any, is asked for (`resolveArtifact`: each logged
+    /// as downloaded, checked against its hash, made read-only; the job then `Fetched`). A mapping
+    /// whose outputs cannot all be had leaves Lake's note (`input '…' found in package artifact
+    /// cache, but some output(s) have issues:`, trace level) and nothing restored. Restored: the
+    /// module's old outputs cleared, the artifacts copied into the build directory (all of them:
+    /// slean reads a module where its library directory holds it, DIFFERENCES.md), each with its
+    /// `.hash` file, and a fetch trace written; each artifact logged as `found artifact in cache`
+    /// and `restored artifact from cache to` (trace level). A module kept natively is restored from
+    /// its `.slean` file (`s`, leftover `.olean` and `.ir` files of it removed, since they would
+    /// shadow it), else from its `.olean` files.
     fn restore_from_cache(
         &self,
         i: usize,
         input: Hash,
         saved: Option<&TraceFile>,
-    ) -> Result<Option<Vec<LogEntry>>, String> {
+    ) -> Result<Restore, String> {
         let Some(ac) = &self.art_cache else {
-            return Ok(None);
+            return Ok(Restore::Miss(Vec::new()));
         };
         let m = &self.modules[i];
         let Some(pc) = ac.pkgs.get(m.pkg).filter(|c| c.readable) else {
-            return Ok(None);
+            return Ok(Restore::Miss(Vec::new()));
         };
         let arts = ac.dir.join("artifacts");
-        // The outputs: the saved trace's, else the mapping's.
-        let mut from_trace = false;
-        let data = match saved {
-            Some(t) if t.dep_hash == input && t.outputs.is_some() => {
-                from_trace = true;
-                t.outputs.clone().unwrap_or_default()
-            }
-            _ => {
-                let file = ac
-                    .dir
-                    .join("outputs")
-                    .join(&pc.scope)
-                    .join(format!("{}.json", input.hex()));
-                let Ok(text) = std::fs::read_to_string(&file) else {
-                    return Ok(None);
-                };
-                let Ok(v) = serde_json::from_str::<Value>(&text) else {
-                    return Ok(None);
-                };
-                // (A cache service's mapping: its artifacts are all here, `artifact_cache_unconsulted`
-                // checked, so nothing is downloaded.)
-                v.get("data").cloned().unwrap_or_default()
-            }
-        };
-        let name_of = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_string);
-        let oleans: Vec<String> = data
-            .get("o")
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
-        // What to restore, in `restoreAllArtifacts`' order: (artifact, build file).
-        let mut plan: Vec<(String, PathBuf)> = Vec::new();
-        let slean = name_of("s").filter(|_| self.native_slean);
-        match &slean {
-            Some(s) => plan.push((s.clone(), m.slean.clone())),
-            None => {
-                let files = [&m.olean, &m.olean_server, &m.olean_private];
-                if oleans.is_empty() {
-                    return Ok(None);
+        // `getArtifactsUsingTrace?`: the saved trace's outputs, all already in the cache.
+        let mut found: Option<(Value, Vec<(String, PathBuf)>, bool)> = None;
+        if let Some(t) = saved
+            && t.dep_hash == input
+            && let Some(data) = &t.outputs
+            && let Some(plan) = self.cache_restore_plan(i, data)
+            && plan.iter().all(|(a, _)| arts.join(a).is_file())
+        {
+            found = Some((data.clone(), plan, true));
+        }
+        let mut log: Vec<LogEntry> = Vec::new();
+        let mut fetched = false;
+        if found.is_none() {
+            // `getArtifactsUsingCache?`: the mapping, its service's artifacts downloaded.
+            let file = ac
+                .dir
+                .join("outputs")
+                .join(&pc.scope)
+                .join(format!("{}.json", input.hex()));
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                return Ok(Restore::Miss(log));
+            };
+            let Ok(v) = serde_json::from_str::<Value>(&text) else {
+                return Ok(Restore::Miss(log));
+            };
+            let data = v.get("data").cloned().unwrap_or_default();
+            let service = v.get("service").and_then(Value::as_str).map(str::to_string);
+            let scope = match (
+                v.get("scope").and_then(Value::as_str),
+                v.get("repo").and_then(Value::as_str),
+            ) {
+                (Some(s), _) => Some(super::cache_service::Scope::Str(s.to_string())),
+                (None, Some(r)) => Some(super::cache_service::Scope::Repo(r.to_string())),
+                (None, None) => None,
+            };
+            let Some(plan) = self.cache_restore_plan(i, &data) else {
+                return Ok(Restore::Miss(log));
+            };
+            for (art, _) in &plan {
+                if let Err(issues) = resolve_artifact(
+                    &arts,
+                    art,
+                    service.as_deref(),
+                    scope.as_ref(),
+                    &mut log,
+                    &mut fetched,
+                ) {
+                    let mut msg = format!(
+                        "input '{}' found in package artifact cache, but some output(s) have issues:",
+                        &input.hex()[..7]
+                    );
+                    for e in issues {
+                        msg.push_str(&format!("\n- {}", e.message));
+                    }
+                    log.push(LogEntry {
+                        level: "trace".into(),
+                        message: msg,
+                    });
+                    return Ok(Restore::Miss(log));
                 }
-                for (o, f) in oleans.iter().zip(files) {
-                    plan.push((o.clone(), f.clone()));
-                }
             }
+            found = Some((data, plan, false));
         }
-        let Some(ilean) = name_of("i") else {
-            return Ok(None);
+        let Some((data, plan, from_trace)) = found else {
+            return Ok(Restore::Miss(log));
         };
-        plan.push((ilean, m.ilean.clone()));
-        if slean.is_none() {
-            if let Some(rs) = name_of("rs") {
-                plan.push((rs, m.ir_sig.clone()));
-            }
-            if let Some(r) = name_of("r") {
-                plan.push((r, m.ir.clone()));
-            }
-        }
-        if let Some(c) = name_of("c") {
-            plan.push((c, m.c.clone()));
-        }
-        if plan.iter().any(|(a, _)| !arts.join(a).is_file()) {
-            return Ok(None);
-        }
+        let native = plan.iter().any(|(a, _)| a.ends_with(".slean"));
         if pc.writable && from_trace {
             let entry = super::cache_cmd::Entry {
                 input: input.hex(),
@@ -4323,8 +4335,9 @@ impl Plan {
             };
             let _ = super::cache_cmd::write_map_as(&ac.dir, &pc.scope, &[entry], None, None, false);
         }
-        // `clearOutputArtifacts`, then the fetch trace (unless the saved trace is the module's).
-        if !(from_trace && saved.is_some_and(|t| t.dep_hash == input)) {
+        // `replayCachedIfUpToDate`, else `clearOutputArtifacts` and the fetch trace.
+        let up_to_date = saved.is_some_and(|t| t.dep_hash == input);
+        if !up_to_date {
             for f in [
                 &m.ltar,
                 &m.olean,
@@ -4348,7 +4361,7 @@ impl Plan {
             };
             tf.write(&m.trace_file)
                 .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
-        } else if slean.is_some() {
+        } else if native {
             // (Leftover `.olean` and `.ir` files would shadow the restored `.slean`.)
             for f in [
                 &m.olean,
@@ -4360,7 +4373,6 @@ impl Plan {
                 let _ = std::fs::remove_file(f);
             }
         }
-        let mut log = Vec::new();
         for (art, file) in plan {
             let src = arts.join(&art);
             if file.exists() {
@@ -4390,7 +4402,69 @@ impl Plan {
                 let _ = std::fs::write(hash_file(&file), h);
             }
         }
-        Ok(Some(log))
+        // `replayCachedIfUpToDate` replays (or reuses) an up-to-date trace; a download fetched.
+        let verb = if fetched {
+            "Fetched"
+        } else if up_to_date && saved.is_some_and(|t| !(t.synthetic && t.log.is_empty())) {
+            "Replayed"
+        } else {
+            "Reused"
+        };
+        let mut log = log;
+        if up_to_date
+            && verb == "Replayed"
+            && let Some(t) = saved
+        {
+            let mut replayed = t.log.clone();
+            replayed.append(&mut log);
+            log = replayed;
+        }
+        Ok(Restore::Done(verb, log))
+    }
+
+    /// spec 031 FR47: what a module's cached outputs `data` restore, in `restoreAllArtifacts`'
+    /// order: (artifact, build file) for its `.slean` (`s`, natively) or `.olean` files, its
+    /// `.ilean`, its `.ir.sig` and `.ir` (not natively: the `.slean` holds them) and its `.c`;
+    /// `None` when they lack the module's own file or its `.ilean`.
+    fn cache_restore_plan(&self, i: usize, data: &Value) -> Option<Vec<(String, PathBuf)>> {
+        let m = &self.modules[i];
+        let name_of = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_string);
+        let oleans: Vec<String> = data
+            .get("o")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut plan: Vec<(String, PathBuf)> = Vec::new();
+        let slean = name_of("s").filter(|_| self.native_slean);
+        match &slean {
+            Some(s) => plan.push((s.clone(), m.slean.clone())),
+            None => {
+                if oleans.is_empty() {
+                    return None;
+                }
+                let files = [&m.olean, &m.olean_server, &m.olean_private];
+                for (o, f) in oleans.iter().zip(files) {
+                    plan.push((o.clone(), f.clone()));
+                }
+            }
+        }
+        plan.push((name_of("i")?, m.ilean.clone()));
+        if slean.is_none() {
+            if let Some(rs) = name_of("rs") {
+                plan.push((rs, m.ir_sig.clone()));
+            }
+            if let Some(r) = name_of("r") {
+                plan.push((r, m.ir.clone()));
+            }
+        }
+        if let Some(c) = name_of("c") {
+            plan.push((c, m.c.clone()));
+        }
+        Some(plan)
     }
 
     /// The next job number for a job other than a module's (Lake's output only).
@@ -5137,6 +5211,138 @@ fn log_entry_of_message(msg: &Value, rel_file: &str) -> Option<Option<LogEntry>>
         level: level.into(),
         message: format!("{rel_file}:{line}:{col}: {text}"),
     }))
+}
+
+/// What `Plan::restore_from_cache` did (spec 031 FR47).
+enum Restore {
+    /// Restored: the job's verb (`Reused`, `Replayed` or `Fetched`) and its log.
+    Done(&'static str, Vec<LogEntry>),
+    /// Nothing restored: what the lookup logged (a download, Lake's note on a mapping whose
+    /// outputs have issues), shown before the job's own log.
+    Miss(Vec<LogEntry>),
+}
+
+/// `resolveArtifact` (Lake/Build/Common.lean, spec 031 FR47): the artifact `art` in the cache's
+/// `arts`, else downloaded from the mapping's cache `service` at its `scope` (logged as
+/// downloaded, at trace level; `curl -s -S -f -o <path> -L <url>`; checked against its hash,
+/// `downloadArtifactCore`; made read-only), and `fetched` set. `Err`: the entries the failure
+/// logged (`withLogErrorPos`: since the artifact's resolution began), which Lake folds into its
+/// note on the mapping; they leave `log`.
+fn resolve_artifact(
+    arts: &Path,
+    art: &str,
+    service: Option<&str>,
+    scope: Option<&super::cache_service::Scope>,
+    log: &mut Vec<LogEntry>,
+    fetched: &mut bool,
+) -> Result<(), Vec<LogEntry>> {
+    let path = arts.join(art);
+    if path.is_file() {
+        return Ok(());
+    }
+    let ini = log.len();
+    let entry = |level: &str, message: String| LogEntry {
+        level: level.into(),
+        message,
+    };
+    let fail = |log: &mut Vec<LogEntry>, msg: String| -> Result<(), Vec<LogEntry>> {
+        log.push(entry("error", msg));
+        Err(log.split_off(ini))
+    };
+    let Some(service) = service else {
+        return fail(
+            log,
+            format!("artifact not found in cache:\n  {}", path.display()),
+        );
+    };
+    *fetched = true;
+    let cfg = super::cache_service::load_lake_config().ok();
+    let Some(svc) = cfg.as_ref().and_then(|c| c.find(service)).cloned() else {
+        return fail(
+            log,
+            format!("artifact cache service is not configured: {service}"),
+        );
+    };
+    let Some(scope) = scope else {
+        return fail(
+            log,
+            "artifact with associated cache service but no scope".into(),
+        );
+    };
+    let Some(hash) = art.split('.').next().and_then(Hash::from_hex) else {
+        return fail(
+            log,
+            format!("artifact not found in cache:\n  {}", path.display()),
+        );
+    };
+    let url = super::cache_service::artifact_url(hash, &svc, scope);
+    log.push(entry(
+        "trace",
+        format!(
+            "downloaded artifact {hash}\n  local path: {}\n  remote URL: {url}",
+            path.display()
+        ),
+    ));
+    // `download`: an existing file clobbered, the parent directories made.
+    if path.exists() {
+        let _ = std::fs::remove_file(&path);
+    } else if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let curl = super::cache_service::curl();
+    // `proc` logs the command (`mkCmdLog`).
+    log.push(entry(
+        "trace",
+        format!("./> {curl} -s -S -f -o {} -L {url}", path.display()).replacen("./>", ".>", 1),
+    ));
+    let out = std::process::Command::new(&curl)
+        .args(["-s", "-S", "-f", "-o"])
+        .arg(&path)
+        .args(["-L", &url])
+        .stdin(std::process::Stdio::null())
+        .output();
+    let out = match out {
+        Ok(o) => o,
+        Err(e) => return fail(log, format!("failed to execute '{curl}': {e}")),
+    };
+    // `logOutput`: as info when curl fails, at trace level (`quiet`) when it succeeds.
+    let level = if out.status.success() {
+        "trace"
+    } else {
+        "info"
+    };
+    for (what, bytes) in [("stdout", &out.stdout), ("stderr", &out.stderr)] {
+        let text = String::from_utf8_lossy(bytes);
+        if !text.trim().is_empty() {
+            log.push(entry(level, format!("{what}:\n{}", text.trim())));
+        }
+    }
+    if !out.status.success() {
+        let code = out.status.code().unwrap_or(1);
+        return fail(
+            log,
+            format!("external command '{curl}' exited with code {code}"),
+        );
+    }
+    let actual = std::fs::read(&path)
+        .map(|b| Hash::of_bytes(&b))
+        .unwrap_or(Hash(0));
+    if actual != hash {
+        let _ = std::fs::remove_file(&path);
+        return fail(
+            log,
+            format!(
+                "{}: downloaded artifact hash mismatch, got {actual}",
+                path.display()
+            ),
+        );
+    }
+    if let Ok(md) = std::fs::metadata(&path) {
+        let mut perms = md.permissions();
+        perms.set_readonly(true);
+        let _ = std::fs::set_permissions(&path, perms);
+    }
+    Ok(())
 }
 
 fn hash_file(p: &Path) -> PathBuf {

@@ -2387,10 +2387,8 @@ fn artifact_cache_unconsulted(plan: &mut Plan) -> Result<(), String> {
             ));
         }
     }
-    // A mapping a cache service recorded (`lake cache get --mappings-only`) whose artifacts are
-    // not all in the cache: Lake downloads them when it restores the module, slean's build not
-    // yet; and a module archive (`.ltar`), which Lake unpacks with `leantar`, slean's build not yet.
-    let arts = ac.dir.join("artifacts");
+    // A module archive (`.ltar`) mapping, which Lake unpacks with `leantar`, slean's restore not
+    // yet. (A cache service's missing artifacts are downloaded, `resolve_artifact`.)
     for pc in &ac.pkgs {
         let Ok(rd) = std::fs::read_dir(ac.dir.join("outputs").join(&pc.scope)) else {
             continue;
@@ -2406,25 +2404,6 @@ fn artifact_cache_unconsulted(plan: &mut Plan) -> Result<(), String> {
             if data.is_string() || data.get("l").is_some() {
                 return Err(format!(
                     "artifact cache: {}: a module archive (.ltar)",
-                    pc.scope
-                ));
-            }
-            if v.get("service").is_none_or(serde_json::Value::is_null) {
-                continue;
-            }
-            let mut names: Vec<String> = Vec::new();
-            for (k, val) in data.as_object().into_iter().flatten() {
-                match val {
-                    serde_json::Value::String(s) if k != "m" => names.push(s.clone()),
-                    serde_json::Value::Array(a) => {
-                        names.extend(a.iter().filter_map(|x| x.as_str().map(str::to_string)))
-                    }
-                    _ => {}
-                }
-            }
-            if names.iter().any(|n| !arts.join(n).is_file()) {
-                return Err(format!(
-                    "artifact cache: {}: artifacts a cache service has to download",
                     pc.scope
                 ));
             }

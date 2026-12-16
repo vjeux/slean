@@ -298,7 +298,7 @@ fn revision_url(rev: &str, s: &Service, scope: &Scope, platform: &str, toolchain
 }
 
 /// `Internal.getCurl`: `CURL`, else `curl`.
-fn curl() -> String {
+pub(crate) fn curl() -> String {
     std::env::var("CURL").unwrap_or_else(|_| "curl".into())
 }
 
