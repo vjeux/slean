@@ -197,25 +197,85 @@ pub fn slean_tests_command(ids: &[String]) -> Vec<String> {
 /// spec 004 FR6: whether every one of `items` passes at the checked-out commit (its tests run
 /// alone, [`bisect_command`], and `xtask ide-smoke` when it is among them).
 fn items_pass(root: &Path, items: &[String]) -> Result<bool, String> {
+    Ok(items_failing(root, items)?.is_empty())
+}
+
+/// spec 004 FR6: which of `items` fail at the checked-out commit: each kind runs alone
+/// ([`bisect_command`], [`slean_tests_command`], `xtask ide-smoke`) and its report names the
+/// failing ones; a run that fails without naming any (it did not run) fails all of its kind.
+fn items_failing(root: &Path, items: &[String]) -> Result<Vec<String>, String> {
     let (tests, slean, smoke) = split_items(items);
-    if !tests.is_empty() {
-        let c = bisect_command(&tests);
+    let report = std::env::temp_dir().join(format!("slean-bisect-{}.json", std::process::id()));
+    let run = |mut c: Vec<String>, ids: &[String]| -> Result<Vec<String>, String> {
+        let _ = std::fs::remove_file(&report);
+        c.push("--json".into());
+        c.push(report.to_string_lossy().into_owned());
         let args: Vec<&str> = c.iter().map(String::as_str).collect();
-        if !xtask(root, &args)? {
-            return Ok(false);
+        if xtask(root, &args)? {
+            return Ok(vec![]);
         }
+        let named: Vec<String> = failing_items(&report)
+            .into_iter()
+            .filter(|x| ids.contains(x))
+            .collect();
+        Ok(if named.is_empty() {
+            ids.to_vec()
+        } else {
+            named
+        })
+    };
+    let mut out = vec![];
+    if !tests.is_empty() {
+        out.extend(run(bisect_command(&tests), &tests)?);
     }
     if !slean.is_empty() {
-        let c = slean_tests_command(&slean);
-        let args: Vec<&str> = c.iter().map(String::as_str).collect();
-        if !xtask(root, &args)? {
-            return Ok(false);
-        }
+        out.extend(
+            run(slean_tests_command(&slean), &slean)?
+                .into_iter()
+                .map(|x| format!("{SLEAN_TESTS_PREFIX}{x}")),
+        );
     }
     if smoke && !ide_smoke_passes(root)? {
-        return Ok(false);
+        out.push(IDE_SMOKE_ITEM.to_string());
     }
-    Ok(true)
+    Ok(out)
+}
+
+/// spec 004 FR6: the culprits of `items`, which fail at the last of `n` commits (oldest first)
+/// and pass before the first. `failing(i, rest)` runs the items not yet explained at the i-th
+/// commit (`None` when it does not build on its own). When a commit breaks only some of them,
+/// it is their culprit, and the others are bisected again among the commits after it (Dec 16,
+/// cycle 205: one culprit was named for three failures that two commits had caused). Each
+/// culprit is its candidate run `(first, last)` ([`first_bad`]) with the items it breaks.
+pub fn culprits(
+    n: usize,
+    items: &[String],
+    mut failing: impl FnMut(usize, &[String]) -> Result<Option<Vec<String>>, String>,
+) -> Result<Vec<((usize, usize), Vec<String>)>, String> {
+    let mut out = vec![];
+    let mut rest: Vec<String> = items.to_vec();
+    let mut start = 0usize;
+    while !rest.is_empty() && start < n {
+        let mut seen: std::collections::HashMap<usize, Vec<String>> = Default::default();
+        let (first, last) = first_bad(n - start, |i| {
+            let r = failing(start + i, &rest)?;
+            Ok(r.map(|f| {
+                let bad = !f.is_empty();
+                seen.insert(start + i, f);
+                bad
+            }))
+        })?;
+        let (first, last) = (start + first, start + last);
+        // The last commit is bad for every remaining item without being run.
+        let broken: Vec<String> = match seen.get(&last) {
+            Some(f) if !f.is_empty() => f.clone(),
+            _ => rest.clone(),
+        };
+        rest.retain(|x| !broken.contains(x));
+        out.push(((first, last), broken));
+        start = last + 1;
+    }
+    Ok(out)
 }
 
 /// spec 004 FR6: whether `fresh` (new failures) all pass when run again alone at the checked-out
@@ -409,7 +469,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         fresh.len(),
         t0.elapsed().as_secs()
     );
-    let mut culprit = None;
+    // Each culprit with the new failures it caused (spec 004 FR6).
+    let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
         && !args.iter().any(|a| a == "--no-bisect")
         && let Some(green) = state.last_green.clone()
@@ -425,29 +486,34 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?;
         let commits: Vec<String> = list.lines().map(String::from).collect();
         if commits.len() > 1 {
-            let found = first_bad(commits.len(), |i| {
+            let found = culprits(commits.len(), &fresh, |i, rest| {
                 let c = &commits[i];
                 if !build(&root, c)? {
                     println!("post-merge: bisect {c}: does not build on its own (skipped)");
                     return Ok(None);
                 }
-                let pass = items_pass(&root, &fresh)?;
-                println!(
-                    "post-merge: bisect {c}: {}",
-                    if pass { "good" } else { "bad" }
-                );
-                Ok(Some(!pass))
+                let f = items_failing(&root, rest)?;
+                let verdict = match f.len() {
+                    0 => "good".to_string(),
+                    k if k == rest.len() => "bad".to_string(),
+                    k => format!("bad for {k} of {}: {}", rest.len(), f.join(", ")),
+                };
+                println!("post-merge: bisect {c}: {verdict}");
+                Ok(Some(f))
             })?;
-            culprit = Some(culprit_line(&root, &commits, found));
+            groups = found
+                .into_iter()
+                .map(|(run, items)| (culprit_line(&root, &commits, run), items))
+                .collect();
             // Back to main's head for the next cycle and anyone using the toolchain.
             let _ = build(&root, &head);
         } else if !commits.is_empty() {
-            culprit = Some(culprit_line(&root, &commits, (0, 0)));
+            groups = vec![(culprit_line(&root, &commits, (0, 0)), fresh.clone())];
         }
     }
-    if let Some(c) = &culprit {
+    for (c, items) in &groups {
         println!("post-merge: CULPRIT {c}");
-        for id in fresh.iter().take(20) {
+        for id in items.iter().take(20) {
             println!("post-merge: new failure {id}");
         }
     }
@@ -2092,6 +2158,52 @@ mod tests {
         assert!(
             a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
         );
+    }
+
+    /// spec 004 FR6: failures from different commits get each their own culprit: a step where
+    /// only some fail names those, and the rest are bisected again after it; one culprit for all
+    /// is a single group (positive control), and the last commit, never run, takes what remains.
+    #[test]
+    fn failures_from_two_commits_name_two_culprits() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // a broke at commit 1, b and c at commit 4, d only at the last (5).
+        let broke = |x: &str| match x {
+            "a" => 1,
+            "b" | "c" => 4,
+            _ => 5,
+        };
+        let mut runs = 0;
+        let found = super::culprits(6, &s(&["a", "b", "c", "d"]), |i, rest| {
+            runs += 1;
+            Ok(Some(
+                rest.iter().filter(|x| broke(x) <= i).cloned().collect(),
+            ))
+        })
+        .unwrap();
+        assert_eq!(
+            found,
+            vec![
+                ((1, 1), s(&["a"])),
+                ((4, 4), s(&["b", "c"])),
+                ((5, 5), s(&["d"]))
+            ]
+        );
+        assert!(runs <= 6, "{runs} runs");
+        let one = super::culprits(6, &s(&["a", "b"]), |i, rest| {
+            Ok(Some(if i >= 2 { rest.to_vec() } else { vec![] }))
+        })
+        .unwrap();
+        assert_eq!(one, vec![((2, 2), s(&["a", "b"]))]);
+        // A commit that does not build is skipped, never blamed alone.
+        let skip = super::culprits(4, &s(&["a"]), |i, rest| {
+            Ok(match i {
+                1 => None,
+                i if i >= 2 => Some(rest.to_vec()),
+                _ => Some(vec![]),
+            })
+        })
+        .unwrap();
+        assert_eq!(skip, vec![((1, 2), s(&["a"]))]);
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
