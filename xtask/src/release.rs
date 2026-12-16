@@ -717,10 +717,34 @@ fn build(args: &Args) -> Result<(), String> {
         tag.lean,
         minor.source_tarball_sha256()
     );
+    // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
+    // (`xtask slean --library-from-source`) gives the release its core, every module's `.slean`
+    // and `.ilean`, in place of the stock copy's.
+    let from_source = toolchain
+        .join("lib/lean/.slean-library-from-source")
+        .is_file();
+    if from_source {
+        let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
+        eprintln!("release: Lean's core, {n} modules built from its sources by slean");
+    }
     // spec 035 FR8, spec 038 FR2: Lean core as one value store, `lib/lean/.store.slean`, which `lean`
     // reads in place (its regions mapped from the machine-local cache): no `.olean` in lib/lean.
     let core = if args.has("core-store") {
-        let c = core_store(&stage)?;
+        let c = core_store_with(
+            &stage,
+            from_source.then(|| stock.join("lib/lean")).as_deref(),
+        )?;
+        if let Some((same, differ)) = &c.identical {
+            eprintln!(
+                "release: Lean core from source: {same} of {} modules byte for byte the stock release's{}",
+                c.modules,
+                if differ.is_empty() {
+                    String::new()
+                } else {
+                    format!("; not: {}", differ.join(", "))
+                }
+            );
+        }
         eprintln!(
             "release: Lean core: {} modules, {} files ({} MB) in {} ({} MB), checked byte for byte",
             c.modules,
@@ -763,6 +787,7 @@ fn build(args: &Args) -> Result<(), String> {
         "clean": clean,
         "stock": stock_version,
         "lean_source": minor.source_tarball_sha256(),
+        "core_from_source": from_source,
         "core_store": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
@@ -1226,6 +1251,9 @@ pub(crate) struct CoreStore {
     pub(crate) files: usize,
     pub(crate) bytes: u64,
     pub(crate) store: u64,
+    /// A core built from source, against a stock release's (`core_store_with`): the modules
+    /// whose every part is the release's byte for byte, and the first that is not.
+    pub(crate) identical: Option<(usize, Vec<String>)>,
 }
 
 /// spec 035 FR8: replaces `stage`'s Lean core, the module files of `lib/lean` (`.olean`,
@@ -1234,7 +1262,31 @@ pub(crate) struct CoreStore {
 /// covers every module (each is a root), and is hydrated here and compared byte for byte with the
 /// files it replaces before any is removed; files that are not regions (`.ilean`, ...) stay.
 pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
-    let lib = stage.join("lib/lean");
+    core_store_with(stage, None)
+}
+
+/// [`core_store`], and for a core built from source, how many of its modules are `reference`'s (a
+/// stock release's `lib/lean`) byte for byte: if all are, the store is the stock-built one, and
+/// the CDN's deltas over it still apply (spec 037).
+pub(crate) fn core_store_with(stage: &Path, reference: Option<&Path>) -> Result<CoreStore, String> {
+    let lib_dir = stage.join("lib/lean");
+    // spec 035 FR4, DEC-9: a core built from Lean's sources (`xtask slean --library-from-source`)
+    // is held in per-module `.slean` files: their parts, written out as Lean's module files, are
+    // what the store holds and what its hydration is compared with.
+    let natives = native_modules(&lib_dir)?;
+    let materialized = stage.with_extension("core.parts");
+    let lib = if natives.is_empty() {
+        lib_dir.clone()
+    } else {
+        materialize_parts(&lib_dir, &natives, &materialized)?;
+        materialized.clone()
+    };
+    let identical = match reference {
+        Some(r) if !natives.is_empty() => {
+            Some(identical_modules(&lib_dir, &natives, &materialized, r)?)
+        }
+        _ => None,
+    };
     let mut files = Vec::new();
     util::walk(&lib, &mut files);
     let mut roots = Vec::new();
@@ -1257,7 +1309,7 @@ pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
     let tmp = stage.with_extension("core.tmp");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    let store = lib.join(slean_db::native::STORE_FILE);
+    let store = lib_dir.join(slean_db::native::STORE_FILE);
     std::fs::write(&store, &packed).map_err(|e| format!("{}: {e}", store.display()))?;
     // Hydrated from the file, as a user's first run will, and compared.
     let out = tmp.join("lib");
@@ -1284,9 +1336,25 @@ pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
             }
         }
     }
-    for h in &hydrated {
-        let rel = h.strip_prefix(&out).map_err(|e| e.to_string())?;
-        std::fs::remove_file(lib.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
+    if natives.is_empty() {
+        for h in &hydrated {
+            let rel = h.strip_prefix(&out).map_err(|e| e.to_string())?;
+            std::fs::remove_file(lib.join(rel)).map_err(|e| format!("{}: {e}", rel.display()))?;
+        }
+    } else {
+        // The store holds every module its `.slean` held, checked part for part above.
+        if hydrated.len() != files.len() {
+            return Err(format!(
+                "Lean core store: {} of the {} parts of the core's {} modules hydrate (spec 035 FR8)",
+                hydrated.len(),
+                files.len(),
+                natives.len()
+            ));
+        }
+        for m in &natives {
+            std::fs::remove_file(m).map_err(|e| format!("{}: {e}", m.display()))?;
+        }
+        let _ = std::fs::remove_dir_all(&materialized);
     }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok(CoreStore {
@@ -1294,7 +1362,135 @@ pub(crate) fn core_store(stage: &Path) -> Result<CoreStore, String> {
         files: hydrated.len(),
         bytes,
         store: packed.len() as u64,
+        identical,
     })
+}
+
+/// Of a core's `natives` (in `lib`), materialized in `parts`: how many have every part (each of
+/// Lean's, present or absent) byte for byte `reference`'s, and those that do not.
+fn identical_modules(
+    lib: &Path,
+    natives: &[PathBuf],
+    parts: &Path,
+    reference: &Path,
+) -> Result<(usize, Vec<String>), String> {
+    let mut same = 0;
+    let mut differ = Vec::new();
+    for m in natives {
+        let stem = m
+            .strip_prefix(lib)
+            .map_err(|e| e.to_string())?
+            .with_extension("");
+        let part = |root: &Path, ext: &str| {
+            std::fs::read(root.join(format!("{}{ext}", stem.display()))).ok()
+        };
+        let ok = [
+            ".olean",
+            ".olean.server",
+            ".olean.private",
+            ".ir",
+            ".ir.sig",
+        ]
+        .iter()
+        .all(|ext| part(parts, ext) == part(reference, ext));
+        if ok {
+            same += 1;
+        } else {
+            differ.push(stem.to_string_lossy().replace(['/', '\\'], "."));
+        }
+    }
+    Ok((same, differ))
+}
+
+/// spec 035 FR4, DEC-9: the per-module `.slean` files of a toolchain's `lib/lean` (a library built
+/// from source), the store file aside; sorted.
+fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    util::walk(lib, &mut files);
+    let mut out: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|f| {
+            f.extension().is_some_and(|x| x == "slean")
+                && f.file_name()
+                    .is_some_and(|n| n != slean_db::native::STORE_FILE)
+        })
+        .collect();
+    out.sort();
+    Ok(out)
+}
+
+/// spec 035 FR4, DEC-9: the module files (`.olean`, `.olean.server`, `.olean.private`, `.ir`, ...)
+/// each `.slean` of `lib` holds, written into `out` where Lean's would be beside its sources.
+fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usize, String> {
+    let _ = std::fs::remove_dir_all(out);
+    let search = || vec![lib.to_path_buf()];
+    let mut written = 0;
+    for m in natives {
+        let rel = m.strip_prefix(lib).map_err(|e| e.to_string())?;
+        let stem = rel.with_extension("");
+        let name = stem.to_string_lossy().replace(['/', '\\'], ".");
+        let held = slean_db::native::Held::Own(m.clone());
+        let parts = slean_db::native::module_files(&held, &name, &search)
+            .map_err(|e| format!("{}: {e}", m.display()))?;
+        for (ext, bytes) in parts.iter() {
+            let to = out.join(format!("{}{ext}", stem.display()));
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("{}: {e}", parent.display()))?;
+            }
+            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+            written += 1;
+        }
+    }
+    Ok(written)
+}
+
+/// spec 035 FR4, DEC-9: the module files of stock Lean's core in `stage_lib` (a stock copy's)
+/// replaced by `toolchain_lib`'s, built from Lean's sources: each module's `.slean` and `.ilean` in
+/// place of its `.olean`, `.olean.server`, `.olean.private`, `.ir`, `.ir.sig` and `.ilean`. Fails
+/// when a stock module is left; returns the modules.
+fn core_from_source(toolchain_lib: &Path, stage_lib: &Path) -> Result<usize, String> {
+    let natives = native_modules(toolchain_lib)?;
+    for m in &natives {
+        let rel = m.strip_prefix(toolchain_lib).map_err(|e| e.to_string())?;
+        let stem = stage_lib.join(rel.with_extension(""));
+        for ext in [
+            ".olean",
+            ".olean.server",
+            ".olean.private",
+            ".ir",
+            ".ir.sig",
+            ".ilean",
+        ] {
+            let _ = std::fs::remove_file(format!("{}{ext}", stem.display()));
+        }
+        for ext in [".slean", ".ilean"] {
+            let from = PathBuf::from(format!("{}{ext}", m.with_extension("").display()));
+            let to = PathBuf::from(format!("{}{ext}", stem.display()));
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("{}: {e}", parent.display()))?;
+            }
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    let mut left = Vec::new();
+    let mut files = Vec::new();
+    util::walk(stage_lib, &mut files);
+    for f in &files {
+        if f.extension().is_some_and(|x| x == "olean") {
+            left.push(f.strip_prefix(stage_lib).unwrap_or(f).display().to_string());
+        }
+    }
+    if !left.is_empty() {
+        left.sort();
+        return Err(format!(
+            "spec 035 FR4: {} of stock Lean's core modules are not in the library built from source (first: {})",
+            left.len(),
+            left[0]
+        ));
+    }
+    Ok(natives.len())
 }
 
 /// spec 035 FR4: an ELF file's run paths and needed libraries. Returns notes, or an error for a
@@ -3738,6 +3934,61 @@ mod tests {
             let _ = std::fs::remove_dir_all(dest);
         }
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR4, DEC-9: a toolchain whose library slean built from source gives the release its
+    /// core: each module's `.slean` and `.ilean` in place of the stock copy's module files, the
+    /// toolchain's store file and marker left out; a stock module the library lacks fails.
+    #[test]
+    fn a_core_built_from_source_replaces_the_stock_copys() {
+        let base =
+            std::env::temp_dir().join(format!("slean-core-from-source-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (tc, stage) = (base.join("tc"), base.join("stage"));
+        let put = |p: PathBuf, s: &str| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, s).unwrap();
+        };
+        for m in ["Init/Prelude", "Lake/Build"] {
+            put(tc.join(format!("{m}.slean")), "native");
+            put(tc.join(format!("{m}.ilean")), "from source");
+            for ext in [".olean", ".olean.server", ".olean.private", ".ir", ".ilean"] {
+                put(stage.join(format!("{m}{ext}")), "stock");
+            }
+        }
+        put(tc.join(slean_db::native::STORE_FILE), "a store");
+        put(tc.join(".slean-library-from-source"), "key");
+        put(stage.join("libInit.a"), "kept");
+        assert_eq!(
+            native_modules(&tc).unwrap(),
+            [tc.join("Init/Prelude.slean"), tc.join("Lake/Build.slean")]
+        );
+        assert_eq!(core_from_source(&tc, &stage).unwrap(), 2);
+        let mut files = Vec::new();
+        util::walk(&stage, &mut files);
+        files.sort();
+        let rel: Vec<String> = files
+            .iter()
+            .map(|f| f.strip_prefix(&stage).unwrap().display().to_string())
+            .collect();
+        assert_eq!(
+            rel,
+            [
+                "Init/Prelude.ilean",
+                "Init/Prelude.slean",
+                "Lake/Build.ilean",
+                "Lake/Build.slean",
+                "libInit.a"
+            ]
+        );
+        assert_eq!(
+            std::fs::read_to_string(stage.join("Init/Prelude.ilean")).unwrap(),
+            "from source"
+        );
+        put(stage.join("Std/Data.olean"), "stock");
+        let left = core_from_source(&tc, &stage).unwrap_err();
+        assert!(left.contains("Std/Data.olean"), "{left}");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 035 FR4: slean's tools may be links in `bin` to one multi-call binary beside them:
