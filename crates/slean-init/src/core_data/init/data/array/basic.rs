@@ -329,12 +329,22 @@ pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> l
     LArray::from_vec(vec![b; n]).into_obj()
 }
 
-/// `Array.appendList as bs`: `bs`'s elements pushed onto `as`, in order.
+/// `Array.appendList as bs` (Init/Data/Array/Basic.lean: `bs.foldl (init := as) fun result b =>
+/// result.push b`): `bs`'s elements pushed onto `as`, in order, in place while `as` is exclusive
+/// (a copy of `as` on every call made appending in a loop quadratic: tests/elab/12676.lean).
 pub fn array_append_list(xs: LArray<Obj>, bs: lean_types::List<Obj>) -> LArray<Obj> {
     use lean_types::ListApi as _;
-    let mut v = xs.as_slice().to_vec();
-    v.extend(bs.iter().cloned());
-    LArray::from_vec(v)
+    let mut acc = xs;
+    for b in bs.iter() {
+        acc = acc.push(b.clone());
+    }
+    acc
+}
+
+/// `List.foldl._at_.Array.appendList.spec_0._redArg acc bs`: the fold `Array.appendList` inlines into
+/// its callers (Init/Data/Array/Basic.lean), `bs`'s elements pushed onto `acc` in place.
+pub fn list_foldl_append_list_spec_red_arg(acc: Obj, bs: Obj) -> Obj {
+    array_append_list(LArray::from_obj(acc), lean_types::List::from_obj(bs)).into_obj()
 }
 
 /// `Array.appendList._redArg as bs`.

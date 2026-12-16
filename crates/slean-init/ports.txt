@@ -778,6 +778,7 @@ Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg = core_data::init::prelude::i
 Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_0 = core_data::init::prelude::inst_monad_ref_lam_0
 Lean.instMonadRefOfMonadLiftOfMonadFunctor._redArg._lam_1 = core_data::init::prelude::inst_monad_ref_lam_1
 Array.appendList = core_data::init::data::array::basic::array_append_list
+List.foldl._at_.Array.appendList.spec_0._redArg = core_data::init::data::array::basic::list_foldl_append_list_spec_red_arg
 Array.appendList._redArg = core_data::init::data::array::basic::array_append_list_red_arg
 # owns: Init.Data.String.Hashable
 ReaderT.pure = core_data::init::prelude::reader_t_pure
@@ -1568,7 +1569,6 @@ Array.insertIdx._auto_1 = gen_constants::c_l_array_insertidx_auto_1
 Array.swapAt._auto_1 = gen_constants::c_l_array_swapat_auto_1
 Array.swap._auto_1 = gen_constants::c_l_array_swap_auto_1
 Array.swap._auto_3 = gen_constants::c_l_array_swap_auto_3
-List.foldl._at_.Array.appendList.spec_0._redArg = gen_constants::d_l_list_foldl_at_00array_appendlist_spec_0_redarg
 BitVec.nil = gen_constants::c_l_bitvec_nil
 BitVec.toHex._boxed_const_1 = gen_constants::c_l_bitvec_tohex_boxed_const_1
 Bool.instLE = gen_constants::c_l_bool_instle

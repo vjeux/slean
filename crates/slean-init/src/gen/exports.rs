@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4c0caa4a8648573b
+//! ports.txt fingerprint: 185cb7e4ce107973
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -1921,6 +1921,9 @@ lean_obj::export! {
     port "Array.appendList" = crate::core_data::init::data::array::basic::array_append_list {
         fn l_Array_appendList(x0: _ O, x1: lean_obj::LArray<lean_obj::Obj>, x2: lean_types::List<lean_obj::Obj>) -> lean_obj::LArray<lean_obj::Obj>;
     }
+    port "List.foldl._at_.Array.appendList.spec_0._redArg" = crate::core_data::init::data::array::basic::list_foldl_append_list_spec_red_arg {
+        fn l_List_foldl___at___00Array_appendList_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Array.appendList._redArg" = crate::core_data::init::data::array::basic::array_append_list_red_arg {
         fn l_Array_appendList___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -1984,9 +1987,6 @@ lean_obj::export! {
     global l_Array_swapAt___auto__1 = crate::gen_constants::c_l_array_swapat_auto_1;
     global l_Array_swap___auto__1 = crate::gen_constants::c_l_array_swap_auto_1;
     global l_Array_swap___auto__3 = crate::gen_constants::c_l_array_swap_auto_3;
-    port "List.foldl._at_.Array.appendList.spec_0._redArg" = crate::gen_constants::d_l_list_foldl_at_00array_appendlist_spec_0_redarg {
-        fn l_List_foldl___at___00Array_appendList_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {

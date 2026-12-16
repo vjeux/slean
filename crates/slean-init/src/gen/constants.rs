@@ -14921,40 +14921,6 @@ pub fn d_l_list_filtertr_loop_redarg(
     }
 }
 
-/// `List.foldl._at_.Array.appendList.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_list_foldl_at_00array_appendlist_spec_0_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    loop {
-        match x_2
-            .unbox()
-            .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-        {
-            0 => {
-                return x_1;
-            }
-            1 => {
-                let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
-                let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
-                let x_5 = lean_obj::Value::into_obj(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_1.clone())
-                        .push(x_3.clone()),
-                );
-                let a_0 = x_5.clone();
-                let a_1 = x_4.clone();
-                x_1 = a_0;
-                x_2 = a_1;
-                continue;
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
 /// `List.get!Internal._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_list_get_x21internal_redarg(
