@@ -446,18 +446,31 @@ fn lake_env_cache(env_var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 /// other subcommands, a system configuration to decode, and the error cases go to Lake.
 fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     inv.process_options().map_err(|_| "arguments")?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
-        return Err(format!("option {o}").into());
+    // `--no-overwrite`, `--force-overwrite` (`overwrite?`) and `--package` are the cache
+    // subcommands'; any other option is Lake's.
+    let (mut overwrite, mut package): (Option<bool>, Option<String>) = (None, None);
+    let mut other = std::mem::take(&mut inv.opts.other).into_iter();
+    while let Some(o) = other.next() {
+        match o.as_str() {
+            "--no-overwrite" => overwrite = Some(false),
+            "--force-overwrite" => overwrite = Some(true),
+            "--package" => package = other.next(),
+            _ => return Err(format!("option {o}").into()),
+        }
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
     let (sub, rest) = match inv.args.split_first() {
-        Some((s, r)) => (s.as_str(), r),
+        Some((s, r)) => (s.to_string(), r.to_vec()),
         None => return Err("cache: no subcommand".into()),
     };
+    let sub = sub.as_str();
+    if matches!(sub, "stage" | "unstage" | "add") {
+        return lake_cache_files(inv, args, sub, &rest, overwrite, package);
+    }
     // `noArgsRem`: Lake reports them.
-    if !rest.is_empty() {
+    if !rest.is_empty() || overwrite.is_some() || package.is_some() {
         return Err(format!("cache {sub}: arguments").into());
     }
     match sub {
@@ -495,6 +508,150 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         }
         _ => Err(format!("cache {sub}: not covered").into()),
     }
+}
+
+/// The workspace's cache directory (`Workspace.lakeCache`): the environment's, else the root
+/// package's `.lake/cache`.
+fn workspace_cache_dir(root: &std::path::Path) -> PathBuf {
+    lake_env_cache(&env_var).unwrap_or_else(|| root.join(".lake").join("cache"))
+}
+
+/// `lake cache stage <mappings> <dir>`, `lake cache unstage <dir> [pkg]` and
+/// `lake cache add <mappings>` natively (spec 031 FR31, `super::cache_cmd`): the mapped artifacts
+/// copied from the cache to a staging directory (with the mappings, `outputs.jsonl`), or back
+/// into the cache with their mappings recorded under the package's scope, or the mappings alone
+/// recorded. A missing artifact fails as Lake's does (its errors, exit 1); a mapping file or an
+/// output Lake would warn about, a cache service, a remote scope, a missing argument and
+/// "no workspace configuration" go to Lake.
+fn lake_cache_files(
+    inv: &Invocation,
+    args: &[String],
+    sub: &str,
+    rest: &[String],
+    overwrite: Option<bool>,
+    package: Option<String>,
+) -> Result<i32, Delegated> {
+    use super::cache_cmd::{Copied, copy_file, load_map, output_descrs, write_map};
+    let root = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if super::config::find_config_file(&root, None).is_none() {
+        return Err(format!("cache {sub}: no workspace configuration").into());
+    }
+    let cache = workspace_cache_dir(&root);
+    match (sub, rest) {
+        ("stage", [mappings, staging]) if package.is_none() => {
+            let (mappings, staging) = (PathBuf::from(mappings), PathBuf::from(staging));
+            let entries = load_map(&mappings).map_err(|e| format!("cache stage: {e}"))?;
+            let descrs = output_descrs(&entries).map_err(|e| format!("cache stage: {e}"))?;
+            log_native(args);
+            std::fs::create_dir_all(&staging).map_err(|e| format!("cache stage: {e}"))?;
+            // The mapping file was just read: a failed copy is the IO error's (Lake's message).
+            if let Copied::Failed(e) = copy_file(&mappings, &staging.join("outputs.jsonl")) {
+                eprintln!("error: {e}");
+                return Ok(1);
+            }
+            let overwrite = overwrite.unwrap_or(false);
+            let mut ok = true;
+            for rel in descrs {
+                let (from, to) = (cache.join("artifacts").join(&rel), staging.join(&rel));
+                if !overwrite && to.exists() {
+                    continue;
+                }
+                match copy_file(&from, &to) {
+                    Copied::Ok => {}
+                    Copied::Missing => {
+                        eprintln!("error: artifact not found in cache: {}", from.display());
+                        ok = false;
+                    }
+                    Copied::Failed(e) => {
+                        eprintln!("error: failed to copy artifact: {e}");
+                        ok = false;
+                    }
+                }
+            }
+            if !ok {
+                eprintln!("error: failed to copy all outputs to the staging directory");
+                return Ok(1);
+            }
+            Ok(0)
+        }
+        ("unstage", [staging, pkg @ ..]) if pkg.len() <= 1 && package.is_none() => {
+            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache unstage")?;
+            if manifest_missing && !ws.root().config.requires.is_empty() {
+                return Err("cache unstage: no manifest".into());
+            }
+            let scope = scope_of(&ws, pkg.first())?;
+            let staging = PathBuf::from(staging);
+            let entries = load_map(&staging.join("outputs.jsonl"))
+                .map_err(|e| format!("cache unstage: {e}"))?;
+            let descrs = output_descrs(&entries).map_err(|e| format!("cache unstage: {e}"))?;
+            log_native(args);
+            let art_dir = cache.join("artifacts");
+            std::fs::create_dir_all(&art_dir).map_err(|e| format!("cache unstage: {e}"))?;
+            let overwrite = overwrite.unwrap_or(false);
+            let mut ok = true;
+            for rel in descrs {
+                let (to, from) = (art_dir.join(&rel), staging.join(&rel));
+                if to.exists() {
+                    if overwrite {
+                        // Cache artifacts are read-only: the old one goes first.
+                        let _ = std::fs::remove_file(&to);
+                    } else {
+                        continue;
+                    }
+                }
+                match copy_file(&from, &to) {
+                    Copied::Ok => {}
+                    Copied::Missing => {
+                        eprintln!(
+                            "error: output artifact not found in staging directory: {}",
+                            from.display()
+                        );
+                        ok = false;
+                    }
+                    Copied::Failed(e) => {
+                        eprintln!("error: failed to copy artifact: {e}");
+                        ok = false;
+                    }
+                }
+            }
+            if !ok {
+                eprintln!("error: failed to copy all outputs to the staging directory");
+                return Ok(1);
+            }
+            write_map(&cache, &scope, &entries, overwrite)
+                .map_err(|e| format!("cache unstage: {e}"))?;
+            Ok(0)
+        }
+        ("add", [mappings]) => {
+            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache add")?;
+            if manifest_missing && !ws.root().config.requires.is_empty() {
+                return Err("cache add: no manifest".into());
+            }
+            let scope = scope_of(&ws, package.as_ref())?;
+            let entries =
+                load_map(&PathBuf::from(mappings)).map_err(|e| format!("cache add: {e}"))?;
+            log_native(args);
+            write_map(&cache, &scope, &entries, overwrite.unwrap_or(true))
+                .map_err(|e| format!("cache add: {e}"))?;
+            Ok(0)
+        }
+        _ => Err(format!("cache {sub}: arguments").into()),
+    }
+}
+
+/// `Package.cacheScope` of the package `spec` names (`parsePackageSpec`), else the root's.
+fn scope_of(ws: &Workspace, spec: Option<&String>) -> Result<String, Delegated> {
+    let pkg = match spec {
+        None => ws.root(),
+        Some(s) => {
+            let name = super::config::legal_or_simple_name(s);
+            ws.packages
+                .iter()
+                .find(|p| p.base_name == name)
+                .ok_or_else(|| format!("cache: unknown package {s}"))?
+        }
+    };
+    Ok(super::workspace::display_unescaped(&pkg.base_name))
 }
 
 /// `lake clean [pkg...]` (`Workspace.clean`, `Package.clean`: each package's build directory

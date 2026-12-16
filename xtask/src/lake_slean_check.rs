@@ -106,6 +106,49 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Copies the directory tree `from` into `to` (created), files with their permissions.
+fn copy_tree_into(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            copy_tree_into(&src, &dst)?;
+        } else {
+            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", src.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Each file under `dir` (none when it is missing), as `<label>/<relative path>` and its bytes,
+/// sorted.
+fn tree_files(dir: &Path, label: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let rel = path
+                    .strip_prefix(dir)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .into_owned();
+                let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                out.push((format!("{label}/{rel}"), bytes));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
 /// The workspace: `foo`, requiring `bar` by path.
 fn fixture(root: &Path) -> Result<PathBuf, String> {
     let toolchain = "leanprover/lean4:v4.36.0\n";
@@ -2705,6 +2748,190 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake cache clean and services natively, as Lake's own (FR31)",
         cc_wrong.is_empty(),
         cc_wrong.join("\n\n"),
+    );
+    // 54. `lake cache stage`, `unstage` and `add` natively (spec 031 FR31): each case starts from
+    // the same state (the cache Lake's own build filled, restored before each side) and ends, natively,
+    // with Lake's own output, exit code, cache directory and staging directories.
+    let cs = scratch.join("cache-stage");
+    let cs_w = cs.join("w");
+    let cs_cache = cs.join("cache");
+    let cs_cache0 = cs.join("cache0");
+    let cs_cache_s = cs_cache.to_string_lossy().into_owned();
+    self::write(
+        &cs_w.join("lakefile.toml"),
+        "name = \"cs\"\nenableArtifactCache = true\ndefaultTargets = [\"Cs\"]\n\n[[lean_lib]]\nname = \"Cs\"\n",
+    )?;
+    self::write(&cs_w.join("Cs.lean"), "def cs := 1\n")?;
+    let cs_own_env = [
+        native_env[0],
+        ("LAKE_CACHE_DIR", cs_cache_s.as_str()),
+        ("SLEAN_OFF", "lake-native"),
+    ];
+    let cs_build = run_in(
+        &cs_w,
+        &lake,
+        &["build", "-o", ".lake/outputs.jsonl"],
+        &cs_own_env,
+    )?;
+    let _ = std::fs::remove_dir_all(&cs_cache0);
+    copy_tree_into(&cs_cache, &cs_cache0)?;
+    let cs_log = cs.join("native.log");
+    let cs_log_arg = format!("lake-native={}", cs_log.to_string_lossy());
+    let cs_native_env = [
+        native_env[0],
+        ("LAKE_CACHE_DIR", cs_cache_s.as_str()),
+        ("SLEAN_LOG", cs_log_arg.as_str()),
+    ];
+    // The state a case starts from: the cache as Lake's build left it, no staging directory.
+    let cs_reset = || -> Result<(), String> {
+        let _ = std::fs::remove_dir_all(&cs_cache);
+        for d in ["staging", "staging-fail", "staging-empty"] {
+            let _ = std::fs::remove_dir_all(cs_w.join(".lake").join(d));
+        }
+        copy_tree_into(&cs_cache0, &cs_cache)
+    };
+    let stage_own = || -> Result<(), String> {
+        run_in(
+            &cs_w,
+            &lake,
+            &["cache", "stage", ".lake/outputs.jsonl", ".lake/staging"],
+            &cs_own_env,
+        )
+        .map(|_| ())
+    };
+    let mut cs_wrong = Vec::new();
+    if cs_build.code != 0 {
+        cs_wrong.push(format!(
+            "Lake's own build:\n{}{}",
+            cs_build.out, cs_build.err
+        ));
+    }
+    type Prep<'a> = Box<dyn Fn() -> Result<(), String> + 'a>;
+    let cases: Vec<(&str, Prep, &[&str])> = vec![
+        (
+            "stage",
+            Box::new(|| cs_reset()),
+            &["cache", "stage", ".lake/outputs.jsonl", ".lake/staging"],
+        ),
+        (
+            "unstage into an emptied cache",
+            Box::new(|| {
+                cs_reset()?;
+                stage_own()?;
+                let _ = std::fs::remove_dir_all(cs_cache.join("artifacts"));
+                let _ = std::fs::remove_dir_all(cs_cache.join("outputs"));
+                Ok(())
+            }),
+            &["cache", "unstage", ".lake/staging"],
+        ),
+        (
+            "stage, the artifacts missing from the cache",
+            Box::new(|| {
+                cs_reset()?;
+                let _ = std::fs::remove_dir_all(cs_cache.join("artifacts"));
+                Ok(())
+            }),
+            &[
+                "cache",
+                "stage",
+                ".lake/outputs.jsonl",
+                ".lake/staging-fail",
+            ],
+        ),
+        (
+            "unstage, the artifacts missing from the staging directory",
+            Box::new(|| {
+                cs_reset()?;
+                let empty = cs_w.join(".lake/staging-empty");
+                std::fs::create_dir_all(&empty).map_err(|e| e.to_string())?;
+                std::fs::copy(
+                    cs_w.join(".lake/outputs.jsonl"),
+                    empty.join("outputs.jsonl"),
+                )
+                .map_err(|e| e.to_string())?;
+                Ok(())
+            }),
+            &[
+                "cache",
+                "unstage",
+                ".lake/staging-empty",
+                "--force-overwrite",
+            ],
+        ),
+        (
+            "unstage over the cache's read-only artifacts",
+            Box::new(|| {
+                cs_reset()?;
+                stage_own()
+            }),
+            &["cache", "unstage", ".lake/staging", "--force-overwrite"],
+        ),
+        (
+            "add",
+            Box::new(|| {
+                cs_reset()?;
+                let _ = std::fs::remove_dir_all(cs_cache.join("outputs"));
+                Ok(())
+            }),
+            &["cache", "add", ".lake/outputs.jsonl"],
+        ),
+        (
+            "add --no-overwrite, the package named",
+            Box::new(|| cs_reset()),
+            &[
+                "cache",
+                "add",
+                ".lake/outputs.jsonl",
+                "--no-overwrite",
+                "--package",
+                "cs",
+            ],
+        ),
+    ];
+    for (case, prep, cmd) in &cases {
+        let mut sides = Vec::new();
+        for native in [false, true] {
+            prep()?;
+            let _ = std::fs::remove_file(&cs_log);
+            let env: &[(&str, &str)] = if native { &cs_native_env } else { &cs_own_env };
+            let o = run_in(&cs_w, &lake, cmd, env)?;
+            let path = std::fs::read_to_string(&cs_log).unwrap_or_default();
+            let mut files = tree_files(&cs_cache, "cache")?;
+            for d in ["staging", "staging-fail", "staging-empty"] {
+                files.extend(tree_files(&cs_w.join(".lake").join(d), d)?);
+            }
+            sides.push((o, path, files));
+        }
+        let (own, n) = (&sides[0], &sides[1]);
+        if (n.0.code, &n.0.out, &n.0.err, &n.2) != (own.0.code, &own.0.out, &own.0.err, &own.2)
+            || !n.1.lines().last().is_some_and(|l| l.starts_with("native:"))
+        {
+            let names = |f: &Vec<(String, Vec<u8>)>| {
+                f.iter()
+                    .map(|(p, b)| format!("{p} ({} bytes)", b.len()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            cs_wrong.push(format!(
+                "{case} (lake {}): {}native exit {}: {}\n{}{}\nLake's own exit {}: {}\n{}{}",
+                cmd.join(" "),
+                n.1,
+                n.0.code,
+                names(&n.2),
+                n.0.out,
+                n.0.err,
+                own.0.code,
+                names(&own.2),
+                own.0.out,
+                own.0.err
+            ));
+        }
+    }
+    step(
+        54,
+        "lake cache stage, unstage and add natively, as Lake's own (FR31)",
+        cs_wrong.is_empty(),
+        cs_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
