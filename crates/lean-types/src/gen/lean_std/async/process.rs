@@ -30,7 +30,7 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::r#async::process::ResourceUsageStats as crate::lean_std::r#async::process::ResourceUsageStatsApi>::mk(<crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64))]
     #[lean(name = "Std.IO.Process.ResourceUsageStats", rust = crate::lean_std::r#async::process::ResourceUsageStats, structure)]
     #[lean(field = "cpuUserTime", get = cpu_user_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
@@ -49,5 +49,21 @@ pub mod kinds {
     #[lean(field = "signalsReceived", get = signals_received, ty = u64)]
     #[lean(field = "voluntaryContextSwitches", get = voluntary_context_switches, ty = u64)]
     #[lean(field = "involuntaryContextSwitches", get = involuntary_context_switches, ty = u64)]
+    #[lean(reprfield = "cpuUserTime", get = cpu_user_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "cpuSystemTime", get = cpu_system_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "peakResidentSetSizeKb", get = peak_resident_set_size_kb)]
+    #[lean(reprfield = "sharedMemorySizeKb", get = shared_memory_size_kb)]
+    #[lean(reprfield = "unsharedDataSizeKb", get = unshared_data_size_kb)]
+    #[lean(reprfield = "unsharedStackSizeKb", get = unshared_stack_size_kb)]
+    #[lean(reprfield = "minorPageFaults", get = minor_page_faults)]
+    #[lean(reprfield = "majorPageFaults", get = major_page_faults)]
+    #[lean(reprfield = "swapOperations", get = swap_operations)]
+    #[lean(reprfield = "blockInputOps", get = block_input_ops)]
+    #[lean(reprfield = "blockOutputOps", get = block_output_ops)]
+    #[lean(reprfield = "messagesSent", get = messages_sent)]
+    #[lean(reprfield = "messagesReceived", get = messages_received)]
+    #[lean(reprfield = "signalsReceived", get = signals_received)]
+    #[lean(reprfield = "voluntaryContextSwitches", get = voluntary_context_switches)]
+    #[lean(reprfield = "involuntaryContextSwitches", get = involuntary_context_switches)]
     pub struct ResourceUsageStats;
 }

@@ -118,6 +118,12 @@ pub use lean_util_profiler::*;
 mod lean_util_trace;
 pub use lean_util_trace::*;
 lean_types::lean_items! {
+/// spec 002 FR17: the instance objects this crate's derived `Repr`s take for fields (`ReprRt::inst`).
+pub fn repr_inst(decl: &str) -> lean_obj::Obj {
+    match decl {
+        _ => panic!("no instance object {decl} (abi-gen --safe)"),
+    }
+}
 /// `Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Firefox.instFromJsonCategory.fromJson.spec_2.spec_2._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_ARRAY_FROMJSON_X3F___AT___00LEAN_JSON_GETOBJVALAS_X3F___AT___00LEAN_FIREFOX_INSTFROMJSONCATEGORY_FROMJSON_SPEC__2_SPEC__2___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {

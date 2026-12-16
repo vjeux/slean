@@ -32,5 +32,8 @@ impl TimestampApi for Timestamp {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.Timestamp", rust = crate::lean_std::time::date_time::timestamp::Timestamp, structure)]
+    #[lean(reprfield = "val", get = val, inst = "Std.Time.instReprDuration_1")]
     pub struct Timestamp;
 }

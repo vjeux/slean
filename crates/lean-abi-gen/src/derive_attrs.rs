@@ -170,6 +170,15 @@ pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
 /// parameters (name, type) as `abi-gen --exports` types them, and its result.
 pub const PARAMETRIC_HAND_DERIVED: &[(&str, &str, &[(&str, &str)], &str)] = &[
     (
+        "FloatArray.instBEq.beq",
+        "float_array_beq",
+        &[
+            ("a", "lean_types::FloatArray"),
+            ("b", "lean_types::FloatArray"),
+        ],
+        "bool",
+    ),
+    (
         "instBEqOption.beq",
         "option_beq_by_inst",
         &[
@@ -1034,6 +1043,183 @@ impl TypeDb {
     }
 
     /// A type expression's head constant and arguments.
+    /// spec 002 FR17: the instance each field's `Repr` goes through in the derived `reprPrec` of the
+    /// type `ind`, as Lean's handler wrote it (`@repr α inst x.f`, `@reprArg α inst a`, read from the
+    /// derived function's kernel value), by the field's Lean type (`Std.Time.Day.Ordinal` ->
+    /// `Std.Time.Day.instReprOrdinal`): an instance that is a constant, or one applied to literals
+    /// (`Std.Time.Second.instReprOrdinal true`, the key its arguments follow: `inst_literal_args`).
+    /// A type shown through two different instances has none.
+    /// How a field of Lean type `e` whose `Repr` Lean's handler took from `inst`
+    /// (`repr_type_insts`) is shown in Rust: through the instance object (`Ok(Some(inst))`), or by
+    /// its type's lean-derive impl when `inst` is that type's own derived instance (`Err(path)`,
+    /// whatever other `Repr` instances the type has elsewhere: `Std.Time.Format`'s `PlainDate`'s).
+    /// A derived instance of another type is neither (`Ok(None)`): when its type has no Rust
+    /// `Repr` it stays compiled, with no Rust value to take.
+    /// spec 002 FR17: the declarations with a Rust value in the workspace: each entry of a crate's
+    /// ports.txt, pending ones included (their functions exist), read from the working directory's
+    /// `crates` (the instance objects a derived `Repr` can take for fields, `field_repr`).
+    fn rust_valued(&self) -> &FxHashSet<String> {
+        self.rust_valued.get_or_init(|| {
+            let mut out = FxHashSet::default();
+            let Ok(dirs) = std::fs::read_dir("crates") else {
+                return out;
+            };
+            for d in dirs.flatten() {
+                let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+                    continue;
+                };
+                for l in text.lines() {
+                    let l = l
+                        .strip_prefix("# pending (")
+                        .and_then(|r| r.split_once("): "))
+                        .map_or(l, |(_, r)| r);
+                    if let Some((decl, _)) = l.split_once(" = ").filter(|_| !l.starts_with('#')) {
+                        out.insert(decl.trim().to_string());
+                    }
+                }
+            }
+            out
+        })
+    }
+
+    fn field_repr(&self, e: ExprId, inst: &str) -> Result<Option<String>, String> {
+        if !self.derived_fns.contains_key(&format!("{inst}.repr")) {
+            // Only an instance with a Rust value (an instance applied to literals: its function's).
+            let decl = inst.split(' ').next().unwrap_or(inst);
+            return Ok(self.rust_valued().contains(decl).then(|| inst.to_string()));
+        }
+        let own = self.head_args(e).0.and_then(|t| {
+            let (ns, last) = match t.rsplit_once('.') {
+                Some((ns, last)) => (format!("{ns}."), last.to_string()),
+                None => (String::new(), t.clone()),
+            };
+            let decl = self
+                .derived_decl
+                .get(&(t.clone(), "Repr"))
+                .cloned()
+                .unwrap_or_else(|| format!("{ns}instRepr{last}.repr"));
+            (decl == format!("{inst}.repr"))
+                .then(|| self.view_path(&t))
+                .flatten()
+        });
+        own.map_or(Ok(None), Err)
+    }
+
+    pub(crate) fn repr_type_insts(&self, ind: &Inductive) -> FxHashMap<ExprId, String> {
+        let mut out: FxHashMap<ExprId, Option<String>> = FxHashMap::default();
+        let (ns, last) = match ind.name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), ind.name.clone()),
+        };
+        let decl = self
+            .derived_decl
+            .get(&(ind.name.clone(), "Repr"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instRepr{last}.repr"));
+        let Some(rec) = self.record(&decl) else {
+            return FxHashMap::default();
+        };
+        let t = self.db.terms();
+        let mut stack = vec![ExprId(self.db.consts()[rec as usize].value)];
+        let mut seen = FxHashSet::default();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            let (head, args) = self.head_args(e);
+            if matches!(head.as_deref(), Some("repr" | "reprArg")) && args.len() == 3 {
+                let (ih, iargs) = self.head_args(args[1]);
+                let key = ih.and_then(|i| {
+                    let lits = self.inst_literal_args(&i, &iargs)?;
+                    Some(if lits.is_empty() {
+                        i
+                    } else {
+                        format!("{i} {}", lits.join(" "))
+                    })
+                });
+                let slot = out.entry(args[0]).or_insert_with(|| key.clone());
+                if *slot != key {
+                    *slot = None;
+                }
+            }
+            match t.expr_view(e) {
+                ExprView::App(f, a) => stack.extend([f, a]),
+                ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => stack.extend([ty, b]),
+                ExprView::Let(_, ty, v, b, _) => stack.extend([ty, v, b]),
+                ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
+                _ => {}
+            }
+        }
+        out.into_iter()
+            .filter_map(|(k, v)| v.map(|v| (k, v)))
+            .collect()
+    }
+
+    /// The arguments of an instance function `inst` applied to `args`, as the Rust literals its
+    /// port takes (`repr_type_insts`' key): an argument the compiled function erases (a type, a
+    /// proof, a relation into `Prop`: its binder's type ends in a sort) is left out, a `Bool`
+    /// literal is `true`/`false`, an `Int` or `Nat` literal (`OfNat.ofNat _ n _`, `Int.negSucc`
+    /// not taken) is `int:n`/`nat:n`; `None` for any other argument.
+    fn inst_literal_args(&self, inst: &str, args: &[ExprId]) -> Option<Vec<String>> {
+        let t = self.db.terms();
+        let rec = self.record(inst)?;
+        let mut ty = ExprId(self.db.consts()[rec as usize].ty);
+        let mut out = Vec::new();
+        for a in args {
+            let ExprView::Pi(_, dom, body, _) = t.expr_view(ty) else {
+                return None;
+            };
+            ty = body;
+            // Past the binder's own arrows: a sort is a type former (`Sort u`, `Int → Int → Prop`).
+            let mut end = dom;
+            while let ExprView::Pi(_, _, b, _) = t.expr_view(end) {
+                end = b;
+            }
+            if matches!(t.expr_view(end), ExprView::Sort(_)) {
+                continue;
+            }
+            let (h, xs) = self.head_args(*a);
+            out.push(match (h.as_deref(), xs.as_slice()) {
+                (Some("Bool.true"), []) => "true".to_string(),
+                (Some("Bool.false"), []) => "false".to_string(),
+                (Some("OfNat.ofNat"), [ty_arg, n, _]) => {
+                    let kind = match self.head_args(*ty_arg).0.as_deref() {
+                        Some("Int") => "int",
+                        Some("Nat") => "nat",
+                        _ => return None,
+                    };
+                    match t.expr_view(*n) {
+                        ExprView::NatSmall(v) => format!("{kind}:{v}"),
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            });
+        }
+        Some(out)
+    }
+
+    /// Whether the instance `decl` is a class's at a proposition (`instInhabitedTrue : Inhabited
+    /// True`, from `deriving instance Inhabited for True`): no lean-types view has a proposition,
+    /// so lean-derive never derives it (spec 016 FR46: the constants generator's).
+    pub fn instance_of_prop(&self, decl: &str) -> bool {
+        let t = self.db.terms();
+        let Some(rec) = self.record(decl) else {
+            return false;
+        };
+        let (_, args) = self.head_args(ExprId(self.db.consts()[rec as usize].ty));
+        let Some((Some(h), xs)) = args.first().map(|a| self.head_args(*a)) else {
+            return false;
+        };
+        xs.is_empty()
+            && self.record(&h).is_some_and(|r| {
+                matches!(
+                    t.expr_view(ExprId(self.db.consts()[r as usize].ty)),
+                    ExprView::Sort(l) if matches!(t.level_view(l), slean_term::LevelView::Zero)
+                )
+            })
+    }
+
     pub(crate) fn head_args(&self, e: ExprId) -> (Option<String>, Vec<ExprId>) {
         let t = self.db.terms();
         let mut args = Vec::new();
@@ -1414,6 +1600,10 @@ impl TypeDb {
             return self.derivable_inhabited(chosen);
         }
         let mut cands: FxHashMap<String, Vec<(RustTy, Option<ExprId>)>> = FxHashMap::default();
+        // `Repr` (`field_repr`): per type, by the field's position, the instance object a field goes
+        // through (with its name), or the type whose own derived instance Lean took for it.
+        let mut via: FxHashMap<String, Vec<Option<(String, String)>>> = FxHashMap::default();
+        let mut native: FxHashMap<String, Vec<Option<String>>> = FxHashMap::default();
         for ind in chosen {
             if !self
                 .derived
@@ -1439,12 +1629,28 @@ impl TypeDb {
                 Some(Shape::Enumeration(_)) => Vec::new(),
                 Some(Shape::Structure(cv)) if raw_class(class) => {
                     let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
-                    cv.fields
+                    // spec 002 FR17: a field with no storage (a proof) is no field of the
+                    // comparison or hash, as Lean's handlers skip proofs.
+                    let kept: Vec<_> = cv
+                        .fields
                         .iter()
                         .enumerate()
-                        // spec 002 FR17: a field with no storage (a proof) is no field of the
-                        // comparison or hash, as Lean's handlers skip proofs.
                         .filter(|(_, f)| !stored_not(f))
+                        .collect();
+                    if class == "Repr" && init_or_std(&ind.module) {
+                        let insts = self.repr_type_insts(ind);
+                        let reprs: Vec<_> = kept
+                            .iter()
+                            .map(|(i, f)| {
+                                exprs.get(*i).and_then(|(_, e)| {
+                                    let r = self.field_repr(*e, insts.get(e)?);
+                                    Some((f.lean_name.clone(), r))
+                                })
+                            })
+                            .collect();
+                        split_reprs(&mut via, &mut native, &path, reprs);
+                    }
+                    kept.into_iter()
                         .map(|(i, f)| (f.ty.clone(), exprs.get(i).map(|(_, e)| *e)))
                         .collect()
                 }
@@ -1491,27 +1697,85 @@ impl TypeDb {
                     .collect(),
                 None => continue,
             };
+            // `Repr` of an inductive type: each explicit constructor argument's instance, keyed
+            // `<constructor>.<argument>` (argument names repeat across constructors).
+            if class == "Repr"
+                && init_or_std(&ind.module)
+                && let Some(Shape::Inductive(cs)) = self.derive_shape(ind)
+            {
+                let insts = self.repr_type_insts(ind);
+                let mut v = Vec::new();
+                for c in &cs {
+                    let exprs = self.ctor_field_types(&c.lean_name, ind.num_params);
+                    let explicit = self.ctor_explicit(ind, &c.lean_name);
+                    for (i, f) in c
+                        .fields
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| explicit.get(*i).copied().unwrap_or(true))
+                    {
+                        v.push(exprs.get(i).filter(|_| !stored_not(f)).and_then(|(_, e)| {
+                            let r = self.field_repr(*e, insts.get(e)?);
+                            Some((format!("{}.{}", c.lean_name, f.lean_name), r))
+                        }));
+                    }
+                }
+                split_reprs(&mut via, &mut native, &path, v);
+            }
             cands.insert(path, tys);
         }
+        // A field is derivable through its own type, or (`Repr`) through its instance object.
+        let field_via =
+            |p: &str, i: usize| via.get(p).and_then(|v| v.get(i)).and_then(|x| x.clone());
+        let field_native = |p: &str, i: usize, ok: &FxHashSet<String>| {
+            native
+                .get(p)
+                .and_then(|v| v.get(i))
+                .and_then(|x| x.as_ref())
+                .is_some_and(|t| ok.contains(t))
+        };
         let mut ok: FxHashSet<String> = cands.keys().cloned().collect();
         loop {
             let bad: Vec<String> = ok
                 .iter()
                 .filter(|p| {
-                    !cands[*p]
-                        .iter()
-                        .all(|(t, e)| self.field_ok(class, t, *e, &ok))
+                    !cands[*p].iter().enumerate().all(|(i, (t, e))| {
+                        self.field_ok(class, t, *e, &ok)
+                            || field_via(p, i).is_some()
+                            || field_native(p, i, &ok)
+                    })
                 })
                 .cloned()
                 .collect();
             if bad.is_empty() {
+                // The fields going through their instance objects: those whose type has none.
+                let mut repr_via = self.repr_via.lock().expect("repr_via");
+                for p in &ok {
+                    let vs: Vec<(String, String)> = cands[p]
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, (t, e))| {
+                            !self.field_ok(class, t, *e, &ok) && !field_native(p, *i, &ok)
+                        })
+                        .filter_map(|(i, _)| field_via(p, i))
+                        .collect();
+                    if !vs.is_empty() {
+                        repr_via.insert(p.clone(), vs);
+                    }
+                }
+                drop(repr_via);
                 let mut skipped = self.derive_skipped.lock().expect("derive_skipped");
                 for (p, tys) in &cands {
                     if !ok.contains(p) {
                         let t = tys
                             .iter()
-                            .find(|(t, e)| !self.field_ok(class, t, *e, &ok))
-                            .map(|(t, _)| t);
+                            .enumerate()
+                            .find(|(i, (t, e))| {
+                                !self.field_ok(class, t, *e, &ok)
+                                    && field_via(p, *i).is_none()
+                                    && !field_native(p, *i, &ok)
+                            })
+                            .map(|(_, (t, _))| t);
                         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
                             eprintln!("derive {class} {p}: field type {t:?}");
                         }
@@ -1639,6 +1903,19 @@ impl TypeDb {
                     for (i, f) in cv.fields.iter().enumerate() {
                         if matches!(f.ty, RustTy::Erased) || stored_not(f) {
                             s.push_str(&format!("#[lean(reprfield = \"{}\")]\n", f.lean_name));
+                        } else if let Some(inst) = self
+                            .repr_via
+                            .lock()
+                            .expect("repr_via")
+                            .get(&path)
+                            .and_then(|v| v.iter().find(|(n, _)| *n == f.lean_name))
+                            .map(|(_, i)| i.clone())
+                        {
+                            // Through the instance Lean's handler chose (`repr_field_insts`).
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
+                                f.lean_name, f.ident
+                            ));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
                             let cast = matches!(f.ty, RustTy::Obj)
@@ -1734,6 +2011,16 @@ impl TypeDb {
                             .map(|(_, f)| {
                                 if matches!(f.ty, RustTy::Erased) || stored_not(f) {
                                     "_".to_string()
+                                } else if let Some(inst) =
+                                    self.repr_via.lock().expect("repr_via").get(&path).and_then(
+                                        |v| {
+                                            let k = format!("{}.{}", c.lean_name, f.lean_name);
+                                            v.iter().find(|(n, _)| *n == k).map(|(_, i)| i.clone())
+                                        },
+                                    )
+                                {
+                                    // Through the instance Lean's handler chose.
+                                    format!("{} = \"{inst}\"", f.ident)
                                 } else {
                                     f.ident.clone()
                                 }
@@ -2228,4 +2515,33 @@ fn rpc_only(classes: &[&str]) -> bool {
 /// argument; Lean's derive handlers skip it (`Repr` shows it as `_`).
 fn stored_not(f: &crate::views::FieldView) -> bool {
     matches!(f.place, Field::Erased | Field::Void)
+}
+
+/// Whether `module` is one of Init's or Std's, whose derived instances slean-init exports on its
+/// own derive runtime (spec 002 FR29): the one whose `ReprRt::inst` answers the instance objects
+/// a derived `Repr` takes for fields (`TypeDb::repr_type_insts`).
+fn init_or_std(module: &str) -> bool {
+    ["Init", "Std"]
+        .iter()
+        .any(|r| module == *r || module.strip_prefix(r).is_some_and(|m| m.starts_with('.')))
+}
+
+/// Splits a type's fields' `field_repr`s (by position: name and repr) into `derivable`'s instance
+/// objects (`via`) and own derived instances (`native`).
+fn split_reprs(
+    via: &mut FxHashMap<String, Vec<Option<(String, String)>>>,
+    native: &mut FxHashMap<String, Vec<Option<String>>>,
+    path: &str,
+    reprs: Vec<Option<(String, Result<Option<String>, String>)>>,
+) {
+    let (v, n) = reprs
+        .into_iter()
+        .map(|r| match r {
+            Some((name, Ok(Some(inst)))) => (Some((name, inst)), None),
+            Some((_, Err(t))) => (None, Some(t)),
+            _ => (None, None),
+        })
+        .unzip();
+    via.insert(path.to_string(), v);
+    native.insert(path.to_string(), n);
 }

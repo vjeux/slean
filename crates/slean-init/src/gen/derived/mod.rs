@@ -15,6 +15,8 @@ mod init_data_dyadic_basic;
 pub use init_data_dyadic_basic::*;
 mod init_data_float_model_unpacked_sign;
 pub use init_data_float_model_unpacked_sign::*;
+mod init_data_floatarray_basic;
+pub use init_data_floatarray_basic::*;
 mod init_data_format_basic;
 pub use init_data_format_basic::*;
 mod init_data_int_linear;
@@ -75,10 +77,20 @@ mod std_tactic_bvdecide_bitblast_bvexpr_basic;
 pub use std_tactic_bvdecide_bitblast_bvexpr_basic::*;
 mod std_tactic_do_syntax;
 pub use std_tactic_do_syntax::*;
+mod std_time_date_plaindate;
+pub use std_time_date_plaindate::*;
 mod std_time_date_unit_weekday;
 pub use std_time_date_unit_weekday::*;
 mod std_time_date_unit_year;
 pub use std_time_date_unit_year::*;
+mod std_time_datetime_plaindatetime;
+pub use std_time_datetime_plaindatetime::*;
+mod std_time_datetime_timestamp;
+pub use std_time_datetime_timestamp::*;
+mod std_time_datetime_walltime;
+pub use std_time_datetime_walltime::*;
+mod std_time_duration;
+pub use std_time_duration::*;
 mod std_time_format_basic;
 pub use std_time_format_basic::*;
 mod std_time_format_dateformat;
@@ -89,15 +101,53 @@ mod std_time_internal_unitval;
 pub use std_time_internal_unitval::*;
 mod std_time_time_hourmarker;
 pub use std_time_time_hourmarker::*;
+mod std_time_time_plaintime;
+pub use std_time_time_plaintime::*;
 mod std_time_zoned_database_tzdb;
 pub use std_time_zoned_database_tzdb::*;
 mod std_time_zoned_database_tzif;
 pub use std_time_zoned_database_tzif::*;
+mod std_time_zoned_recurringrule;
+pub use std_time_zoned_recurringrule::*;
 mod std_time_zoned_timezone;
 pub use std_time_zoned_timezone::*;
 mod std_time_zoned_zonerules;
 pub use std_time_zoned_zonerules::*;
 lean_types::lean_items! {
+/// spec 002 FR17: the instance objects this crate's derived `Repr`s take for fields (`ReprRt::inst`).
+pub fn repr_inst(decl: &str) -> lean_obj::Obj {
+    match decl {
+        "Std.Time.Day.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_day_instreprordinal()),
+        "Std.Time.Hour.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_hour_instreprordinal()),
+        "Std.Time.Internal.Bounded.instRepr int:0 int:365" => lean_obj::Value::into_obj(
+        crate::system::lean_std::time::instances::bounded_inst_repr(&lean_obj::Int::from_i64(0), &lean_obj::Int::from_i64(
+        365))),
+        "Std.Time.Internal.Bounded.instRepr int:1 int:365" => lean_obj::Value::into_obj(
+        crate::system::lean_std::time::instances::bounded_inst_repr(&lean_obj::Int::from_i64(1), &lean_obj::Int::from_i64(
+        365))),
+        "Std.Time.Minute.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_minute_instreprordinal()),
+        "Std.Time.Month.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_month_instreprordinal()),
+        "Std.Time.Nanosecond.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_nanosecond_instreprordinal()),
+        "Std.Time.Nanosecond.instReprSpan" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_nanosecond_instreprspan()),
+        "Std.Time.Second.instReprOffset" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_second_instreproffset()),
+        "Std.Time.Second.instReprOrdinal true" => lean_obj::Value::into_obj(
+        crate::system::lean_std::time::instances::second_inst_repr_ordinal(true)),
+        "Std.Time.Week.Aligned.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_week_aligned_instreprordinal()),
+        "Std.Time.Weekday.instReprOrdinal" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_weekday_instreprordinal()),
+        "Std.Time.instReprDuration_1" => lean_obj::Value::into_obj(
+        crate::gen_constants::c_l_std_time_instreprduration_1()),
+        _ => panic!("no instance object {decl} (abi-gen --safe)"),
+    }
+}
 /// `IO.FS.instInhabitedStream.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {

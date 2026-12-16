@@ -13,5 +13,10 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.Duration", rust = crate::lean_std::time::duration::Duration, structure)]
+    #[lean(reprfield = "second", get = second, inst = "Std.Time.Second.instReprOffset")]
+    #[lean(reprfield = "nano", get = nano, inst = "Std.Time.Nanosecond.instReprSpan")]
+    #[lean(reprfield = "proof")]
     pub struct Duration;
 }

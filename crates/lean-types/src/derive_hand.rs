@@ -1591,3 +1591,13 @@ pub fn bv_bit_repr(
     let f = field(comma(f), "idx", Nat::cast_ref(x.idx().as_obj()));
     crate::derive::bracket("{ ", f, " }")
 }
+
+/// spec 002 FR17: `deriving instance BEq for FloatArray` (Init/Data/FloatArray/Basic.lean):
+/// `a.data == b.data`, `Array Float`'s `==` (`Array.isEqv`: the same size, and `Float.beq`, IEEE
+/// `==`, at each index), over the arrays' floats.
+pub fn float_array_beq(a: &crate::FloatArray, b: &crate::FloatArray) -> bool {
+    use lean_obj::Value as _;
+    let a = lean_obj::LFloatArray::cast_ref(a.as_obj()).as_slice();
+    let b = lean_obj::LFloatArray::cast_ref(b.as_obj()).as_slice();
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+}

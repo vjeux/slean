@@ -60,7 +60,24 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.LocalTimeType", rust = crate::lean_std::time::zoned::zone_rules::LocalTimeType, structure)]
+    #[lean(reprfield = "gmtOffset", get = gmt_offset)]
+    #[lean(reprfield = "isDst", get = is_dst)]
+    #[lean(reprfield = "abbreviation", get = abbreviation)]
+    #[lean(reprfield = "wall", get = wall)]
+    #[lean(reprfield = "utLocal", get = ut_local)]
+    #[lean(reprfield = "identifier", get = identifier)]
     pub struct LocalTimeType;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.Transition", rust = crate::lean_std::time::zoned::zone_rules::Transition, structure)]
+    #[lean(reprfield = "time", get = time, inst = "Std.Time.Second.instReprOffset")]
+    #[lean(reprfield = "localTimeType", get = local_time_type)]
     pub struct Transition;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.ZoneRules", rust = crate::lean_std::time::zoned::zone_rules::ZoneRules, structure)]
+    #[lean(reprfield = "initialLocalTimeType", get = initial_local_time_type)]
+    #[lean(reprfield = "transitions", get = transitions)]
+    #[lean(reprfield = "transitionRule", get = transition_rule)]
     pub struct ZoneRules;
 }

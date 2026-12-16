@@ -4030,6 +4030,13 @@ pub fn c_l_instinhabitedstdgen() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `instInhabitedTrue`
+pub fn c_l_instinhabitedtrue() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
+    V.get().clone()
+}
+
 /// `instInhabitedUInt16`
 pub fn c_l_instinhabiteduint16() -> u16 {
     0u16

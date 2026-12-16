@@ -49,8 +49,31 @@ lean_inductive! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.DaylightSavingRule", rust = crate::lean_std::time::zoned::recurring_rule::DaylightSavingRule, structure)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "offset", get = offset)]
+    #[lean(reprfield = "start", get = start)]
+    #[lean(reprfield = "end_", get = end_)]
     pub struct DaylightSavingRule;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.RecurringRule", rust = crate::lean_std::time::zoned::recurring_rule::RecurringRule, structure)]
+    #[lean(reprfield = "stdName", get = std_name)]
+    #[lean(reprfield = "stdOffset", get = std_offset)]
+    #[lean(reprfield = "dst", get = dst)]
     pub struct RecurringRule;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TransitionRule", rust = crate::lean_std::time::zoned::recurring_rule::TransitionRule, structure)]
+    #[lean(reprfield = "spec", get = spec)]
+    #[lean(reprfield = "time", get = time, inst = "Std.Time.Second.instReprOffset")]
     pub struct TransitionRule;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.TimeZone.TransitionSpec", rust = crate::lean_std::time::zoned::recurring_rule::TransitionSpec, inductive)]
+    #[lean(ctor = "mwd", variant = Mwd, mk = <crate::lean_std::time::zoned::recurring_rule::TransitionSpec as crate::lean_std::time::zoned::recurring_rule::TransitionSpecApi>::mwd(month, week, day), fields(month: lean_obj::Obj = "month", week: lean_obj::Obj = "week", day: lean_obj::Obj = "day"))]
+    #[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.mwd", variant = Mwd, args(month = "Std.Time.Month.instReprOrdinal", week = "Std.Time.Week.Aligned.instReprOrdinal", day = "Std.Time.Weekday.instReprOrdinal"))]
+    #[lean(ctor = "julian", variant = Julian, mk = <crate::lean_std::time::zoned::recurring_rule::TransitionSpec as crate::lean_std::time::zoned::recurring_rule::TransitionSpecApi>::julian(day), fields(day: lean_obj::Obj = "day"))]
+    #[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.julian", variant = Julian, args(day = "Std.Time.Internal.Bounded.instRepr int:1 int:365"))]
+    #[lean(ctor = "julian0", variant = Julian0, mk = <crate::lean_std::time::zoned::recurring_rule::TransitionSpec as crate::lean_std::time::zoned::recurring_rule::TransitionSpecApi>::julian0(day), fields(day: lean_obj::Obj = "day"))]
+    #[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.julian0", variant = Julian0, args(day = "Std.Time.Internal.Bounded.instRepr int:0 int:365"))]
     pub struct TransitionSpec;
 }

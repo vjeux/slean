@@ -402,6 +402,31 @@ pub fn int_unit_inst_repr_lam_0(n: &Obj, prec: &Obj) -> Obj {
     int_repr_prec(int(n), prec).into_obj()
 }
 
+/// `Second.instReprOrdinal`'s `reprPrec r := reprPrec r.val` (`_redArg._lam_0`): the `Int`'s, a function of
+/// its own (one Rust function per module: `Second.instReprOffset._lam_0` is the shared one).
+pub fn second_inst_repr_ordinal_lam_0(n: &Obj, prec: &Obj) -> Obj {
+    int_unit_inst_repr_lam_0(n, prec)
+}
+
+lean_obj::import! {
+    /// `Bounded.instRepr`'s closure, over its `reprPrec` (`_redArg._lam_0`).
+    pap fn bounded_inst_repr_closure() -> lean_obj::closure::Closure = "l_Std_Time_Internal_Bounded_instRepr___redArg___lam__0___boxed" / 2;
+    /// `Second.instReprOrdinal`'s closure, over its `reprPrec` (`_redArg._lam_0`).
+    pap fn second_inst_repr_ordinal_closure() -> lean_obj::closure::Closure = "l_Std_Time_Second_instReprOrdinal___redArg___lam__0___boxed" / 2;
+}
+
+/// `instance : Repr (Bounded rel m n) where reprPrec n := reprPrec n.val` (Std/Time/Internal/Bounded.lean):
+/// the `Int`'s `reprPrec`, the same closure whatever the bounds.
+pub fn bounded_inst_repr(_m: &Int, _n: &Int) -> Obj {
+    bounded_inst_repr_closure().into_obj()
+}
+
+/// `instance : Repr (Ordinal leap) where reprPrec r := reprPrec r.val` (Std/Time/Time/Unit/Second.lean): the
+/// `Int`'s `reprPrec`, the same closure for both `leap`s.
+pub fn second_inst_repr_ordinal(_leap: bool) -> Obj {
+    second_inst_repr_ordinal_closure().into_obj()
+}
+
 /// `instance : Coe TimeZone Awareness`'s `coe := .only` (Format/Basic.lean).
 pub fn awareness_inst_coe_time_zone_lam_0(tz: Obj) -> Obj {
     Obj::new_ctor(0, [tz], 0).finish()

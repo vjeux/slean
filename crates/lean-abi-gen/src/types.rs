@@ -380,6 +380,12 @@ pub struct TypeDb {
     /// another field, a field type without the class): `abi-gen --safe` lists them, so a port
     /// that needs one knows it stays compiled (spec 002 FR17).
     pub derive_skipped: std::sync::Mutex<Vec<String>>,
+    /// spec 002 FR17: the structures whose derived `Repr` reaches fields with no Rust `Repr` of their
+    /// type through the instance Lean's handler chose for them (`reprfield … inst = "D"`, a `def`
+    /// type's: `Std.Time.Day.Ordinal`'s): view path -> (field's Lean name, instance).
+    pub repr_via: std::sync::Mutex<FxHashMap<String, Vec<(String, String)>>>,
+    /// spec 002 FR17: the declarations with a Rust value in the workspace (`TypeDb::rust_valued`).
+    pub rust_valued: std::sync::OnceLock<FxHashSet<String>>,
     /// `<structure>.<field>`: the object fields whose safe views get an in-place update
     /// `update_<field>` (spec 016 FR49; `abi-gen --safe` reads them from
     /// crates/lean-abi-gen/updates.txt).
@@ -695,6 +701,8 @@ impl TypeDb {
             inhabited: Default::default(),
             inhabited_skipped: Default::default(),
             derive_skipped: Default::default(),
+            repr_via: Default::default(),
+            rust_valued: Default::default(),
             updates: Default::default(),
             updates_emitted: Default::default(),
             keep_types: None,

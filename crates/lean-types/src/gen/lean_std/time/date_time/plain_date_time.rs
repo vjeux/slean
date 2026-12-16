@@ -13,5 +13,9 @@ lean_structure! {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.PlainDateTime", rust = crate::lean_std::time::date_time::plain_date_time::PlainDateTime, structure)]
+    #[lean(reprfield = "date", get = date)]
+    #[lean(reprfield = "time", get = time)]
     pub struct PlainDateTime;
 }

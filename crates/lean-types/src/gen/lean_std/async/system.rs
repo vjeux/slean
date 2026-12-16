@@ -169,7 +169,7 @@ impl UserIdApi for UserId {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited, lean_derive::DecidableEq)]
     #[lean(default = <crate::lean_std::r#async::system::CPUInfo as crate::lean_std::r#async::system::CPUInfoApi>::mk(lean_obj::LString::new(""), lean_obj::Nat::from_u64(0), <crate::lean_std::r#async::system::CPUTimes as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "Std.Async.System.CPUInfo", rust = crate::lean_std::r#async::system::CPUInfo, structure)]
     #[lean(field = "model", get = model, ty = lean_obj::LString)]
@@ -178,8 +178,11 @@ pub mod kinds {
     #[lean(raw = model)]
     #[lean(raw = speed)]
     #[lean(raw = times)]
+    #[lean(reprfield = "model", get = model)]
+    #[lean(reprfield = "speed", get = speed)]
+    #[lean(reprfield = "times", get = times)]
     pub struct CPUInfo;
-    #[derive(lean_derive::Inhabited, lean_derive::DecidableEq)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited, lean_derive::DecidableEq)]
     #[lean(default = <crate::lean_std::r#async::system::CPUTimes as crate::lean_std::r#async::system::CPUTimesApi>::mk(<crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0)), <crate::lean_std::time::internal::unit_val::UnitVal as crate::lean_std::time::internal::unit_val::UnitValApi>::mk(lean_obj::Int::from_i64(0))))]
     #[lean(name = "Std.Async.System.CPUTimes", rust = crate::lean_std::r#async::system::CPUTimes, structure)]
     #[lean(field = "userTime", get = user_time, ty = crate::lean_std::time::internal::unit_val::UnitVal)]
@@ -192,6 +195,11 @@ pub mod kinds {
     #[lean(raw = system_time)]
     #[lean(raw = idle_time)]
     #[lean(raw = interrupt_time)]
+    #[lean(reprfield = "userTime", get = user_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "niceTime", get = nice_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "systemTime", get = system_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "idleTime", get = idle_time, inst = "Std.Time.Millisecond.instReprOffset")]
+    #[lean(reprfield = "interruptTime", get = interrupt_time, inst = "Std.Time.Millisecond.instReprOffset")]
     pub struct CPUTimes;
     #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::r#async::system::Environment as crate::lean_std::r#async::system::EnvironmentApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString> as crate::lean_std::data::hash_map::basic::HashMapApi<lean_obj::LString, lean_obj::LString>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<lean_obj::LString, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::LString, lean_obj::Obj>>::nil(); 16]))))))]

@@ -649,10 +649,22 @@ pub fn lean_ordering(o: core::cmp::Ordering) -> crate::init::data::ord::basic::O
 
 use crate::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
 
-/// The operations of Lean's implementation that `Repr` instances call (`Name.reprPrec`).
+/// The operations of Lean's implementation that `Repr` instances call (`Name.reprPrec`), and the
+/// instance objects of the crate that exports them.
 pub trait ReprRt {
     /// `reprPrec n prec` for a `Name`.
     fn name_repr(n: &Name, prec: u64) -> Format;
+    /// The instance object `decl` (a `Repr` of a field's type: spec 002 FR17, the instance Lean's
+    /// deriving handler chose for the field, read from the derived function's kernel value, when
+    /// lean-derive has no Rust `Repr` for the field's type: a `def`'s, `Day.Ordinal`'s).
+    fn inst(decl: &'static str) -> lean_obj::Obj;
+}
+
+/// ` α inst x` (with `prec`, `reprPrec`) through the instance object `decl` (`ReprRt::inst`).
+pub fn repr_via<R: ReprRt>(decl: &'static str, x: &lean_obj::Obj, prec: u64) -> Format {
+    let f = lean_obj::closure::Closure::cast_ref(&R::inst(decl))
+        .apply2(x.clone(), Nat::from_u64(prec).into_obj());
+    <Format as lean_obj::Value>::from_obj(f)
 }
 
 /// `max_prec`.

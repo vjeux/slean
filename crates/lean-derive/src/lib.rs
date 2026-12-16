@@ -60,10 +60,17 @@ struct Ctor {
     mk: Expr,
     args: Vec<Arg>,
 }
+/// How a structure field's `Repr` reads it (`reprfield`), when not through its own Rust type.
+enum ReprVia {
+    /// `cast = C`: its object read as `C`.
+    Cast(Type),
+    /// `inst = "D"`: through the instance object `D` (`lean_types::derive::repr_via`).
+    Inst(String),
+}
 enum Shape {
     Structure {
         /// `Repr`: each direct field's name, and its getter unless it is a type or a proof.
-        repr: Vec<(String, Option<(Ident, Option<Type>)>)>,
+        repr: Vec<(String, Option<(Ident, Option<ReprVia>)>)>,
         fields: Vec<Field>,
         /// The constructor over the fields' variables (`FromJson`).
         mk: Option<Expr>,
@@ -74,7 +81,7 @@ enum Shape {
         ctors: Vec<Ctor>,
         /// `Repr`: each constructor's full name, variant, and explicit arguments (`None` for a type
         /// or a proof).
-        repr: Vec<(String, Ident, Vec<Option<Ident>>)>,
+        repr: Vec<(String, Ident, Vec<Option<(Ident, Option<String>)>>)>,
     },
     /// A Rust enum (every constructor nullary): variant, constructor name, and full constructor
     /// name (`Repr`).
@@ -125,8 +132,8 @@ enum Item {
     Mk(Expr),
     Ctor(Ctor),
     EnumCtor(String, Option<String>),
-    ReprField(String, Option<(Ident, Option<Type>)>),
-    ReprCtor(String, Ident, Vec<Option<Ident>>),
+    ReprField(String, Option<(Ident, Option<ReprVia>)>),
+    ReprCtor(String, Ident, Vec<Option<(Ident, Option<String>)>>),
     Default(Expr),
     /// `proj = "S.x", of = "x"` (LeanConfig).
     Proj(String, String),
@@ -287,13 +294,19 @@ impl Parse for Item {
                 key(input, "get")?;
                 let get: Ident = input.parse()?;
                 // `cast = C`: the field's object read as `C` for its `Repr` (a `NameMap` field
-                // through `Std.TreeMap`'s).
+                // through `Std.TreeMap`'s); `inst = "D"`: through the instance object `D` (a
+                // `def` type's, `Std.Time.Day.instReprOrdinal`).
                 let cast = if input.is_empty() {
                     None
                 } else {
                     comma(input)?;
-                    key(input, "cast")?;
-                    Some(input.parse()?)
+                    if input.peek(Ident) && input.fork().parse::<Ident>()? == "inst" {
+                        key(input, "inst")?;
+                        Some(ReprVia::Inst(input.parse::<LitStr>()?.value()))
+                    } else {
+                        key(input, "cast")?;
+                        Some(ReprVia::Cast(input.parse()?))
+                    }
                 };
                 Ok(Item::ReprField(name, Some((get, cast))))
             }
@@ -316,7 +329,15 @@ impl Parse for Item {
                         content.parse::<Token![_]>()?;
                         args.push(None);
                     } else {
-                        args.push(Some(content.parse::<Ident>()?));
+                        // `a = "D"`: the argument shown through the instance object `D`.
+                        let id = content.parse::<Ident>()?;
+                        let inst = if content.peek(Token![=]) {
+                            content.parse::<Token![=]>()?;
+                            Some(content.parse::<LitStr>()?.value())
+                        } else {
+                            None
+                        };
+                        args.push(Some((id, inst)));
                     }
                     if !content.is_empty() {
                         content.parse::<Token![,]>()?;
@@ -719,13 +740,17 @@ fn repr(info: &Info) -> Tokens {
                 };
                 let value = match get {
                     None => quote!(#rt::text("_")),
-                    Some((g, cast)) => {
+                    Some((g, via)) => {
                         let indent = (name.chars().count() + 4) as i64;
-                        let v = match cast {
-                            None => quote!(&self.#g()),
-                            Some(c) => quote!(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(self.#g()))),
+                        let v = match via {
+                            None => quote!(#rt::repr_prec::<R, _>(&self.#g(), 0)),
+                            Some(ReprVia::Cast(c)) => quote!(#rt::repr_prec::<R, _>(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(self.#g())), 0)),
+                            Some(ReprVia::Inst(d)) => {
+                                let d = lit(d);
+                                quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(self.#g()), 0))
+                            }
                         };
-                        quote!(#rt::group(#rt::nest(#indent, #rt::repr_prec::<R, _>(#v, 0))))
+                        quote!(#rt::group(#rt::nest(#indent, #v)))
                     }
                 };
                 quote! {
@@ -744,10 +769,14 @@ fn repr(info: &Info) -> Tokens {
             let view = view_of(rust);
             let arms = repr.iter().map(|(full, variant, args)| {
                 let full = lit(full);
-                let ids: Vec<&Ident> = args.iter().flatten().collect();
+                let ids: Vec<&Ident> = args.iter().flatten().map(|(id, _)| id).collect();
                 let steps = args.iter().map(|a| {
                     let v = match a {
-                        Some(id) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
+                        Some((id, None)) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
+                        Some((id, Some(d))) => {
+                            let d = lit(d);
+                            quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(#id), #rt::MAX_PREC))
+                        }
                         None => quote!(#rt::text("_")),
                     };
                     quote!(#rhs = #rt::app(#rt::app(#rhs, <Format as FormatApi>::line()), #v);)

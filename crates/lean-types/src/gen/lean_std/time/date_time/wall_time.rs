@@ -32,5 +32,8 @@ impl WallTimeApi for WallTime {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Std.Time.WallTime", rust = crate::lean_std::time::date_time::wall_time::WallTime, structure)]
+    #[lean(reprfield = "val", get = val, inst = "Std.Time.instReprDuration_1")]
     pub struct WallTime;
 }
