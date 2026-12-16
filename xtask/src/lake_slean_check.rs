@@ -4815,6 +4815,123 @@ pub fn run(args: &Args) -> Result<(), String> {
         sfa_wrong.is_empty(),
         sfa_wrong.join("\n\n"),
     );
+    // 71. An import several packages provide, natively (spec 031 FR56; Lean's tests/pkg/mod_clash,
+    // whose two dependencies are both named `dep`): every provider is built, and the import goes
+    // through when their disambiguation hashes agree (the same module; a module system one whose
+    // exported part is the same); otherwise the importer's job (or `setup-file`'s, with the file
+    // named as given or by its `relLeanFile`) fails with Lake's error listing each provider's hash.
+    // Each natively (`SLEAN_LOG`), with Lake's own output and exit code.
+    let mc = scratch.join("mod-clash");
+    let _ = std::fs::remove_dir_all(&mc);
+    let mut mc_wrong = Vec::new();
+    let mc_log = mc.join("native.log");
+    let mc_log_arg = format!("lake-native={}", mc_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = mc.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        for (dep, diff, similar) in [("depA", "foo", "A"), ("depB", "bar", "B")] {
+            let p = d.join(dep);
+            self::write(
+                &p.join("lakefile.toml"),
+                "name = \"dep\"\n\n[[lean_lib]]\nname = \"Same\"\n\n[[lean_lib]]\nname = \"Similar\"\n\n[[lean_lib]]\nname = \"Diff\"\n",
+            )?;
+            self::write(&p.join("Diff.lean"), &format!("def {diff} := \"{dep}\"\n"))?;
+            self::write(&p.join("Same.lean"), "def same := 0\n")?;
+            self::write(
+                &p.join("Similar.lean"),
+                &format!("module\n\npublic def similar : String := \"{similar}\"\n"),
+            )?;
+        }
+        self::write(
+            &d.join("Test").join("ImportDiff.lean"),
+            "import Diff\n\ndef testDiff := foo\n",
+        )?;
+        self::write(
+            &d.join("Test").join("ImportSame.lean"),
+            "import Same\n\ndef testSame := same\n",
+        )?;
+        self::write(
+            &d.join("Test").join("ImportSimilar.lean"),
+            "module\n\nimport Similar\n\ndef testSimilar := similar\n",
+        )?;
+    }
+    let (mn, mo) = (mc.join("n"), mc.join("o"));
+    let abs_n = mn
+        .join("Test")
+        .join("ImportDiff.lean")
+        .to_string_lossy()
+        .to_string();
+    let abs_o = mo
+        .join("Test")
+        .join("ImportDiff.lean")
+        .to_string_lossy()
+        .to_string();
+    let mc_cases: Vec<(&str, Vec<String>, Vec<String>)> = {
+        let same = |a: &[&str]| {
+            let v: Vec<String> = a.iter().map(|s| s.to_string()).collect();
+            (v.clone(), v)
+        };
+        let mut v = Vec::new();
+        for (label, args) in [
+            ("resolve-deps", vec!["resolve-deps"]),
+            ("identical providers", vec!["build", "Test.ImportSame"]),
+            ("similar providers", vec!["build", "Test.ImportSimilar"]),
+            ("distinct providers", vec!["build", "Test.ImportDiff"]),
+            (
+                "setup-file, similar",
+                vec!["setup-file", "Test/ImportSimilar.lean"],
+            ),
+            (
+                "setup-file, distinct",
+                vec!["setup-file", "Test/ImportDiff.lean"],
+            ),
+        ] {
+            let (n, o) = same(&args);
+            v.push((label, n, o));
+        }
+        v.push((
+            "setup-file of an absolute path, distinct",
+            vec!["setup-file".to_string(), abs_n.clone()],
+            vec!["setup-file".to_string(), abs_o.clone()],
+        ));
+        v
+    };
+    for (label, args_n, args_o) in &mc_cases {
+        let _ = std::fs::remove_file(&mc_log);
+        let an: Vec<&str> = args_n.iter().map(String::as_str).collect();
+        let ao: Vec<&str> = args_o.iter().map(String::as_str).collect();
+        let rn = run_in(
+            &mn,
+            &lake,
+            &an,
+            &[native_env[0], ("SLEAN_LOG", mc_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&mc_log).unwrap_or_default();
+        let ro = run_in(
+            &mo,
+            &lake,
+            &ao,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let rn = without_durations(&rn, &mn);
+        let ro = without_durations(&ro, &mo);
+        if rn != ro || !how.contains("native:") {
+            mc_wrong.push(format!(
+                "{label}: natively {rn:?} ({}), Lake's own {ro:?}",
+                how.trim()
+            ));
+        }
+    }
+    step(
+        71,
+        "an import several packages provide, natively, as Lake's own (FR56)",
+        mc_wrong.is_empty(),
+        mc_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

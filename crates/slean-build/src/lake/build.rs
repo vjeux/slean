@@ -337,6 +337,21 @@ struct ExportInfo {
 }
 
 impl ExportInfo {
+    /// spec 031 FR56: `ModuleMetaExportInfo.disambiguationHash nonModule imp`: what an import of the
+    /// module (of its kind) depends on.
+    fn disambiguation_hash(&self, non_module: bool, imp: &Import) -> Hash {
+        let (trans, arts) = if non_module {
+            (&self.legacy_trans_trace, &self.all_arts_trace)
+        } else if imp.import_all {
+            (&self.all_trans_trace, &self.all_arts_trace)
+        } else if imp.is_meta {
+            (&self.meta_trans_trace, &self.meta_arts_trace)
+        } else {
+            (&self.trans_trace, &self.arts_trace)
+        };
+        trans.hash.mix(arts.hash)
+    }
+
     /// `computeExportInfo` and `computeMetaExportInfo`.
     fn new(m: &Module, out: &Outputs, info: &ImportInfo) -> Result<ExportInfo, String> {
         let t = |caption: &str, h: Hash| BuildTrace::of_hash(h, caption.to_string());
@@ -611,6 +626,10 @@ pub struct Plan {
     pub toolchain: Toolchain,
     pub modules: Vec<Module>,
     pub by_name: HashMap<Name, usize>,
+    /// spec 031 FR56: the other workspace modules providing an import that several packages
+    /// provide, after the one `by_name` gives (`findModules`' order): Lake builds every provider and
+    /// checks their disambiguation hashes agree (`fetchImportInfo`).
+    pub alternates: HashMap<Name, Vec<usize>>,
     pub inputs: Vec<Input>,
     /// For each module, the workspace modules among its direct imports.
     pub deps: Vec<Vec<usize>>,
@@ -1518,12 +1537,29 @@ impl Plan {
     ) -> Result<Plan, String> {
         let mut modules: Vec<Module> = Vec::new();
         let mut by_name: HashMap<Name, usize> = HashMap::new();
+        let mut alternates: HashMap<Name, Vec<usize>> = HashMap::new();
         let mut frontier = Vec::new();
         for (pi, li, n) in roots {
-            if !by_name.contains_key(&n) {
-                by_name.insert(n.clone(), modules.len());
-                frontier.push(modules.len());
-                modules.push(Module::new(&ws, pi, li, n));
+            match by_name.get(&n) {
+                None => {
+                    by_name.insert(n.clone(), modules.len());
+                    frontier.push(modules.len());
+                    modules.push(Module::new(&ws, pi, li, n));
+                }
+                // spec 031 FR56: another package's module of that name (`setup-file`'s imports
+                // several packages provide) is one of its alternates.
+                Some(&first) if (modules[first].pkg, modules[first].lib) != (pi, li) => {
+                    let alts = alternates.entry(n.clone()).or_default();
+                    if !alts
+                        .iter()
+                        .any(|&a| (modules[a].pkg, modules[a].lib) == (pi, li))
+                    {
+                        alts.push(modules.len());
+                        frontier.push(modules.len());
+                        modules.push(Module::new(&ws, pi, li, n));
+                    }
+                }
+                Some(_) => {}
             }
         }
         let root_order = frontier.clone();
@@ -1542,14 +1578,6 @@ impl Plan {
                     let Some(&(pi, li)) = found.first() else {
                         continue;
                     };
-                    // Lake builds every provider and compares their disambiguation hashes
-                    // (`fetchImportInfo`); slean-build builds one.
-                    if found.len() > 1 {
-                        return Err(format!(
-                            "module '{}' is provided by several packages: not supported by slean build yet",
-                            imp.module
-                        ));
-                    }
                     let id = match by_name.get(&imp.module) {
                         Some(&id) => id,
                         None => {
@@ -1561,6 +1589,19 @@ impl Plan {
                             id
                         }
                     };
+                    // spec 031 FR56: Lake builds every provider and compares their disambiguation
+                    // hashes (`fetchImportInfo`): the others are planned too, once.
+                    if found.len() > 1 && !alternates.contains_key(&imp.module) {
+                        let mut alts = Vec::new();
+                        for &(pj, lj) in &found[1..] {
+                            let id = modules.len();
+                            modules.push(Module::new(&ws, pj, lj, imp.module.clone()));
+                            inputs.push(None);
+                            frontier.push(id);
+                            alts.push(id);
+                        }
+                        alternates.insert(imp.module.clone(), alts);
+                    }
                     *resolved = Some(id);
                     // spec 015 FR21: an import from outside a precompiled library loads its shared
                     // library in Lake, which compiles every module of it: the plan builds them all
@@ -1586,6 +1627,12 @@ impl Plan {
             .iter()
             .map(|inp| {
                 let mut d: Vec<usize> = inp.imports.iter().filter_map(|(_, r)| *r).collect();
+                // An import's other providers are built before its importer too.
+                for (imp, _) in &inp.imports {
+                    if let Some(alts) = alternates.get(&imp.module) {
+                        d.extend(alts.iter().copied());
+                    }
+                }
                 d.sort_unstable();
                 d.dedup();
                 d
@@ -1604,6 +1651,7 @@ impl Plan {
             toolchain,
             modules,
             by_name,
+            alternates,
             inputs,
             deps,
             extra_dep: HashMap::new(),
@@ -2019,6 +2067,14 @@ impl Plan {
     /// only Lake evaluates that the libraries need (spec 031 FR20), two per module (the
     /// module and its `irArts`), each object file and executable (spec 031 FR17), and each library
     /// target's `default` facet.
+    /// spec 031 FR56: counts package `pkg`'s `extraDep` job among Lake's when no module of the plan
+    /// already does (a `setup-file` of a file whose package builds none of its imports).
+    pub fn count_package_job(&mut self, pkg: usize) {
+        if !self.modules.iter().any(|m| m.pkg == pkg) {
+            self.lake_pkgs += 1;
+        }
+    }
+
     pub fn lake_job_count(&self) -> usize {
         self.lake_pkg_count()
             + 2 * self.modules.len()
@@ -2326,7 +2382,7 @@ impl Plan {
         let mut k = 1;
         for p in pkgs {
             let pkg = &self.ws.packages[p];
-            let caption = format!("{}:extraDep", pkg.config.orig_name);
+            let caption = format!("{}:extraDep", pkg.base_name);
             let mut entry = None;
             if let Some(f) = &pkg.build_cache {
                 if opts.verbose {
@@ -2810,7 +2866,9 @@ impl Plan {
     /// `fetchImportInfo`.
     fn import_info(&self, i: usize, done: &[OnceLock<Done>]) -> Result<ImportInfo, String> {
         let m = &self.modules[i];
-        self.import_info_for(&m.name, &m.lean_file, &self.inputs[i].header, done)
+        // Lake names the module by `relLeanFile` (`relPathFrom pkg.dir leanFile`).
+        let file = rel_path_from(&self.ws.packages[m.pkg].dir, &m.lean_file);
+        self.import_info_for(&m.name, &file, &self.inputs[i].header, done)
     }
 
     fn import_info_for(
@@ -2830,18 +2888,43 @@ impl Plan {
             if mods.is_empty() {
                 continue;
             }
-            if mods.len() > 1 {
-                return Err(format!(
-                    "{}: module '{}' is provided by several packages; not supported by slean build yet",
-                    file.display(),
-                    imp.module
-                ));
-            }
             let id = self.by_name[&imp.module];
-            let d = done[id].get().expect("imports are processed first");
-            let Some(e) = &d.export else {
-                return Err(format!("bad import '{}'", imp.module));
+            let export = |j: usize| -> Result<&ExportInfo, String> {
+                let d = done[j].get().expect("imports are processed first");
+                d.export
+                    .as_ref()
+                    .ok_or_else(|| format!("bad import '{}'", imp.module))
             };
+            let e = export(id)?;
+            // spec 031 FR56: every provider's disambiguation hash must agree; the first's
+            // artifacts are imported.
+            if mods.len() > 1 {
+                let ids: Vec<usize> = std::iter::once(id)
+                    .chain(
+                        self.alternates
+                            .get(&imp.module)
+                            .into_iter()
+                            .flatten()
+                            .copied(),
+                    )
+                    .collect();
+                let hashes = ids
+                    .iter()
+                    .map(|&j| Ok(export(j)?.disambiguation_hash(non_module, imp)))
+                    .collect::<Result<Vec<Hash>, String>>()?;
+                if hashes.iter().any(|h| *h != hashes[0]) {
+                    let mut msg = format!(
+                        "{}: could not disambiguate the module `{}`; multiple packages provide distinct definitions:",
+                        file.display(),
+                        imp.module
+                    );
+                    for (&j, h) in ids.iter().zip(&hashes) {
+                        let p = &self.ws.packages[self.modules[j].pkg];
+                        msg.push_str(&format!("\n  {} (hash: {h})", p.discriminant()));
+                    }
+                    return Err(msg);
+                }
+            }
             info.add_import(non_module, imp, e);
         }
         Ok(info)
@@ -3382,7 +3465,27 @@ impl Plan {
             self.save_durations(&measured, opts.lake_output);
         }
         if let Some(e) = edited {
-            *setup_out = Some(self.edited_setup(e, &done));
+            let setup = self.edited_setup(e, &done);
+            // spec 031 FR56: `setupServerModule`'s job logs `fetchImportInfo`'s error (an
+            // ambiguous import) and fails, the last of the build's jobs.
+            if let Err(msg) = &setup
+                && opts.lake_output
+                && report.ok()
+            {
+                let caption = format!("setup-file {}", e.given);
+                let n = self.lake_job_count();
+                // A failed job shows its whole log: `setupServerModule`'s `logVerbose` first.
+                let identified = match &e.module {
+                    Some((_, _, m)) => format!("trace: file identified as module: {m}\n"),
+                    None => String::new(),
+                };
+                lake_write(
+                    opts,
+                    &format!("✖ [{n}/{n}] Running {caption}\n{identified}error: {msg}\n"),
+                );
+                report.logged_failures.push(caption);
+            }
+            *setup_out = Some(setup);
         }
         report
     }
@@ -3400,7 +3503,16 @@ impl Plan {
             Some((_, _, n)) => n.clone(),
             None => Name::from_dotted("_unknown"),
         };
-        let info = self.import_info_for(&name, &e.file, &e.header, done)?;
+        // `setupEditedModule` names a workspace module by its `relLeanFile`; `setupExternalModule`
+        // names the file as given.
+        let file_name = match &e.module {
+            Some((pi, li, n)) => rel_path_from(
+                &self.ws.packages[*pi].dir,
+                &Module::new(&self.ws, *pi, *li, n.clone()).lean_file,
+            ),
+            None => PathBuf::from(&e.given),
+        };
+        let info = self.import_info_for(&name, &file_name, &e.header, done)?;
         let imports: Vec<(Import, Option<usize>)> = e
             .header
             .imports
@@ -3582,7 +3694,34 @@ impl Plan {
                 None,
             ));
         }
-        let info = self.import_info(i, done)?;
+        let info = match self.import_info(i, done) {
+            Ok(info) => info,
+            // spec 031 FR56: Lake's module job logs `fetchImportInfo`'s error (a module importing
+            // itself, an ambiguous import) after its module-system warnings, and fails.
+            Err(msg) if opts.lake_output => {
+                let index = self.take_index(finished, opts, 2);
+                let name = m.name.to_string();
+                self.note_failure(&name);
+                let mut out = format!("✖ [{index}/{}] Running {name}\n", self.lake_job_count());
+                for e in self.module_system_warnings(i) {
+                    out.push_str(&format!("{}: {}\n", e.level, e.message));
+                }
+                out.push_str(&format!("error: {msg}\n"));
+                if opts.verbose {
+                    out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+                }
+                lake_write(opts, &out);
+                return Ok((
+                    Done {
+                        status: Status::Failed,
+                        export: None,
+                        c: None,
+                    },
+                    None,
+                ));
+            }
+            Err(e) => return Err(e),
+        };
         let trace = self.dep_trace(i, &info)?;
         let saved = TraceFile::read(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
@@ -4286,6 +4425,9 @@ fn setup_value(
 /// library (`_unknown`).
 pub struct EditedFile {
     pub file: PathBuf,
+    /// The file as given on the command line (`leanFile.toString`): Lake names it so in its
+    /// errors and its job (`setup-file <file>`).
+    pub given: String,
     pub header: Header,
     /// The workspace module the file is, if any: package, library and name.
     pub module: Option<(usize, usize, Name)>,
@@ -4489,5 +4631,15 @@ mod tests {
         );
         let captions: Vec<&str> = custom.iter().map(|j| j.caption.as_str()).collect();
         assert_eq!(captions, ["widgetJsSrcs", "proofwidgets/widgetJsAll"]);
+    }
+}
+
+/// `relPathFrom root path` (Lake/Util/FilePath.lean): `path` without the prefix `root` and the
+/// separator after it, else `path`.
+fn rel_path_from(root: &Path, path: &Path) -> PathBuf {
+    let (r, p) = (root.to_string_lossy(), path.to_string_lossy());
+    match p.strip_prefix(r.as_ref()) {
+        Some(rest) => PathBuf::from(rest.chars().skip(1).collect::<String>()),
+        None => path.to_path_buf(),
     }
 }

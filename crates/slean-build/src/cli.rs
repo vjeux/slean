@@ -413,6 +413,7 @@ pub fn setup_file_in(
         runner: None,
     };
     let edited = EditedFile {
+        given: path.to_string_lossy().into_owned(),
         file: path,
         header,
         module,

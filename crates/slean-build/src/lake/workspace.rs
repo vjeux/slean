@@ -62,6 +62,16 @@ impl Package {
         self.base_name.to_string()
     }
 
+    /// spec 031 FR56: `Package.discriminant`: its name, with its version unless that is 0.0.0.
+    pub fn discriminant(&self) -> String {
+        let v = self.config.version.as_str();
+        if v.is_empty() || v == "0.0.0" {
+            self.pretty_name()
+        } else {
+            format!("{}", self.pretty_name())
+        }
+    }
+
     /// `Package.id?`.
     pub fn id(&self) -> Option<String> {
         if self.config.bootstrap {

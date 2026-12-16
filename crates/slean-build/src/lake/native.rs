@@ -2653,7 +2653,7 @@ fn run_setup_file(
     };
     let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
     artifact_cache_unused(&ws)?;
-    let (plan, edited) = prepare_setup(ws, toolchain, path, header)?;
+    let (plan, edited) = prepare_setup(ws, toolchain, path, file, header)?;
     lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(dir, plan.ws.root())?;
@@ -2675,6 +2675,7 @@ fn prepare_setup(
     ws: Workspace,
     toolchain: Toolchain,
     path: PathBuf,
+    given: &str,
     header: super::header::Header,
 ) -> Result<(Plan, super::build::EditedFile), Delegated> {
     let module = super::build::find_module_by_src(&ws, &path);
@@ -2694,15 +2695,22 @@ fn prepare_setup(
                     return Err(format!("unknown import {}", imp.module).into());
                 }
             }
-            [(pi, li)] => roots.push((*pi, *li, imp.module.clone())),
-            _ => return Err("import provided by several packages".into()),
+            // spec 031 FR56: every provider is built; their disambiguation hashes must agree.
+            found => {
+                for (pi, li) in found {
+                    roots.push((*pi, *li, imp.module.clone()));
+                }
+            }
         }
     }
     let mut plan = Plan::from_roots(ws, toolchain, roots).map_err(|e| format!("plan: {e}"))?;
-    // The `setup-file` job itself.
+    // The `setup-file` job itself, and the `extraDep` job of the file's package (the root's for a
+    // file outside the workspace), which `setupEditedModule`/`setupExternalModule` fetch.
     plan.lake_targets = 1;
+    plan.count_package_job(module.as_ref().map_or(0, |(pi, _, _)| *pi));
     let edited = super::build::EditedFile {
         file: path,
+        given: given.to_string(),
         header,
         module,
     };
@@ -2867,7 +2875,7 @@ fn setup_file_through_lake(
     let prepared = header.and_then(|h| {
         let (ws, tc) = described_workspace(&pending.description)?;
         artifact_cache_unused(&ws)?;
-        let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
+        let (mut plan, edited) = prepare_setup(ws, tc, path, file, h).map_err(|d| d.why)?;
         // (`setupFile` builds the file's imports: what only Lake builds is built too.)
         probe_plan(&mut plan, &mut |libs| pending.probe(libs, true))?;
         lake_dynlibs_fresh(&plan)?;
