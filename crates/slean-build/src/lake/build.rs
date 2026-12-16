@@ -281,6 +281,9 @@ pub struct Outputs {
     pub ir_sig: Option<Hash>,
     pub ir: Option<Hash>,
     pub c: Option<Hash>,
+    /// spec 031 FR57: its `.ltar` archive's hash when the archive exists (`computeArtifacts`'
+    /// `ltar?`), for the artifact cache.
+    pub ltar: Option<Hash>,
     /// spec 038 FR2: where the module is held natively (its own `.slean`, or a store holding it) and
     /// its content id; `None` for `.olean` files.
     pub slean: Option<(PathBuf, [u8; 16])>,
@@ -309,6 +312,9 @@ impl Outputs {
         }
         if let Some(h) = self.c {
             o.insert("c".into(), d(h, "c"));
+        }
+        if let Some(h) = self.ltar {
+            o.insert("l".into(), d(h, "ltar"));
         }
         if let Some((_, id)) = &self.slean {
             o.insert(
@@ -3209,6 +3215,11 @@ impl Plan {
             ir_sig: if is_module { Some(h(&m.ir_sig)?) } else { None },
             ir: if is_module { Some(h(&m.ir)?) } else { None },
             c: Some(h(&m.c)?),
+            ltar: if m.ltar.exists() {
+                Some(h(&m.ltar)?)
+            } else {
+                None
+            },
             slean: None,
         })
     }
@@ -3280,6 +3291,11 @@ impl Plan {
             },
             ir: if is_module { Some(part(".ir")?) } else { None },
             c: Some(h(&m.c)?),
+            ltar: if m.ltar.exists() {
+                Some(h(&m.ltar)?)
+            } else {
+                None
+            },
             slean: Some((held.path().to_path_buf(), id)),
         })
     }
@@ -3769,28 +3785,32 @@ impl Plan {
             Err(e) => return Err(e),
         };
         let trace = self.dep_trace(i, &info)?;
-        let mut saved = TraceFile::read(&m.trace_file)
+        let saved = TraceFile::read(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
         let hash_matches = matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash);
         let mut up_to_date = hash_matches && self.artifacts_exist(i);
         // spec 031 FR57: `fetchCore` restores an up-to-date module whose artifacts are missing from
-        // its `.ltar` archive (which `checkExists` counts) on a hash match (`unpackLtar`), then
-        // replays the trace the archive held.
+        // its `.ltar` archive (which `checkExists` counts) on a hash match (`unpackLtar`): its job
+        // replays the saved trace, then logs the `leantar` command (`proc`).
+        let mut unpacked = None;
         if hash_matches && !up_to_date && m.ltar.exists() && !opts.dry_run {
-            unpack_ltar(&self.toolchain, m, &m.ltar, trace.hash)?;
-            saved = TraceFile::read(&m.trace_file)
-                .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
-            up_to_date = matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash)
-                && self.artifacts_exist(i);
+            unpacked = Some(LogEntry {
+                level: "trace".into(),
+                message: unpack_ltar(&self.toolchain, m, &m.ltar, trace.hash)?,
+            });
+            up_to_date = self.artifacts_exist(i);
         }
         let total = self.modules.len();
         if up_to_date {
             let k = self.take_index(finished, opts, 2);
             if let Some(Ok(t)) = &saved {
+                let mut log = t.log.clone();
+                log.extend(unpacked);
+                let t = TraceFile { log, ..t.clone() };
                 if opts.lake_output {
                     // spec 031 FR47: a fetch trace of a module whose outputs Lake's cache holds,
                     // in a package that writes it, is reused (`replayCachedIfUpToDate`).
-                    let verb = if t.synthetic && t.log.is_empty() && self.cached_outputs(i, t) {
+                    let verb = if t.synthetic && t.log.is_empty() && self.cached_outputs(i, &t) {
                         "Reused"
                     } else {
                         "Replayed"
@@ -4409,11 +4429,19 @@ impl Plan {
             return Some(Err(msg.into()));
         }
         let own_slean = matches!(self.held(i), Some(super::slean_files::Held::Own(_)));
+        // (`proc` logs the `leantar` command in the job.)
         let r = pack_ltar(&self.toolchain, m, own_slean)
-            .and_then(|()| fetch_file_hash(&m.ltar, true, true));
+            .and_then(|cmd| Ok((cmd, fetch_file_hash(&m.ltar, true, true)?)));
+        let r = r.map(|(cmd, h)| {
+            let log = [LogEntry {
+                level: "trace".into(),
+                message: cmd,
+            }];
+            (log, h)
+        });
         if opts.lake_output {
             match &r {
-                Ok(_) => self.lake_report_job(index, "Built", &caption, Some(0), &[], opts),
+                Ok((log, _)) => self.lake_report_job(index, "Built", &caption, Some(0), log, opts),
                 Err(e) => {
                     let log = [LogEntry {
                         level: "error".into(),
@@ -4423,7 +4451,7 @@ impl Plan {
                 }
             }
         }
-        Some(r)
+        Some(r.map(|(_, h)| h))
     }
 
     fn build_static(
@@ -5085,7 +5113,11 @@ fn module_dirs_and_name(m: &Module) -> (PathBuf, PathBuf, impl Fn(&str) -> Strin
 /// files, in Lake's order: the `.olean` parts, the `.ilean` and the IR (a module held as its own
 /// `.slean`, spec 038 FR2, archives that file in place of its `.olean` parts and IR, as slean's
 /// Lake does); index 1 the IR directory's C file.
-pub(crate) fn pack_ltar(toolchain: &Toolchain, m: &Module, own_slean: bool) -> Result<(), String> {
+pub(crate) fn pack_ltar(
+    toolchain: &Toolchain,
+    m: &Module,
+    own_slean: bool,
+) -> Result<String, String> {
     let (lib, ir, name) = module_dirs_and_name(m);
     let mut args: Vec<String> = vec![
         "-s".into(),
@@ -5133,7 +5165,7 @@ pub(crate) fn unpack_ltar(
     m: &Module,
     ltar: &Path,
     input_hash: Hash,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let (lib, ir, _) = module_dirs_and_name(m);
     let input = serde_json::json!([{"file": ltar.to_string_lossy(), "hash": input_hash.hex()}]);
     let args: Vec<String> = vec![
@@ -5149,12 +5181,13 @@ pub(crate) fn unpack_ltar(
 }
 
 /// Runs the toolchain's `leantar` (`LakeInstall.leantar`) as Lake's `proc (quiet := true)` does:
-/// its output kept, and reported with the command when it fails.
+/// its output kept, and reported with the command when it fails. `Ok`: the command as Lake logs it
+/// in the job (`mkCmdLog`: `.> <cmd> <args>`, a trace entry).
 fn run_leantar(
     toolchain: &Toolchain,
     args: &[String],
     input: Option<String>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     use std::io::Write as _;
     let cmd = toolchain.sysroot.join("bin").join("leantar");
     let mut child = std::process::Command::new(&cmd)
@@ -5177,7 +5210,7 @@ fn run_leantar(
         .wait_with_output()
         .map_err(|e| format!("{}: {e}", cmd.display()))?;
     if out.status.success() {
-        Ok(())
+        Ok(format!(".> {} {}", cmd.display(), args.join(" ")))
     } else {
         Err(format!(
             "external command '{}' exited with code {}\n{}{}",

@@ -5048,8 +5048,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         mc_wrong.join("\n\n"),
     );
     // 72. Module archives natively (spec 031 FR57): `+M:ltar` and a bare module's `M:ltar` build
-    // the module and pack its `.ltar` (with its hash file), a rebuild reuses it (verbosely: run),
-    // an up-to-date module whose artifacts are gone is restored from its archive, and under
+    // the module and pack its `.ltar` (with its hash file; verbosely, the `leantar` command its job
+    // logs), a rebuild reuses it (verbosely: run), an up-to-date module whose artifacts are gone is
+    // restored from its archive (verbosely: its replay, then the `leantar` command), and under
     // `--no-build` a missing archive fails its job. Each natively (`SLEAN_LOG`), with Lake's own
     // output, exit code and build directory listing.
     let lt = scratch.join("ltar");
@@ -5110,6 +5111,25 @@ pub fn run(args: &Args) -> Result<(), String> {
                 "ir/A.c",
                 "ir/A.c.hash",
             ],
+        ),
+        // Verbosely, under `--no-build`: the replay, then the `leantar` command its job logs.
+        (
+            "A restored from its archive again, verbose, --no-build",
+            vec!["build", "+A", "--no-build", "-v"],
+            vec![
+                "lib/lean/A.slean",
+                "lib/lean/A.olean",
+                "lib/lean/A.ilean",
+                "lib/lean/A.ilean.hash",
+                "ir/A.c",
+                "ir/A.c.hash",
+            ],
+        ),
+        // Packing again, verbosely: the `leantar` command logged.
+        (
+            "+A:ltar packed again, verbose",
+            vec!["build", "+A:ltar", "-v"],
+            vec!["ir/A.ltar", "ir/A.ltar.hash"],
         ),
         (
             "+A:ltar --no-build without the archive",
