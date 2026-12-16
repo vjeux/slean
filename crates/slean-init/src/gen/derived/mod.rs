@@ -61,6 +61,8 @@ mod std_sat_aig_basic;
 pub use std_sat_aig_basic::*;
 mod std_sync_channel;
 pub use std_sync_channel::*;
+mod std_tactic_bvdecide_bitblast_bvexpr_basic;
+pub use std_tactic_bvdecide_bitblast_bvexpr_basic::*;
 mod std_time_date_unit_weekday;
 pub use std_time_date_unit_weekday::*;
 mod std_time_date_unit_year;
