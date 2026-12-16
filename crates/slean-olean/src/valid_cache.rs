@@ -232,6 +232,9 @@ struct Record {
     index: std::sync::Arc<Index>,
     /// Identities checked or noted in this process.
     known: rustc_hash::FxHashSet<Words>,
+    /// The digests of identities checked or noted in this process whose entries record one (spec 011
+    /// FR27: an import key's region files by their bytes).
+    digests: FxHashMap<Words, [u8; 32]>,
 }
 
 /// The shard of the record holding the identity `w`: by its identity without change time, so that
@@ -281,6 +284,7 @@ fn record(i: usize) -> &'static Mutex<Record> {
             sealed,
             index: std::sync::Arc::new(index),
             known: Default::default(),
+            digests: Default::default(),
         })
     })
 }
@@ -301,7 +305,7 @@ pub enum Seen {
     /// digest recorded): walked, and recorded with the digest of its bytes, so that its next move
     /// (a file a cache links and unlinks) is checked by them.
     Moved,
-    /// Not validated before: walked, and recorded without a digest (a first walk hashes nothing).
+    /// Not validated before: walked, and recorded with the digest of its bytes (spec 011 FR27).
     New,
 }
 
@@ -371,7 +375,11 @@ fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>)
     };
     match verdict(&keyed, &e, &w, digest_of) {
         Verdict::Known => {
-            record(shard).lock().unwrap().known.insert(w);
+            let mut r = record(shard).lock().unwrap();
+            r.known.insert(w);
+            if e.digest != NO_DIGEST {
+                r.digests.insert(w, e.digest);
+            }
             Seen::Known
         }
         Verdict::Moved => {
@@ -470,7 +478,10 @@ pub fn known_archive(whole: &FileId, archive: &Path) -> bool {
 pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
     let mut r = record(shard_of(&w)).lock().unwrap();
-    if !r.known.insert(w) {
+    // noted again with a digest when its entry has none (spec 011 FR27: [`digest_of`])
+    let new = r.known.insert(w);
+    let digested = *digest != NO_DIGEST && r.digests.insert(w, *digest).is_none();
+    if !new && !digested {
         return;
     }
     let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
@@ -483,10 +494,67 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
         seal: keyed.seal(&w, digest),
     }
     .bytes();
+    append(&path, &entry);
+}
+
+/// spec 011 FR27: records each digest of `items` (an identity validated under `policy` before, the
+/// digest of its bytes) with the identity's entry, a shard's entries in one append: an import key's
+/// region files hashed once (Mathlib's 55,627 entries one write each cost an `open` each). An
+/// identity not validated before (nothing to vouch for), or whose digest is recorded, is skipped.
+pub fn note_digests(items: &[(FileId, [u8; 32])], policy: Policy) {
+    let mut by_shard: Vec<(Option<PathBuf>, Vec<u8>)> = vec![(None, Vec::new()); SHARDS];
+    for (id, d) in items {
+        if *d == NO_DIGEST {
+            continue;
+        }
+        let w = words(id, policy);
+        let s = shard_of(&w);
+        let mut r = record(s).lock().unwrap();
+        if !r.known.contains(&w) || r.digests.contains_key(&w) {
+            continue;
+        }
+        r.digests.insert(w, *d);
+        let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
+            continue;
+        };
+        drop(r);
+        let e = Entry {
+            words: w,
+            digest: *d,
+            seal: keyed.seal(&w, d),
+        };
+        by_shard[s].0 = Some(path);
+        by_shard[s].1.extend_from_slice(&e.bytes());
+    }
+    for (path, entries) in &by_shard {
+        if let Some(p) = path
+            && !entries.is_empty()
+        {
+            append(p, entries);
+        }
+    }
+}
+
+/// spec 011 FR27: the digest the record holds for the identity `id` validated under `policy` (its
+/// entry's, or noted in this process), computing none; and whether it was validated before.
+pub fn recorded_digest(id: &FileId, policy: Policy) -> (bool, Option<[u8; 32]>) {
+    let w = words(id, policy);
+    let cached = |w: &Words| record(shard_of(w)).lock().unwrap().digests.get(w).copied();
+    if let Some(d) = cached(&w) {
+        return (true, Some(d));
+    }
+    // a first lookup of the identity reads its entry, and its digest with it
+    let known = lookup(id, policy, None) == Seen::Known;
+    (known, cached(&w))
+}
+
+/// Appends `entries` (whole entries) to the log at `path` (best effort), and merges the log into its
+/// index once it grew past [`LOG_MAX`].
+fn append(path: &Path, entries: &[u8]) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    // One write per entry with `O_APPEND`: concurrent processes' entries do not interleave. In this
+    // One write per append with `O_APPEND`: concurrent processes' entries do not interleave. In this
     // process, appends and the start of a merge (which moves the log aside) take turns, so that no
     // entry lands in a log already moved; the rest of the merge runs after the turn, other threads
     // appending to a fresh log meanwhile.
@@ -498,7 +566,7 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
         else {
             return;
         };
-        let _ = f.write_all(&entry);
+        let _ = f.write_all(entries);
         if !f.metadata().is_ok_and(|m| m.len() > LOG_MAX) {
             return;
         }
@@ -511,6 +579,23 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     if let Ok(Some(p)) = pending {
         let _ = finish_merge(p, INDEX_MAX);
     }
+}
+
+/// spec 011 FR27: the digest of the bytes of the region file `path` of identity `id` ([`digest`]): the
+/// one the record holds for the identity under `policy`, else the file's, read through the page
+/// cache ([`digest_file`]) and, for a file validated before, recorded with its entry (an entry
+/// written by a first walk holds none). `None` when the file at `path` is no longer the one of
+/// identity `id`.
+pub fn digest_of(id: &FileId, policy: Policy, path: &str) -> Option<[u8; 32]> {
+    let (known, recorded) = recorded_digest(id, policy);
+    if let Some(d) = recorded {
+        return Some(d);
+    }
+    let d = digest_file(path, id)?;
+    if known {
+        note(id, policy, &d);
+    }
+    Some(d)
 }
 
 /// The index file of the record at `log`.

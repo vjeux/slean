@@ -332,11 +332,12 @@ pub unsafe fn import_fingerprint(
         // the identity of the bytes this process mapped (recorded when the region was read),
         // else the file's current one; a region of a content-addressed archive by its path alone
         let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
+        let content: Vec<bool> = paths.iter().map(|p| content_addressed(p)).collect();
+        let digests = region_digests(&paths, &ids, &content);
         let mut files = Vec::new();
-        for ((path, id), r) in paths.iter().zip(ids).zip(&views) {
-            let content = content_addressed(path);
-            region_identity(&mut d, path, id, content);
-            if !content {
+        for (i, ((path, id), r)) in paths.iter().zip(ids).zip(&views).enumerate() {
+            region_identity(&mut d, path, id, content[i], digests[i]);
+            if !content[i] {
                 files.push(key_files::KeyFile {
                     path: path.to_vec(),
                     id: id.or_else(|| slean_olean_abi::archive::FileId::of_path(path)),
@@ -344,6 +345,7 @@ pub unsafe fn import_fingerprint(
                     // the process's life (the imported parts)
                     mapped: (r.begin == r.base_addr && r.size > 0)
                         .then(|| std::slice::from_raw_parts(r.begin as *const u8, r.size)),
+                    vouched: digests[i].is_some(),
                 });
             }
         }
@@ -359,6 +361,7 @@ pub unsafe fn import_fingerprint(
                 path: p.to_vec(),
                 id: slean_olean_abi::archive::FileId::of_path(p),
                 mapped: None,
+                vouched: false,
             });
         }
         if let Some(log) = slean_config::log("image-key") {
@@ -387,10 +390,17 @@ fn region_identity(
     path: &[u8],
     read: Option<slean_olean_abi::archive::FileId>,
     content_addressed: bool,
+    digest: Option<[u8; 32]>,
 ) {
     if content_addressed {
         d.bytes(path);
         d.u64(2);
+        return;
+    }
+    // spec 011 FR27: by its bytes, wherever the file is: a copy of a tree computes the same key
+    if let Some(g) = digest {
+        d.u64(3);
+        d.bytes(&g);
         return;
     }
     match read {
@@ -401,6 +411,62 @@ fn region_identity(
         }
         None => d.file(path),
     }
+}
+
+/// spec 011 FR27: the digest of each region file read in place (none for a content-addressed
+/// archive's region, named by its path), as the record of validated files holds it for the identity
+/// this process read (computed and recorded once per identity: `valid_cache::digest_of`, which a
+/// change of any part of the identity, its change time included, computes again), on up to eight
+/// threads: a fresh copy of a tree reads every file once.
+fn region_digests(
+    paths: &[&[u8]],
+    ids: &[Option<slean_olean_abi::archive::FileId>],
+    content: &[bool],
+) -> Vec<Option<[u8; 32]>> {
+    use slean_olean::valid_cache;
+    // each file's digest as recorded, else read through the page cache (the identity validated
+    // before then recorded with it, below, in one append per shard)
+    let one = |i: usize| -> (
+        Option<[u8; 32]>,
+        Option<(slean_olean_abi::archive::FileId, [u8; 32])>,
+    ) {
+        if content[i] {
+            return (None, None);
+        }
+        let Some(id) = ids[i] else {
+            return (None, None);
+        };
+        let (known, recorded) = valid_cache::recorded_digest(&id, Policy::DATA);
+        if recorded.is_some() {
+            return (recorded, None);
+        }
+        let read = std::str::from_utf8(paths[i])
+            .ok()
+            .and_then(|p| valid_cache::digest_file(p, &id));
+        (read, read.filter(|_| known).map(|d| (id, d)))
+    };
+    let n = paths.len();
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |t| t.get())
+        .min(8)
+        .min(n.div_ceil(512))
+        .max(1);
+    let chunk = n.div_ceil(threads).max(1);
+    let mut out = vec![(None, None); n];
+    std::thread::scope(|s| {
+        for (k, slot) in out.chunks_mut(chunk).enumerate() {
+            s.spawn(move || {
+                for (j, d) in slot.iter_mut().enumerate() {
+                    *d = one(k * chunk + j);
+                }
+            });
+        }
+    });
+    let to_record: Vec<_> = out.iter().filter_map(|(_, r)| *r).collect();
+    if !to_record.is_empty() {
+        valid_cache::note_digests(&to_record, Policy::DATA);
+    }
+    out.into_iter().map(|(d, _)| d).collect()
 }
 
 /// Writes the parts of an import key to `log` (`SLEAN_LOG=image-key`), one line each, to find
@@ -433,24 +499,39 @@ unsafe fn log_key_parts(
         out += &part("imports", &mut |d| drop(d.object(imports)));
         out += &part("opts", &mut |d| drop(d.object(opts)));
         out += &part("module_names", &mut |d| drop(d.object(module_names)));
-        for i in 0..lean_array_size(regions) {
-            let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
-            let path = String::from_utf8_lossy(std::slice::from_raw_parts(
-                lean_string_cstr(fname),
-                lean_string_size(fname) - 1,
-            ))
-            .into_owned();
-            let id = slean_olean_abi::reader::read_identity(&path);
-            let content = content_addressed(path.as_bytes());
+        let paths: Vec<String> = (0..lean_array_size(regions))
+            .map(|i| {
+                let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
+                String::from_utf8_lossy(std::slice::from_raw_parts(
+                    lean_string_cstr(fname),
+                    lean_string_size(fname) - 1,
+                ))
+                .into_owned()
+            })
+            .collect();
+        let ids: Vec<_> = paths
+            .iter()
+            .map(|p| slean_olean_abi::reader::read_identity(p))
+            .collect();
+        let contents: Vec<bool> = paths
+            .iter()
+            .map(|p| content_addressed(p.as_bytes()))
+            .collect();
+        let bytes: Vec<&[u8]> = paths.iter().map(|p| p.as_bytes()).collect();
+        let digests = region_digests(&bytes, &ids, &contents);
+        for (i, path) in paths.iter().enumerate() {
+            let (id, content, digest) = (ids[i], contents[i], digests[i]);
             let src = if content {
                 "content"
+            } else if digest.is_some() {
+                "bytes"
             } else if id.is_some() {
                 "read"
             } else {
                 "file"
             };
             out += &part(&format!("region {src} {path}"), &mut |d| {
-                region_identity(d, path.as_bytes(), id, content)
+                region_identity(d, path.as_bytes(), id, content, digest)
             });
         }
         log.write(&out);
@@ -2803,11 +2884,13 @@ mod save_policy_tests {
                 ino: 1,
             }),
             mapped: None,
+            vouched: false,
         };
         let absent = key_files::KeyFile {
             path: b"/y.olean".to_vec(),
             id: None,
             mapped: None,
+            vouched: false,
         };
         assert!(!covers_fresh_outputs(&[file(99), absent], 100.0));
         assert!(
@@ -2824,8 +2907,43 @@ mod region_identity_tests {
 
     fn key(path: &[u8], id: FileId, content: bool) -> String {
         let mut d = Digest::new();
-        region_identity(&mut d, path, Some(id), content);
+        region_identity(&mut d, path, Some(id), content, None);
         d.finish()
+    }
+
+    /// spec 011 FR27: a region file read in place keys by the digest of its bytes: the same bytes at
+    /// another path and identity (a fresh copy of the tree) give the same key, other bytes another;
+    /// without a digest it keys by its path and identity, as before.
+    #[test]
+    fn regions_read_in_place_key_by_their_bytes() {
+        let id = |ino: u64, ctime: i64| FileId {
+            size: 4096,
+            mtime: 100,
+            mtime_ns: 64,
+            ctime,
+            ctime_ns: 1,
+            dev: 7,
+            ino,
+        };
+        let by = |path: &[u8], id: FileId, digest: Option<[u8; 32]>| {
+            let mut d = Digest::new();
+            region_identity(&mut d, path, Some(id), false, digest);
+            d.finish()
+        };
+        let (a, b) = (
+            b"/work/a/lib/lean/M.olean".as_slice(),
+            b"/work/b/lib/lean/M.olean".as_slice(),
+        );
+        assert_eq!(
+            by(a, id(1, 10), Some([5; 32])),
+            by(b, id(2, 20), Some([5; 32]))
+        );
+        assert_ne!(
+            by(a, id(1, 10), Some([5; 32])),
+            by(a, id(1, 10), Some([6; 32]))
+        );
+        assert_ne!(by(a, id(1, 10), None), by(b, id(2, 20), None));
+        assert_ne!(by(a, id(1, 10), None), by(a, id(1, 10), Some([5; 32])));
     }
 
     /// spec 011 FR17: a region of a content-addressed archive keys by its path alone, so the
@@ -3099,6 +3217,7 @@ pub unsafe extern "C" fn slean_import_image_fast(
                     path: p.clone(),
                     id: *id,
                     mapped: None,
+                    vouched: false,
                 })
                 .collect();
             if let Err(why) = key_files::check(&img, &files, &key) {

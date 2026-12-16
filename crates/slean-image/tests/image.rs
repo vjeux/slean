@@ -519,17 +519,17 @@ fn import_cache_hits_only_identical_keys() {
             lean_is_scalar(miss),
             "a region file rewritten in place must miss"
         );
-        // spec 011 FR18: the stale image went with its record, so the next save of the key writes
-        // it again (an image left in place would have kept the key from ever being saved), and it
-        // hits
-        assert!(!record.exists(), "a rejected image is removed");
+        // spec 011 FR27: the rewritten file's bytes name another key, which misses; the image of the
+        // old bytes stays under its own key (it is never looked up for these bytes), and the new
+        // key saves and hits
+        assert!(record.exists(), "the old bytes' image keeps its own key");
         let fresh = read_again();
         let fresh_env = sample_graph(lean_array_get_core(fresh, 0));
         slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 7, 3, names, fresh, fresh_env,
         ));
-        assert_eq!(saved, lean_box(1), "saved again after the rejection");
+        assert_eq!(saved, lean_box(1), "the new bytes' key saves");
         let hit = io_value(slean_import_image_load(imports, opts, 7, 3, names, fresh));
         assert_eq!(lean_obj_tag(hit), 1);
         check_graph(lean_ctor_get(hit, 0), fresh_env);

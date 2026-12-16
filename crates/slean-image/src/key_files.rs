@@ -41,6 +41,9 @@ pub struct KeyFile {
     /// The bytes this process mapped, for a region mapped at its base address (the file's bytes as
     /// they were read, mapped for the process's life); `None` for any other file.
     pub mapped: Option<&'static [u8]>,
+    /// spec 011 FR27: the key names its bytes (a region file by the digest of its bytes): a check
+    /// takes its moved change time as it is, the key having vouched for the bytes.
+    pub vouched: bool,
 }
 
 impl KeyFile {
@@ -53,6 +56,13 @@ impl KeyFile {
     /// rewritten since then is not vouched for), `None` otherwise or for a file that cannot be
     /// read. A region mapped away from its base address was relocated in memory: its file is read.
     fn digest(&self) -> Option<[u8; 32]> {
+        // a region file's, recorded with its validation (spec 011 FR27: once per identity)
+        if let (Some(id), Ok(p)) = (self.id, std::str::from_utf8(&self.path))
+            && let Some(d) =
+                slean_olean::valid_cache::digest_of(&id, slean_olean::valid_cache::Policy::DATA, p)
+        {
+            return Some(d);
+        }
         if let Some(b) = self.mapped {
             return Some(*blake3::hash(b).as_bytes());
         }
@@ -245,6 +255,9 @@ pub fn check(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<(), Stri
             if now == ABSENT || e.ctime == ABSENT {
                 return Err(changed(f));
             }
+            if f.vouched {
+                continue;
+            }
             moved.push(i);
         }
     }
@@ -258,6 +271,14 @@ pub fn check(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<(), Stri
             t.elapsed()
         );
     }
+    // spec 011 FR27: the files the key vouched for take their change times as they are
+    let mut retimed = false;
+    for (f, e) in files.iter().zip(entries.iter_mut()) {
+        if f.vouched && f.ctime() != e.ctime {
+            e.ctime = f.ctime();
+            retimed = true;
+        }
+    }
     for (&i, sum) in moved.iter().zip(sums) {
         if entries[i].digest == UNKNOWN {
             return Err(format!(
@@ -270,7 +291,7 @@ pub fn check(image: &Path, files: &[KeyFile], key: &[u8; 32]) -> Result<(), Stri
         }
         entries[i].ctime = files[i].ctime();
     }
-    if !moved.is_empty() {
+    if !moved.is_empty() || retimed {
         let _ = write(&path, &entries, key);
     }
     Ok(())
@@ -289,6 +310,7 @@ mod tests {
             path: path.as_os_str().as_bytes().to_vec(),
             id: FileId::of_path(path.as_os_str().as_bytes()),
             mapped: None,
+            vouched: false,
         }
     }
 
@@ -329,6 +351,7 @@ mod tests {
             path: stale.path.clone(),
             id: stale.id,
             mapped: None,
+            vouched: false,
         };
         moved.id = Some(FileId {
             ctime: moved.id.unwrap().ctime + 1,
@@ -350,6 +373,30 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 011 FR27: a file the key vouched for (a region named by the digest of its bytes) takes a
+    /// moved change time as it is, the record then holding it, without being hashed (the key named its
+    /// bytes); the same file unvouched, its bytes other than recorded, does not check.
+    #[test]
+    fn vouched_files_take_their_moved_change_times() {
+        let dir = std::env::temp_dir().join(format!("slean-keyfiles-v-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("k.img");
+        let region = dir.join("region.olean");
+        std::fs::write(&region, b"region bytes").unwrap();
+        record(&image, &[file(&region)], &key()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&region, b"other bytes!").unwrap();
+        assert!(check(&image, &[file(&region)], &key()).is_err());
+        let vouched = KeyFile {
+            vouched: true,
+            ..file(&region)
+        };
+        assert_eq!(check(&image, &[vouched], &key()), Ok(()));
+        assert_eq!(recorded_ctime(&image), file(&region).ctime());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 011 FR18: a region mapped at its base address is hashed from the bytes mapped, so a
     /// link made to its file while the save hashes changes nothing; a file whose identity moved
     /// before the save read it gets an unknown digest instead of failing the save, which checks
@@ -365,11 +412,13 @@ mod tests {
             path: f.path.clone(),
             id: f.id,
             mapped: Some(&b"region bytes"[..]),
+            vouched: false,
         };
         let unmapped = |f: &KeyFile| KeyFile {
             path: f.path.clone(),
             id: f.id,
             mapped: None,
+            vouched: false,
         };
         // the key saw the file, then another process linked it before the save hashed it
         let saw = file(&region);

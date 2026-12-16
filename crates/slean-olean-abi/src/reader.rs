@@ -856,9 +856,10 @@ unsafe fn finish(
             Err(r) => return fail(format!("{REFUSED}: {r}")),
         }
     };
-    // Recorded once walked: with the digest of the bytes when the file's change time moved since
-    // it was last validated (taken before the reader relocates them, a region mapped away from
-    // its base address), so that its next move is checked by them; a first walk hashes nothing.
+    // Recorded once walked, with the digest of the bytes (taken before the reader relocates them, a
+    // region mapped away from its base address): its next move of change time is checked by them,
+    // and an import key names the file by them (spec 011 FR27). A first walk hashes the bytes it just
+    // walked (resident); a file whose change time moved, through the page cache when mapped.
     let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
         if seen == crate::valid_cache::Seen::Moved {
             id.as_ref()
@@ -866,7 +867,7 @@ unsafe fn finish(
                 .and_then(|i| crate::valid_cache::digest_file(path, i))
                 .unwrap_or_else(|| crate::valid_cache::digest(bytes))
         } else {
-            crate::valid_cache::NO_DIGEST
+            crate::valid_cache::digest(bytes)
         }
     });
     let mut r = Reader {
