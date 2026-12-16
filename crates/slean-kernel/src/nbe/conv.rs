@@ -23,6 +23,30 @@ fn arg_order(n: usize, last_first: bool) -> impl Iterator<Item = usize> {
     (0..n).map(move |j| if last_first { n - 1 - j } else { j })
 }
 
+/// The unfoldings of one side in a row after which the other side takes a step (spec 014 FR36).
+const FAIR_STREAK: i32 = 16;
+
+/// spec 014 FR36: the side a lazy delta step unfolds (`compare_hints`'s sign: negative the left
+/// side), given the run of one-sided steps so far (`streak`: positive for the left side, negative
+/// for the right one; updated). After [`FAIR_STREAK`] unfoldings of one side in a row the other
+/// side takes a step, so that it can meet a form the first one went through: a CFSG certificate's
+/// `bid n =?= List.foldr bcomp (bid n) []` unfolded the left side (`Abbrev`, `Regular(13)`, …
+/// against `Regular(1)`) 158,000 times through a 63 KB ByteArray loop, past 175 GiB, where one
+/// step of the right side lands on the left side's first form (gruszka-verify, Dec 16).
+fn fair(c: i32, streak: &mut i32) -> i32 {
+    if (c < 0 && *streak >= FAIR_STREAK) || (c > 0 && *streak <= -FAIR_STREAK) {
+        *streak = 0;
+        -c
+    } else {
+        *streak = match c {
+            0 => 0,
+            c if c < 0 => (*streak).max(0) + 1,
+            _ => (*streak).min(0) - 1,
+        };
+        c
+    }
+}
+
 /// Which side of a lazy delta step waits for the other to unfold (spec 014 FR34).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Wait {
@@ -486,11 +510,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         s_n: &mut V,
         past: &mut Past,
         wait: Wait,
+        streak: &mut i32,
     ) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n, past, wait);
+        let r = self.lazy_delta_step_in(t_n, s_n, past, wait, streak);
         if self.debug {
             self.debug_pairs.pop();
         }
@@ -549,6 +574,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         s_n: &mut V,
         past: &mut Past,
         wait: Wait,
+        streak: &mut i32,
     ) -> R<Status> {
         if crate::trace_delta() {
             let h = |c: &Self, v: V| {
@@ -606,7 +632,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 *t_n = self.unfold_whnf_core(*t_n)?;
             }
             (Some(ht), Some(hs)) => {
-                let c = compare_hints(ht, hs);
+                let c = fair(compare_hints(ht, hs), streak);
                 if c < 0 {
                     self.remember(past, false, *t_n, ht);
                     *t_n = self.unfold_whnf_core(*t_n)?;
@@ -666,6 +692,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
         let mut past = Past::new();
+        let mut streak = 0i32;
         loop {
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
@@ -718,7 +745,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n, &mut past, wait)? {
+            match self.lazy_delta_step(t_n, s_n, &mut past, wait, &mut streak)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -730,8 +757,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `lazy_delta_proj_reduction`: `t.i =?= s.i` by unfolding the structures lazily.
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
         let mut past = Past::new();
+        let mut streak = 0i32;
         loop {
-            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past, Wait::Neither)? {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past, Wait::Neither, &mut streak)? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {
@@ -1043,6 +1071,27 @@ mod tests {
         assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(p, other, &past).expect("no error"));
+    }
+
+    /// spec 014 FR36: after sixteen unfoldings of one side in a row the other side takes a step,
+    /// either way; a step of both sides ends the run.
+    #[test]
+    fn a_side_unfolded_sixteen_times_in_a_row_lets_the_other_step() {
+        let mut s = 0;
+        for _ in 0..16 {
+            assert_eq!(super::fair(-1, &mut s), -1);
+        }
+        assert_eq!(super::fair(-1, &mut s), 1, "the right side steps");
+        assert_eq!(s, 0);
+        assert_eq!(super::fair(-1, &mut s), -1);
+        let mut s = 0;
+        for _ in 0..16 {
+            assert_eq!(super::fair(1, &mut s), 1);
+        }
+        assert_eq!(super::fair(1, &mut s), -1, "the left side steps");
+        let mut s = 5;
+        assert_eq!(super::fair(0, &mut s), 0);
+        assert_eq!(s, 0, "a step of both sides ends the run");
     }
 
     /// spec 014 FR35: same-head arguments compare last to first (Lean's `is_def_eq_args`), and a
