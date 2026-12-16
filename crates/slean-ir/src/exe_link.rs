@@ -19,12 +19,54 @@ const STATIC_MARK: &str = "-lslean_rt_static";
 /// The static flags' libraries, which a program on the shared library links from it instead.
 const STATIC_LIBS: &[&str] = &["-lStd", "-lInit", STATIC_MARK];
 
-/// The shared library, in the toolchain's `lib/lean` (`.dylib` on macOS, spec 035 FR7).
+/// The shared library, in the toolchain's `lib/lean` (`.dylib` on macOS, spec 035 FR7; on Windows
+/// the main DLL's import library, the DLLs themselves in the toolchain's `bin`).
 const SHARED: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.dylib"
+} else if cfg!(windows) {
+    "libleanshared.dll.a"
 } else {
     "libleanshared.so"
 };
+
+/// spec 035 FR10 on Windows: slean's five DLLs (in the toolchain's `bin`: the main one holds the
+/// code, the others export the functions it has no room for) and the `-l` flags of their import
+/// libraries (in `lib/lean`), all of which a program importing Lean links: each function is
+/// imported from the one DLL that exports it.
+const WINDOWS_DLLS: [(&str, &str); 5] = [
+    ("libleanshared.dll", "-lleanshared"),
+    ("libInit_shared.dll", "-lInit_shared"),
+    ("libleanshared_1.dll", "-lleanshared_1"),
+    ("libleanshared_2.dll", "-lleanshared_2"),
+    ("libLake_shared.dll", "-lLake_shared"),
+];
+
+/// The flags that link a program on slean's shared library, whose toolchain's `lib/lean` is `dir`:
+/// the library, found at run time through the run path; on Windows (`windows`) the import
+/// libraries of all five DLLs, which Windows finds on the `PATH` (the toolchain's `bin`).
+fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
+    let mut v = vec!["-L".to_string(), dir.to_string()];
+    if windows {
+        v.extend(WINDOWS_DLLS.iter().map(|(_, l)| l.to_string()));
+    } else {
+        v.extend(["-lleanshared".to_string(), format!("-Wl,-rpath,{dir}")]);
+    }
+    v
+}
+
+/// The symbols slean's DLLs export, together (spec 035 FR10 on Windows), from the toolchain's
+/// `bin` beside `lib_dir` (its `lib/lean`).
+fn windows_library_symbols(lib_dir: &Path) -> Result<HashSet<String>, String> {
+    let bin = lib_dir.join("..").join("..").join("bin");
+    let mut all = HashSet::new();
+    for (dll, _) in WINDOWS_DLLS {
+        let path = bin.join(dll);
+        if path.is_file() {
+            all.extend(library_symbols(&path)?.iter().cloned());
+        }
+    }
+    Ok(all)
+}
 
 /// The arguments of a link (`args`, the C compiler driver's) as slean's toolchain runs it: as they
 /// are, unless they carry slean's static flags and the program imports Lean or Lake; then on
@@ -53,7 +95,11 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         .filter(|s| !defined.contains(*s))
         .cloned()
         .collect();
-    let lib = library_symbols(&shared)?;
+    let lib: Arc<HashSet<String>> = if cfg!(windows) {
+        Arc::new(windows_library_symbols(&lib_dir)?)
+    } else {
+        library_symbols(&shared)?
+    };
     // The program imports Lean or Lake: it initializes one of their modules (umbrella modules
     // such as `Lake.All` included, whose initializers only the shim has) or Lean's runtime
     // with Lean (`lean_initialize`, which Lean's compiler emits for a program using Lean).
@@ -72,13 +118,19 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             .cloned()
             .collect();
         drop_empty_groups(&mut v);
-        let dir = lib_dir.display().to_string();
-        v.extend([
-            "-L".to_string(),
-            dir.clone(),
-            "-lleanshared".to_string(),
-            format!("-Wl,-rpath,{dir}"),
-        ]);
+        v.extend(shared_link_flags(
+            &lib_dir.display().to_string(),
+            cfg!(windows),
+        ));
+        v
+    } else if cfg!(windows) {
+        // `-lleanshared` alone names one of the five import libraries
+        let mut v = args.to_vec();
+        for (_, l) in WINDOWS_DLLS {
+            if !v.iter().any(|a| a == l) {
+                v.push(l.to_string());
+            }
+        }
         v
     } else {
         args.to_vec()
@@ -88,6 +140,17 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         .iter()
         .any(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
     {
+        if cfg!(windows) {
+            let missing: Vec<&String> = needed
+                .iter()
+                .filter(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
+                .take(8)
+                .collect();
+            return Err(format!(
+                "spec 035 FR10: the program calls functions slean's DLLs do not export \
+                 ({missing:?}...), which needs a shim, and Windows builds none yet"
+            ));
+        }
         let exe = output(args).ok_or("spec 035 FR10: a link that needs a shim names no output")?;
         let exe_dir = match exe.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
@@ -331,6 +394,34 @@ pub fn library_symbols(path: &Path) -> Result<Arc<HashSet<String>>, String> {
     {
         return Ok(s);
     }
+    // A DLL's exports are its export table (spec 035 FR10 on Windows).
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
+    {
+        use object::read::Object as _;
+        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let cache = object::read::ReadCache::new(file);
+        let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+        let syms: HashSet<String> = f
+            .exports()
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .filter_map(Result::ok)
+            .filter_map(|e| {
+                e.name()
+                    .name()
+                    .and_then(|n| std::str::from_utf8(n).ok())
+                    .map(str::to_string)
+            })
+            .collect();
+        let syms = Arc::new(syms);
+        CACHE
+            .lock()
+            .unwrap()
+            .get_or_insert_with(HashMap::new)
+            .insert(path.to_path_buf(), syms.clone());
+        return Ok(syms);
+    }
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let cache = cranelift_object::object::read::ReadCache::new(file);
     let f = cranelift_object::object::File::parse(&cache)
@@ -458,6 +549,34 @@ mod tests {
             ]
         );
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10: a program importing Lean links slean's library from the toolchain's
+    /// `lib/lean`, found through the run path; on Windows the import libraries of all five DLLs
+    /// (each function imported from the one DLL that exports it), with no run path.
+    #[test]
+    fn windows_programs_link_all_five_import_libraries() {
+        assert_eq!(
+            shared_link_flags("/t/lib/lean", false),
+            [
+                "-L",
+                "/t/lib/lean",
+                "-lleanshared",
+                "-Wl,-rpath,/t/lib/lean"
+            ]
+        );
+        assert_eq!(
+            shared_link_flags("C:/t/lib/lean", true),
+            [
+                "-L",
+                "C:/t/lib/lean",
+                "-lleanshared",
+                "-lInit_shared",
+                "-lleanshared_1",
+                "-lleanshared_2",
+                "-lLake_shared"
+            ]
+        );
     }
 
     /// spec 035 FR10: links without slean's static flags, or without the toolchain's `lib/lean`

@@ -598,7 +598,22 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // compiled-only Lean functions the stock toolchain's bundled programs (lean-beam, ...) call
     // (`SLEAN_INTERNAL_SHARED_BUNDLED`); `--no-stock` carries none.
     let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
-    let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
+    let linker_wrapper = out.join(crate::shared_lib::wrapper_file());
+    // spec 035 FR10 on Windows: the wrapper links with the C compiler driver rustc would have run
+    // (llvm-mingw's clang: `CARGO_TARGET_..._LINKER`, else `--cc`, `CC`, `clang`).
+    let wrapper_cc: Option<String> = (cfg!(windows) && shared_out.is_some()).then(|| {
+        std::env::var("CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER")
+            .ok()
+            .unwrap_or_else(|| {
+                resolve_cc(
+                    &args
+                        .value("cc")
+                        .map(String::from)
+                        .or_else(|| std::env::var("CC").ok())
+                        .unwrap_or_else(|| "clang".into()),
+                )
+            })
+    });
     if shared_out.is_some() {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&linker_wrapper);
@@ -615,6 +630,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(shared_out.iter().map(|p| (crate::shared_lib::OUT_ENV, p)))
+            .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
             .envs(
                 shared_out
                     .iter()
@@ -755,16 +771,19 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None
         };
         crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
-    } else if cfg!(windows) && minor.is_default() {
+    }
+    if cfg!(windows) && minor.is_default() {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
         // `libsynchronization.a` so `leanc.exe` and `lake.exe build` link native Windows
         // executables with zero external Visual Studio or MinGW installation.
-        let rt = build_rt_static(&cargo, &root)?;
         let dst = toolchain
             .join("lib/lean")
             .join(crate::shared_lib::RT_STATIC);
-        std::fs::copy(&rt, &dst)
-            .map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
+        if shared.is_none() {
+            let rt = build_rt_static(&cargo, &root)?;
+            std::fs::copy(&rt, &dst)
+                .map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
+        }
         let cc = resolve_cc(
             &args
                 .value("cc")
@@ -1115,7 +1134,7 @@ fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
 /// [`SharedFrom`] for a build (`nonpic`: its binaries cannot be re-linked into a shared library;
 /// `pgo_generate`: PGO's instrumented build) on this platform.
 fn shared_from(nonpic: bool, pgo_generate: bool) -> SharedFrom {
-    if !cfg!(any(target_os = "linux", target_os = "macos")) || pgo_generate {
+    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || pgo_generate {
         SharedFrom::Stock
     } else if nonpic {
         SharedFrom::PicGate
@@ -2711,7 +2730,9 @@ fn build_win_symtab(
         src.push_str(&format!("extern char {s}[];\n"));
     }
     src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
-    src.push_str("static const slean_sym_t slean_win_syms[] = {\n");
+    // spec 035 FR10: global, so that libleanshared.dll exports it to its thin DLLs, whose stubs
+    // jump through it (`crate::win_dll`); its names in order beside it, for the wrapper.
+    src.push_str("const slean_sym_t slean_win_syms[] = {\n");
     for s in &syms {
         src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
     }
@@ -2729,6 +2750,8 @@ fn build_win_symtab(
          }\n",
     );
     write_if_changed(&c_path, &src)?;
+    let names: String = syms.iter().map(|s| format!("{s}\n")).collect();
+    write_if_changed(&out.join("win_symtab.txt"), &names)?;
     let stale = match (mtime(&o_path), mtime(&c_path)) {
         (Some(o), Some(c)) => o < c,
         _ => true,

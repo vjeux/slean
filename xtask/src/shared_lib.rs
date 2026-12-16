@@ -18,12 +18,37 @@ pub const WRAPPER_NAME: &str = "slean-cc";
 pub const OUT_ENV: &str = "SLEAN_INTERNAL_SHARED_OUT";
 /// The variable naming the C compiler driver the wrapper links with (default `cc`, rustc's).
 pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
-/// The library's file name and SONAME: the name plugins built against Lean's need.
+/// The variable naming the Windows binary's symbol table names, in order (`build_win_symtab`'s
+/// `win_symtab.txt`; default: beside [`OUT_ENV`]'s library).
+pub const WIN_SYMTAB_ENV: &str = "SLEAN_INTERNAL_WIN_SYMTAB";
+/// The library's file name and SONAME: the name plugins built against Lean's need (on Windows the
+/// main DLL of the set, [`WINDOWS_DLLS`]).
 pub const SONAME: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.dylib"
+} else if cfg!(windows) {
+    crate::win_dll::MAIN_DLL
 } else {
     "libleanshared.so"
 };
+/// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a
+/// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`): the main DLL, which holds all the
+/// code, and the thin DLLs that export the functions it has no room for ([`crate::win_dll`]).
+pub const WINDOWS_DLLS: [&str; 5] = [
+    crate::win_dll::MAIN_DLL,
+    crate::win_dll::THIN_DLLS[0],
+    crate::win_dll::THIN_DLLS[1],
+    crate::win_dll::THIN_DLLS[2],
+    crate::win_dll::THIN_DLLS[3],
+];
+/// spec 035 FR10 on Windows: the import libraries of [`WINDOWS_DLLS`], in a toolchain's
+/// `lib/lean`, all of which a program importing Lean links.
+pub const WINDOWS_IMPORT_LIBS: [&str; 5] = [
+    "libleanshared.dll.a",
+    "libInit_shared.dll.a",
+    "libleanshared_1.dll.a",
+    "libleanshared_2.dll.a",
+    "libLake_shared.dll.a",
+];
 /// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
 /// launcher calls.
 pub const ENTRY: &str = "slean_lib_main";
@@ -48,12 +73,17 @@ pub const ALIASES: &[&str] = if cfg!(target_vendor = "apple") {
     ]
 };
 
+/// The wrapper's file name: [`WRAPPER_NAME`], with `.exe` on Windows (a program's name there).
+pub fn wrapper_file() -> String {
+    format!("{WRAPPER_NAME}{}", std::env::consts::EXE_SUFFIX)
+}
+
 /// True when this process was started as the linker wrapper.
 pub fn invoked_as_wrapper() -> bool {
     std::env::args_os()
         .next()
         .map(PathBuf::from)
-        .and_then(|p| p.file_name().map(|n| n == WRAPPER_NAME))
+        .and_then(|p| p.file_stem().map(|n| n == WRAPPER_NAME))
         .unwrap_or(false)
 }
 
@@ -88,6 +118,27 @@ pub fn wrapper_main() -> ! {
         }
     };
     let out = PathBuf::from(out);
+    // spec 035 FR10 on Windows: the main DLL and its thin DLLs, with their import libraries
+    // (`crate::win_dll`), beside `out`, read from the binary this link just wrote.
+    if crate::win_dll::links_windows_exe(&expanded) {
+        let exe = expanded
+            .iter()
+            .position(|a| a == "-o")
+            .and_then(|i| expanded.get(i + 1))
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        let table = std::env::var_os(WIN_SYMTAB_ENV)
+            .map(PathBuf::from)
+            .unwrap_or_else(|| out.with_file_name("win_symtab.txt"));
+        let cc = cc.to_string_lossy().into_owned();
+        match crate::win_dll::link_set(&cc, &expanded, &exe, &table, &out) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     let tmp = out.with_extension(format!("tmp.{}", std::process::id()));
     // The executable just linked (its `-o`), which compiles the bundled programs' shim.
     let exe_out = expanded
@@ -216,7 +267,7 @@ fn expand_response_files(args: &[OsString]) -> Result<Vec<String>, String> {
 }
 
 /// The arguments of a response file's text (see [`expand_response_files`]).
-fn split_response(text: &str) -> Vec<String> {
+pub(crate) fn split_response(text: &str) -> Vec<String> {
     let mut v = Vec::new();
     let mut cur = String::new();
     let mut started = false;
@@ -427,7 +478,11 @@ pub const STOCK_LIBS: &[&str] = &[
 /// Lean's compiled code, does not plan the link of a program importing Lean).
 pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Result<(), String> {
     let lib_lean = root.join("lib").join("lean");
-    install(shared, &lib_lean)?;
+    if is_windows_set(shared) {
+        install_windows(shared, root)?;
+    } else {
+        install(shared, &lib_lean)?;
+    }
     let Some(rt) = rt else {
         return Ok(());
     };
@@ -470,6 +525,59 @@ pub fn is_sleans(path: &Path) -> Result<bool, String> {
         .any(|s| s.is_definition() && s.name().is_ok_and(|n| n == ENTRY)))
 }
 
+/// Whether `shared` is the main DLL of a Windows set ([`WINDOWS_DLLS`]) rather than a shared
+/// library of its own.
+fn is_windows_set(shared: &Path) -> bool {
+    shared
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
+}
+
+/// spec 035 FR10 on Windows: the directories of the DLLs and of the import libraries of the set
+/// whose main DLL is `main`: the wrapper's output directory holds both, a toolchain its DLLs in
+/// `bin` and its import libraries in `lib/lean`.
+fn windows_set_dirs(main: &Path) -> (PathBuf, PathBuf) {
+    let dir = main
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    if dir.join(WINDOWS_IMPORT_LIBS[0]).is_file() {
+        (dir.clone(), dir)
+    } else {
+        let lib_lean = dir.join("..").join("lib").join("lean");
+        (dir, lib_lean)
+    }
+}
+
+/// spec 035 FR10 on Windows: `root` (a toolchain, or a release's stage) given slean's DLLs in its
+/// `bin` and their import libraries in its `lib/lean`, in place of stock Lean's of the same names,
+/// from the set whose main DLL is `main`.
+pub fn install_windows(main: &Path, root: &Path) -> Result<(), String> {
+    let (dll_dir, lib_dir) = windows_set_dirs(main);
+    let copy = |from: PathBuf, to_dir: PathBuf, name: &str| -> Result<(), String> {
+        std::fs::create_dir_all(&to_dir).map_err(|e| format!("{}: {e}", to_dir.display()))?;
+        let dst = to_dir.join(name);
+        // a set installed into the toolchain that holds it already
+        if let (Ok(a), Ok(b)) = (from.canonicalize(), dst.canonicalize())
+            && a == b
+        {
+            return Ok(());
+        }
+        let tmp = to_dir.join(format!("{name}.tmp.{}", std::process::id()));
+        std::fs::copy(&from, &tmp)
+            .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
+        let _ = std::fs::remove_file(&dst);
+        std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))
+    };
+    for dll in WINDOWS_DLLS {
+        copy(dll_dir.join(dll), root.join("bin"), dll)?;
+    }
+    for lib in WINDOWS_IMPORT_LIBS {
+        copy(lib_dir.join(lib), root.join("lib").join("lean"), lib)?;
+    }
+    Ok(())
+}
+
 /// Problems with `root`'s libraries (a release's unpacked toolchain) under spec 035 FR10: a
 /// `libleanshared` that is not slean's, a stock name that is not a link to it, and for the default
 /// Lean version (`default_version`) a stock static library left or slean's static runtime missing.
@@ -484,11 +592,26 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
         Vec::new()
     };
     let lib = root.join("lib").join("lean");
-    if !is_sleans(&lib.join(SONAME))? {
-        bad.push(format!("lib/lean/{SONAME} is not slean's"));
-    }
     if default_version && !lib.join(RT_STATIC).is_file() {
         bad.push(format!("no lib/lean/{RT_STATIC}"));
+    }
+    // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
+    if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
+        for dll in WINDOWS_DLLS {
+            let p = root.join("bin").join(dll);
+            if !p.is_file() || !is_sleans(&p)? {
+                bad.push(format!("bin/{dll} is not slean's"));
+            }
+        }
+        for implib in WINDOWS_IMPORT_LIBS {
+            if !lib.join(implib).is_file() {
+                bad.push(format!("no lib/lean/{implib}"));
+            }
+        }
+        return Ok(bad);
+    }
+    if !is_sleans(&lib.join(SONAME))? {
+        bad.push(format!("lib/lean/{SONAME} is not slean's"));
     }
     for alias in ALIASES {
         if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
@@ -573,6 +696,48 @@ mod tests {
             strs(&["-o", "/a b/c", "-Wl,x y", "q r"])
         );
         assert_eq!(split_response("\"\"\n"), strs(&[""]));
+    }
+
+    /// spec 035 FR10 on Windows: a set's DLLs go to the toolchain's `bin`, its import libraries to
+    /// its `lib/lean`, from the wrapper's output directory (both side by side) or from another
+    /// toolchain (a release's stage), over stock Lean's files of the same names.
+    #[test]
+    fn windows_sets_install_dlls_in_bin_and_import_libraries_in_lib() {
+        let d = std::env::temp_dir().join(format!("slean-win-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let out = d.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        for f in WINDOWS_DLLS.iter().chain(&WINDOWS_IMPORT_LIBS) {
+            std::fs::write(out.join(f), format!("slean {f}")).unwrap();
+        }
+        let tc = d.join("tc");
+        std::fs::create_dir_all(tc.join("bin")).unwrap();
+        std::fs::write(tc.join("bin").join(WINDOWS_DLLS[0]), b"stock").unwrap();
+        install_windows(&out.join(WINDOWS_DLLS[0]), &tc).unwrap();
+        for dll in WINDOWS_DLLS {
+            assert_eq!(
+                std::fs::read_to_string(tc.join("bin").join(dll)).unwrap(),
+                format!("slean {dll}")
+            );
+        }
+        for lib in WINDOWS_IMPORT_LIBS {
+            assert!(tc.join("lib/lean").join(lib).is_file());
+        }
+        // from a toolchain's layout, and into the toolchain that holds the set already
+        let stage = d.join("stage");
+        install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &stage).unwrap();
+        assert!(stage.join("bin").join(WINDOWS_DLLS[4]).is_file());
+        assert!(
+            stage
+                .join("lib/lean")
+                .join(WINDOWS_IMPORT_LIBS[4])
+                .is_file()
+        );
+        install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &tc).unwrap();
+        assert!(tc.join("bin").join(WINDOWS_DLLS[1]).is_file());
+        assert!(is_windows_set(Path::new("x/libleanshared.dll")));
+        assert!(!is_windows_set(Path::new("x/libleanshared.so")));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 035 FR10: the toolchain's `lib/lean` holds slean's library under the stock names, the

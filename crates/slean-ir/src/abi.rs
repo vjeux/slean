@@ -147,24 +147,33 @@ unsafe extern "C" {
 
 #[cfg(windows)]
 unsafe fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void {
-    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
+    };
     use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     type WinSymtabLookup = unsafe extern "C" fn(*const c_char) -> *mut c_void;
     static SYMTAB: OnceLock<Option<WinSymtabLookup>> = OnceLock::new();
     // SAFETY: queries Win32 module handle(s) and slean's in-process PE symbol table (spec 035 FR11)
-    // for the NUL-terminated ASCII symbol name `symbol`.
+    // for the NUL-terminated ASCII symbol name `symbol`; the table's module is found from an
+    // address in its image (FROM_ADDRESS), without a reference to release (UNCHANGED_REFCOUNT).
     unsafe {
         if !handle.is_null() {
             return GetProcAddress(handle, symbol.cast())
                 .map_or(std::ptr::null_mut(), |p| p as *mut c_void);
         }
         let lookup = *SYMTAB.get_or_init(|| {
-            let main = GetModuleHandleW(std::ptr::null());
-            if main.is_null() {
+            // the table is in the image that holds this code: the executable, or slean's
+            // libleanshared.dll in a program that imports Lean (spec 035 FR10)
+            let mut own = std::ptr::null_mut();
+            let at = dlsym as *const ();
+            let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+            if GetModuleHandleExW(flags, at.cast(), &mut own) == 0 || own.is_null() {
                 return None;
             }
-            GetProcAddress(main, c"slean_win_symtab_lookup".as_ptr().cast())
+            GetProcAddress(own, c"slean_win_symtab_lookup".as_ptr().cast())
                 .map(|p| std::mem::transmute::<_, WinSymtabLookup>(p))
         });
         if let Some(f) = lookup {

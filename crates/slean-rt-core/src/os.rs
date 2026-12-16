@@ -70,26 +70,40 @@ pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
     }
     #[cfg(windows)]
     // SAFETY: queries slean's in-process Windows symbol table (`slean_win_symtab_lookup`, spec 035
-    // FR11) first, then the current process's executable and loaded module handles with `name`.
+    // FR11) first, then the current process's executable and loaded module handles with `name`;
+    // the table's module is found from an address in its image (FROM_ADDRESS), without a
+    // reference to release (UNCHANGED_REFCOUNT).
     unsafe {
         use std::sync::OnceLock;
-        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+        use windows_sys::Win32::System::LibraryLoader::{
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
+        };
         use windows_sys::Win32::System::ProcessStatus::EnumProcessModules;
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
         type WinSymtabLookup = unsafe extern "C" fn(*const std::ffi::c_char) -> *mut c_void;
         static SYMTAB: OnceLock<Option<WinSymtabLookup>> = OnceLock::new();
+        // The table is in the image that holds this code: the executable, or slean's
+        // libleanshared.dll in a program that imports Lean (spec 035 FR10).
+        let lookup = *SYMTAB.get_or_init(|| {
+            let mut own = core::ptr::null_mut();
+            let at = lookup_process_symbol as *const ();
+            let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+            if GetModuleHandleExW(flags, at.cast(), &mut own) == 0 || own.is_null() {
+                return None;
+            }
+            GetProcAddress(own, c"slean_win_symtab_lookup".as_ptr().cast())
+                .map(|p| core::mem::transmute::<_, WinSymtabLookup>(p))
+        });
+        if let Some(f) = lookup {
+            let p = f(name.as_ptr());
+            if !p.is_null() {
+                return p;
+            }
+        }
         let main = GetModuleHandleW(core::ptr::null());
         if !main.is_null() {
-            let lookup = *SYMTAB.get_or_init(|| {
-                GetProcAddress(main, c"slean_win_symtab_lookup".as_ptr().cast())
-                    .map(|p| core::mem::transmute::<_, WinSymtabLookup>(p))
-            });
-            if let Some(f) = lookup {
-                let p = f(name.as_ptr());
-                if !p.is_null() {
-                    return p;
-                }
-            }
             if let Some(p) = GetProcAddress(main, name.as_ptr().cast()) {
                 return p as *mut c_void;
             }

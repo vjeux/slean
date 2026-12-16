@@ -108,6 +108,7 @@ mod unsafe_report;
 mod util;
 mod verify_batch;
 mod version_diff;
+mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
 /// placeholder per task, so that tasks added concurrently cannot leave the two out of step.
