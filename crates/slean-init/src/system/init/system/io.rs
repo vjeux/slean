@@ -514,16 +514,16 @@ pub fn run_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
     run(args, &input)
 }
 
-/// A closure of `IO.FS.Stream.ofBuffer`'s, over the buffer's reference.
-fn buffer_closure(
-    r: &Obj,
-    arity: usize,
-    f: impl Fn(&Ref<Obj, Buffer>, &[Obj]) -> Obj + Send + Sync + 'static,
-) -> Obj {
-    Closure::from_fn_with(vec![r.clone()], arity, move |caps, args| {
-        f(Ref::<Obj, Buffer>::cast_ref(&caps[0]), &args)
-    })
-    .into_obj()
+/// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object
+/// (`Closure::from_static_fn`), since every `withIsolatedStreams` makes six of them (each Lake
+/// job step's `withLoggedIO` one stream: spec 031 FR85 step 2.3).
+fn buffer_closure(r: &Obj, arity: usize, f: lean_obj::closure::StaticFn) -> Obj {
+    Closure::from_static_fn(f, [r.clone()], arity).into_obj()
+}
+
+/// The buffer's reference, a buffer closure's capture.
+fn buffer_ref(caps: &[Obj]) -> &Ref<Obj, Buffer> {
+    Ref::<Obj, Buffer>::cast_ref(&caps[0])
 }
 
 /// `r.modifyGet f` on a buffer's reference: the buffer taken out, `f` applied, the new buffer put
@@ -555,11 +555,12 @@ fn write_buffer(b: Buffer, data: &ByteArray) -> Buffer {
 
 /// `IO.FS.Stream.ofBuffer r`: a stream that reads and writes the buffer in `r` at its position.
 pub fn of_buffer(r: Obj) -> Stream {
-    let ok = |v: Obj| est_out(Ok(v));
-    let flush = buffer_closure(&r, 1, move |_, _| ok(Obj::boxed(0)));
-    let read = buffer_closure(&r, 2, move |r, args| {
+    fn flush(_: &[Obj], _: &[Obj]) -> Obj {
+        est_out(Ok(Obj::boxed(0)))
+    }
+    fn read(caps: &[Obj], args: &[Obj]) -> Obj {
         let n = Nat::from_u64(usize::from_boxed(args[0].clone()) as u64);
-        let v = modify_get_buffer(r, |b| {
+        let v = modify_get_buffer(buffer_ref(caps), |b| {
             // `b.data.extract b.pos (b.pos + n)`: `b.data.copySlice b.pos empty 0 n`
             let data = lean_calls::init::data::byte_array::basic::copy_slice(
                 b.data(),
@@ -573,15 +574,17 @@ pub fn of_buffer(r: Obj) -> Stream {
             let pos = b.pos().add(&size);
             (data.into_obj(), b.with_pos(pos))
         });
-        ok(v)
-    });
-    let write = buffer_closure(&r, 2, move |r, args| {
+        est_out(Ok(v))
+    }
+    fn write(caps: &[Obj], args: &[Obj]) -> Obj {
         let data = ByteArray::cast_ref(&args[0]).clone();
-        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
-        ok(Obj::boxed(0))
-    });
-    let get_line = buffer_closure(&r, 1, move |r, _| {
-        let line = modify_get_buffer(r, |b| {
+        modify_get_buffer(buffer_ref(caps), |b| {
+            (Obj::boxed(0), write_buffer(b, &data))
+        });
+        est_out(Ok(Obj::boxed(0)))
+    }
+    fn get_line(caps: &[Obj], _: &[Obj]) -> Obj {
+        let line = modify_get_buffer(buffer_ref(caps), |b| {
             let bytes = LByteArray::cast_ref(b.data().as_obj()).as_slice();
             let start = b
                 .pos()
@@ -597,19 +600,30 @@ pub fn of_buffer(r: Obj) -> Stream {
             (line.into_obj(), b.with_pos(Nat::from_u64(end as u64)))
         });
         match from_utf8(ByteArray::from_obj(line)) {
-            Some(s) => ok(s.into_obj()),
+            Some(s) => est_out(Ok(s.into_obj())),
             None => est_out(Err(user_error("invalid UTF-8".into()).into_obj())),
         }
-    });
-    let put_str = buffer_closure(&r, 2, move |r, args| {
+    }
+    fn put_str(caps: &[Obj], args: &[Obj]) -> Obj {
         let data =
             lean_calls::init::prelude::string_to_byte_array(LString::cast_ref(&args[0]).clone());
-        modify_get_buffer(r, |b| (Obj::boxed(0), write_buffer(b, &data)));
-        ok(Obj::boxed(0))
-    });
+        modify_get_buffer(buffer_ref(caps), |b| {
+            (Obj::boxed(0), write_buffer(b, &data))
+        });
+        est_out(Ok(Obj::boxed(0)))
+    }
     // `BaseIO Bool`: the value itself, no `EST.Out`
-    let is_tty = buffer_closure(&r, 1, |_, _| Obj::boxed(0));
-    Stream::mk(flush, read, write, get_line, put_str, is_tty)
+    fn is_tty(_: &[Obj], _: &[Obj]) -> Obj {
+        Obj::boxed(0)
+    }
+    Stream::mk(
+        buffer_closure(&r, 1, flush),
+        buffer_closure(&r, 2, read),
+        buffer_closure(&r, 2, write),
+        buffer_closure(&r, 1, get_line),
+        buffer_closure(&r, 2, put_str),
+        buffer_closure(&r, 1, is_tty),
+    )
 }
 
 /// `walkDir.go p` (private): `p`'s entries pushed onto `acc` when `enter p` holds, each
@@ -931,4 +945,48 @@ pub fn inst_monad_lift_st_real_world_base_io_lam(mx: Obj) -> Obj {
 /// as a successful result.
 pub fn inst_monad_lift_base_io_eio_lam(x: Obj) -> Obj {
     Obj::new_ctor(0, [Closure::cast_ref(&x).apply1(Obj::boxed(0))], 0).finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The stream's field `i` (`flush`, `read`, `write`, `getLine`, `putStr`, `isTty`).
+    fn field(s: &Stream, i: usize) -> Closure {
+        Closure::cast_ref(s.as_obj().ctor().expect("a Stream").field(i)).clone()
+    }
+
+    /// The buffer in `r`: its bytes and its position.
+    fn buffer(r: &Ref<Obj, Buffer>) -> (Vec<u8>, u64) {
+        let b = lean_calls::init::system::st::r_ref_get_(r);
+        let data = LByteArray::cast_ref(b.data().as_obj()).as_slice().to_vec();
+        (data, b.pos().to_u64().expect("a small position"))
+    }
+
+    /// spec 031 FR85 step 2.3: `IO.FS.Stream.ofBuffer`'s closures, plain functions over the
+    /// buffer's reference, read and write the buffer as Lean's: `getLine` through its `\n` or up
+    /// to a `\0`, `read` from the position, `putStr` and `write` at it, `flush` nothing and
+    /// `isTty` false.
+    #[test]
+    fn buffer_streams_read_and_write_as_leans() {
+        let data = ByteArray::from_obj(LByteArray::from_slice(b"ab\ncd\0e").into_obj());
+        let r: Ref<Obj, Buffer> =
+            lean_calls::init::system::st::prim_mk_ref(Buffer::mk(data, Nat::small(0)));
+        let s = of_buffer(r.as_obj().clone());
+        let w = Obj::boxed(0);
+        let line = decode_est_out(field(&s, 3).apply1(w.clone())).expect("a line");
+        assert_eq!(LString::cast_ref(&line).as_str(), "ab\n");
+        let line = decode_est_out(field(&s, 3).apply1(w.clone())).expect("a line");
+        assert_eq!(LString::cast_ref(&line).as_str(), "cd");
+        let read = field(&s, 1).apply2(2usize.into_boxed(), w.clone());
+        let read = decode_est_out(read).expect("bytes");
+        assert_eq!(LByteArray::cast_ref(&read).as_slice(), b"\0e");
+        let put = field(&s, 4).apply2(LString::new("xy").into_obj(), w.clone());
+        assert!(decode_est_out(put).is_ok());
+        let written = field(&s, 2).apply2(LByteArray::from_slice(b"z").into_obj(), w.clone());
+        assert!(decode_est_out(written).is_ok());
+        assert_eq!(buffer(&r), (b"ab\ncd\0exyz".to_vec(), 10));
+        assert!(decode_est_out(field(&s, 0).apply1(w.clone())).is_ok());
+        assert_eq!(field(&s, 5).apply1(w).unbox(), Some(0));
+    }
 }
