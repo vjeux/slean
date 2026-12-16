@@ -86,6 +86,21 @@ pub fn takes_arg(opt: &str) -> bool {
         || LONG_WITH_ARG.contains(&opt)
 }
 
+/// Whether Lake knows the option (`lakeShortOption`, `lakeLongOption`), spelled alone (`-q`,
+/// `--json`).
+pub fn known_option(opt: &str) -> bool {
+    if opt.starts_with("--") {
+        KNOWN_LONG.contains(&opt) || LONG_WITH_ARG.contains(&opt)
+    } else {
+        opt.len() == 2
+            && opt.starts_with('-')
+            && matches!(
+                opt.as_bytes()[1],
+                b'q' | b'v' | b'h' | b'H' | b'J' | b'd' | b'f' | b'o' | b'K' | b'R' | b'U'
+            )
+    }
+}
+
 /// The long options Lake knows (`lakeLongOption`); any other is Lake's "unknown long option".
 const KNOWN_LONG: &[&str] = &[
     "--quiet",

@@ -282,6 +282,13 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "--inadvisably-no-sandbox" => inv.no_sandbox = true,
             "--text" => inv.json = false,
             o if PLAIN_LONG.contains(&o) => {}
+            // Any other option Lake knows is one these commands ignore, as Lake does: skipped, with
+            // its argument. One Lake does not know stays Lake's (its error).
+            o if slean_build::lake::cli_args::known_option(o) => {
+                if slean_build::lake::cli_args::takes_arg(o) {
+                    arg(&mut inv.rest)?;
+                }
+            }
             o if o.starts_with('-') && o.len() > 1 => return None,
             _ if command.is_none() => command = Some(a.clone()),
             _ => inv.targets.push(a.clone()),
@@ -1761,14 +1768,17 @@ mod tests {
         );
     }
 
-    /// spec 031 FR25, FR35: a command line the loader would not run exactly as Lake does (an
-    /// unknown option or log level, another command, none) stays Lake's; `-K` is read,
+    /// spec 031 FR25, FR35, FR45: a command line the loader would not run exactly as Lake does (an
+    /// unknown option or log level, another command, none) stays Lake's; an option Lake knows
+    /// but these commands ignore is skipped with its argument, as Lake does; `-K` is read,
     /// attached or not.
     #[test]
     fn the_loader_declines_what_it_would_run_differently() {
         assert!(parse(&s(&["--zzz", "build"])).is_none());
         assert!(parse(&s(&["build", "--log-level", "loud"])).is_none());
         assert!(parse(&s(&["serve"])).is_none());
+        let ig = parse(&s(&["build", "--scope", "x", "Foo", "--mappings-only"])).expect("taken");
+        assert_eq!(ig.targets, s(&["Foo"]));
         // `setup-file`: its file and header are the command's arguments.
         let sf = parse(&s(&["setup-file", "F.lean", "-"])).expect("taken");
         assert_eq!(
