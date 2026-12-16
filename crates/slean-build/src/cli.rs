@@ -23,7 +23,6 @@ options:
                     build (its log: `aot.log` beside it). slean loads it while every imported
                     module's IR is unchanged
   -v, --verbose     Lake's verbose output
-  --hash-file <file>...  print Lake's content hash of each file, as in its `.hash` files
   -h, --help        this message";
 
 /// What `lake build` runs at once (spec 031 FR37: `LEAN_NUM_THREADS`, else the machine's
@@ -79,17 +78,6 @@ pub fn main(args: &[String]) -> i32 {
                 None => return usage_error("-j expects a number"),
             },
             "-H" | "--rehash" => lake_args.push("-H".into()),
-            "--hash-file" => {
-                // Lake's content hash of a file, as in its `.hash` files (for comparing
-                // artifacts with another build's).
-                for f in it.by_ref() {
-                    match std::fs::read(f) {
-                        Ok(b) => println!("{} {f}", crate::lake::hash::Hash::of_bytes(&b)),
-                        Err(e) => return fail(&format!("{f}: {e}")),
-                    }
-                }
-                return 0;
-            }
             "--no-build" => {
                 no_build = true;
                 lake_args.push("--no-build".into());

@@ -107,7 +107,7 @@ pub const INTERNAL_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_INTERNAL_NATIVE_IMPORTS",
-        "A file of the modules slean-build compiled natively, which a child `lean` must not interpret.",
+        "A file of the modules slean's `lake` compiles natively (pure-Lean `precompileModules`), which a child `lean` must not interpret.",
     ),
     e(
         "SLEAN_INTERNAL_TERM_TABLE_PROBE",

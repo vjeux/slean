@@ -324,8 +324,12 @@ pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
 
 /// `Lake.Hash.ofByteArray bytes`: `ofHashable bytes`.
 pub fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 {
-    let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
-    mix(NIL, slean_rt_std::array::byte_array_hash(bytes))
+    of_bytes(lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice())
+}
+
+/// `Hash.ofByteArray` of `bytes` (`computeBinFileHash`'s hash of a file's bytes).
+pub fn of_bytes(bytes: &[u8]) -> u64 {
+    mix(NIL, slean_rt::hash::hash_str(bytes, 11))
 }
 
 #[cfg(test)]

@@ -1109,21 +1109,15 @@ dependencies = [
 name = "slean-build"
 version = "0.0.0"
 dependencies = [
- "blake3",
- "nix",
  "rayon",
  "serde_json",
- "signal-hook",
  "slean-cdn",
  "slean-config",
  "slean-db",
  "slean-ir",
- "slean-leanc",
  "slean-olean",
  "slean-panic",
  "slean-record",
- "slean-term",
- "slean-version",
 ]
 
 [[package]]

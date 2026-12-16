@@ -12,7 +12,6 @@
 //! any of their library directories and loads it only while every hash is current. Lake's own
 //! directories are never written.
 
-use crate::lake::hash::{Name as LakeName, NamePart};
 use rayon::prelude::*;
 use serde_json::{Value, json};
 use slean_ir::fileenv::{FileEnv, ModuleInfo};
@@ -43,7 +42,7 @@ pub struct AotPackage {
 
 /// A package module of an [`AotWorkspace`]: its name, its package and its IR's file.
 pub struct AotModule {
-    pub name: LakeName,
+    pub name: Name,
     pub pkg: usize,
     pub ir: PathBuf,
 }
@@ -86,11 +85,7 @@ impl AotWorkspace {
             names.sort();
             for stem in names {
                 let ir = found[&stem].clone();
-                let name = LakeName(
-                    stem.split('/')
-                        .map(|c| NamePart::Str(c.to_string()))
-                        .collect(),
-                );
+                let name = Name::from_comps(stem.split('/').map(|c| Comp::Str(c.into())).collect());
                 modules.push(AotModule { name, pkg, ir });
             }
             packages.push(AotPackage {
@@ -121,17 +116,6 @@ pub struct AotReport {
     pub compiled: usize,
     pub lib: PathBuf,
     pub linked: bool,
-}
-
-fn ir_name(n: &LakeName) -> Name {
-    Name::from_comps(
-        n.0.iter()
-            .map(|p| match p {
-                NamePart::Str(s) => Comp::Str(s.as_str().into()),
-                NamePart::Num(i) => Comp::Num(*i),
-            })
-            .collect(),
-    )
 }
 
 /// A name as JSON, exactly: string components as strings, numeric ones as numbers.
@@ -528,7 +512,7 @@ fn build_with(
     // holding their IR: a module's `.ir`, else (not in the module system) its `.olean`.
     let mut by_name: HashMap<Name, (usize, PathBuf)> = HashMap::new();
     for (i, m) in plan.modules.iter().enumerate() {
-        by_name.insert(ir_name(&m.name), (i, m.ir.clone()));
+        by_name.insert(m.name.clone(), (i, m.ir.clone()));
     }
     if by_name.is_empty() {
         return Err("no package module with IR to compile".to_string());
