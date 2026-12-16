@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dc6a0eee6299558e
+//! ports.txt fingerprint: e74957db1a5810b3
 
 lean_obj::export! {
     module lean_data_html_elab = "Lean.Data.Html.Elab";
@@ -52,6 +52,187 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__3___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" box u32 123, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__2___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" box u32 125, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__1___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" box u32 60, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__1___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" box u32 47, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__0___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" box u32 62, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__5___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" box u32 32, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__4___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" box u32 34, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__3___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" box u32 39, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__0___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" box u32 61] meta [constant l_Lean_Html_Syntax_text "Lean.Html.Syntax.text", constant l_Lean_Html_Syntax_comment "Lean.Html.Syntax.comment", constant l_Lean_Html_Syntax_tagName "Lean.Html.Syntax.tagName", constant l_Lean_Html_Syntax_attrName "Lean.Html.Syntax.attrName", constant l_Lean_Html_Syntax_attrVal "Lean.Html.Syntax.attrVal", constant l_Lean_Html_Syntax_attr "Lean.Html.Syntax.attr", constant l_Lean_Html_Syntax_content "Lean.Html.Syntax.content", constant l_Lean_Html_Syntax_element "Lean.Html.Syntax.element", constant l_Lean_Html_Syntax_html_x25 "Lean.Html.Syntax.«html%»"];
+    global l_Lean_Html_Syntax_instInhabitedAttrValView = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view;
+    global l_Lean_Html_Syntax_instInhabitedAttrValView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view_default;
+    global l_Lean_Html_Syntax_instInhabitedAttrView = crate::derived::lean_html_syntax_inst_inhabited_attr_view;
+    global l_Lean_Html_Syntax_instInhabitedAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_view_default;
+    global l_Lean_Html_Syntax_instInhabitedContentItemView = crate::derived::lean_html_syntax_inst_inhabited_content_item_view;
+    global l_Lean_Html_Syntax_instInhabitedContentItemView_default = crate::derived::lean_html_syntax_inst_inhabited_content_item_view_default;
+    port "Lean.Html.Syntax.instBEqElementView.beq" = crate::derived::lean_html_syntax_inst_beq_element_view_beq {
+        fn l_Lean_Html_Syntax_instBEqElementView_beq(x0: &lean_types::lean::data::html::syntax::ElementView, x1: &lean_types::lean::data::html::syntax::ElementView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqElementView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqElementView = crate::derived::lean_html_syntax_inst_beq_element_view;
+    global l_Lean_Html_Syntax_instInhabitedElementView = crate::derived::lean_html_syntax_inst_inhabited_element_view;
+    global l_Lean_Html_Syntax_instInhabitedElementView_default = crate::derived::lean_html_syntax_inst_inhabited_element_view_default;
+    port "Lean.Html.Syntax.instReprElementView.repr" = crate::derived::lean_html_syntax_inst_repr_element_view_repr {
+        fn l_Lean_Html_Syntax_instReprElementView_repr(x0: lean_types::lean::data::html::syntax::ElementView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprElementView_repr___boxed;
+        red_arg l_Lean_Html_Syntax_instReprElementView_repr___redArg(x0);
+    }
+    global l_Lean_Html_Syntax_instReprElementView = crate::derived::lean_html_syntax_inst_repr_element_view;
+    port "Lean.Html.Syntax.instBEqInterpView.beq" = crate::derived::lean_html_syntax_inst_beq_interp_view_beq {
+        fn l_Lean_Html_Syntax_instBEqInterpView_beq(x0: bool, x1: &lean_types::lean::data::html::syntax::InterpView, x2: &lean_types::lean::data::html::syntax::InterpView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqInterpView_beq___boxed;
+        red_arg l_Lean_Html_Syntax_instBEqInterpView_beq___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Html_Syntax_instBEqInterpView_beq___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.instInhabitedInterpView.default" = crate::derived::lean_html_syntax_inst_inhabited_interp_view_default {
+        fn l_Lean_Html_Syntax_instInhabitedInterpView_default(x0: bool) -> lean_types::lean::data::html::syntax::InterpView;
+        boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___boxed;
+        red_arg l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg(void) boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.instReprInterpView.repr" = crate::derived::lean_html_syntax_inst_repr_interp_view_repr {
+        fn l_Lean_Html_Syntax_instReprInterpView_repr(x0: bool, x1: lean_types::lean::data::html::syntax::InterpView, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprInterpView_repr___boxed;
+        red_arg l_Lean_Html_Syntax_instReprInterpView_repr___redArg(x1);
+    }
+    port "Lean.Html.Syntax.instBEqTagView.beq" = crate::derived::lean_html_syntax_inst_beq_tag_view_beq {
+        fn l_Lean_Html_Syntax_instBEqTagView_beq(x0: &lean_types::lean::data::html::syntax::TagView, x1: &lean_types::lean::data::html::syntax::TagView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqTagView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqTagView = crate::derived::lean_html_syntax_inst_beq_tag_view;
+    global l_Lean_Html_Syntax_instInhabitedTagView = crate::derived::lean_html_syntax_inst_inhabited_tag_view;
+    global l_Lean_Html_Syntax_instInhabitedTagView_default = crate::derived::lean_html_syntax_inst_inhabited_tag_view_default;
+    port "Lean.Html.Syntax.instReprTagView.repr" = crate::derived::lean_html_syntax_inst_repr_tag_view_repr {
+        fn l_Lean_Html_Syntax_instReprTagView_repr(x0: lean_types::lean::data::html::syntax::TagView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprTagView_repr___boxed;
+        red_arg l_Lean_Html_Syntax_instReprTagView_repr___redArg(x0);
+    }
+    global l_Lean_Html_Syntax_instReprTagView = crate::derived::lean_html_syntax_inst_repr_tag_view;
+    port "Lean.Html.Syntax.instBEqTextCommentsView.beq" = crate::derived::lean_html_syntax_inst_beq_text_comments_view_beq {
+        fn l_Lean_Html_Syntax_instBEqTextCommentsView_beq(x0: &lean_types::lean::data::html::syntax::TextCommentsView, x1: &lean_types::lean::data::html::syntax::TextCommentsView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqTextCommentsView = crate::derived::lean_html_syntax_inst_beq_text_comments_view;
+    global l_Lean_Html_Syntax_instInhabitedTextCommentsView = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view;
+    global l_Lean_Html_Syntax_instInhabitedTextCommentsView_default = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view_default;
+    port "Lean.Html.Syntax.instReprTextCommentsView.repr" = crate::derived::lean_html_syntax_inst_repr_text_comments_view_repr {
+        fn l_Lean_Html_Syntax_instReprTextCommentsView_repr(x0: lean_types::lean::data::html::syntax::TextCommentsView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed;
+        red_arg l_Lean_Html_Syntax_instReprTextCommentsView_repr___redArg(x0);
+    }
+    global l_Lean_Html_Syntax_instReprTextCommentsView = crate::derived::lean_html_syntax_inst_repr_text_comments_view;
+    port "Lean.Html.Syntax.instBEqValAttrView.beq" = crate::derived::lean_html_syntax_inst_beq_val_attr_view_beq {
+        fn l_Lean_Html_Syntax_instBEqValAttrView_beq(x0: &lean_types::lean::data::html::syntax::ValAttrView, x1: &lean_types::lean::data::html::syntax::ValAttrView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqValAttrView = crate::derived::lean_html_syntax_inst_beq_val_attr_view;
+    global l_Lean_Html_Syntax_instInhabitedValAttrView = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view;
+    global l_Lean_Html_Syntax_instInhabitedValAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view_default;
+    port "Lean.Html.Syntax.instReprValAttrView.repr" = crate::derived::lean_html_syntax_inst_repr_val_attr_view_repr {
+        fn l_Lean_Html_Syntax_instReprValAttrView_repr(x0: lean_types::lean::data::html::syntax::ValAttrView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprValAttrView_repr___boxed;
+    }
+    global l_Lean_Html_Syntax_instReprValAttrView = crate::derived::lean_html_syntax_inst_repr_val_attr_view;
+    port "Lean.Html.Syntax.instInhabitedInterpView" = crate::derived::lean_html_syntax_inst_inhabited_interp_view {
+        fn l_Lean_Html_Syntax_instInhabitedInterpView(x0: bool) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::InterpView>;
+        boxed l_Lean_Html_Syntax_instInhabitedInterpView___boxed;
+        red_arg l_Lean_Html_Syntax_instInhabitedInterpView___redArg(void) boxed l_Lean_Html_Syntax_instInhabitedInterpView___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.ContentItemView.textComments.elim" = crate::derived::lean_html_syntax_content_item_view_text_comments_elim {
+        fn l_Lean_Html_Syntax_ContentItemView_textComments_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_ContentItemView_textComments_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.ContentItemView.element.elim" = crate::derived::lean_html_syntax_content_item_view_element_elim {
+        fn l_Lean_Html_Syntax_ContentItemView_element_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_ContentItemView_element_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.AttrView.val.elim" = crate::derived::lean_html_syntax_attr_view_val_elim {
+        fn l_Lean_Html_Syntax_AttrView_val_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_AttrView_val_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.AttrView.interp.elim" = crate::derived::lean_html_syntax_attr_view_interp_elim {
+        fn l_Lean_Html_Syntax_AttrView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_AttrView_interp_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.ContentItemView.ctorElim" = crate::derived::lean_html_syntax_content_item_view_ctor_elim {
+        fn l_Lean_Html_Syntax_ContentItemView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::ContentItemView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_ContentItemView_ctorElim___boxed;
+        red_arg l_Lean_Html_Syntax_ContentItemView_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Html.Syntax.AttrValView.ctorElim" = crate::derived::lean_html_syntax_attr_val_view_ctor_elim {
+        fn l_Lean_Html_Syntax_AttrValView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::AttrValView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrValView_ctorElim___boxed;
+        red_arg l_Lean_Html_Syntax_AttrValView_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Html.Syntax.AttrView.bool.elim" = crate::derived::lean_html_syntax_attr_view_bool_elim {
+        fn l_Lean_Html_Syntax_AttrView_bool_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_AttrView_bool_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.AttrValView.interp.elim" = crate::derived::lean_html_syntax_attr_val_view_interp_elim {
+        fn l_Lean_Html_Syntax_AttrValView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrValView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_AttrValView_interp_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.AttrValView.str.elim" = crate::derived::lean_html_syntax_attr_val_view_str_elim {
+        fn l_Lean_Html_Syntax_AttrValView_str_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrValView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_AttrValView_str_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.ContentItemView.interp.elim" = crate::derived::lean_html_syntax_content_item_view_interp_elim {
+        fn l_Lean_Html_Syntax_ContentItemView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Html_Syntax_ContentItemView_interp_elim___redArg(x1, x3);
+    }
+    port "Lean.Html.Syntax.AttrView.ctorElim" = crate::derived::lean_html_syntax_attr_view_ctor_elim {
+        fn l_Lean_Html_Syntax_AttrView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::AttrView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Html_Syntax_AttrView_ctorElim___boxed;
+        red_arg l_Lean_Html_Syntax_AttrView_ctorElim___redArg(x2, x4);
+    }
+    global l_Lean_Html_Syntax_instBEqAttrValView = crate::derived::lean_html_syntax_inst_beq_attr_val_view;
+    port "Lean.Html.Syntax.instBEqAttrValView.beq" = crate::derived::lean_html_syntax_inst_beq_attr_val_view_beq {
+        fn l_Lean_Html_Syntax_instBEqAttrValView_beq(x0: &lean_types::lean::data::html::syntax::AttrValView, x1: &lean_types::lean::data::html::syntax::AttrValView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqAttrView = crate::derived::lean_html_syntax_inst_beq_attr_view;
+    port "Lean.Html.Syntax.instBEqAttrView.beq" = crate::derived::lean_html_syntax_inst_beq_attr_view_beq {
+        fn l_Lean_Html_Syntax_instBEqAttrView_beq(x0: &lean_types::lean::data::html::syntax::AttrView, x1: &lean_types::lean::data::html::syntax::AttrView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqAttrView_beq___boxed;
+    }
+    global l_Lean_Html_Syntax_instBEqContentItemView = crate::derived::lean_html_syntax_inst_beq_content_item_view;
+    port "Lean.Html.Syntax.instBEqContentItemView.beq" = crate::derived::lean_html_syntax_inst_beq_content_item_view_beq {
+        fn l_Lean_Html_Syntax_instBEqContentItemView_beq(x0: &lean_types::lean::data::html::syntax::ContentItemView, x1: &lean_types::lean::data::html::syntax::ContentItemView) -> bool;
+        boxed l_Lean_Html_Syntax_instBEqContentItemView_beq___boxed;
+    }
+    port "Lean.Html.Syntax.instBEqInterpView" = crate::derived::lean_html_syntax_inst_beq_interp_view {
+        fn l_Lean_Html_Syntax_instBEqInterpView(x0: bool) -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::InterpView>;
+        boxed l_Lean_Html_Syntax_instBEqInterpView___boxed;
+    }
+    global l_Lean_Html_Syntax_instReprAttrValView = crate::derived::lean_html_syntax_inst_repr_attr_val_view;
+    port "Lean.Html.Syntax.instReprAttrValView.repr" = crate::derived::lean_html_syntax_inst_repr_attr_val_view_repr {
+        fn l_Lean_Html_Syntax_instReprAttrValView_repr(x0: lean_types::lean::data::html::syntax::AttrValView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprAttrValView_repr___boxed;
+    }
+    global l_Lean_Html_Syntax_instReprAttrView = crate::derived::lean_html_syntax_inst_repr_attr_view;
+    port "Lean.Html.Syntax.instReprAttrView.repr" = crate::derived::lean_html_syntax_inst_repr_attr_view_repr {
+        fn l_Lean_Html_Syntax_instReprAttrView_repr(x0: lean_types::lean::data::html::syntax::AttrView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprAttrView_repr___boxed;
+    }
+    global l_Lean_Html_Syntax_instReprContentItemView = crate::derived::lean_html_syntax_inst_repr_content_item_view;
+    port "Lean.Html.Syntax.instReprContentItemView.repr" = crate::derived::lean_html_syntax_inst_repr_content_item_view_repr {
+        fn l_Lean_Html_Syntax_instReprContentItemView_repr(x0: lean_types::lean::data::html::syntax::ContentItemView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprContentItemView_repr___boxed;
+    }
+    port "Lean.Html.Syntax.instReprInterpView" = crate::derived::lean_html_syntax_inst_repr_interp_view {
+        fn l_Lean_Html_Syntax_instReprInterpView(x0: bool) -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::InterpView>;
+        boxed l_Lean_Html_Syntax_instReprInterpView___boxed;
+    }
+    port "Lean.Html.Syntax.instReprValAttrView.repr._redArg" = crate::derived::lean_html_syntax_inst_repr_val_attr_view_repr_red_arg {
+        fn l_Lean_Html_Syntax_instReprValAttrView_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0" = crate::derived::array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_tag_view_repr_spec_0_spec_0_spec_1_spec_2 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTagView_repr_spec__0_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2_spec_3 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0" = crate::derived::sum_repr_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_0 {
+        fn l_Sum_repr___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Sum_repr___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__0___boxed;
+    }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.satisfyCharFn" = crate::html_syntax::satisfy_char_fn {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn(x0: lean_obj::Obj, x1: lean_types::List<lean_obj::LString>, x2: &lean_types::lean::parser::types::ParserContext, x3: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
         boxed l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_satisfyCharFn___boxed;
@@ -342,14 +523,22 @@ lean_obj::export! {
         boxed l_Lean_Html_Syntax_contentItem_parenthesizer___boxed;
     }
     global l_Lean_Html_Syntax_attr = crate::gen_constants::c_l_lean_html_syntax_attr;
+    global l_Lean_Html_Syntax_attrKind = crate::gen_constants::c_l_lean_html_syntax_attrkind;
     global l_Lean_Html_Syntax_attrName = crate::gen_constants::c_l_lean_html_syntax_attrname;
+    global l_Lean_Html_Syntax_attrNameKind = crate::gen_constants::c_l_lean_html_syntax_attrnamekind;
     global l_Lean_Html_Syntax_attrVal = crate::gen_constants::c_l_lean_html_syntax_attrval;
+    global l_Lean_Html_Syntax_attrValKind = crate::gen_constants::c_l_lean_html_syntax_attrvalkind;
     global l_Lean_Html_Syntax_comment = crate::gen_constants::c_l_lean_html_syntax_comment;
+    global l_Lean_Html_Syntax_commentKind = crate::gen_constants::c_l_lean_html_syntax_commentkind;
     global l_Lean_Html_Syntax_content = crate::gen_constants::c_l_lean_html_syntax_content;
+    global l_Lean_Html_Syntax_contentKind = crate::gen_constants::c_l_lean_html_syntax_contentkind;
     global l_Lean_Html_Syntax_element = crate::gen_constants::c_l_lean_html_syntax_element;
+    global l_Lean_Html_Syntax_elementKind = crate::gen_constants::c_l_lean_html_syntax_elementkind;
     global l_Lean_Html_Syntax_html_x25 = crate::gen_constants::c_l_lean_html_syntax_html_x25;
     global l_Lean_Html_Syntax_tagName = crate::gen_constants::c_l_lean_html_syntax_tagname;
+    global l_Lean_Html_Syntax_tagNameKind = crate::gen_constants::c_l_lean_html_syntax_tagnamekind;
     global l_Lean_Html_Syntax_text = crate::gen_constants::c_l_lean_html_syntax_text;
+    global l_Lean_Html_Syntax_textKind = crate::gen_constants::c_l_lean_html_syntax_textkind;
     global l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__3___boxed__const__1 = crate::gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_3_boxed_const_1;
     global l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__2___boxed__const__1 = crate::gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_2_boxed_const_1;
     global l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_closed_1_boxed_const_1;
@@ -10347,199 +10536,6 @@ lean_obj::export! {
         fn l___private_Lean_Language_Util_0__Lean_Language_SnapshotTree_trace_go(x0: lean_types::lean::language::basic::ReportingRange, x1: lean_types::lean::language::basic::SnapshotTree, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Language_Util_0__Lean_Language_SnapshotTree_trace_go___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_data_html_syntax_pending;
-    global l_Lean_Html_Syntax_instInhabitedAttrValView = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view;
-    global l_Lean_Html_Syntax_instInhabitedAttrValView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_val_view_default;
-    global l_Lean_Html_Syntax_instInhabitedAttrView = crate::derived::lean_html_syntax_inst_inhabited_attr_view;
-    global l_Lean_Html_Syntax_instInhabitedAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_attr_view_default;
-    global l_Lean_Html_Syntax_instInhabitedContentItemView = crate::derived::lean_html_syntax_inst_inhabited_content_item_view;
-    global l_Lean_Html_Syntax_instInhabitedContentItemView_default = crate::derived::lean_html_syntax_inst_inhabited_content_item_view_default;
-    port "Lean.Html.Syntax.instBEqElementView.beq" = crate::derived::lean_html_syntax_inst_beq_element_view_beq {
-        fn l_Lean_Html_Syntax_instBEqElementView_beq(x0: &lean_types::lean::data::html::syntax::ElementView, x1: &lean_types::lean::data::html::syntax::ElementView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqElementView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqElementView = crate::derived::lean_html_syntax_inst_beq_element_view;
-    global l_Lean_Html_Syntax_instInhabitedElementView = crate::derived::lean_html_syntax_inst_inhabited_element_view;
-    global l_Lean_Html_Syntax_instInhabitedElementView_default = crate::derived::lean_html_syntax_inst_inhabited_element_view_default;
-    port "Lean.Html.Syntax.instReprElementView.repr" = crate::derived::lean_html_syntax_inst_repr_element_view_repr {
-        fn l_Lean_Html_Syntax_instReprElementView_repr(x0: lean_types::lean::data::html::syntax::ElementView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprElementView_repr___boxed;
-        red_arg l_Lean_Html_Syntax_instReprElementView_repr___redArg(x0);
-    }
-    global l_Lean_Html_Syntax_instReprElementView = crate::derived::lean_html_syntax_inst_repr_element_view;
-    port "Lean.Html.Syntax.instBEqInterpView.beq" = crate::derived::lean_html_syntax_inst_beq_interp_view_beq {
-        fn l_Lean_Html_Syntax_instBEqInterpView_beq(x0: bool, x1: &lean_types::lean::data::html::syntax::InterpView, x2: &lean_types::lean::data::html::syntax::InterpView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqInterpView_beq___boxed;
-        red_arg l_Lean_Html_Syntax_instBEqInterpView_beq___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Html_Syntax_instBEqInterpView_beq___redArg___boxed;
-    }
-    port "Lean.Html.Syntax.instInhabitedInterpView.default" = crate::derived::lean_html_syntax_inst_inhabited_interp_view_default {
-        fn l_Lean_Html_Syntax_instInhabitedInterpView_default(x0: bool) -> lean_types::lean::data::html::syntax::InterpView;
-        boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___boxed;
-        red_arg l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg(void) boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg___boxed;
-    }
-    port "Lean.Html.Syntax.instReprInterpView.repr" = crate::derived::lean_html_syntax_inst_repr_interp_view_repr {
-        fn l_Lean_Html_Syntax_instReprInterpView_repr(x0: bool, x1: lean_types::lean::data::html::syntax::InterpView, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprInterpView_repr___boxed;
-        red_arg l_Lean_Html_Syntax_instReprInterpView_repr___redArg(x1);
-    }
-    port "Lean.Html.Syntax.instBEqTagView.beq" = crate::derived::lean_html_syntax_inst_beq_tag_view_beq {
-        fn l_Lean_Html_Syntax_instBEqTagView_beq(x0: &lean_types::lean::data::html::syntax::TagView, x1: &lean_types::lean::data::html::syntax::TagView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqTagView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqTagView = crate::derived::lean_html_syntax_inst_beq_tag_view;
-    global l_Lean_Html_Syntax_instInhabitedTagView = crate::derived::lean_html_syntax_inst_inhabited_tag_view;
-    global l_Lean_Html_Syntax_instInhabitedTagView_default = crate::derived::lean_html_syntax_inst_inhabited_tag_view_default;
-    port "Lean.Html.Syntax.instReprTagView.repr" = crate::derived::lean_html_syntax_inst_repr_tag_view_repr {
-        fn l_Lean_Html_Syntax_instReprTagView_repr(x0: lean_types::lean::data::html::syntax::TagView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprTagView_repr___boxed;
-        red_arg l_Lean_Html_Syntax_instReprTagView_repr___redArg(x0);
-    }
-    global l_Lean_Html_Syntax_instReprTagView = crate::derived::lean_html_syntax_inst_repr_tag_view;
-    port "Lean.Html.Syntax.instBEqTextCommentsView.beq" = crate::derived::lean_html_syntax_inst_beq_text_comments_view_beq {
-        fn l_Lean_Html_Syntax_instBEqTextCommentsView_beq(x0: &lean_types::lean::data::html::syntax::TextCommentsView, x1: &lean_types::lean::data::html::syntax::TextCommentsView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqTextCommentsView = crate::derived::lean_html_syntax_inst_beq_text_comments_view;
-    global l_Lean_Html_Syntax_instInhabitedTextCommentsView = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view;
-    global l_Lean_Html_Syntax_instInhabitedTextCommentsView_default = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view_default;
-    port "Lean.Html.Syntax.instReprTextCommentsView.repr" = crate::derived::lean_html_syntax_inst_repr_text_comments_view_repr {
-        fn l_Lean_Html_Syntax_instReprTextCommentsView_repr(x0: lean_types::lean::data::html::syntax::TextCommentsView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed;
-        red_arg l_Lean_Html_Syntax_instReprTextCommentsView_repr___redArg(x0);
-    }
-    global l_Lean_Html_Syntax_instReprTextCommentsView = crate::derived::lean_html_syntax_inst_repr_text_comments_view;
-    port "Lean.Html.Syntax.instBEqValAttrView.beq" = crate::derived::lean_html_syntax_inst_beq_val_attr_view_beq {
-        fn l_Lean_Html_Syntax_instBEqValAttrView_beq(x0: &lean_types::lean::data::html::syntax::ValAttrView, x1: &lean_types::lean::data::html::syntax::ValAttrView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqValAttrView = crate::derived::lean_html_syntax_inst_beq_val_attr_view;
-    global l_Lean_Html_Syntax_instInhabitedValAttrView = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view;
-    global l_Lean_Html_Syntax_instInhabitedValAttrView_default = crate::derived::lean_html_syntax_inst_inhabited_val_attr_view_default;
-    port "Lean.Html.Syntax.instReprValAttrView.repr" = crate::derived::lean_html_syntax_inst_repr_val_attr_view_repr {
-        fn l_Lean_Html_Syntax_instReprValAttrView_repr(x0: lean_types::lean::data::html::syntax::ValAttrView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprValAttrView_repr___boxed;
-    }
-    global l_Lean_Html_Syntax_instReprValAttrView = crate::derived::lean_html_syntax_inst_repr_val_attr_view;
-    port "Lean.Html.Syntax.instInhabitedInterpView" = crate::derived::lean_html_syntax_inst_inhabited_interp_view {
-        fn l_Lean_Html_Syntax_instInhabitedInterpView(x0: bool) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::html::syntax::InterpView>;
-        boxed l_Lean_Html_Syntax_instInhabitedInterpView___boxed;
-        red_arg l_Lean_Html_Syntax_instInhabitedInterpView___redArg(void) boxed l_Lean_Html_Syntax_instInhabitedInterpView___redArg___boxed;
-    }
-    port "Lean.Html.Syntax.ContentItemView.textComments.elim" = crate::derived::lean_html_syntax_content_item_view_text_comments_elim {
-        fn l_Lean_Html_Syntax_ContentItemView_textComments_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_ContentItemView_textComments_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.ContentItemView.element.elim" = crate::derived::lean_html_syntax_content_item_view_element_elim {
-        fn l_Lean_Html_Syntax_ContentItemView_element_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_ContentItemView_element_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.AttrView.val.elim" = crate::derived::lean_html_syntax_attr_view_val_elim {
-        fn l_Lean_Html_Syntax_AttrView_val_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_AttrView_val_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.AttrView.interp.elim" = crate::derived::lean_html_syntax_attr_view_interp_elim {
-        fn l_Lean_Html_Syntax_AttrView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_AttrView_interp_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.ContentItemView.ctorElim" = crate::derived::lean_html_syntax_content_item_view_ctor_elim {
-        fn l_Lean_Html_Syntax_ContentItemView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::ContentItemView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Html_Syntax_ContentItemView_ctorElim___boxed;
-        red_arg l_Lean_Html_Syntax_ContentItemView_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Html.Syntax.AttrValView.ctorElim" = crate::derived::lean_html_syntax_attr_val_view_ctor_elim {
-        fn l_Lean_Html_Syntax_AttrValView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::AttrValView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Html_Syntax_AttrValView_ctorElim___boxed;
-        red_arg l_Lean_Html_Syntax_AttrValView_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Html.Syntax.AttrView.bool.elim" = crate::derived::lean_html_syntax_attr_view_bool_elim {
-        fn l_Lean_Html_Syntax_AttrView_bool_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_AttrView_bool_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.AttrValView.interp.elim" = crate::derived::lean_html_syntax_attr_val_view_interp_elim {
-        fn l_Lean_Html_Syntax_AttrValView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrValView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_AttrValView_interp_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.AttrValView.str.elim" = crate::derived::lean_html_syntax_attr_val_view_str_elim {
-        fn l_Lean_Html_Syntax_AttrValView_str_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::AttrValView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_AttrValView_str_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.ContentItemView.interp.elim" = crate::derived::lean_html_syntax_content_item_view_interp_elim {
-        fn l_Lean_Html_Syntax_ContentItemView_interp_elim(x0: _ O, x1: lean_types::lean::data::html::syntax::ContentItemView, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Html_Syntax_ContentItemView_interp_elim___redArg(x1, x3);
-    }
-    port "Lean.Html.Syntax.AttrView.ctorElim" = crate::derived::lean_html_syntax_attr_view_ctor_elim {
-        fn l_Lean_Html_Syntax_AttrView_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::data::html::syntax::AttrView, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Html_Syntax_AttrView_ctorElim___boxed;
-        red_arg l_Lean_Html_Syntax_AttrView_ctorElim___redArg(x2, x4);
-    }
-    global l_Lean_Html_Syntax_instBEqAttrValView = crate::derived::lean_html_syntax_inst_beq_attr_val_view;
-    port "Lean.Html.Syntax.instBEqAttrValView.beq" = crate::derived::lean_html_syntax_inst_beq_attr_val_view_beq {
-        fn l_Lean_Html_Syntax_instBEqAttrValView_beq(x0: &lean_types::lean::data::html::syntax::AttrValView, x1: &lean_types::lean::data::html::syntax::AttrValView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqAttrValView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqAttrView = crate::derived::lean_html_syntax_inst_beq_attr_view;
-    port "Lean.Html.Syntax.instBEqAttrView.beq" = crate::derived::lean_html_syntax_inst_beq_attr_view_beq {
-        fn l_Lean_Html_Syntax_instBEqAttrView_beq(x0: &lean_types::lean::data::html::syntax::AttrView, x1: &lean_types::lean::data::html::syntax::AttrView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqAttrView_beq___boxed;
-    }
-    global l_Lean_Html_Syntax_instBEqContentItemView = crate::derived::lean_html_syntax_inst_beq_content_item_view;
-    port "Lean.Html.Syntax.instBEqContentItemView.beq" = crate::derived::lean_html_syntax_inst_beq_content_item_view_beq {
-        fn l_Lean_Html_Syntax_instBEqContentItemView_beq(x0: &lean_types::lean::data::html::syntax::ContentItemView, x1: &lean_types::lean::data::html::syntax::ContentItemView) -> bool;
-        boxed l_Lean_Html_Syntax_instBEqContentItemView_beq___boxed;
-    }
-    port "Lean.Html.Syntax.instBEqInterpView" = crate::derived::lean_html_syntax_inst_beq_interp_view {
-        fn l_Lean_Html_Syntax_instBEqInterpView(x0: bool) -> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::InterpView>;
-        boxed l_Lean_Html_Syntax_instBEqInterpView___boxed;
-    }
-    global l_Lean_Html_Syntax_instReprAttrValView = crate::derived::lean_html_syntax_inst_repr_attr_val_view;
-    port "Lean.Html.Syntax.instReprAttrValView.repr" = crate::derived::lean_html_syntax_inst_repr_attr_val_view_repr {
-        fn l_Lean_Html_Syntax_instReprAttrValView_repr(x0: lean_types::lean::data::html::syntax::AttrValView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprAttrValView_repr___boxed;
-    }
-    global l_Lean_Html_Syntax_instReprAttrView = crate::derived::lean_html_syntax_inst_repr_attr_view;
-    port "Lean.Html.Syntax.instReprAttrView.repr" = crate::derived::lean_html_syntax_inst_repr_attr_view_repr {
-        fn l_Lean_Html_Syntax_instReprAttrView_repr(x0: lean_types::lean::data::html::syntax::AttrView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprAttrView_repr___boxed;
-    }
-    global l_Lean_Html_Syntax_instReprContentItemView = crate::derived::lean_html_syntax_inst_repr_content_item_view;
-    port "Lean.Html.Syntax.instReprContentItemView.repr" = crate::derived::lean_html_syntax_inst_repr_content_item_view_repr {
-        fn l_Lean_Html_Syntax_instReprContentItemView_repr(x0: lean_types::lean::data::html::syntax::ContentItemView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_Html_Syntax_instReprContentItemView_repr___boxed;
-    }
-    port "Lean.Html.Syntax.instReprInterpView" = crate::derived::lean_html_syntax_inst_repr_interp_view {
-        fn l_Lean_Html_Syntax_instReprInterpView(x0: bool) -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::InterpView>;
-        boxed l_Lean_Html_Syntax_instReprInterpView___boxed;
-    }
-    port "Lean.Html.Syntax.instReprValAttrView.repr._redArg" = crate::derived::lean_html_syntax_inst_repr_val_attr_view_repr_red_arg {
-        fn l_Lean_Html_Syntax_instReprValAttrView_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0" = crate::derived::array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0 {
-        fn l_Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_tag_view_repr_spec_0_spec_0_spec_1_spec_2 {
-        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTagView_repr_spec__0_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2_spec_3 {
-        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_1_spec_2 {
-        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Sum.repr._at_.Array.repr._at_.Lean.Html.Syntax.instReprTextCommentsView.repr.spec_0.spec_0" = crate::derived::sum_repr_at_array_repr_at_lean_html_syntax_inst_repr_text_comments_view_repr_spec_0_spec_0 {
-        fn l_Sum_repr___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Sum_repr___at___00Array_repr___at___00Lean_Html_Syntax_instReprTextCommentsView_repr_spec__0_spec__0___boxed;
-    }
-    global l_Lean_Html_Syntax_attrKind = crate::gen_constants::c_l_lean_html_syntax_attrkind;
-    global l_Lean_Html_Syntax_attrNameKind = crate::gen_constants::c_l_lean_html_syntax_attrnamekind;
-    global l_Lean_Html_Syntax_attrValKind = crate::gen_constants::c_l_lean_html_syntax_attrvalkind;
-    global l_Lean_Html_Syntax_commentKind = crate::gen_constants::c_l_lean_html_syntax_commentkind;
-    global l_Lean_Html_Syntax_contentKind = crate::gen_constants::c_l_lean_html_syntax_contentkind;
-    global l_Lean_Html_Syntax_elementKind = crate::gen_constants::c_l_lean_html_syntax_elementkind;
-    global l_Lean_Html_Syntax_tagNameKind = crate::gen_constants::c_l_lean_html_syntax_tagnamekind;
-    global l_Lean_Html_Syntax_textKind = crate::gen_constants::c_l_lean_html_syntax_textkind;
 }
 
 lean_obj::export! {

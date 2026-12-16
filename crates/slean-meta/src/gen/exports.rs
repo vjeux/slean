@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d91c149884c64a88
+//! ports.txt fingerprint: 47cdb3bd9c211f4f
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6821,8 +6821,11 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_instInhabitedFVarSubst_default, l_Lean_Meta_instInhabitedFVarSubst];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedFVarSubst_default "Lean.Meta.instInhabitedFVarSubst.default", constant l_Lean_Meta_instInhabitedFVarSubst "Lean.Meta.instInhabitedFVarSubst", constant l_Lean_Meta_FVarSubst_empty "Lean.Meta.FVarSubst.empty"] meta [];
+    global l_Lean_Meta_instInhabitedFVarSubst = crate::derived::lean_meta_inst_inhabited_fvar_subst;
+    global l_Lean_Meta_instInhabitedFVarSubst_default = crate::derived::lean_meta_inst_inhabited_fvar_subst_default;
     port "Lean.Meta.FVarSubst.isEmpty" = crate::meta_tactic::fvar_subst::exports::is_empty {
         fn l_Lean_Meta_FVarSubst_isEmpty(x0: &lean_types::lean::meta::tactic::f_var_subst::FVarSubst) -> bool;
         boxed l_Lean_Meta_FVarSubst_isEmpty___boxed;
@@ -6885,8 +6888,11 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_instInhabitedGeneralizeArg_default, l_Lean_Meta_instInhabitedGeneralizeArg];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedGeneralizeArg_default "Lean.Meta.instInhabitedGeneralizeArg.default", constant l_Lean_Meta_instInhabitedGeneralizeArg "Lean.Meta.instInhabitedGeneralizeArg"] meta [];
+    global l_Lean_Meta_instInhabitedGeneralizeArg = crate::derived::lean_meta_inst_inhabited_generalize_arg;
+    global l_Lean_Meta_instInhabitedGeneralizeArg_default = crate::derived::lean_meta_inst_inhabited_generalize_arg_default;
     port "Lean.MVarId.generalize" = crate::meta_tactic::generalize::exports::generalize {
         fn l_Lean_MVarId_generalize(x0: lean_types::lean::expr::MVarId, x1: lean_obj::LArray<lean_types::lean::meta::tactic::generalize::GeneralizeArg>, x2: u8 as lean_types::init::meta_types::TransparencyMode, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_generalize___boxed;
@@ -6916,6 +6922,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Induction_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Induction_2221195325____hygCtx___hyg_2_] meta [];
+    global l_Lean_Meta_instInhabitedAltVarNames = crate::derived::lean_meta_inst_inhabited_alt_var_names;
+    global l_Lean_Meta_instInhabitedAltVarNames_default = crate::derived::lean_meta_inst_inhabited_alt_var_names_default;
+    global l_Lean_Meta_instInhabitedInductionSubgoal = crate::derived::lean_meta_inst_inhabited_induction_subgoal;
+    global l_Lean_Meta_instInhabitedInductionSubgoal_default = crate::derived::lean_meta_inst_inhabited_induction_subgoal_default;
     port "Lean.Meta.getMajorTypeIndices" = crate::meta_tactic::induction::exports::get_major_type_indices {
         fn l_Lean_Meta_getMajorTypeIndices(x0: lean_types::lean::expr::MVarId, x1: lean_types::init::prelude::Name, x2: lean_types::lean::meta::recursor_info::RecursorInfo, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getMajorTypeIndices___boxed;
@@ -6947,6 +6957,45 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Injection_0__initFn_00___x40_Lean_Meta_Tactic_Injection_1583609249____hygCtx___hyg_2_] meta [];
+    port "Lean.Meta.InjectionResultCore.solved.elim" = crate::derived::lean_meta_injection_result_core_solved_elim {
+        fn l_Lean_Meta_InjectionResultCore_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResultCore, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionResultCore_solved_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionsResult.ctorElim" = crate::derived::lean_meta_injections_result_ctor_elim {
+        fn l_Lean_Meta_InjectionsResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionsResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_InjectionsResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_InjectionsResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.InjectionsResult.subgoal.elim" = crate::derived::lean_meta_injections_result_subgoal_elim {
+        fn l_Lean_Meta_InjectionsResult_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionsResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionsResult_subgoal_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionsResult.solved.elim" = crate::derived::lean_meta_injections_result_solved_elim {
+        fn l_Lean_Meta_InjectionsResult_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionsResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionsResult_solved_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionResult.solved.elim" = crate::derived::lean_meta_injection_result_solved_elim {
+        fn l_Lean_Meta_InjectionResult_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionResult_solved_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionResult.ctorElim" = crate::derived::lean_meta_injection_result_ctor_elim {
+        fn l_Lean_Meta_InjectionResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_InjectionResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_InjectionResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.InjectionResultCore.subgoal.elim" = crate::derived::lean_meta_injection_result_core_subgoal_elim {
+        fn l_Lean_Meta_InjectionResultCore_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResultCore, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionResultCore_subgoal_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionResult.subgoal.elim" = crate::derived::lean_meta_injection_result_subgoal_elim {
+        fn l_Lean_Meta_InjectionResult_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_InjectionResult_subgoal_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.InjectionResultCore.ctorElim" = crate::derived::lean_meta_injection_result_core_ctor_elim {
+        fn l_Lean_Meta_InjectionResultCore_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionResultCore, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_InjectionResultCore_ctorElim___boxed;
+        red_arg l_Lean_Meta_InjectionResultCore_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Meta.getCtorNumPropFields" = crate::meta_tactic::injection::exports::get_ctor_num_prop_fields {
         fn l_Lean_Meta_getCtorNumPropFields(x0: lean_types::lean::declaration::ConstructorVal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Nat via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_getCtorNumPropFields___boxed;
@@ -7289,6 +7338,23 @@ lean_obj::export! {
     globals [l_Lean_Meta_debug_terminalTacticsAsSorry, l_Lean_Meta_tactic_skipAssignedInstances];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_2566314605____hygCtx___hyg_4_ -> l_Lean_Meta_debug_terminalTacticsAsSorry, init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_1901113268____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Util_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Util_3824588779____hygCtx___hyg_4_ -> l_Lean_Meta_tactic_skipAssignedInstances] meta [];
+    port "Lean.Meta.TacticResultCNM.modified.elim" = crate::derived::lean_meta_tactic_result_cnm_modified_elim {
+        fn l_Lean_Meta_TacticResultCNM_modified_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_modified_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.TacticResultCNM.ctorElim" = crate::derived::lean_meta_tactic_result_cnm_ctor_elim {
+        fn l_Lean_Meta_TacticResultCNM_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::util::TacticResultCNM, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_TacticResultCNM_ctorElim___boxed;
+        red_arg l_Lean_Meta_TacticResultCNM_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.TacticResultCNM.noChange.elim" = crate::derived::lean_meta_tactic_result_cnm_no_change_elim {
+        fn l_Lean_Meta_TacticResultCNM_noChange_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_noChange_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.TacticResultCNM.closed.elim" = crate::derived::lean_meta_tactic_result_cnm_closed_elim {
+        fn l_Lean_Meta_TacticResultCNM_closed_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_TacticResultCNM_closed_elim___redArg(x1, x3);
+    }
     port "Lean.MVarId.getTag" = crate::tactic_util::exports::get_tag {
         fn l_Lean_MVarId_getTag(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::prelude::Name via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_getTag___boxed;
@@ -8016,90 +8082,6 @@ lean_obj::export! {
     port "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray" = crate::level_params::exports::get_param_subst_array {
         fn l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::lean::level::Level>, x2: &lean_types::init::prelude::Name, x3: lean_obj::Nat) -> lean_types::Option<lean_types::lean::level::Level>;
         boxed l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_getParamSubstArray___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_fvarsubst_pending;
-    global l_Lean_Meta_instInhabitedFVarSubst = crate::derived::lean_meta_inst_inhabited_fvar_subst;
-    global l_Lean_Meta_instInhabitedFVarSubst_default = crate::derived::lean_meta_inst_inhabited_fvar_subst_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_generalize_pending;
-    global l_Lean_Meta_instInhabitedGeneralizeArg = crate::derived::lean_meta_inst_inhabited_generalize_arg;
-    global l_Lean_Meta_instInhabitedGeneralizeArg_default = crate::derived::lean_meta_inst_inhabited_generalize_arg_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_induction_pending;
-    global l_Lean_Meta_instInhabitedAltVarNames = crate::derived::lean_meta_inst_inhabited_alt_var_names;
-    global l_Lean_Meta_instInhabitedAltVarNames_default = crate::derived::lean_meta_inst_inhabited_alt_var_names_default;
-    global l_Lean_Meta_instInhabitedInductionSubgoal = crate::derived::lean_meta_inst_inhabited_induction_subgoal;
-    global l_Lean_Meta_instInhabitedInductionSubgoal_default = crate::derived::lean_meta_inst_inhabited_induction_subgoal_default;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_injection_pending;
-    port "Lean.Meta.InjectionResultCore.solved.elim" = crate::derived::lean_meta_injection_result_core_solved_elim {
-        fn l_Lean_Meta_InjectionResultCore_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResultCore, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionResultCore_solved_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionsResult.ctorElim" = crate::derived::lean_meta_injections_result_ctor_elim {
-        fn l_Lean_Meta_InjectionsResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionsResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_InjectionsResult_ctorElim___boxed;
-        red_arg l_Lean_Meta_InjectionsResult_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Meta.InjectionsResult.subgoal.elim" = crate::derived::lean_meta_injections_result_subgoal_elim {
-        fn l_Lean_Meta_InjectionsResult_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionsResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionsResult_subgoal_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionsResult.solved.elim" = crate::derived::lean_meta_injections_result_solved_elim {
-        fn l_Lean_Meta_InjectionsResult_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionsResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionsResult_solved_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionResult.solved.elim" = crate::derived::lean_meta_injection_result_solved_elim {
-        fn l_Lean_Meta_InjectionResult_solved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionResult_solved_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionResult.ctorElim" = crate::derived::lean_meta_injection_result_ctor_elim {
-        fn l_Lean_Meta_InjectionResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_InjectionResult_ctorElim___boxed;
-        red_arg l_Lean_Meta_InjectionResult_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Meta.InjectionResultCore.subgoal.elim" = crate::derived::lean_meta_injection_result_core_subgoal_elim {
-        fn l_Lean_Meta_InjectionResultCore_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResultCore, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionResultCore_subgoal_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionResult.subgoal.elim" = crate::derived::lean_meta_injection_result_subgoal_elim {
-        fn l_Lean_Meta_InjectionResult_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::tactic::injection::InjectionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_InjectionResult_subgoal_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.InjectionResultCore.ctorElim" = crate::derived::lean_meta_injection_result_core_ctor_elim {
-        fn l_Lean_Meta_InjectionResultCore_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::injection::InjectionResultCore, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_InjectionResultCore_ctorElim___boxed;
-        red_arg l_Lean_Meta_InjectionResultCore_ctorElim___redArg(x2, x4);
-    }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_util_pending;
-    port "Lean.Meta.TacticResultCNM.modified.elim" = crate::derived::lean_meta_tactic_result_cnm_modified_elim {
-        fn l_Lean_Meta_TacticResultCNM_modified_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_TacticResultCNM_modified_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.TacticResultCNM.ctorElim" = crate::derived::lean_meta_tactic_result_cnm_ctor_elim {
-        fn l_Lean_Meta_TacticResultCNM_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::util::TacticResultCNM, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_Meta_TacticResultCNM_ctorElim___boxed;
-        red_arg l_Lean_Meta_TacticResultCNM_ctorElim___redArg(x2, x4);
-    }
-    port "Lean.Meta.TacticResultCNM.noChange.elim" = crate::derived::lean_meta_tactic_result_cnm_no_change_elim {
-        fn l_Lean_Meta_TacticResultCNM_noChange_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_TacticResultCNM_noChange_elim___redArg(x1, x3);
-    }
-    port "Lean.Meta.TacticResultCNM.closed.elim" = crate::derived::lean_meta_tactic_result_cnm_closed_elim {
-        fn l_Lean_Meta_TacticResultCNM_closed_elim(x0: _ O, x1: lean_types::lean::meta::tactic::util::TacticResultCNM, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
-        red_arg l_Lean_Meta_TacticResultCNM_closed_elim___redArg(x1, x3);
     }
 }
 
