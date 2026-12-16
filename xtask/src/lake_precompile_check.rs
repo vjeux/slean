@@ -18,8 +18,8 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       `precompileImports`): slean's `lake build` of each importing target must take the native
       path (SLEAN_LOG=lake-native), succeed, and report the messages Lean's precompiled build
       reports (its `#eval`s of the precompiled modules' initialized references), and build no
-      shared library where Lean's build makes them; and once Lake's own build (SLEAN_OFF=lake-native)
-      built the workspace, slean's default path must build nothing again. BIN is a slean toolchain's lake (default
+      shared library where Lean's build makes them; and once stock Lake (LAKE) built the workspace,
+      slean's default path must build nothing again. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -213,22 +213,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             lean.len()
         ));
     }
-    // A workspace Lake's own build built first (its shared libraries, their traces in importers'
-    // traces) stays with Lake's own build: natively, every importer of a precompiled library would
-    // be built again (native precompilation mixes no shared library into traces).
+    // A workspace stock Lake built first (its shared libraries, their traces in importers' traces)
+    // stays with Lake's build: natively, every importer of a precompiled library would be built
+    // again (native precompilation mixes no shared library into traces).
     let lakeown = scratch.join("lakeown");
     copy_tree(&test, &lakeown)?;
     let mut first = Vec::new();
     for target in TARGETS {
-        let o = run_in(
-            &lakeown,
-            &lake,
-            &["build", target],
-            &[
-                ("SLEAN_OFF", Path::new("lake-native")),
-                ("LEAN_SYSROOT", &sysroot),
-            ],
-        )?;
+        let o = run_in(&lakeown, &reference, &["build", target], &[])?;
         first.push(o.code);
     }
     let again_log = scratch.join("lakeown.log");

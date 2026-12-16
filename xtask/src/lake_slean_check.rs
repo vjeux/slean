@@ -29,7 +29,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       (Lake's tests/lake/tests/rebuild); a module named with an escaped component (`Num.«3d»`)
       must be built and replayed; SIGTERM to a building `lake` must stop its `lean` (exit 143,
       the child gone, no temporary file left); a failing rebuild must leave no `.slean` of the
-      module, natively and through Lake's own build (SLEAN_OFF=lake-native); and a failed module's
+      module, natively and through stock Lake's build; and a failed module's
       report and its dependents' module-system warnings must be Lake's own build's; a no-op must
       run on a handful of threads whatever the core count; and `lake build --ansi` (a terminal's
       mode) must run natively and show what Lake's own build shows; and the log-level options
@@ -81,7 +81,37 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     (o.code, cut(&o.out), cut(&o.err))
 }
 
+/// Stock Lake v4.36.0, the reference these checks compare slean's native path with ("Lake's
+/// own"): the reference toolchain's `lake` (`LEAN_SYSROOT`, else elan's copy), which slean-lake's
+/// port of Lake stood in for before its deletion. It runs with its own toolchain's `lean`.
+fn reference_lake() -> Result<PathBuf, String> {
+    let lake = crate::downstream_summary::reference_sysroot()?
+        .join("bin")
+        .join(if cfg!(windows) { "lake.exe" } else { "lake" });
+    if lake.is_file() {
+        Ok(lake)
+    } else {
+        Err(format!("stock Lake not found at {}", lake.display()))
+    }
+}
+
+/// The marker among a command's environment that asks for Lake's own command: stock Lake runs it
+/// ([`run_in`]); it is never passed on.
+const REFERENCE: (&str, &str) = ("", "stock lake");
+
+/// Runs `exe args` in `dir` with `env`. [`REFERENCE`] among `env` asks for Lake's own command:
+/// stock Lake ([`reference_lake`]) runs it instead, and its output names slean's toolchain (the
+/// `LEAN_SYSROOT` among `env`) where it names its own (see [`as_slean_toolchain`]).
 fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Outcome, String> {
+    let own = env.contains(&REFERENCE);
+    let reference;
+    let exe = if own {
+        reference = reference_lake()?;
+        reference.as_path()
+    } else {
+        exe
+    };
+    let env: Vec<(&str, &str)> = env.iter().copied().filter(|&kv| kv != REFERENCE).collect();
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
@@ -96,11 +126,86 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
-    Ok(Outcome {
+    let mut outcome = Outcome {
         code: o.status.code().unwrap_or(-1),
         out: String::from_utf8_lossy(&o.stdout).into_owned(),
         err: String::from_utf8_lossy(&o.stderr).into_owned(),
-    })
+    };
+    if own && let Some(&(_, slean)) = env.iter().find(|&&(k, _)| k == "LEAN_SYSROOT") {
+        let stock = exe.parent().and_then(Path::parent).unwrap_or(exe);
+        outcome.out = as_slean_toolchain(&outcome.out, stock, Path::new(slean));
+        outcome.err = as_slean_toolchain(&outcome.err, stock, Path::new(slean));
+    }
+    Ok(outcome)
+}
+
+/// A native outcome as stock Lake would name its module artifacts: slean's native build keeps a
+/// module as its `.slean` file where Lake keeps `.olean` files (spec 038 FR2), so setups and
+/// queries name `X.slean` where stock Lake's name `X.olean`.
+fn olean_named(o: Outcome) -> Outcome {
+    Outcome {
+        code: o.code,
+        out: o.out.replace(".slean\"", ".olean\""),
+        err: o.err.replace(".slean\"", ".olean\""),
+    }
+}
+
+/// An outcome of `lake self-check` without the link flags of the Lean installation it prints
+/// (`linkStaticFlags`, `linkSharedFlags`, `ccLinkStaticFlags`, `ccLinkSharedFlags`): slean's
+/// toolchain links its own runtime libraries where stock Lean's links `leancpp`, `Lean`, `Lake`,
+/// GMP and libuv (DIFFERENCES.md, "Rust runtime libraries").
+fn without_link_flags(o: Outcome) -> Outcome {
+    let cut = |s: &str| -> String {
+        let mut out = Vec::new();
+        let mut depth = 0i32;
+        for l in s.lines() {
+            let t = l.trim_start();
+            if depth == 0
+                && [
+                    "linkStaticFlags",
+                    "linkSharedFlags",
+                    "ccLinkStaticFlags",
+                    "ccLinkSharedFlags",
+                ]
+                .iter()
+                .any(|f| t.starts_with(&format!("{f} := ")) || t.starts_with(&format!("\"{f}\":")))
+            {
+                depth = l.matches('[').count() as i32 - l.matches(']').count() as i32;
+                continue;
+            }
+            if depth > 0 {
+                depth += l.matches('[').count() as i32 - l.matches(']').count() as i32;
+                continue;
+            }
+            out.push(l);
+        }
+        out.join("\n")
+    };
+    Outcome {
+        code: o.code,
+        out: cut(&o.out),
+        err: cut(&o.err),
+    }
+}
+
+/// Stock Lake's output `s` with its toolchain `stock` (as given and canonical) named as slean's,
+/// `slean`: the paths into a toolchain that the two outputs share otherwise.
+fn as_slean_toolchain(s: &str, stock: &Path, slean: &Path) -> String {
+    let slean = slean.to_string_lossy();
+    let mut s = s.to_string();
+    let mut forms = vec![stock.to_path_buf()];
+    if let Ok(c) = std::fs::canonicalize(stock) {
+        forms.push(c);
+    }
+    // The longest first, so that a canonical path containing the given one is replaced whole.
+    forms.sort_by_key(|f| std::cmp::Reverse(f.as_os_str().len()));
+    for f in forms {
+        let f = f.to_string_lossy();
+        if !f.is_empty() && f != slean {
+            s = s.replace(f.as_ref(), &slean);
+        }
+    }
+    s
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -641,19 +746,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     st_write("Slow.lean", "#eval IO.sleep 120000\n")?;
     let (ok, detail) = stop_check(&st_ws, &lake, &native_env)?;
     step(14, "SIGTERM to lake stops its lean", ok, detail);
-    // 15. A rebuild that fails leaves no `.slean` of the module, on both of slean's paths (Lake's
-    // leaves no `.olean`: it clears a module's outputs before its `lean` runs): Lake's own build
-    // kept phase 1's (tests/pkg/ver_clash).
-    for (k, (what, env)) in [
-        ("native", native_env.to_vec()),
-        (
-            "Lake's own build",
-            vec![native_env[0], ("SLEAN_OFF", "lake-native")],
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    // 15. A rebuild that fails leaves no `.slean` of the module (Lake leaves no `.olean`: it clears
+    // a module's outputs before its `lean` runs; slean-lake's own build once kept phase 1's,
+    // tests/pkg/ver_clash). Native only: stock Lake writes no `.slean`.
+    for (k, (what, env)) in [("native", native_env.to_vec())].into_iter().enumerate() {
         let fl_ws = scratch.join(format!("fail-{k}"));
         let fl_write = |rel: &str, text: &str| -> Result<(), String> {
             let f = fl_ws.join(rel);
@@ -728,12 +824,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(fw.join("msys/.lake/build"));
     };
     clean();
-    let lake_own = run_in(
-        &fw_root,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
+    let lake_own = run_in(&fw_root, &lake, &["build"], &[native_env[0], REFERENCE])?;
     clean();
     let native = run_in(&fw_root, &lake, &["build"], &native_env)?;
     let (want, got) = (shown(&lake_own), shown(&native));
@@ -776,7 +867,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &fw_root,
         &lake,
         &["build", "--ansi"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        &[native_env[0], REFERENCE],
     )?;
     clean();
     let native = run_in(
@@ -883,12 +974,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut want = Vec::new();
         lv_clean();
         for _ in 0..2 {
-            let o = run_in(
-                &lv_root,
-                &lake,
-                &cmd,
-                &[native_env[0], ("SLEAN_OFF", "lake-native")],
-            )?;
+            let o = run_in(&lv_root, &lake, &cmd, &[native_env[0], REFERENCE])?;
             want.push(without_traces(&o));
         }
         lv_clean();
@@ -948,12 +1034,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     ] {
         let mut cmd = vec!["build"];
         cmd.extend(args.iter().copied());
-        let own = run_in(
-            &nt,
-            &lake,
-            &cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&nt, &lake, &cmd, &[native_env[0], REFERENCE])?;
         let _ = std::fs::remove_file(&nt_log);
         let native = run_in(
             &nt,
@@ -1143,7 +1224,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let ex_log = scratch.join("exe.log");
     let ex_log_arg = format!("lake-native={}", ex_log.to_string_lossy());
     let ex_native = [native_env[0], ("SLEAN_LOG", ex_log_arg.as_str())];
-    let ex_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let ex_own = [native_env[0], REFERENCE];
     let mut ex_wrong = Vec::new();
     for args in [
         vec!["exe", "main", "a", "-v", "b"],
@@ -1224,9 +1305,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         ex_wrong.is_empty(),
         ex_wrong.join("\n\n"),
     );
-    // 25. A library whose default facets are `static` builds natively as Lake's own build does
+    // 25. A library whose default facets are `static` builds natively as stock Lake's build does
     // (its object files and `lib<libName>.a`, the monitor the same, durations and finishing order
-    // aside), and Lake's own build then replays it all (spec 031 FR28).
+    // aside), and a native no-op then replays it all (spec 031 FR28).
     let static_ws = |name: &str| -> Result<PathBuf, String> {
         let d = scratch.join(name);
         self::write(
@@ -1246,7 +1327,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &st_own,
         &lake,
         &["build", "-v"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        &[native_env[0], REFERENCE],
     )?;
     let native = run_in(
         &st_nat,
@@ -1264,12 +1345,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         (code, lines)
     };
     let archive = st_nat.join(".lake/build/lib/libst_Foo.a");
-    let replay = run_in(
-        &st_nat,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
+    let replay = run_in(&st_nat, &lake, &["build"], &native_env)?;
     step(
         25,
         "a static library natively, as Lake's own build makes it",
@@ -1280,7 +1356,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             && replay.code == 0
             && !replay.out.contains("Built"),
         format!(
-            "Lake's own build exit {}:\n{}{}\nnative exit {} ({st_path}):\n{}{}\narchive: {}\nLake's own build after: {}{}",
+            "Lake's own build exit {}:\n{}{}\nnative exit {} ({st_path}):\n{}{}\narchive: {}\nnative no-op after: {}{}",
             own.code,
             own.out,
             own.err,
@@ -1406,7 +1482,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 29. The runner's loader answers slean's probes (spec 031 FR20, FR35): a library that needs a custom
     // target, built once, then a no-op is native (the probe found its target
-    // fresh), with the output of the same no-op through Lake's own build (`SLEAN_OFF=lake-native`).
+    // fresh), with the output of the same no-op through stock Lake's build.
     let pr_entry = scratch.join("probe-entry");
     let pr_cli = scratch.join("probe-cli");
     crate::lake_custom_check::generate_custom(&pr_entry)?;
@@ -1418,18 +1494,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     let _ = std::fs::remove_file(&pr_log);
     let p2 = run_in(&pr_entry, &lake, &["build"], &with_entry)?;
     let entry_noop = std::fs::read_to_string(&pr_log).unwrap_or_default();
-    run_in(
-        &pr_cli,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
-    let c2 = run_in(
-        &pr_cli,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
+    run_in(&pr_cli, &lake, &["build"], &[native_env[0], REFERENCE])?;
+    let c2 = run_in(&pr_cli, &lake, &["build"], &[native_env[0], REFERENCE])?;
     let same = |o: &Outcome, dir: &Path| {
         let d = dir.to_string_lossy();
         (
@@ -1452,7 +1518,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // 30. The runner's loader loads once, printing as Lake's own `build` does (spec 031 FR35): a fresh
     // workspace with a path dependency and no manifest (whose load writes one and says so), and a
     // lakefile that logs a warning, natively and through Lake's own build (its CLI, no
-    // native path: `SLEAN_OFF=lake-native`), the same
+    // native path: stock Lake), the same
     // exit code, standard output and error in each case: a first build, a first build with `-q`,
     // and a build with `--wfail`.
     let once = |name: &str| -> Result<PathBuf, String> {
@@ -1487,12 +1553,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             once(&format!("once-cli-{tag}"))?,
         );
         let e = run_in(&we, &lake, args, &[native_env[0]])?;
-        let c = run_in(
-            &wc,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let c = run_in(&wc, &lake, args, &[native_env[0], REFERENCE])?;
         if without_durations(&e, &we) != without_durations(&c, &wc) {
             once_wrong.push(format!(
                 "{label}: through the entry exit {}:\n{}{}\nthrough Lake's own build exit {}:\n{}{}",
@@ -1601,18 +1662,23 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 32. `lake setup-file` through the runner's loader (spec 031 FR14, FR35): the same fresh workspace,
     // its root module's setup asked twice (the first load writes the manifest, the second is
-    // slean's), natively and through Lake's own CLI (`SLEAN_OFF=lake-native`): the same
+    // slean's), natively and through stock Lake's CLI: the same
     // exit code, setup JSON
     // and messages each time.
     let (se, sc) = (once("setup-entry")?, once("setup-cli")?);
     let mut setup_wrong = Vec::new();
     for round in ["first", "second"] {
-        let e = run_in(&se, &lake, &["setup-file", "Once.lean"], &[native_env[0]])?;
+        let e = olean_named(run_in(
+            &se,
+            &lake,
+            &["setup-file", "Once.lean"],
+            &[native_env[0]],
+        )?);
         let c = run_in(
             &sc,
             &lake,
             &["setup-file", "Once.lean"],
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+            &[native_env[0], REFERENCE],
         )?;
         if e.code != 0 || without_durations(&e, &se) != without_durations(&c, &sc) {
             setup_wrong.push(format!(
@@ -1629,18 +1695,23 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     for (dir, env) in [
         (&ce, &[native_env[0]][..]),
-        (&cc, &[native_env[0], ("SLEAN_OFF", "lake-native")][..]),
+        (&cc, &[native_env[0], REFERENCE][..]),
     ] {
         crate::lake_custom_check::generate_custom(dir)?;
         run_in(dir, &lake, &["build"], env)?;
         std::fs::write(dir.join("data.txt"), "two\n").map_err(|e| e.to_string())?;
     }
-    let e = run_in(&ce, &lake, &["setup-file", "Custom.lean"], &[native_env[0]])?;
+    let e = olean_named(run_in(
+        &ce,
+        &lake,
+        &["setup-file", "Custom.lean"],
+        &[native_env[0]],
+    )?);
     let c = run_in(
         &cc,
         &lake,
         &["setup-file", "Custom.lean"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        &[native_env[0], REFERENCE],
     )?;
     if e.code != 0 || without_durations(&e, &ce) != without_durations(&c, &cc) {
         setup_wrong.push(format!(
@@ -1654,10 +1725,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         setup_wrong.is_empty(),
         setup_wrong.join("\n\n"),
     );
-    // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by Lake's
-    // build (`SLEAN_OFF=lake-native`, slean-lake's port of `Package.fetchBuildArchive`; the
-    // native path's fetch is step 35's): the archive's native binary removed, its other files
-    // kept, the build directory marked.
+    // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by the
+    // native build (spec 031 FR29; step 35 compares its output with stock Lake's): the archive's
+    // native binary removed, its other files kept, the build directory marked.
     let fr = scratch.join("fr18");
     let fr_dep = fr.join("dep");
     self::write(
@@ -1713,12 +1783,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     )?;
     self::write(&fr_root.join("R.lean"), "import Dep\ndef r := d\n")?;
     run_in(&fr_root, &lake, &["update"], &native_env)?;
-    let fr_run = run_in(
-        &fr_root,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
+    let fr_run = run_in(&fr_root, &lake, &["build"], &native_env)?;
     let fr_build = fr_root.join(".lake/packages/dep/.lake/build");
     step(
         33,
@@ -1894,20 +1959,23 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", bc_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&bc_log).unwrap_or_default();
-        let own = run_in(
-            &own_ws,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&own_ws, &lake, args, &[native_env[0], REFERENCE])?;
         let build = native_ws.join(".lake/packages/dep/.lake/build");
         let fetched = case == "tagged";
         let files_ok = !fetched
             || (build.join(".slean-archive").is_file()
                 && build.join("lib/lean/note.txt").is_file()
                 && !build.join("lib/lean/fake.so").exists());
-        if without_totals(comparable(&native, &native_ws))
-            != without_totals(comparable(&own, &own_ws))
+        // (A module's `lean` command line is slean's own in native mode: `.slean` outputs.)
+        let shown = |o: &Outcome, ws: &Path| {
+            let (code, lines) = without_totals(comparable(o, ws));
+            let lines: Vec<String> = lines
+                .into_iter()
+                .filter(|l| !l.starts_with("trace: .> LEAN_PATH="))
+                .collect();
+            (code, lines)
+        };
+        if shown(&native, &native_ws) != shown(&own, &own_ws)
             || native.code != 0
             || !path
                 .lines()
@@ -1944,12 +2012,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     for args in [&["init", "-q"][..], &["add", "-A"], &commit, &["tag", "v1"]] {
         git(&pc_dep, args)?;
     }
-    let pc_own_build = run_in(
-        &pc_dep,
-        &lake,
-        &["build"],
-        &[native_env[0], ("SLEAN_OFF", "lake-native")],
-    )?;
+    let pc_own_build = run_in(&pc_dep, &lake, &["build"], &[native_env[0], REFERENCE])?;
     let pc_release = bc
         .join("repo2/releases/download/v1")
         .join(format!("dep2-{}.tar.gz", lean_target()));
@@ -2010,15 +2073,16 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     step(
         35,
-        "a dependency's build cache fetched natively, as Lake's own build fetches it (FR29)",
+        "a dependency's build cache fetched natively, as stock Lake's build fetches it (FR29)",
         bc_wrong.is_empty(),
         bc_wrong.join("\n\n"),
     );
-    // 37. A precompiled library whose shared libraries Lake built (spec 015 FR21, spec 031 FR18):
-    // after Lake's own build (`SLEAN_OFF=lake-native`, `.so` files and their hashes), a no-op is
-    // native and builds nothing; an edited importer is rebuilt natively, its trace mixing in the
-    // library's recorded hash as Lake's does (Lake's own build then builds nothing); an edited
-    // module of the library goes to Lake, which links the library again.
+    // 37. A precompiled library whose shared libraries stock Lake built (spec 015 FR21, spec 031
+    // FR18): after stock Lake's build (`.so` files and their hashes), a no-op is native and builds
+    // nothing; an edited importer is rebuilt natively, its trace mixing in the library's recorded
+    // hash as Lake's does (a native no-op then builds nothing; stock Lake cannot read the
+    // `.slean` file it wrote); an edited module of the library goes to Lake, which links the
+    // library again.
     let pd = scratch.join("lake-dynlibs");
     self::write(
         &pd.join("dep/lakefile.toml"),
@@ -2033,7 +2097,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     )?;
     self::write(&pd_root.join("R.lean"), "import Dep\ndef r := d\n")?;
     run_in(&pd_root, &lake, &["update"], &native_env)?;
-    let pd_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let pd_own = [native_env[0], REFERENCE];
     let pd_log = pd.join("native.log");
     let pd_log_arg = format!("lake-native={}", pd_log.to_string_lossy());
     let pd_native = [native_env[0], ("SLEAN_LOG", pd_log_arg.as_str())];
@@ -2060,7 +2124,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let (noop, noop_path) = pd_run(&pd_native)?;
     self::write(&pd_root.join("R.lean"), "import Dep\ndef r := d + 1\n")?;
     let (edit, edit_path) = pd_run(&pd_native)?;
-    let (own2, _) = pd_run(&pd_own)?;
+    let (own2, _) = pd_run(&pd_native)?;
     self::write(&pd.join("dep/Dep/A.lean"), "def a := 2\n")?;
     let (dep_edit, dep_path) = pd_run(&pd_native)?;
     step(
@@ -2079,7 +2143,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             && dep_edit.code == 0
             && dep_path.contains("shared libraries Lake built needs building"),
         format!(
-            "Lake's own build (exit {}, .so hashes {so_built}):\n{}{}\nno-op (exit {}): {noop_path}\n{}{}\nedited importer (exit {}): {edit_path}\n{}{}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {dep_path}\n{}{}",
+            "Lake's own build (exit {}, .so hashes {so_built}):\n{}{}\nno-op (exit {}): {noop_path}\n{}{}\nedited importer (exit {}): {edit_path}\n{}{}\nnative no-op after it (exit {}):\n{}{}\nedited library module (exit {}): {dep_path}\n{}{}",
             own1.code,
             own1.out,
             own1.err,
@@ -2143,8 +2207,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     // linked into its shared library through `moreLinkObjs` (a custom target compiling it). The
     // first build is Lake's (it compiles and links the C); then an edited importer, whose
     // elaboration runs the C (`#eval`), is built natively, loading the library Lake built as Lake
-    // loads it (its setup's plugins); Lake's own build after it builds nothing; and an edited
-    // module of the library goes to Lake, which links the library again.
+    // loads it (its setup's plugins); a no-op after it builds nothing; and an edited module of the
+    // library goes to Lake, which links the library again. (Every run is slean's: stock Lake
+    // cannot read the `.slean` files slean's builds write.)
     let cx = scratch.join("c-externs");
     let cx_dep = cx.join("dep");
     self::write(
@@ -2169,7 +2234,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let cx_log = cx.join("native.log");
     let cx_log_arg = format!("lake-native={}", cx_log.to_string_lossy());
     let cx_native = [native_env[0], ("SLEAN_LOG", cx_log_arg.as_str())];
-    let cx_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let cx_own = cx_native;
     let cx_run = |env: &[(&str, &str)]| -> Result<(Outcome, String), String> {
         let _ = std::fs::remove_file(&cx_log);
         let o = run_in(&cx_root, &lake, &["build"], env)?;
@@ -2246,7 +2311,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             && cx8_path.contains("never loaded (FR18)")
             && (cx8.code, &cx8.out, &cx8.err) == (cx9.code, &cx9.out, &cx9.err),
         format!(
-            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}\nits no-op after Lake's own build (exit {}): {cx8_path}\n{}{}\nLake's own no-op (exit {}):\n{}{}",
+            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nno-op after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}\nits no-op (exit {}): {cx8_path}\n{}{}\nanother no-op (exit {}):\n{}{}",
             cx1.code,
             cx1.out,
             cx1.err,
@@ -2320,12 +2385,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 &[native_env[0], ("SLEAN_LOG", td_log_arg.as_str())],
             )?;
             let path = std::fs::read_to_string(&td_log).unwrap_or_default();
-            let own = run_in(
-                &base.join("own"),
-                &lake,
-                cmd,
-                &[native_env[0], ("SLEAN_OFF", "lake-native")],
-            )?;
+            let own = run_in(&base.join("own"), &lake, cmd, &[native_env[0], REFERENCE])?;
             let same = without_totals(comparable(&native, &base.join("native")))
                 == without_totals(comparable(&own, &base.join("own")))
                 && native.code == own.code;
@@ -2402,12 +2462,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         for d in &roots {
             run_in(d, &lake, &["build"], &native_env)?;
         }
-        let own = run_in(
-            &roots[1],
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&roots[1], &lake, cmd, &[native_env[0], REFERENCE])?;
         let after_own = (roots[1].join(".lake/build").exists(), dep_build.exists());
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || after_native != after_own
@@ -2437,7 +2492,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // 38. `lake new` and `lake init` natively (spec 031 FR33): every template and configuration
     // language (the math ones `--offline`), names Lake escapes or camel-cases, `init` naming the
     // package after its directory, an initialized package, and Lake's argument errors, as Lake's
-    // own CLI runs them (`SLEAN_OFF=lake-native`): the same exit code, standard output and error,
+    // own CLI runs them (stock Lake): the same exit code, standard output and error,
     // and the same files (a `.git` directory's presence, not its contents). Git looks no higher
     // than the check's directory, so each new package gets its repository.
     let init_dir = scratch.join("init");
@@ -2484,12 +2539,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         for (round, a) in rounds.iter().enumerate() {
             let rn = run_in(&n, &lake, a, &[native_env[0], git])?;
-            let ro = run_in(
-                &o,
-                &lake,
-                a,
-                &[native_env[0], git, ("SLEAN_OFF", "lake-native")],
-            )?;
+            let ro = run_in(&o, &lake, a, &[native_env[0], git, REFERENCE])?;
             let shown = |r: &Outcome, d: &Path| {
                 let d = d.to_string_lossy();
                 (
@@ -2542,7 +2592,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         init_wrong.is_empty(),
         init_wrong.join("\n\n"),
     );
-    // 39. `lake update` natively (spec 031 FR34), against Lake's own (`SLEAN_OFF=lake-native`) in
+    // 39. `lake update` natively (spec 031 FR34), against stock Lake's in
     // a copy of the same workspace, step by step: a `lakefile.toml` root requiring a Git package
     // (which requires another, inherited), a path package and a Git `lakefile.lean` package with a
     // `post_update` hook (loaded and run in process, FR35); a first update, a no-op one, one after
@@ -2634,8 +2684,16 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let mut upd_wrong = Vec::new();
     // Without `ELAN_HOME`, Lake finds no Elan (`findElanInstall?`): a toolchain update exits with 4.
+    // Lake's own: stock Lake (see `run_in`).
     let run_upd = |dir: &Path, args: &[&str], own: bool| -> Result<Outcome, String> {
-        let mut c = Command::new(&lake);
+        let reference;
+        let exe = if own {
+            reference = reference_lake()?;
+            reference.as_path()
+        } else {
+            lake.as_path()
+        };
+        let mut c = Command::new(exe);
         c.args(args)
             .current_dir(dir)
             .env("SLEAN_CDN", "0")
@@ -2643,15 +2701,19 @@ pub fn run(args: &Args) -> Result<(), String> {
             .env_remove("ELAN_HOME")
             .env_remove("SLEAN_OFF")
             .envs([native_env[0]]);
-        if own {
-            c.env("SLEAN_OFF", "lake-native");
-        }
-        let o = c.output().map_err(|e| format!("{}: {e}", lake.display()))?;
-        Ok(Outcome {
+        let o = c.output().map_err(|e| format!("{}: {e}", exe.display()))?;
+        let mut o = Outcome {
             code: o.status.code().unwrap_or(-1),
             out: String::from_utf8_lossy(&o.stdout).into_owned(),
             err: String::from_utf8_lossy(&o.stderr).into_owned(),
-        })
+        };
+        if own {
+            let stock = exe.parent().and_then(Path::parent).unwrap_or(exe);
+            let slean = Path::new(native_env[0].1);
+            o.out = as_slean_toolchain(&o.out, stock, slean);
+            o.err = as_slean_toolchain(&o.err, stock, slean);
+        }
+        Ok(o)
     };
     let upd_check = |wrong: &mut Vec<String>,
                      (wn, wo): (&Path, &Path),
@@ -2767,7 +2829,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             if side == "native" {
                 env.push(("SLEAN_LOG", cc_log_arg.as_str()));
             } else {
-                env.push(("SLEAN_OFF", "lake-native"));
+                env.push(REFERENCE);
             }
             let o = run_in(&d, &lake, cmd, &env)?;
             let path = std::fs::read_to_string(&cc_log).unwrap_or_default();
@@ -2815,7 +2877,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let cs_own_env = [
         native_env[0],
         ("LAKE_CACHE_DIR", cs_cache_s.as_str()),
-        ("SLEAN_OFF", "lake-native"),
+        REFERENCE,
     ];
     let cs_build = run_in(
         &cs_w,
@@ -3017,12 +3079,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let path = std::fs::read_to_string(&sv_log).unwrap_or_default();
         // The same start for Lake's own: no manifest (each creates it, saying so).
         let _ = std::fs::remove_file(d.join("lake-manifest.json"));
-        let own = run_in(
-            &d,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&d, &lake, cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3114,12 +3171,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", hp_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&hp_log).unwrap_or_default();
-        let own = run_in(
-            &hp,
-            &lake,
-            &cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&hp, &lake, &cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3203,7 +3255,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             if native {
                 env.push(("SLEAN_LOG", pk_log_arg.as_str()));
             } else {
-                env.push(("SLEAN_OFF", "lake-native"));
+                env.push(REFERENCE);
             }
             let o = run_in(&pk, &lake, cmd, &env)?;
             let path = std::fs::read_to_string(&pk_log).unwrap_or_default();
@@ -3276,12 +3328,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", sc_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&sc_log).unwrap_or_default();
-        let own = run_in(
-            &sc_root,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&sc_root, &lake, cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3309,7 +3356,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let env: &[(&str, &str)] = if native {
             &[native_env[0], ("SLEAN_LOG", sc_log_arg.as_str())]
         } else {
-            &[native_env[0], ("SLEAN_OFF", "lake-native")]
+            &[native_env[0], REFERENCE]
         };
         fresh.push(run_in(&sc_fresh, &lake, &["run", "x"], env)?);
     }
@@ -3445,12 +3492,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         let path = std::fs::read_to_string(&rv_log).unwrap_or_default();
         let _ = std::fs::remove_dir_all(d.join(".lake"));
-        let own = run_in(
-            d,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(d, &lake, cmd, &[native_env[0], REFERENCE])?;
         let cmd = cmd.join(" ");
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
@@ -3578,12 +3620,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", er_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&er_log).unwrap_or_default();
-        let own = run_in(
-            &er_root,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&er_root, &lake, cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3622,12 +3659,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", er_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&er_log).unwrap_or_default();
-        let own = run_in(
-            &er_empty,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&er_empty, &lake, cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3747,12 +3779,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             self::write(&d.join("u.toml"), tc_toml)?;
         }
         let rn = run_in(&n, &lake, args, &[native_env[0]])?;
-        let ro = run_in(
-            &o,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let ro = run_in(&o, &lake, args, &[native_env[0], REFERENCE])?;
         let (own, native) = (
             o.to_string_lossy().to_string(),
             n.to_string_lossy().to_string(),
@@ -3800,7 +3827,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         };
         copy(&n)?;
         copy(&o)?;
-        let own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+        let own = [native_env[0], REFERENCE];
         run_in(&n, &lake, &["build"], &[native_env[0]])?;
         run_in(&o, &lake, &["build"], &own)?;
         let mut case = |label: &str, args: &[&str]| -> Result<(), String> {
@@ -3884,7 +3911,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let (n, o) = (q.join("n"), q.join("o"));
         copy_tree(&q_src, &n)?;
         copy_tree(&q_src, &o)?;
-        let own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+        let own = [native_env[0], REFERENCE];
         run_in(&n, &lake, &["build", "lib"], &[native_env[0]])?;
         run_in(&o, &lake, &["build", "lib"], &own)?;
         for args in [
@@ -3902,7 +3929,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             &["query", "a", "b"],
             &["query", "nosuchtarget"],
         ] {
-            let rn = without_durations(&run_in(&n, &lake, args, &[native_env[0]])?, &n);
+            let rn =
+                without_durations(&olean_named(run_in(&n, &lake, args, &[native_env[0]])?), &n);
             let ro = without_durations(&run_in(&o, &lake, args, &own)?, &o);
             if rn != ro {
                 q_wrong.push(format!(
@@ -3928,13 +3956,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["self-check", "extra"],
         &["-q", "self-check", "--json"],
     ] {
-        let rn = run_in(&scratch, &lake, args, &[native_env[0]])?;
-        let ro = run_in(
-            &scratch,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let rn = without_link_flags(run_in(&scratch, &lake, args, &[native_env[0]])?);
+        let ro = without_link_flags(run_in(&scratch, &lake, args, &[native_env[0], REFERENCE])?);
         if (rn.code, &rn.out, &rn.err) != (ro.code, &ro.out, &ro.err) {
             sc_wrong.push(format!(
                 "lake {}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
@@ -4042,7 +4065,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let env_o = [
             native_env[0],
             ("COMPARATOR_BWRAP", bwrap.as_str()),
-            ("SLEAN_OFF", "lake-native"),
+            REFERENCE,
         ];
         for args in *runs {
             let rn = without_durations(&run_in(&n, &lake, args, &env_n)?, &n);
@@ -4317,7 +4340,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 ("no_proxy", "127.0.0.1,localhost"),
             ];
             if side == "o" {
-                env.push(("SLEAN_OFF", "lake-native"));
+                env.push(REFERENCE);
             }
             let r = run_in(&d, &lake, args, &env)?;
             let ws = if case.starts_with("new") {
@@ -4428,7 +4451,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 env.push(("LAKE_PKG_URL_MAP", map));
             }
             if side == "o" {
-                env.push(("SLEAN_OFF", "lake-native"));
+                env.push(REFERENCE);
             }
             let r = run_in(&d, &lake, args, &env)?;
             let manifest =
@@ -4493,12 +4516,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", any_log_arg.as_str())],
         )?;
         let how = std::fs::read_to_string(&any_log).unwrap_or_default();
-        let ro = run_in(
-            &ao,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let ro = run_in(&ao, &lake, args, &[native_env[0], REFERENCE])?;
         let rn = without_durations(&rn, &an);
         let ro = without_durations(&ro, &ao);
         if rn != ro || (native && !how.lines().last().is_some_and(|l| l.starts_with("native:"))) {
@@ -4550,12 +4568,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         let path = std::fs::read_to_string(&sd_log).unwrap_or_default();
         reset();
-        let own = run_in(
-            &sd,
-            &lake,
-            cmd,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let own = run_in(&sd, &lake, cmd, &[native_env[0], REFERENCE])?;
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -4651,7 +4664,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
             let mut env = vec![native_env[0]];
             if side == "o" {
-                env.push(("SLEAN_OFF", "lake-native"));
+                env.push(REFERENCE);
             }
             let r = run_in(&d, &lake, args, &env)?;
             let manifest =

@@ -8,15 +8,15 @@ use std::process::Command;
 
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
-      (one importing another), imported by a root library that precompiles its modules too, with
-      slean's lake (Lake's own build, SLEAN_OFF=lake-native): from sources (the dependency's shared
-      library and the root's `Root.A` library are plugins of the root module's lean run); with the
-      dependency's build directory as an unpacked downloaded archive leaves it (its native binaries
-      removed as slean-lake removes them, the marker written: no library of it is loaded, nor
+      (one importing another), imported by a root library that precompiles its modules too: with
+      stock Lake v4.36.0 from sources (the dependency's shared library and the root's `Root.A`
+      library are plugins of the root module's lean run); then, with the dependency's build
+      directory as an unpacked downloaded archive leaves it (its native binaries removed as slean
+      removes them, the marker written), with slean's lake: no library of it is loaded, nor
       `Root.A`'s, linked with it, the interpreter runs their IR, and the dependency's modules
-      replay, their traces Lake's), then again by slean's default (native) path; and unmarked again
-      (the plugins are back). Each run must exit 0 and print the root module's #eval. --toolchain
-      defaults to target/slean-toolchain.";
+      replay, their traces Lake's; and unmarked again, with stock Lake (the plugins are back).
+      Each run must exit 0 and print the root module's #eval. --toolchain defaults to
+      target/slean-toolchain.";
 
 const DEP_LAKEFILE: &str = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\nprecompileModules = true\n";
 
@@ -56,24 +56,26 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// `lake build` in `root` with the root module evaluating `depVal + k`, through Lake's own build or
-/// (`native`) slean's default: its output, and the root module's setup file (its `plugins` and
-/// `dynlibs`).
-fn build(lake: &Path, root: &Path, k: u32, native: bool) -> Result<(String, String), String> {
+/// `lake build` in `root` with the root module evaluating `depVal + k`, by stock Lake (`stock`,
+/// stock Lean's own toolchain) or slean's lake: its output, and the root module's setup file (its
+/// `plugins` and `dynlibs`).
+fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, String), String> {
     write(
         &root.join("Root.lean"),
         &format!("import Root.A\n#eval rootVal + {k}\n"),
     )?;
-    let mut cmd = Command::new(lake);
+    let stock_lake;
+    let exe = if stock {
+        stock_lake = crate::downstream_summary::reference_sysroot()?.join("bin/lake");
+        stock_lake.as_path()
+    } else {
+        lake
+    };
+    let mut cmd = Command::new(exe);
     cmd.args(["build", "-v"])
         .current_dir(root)
-        .env("SLEAN_CDN", "0");
-    if native {
-        cmd.env_remove("SLEAN_OFF");
-    } else {
-        // Lake's own build (slean-lake), where archives are unpacked.
-        cmd.env("SLEAN_OFF", "lake-native");
-    }
+        .env("SLEAN_CDN", "0")
+        .env_remove("SLEAN_OFF");
     let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lake.display()))?;
@@ -141,8 +143,8 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
     )?;
     let lib = "libdep_Dep";
     let root_a = "root_Root_A";
-    // From sources: the dependency's precompiled library is loaded.
-    let (_, setup) = build(lake, &root, 1, false)?;
+    // From sources, by stock Lake: the dependency's precompiled library is loaded.
+    let (_, setup) = build(lake, &root, 1, true)?;
     if !setup.contains(lib) || !setup.contains(root_a) {
         return Err(format!(
             "built from sources, the root module loads no {lib} or no {root_a}:\n{setup}"
@@ -156,20 +158,9 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
         return Err("the dependency's build left no native binary to remove".into());
     }
     write(&marker, "https://example.invalid/dep.tgz\n")?;
-    let (out, setup) = build(lake, &root, 2, false)?;
-    if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
-        return Err(format!(
-            "with the dependency's build directory from an archive, the root module still loads a library:\n{setup}"
-        ));
-    }
-    if let Some(l) = out.lines().find(|l| l.contains("Built Dep")) {
-        return Err(format!(
-            "with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
-        ));
-    }
-    // A build by slean's default path after it replays them too: natively, the importers' traces
-    // mixing in the hashes Lake recorded beside the archive's libraries (spec 015 FR21).
-    let (out, setup) = build(lake, &root, 3, true)?;
+    // slean's build replays them: the importers' traces mixing in the hashes Lake recorded beside
+    // the archive's libraries (spec 015 FR21).
+    let (out, setup) = build(lake, &root, 3, false)?;
     if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
         return Err(format!(
             "natively, with the dependency's build directory from an archive, the root module loads a library:\n{setup}"
@@ -180,9 +171,9 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
             "natively, with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
         ));
     }
-    // Unmarked again: loaded again (the control).
+    // Unmarked again, by stock Lake: loaded again (the control).
     std::fs::remove_file(&marker).map_err(|e| e.to_string())?;
-    let (_, setup) = build(lake, &root, 4, false)?;
+    let (_, setup) = build(lake, &root, 4, true)?;
     if !setup.contains(lib) || !setup.contains(root_a) {
         return Err(format!(
             "unmarked again, the root module loads no {lib} or no {root_a}:\n{setup}"
