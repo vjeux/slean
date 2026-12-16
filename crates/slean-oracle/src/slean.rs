@@ -441,6 +441,10 @@ pub fn image_cache_line(state: &(PathBuf, usize, u64, usize)) -> String {
     )
 }
 
+/// spec 040 FR17: the image log events that are hits: `hit`, and `fast-hit`, the mapped fast
+/// path's (olean/db and runtime, Dec 15: the image check read a fast hit as a miss).
+pub const HIT_EVENTS: &[&str] = &["hit", "fast-hit"];
+
 /// What one item's image logs show across `--images`' saving and loading passes (spec 040
 /// FR17): its saves, its hits, the misses on a key it saved (the image was evicted at the
 /// cache's size cap before the loading pass), and a problem: a miss on a key the saving pass
@@ -466,7 +470,7 @@ pub fn image_outcome(save_log: &str, hit_log: &str) -> ImageOutcome {
         ..Default::default()
     };
     for l in hit_log.lines() {
-        if key_of(l, "hit").is_some() {
+        if HIT_EVENTS.iter().any(|ev| key_of(l, ev).is_some()) {
             o.hits += 1;
         } else if let Some(k) = key_of(l, "miss") {
             if saved.contains(&k) {
@@ -495,6 +499,7 @@ mod image_outcome_tests {
     fn image_misses_after_eviction_are_told_from_key_changes() {
         let save = "miss aaa 10\nsave aaa 10\n";
         assert_eq!(image_outcome(save, "hit aaa 11\n").hits, 1);
+        assert_eq!(image_outcome(save, "fast-hit aaa 11\n").hits, 1);
         let evicted = image_outcome(save, "miss aaa 12\nsave aaa 12\n");
         assert_eq!(
             (evicted.hits, evicted.evicted, evicted.problem),

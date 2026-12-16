@@ -169,7 +169,10 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
     }
     for (i, pid) in pids.iter().enumerate().skip(1) {
         let lines = of(pid);
-        if !starts(&lines, "hit") {
+        if !slean_oracle::slean::HIT_EVENTS
+            .iter()
+            .any(|ev| starts(&lines, ev))
+        {
             return Err(format!("run {} must hit the image: {lines:?}", i + 1));
         }
     }

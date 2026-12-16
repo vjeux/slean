@@ -1420,9 +1420,14 @@ pub fn perf_measure_of(report: &str) -> PerfMeasure {
     out
 }
 
-/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit.
+/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit (`hit`, or
+/// `fast-hit` from the mapped fast path, slean_oracle::slean::HIT_EVENTS).
 pub fn image_hit(log: &str) -> bool {
-    log.lines().any(|l| l.split(' ').next() == Some("hit"))
+    log.lines().any(|l| {
+        l.split(' ')
+            .next()
+            .is_some_and(|e| slean_oracle::slean::HIT_EVENTS.contains(&e))
+    })
 }
 
 /// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
@@ -1806,6 +1811,7 @@ mod tests {
     #[test]
     fn the_image_check_needs_a_hit() {
         assert!(image_hit("hit 1a2b 77\n"));
+        assert!(image_hit("fast-hit 1a2b 77\n"));
         assert!(!image_hit("miss 1a2b 76\nsave 1a2b 76\n"));
         assert!(!image_hit("miss 1a2b 76\nsave-failed 1a2b 76\n"));
         assert!(!image_hit(""));
