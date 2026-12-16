@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ee8e4c5631d596b0
+//! ports.txt fingerprint: f859e376afa6ff77
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13556,6 +13556,10 @@ lean_obj::export! {
     init_steps runtime [] meta [init l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2_ -> l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_storedTracesExt];
     global l_Lean_PostprocessTraces_instInhabitedStoredTrace = crate::derived::lean_postprocess_traces_inst_inhabited_stored_trace;
     global l_Lean_PostprocessTraces_instInhabitedStoredTrace_default = crate::derived::lean_postprocess_traces_inst_inhabited_stored_trace_default;
+    port "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18" = crate::postprocess_traces::throw_error_at_elab_store_trace_as {
+        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18___boxed;
+    }
     port "_private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2" = crate::stored_traces_startup::init_fn_stored_traces_ext {
         fn l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
         boxed l___private_Lean_PostprocessTraces_StoredTraces_0__Lean_PostprocessTraces_initFn_00___x40_Lean_PostprocessTraces_StoredTraces_3838848863____hygCtx___hyg_2____boxed;
@@ -13566,29 +13570,6 @@ lean_obj::export! {
     }
     global l_Lean_PostprocessTraces_postprocessStoredTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocessstoredtracescmd;
     global l_Lean_PostprocessTraces_storeTracesAsCmd = crate::gen_constants::c_l_lean_postprocesstraces_storetracesascmd;
-    port "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18" = crate::gen_constants::d_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18 {
-        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
-        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18___boxed;
-    }
-    port "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_redarg {
-        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18___redArg___boxed;
-    }
-    port "Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18.spec_20._redArg" = crate::gen_constants::d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_redarg {
-        fn l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20___redArg___boxed;
-    }
-    port "List.foldl._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18.spec_20.spec_22" = crate::gen_constants::d_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_spec_22 {
-        fn l_List_foldl___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20_spec__22(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18.spec_20.spec_21" = crate::gen_constants::d_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_20_spec_21 {
-        fn l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20_spec__21(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__20_spec__21___boxed;
-    }
-    port "Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18.spec_19._redArg" = crate::gen_constants::d_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_mkconstwithlevelparams_at_00lean_elab_addconstinfo_at_00lean_elab_postprocesstraces_elabstoretraceas_spec_3_spec_5_spec_6_spec_9_spec_12_spec_14_spec_16_spec_18_spec_19_redarg {
-        fn l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__19___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
-        boxed l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18_spec__19___redArg___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -15715,32 +15696,6 @@ lean_obj::export! {
     port "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2" = crate::util::path::init_fn_olean_root_cache_ref {
         fn l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2____boxed;
-    }
-    port "Lean.forEachModuleInDir._redArg" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg {
-        fn l_Lean_forEachModuleInDir___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_6" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_6 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_5" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_5 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: _ O, x11: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_4" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_4 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: u8) -> lean_obj::Obj;
-        boxed l_Lean_forEachModuleInDir___redArg___lam__4___boxed;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_2" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_2 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_3" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_3 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__3(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
-        boxed l_Lean_forEachModuleInDir___redArg___lam__3___boxed;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_1" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_1 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.forEachModuleInDir._redArg._lam_0" = crate::gen_constants::d_l_lean_foreachmoduleindir_redarg_lam_0 {
-        fn l_Lean_forEachModuleInDir___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

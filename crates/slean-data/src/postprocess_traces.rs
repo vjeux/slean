@@ -970,3 +970,30 @@ pub fn inst_inhabited_trace_postprocessor_lam_0(
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     Ok(roots)
 }
+
+lean_obj::import! {
+    /// `throwError` at `CommandElabM` (Lean/Exception.lean through
+    /// `instAddErrorMessageContextCommandElabM`, Lean/Elab/Command.lean): slean-elab's port, under
+    /// the symbol of its `elabCommandUsing` specialization (the same function).
+    pap fn command_throw_error_pap() -> Closure = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0___boxed" / 5;
+}
+
+/// `Lean.throwError` specialized at `elabStoreTraceAs` (StoredTraces.lean's `store_traces_as`
+/// command, through `addConstInfo`'s unknown-constant error; `CommandElabM`): `throwError msg` in
+/// `CommandElabM`, which [`command_throw_error_pap`] is.
+pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
+    command_throw_error_pap().apply(vec![
+        Obj::boxed(0),
+        msg,
+        ctx.clone(),
+        s.clone(),
+        Obj::boxed(0),
+    ])
+}
+
+/// Specializations plugins compiled by slean reuse from Lean's specialization cache, so slean
+/// exports them whatever else references them (spec 016 FR62 keeps an internal export a Rust string
+/// names): tests/misc_dir/plugin's `SnakeLinter` calls the first.
+pub const PLUGIN_ABI: &[&str] = &[
+    "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18",
+];

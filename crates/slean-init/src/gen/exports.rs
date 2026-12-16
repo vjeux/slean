@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d3ef26f9d643743f
+//! ports.txt fingerprint: 394f2f7066720f43
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -13202,10 +13202,6 @@ lean_obj::export! {
     global l_System_FilePath_pathSeparators___closed__0___boxed__const__1 = crate::gen_constants::c_l_system_filepath_pathseparators_closed_0_boxed_const_1;
     global l_System_FilePath_pathSeparators___closed__1___boxed__const__1 = crate::gen_constants::c_l_system_filepath_pathseparators_closed_1_boxed_const_1;
     global l_System_FilePath_isAbsolute___closed__0___boxed__const__1 = crate::gen_constants::c_l_system_filepath_isabsolute_closed_0_boxed_const_1;
-    port "instBEqOption.beq._at_.System.FilePath.isAbsolute.spec_1" = crate::gen_constants::d_l_instbeqoption_beq_at_00system_filepath_isabsolute_spec_1 {
-        fn l_instBEqOption_beq___at___00System_FilePath_isAbsolute_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_instBEqOption_beq___at___00System_FilePath_isAbsolute_spec__1___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -14998,9 +14994,9 @@ lean_obj::export! {
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
         Std_Data_DTreeMap_Internal_Def: runtime_initialize_Std_Data_DTreeMap_Internal_Def, initialize_Std_Data_DTreeMap_Internal_Def;
-        Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
+        Std_Data_DTreeMap_Internal_Queries: runtime_initialize_Std_Data_DTreeMap_Internal_Queries, initialize_Std_Data_DTreeMap_Internal_Queries;
     ];
-    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Std_Data_DTreeMap_Internal_Def, runtime_initialize_Init_Data_Nat_Compare] meta [];
+    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Std_Data_DTreeMap_Internal_Def, runtime_initialize_Std_Data_DTreeMap_Internal_Queries] meta [];
     forward [
         l_Std_DTreeMap_Internal_Impl_Const_alter(O, O, O, O, O, O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.alter def (Erased, Erased, Object, TObject, Object, TObject, Erased) : TObject
         l_Std_DTreeMap_Internal_Impl_Const_alter___redArg(O, O, O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.alter._redArg def (Object, TObject, Object, TObject) : TObject
@@ -17259,10 +17255,6 @@ lean_obj::export! {
     }
     global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
     global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
-    port "panic._at_.Std.Channel.send.spec_0" = crate::gen_constants::d_l_panic_at_00std_channel_send_spec_0 {
-        fn l_panic___at___00Std_Channel_send_spec__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
-        boxed l_panic___at___00Std_Channel_send_spec__0___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -19188,6 +19180,9 @@ lean_obj::export! {
         fn l_Std_Time_DateTime_subWeeks(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
         boxed l_Std_Time_DateTime_subWeeks___boxed;
     }
+    port "Std.Time.instInhabitedDateTime._private_1._lam_0" = crate::system::lean_std::time::instances::inst_inhabited_date_time_private_1_lam_0 {
+        fn l_Std_Time_instInhabitedDateTime___private__1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Std.Time.DateTime.instHSubDuration._lam_0" = crate::system::lean_std::time::instances::date_time_inst_hsub_duration_lam_0 {
         fn l_Std_Time_DateTime_instHSubDuration___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_DateTime_instHSubDuration___lam__0___boxed;
@@ -19211,9 +19206,6 @@ lean_obj::export! {
     global l_Std_Time_DateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_6;
     global l_Std_Time_instInhabitedDateTime = crate::gen_constants::c_l_std_time_instinhabiteddatetime;
     global l_Std_Time_instInhabitedDateTime___private__1 = crate::gen_constants::c_l_std_time_instinhabiteddatetime_private_1;
-    port "Std.Time.instInhabitedDateTime._private_1._lam_0" = crate::gen_constants::d_l_std_time_instinhabiteddatetime_private_1_lam_0 {
-        fn l_Std_Time_instInhabitedDateTime___private__1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {
@@ -19890,9 +19882,6 @@ lean_obj::export! {
     global l_Std_Time_instOrdDuration = crate::gen_constants::c_l_std_time_instordduration;
     global l_Std_Time_instReprDuration__1 = crate::gen_constants::c_l_std_time_instreprduration_1;
     global l_Std_Time_instToStringDuration = crate::gen_constants::c_l_std_time_insttostringduration;
-    port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Std.Time.instToStringDuration.leftPad.spec_0" = crate::gen_constants::d_l_private_init_data_nat_basic_0_nat_repeattr_loop_at_00std_time_insttostringduration_leftpad_spec_0 {
-        fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___at___00Std_Time_instToStringDuration_leftPad_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {
@@ -20022,10 +20011,6 @@ lean_obj::export! {
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTime = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdateasctime;
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateAscTimePadded = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded;
     global l___private_Std_Time_Format_0__Std_Time_Formats_httpDateRFC850 = crate::gen_constants::c_l_private_std_time_format_0_std_time_formats_httpdaterfc850;
-    port "Std.Time.TimeZone.fromTimeZone._lam_0" = crate::gen_constants::d_l_std_time_timezone_fromtimezone_lam_0 {
-        fn l_Std_Time_TimeZone_fromTimeZone___lam__0(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_Time_TimeZone_fromTimeZone___lam__0___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -20880,10 +20865,6 @@ lean_obj::export! {
         boxed l_Std_Time_Internal_instInhabitedUnitVal_default___boxed;
         red_arg l_Std_Time_Internal_instInhabitedUnitVal_default___redArg(void) boxed l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed;
     }
-    port "Std.Time.Internal.instOrdUnitVal._redArg._lam_0" = crate::gen_constants::d_l_std_time_internal_instordunitval_redarg_lam_0 {
-        fn l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -21692,10 +21673,6 @@ lean_obj::export! {
     init_steps runtime [constant l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName___closed__0___boxed__const__1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName._closed_0._boxed_const_1" box u32 60, constant l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_parsePosixTzP___closed__0___boxed__const__1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.parsePosixTzP._closed_0._boxed_const_1" box u32 44] meta [];
     global l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_parsePosixTzP___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_parseposixtzp_closed_0_boxed_const_1;
     global l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_closed_0_boxed_const_1;
-    port "instBEqOption.beq._at_._private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName.spec_0" = crate::gen_constants::d_l_instbeqoption_beq_at_00_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_spec_0 {
-        fn l_instBEqOption_beq___at___00__private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_instBEqOption_beq___at___00__private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName_spec__0___boxed;
-    }
 }
 
 lean_obj::export! {
@@ -21825,10 +21802,6 @@ lean_obj::export! {
     }
     global l_Std_Time_TimeZone_TZif_instReprTZifV2 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2;
     global l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1;
-    port "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0" = crate::gen_constants::d_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0 {
-        fn l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0(x0: lean_obj::Obj) -> u32;
-        boxed l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed;
-    }
 }
 
 lean_obj::export! {

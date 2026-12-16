@@ -33,3 +33,4 @@ pub mod pattern;
 pub mod script;
 pub mod target_config;
 pub mod workspace;
+pub mod workspace_config;

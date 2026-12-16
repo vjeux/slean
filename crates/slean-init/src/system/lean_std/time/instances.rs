@@ -513,3 +513,9 @@ pub fn date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     let text = Format::text(LString::new(&format!("zoned(\"{}\")", s.as_str())));
     add_app_paren(text, prec).into_obj()
 }
+
+/// `instance : Inhabited DateTime`'s date thunk (`Thunk.mk Inhabited.default`, DateTime.lean;
+/// `instInhabitedDateTime._private_1._lam_0`): `PlainDateTime`'s `default`, whatever the unit.
+pub fn inst_inhabited_date_time_private_1_lam_0(_unit: Obj) -> Obj {
+    crate::gen_constants::c_l_std_time_instinhabitedplaindatetime_default()
+}
