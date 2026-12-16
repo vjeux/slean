@@ -437,10 +437,11 @@ fn try_theorem_core_go(
     // unifier (`SLEAN_TUNE=simp-arena=on`), or runs it and checks the rejection (`=shadow`).
     let arena = crate::simp_reject::mode();
     let walk = arena != crate::simp_reject::Mode::Off && !m.meta_m().options().has_trace();
-    // `=shadow` measures the rejection's effects, undoes them, and checks that the unifier's
-    // failure has the same.
-    let snapshot = (walk && arena == crate::simp_reject::Mode::Shadow)
-        .then(|| crate::simp_reject::snapshot(m.meta_m()));
+    // `=shadow` measures a rejection's effects, undoes them, and checks that the unifier's
+    // failure has the same. A walk that does not reject leaves no trace, in both modes: the
+    // unifier runs from the state before it (the walk's `getFunInfo` calls can mint names the
+    // unifier never mints, which shifted LCNF's fresh variables in 63 Mathlib modules).
+    let snapshot = walk.then(|| crate::simp_reject::snapshot(m.meta_m()));
     let rejected = if walk {
         with_simp_meta_config(m, |m| {
             crate::simp_reject::rigid_mismatch(m.meta_m(), lhs, e, xs)
@@ -457,6 +458,10 @@ fn try_theorem_core_go(
             let minted = crate::simp_reject::minted_since(m.meta_m(), &snapshot);
             crate::simp_reject::restore(m.meta_m(), &snapshot);
             Some((snapshot, minted, slean_leanobj::abi::heartbeats()))
+        }
+        (None, Some(snapshot)) => {
+            crate::simp_reject::restore(m.meta_m(), &snapshot);
+            None
         }
         _ => None,
     };
