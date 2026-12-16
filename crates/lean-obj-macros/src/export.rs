@@ -391,6 +391,13 @@ pub(crate) struct Port {
     hook: Option<(LitStr, Ident, bool)>,
 }
 
+impl Port {
+    /// The full form's C symbol.
+    pub(crate) fn symbol(&self) -> &Ident {
+        &self.symbol
+    }
+}
+
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
     let i: Ident = input.parse()?;
     if i != word {
@@ -579,6 +586,8 @@ pub(crate) struct Module {
     scalar_global_ports: Vec<(Ident, CTy, Path)>,
     /// `init!`: the runtime and meta initializers' steps, run instead of the original's.
     init_steps: Option<(Vec<InitStep>, Vec<InitStep>)>,
+    /// spec 016 FR67: the C entries the module's `#[lean_export]` functions define (`keep [..];`).
+    keep: Vec<Ident>,
 }
 
 fn idents(input: ParseStream) -> syn::Result<Vec<Ident>> {
@@ -735,8 +744,15 @@ impl Parse for Module {
         let mut ports = Vec::new();
         let mut global_ports = Vec::new();
         let mut scalar_global_ports = Vec::new();
+        let mut keep = Vec::new();
         while !input.is_empty() {
-            if peek_kw(input, "global") {
+            if peek_kw(input, "keep") {
+                // spec 016 FR67: `keep [sym, ..];`, the C entries `#[lean_export]` functions of
+                // the module define, referenced by its `entry_points()` so the linker keeps them.
+                input.parse::<Ident>()?;
+                keep.extend(idents(input)?);
+                input.parse::<Token![;]>()?;
+            } else if peek_kw(input, "global") {
                 input.parse::<Ident>()?;
                 let symbol: Ident = input.parse()?;
                 // spec 016 FR36: `global sym: u64 = path;`, a scalar constant.
@@ -773,6 +789,7 @@ impl Parse for Module {
             global_ports,
             scalar_global_ports,
             init_steps,
+            keep,
         })
     }
 }
@@ -1428,6 +1445,11 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
 /// symbol of its own, is never swapped in and never runs. It is the module's `index`th pending
 /// entry, named `pending_entry_<index>` (its C symbol is not a Rust function name).
 fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
+    expand_pending_named(port, &format_ident!("pending_entry_{}", index))
+}
+
+/// A pending port's entry named `name` (spec 016 FR27; a pending `#[lean_export]`'s, FR67).
+pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tokens> {
     let mut cps = Vec::new();
     let mut args = Vec::new();
     let mut borrows = Vec::new();
@@ -1454,7 +1476,6 @@ fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
         &args,
         &borrows,
     )?;
-    let name = format_ident!("pending_entry_{}", index);
     let doc = format!("The glue of `{}` (`{}`).", port.symbol, port.lean.value());
     let decl: Vec<Tokens> = cps
         .iter()
@@ -1475,7 +1496,10 @@ fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
 
 /// One ported function's items: its slot, entry, original and boxed forms, with the symbols they
 /// define and the slot's registration.
-fn expand_port(port: &Port, keep: bool) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
+pub(crate) fn expand_port(
+    port: &Port,
+    keep: bool,
+) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
     let reg = slot(port).map(|(def, reg)| {
@@ -1786,6 +1810,17 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             .collect();
         ports.extend(boxed(&eb.bsym, &cname, &ps, eb.ret)?);
         port_symbols.push(eb.bsym.clone());
+    }
+    // spec 016 FR67: the C entries of the module's `#[lean_export]` functions (defined next to
+    // those functions), declared here only to be referenced from `entry_points()`.
+    if !m.keep.is_empty() {
+        let keep = &m.keep;
+        ports.extend(quote! {
+            unsafe extern "C" {
+                #(fn #keep();)*
+            }
+        });
+        port_symbols.extend(keep.iter().cloned());
     }
     let originals = if originals.is_empty() {
         Tokens::new()
@@ -2371,8 +2406,10 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
         }
         Export::EntryPoints(ms) => Ok(quote! {
             /// Every entry point of the crate's ported modules, referenced from the binary so the
-            /// linker keeps them.
+            /// linker keeps them. First registers the `#[lean_export]` functions' slots (spec 016
+            /// FR67), as each module's registers its ports'.
             pub fn entry_points() -> Vec<*const ()> {
+                ::lean_obj::lean_export::register();
                 let mut v = Vec::new();
                 #(v.extend(#ms::entry_points());)*
                 v

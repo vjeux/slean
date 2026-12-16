@@ -40,7 +40,7 @@ pub fn port_entries(root: &Path) -> (BTreeSet<String>, BTreeSet<String>) {
         return (on, pending);
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         for l in text.lines().map(str::trim) {
@@ -1012,7 +1012,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut main_entries = BTreeSet::new();
         if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
             for d in dirs.flatten() {
-                if let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) {
+                if let Ok(t) = crate::lean_export::ports_text(&d.path()) {
                     main_entries.extend(entry_names(&t));
                 }
             }
@@ -1591,7 +1591,7 @@ pub fn policy_held(root: &Path) -> BTreeSet<String> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         for l in text.lines().map(str::trim) {

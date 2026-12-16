@@ -295,7 +295,7 @@ fn hand_ported_entries(root: &Path) -> BTreeMap<String, Vec<(String, String)>> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         let krate = d.file_name().to_string_lossy().into_owned();

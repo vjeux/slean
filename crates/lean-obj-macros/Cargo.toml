@@ -10,6 +10,7 @@ repository.workspace = true
 proc-macro = true
 
 [dependencies]
+lean-export-abi = { path = "../lean-export-abi" }
 lean-layout = { path = "../lean-layout" }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }

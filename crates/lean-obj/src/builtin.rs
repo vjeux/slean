@@ -276,34 +276,22 @@ static SLEAN_BUILTINS_STOP: [BuiltinEntryPtr; 0] = [];
 /// Every entry of the binary.
 pub fn entries() -> &'static [BuiltinEntry] {
     #[cfg(not(windows))]
-    // SAFETY: the linker places the `builtin_entry!` statics, all of type `BuiltinEntry` (one size
-    // and alignment, so no padding between them), contiguously in `slean_builtins` and defines
-    // `__start_`/`__stop_slean_builtins` at its bounds; the sentinel makes the section nonempty.
-    // The entries are immutable statics, alive for the whole process.
-    unsafe {
-        let start = (&raw const __start_slean_builtins).cast::<BuiltinEntry>();
-        let stop = (&raw const __stop_slean_builtins).cast::<BuiltinEntry>();
-        let n = (stop as usize - start as usize) / size_of::<BuiltinEntry>();
-        std::slice::from_raw_parts(start, n)
+    {
+        crate::link_section::section_entries!(
+            BuiltinEntry,
+            __start_slean_builtins,
+            __stop_slean_builtins
+        )
     }
     #[cfg(windows)]
     {
         static ENTRIES: OnceLock<Vec<BuiltinEntry>> = OnceLock::new();
         ENTRIES.get_or_init(|| {
-            // SAFETY: `.slean$a`..`.slean$z` holds pointer-aligned `BuiltinEntryPtr` slots (and
-            // any zero-filled inter-object COFF alignment padding, which reads as null and is
-            // skipped); every non-null slot points to an immutable `'static BuiltinEntry`.
-            unsafe {
-                let start = (&raw const SLEAN_BUILTINS_START).cast::<*const BuiltinEntry>();
-                let stop = (&raw const SLEAN_BUILTINS_STOP).cast::<*const BuiltinEntry>();
-                let n = (stop as usize - start as usize) / size_of::<*const BuiltinEntry>();
-                let ptrs = std::slice::from_raw_parts(start, n);
-                ptrs.iter()
-                    .copied()
-                    .filter(|p| !p.is_null())
-                    .map(|p| (*p).clone())
-                    .collect()
-            }
+            crate::link_section::section_entries!(
+                ptrs BuiltinEntry,
+                SLEAN_BUILTINS_START,
+                SLEAN_BUILTINS_STOP
+            )
         })
     }
 }

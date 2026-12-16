@@ -14,6 +14,7 @@ fn str_json(s: &str) -> Json {
 }
 
 /// `BinderInfo.toJson`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.BinderInfo.toJson", boxed, repr(x0 = u8))]
 pub fn binder_info_to_json(bi: BinderInfo) -> Json {
     str_json(match bi {
         BinderInfo::Default => "default",
@@ -24,6 +25,7 @@ pub fn binder_info_to_json(bi: BinderInfo) -> Json {
 }
 
 /// `ReducibilityHints.toJson`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.ReducibilityHints.toJson", boxed)]
 pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
     match h.view() {
         ReducibilityHintsView::Opaque => str_json("opaque"),
@@ -91,6 +93,7 @@ impl NumField {
 }
 
 /// `QuotKind.toJson`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.QuotKind.toJson", boxed, repr(x0 = u8))]
 pub fn quot_kind_to_json(k: QuotKind) -> Json {
     str_json(match k {
         QuotKind::Type => "type",
@@ -101,6 +104,7 @@ pub fn quot_kind_to_json(k: QuotKind) -> Json {
 }
 
 /// `DefinitionSafety.toJson`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.DefinitionSafety.toJson", boxed, repr(x0 = u8))]
 pub fn definition_safety_to_json(s: DefinitionSafety) -> Json {
     str_json(match s {
         DefinitionSafety::Unsafe => "unsafe",
@@ -203,6 +207,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
 }
 
 /// `removeMData e`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.removeMData", io, boxed)]
 pub fn remove_m_data(e: Expr, _ctx: &Context, s: State) -> M<Expr> {
     let (r, s) = remove_m_data_go(&e, s);
     Ok(lean_types::Prod::new(r, s))
@@ -476,12 +481,14 @@ pub(crate) fn dump_level_go(
 }
 
 /// `dumpName n`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpName", io, boxed)]
 pub fn dump_name(n: lean_types::init::prelude::Name, _ctx: &Context, s: State) -> M<Nat> {
     let (i, s) = dump_name_go(&n, s)?;
     Ok(lean_types::Prod::new(i, s))
 }
 
 /// `dumpLevel l`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpLevel", io, boxed)]
 pub fn dump_level(l: lean_types::lean::level::Level, _ctx: &Context, s: State) -> M<Nat> {
     let (i, s) = dump_level_go(&l, s)?;
     Ok(lean_types::Prod::new(i, s))
@@ -613,6 +620,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
 }
 
 /// `dumpExprAux e`.
+#[lean_obj::lean_export("LeanExport.dumpExprAux", io, boxed)]
 pub fn dump_expr_aux(e: Expr, ctx: &Context, s: State) -> M<Nat> {
     let (i, s) = dump_expr_aux_go(&e, ctx, s)?;
     Ok(lean_types::Prod::new(i, s))
@@ -646,6 +654,7 @@ pub(crate) fn nats_json(idxs: Vec<Nat>) -> Json {
 }
 
 /// `dumpUparams uparams`: the names, then their `Level.param`s, dumped; the names' indices.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpUparams", io, boxed)]
 pub fn dump_uparams(
     uparams: lean_types::List<lean_types::init::prelude::Name>,
     _ctx: &Context,
@@ -661,6 +670,7 @@ pub fn dump_uparams(
 }
 
 /// `dumpNames names`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpNames", io, boxed)]
 pub fn dump_names(
     names: lean_types::List<lean_types::init::prelude::Name>,
     _ctx: &Context,
@@ -671,6 +681,7 @@ pub fn dump_names(
 }
 
 /// `dumpExpr e`: metadata removed first (with a fresh `noMDataExprs`) unless it is exported.
+#[lean_obj::lean_export("LeanExport.dumpExpr", io, boxed)]
 pub fn dump_expr(e: Expr, ctx: &Context, s: State) -> M<Nat> {
     use lean_containers::HashMapExt;
     let (e, s) = if s.export_m_data() {
@@ -706,12 +717,22 @@ pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
 }
 
 /// `dumpExprAux.dumpNatDeps`.
+#[lean_obj::lean_export(
+    "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpNatDeps",
+    io,
+    boxed
+)]
 pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_const_dep("Nat", ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
 /// `dumpExprAux.dumpStrDeps`.
+#[lean_obj::lean_export(
+    "_private.LeanExport.Basic.0.LeanExport.dumpExprAux.dumpStrDeps",
+    io,
+    boxed
+)]
 pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_const_dep("Char.ofNat", ctx, s)?;
     let s = dump_const_dep("String.ofList", ctx, s)?;
@@ -719,6 +740,7 @@ pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
 }
 
 /// `KVMap.toJson kvs`: each entry as `k.toString` ↦ `reprStr v`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.Lean.KVMap.toJson")]
 pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
     use lean_types::lean::data::kv_map::KVMapApi;
     let zero = Nat::from_u64(0);
@@ -749,6 +771,7 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
 
 /// `exportMetadata`: the `meta` line (exporter `lean4export` 3.1.0, format 3.1.0, and Lean's
 /// version and githash).
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.exportMetadata")]
 pub fn export_metadata() -> Json {
     let s = |x: &str| Json::str(LString::new(x));
     let lean_meta = mk_obj(vec![
@@ -774,6 +797,7 @@ pub fn export_metadata() -> Json {
 }
 
 /// `dumpMetadata`.
+#[lean_obj::lean_export("LeanExport.dumpMetadata", io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn dump_metadata(_ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let version = lean_calls::init::meta::defs::VERSION_STRING.get().clone();
     let githash = lean_calls::init::meta::defs::GITHASH.get().clone();

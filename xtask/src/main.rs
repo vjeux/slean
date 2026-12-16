@@ -46,6 +46,7 @@ mod lake_precompile_check;
 mod lake_slean_check;
 mod lander;
 mod layout_fields;
+mod lean_export;
 mod lean_scan;
 mod lean_src;
 mod library_src;
@@ -134,6 +135,8 @@ fn usage() -> String {
         corpus::USAGE,
         perf::USAGE,
         porting::USAGE,
+        lean_export::VERIFY_USAGE,
+        lean_export::MIGRATE_USAGE,
         prepush::USAGE,
         ra::USAGE,
         push::USAGE,
@@ -308,6 +311,8 @@ fn main() {
         Some("downstream-api") => downstream::run(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("migrate-types-to-macro") => migrate_types::run(args),
+        Some("abi-verify") => lean_export::verify_cmd(args),
+        Some("migrate-ports-to-macro") => lean_export::migrate_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),

@@ -1761,7 +1761,7 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
     };
     for e in rd.flatten() {
         let krate = e.file_name().to_string_lossy().into_owned();
-        let Ok(text) = std::fs::read_to_string(e.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&e.path()) else {
             continue;
         };
         for line in text.lines() {
@@ -1819,6 +1819,16 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                     if let Some(s) = sym {
                         out.insert(s, (krate.clone(), p.clone()));
                     }
+                }
+            }
+        }
+        // spec 016 FR67: an attributed crate's port entries are its functions' attributes.
+        if crate::lean_export::is_attributed(&e.path())
+            && let Ok(src) = crate::lean_export::scan(&e.path())
+        {
+            for f in src.exports() {
+                for s in crate::lean_export::entry_symbols(f) {
+                    out.insert(s, (krate.clone(), f.rust.clone()));
                 }
             }
         }

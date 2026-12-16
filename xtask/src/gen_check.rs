@@ -38,6 +38,9 @@ const ABI_INPUTS: &[&str] = &[
     "xtask/src/port_sigs.rs",
     "crates/slean-rt-core/src/lean_h_exports.rs",
     "crates/slean-rt-std/src/exports.rs",
+    // spec 016 FR67, FR70: what #[lean_export] expands to and how it is checked.
+    "crates/lean-export-abi/",
+    "xtask/src/lean_export.rs",
 ];
 
 /// The generators of the tree at `root`: the fixed ones, and one per grammar module, found from
@@ -47,6 +50,20 @@ pub fn generators(root: &Path) -> Vec<Generator> {
     let with = |extra: &[&str]| {
         let mut v = strs(ABI_INPUTS);
         v.extend(strs(extra));
+        v
+    };
+    // spec 016 FR67: an attributed crate's port list is in its sources, as another's is its
+    // ports.txt.
+    let attributed: Vec<String> = std::fs::read_dir(root.join("crates"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| crate::lean_export::is_attributed(&e.path()))
+        .map(|e| format!("crates/{}/src/", e.file_name().to_string_lossy()))
+        .collect();
+    let with_ports = |extra: &[&str]| {
+        let mut v = with(extra);
+        v.extend(attributed.iter().cloned());
         v
     };
     let mut out = vec![
@@ -68,7 +85,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             args: strs(&["abi-gen", "--safe"]),
             // Every crate's ports.txt and generated exports decide which crate a module's derived
             // instances go to (spec 002 FR17).
-            inputs: with(&[
+            inputs: with_ports(&[
                 "/ports.txt",
                 "/src/gen/exports.rs",
                 "crates/lean-abi-gen/types-used.txt",
@@ -88,7 +105,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             // other entries, before the exports that port them.
             name: "closed constants".into(),
             args: strs(&["abi-gen", "--exports", "--constants"]),
-            inputs: with(&["/ports.txt"]),
+            inputs: with_ports(&["/ports.txt"]),
             // Its module line in src/lib.rs is written once, as derived/mod.rs's is, not an output.
             outputs: strs(&["/src/gen/constants.rs", "/ports.txt"]),
         },
@@ -117,7 +134,7 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         Generator {
             name: "port exports".into(),
             args: strs(&["abi-gen", "--exports", "--force"]),
-            inputs: with(&["/ports.txt"]),
+            inputs: with_ports(&["/ports.txt"]),
             outputs: strs(&["/src/gen/exports.rs"]),
         },
         Generator {
@@ -460,9 +477,13 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
         .iter()
         .filter_map(|p| {
             let (c, file) = p.strip_prefix("crates/")?.split_once('/')?;
-            (file == "ports.txt" || file == "src/gen/exports.rs").then_some(c)
+            // spec 016 FR67: an attributed crate's ports are in its sources.
+            let attributed = crate::lean_export::is_attributed(&root.join("crates").join(c))
+                && file.starts_with("src/")
+                && file.ends_with(".rs");
+            (file == "ports.txt" || file == "src/gen/exports.rs" || attributed).then_some(c)
         })
-        .filter(|c| root.join("crates").join(c).join("ports.txt").exists())
+        .filter(|c| crate::lean_export::has_ports(&root.join("crates").join(c)))
         .collect();
     // `--all` (no paths) and generator changes regenerate every crate; otherwise the named crates,
     // or none: the fingerprints then confirm every crate's exports in a second.

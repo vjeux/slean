@@ -73,5 +73,5 @@ pub fn main(args: lean_types::List<LString>) -> Result<Obj, IoError> {
         None => lean_types::Option::none(),
         Some((_, cs)) => lean_types::Option::some(list(cs.iter().map(decode_name).collect())),
     };
-    crate::env::dump_env(env, constants_q, list(opts))
+    crate::env::dump_env(env, constants_q, list(opts)).map(|()| Obj::boxed(0))
 }

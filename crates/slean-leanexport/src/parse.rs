@@ -439,24 +439,29 @@ fn initial_state(stream: lean_types::init::system::io::Stream) -> State {
 // ----- entries
 
 /// `parseItem line`.
+#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseItem", io, boxed)]
 pub fn parse_item(line: LString, s: State) -> Out<Obj> {
     out(parse_item_go(line.as_str(), s))
 }
 /// `parseItems.go`.
+#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseItems.go", io, boxed)]
 pub fn parse_items_loop(s: State) -> Out<Obj> {
     out(parse_items_go(s))
 }
 /// `parseMdata`: the metadata line, skipped.
+#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseMdata", io, boxed)]
 pub fn parse_mdata(s: State) -> Out<Obj> {
     let _ = get_line(&s)?;
     out(unit(s))
 }
 /// `parseFile`.
+#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.parseFile", io, boxed)]
 pub fn parse_file(s: State) -> Out<Obj> {
     out(parse_file_go(s))
 }
 
 /// `M.run x stream`: `x` from the state `{ stream := stream }`.
+#[lean_obj::lean_export("_private.LeanExport.Parse.0.LeanExport.Parse.M.run", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn m_run(x: Obj, stream: lean_types::init::system::io::Stream) -> Out<Obj> {
     let f = lean_obj::closure::Closure::from_obj(x);
     match lean_obj::closure::decode_est_out(
@@ -468,6 +473,7 @@ pub fn m_run(x: Obj, stream: lean_types::init::system::io::Stream) -> Out<Obj> {
 }
 
 /// `parseStream stream`: the constants of the export `stream` reads, and their order.
+#[lean_obj::lean_export("LeanExport.parseStream", io, boxed)]
 pub fn parse_stream(stream: lean_types::init::system::io::Stream) -> Result<ExportedEnv, IoError> {
     let (_, s) = parse_file_go(initial_state(stream))?;
     Ok(ExportedEnv::mk(

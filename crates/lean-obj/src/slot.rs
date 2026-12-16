@@ -92,6 +92,9 @@ fn register_any(symbol: &'static str, f: &'static (dyn Any + Send + Sync)) {
 /// `symbol`'s registered entry, if any, copied out of the lock (one function for every signature).
 #[inline(never)]
 fn lookup_any(symbol: &'static str) -> Option<&'static (dyn Any + Send + Sync)> {
+    // spec 016 FR67: the `#[lean_export]` functions' slots, registered once (before the lock:
+    // registering takes it).
+    crate::lean_export::register();
     let g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
     g.as_ref().and_then(|r| r.get(symbol)).copied()
 }

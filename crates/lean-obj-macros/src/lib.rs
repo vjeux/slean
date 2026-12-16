@@ -528,7 +528,30 @@ mod builtin;
 mod export;
 mod lean_derive;
 mod lean_enum;
+mod lean_export;
 mod lean_struct;
+
+/// spec 016 FR67: `#[lean_export("Lean.Decl.name", …)]` on a ported function: its C entries (full,
+/// `___boxed` and `_redArg` forms), slot and slot registration, from its Rust signature and the
+/// attribute's ABI arguments (lean-export-abi), expanded as `export!` expands a port; `cargo
+/// xtask abi-verify` checks them against the declaration's IR.
+#[proc_macro_attribute]
+pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
+    lean_export::expand(args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// spec 016 FR67: `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; }`, the
+/// lines of a crate's port list that name no function (a module swapped whole, a module owned, a
+/// declaration no compiled code references), read by xtask; expands to nothing.
+#[proc_macro]
+pub fn lean_ports(input: TokenStream) -> TokenStream {
+    match syn::parse::<lean_export::PortsTable>(input) {
+        Ok(_) => TokenStream::new(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
 
 /// SAFETY.md, tier 3: `#[c_entry] pub extern "C" fn slean_<name>() { … }` exports the function
 /// under its own name (`#[unsafe(no_mangle)]`) from a crate that forbids unsafe code, for a C

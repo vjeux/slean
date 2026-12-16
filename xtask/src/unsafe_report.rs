@@ -420,6 +420,9 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[];
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
 /// (spec 003 FR1).
 pub(crate) const FORBID: &[&str] = &[
+    // spec 016 FR67: what #[lean_export]'s macro and xtask share (parsing, mangling, the port
+    // block an attribute stands for): no unsafe code.
+    "lean-export-abi",
     // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
     // library setup entry a lean-obj-macros `#[c_entry]`.
     "slean-cli",

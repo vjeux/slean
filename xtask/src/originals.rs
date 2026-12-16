@@ -999,7 +999,7 @@ fn held_declarations(root: &Path) -> std::collections::BTreeSet<String> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(t) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         for l in t.lines() {
@@ -1056,7 +1056,7 @@ mod held_copy_tests {
         let crates = crate::util::repo_root().join("crates");
         let mut bad = Vec::new();
         for d in std::fs::read_dir(&crates).unwrap().flatten() {
-            if let Ok(t) = std::fs::read_to_string(d.path().join("ports.txt")) {
+            if let Ok(t) = crate::lean_export::ports_text(&d.path()) {
                 for n in super::held_copies_of_active_entries(&t) {
                     bad.push(format!("{}: {n}", d.file_name().to_string_lossy()));
                 }

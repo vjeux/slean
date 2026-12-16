@@ -31,7 +31,7 @@ pub mod env {
         _env: super::LeanEnvironment,
         _constants_q: lean_types::Option<lean_types::List<super::Name>>,
         _cli_options: lean_types::List<super::LString>,
-    ) -> Result<super::Obj, super::IoError> {
+    ) -> Result<(), super::IoError> {
         Err(super::absent())
     }
 }

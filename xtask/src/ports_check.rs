@@ -127,7 +127,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut dirs: Vec<PathBuf> = dirs.flatten().map(|d| d.path()).collect();
         dirs.sort();
         for d in dirs {
-            let Ok(text) = std::fs::read_to_string(d.join("ports.txt")) else {
+            let Ok(text) = crate::lean_export::ports_text(&d) else {
                 continue;
             };
             let krate = d
@@ -164,7 +164,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_string();
-            if let Ok(t) = std::fs::read_to_string(d.join("ports.txt")) {
+            if let Ok(t) = crate::lean_export::ports_text(&d) {
                 ports.insert(krate.clone(), t);
             }
             if let Ok(t) = std::fs::read_to_string(d.join("ports-compat.txt")) {

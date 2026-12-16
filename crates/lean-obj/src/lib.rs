@@ -34,6 +34,11 @@ extern crate self as lean_obj;
 pub use lean_obj_macros::export;
 /// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
 pub use lean_obj_macros::import;
+/// A ported declaration's C entries, declared on its Rust function (spec 016 FR67).
+pub use lean_obj_macros::lean_export;
+/// The non-function lines of a crate's port list: swapped modules, owned modules, unreferenced
+/// declarations (spec 016 FR67).
+pub use lean_obj_macros::lean_ports;
 pub use lean_obj_macros::{
     builtin_category_parenthesizer, builtin_cbv_simproc, builtin_command_elab, builtin_delab,
     builtin_do_elem_control_info, builtin_do_elem_elab, builtin_doc, builtin_dsimproc,
@@ -54,8 +59,10 @@ pub mod external;
 pub mod ffi;
 pub mod graph;
 pub mod init_snapshot;
+pub mod lean_export;
 pub mod lean_h;
 pub mod lean_main;
+mod link_section;
 pub mod monad;
 pub mod num;
 pub mod obj;

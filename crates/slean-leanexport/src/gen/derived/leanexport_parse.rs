@@ -9,10 +9,12 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 use slean_data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `LeanExport.instInhabitedExportedEnv.default`.
+#[lean_obj::lean_export("LeanExport.instInhabitedExportedEnv.default")]
 pub fn lean_export_inst_inhabited_exported_env_default() -> lean_types::lean_export::parse::ExportedEnv {
     <lean_types::lean_export::parse::ExportedEnv as Inhabited>::default_value()
 }
 /// `LeanExport.instInhabitedExportedEnv`: its default (a one-field class is its field).
+#[lean_obj::lean_export("LeanExport.instInhabitedExportedEnv")]
 pub fn lean_export_inst_inhabited_exported_env() -> lean_types::init::prelude::Inhabited<lean_types::lean_export::parse::ExportedEnv> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_export::parse::ExportedEnv> as lean_types::init::prelude::InhabitedApi<lean_types::lean_export::parse::ExportedEnv>>::mk(
         <lean_types::lean_export::parse::ExportedEnv as Inhabited>::default_value())

@@ -736,6 +736,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean-export-abi"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "lean-glue"
 version = "0.0.0"
 dependencies = [
@@ -764,6 +773,7 @@ dependencies = [
 name = "lean-obj-macros"
 version = "0.0.0"
 dependencies = [
+ "lean-export-abi",
  "lean-layout",
  "proc-macro2",
  "quote",
@@ -2500,6 +2510,7 @@ dependencies = [
  "clap",
  "cpp_demangle",
  "lean-abi-gen",
+ "lean-export-abi",
  "lean-layout",
  "memchr",
  "nix",

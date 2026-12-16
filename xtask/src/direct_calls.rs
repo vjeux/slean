@@ -294,6 +294,16 @@ pub fn exported_symbols(root: &Path) -> BTreeMap<String, String> {
         if let Ok(text) = std::fs::read_to_string(e.path().join("src/gen/exports.rs")) {
             out.extend(exported_symbols_of(&text));
         }
+        // spec 016 FR67: an attributed crate's ports define their entries next to their functions.
+        if crate::lean_export::is_attributed(&e.path())
+            && let Ok(src) = crate::lean_export::scan(&e.path())
+        {
+            out.extend(
+                src.exports()
+                    .filter(|f| crate::lean_export::is_function_port(f))
+                    .map(|f| (f.args().symbol(), f.args().lean.clone())),
+            );
+        }
     }
     out
 }
@@ -384,7 +394,7 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
     let mut dirs: Vec<_> = dirs.flatten().map(|e| e.path()).collect();
     dirs.sort();
     for d in dirs {
-        let Ok(text) = std::fs::read_to_string(d.join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d) else {
             continue;
         };
         let name = d

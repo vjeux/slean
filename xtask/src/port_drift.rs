@@ -209,7 +209,7 @@ fn ported_and_unexported(root: &Path) -> (BTreeMap<String, BTreeSet<String>>, BT
         return (out, unexported);
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         let decls: &mut BTreeSet<String> = out
@@ -444,8 +444,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if only.as_ref().is_some_and(|c| c != krate) {
             continue;
         }
-        let Ok(text) = std::fs::read_to_string(root.join("crates").join(krate).join("ports.txt"))
-        else {
+        let Ok(text) = crate::lean_export::ports_text(&root.join("crates").join(krate)) else {
             continue;
         };
         for l in text.lines() {
@@ -705,7 +704,7 @@ fn held_with_rust_callers(
     for krate in &names {
         let dir = root.join("crates").join(krate);
         let (Ok(ports), Ok(compat)) = (
-            std::fs::read_to_string(dir.join("ports.txt")),
+            crate::lean_export::ports_text(&dir),
             std::fs::read_to_string(dir.join("ports-compat.txt")),
         ) else {
             continue;

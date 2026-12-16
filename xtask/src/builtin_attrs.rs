@@ -396,8 +396,8 @@ fn decl_line(src: &str, decl: &str) -> Option<usize> {
 /// declaration, `X._@.M._hygCtx._hyg.N`) is also found by its name with the macro scope erased
 /// (`X`), the name its registrations use, when no other entry has that name.
 fn ports(root: &Path, krate: &str) -> Result<HashMap<String, String>, String> {
-    let p = root.join("crates").join(krate).join("ports.txt");
-    let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let p = root.join("crates").join(krate);
+    let text = crate::lean_export::ports_text(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     let mut out: HashMap<String, String> = text
         .lines()
         .filter(|l| !l.trim_start().starts_with('#'))

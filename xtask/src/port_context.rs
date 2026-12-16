@@ -308,7 +308,7 @@ fn ported_index(root: &Path) -> BTreeMap<String, Ported> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         let krate = d.file_name().to_string_lossy().replace('-', "_");

@@ -459,24 +459,32 @@ fn dump_inductive(base: &InductiveVal, ctx: &Context, s: State) -> Result<State,
 }
 
 /// `dumpConstant c`.
+#[lean_obj::lean_export("LeanExport.dumpConstant", io, boxed)]
 pub fn dump_constant(c: Name, ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_constant_go(&c, ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
 /// `dumpConstant.dumpRecRule rule`.
+#[lean_obj::lean_export(
+    "_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpRecRule",
+    io,
+    boxed
+)]
 pub fn dump_rec_rule_entry(rule: RecursorRule, ctx: &Context, s: State) -> M<Json> {
     let (j, s) = dump_rec_rule(&rule, ctx, s)?;
     Ok(lean_types::Prod::new(j, s))
 }
 
 /// `dumpConstant.dumpDeps e`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpDeps", io, boxed)]
 pub fn dump_deps_entry(e: Expr, ctx: &Context, s: State) -> M<lean_obj::Obj> {
     let s = dump_deps(&e, ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
 /// `dumpConstant.dumpObj fields`: `IO.println (Json.mkObj fields).compress`.
+#[lean_obj::lean_export("_private.LeanExport.Basic.0.LeanExport.dumpConstant.dumpObj", io, boxed, red_arg(x0 borrowed, x2, void), red_arg_boxed)]
 pub fn dump_obj_entry(
     fields: &lean_types::List<lean_types::Prod<lean_obj::LString, Json>>,
     _ctx: &Context,

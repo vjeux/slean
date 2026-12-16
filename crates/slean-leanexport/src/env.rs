@@ -84,6 +84,7 @@ fn init_state_go(
 }
 
 /// `initState env cliOptions`.
+#[lean_obj::lean_export("LeanExport.initState", io, boxed)]
 pub fn init_state(
     env: LeanEnvironment,
     cli_options: &lean_types::List<LString>,
@@ -95,6 +96,7 @@ pub fn init_state(
 }
 
 /// `M.run env act`: `act` with the context `{ env }` and the state `{}`.
+#[lean_obj::lean_export("LeanExport.M.run", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn m_run(env: LeanEnvironment, act: Obj) -> Result<Obj, IoError> {
     let ctx = Context::mk(env);
     let f = lean_obj::closure::Closure::from_obj(act);
@@ -107,11 +109,12 @@ pub fn m_run(env: LeanEnvironment, act: Obj) -> Result<Obj, IoError> {
 
 /// `dumpEnv env constants? cliOptions`: the metadata line, then each constant (every
 /// non-internal one of `env.constants.toList` when none are given) with its dependencies.
+#[lean_obj::lean_export("LeanExport.dumpEnv", io, boxed)]
 pub fn dump_env(
     env: LeanEnvironment,
     constants_q: lean_types::Option<lean_types::List<Name>>,
     cli_options: lean_types::List<LString>,
-) -> Result<Obj, IoError> {
+) -> Result<(), IoError> {
     let constants: Vec<Name> = match constants_q.get() {
         Some(cs) => cs.iter().cloned().collect(),
         None => {
@@ -145,7 +148,7 @@ pub fn dump_env(
             s = s.with_no_m_data_exprs(HashMapExt::empty());
             s = crate::constant::dump_constant_go(c, &ctx, s)?;
         }
-        Ok(Obj::boxed(0))
+        Ok(())
     })
 }
 

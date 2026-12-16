@@ -498,7 +498,7 @@ pub(crate) fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         for l in text.lines().map(str::trim) {
@@ -518,7 +518,7 @@ fn on_symbols(root: &Path) -> std::collections::HashSet<String> {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         for l in text.lines().map(str::trim) {
@@ -1088,7 +1088,7 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
     let mut total = 0;
     if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
         for d in dirs.flatten() {
-            let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
                 continue;
             };
             let krate = d.file_name().to_string_lossy().to_string();
