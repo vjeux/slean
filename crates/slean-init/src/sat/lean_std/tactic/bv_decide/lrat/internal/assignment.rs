@@ -9,9 +9,11 @@
 use lean_containers::hash_map::raw;
 use lean_containers::key::KeyOps;
 use lean_obj::{LArray, LByteArray, Nat, Obj, Value};
-use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
-use lean_types::lean_std::tactic::bv_decide::lrat::internal::assignment::{AssignValue, Assignment};
+use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
+use lean_types::lean_std::tactic::bv_decide::lrat::internal::assignment::{
+    AssignValue, Assignment,
+};
 use lean_types::{Boxed, BoxedApi, ByteArray, Option as LOption, OptionApi};
 
 const UNASSIGNED: u8 = 0;
@@ -35,14 +37,13 @@ impl KeyOps for NatKeys {
     }
 }
 
-/// `Option.some x`.
-fn some(x: Obj) -> Obj {
-    Obj::new_ctor(1, [x], 0).finish()
-}
-
 /// `AssignValue.ofBool b`.
 pub fn assign_value_of_bool(b: bool) -> AssignValue {
-    if b { AssignValue::True } else { AssignValue::False }
+    if b {
+        AssignValue::True
+    } else {
+        AssignValue::False
+    }
 }
 
 /// The enumeration's index.
@@ -122,7 +123,13 @@ fn get_raw(a: &Obj, atom: &Obj) -> u8 {
 
 /// The map with the atom set to `ofBool b`.
 fn insert_raw(a: Obj, atom: Obj, b: bool) -> Obj {
-    raw::insert(&NatKeys, a, atom, Obj::boxed(index(assign_value_of_bool(b)) as usize), true)
+    raw::insert(
+        &NatKeys,
+        a,
+        atom,
+        Obj::boxed(index(assign_value_of_bool(b)) as usize),
+        true,
+    )
 }
 
 /// `Assignment.get a atom`: `a.assign.getD atom .unassigned`.
