@@ -611,9 +611,13 @@ fn get_env(name: &str) -> Option<String> {
         .map(|s| s.as_str().to_string())
 }
 
-/// `TZdb.resolveZonesPaths db`: `TZDIR` first when it is set and exists.
+/// `TZdb.resolveZonesPaths db` for `TZdb.default`.
 fn resolve_zones_paths() -> Vec<String> {
-    let mut paths: Vec<String> = ZONES_PATHS.iter().map(|p| p.to_string()).collect();
+    resolve_zones_paths_of(ZONES_PATHS.iter().map(|p| p.to_string()).collect())
+}
+
+/// `TZdb.resolveZonesPaths db` (`paths`: its `zonesPaths`): `TZDIR` first when it is set and exists.
+fn resolve_zones_paths_of(mut paths: Vec<String>) -> Vec<String> {
     if let Some(d) = get_env("TZDIR")
         && !d.is_empty()
         && path_exists(&path(&d))
@@ -705,6 +709,41 @@ fn local_rules(p: &FilePath) -> IoResult<ZoneRules> {
 fn tzdb_local_zone_rules() -> IoResult<ZoneRules> {
     let p = resolve_local_path(&resolve_zones_paths())?;
     local_rules(&p)
+}
+
+/// A `TZdb`'s `zonesPaths` (the structure is its one field).
+fn zones_paths(db: &Obj) -> Vec<String> {
+    LArray::<FilePath>::cast_ref(db)
+        .iter()
+        .map(|p| p.to_string().as_str().to_string())
+        .collect()
+}
+
+/// `Std.Time.Database.TZdb.getLocalZoneRules db` (IO): `TZ` and `TZDIR` read again, as in
+/// `Database.defaultGetLocalZoneRules`, over `db`'s zoneinfo directories.
+pub fn tzdb_get_local_zone_rules(
+    db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
+) -> IoResult<ZoneRules> {
+    let p = resolve_local_path(&resolve_zones_paths_of(zones_paths(db.as_obj())))?;
+    local_rules(&p)
+}
+
+/// `Std.Time.Database.TZdb.getZoneRules db id` (IO): the rules of `id` in the first zoneinfo
+/// directory that has it (`readRulesFromDisk`).
+pub fn tzdb_get_zone_rules(
+    db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
+    id: LString,
+) -> IoResult<ZoneRules> {
+    for base in resolve_zones_paths_of(zones_paths(db.as_obj())) {
+        let p = join(&base, id.as_str());
+        if path_exists(&p) {
+            return parse_tzif_from_disk(&p, id.as_str());
+        }
+    }
+    Err(user_error(&format!(
+        "cannot find {} in the local timezone database",
+        id.as_str()
+    )))
 }
 
 // ----- the Windows database (src/Std/Time/Zoned/Database/Windows.lean)

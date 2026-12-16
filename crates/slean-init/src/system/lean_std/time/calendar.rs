@@ -7,10 +7,13 @@
 use lean_obj::{Int, Obj, Value as _};
 use lean_types::init::data::ord::basic::Ordering;
 use lean_types::lean_std::time::date::plain_date::PlainDate;
+use lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
 use lean_types::lean_std::time::date_time::timestamp::Timestamp;
 use lean_types::lean_std::time::date_time::wall_time::WallTime;
+use lean_types::lean_std::time::date_time::{DateTime, DateTimeApi as _};
 use lean_types::lean_std::time::duration::Duration;
 use lean_types::lean_std::time::internal::unit_val::UnitVal;
+use lean_types::lean_std::time::time::plain_time::PlainTime;
 
 /// Nanoseconds in one unit of each offset.
 const NANOSECOND: i64 = 1;
@@ -232,6 +235,281 @@ pub fn second_offset_compare(a: &UnitVal, b: &UnitVal) -> Ordering {
 /// `Std.Time.Year.instOrdOffset`'s `compare` (a year offset is an `Int`).
 pub fn year_offset_compare(a: &Int, b: &Int) -> Ordering {
     compare(a, b)
+}
+
+// ----- Duration, PlainTime, PlainDateTime and DateTime arithmetic (src/Std/Time/Duration.lean,
+// Time/PlainTime.lean, DateTime/PlainDateTime.lean, DateTime.lean) and the unit conversions they
+// use (Date/Unit/Day.lean, Week.lean, Time/Unit/Basic.lean)
+
+shifts! { Duration:
+    /// `Std.Time.Duration.addNanoseconds t s`: `t.add (ofNanoseconds s)`.
+    duration_add_nanoseconds = NANOSECOND, false;
+    /// `Std.Time.Duration.subNanoseconds t s`: `t.sub (ofNanoseconds s)`.
+    duration_sub_nanoseconds = NANOSECOND, true;
+    /// `Std.Time.Duration.addMilliseconds t s`.
+    duration_add_milliseconds = MILLISECOND, false;
+    /// `Std.Time.Duration.subMilliseconds t s`.
+    duration_sub_milliseconds = MILLISECOND, true;
+    /// `Std.Time.Duration.addSeconds t s`: `t.add (ofSeconds s)`.
+    duration_add_seconds = SECOND, false;
+    /// `Std.Time.Duration.subSeconds t s`.
+    duration_sub_seconds = SECOND, true;
+    /// `Std.Time.Duration.addMinutes t m`: `t.addSeconds m.toSeconds`.
+    duration_add_minutes = MINUTE, false;
+    /// `Std.Time.Duration.subMinutes t m`.
+    duration_sub_minutes = MINUTE, true;
+    /// `Std.Time.Duration.addHours t h`.
+    duration_add_hours = HOUR, false;
+    /// `Std.Time.Duration.subHours t h`.
+    duration_sub_hours = HOUR, true;
+    /// `Std.Time.Duration.addDays t d`.
+    duration_add_days = DAY, false;
+    /// `Std.Time.Duration.subDays t d`.
+    duration_sub_days = DAY, true;
+    /// `Std.Time.Duration.addWeeks t w`.
+    duration_add_weeks = WEEK, false;
+    /// `Std.Time.Duration.subWeeks t w`.
+    duration_sub_weeks = WEEK, true;
+}
+
+/// `Std.Time.Duration.add t₁ t₂`: `ofNanoseconds (toNanoseconds t₁ + toNanoseconds t₂)`.
+pub fn duration_add(t1: &Duration, t2: &Duration) -> Duration {
+    Duration::from_obj(plus(t1.as_obj(), duration(t2, false)))
+}
+
+/// `Std.Time.Duration.sub t₁ t₂`: `t₁.add t₂.neg`.
+pub fn duration_sub(t1: &Duration, t2: &Duration) -> Duration {
+    Duration::from_obj(plus(t1.as_obj(), duration(t2, true)))
+}
+
+/// `Std.Time.Duration.ofSeconds s`: `s` seconds and no nanosecond.
+pub fn duration_of_seconds(s: UnitVal) -> Duration {
+    Duration::from_obj(Obj::new_ctor(0, [s.into_obj(), Int::from_i64(0).into_obj()], 0).finish())
+}
+
+/// `PlainTime.toNanoseconds time`.
+fn plain_time_nanos(t: &PlainTime) -> Int {
+    let c = t.as_obj().ctor().expect("a PlainTime");
+    let f = |k: usize, unit: i64| Int::cast_ref(c.field(k)).mul(&Int::from_i64(unit));
+    f(0, HOUR)
+        .add(&f(1, MINUTE))
+        .add(&f(2, SECOND))
+        .add(Int::cast_ref(c.field(3)))
+}
+
+/// `PlainTime.ofNanoseconds n`.
+fn plain_time_of(n: &Int) -> PlainTime {
+    let n = i128::from(n.to_i64().expect("nanoseconds that fit 64 bits"));
+    super::date_time::plain_time_of_nanos(n)
+}
+
+/// `PlainTime.toMilliseconds time` (the nanoseconds truncated to milliseconds).
+fn plain_time_millis(t: &PlainTime) -> Int {
+    let c = t.as_obj().ctor().expect("a PlainTime");
+    let f = |k: usize, unit: i64| Int::cast_ref(c.field(k)).mul(&Int::from_i64(unit));
+    let ns = Int::cast_ref(c.field(3)).to_i64().unwrap_or(0);
+    f(0, 3_600_000)
+        .add(&f(1, 60_000))
+        .add(&f(2, 1_000))
+        .add(&Int::from_i64(ns / 1_000_000))
+}
+
+macro_rules! time_shifts {
+    ($($(#[$doc:meta])* $name:ident = $unit:expr, $sub:expr;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $name(time: &PlainTime, n: &UnitVal) -> PlainTime {
+                plain_time_of(&plain_time_nanos(time).add(&units(n, $unit, $sub)))
+            }
+        )*
+    };
+}
+
+time_shifts! {
+    /// `Std.Time.PlainTime.addSeconds time s`: `ofNanoseconds (time.toNanoseconds +
+    /// s.toNanoseconds)`, wrapping around the day.
+    plain_time_add_seconds = SECOND, false;
+    /// `Std.Time.PlainTime.subSeconds time s`: `addSeconds time (-s)`.
+    plain_time_sub_seconds = SECOND, true;
+    /// `Std.Time.PlainTime.addMinutes time m`.
+    plain_time_add_minutes = MINUTE, false;
+    /// `Std.Time.PlainTime.subMinutes time m`.
+    plain_time_sub_minutes = MINUTE, true;
+    /// `Std.Time.PlainTime.addHours time h`.
+    plain_time_add_hours = HOUR, false;
+    /// `Std.Time.PlainTime.subHours time h`.
+    plain_time_sub_hours = HOUR, true;
+    /// `Std.Time.PlainTime.addNanoseconds time n`.
+    plain_time_add_nanoseconds = NANOSECOND, false;
+    /// `Std.Time.PlainTime.subNanoseconds time n`.
+    plain_time_sub_nanoseconds = NANOSECOND, true;
+}
+
+/// `Std.Time.PlainTime.addMilliseconds time ms`: `ofMilliseconds (time.toMilliseconds + ms)`,
+/// which drops the time's nanoseconds below a millisecond.
+pub fn plain_time_add_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
+    let total = plain_time_millis(time).add(Int::cast_ref(ms.as_obj()));
+    plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
+}
+
+/// `Std.Time.PlainTime.subMilliseconds time ms`: `addMilliseconds time (-ms)`.
+pub fn plain_time_sub_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
+    let total = plain_time_millis(time).sub(Int::cast_ref(ms.as_obj()));
+    plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
+}
+
+/// A date-time's wall time in nanoseconds, moved by `delta` nanoseconds, back as a date-time
+/// (`PlainDateTime.addNanoseconds dt n`: `ofWallTime (dt.toWallTime + n)`).
+fn date_time_plus(dt: &PlainDateTime, delta: &Int) -> PlainDateTime {
+    let delta = i128::from(delta.to_i64().expect("nanoseconds that fit 64 bits"));
+    super::date_time::plain_date_time_of_wall(super::date_time::plain_date_time_to_wall(dt) + delta)
+}
+
+macro_rules! date_time_shifts {
+    ($($(#[$doc:meta])* $name:ident = $unit:expr, $sub:expr;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $name(dt: PlainDateTime, n: &UnitVal) -> PlainDateTime {
+                date_time_plus(&dt, &units(n, $unit, $sub))
+            }
+        )*
+    };
+}
+
+date_time_shifts! {
+    /// `Std.Time.PlainDateTime.addNanoseconds dt n`: `ofWallTime (dt.toWallTime + n)`.
+    plain_date_time_add_nanoseconds = NANOSECOND, false;
+    /// `Std.Time.PlainDateTime.subNanoseconds dt n`.
+    plain_date_time_sub_nanoseconds = NANOSECOND, true;
+    /// `Std.Time.PlainDateTime.addMilliseconds dt ms`.
+    plain_date_time_add_milliseconds = MILLISECOND, false;
+    /// `Std.Time.PlainDateTime.subMilliseconds dt ms`.
+    plain_date_time_sub_milliseconds = MILLISECOND, true;
+    /// `Std.Time.PlainDateTime.addSeconds dt s`.
+    plain_date_time_add_seconds = SECOND, false;
+    /// `Std.Time.PlainDateTime.subSeconds dt s`.
+    plain_date_time_sub_seconds = SECOND, true;
+    /// `Std.Time.PlainDateTime.addMinutes dt m`.
+    plain_date_time_add_minutes = MINUTE, false;
+    /// `Std.Time.PlainDateTime.subMinutes dt m`.
+    plain_date_time_sub_minutes = MINUTE, true;
+    /// `Std.Time.PlainDateTime.addHours dt h`.
+    plain_date_time_add_hours = HOUR, false;
+    /// `Std.Time.PlainDateTime.subHours dt h`.
+    plain_date_time_sub_hours = HOUR, true;
+}
+
+/// `{ dt with date := f dt.date }`.
+fn with_date(dt: &PlainDateTime, f: impl FnOnce(PlainDate) -> PlainDate) -> PlainDateTime {
+    let c = dt.as_obj().ctor().expect("a PlainDateTime");
+    let date = f(PlainDate::from_obj(c.field(0).clone()));
+    PlainDateTime::from_obj(Obj::new_ctor(0, [date.into_obj(), c.field(1).clone()], 0).finish())
+}
+
+/// `Std.Time.PlainDateTime.addDays dt days`: `{ dt with date := dt.date.addDays days }`.
+pub fn plain_date_time_add_days(dt: PlainDateTime, days: &UnitVal) -> PlainDateTime {
+    with_date(&dt, |d| date_plus(d, val(days)))
+}
+
+/// `Std.Time.PlainDateTime.subDays dt days`.
+pub fn plain_date_time_sub_days(dt: PlainDateTime, days: &UnitVal) -> PlainDateTime {
+    with_date(&dt, |d| date_plus(d, -val(days)))
+}
+
+/// `Std.Time.PlainDateTime.addWeeks dt weeks`.
+pub fn plain_date_time_add_weeks(dt: PlainDateTime, weeks: &UnitVal) -> PlainDateTime {
+    with_date(&dt, |d| date_plus(d, 7 * val(weeks)))
+}
+
+/// `Std.Time.PlainDateTime.subWeeks dt weeks`.
+pub fn plain_date_time_sub_weeks(dt: PlainDateTime, weeks: &UnitVal) -> PlainDateTime {
+    with_date(&dt, |d| date_plus(d, -7 * val(weeks)))
+}
+
+/// A date-time `n` units of `unit` nanoseconds later or earlier: `.ofTimestamp (dt.timestamp ± n)
+/// dt.rules`.
+fn zoned_plus(dt: &DateTime, delta: Int) -> DateTime {
+    let ts = Timestamp::from_obj(plus(dt.timestamp().as_obj(), delta));
+    super::date_time::of_timestamp(ts, dt.rules().clone())
+}
+
+macro_rules! zoned_shifts {
+    ($($(#[$doc:meta])* $name:ident = $unit:expr, $sub:expr;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $name(dt: DateTime, n: &UnitVal) -> DateTime {
+                zoned_plus(&dt, units(n, $unit, $sub))
+            }
+        )*
+    };
+}
+
+zoned_shifts! {
+    /// `Std.Time.DateTime.addNanoseconds dt n`: `.ofTimestamp (dt.timestamp + n) dt.rules`.
+    date_time_add_nanoseconds = NANOSECOND, false;
+    /// `Std.Time.DateTime.subNanoseconds dt n`.
+    date_time_sub_nanoseconds = NANOSECOND, true;
+    /// `Std.Time.DateTime.addMilliseconds dt ms`.
+    date_time_add_milliseconds = MILLISECOND, false;
+    /// `Std.Time.DateTime.subMilliseconds dt ms`.
+    date_time_sub_milliseconds = MILLISECOND, true;
+    /// `Std.Time.DateTime.addSeconds dt s`.
+    date_time_add_seconds = SECOND, false;
+    /// `Std.Time.DateTime.subSeconds dt s`.
+    date_time_sub_seconds = SECOND, true;
+    /// `Std.Time.DateTime.addMinutes dt m`.
+    date_time_add_minutes = MINUTE, false;
+    /// `Std.Time.DateTime.subMinutes dt m`.
+    date_time_sub_minutes = MINUTE, true;
+    /// `Std.Time.DateTime.addHours dt h`.
+    date_time_add_hours = HOUR, false;
+    /// `Std.Time.DateTime.subHours dt h`.
+    date_time_sub_hours = HOUR, true;
+    /// `Std.Time.DateTime.addDays dt d`.
+    date_time_add_days = DAY, false;
+    /// `Std.Time.DateTime.subDays dt d`.
+    date_time_sub_days = DAY, true;
+    /// `Std.Time.DateTime.addWeeks dt w`.
+    date_time_add_weeks = WEEK, false;
+    /// `Std.Time.DateTime.subWeeks dt w`.
+    date_time_sub_weeks = WEEK, true;
+}
+
+macro_rules! conversions {
+    ($($(#[$doc:meta])* $name:ident = $factor:expr;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $name(n: &UnitVal) -> UnitVal {
+                UnitVal::from_obj(Int::cast_ref(n.as_obj()).mul(&Int::from_i64($factor)).into_obj())
+            }
+        )*
+    };
+}
+
+conversions! {
+    /// `Std.Time.Day.Offset.toSeconds days`: `days.mul 86400`.
+    day_offset_to_seconds = 86_400;
+    /// `Std.Time.Week.Offset.toDays weeks`: `weeks.mul 7`.
+    week_offset_to_days = 7;
+    /// `Std.Time.Hour.Offset.toSeconds hours`: `hours.mul 3600`.
+    hour_offset_to_seconds = 3_600;
+    /// `Std.Time.Minute.Offset.toSeconds minutes`: `minutes.mul 60`.
+    minute_offset_to_seconds = 60;
+}
+
+compares! {
+    /// `Std.Time.Weekday.instOrdOrdinal`'s `compare` (`Bounded.LE 1 7`'s).
+    weekday_ordinal_compare;
+}
+
+/// `Std.Time.Second.instOrdOrdinal`'s `compare` (`Bounded.LE 0 _`'s, whatever `leap`).
+pub fn second_ordinal_compare(_leap: bool, a: &Obj, b: &Obj) -> Ordering {
+    compare(Int::cast_ref(a), Int::cast_ref(b))
+}
+
+/// `Std.Time.Weekday.toOrdinal day`: Monday 1 … Sunday 7.
+pub fn weekday_to_ordinal(day: lean_types::lean_std::time::date::unit::weekday::Weekday) -> Obj {
+    Int::from_i64(day as i64 + 1).into_obj()
 }
 
 #[cfg(test)]

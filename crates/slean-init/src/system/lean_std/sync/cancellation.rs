@@ -63,10 +63,6 @@ fn leaf() -> Obj {
     Obj::boxed(1)
 }
 
-fn is_leaf(t: &Obj) -> bool {
-    t.ctor().is_none()
-}
-
 /// `Impl.inner size k v l r`.
 fn inner(size: usize, k: &Obj, v: &Obj, l: Obj, r: Obj) -> Obj {
     Obj::new_ctor(0, [Obj::boxed(size), k.clone(), v.clone(), l, r], 0).finish()
@@ -417,7 +413,7 @@ mod tests {
                 assert_eq!(got, left);
                 assert!(tree_get(&t, x).is_none());
             }
-            assert!(is_leaf(&t));
+            assert!(node(&t).is_none());
         }
         // erasing a key that is absent changes nothing
         let t = balanced(0, 10);

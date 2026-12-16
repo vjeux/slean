@@ -101,3 +101,54 @@
 >=4.37 _private.Std.Time.Format.Basic.0.Std.Time.parseWith = pending
 >=4.37 runST = pending
 # ---- end of port-drift 4.37 ----
+
+# ---- runtime (system lane): ports whose Lean source differs on another version, where the compiled
+# original runs (spec 036 FR2) ----
+# <= v4.34: ST.Prim.Ref.set is an extern (`lean_st_ref_set`), which modifyUnsafe and modifyGetUnsafe
+# put through.
+<=4.34 ST.Prim.Ref.set = pending
+<=4.34 ST.Prim.Ref.modifyUnsafe = pending
+<=4.34 ST.Prim.Ref.modifyGetUnsafe = pending
+# <= v4.35: a CancellationContext has no `parent?`, and Bounded.close wakes no producer.
+<=4.35 Std.CancellationContext.cancel = pending
+<=4.35 Std.Channel.new = pending
+<=4.35 Std.Channel.send = pending
+<=4.35 Std.Channel.recv = pending
+<=4.35 Std.Channel.sync = pending
+<=4.35 Std.Channel.Sync.send = pending
+<=4.35 Std.Channel.forAsync = pending
+# v4.37: Offset.toIsoString prints seconds, and PlainDateTime.ofWallTime and Format.Basic's
+# formatter are rewritten.
+>=4.37 Std.Time.TimeZone.Offset.toIsoString = pending
+>=4.37 Std.Time.DateTime.ofTimestamp = pending
+>=4.37 Std.Time.DateTime.now = pending
+>=4.37 Std.Time.PlainDate.now = pending
+>=4.37 Std.Time.DateTime.toISO8601String = pending
+>=4.37 Std.Time.DateTime.fromISO8601String = pending
+>=4.37 Std.Time.DateTime.toLeanDateTimeWithIdentifierString = pending
+>=4.37 Std.Time.PlainDateTime.toLeanDateTimeString = pending
+>=4.37 Std.Time.PlainTime.toLeanTime24Hour = pending
+>=4.37 Std.Time.DateTime.addNanoseconds = pending
+>=4.37 Std.Time.DateTime.subNanoseconds = pending
+>=4.37 Std.Time.DateTime.addMilliseconds = pending
+>=4.37 Std.Time.DateTime.subMilliseconds = pending
+>=4.37 Std.Time.DateTime.addSeconds = pending
+>=4.37 Std.Time.DateTime.subSeconds = pending
+>=4.37 Std.Time.DateTime.addMinutes = pending
+>=4.37 Std.Time.DateTime.subMinutes = pending
+>=4.37 Std.Time.DateTime.addHours = pending
+>=4.37 Std.Time.DateTime.subHours = pending
+>=4.37 Std.Time.DateTime.addDays = pending
+>=4.37 Std.Time.DateTime.subDays = pending
+>=4.37 Std.Time.DateTime.addWeeks = pending
+>=4.37 Std.Time.DateTime.subWeeks = pending
+>=4.37 Std.Time.PlainDateTime.addNanoseconds = pending
+>=4.37 Std.Time.PlainDateTime.subNanoseconds = pending
+>=4.37 Std.Time.PlainDateTime.addMilliseconds = pending
+>=4.37 Std.Time.PlainDateTime.subMilliseconds = pending
+>=4.37 Std.Time.PlainDateTime.addSeconds = pending
+>=4.37 Std.Time.PlainDateTime.subSeconds = pending
+>=4.37 Std.Time.PlainDateTime.addMinutes = pending
+>=4.37 Std.Time.PlainDateTime.subMinutes = pending
+>=4.37 Std.Time.PlainDateTime.addHours = pending
+>=4.37 Std.Time.PlainDateTime.subHours = pending

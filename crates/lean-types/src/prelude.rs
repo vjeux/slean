@@ -2167,6 +2167,7 @@ pub use crate::generated::lean_std::time::format::modifier::YearApi as _;
 pub use crate::generated::lean_std::time::internal::unit_val::UnitValApi as _;
 pub use crate::generated::lean_std::time::time::plain_time::PlainTimeApi as _;
 pub use crate::generated::lean_std::time::zoned::database::t_zdb::TZSpecApi as _;
+pub use crate::generated::lean_std::time::zoned::database::t_zdb::TZdbApi as _;
 pub use crate::generated::lean_std::time::zoned::database::tz_if::HeaderApi as _;
 pub use crate::generated::lean_std::time::zoned::database::tz_if::LeapSecondApi as _;
 pub use crate::generated::lean_std::time::zoned::database::tz_if::LocalTimeTypeApi as _;
