@@ -28,7 +28,35 @@ pub fn is_wp_monad(m: &mut MetaM<'_>, mo: &Expr) -> MetaResult<bool> {
         |m| {
             lean_obj::except::try_catch(
                 m,
-                |m| Ok(synth_instance_opt_q(m, WP_MONAD.get(), &[Some(mo.clone())])?.is_some()),
+                |m| {
+                    slean_version::if_else_ge_4_36!({
+                        Ok(synth_instance_opt_q(m, WP_MONAD.get(), &[Some(mo.clone())])?.is_some())
+                    } else {
+                        // v4.35 (spec 036 FR4): `let wpm ← mkConstWithFreshMVarLevels ``WPMonad;
+                        // let (args, _, _) ← forallMetaTelescopeReducing (← inferType wpm);
+                        // unless ← isDefEq args[0]! m do return false;
+                        // return (← synthInstance? (mkAppN wpm args)).isSome`, in the caller's
+                        // metavariable context.
+                        let wpm = slean_tactic::calls::mk_const_with_fresh_mvar_levels(
+                            m,
+                            WP_MONAD.get().clone(),
+                        )?;
+                        let ty = m.infer_type(wpm.clone())?;
+                        let (args, _, _) =
+                            slean_tactic::calls::forall_meta_telescope_reducing(m, ty, None)?;
+                        let Some(a0) = args.first().cloned() else {
+                            return Ok(false);
+                        };
+                        if !m.is_def_eq(a0, mo.clone())? {
+                            return Ok(false);
+                        }
+                        Ok(slean_tactic::calls::synth_instance_q(
+                            m,
+                            crate::util::mk_app_n(wpm, &args),
+                        )?
+                        .is_some())
+                    })
+                },
                 |_, _| Ok(false),
             )
         },

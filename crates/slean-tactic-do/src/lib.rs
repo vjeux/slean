@@ -17,9 +17,10 @@
 pub mod derived;
 slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-tactic-do.rs";);
 
-// spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled originals
-// run there; the modules below are built on v4.36 only.
-slean_version::if_ge_4_36! {
+// spec 036: every port is held on <= v4.34 and >= v4.37 (ports-compat.txt), the compiled originals
+// run there; on v4.35 only the ports whose source v4.35 changed are held (port-drift); the modules
+// below are built on v4.35 and v4.36.
+slean_version::if_ge_4_35! {
     slean_version::if_lt_4_37! {
         pub mod compat_entries;
         pub mod do_;

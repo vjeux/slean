@@ -472,6 +472,7 @@ crate::name! {
     KIND_BOT = "Lean.Order.term⊥",
     KIND_CONTRACT_E_POSTS = "Lean.Parser.Term.contractEPosts",
     KIND_TRIPLE_EXCEPT_POST = "Std.WP.tripleExceptPost",
+    KIND_TRIPLE_NOTATION = "Std.WP.tripleNotation",
     KIND_TACTIC_SKIP = "Lean.Parser.Tactic.skip",
     KIND_TACTIC_PAREN_C = "Lean.Parser.Tactic.paren",
     KIND_CMD_IN = "Lean.Parser.Command.in",
@@ -593,18 +594,40 @@ pub fn expand_def_contract(
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(val.clone(), KIND_CONTRACT_DECL_VAL.get()) {
         return (Err(unsupported()), st);
     }
+    // spec 036 FR4: v4.35's `contractDeclVal` has no `many throwsClause` (its `declVal` is child 3),
+    // a contract-free value just loses its wrapper there, and its spec theorem's triple has no
+    // exception postcondition (`⦃P⦄ f args ⦃fun b => Q⦄`, `Std.WP.tripleNotation`).
+    let v436 = slean_version::LEAN_MINOR >= 36;
     let given = arg(&val, 0);
     let requires = arg(&val, 1);
     let ensures = arg(&val, 2);
-    let throws = arg(&val, 3);
+    let throws = if v436 {
+        arg(&val, 3)
+    } else {
+        Syntax::node(
+            lean_types::init::prelude::SourceInfo::none(),
+            null_kind(),
+            LArray::new(),
+        )
+    };
+    let decl_val_idx = if v436 { 4 } else { 3 };
     if is_none(&given)
         && is_none(&requires)
         && is_none(&ensures)
         && slean_init::core_data::init::prelude::syntax_get_num_args(&throws).to_small() == Some(0)
     {
-        return (Err(unsupported()), st);
+        if v436 {
+            return (Err(unsupported()), st);
+        }
+        // v4.35: `return stx.setArg 1 (decl.setArg 3 val[3])`.
+        let out = slean_init::core_data::init::syntax::syntax_set_arg(
+            stx.clone(),
+            &n(1),
+            slean_init::core_data::init::syntax::syntax_set_arg(decl.clone(), &n(3), arg(&val, 3)),
+        );
+        return (Ok(out), st);
     }
-    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, 4), ctx) {
+    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, decl_val_idx), ctx) {
         Ok(r) => r,
         Err(e) => return (Err(e), st),
     };
@@ -633,9 +656,11 @@ pub fn expand_def_contract(
         return (
             Err(MacroException::error(
                 r,
-                lean_obj::LString::new(
-                    "`given`/`requires`/`ensures`/`throws` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them.",
-                ),
+                lean_obj::LString::new(if v436 {
+                    "`given`/`requires`/`ensures`/`throws` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them."
+                } else {
+                    "`given`/`requires`/`ensures` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them."
+                }),
             )),
             st,
         );
@@ -761,21 +786,37 @@ pub fn expand_def_contract(
             eposts,
         ]),
     );
-    let triple = q.node(
-        KIND_TRIPLE_EXCEPT_POST.get(),
-        vec![
-            q.atom("⦃"),
-            pre,
-            q.atom("⦄"),
-            q.null(vec![]),
-            q.node(KIND_APP_C.get(), vec![f_id.clone(), q.null(args)]),
-            q.atom("⦃"),
-            post,
-            q.atom(";"),
-            gadget,
-            q.atom("⦄"),
-        ],
-    );
+    let triple = if v436 {
+        q.node(
+            KIND_TRIPLE_EXCEPT_POST.get(),
+            vec![
+                q.atom("⦃"),
+                pre,
+                q.atom("⦄"),
+                q.null(vec![]),
+                q.node(KIND_APP_C.get(), vec![f_id.clone(), q.null(args)]),
+                q.atom("⦃"),
+                post,
+                q.atom(";"),
+                gadget,
+                q.atom("⦄"),
+            ],
+        )
+    } else {
+        q.node(
+            KIND_TRIPLE_NOTATION.get(),
+            vec![
+                q.atom("⦃"),
+                pre,
+                q.atom("⦄"),
+                q.null(vec![]),
+                q.node(KIND_APP_C.get(), vec![f_id.clone(), q.null(args)]),
+                q.atom("⦃"),
+                post,
+                q.atom("⦄"),
+            ],
+        )
+    };
     let f_str = slean_init::core_data::init::data::to_string::name::name_to_string(f_name, true);
     let msg_str = format!(
         "unproved verification conditions for the contract of `{}{}",

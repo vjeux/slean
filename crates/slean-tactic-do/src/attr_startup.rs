@@ -316,7 +316,11 @@ pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
     slean_meta::startup::register_builtin_attribute(
         name_of(&["Lean", "Elab", "Tactic", "Do", "SpecAttr", "mkSpecAttr"]),
         name_of(&["spec"]),
-        "Marks Hoare triple specifications and simp theorems for use with `vcgen`",
+        slean_version::if_else_ge_4_36!({
+            "Marks Hoare triple specifications and simp theorems for use with `vcgen`"
+        } else {
+            "Marks Hoare triple specifications and simp theorems for use with `mvcgen` tactics"
+        }),
         lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
         imports::spec_attr_add(
             Obj::boxed(1),

@@ -1214,6 +1214,28 @@ fn apply_ports_compat(
             }
         }
     }
+    // spec 036 FR2: a line naming a Rust function for a declaration ports.txt lacks ports it on
+    // this version: a declaration only an older or newer version has (v4.35's private
+    // `projectsBotOrTop`, which v4.36 replaced), so that it does not run as a compiled original
+    // there. The version's IR still has to define it: one it lacks is skipped like any other.
+    let mut added: Vec<&String> = compat
+        .iter()
+        .filter(|(d, r)| !matched.contains(*d) && !matches!(r.as_str(), "pending" | "hold"))
+        .map(|(d, _)| d)
+        .collect();
+    added.sort();
+    for d in added {
+        matched.insert(d.clone());
+        ports.push(lean_abi_gen::calls::exports::Port {
+            lean: d.clone(),
+            rust: compat[d].clone(),
+            unchecked: false,
+            value_only: false,
+            via: None,
+            ir: false,
+            pending: false,
+        });
+    }
 }
 
 /// spec 036 FR2: whether a crate's hand-written port of `decl` makes the module of `decl` the crate's
@@ -2113,12 +2135,14 @@ fn write_exports(
                 v36_lam_by_module.remove("Lean.Elab.BindersUtil");
                 module_only.remove("Lean.Elab.BindersUtil");
             }
-            // `Lean.Elab.Tactic.VCGen.*` + `Lean.Elab.Tactic.Do.*` (`slean-tactic-do`) underwent
-            // a wholesale lemma/WP rewrite between v4.35 and v4.36 (`Std.WP` / `Lean.Order`).
+            // `Lean.Elab.Tactic.VCGen.*` + `Lean.Elab.Tactic.Do.*` (`slean-tactic-do`): on <= v4.34
+            // its Rust is left out (lib.rs); v4.35 runs its ports, the drifted ones held or gated.
             let vcgen_do: Vec<String> = by_module
                 .keys()
                 .filter(|m| {
-                    m.starts_with("Lean.Elab.Tactic.VCGen") || m.starts_with("Lean.Elab.Tactic.Do")
+                    minor.minor() <= 34
+                        && (m.starts_with("Lean.Elab.Tactic.VCGen")
+                            || m.starts_with("Lean.Elab.Tactic.Do"))
                 })
                 .cloned()
                 .collect();
@@ -7815,6 +7839,27 @@ mod tests {
             ]
         );
         assert_eq!(matched.len(), 3);
+        // A line naming a Rust function for a declaration ports.txt lacks (one only this version
+        // has) adds its port; a hold of such a declaration adds nothing.
+        let mut ports = lean_abi_gen::calls::exports::read_ports("A.k = a::k\n").unwrap();
+        let compat: std::collections::HashMap<String, String> = [
+            ("A.old".to_string(), "a::old_v435".to_string()),
+            ("A.gone".to_string(), "hold".to_string()),
+        ]
+        .into();
+        let mut matched = Default::default();
+        super::apply_ports_compat(&mut ports, &compat, &Default::default(), &mut matched);
+        let got: Vec<(String, String)> = ports
+            .iter()
+            .map(|p| (p.lean.clone(), p.rust.clone()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("A.k".to_string(), "a::k".to_string()),
+                ("A.old".to_string(), "a::old_v435".to_string()),
+            ]
+        );
         // A generated `._boxed_const_N` (no IR declaration) is ported on the version.
         let ir: std::collections::BTreeSet<String> = ["A.f".to_string()].into();
         assert!(super::version_port_exists(&ir, "A.f", "a::f"));

@@ -52,6 +52,14 @@ pub fn projects_rewritable_operand(rhs: &Expr) -> bool {
     }
 }
 
+/// v4.35's `projectsBotOrTop rhs` (`LatticeOp.lean`): whether a projection application
+/// `@Prod.fst/snd eh et epost x₁ … xₙ` projects a `⊥`/`⊤` tuple.
+pub fn projects_bot_or_top(rhs: &Expr) -> bool {
+    get_app_args(rhs)
+        .get(2)
+        .is_some_and(|epost| is_app_of(epost, BOT.get()) || is_app_of(epost, TOP.get()))
+}
+
 /// `mkExcessArgsFrameApply introThm opAs pre ss`: the terminal `introThm` applied to
 /// `frame ⊑ opAs`, turned into a proof of `pre ⊑ opAs s₁ … sₙ`.
 pub fn mk_excess_args_frame_apply(
@@ -362,6 +370,11 @@ lean_obj::import! {
     /// `fun _ => true`, the default `LatticeOp.applies?` (its lambda is ported below, so the
     /// closure is over the Rust function: an instance's closures are compactable, PORTING.md).
     pap fn applies_always_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_meet___lam__0___boxed" / 1;
+}
+// spec 036 FR4: v4.36 added `LatticeOp.and`, `.exists` and `.iSup` and replaced v4.35's
+// `projectsBotOrTop` by `projectsRewritableOperand`: each version's own `applies?` entries.
+slean_version::if_else_ge_4_36!({
+lean_obj::import! {
     /// `LatticeOp.exists`'s `applies?`.
     pap fn exists_applies_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_exists___lam__0___boxed" / 1;
     /// `LatticeOp.iSup`'s `applies?`.
@@ -369,6 +382,12 @@ lean_obj::import! {
     /// `projectsRewritableOperand`, `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`.
     pap fn projects_rewritable_operand_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsRewritableOperand___boxed" / 1;
 }
+} else {
+lean_obj::import! {
+    /// v4.35's `projectsBotOrTop`, `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`.
+    pap fn projects_bot_or_top_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsBotOrTop___boxed" / 1;
+}
+});
 
 /// `fun _ => true`, the default `LatticeOp.applies?`.
 static APPLIES_ALWAYS: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -430,7 +449,7 @@ static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         "Lean.Order.himp",
         2,
         &["Lean.Order.himp_apply"],
-        Some("Lean.Order.le_himp_of_meet_le_left"),
+        Some(slean_version::if_else_ge_4_36!({ "Lean.Order.le_himp_of_meet_le_left" } else { "Lean.Order.le_himp" })),
         APPLIES_ALWAYS.get().clone(),
     )
 });
@@ -439,7 +458,7 @@ static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| 
         "Lean.Order.CompleteLattice.ofProp",
         2,
         &["Lean.Order.CompleteLattice.ofProp_apply"],
-        Some("Lean.Order.CompleteLattice.top_le_ofProp"),
+        Some(slean_version::if_else_ge_4_36!({ "Lean.Order.CompleteLattice.top_le_ofProp" } else { "Lean.Order.top_le_ofProp" })),
         APPLIES_ALWAYS.get().clone(),
     )
 });
@@ -461,6 +480,7 @@ static LATTICE_OP_AND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         APPLIES_ALWAYS.get().clone(),
     )
 });
+slean_version::if_ge_4_36! {
 static LATTICE_OP_EXISTS: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Exists",
@@ -470,14 +490,19 @@ static LATTICE_OP_EXISTS: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(exists_applies_pap()),
     )
 });
+}
 static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Lean.Order.PreservesSup.upperAdjoint",
         2,
-        &[
-            "Lean.Order.FrameOp.upperAdjoint_pointwise_apply",
-            "Lean.Order.FrameOp.upperAdjoint_ignore",
-        ],
+        slean_version::if_else_ge_4_36!({
+            &[
+                "Lean.Order.FrameOp.upperAdjoint_pointwise_apply",
+                "Lean.Order.FrameOp.upperAdjoint_ignore",
+            ]
+        } else {
+            &[]
+        }),
         Some("Lean.Order.PreservesSup.le_upperAdjoint"),
         APPLIES_ALWAYS.get().clone(),
     )
@@ -491,6 +516,7 @@ static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         APPLIES_ALWAYS.get().clone(),
     )
 });
+slean_version::if_ge_4_36! {
 static LATTICE_OP_I_SUP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Lean.Order.iSup",
@@ -500,22 +526,40 @@ static LATTICE_OP_I_SUP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(i_sup_applies_pap()),
     )
 });
+}
+/// `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`: v4.36's `projectsRewritableOperand`,
+/// v4.35's `projectsBotOrTop`.
 static PROJECTS_REWRITABLE_OPERAND: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(projects_rewritable_operand_pap()));
+    lean_obj::LeanLazy::new(|| {
+        slean_version::if_else_ge_4_36!({
+            lean_obj::Value::into_obj(projects_rewritable_operand_pap())
+        } else {
+            lean_obj::Value::into_obj(projects_bot_or_top_pap())
+        })
+    });
 static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Prod.fst",
         3,
-        &[
-            "Lean.Order.Prod.fst_bot",
-            "Lean.Order.Prod.fst_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_fst",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_fst",
-        ],
+        slean_version::if_else_ge_4_36!({
+            &[
+                "Lean.Order.Prod.fst_bot",
+                "Lean.Order.Prod.fst_top",
+                "Lean.Order.bot_apply",
+                "Lean.Order.top_apply",
+                "Lean.Order.FrameOp.prod_fst",
+                "Lean.Order.FrameOp.pointwise_apply",
+                "Lean.Order.FrameOp.ignore_apply",
+                "Lean.Order.FrameOp.upperAdjoint_prod_fst",
+            ]
+        } else {
+            &[
+                "Lean.Order.Prod.fst_bot",
+                "Lean.Order.Prod.fst_top",
+                "Lean.Order.bot_apply",
+                "Lean.Order.top_apply",
+            ]
+        }),
         None,
         PROJECTS_REWRITABLE_OPERAND.get().clone(),
     )
@@ -524,16 +568,25 @@ static LATTICE_OP_SND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Prod.snd",
         3,
-        &[
-            "Lean.Order.Prod.snd_bot",
-            "Lean.Order.Prod.snd_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_snd",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_snd",
-        ],
+        slean_version::if_else_ge_4_36!({
+            &[
+                "Lean.Order.Prod.snd_bot",
+                "Lean.Order.Prod.snd_top",
+                "Lean.Order.bot_apply",
+                "Lean.Order.top_apply",
+                "Lean.Order.FrameOp.prod_snd",
+                "Lean.Order.FrameOp.pointwise_apply",
+                "Lean.Order.FrameOp.ignore_apply",
+                "Lean.Order.FrameOp.upperAdjoint_prod_snd",
+            ]
+        } else {
+            &[
+                "Lean.Order.Prod.snd_bot",
+                "Lean.Order.Prod.snd_top",
+                "Lean.Order.bot_apply",
+                "Lean.Order.top_apply",
+            ]
+        }),
         None,
         PROJECTS_REWRITABLE_OPERAND.get().clone(),
     )
@@ -560,8 +613,10 @@ pub fn lattice_op_and() -> LOp {
     LATTICE_OP_AND.get().clone()
 }
 /// `LatticeOp.exists`.
+slean_version::if_ge_4_36! {
 pub fn lattice_op_exists() -> LOp {
     LATTICE_OP_EXISTS.get().clone()
+}
 }
 /// `LatticeOp.upperAdjoint`.
 pub fn lattice_op_upper_adjoint() -> LOp {
@@ -572,8 +627,10 @@ pub fn lattice_op_i_inf() -> LOp {
     LATTICE_OP_I_INF.get().clone()
 }
 /// `LatticeOp.iSup`.
+slean_version::if_ge_4_36! {
 pub fn lattice_op_i_sup() -> LOp {
     LATTICE_OP_I_SUP.get().clone()
+}
 }
 /// `LatticeOp.fst`.
 pub fn lattice_op_fst() -> LOp {
@@ -586,19 +643,34 @@ pub fn lattice_op_snd() -> LOp {
 
 static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
     lean_obj::LeanLazy::new(|| {
-        lean_obj::LArray::from_vec(vec![
-            lattice_op_meet(),
-            lattice_op_himp(),
-            lattice_op_of_prop(),
-            lattice_op_top(),
-            lattice_op_and(),
-            lattice_op_exists(),
-            lattice_op_upper_adjoint(),
-            lattice_op_i_inf(),
-            lattice_op_i_sup(),
-            lattice_op_fst(),
-            lattice_op_snd(),
-        ])
+        // v4.35's `#[.meet, .himp, .ofProp, .top, .upperAdjoint, .iInf, .fst, .snd]`: v4.36 added
+        // `.and`, `.exists` and `.iSup`.
+        slean_version::if_else_ge_4_36!({
+            lean_obj::LArray::from_vec(vec![
+                lattice_op_meet(),
+                lattice_op_himp(),
+                lattice_op_of_prop(),
+                lattice_op_top(),
+                lattice_op_and(),
+                lattice_op_exists(),
+                lattice_op_upper_adjoint(),
+                lattice_op_i_inf(),
+                lattice_op_i_sup(),
+                lattice_op_fst(),
+                lattice_op_snd(),
+            ])
+        } else {
+            lean_obj::LArray::from_vec(vec![
+                lattice_op_meet(),
+                lattice_op_himp(),
+                lattice_op_of_prop(),
+                lattice_op_top(),
+                lattice_op_upper_adjoint(),
+                lattice_op_i_inf(),
+                lattice_op_fst(),
+                lattice_op_snd(),
+            ])
+        })
     });
 
 /// `builtinLatticeOps`: the built-in connective splits.
@@ -692,6 +764,10 @@ pub mod exports {
 
     pub fn projects_rewritable_operand(rhs: Expr) -> bool {
         super::projects_rewritable_operand(&rhs)
+    }
+
+    pub fn projects_bot_or_top(rhs: Expr) -> bool {
+        super::projects_bot_or_top(&rhs)
     }
 
     pub fn mk_excess_args_frame_apply(

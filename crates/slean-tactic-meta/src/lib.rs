@@ -47,9 +47,10 @@ pub mod auto_try_startup;
 pub mod deriving_type_name;
 
 // Lean's grind tactic frontend, merged from the former slean-grind-elab crate (spec 016 FR58).
-// spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled
-// originals run there; it is built on v4.36 only.
-slean_version::if_ge_4_36! {
+// spec 036: every port is held on <= v4.34 and >= v4.37 (ports-compat.txt), the compiled
+// originals run there; on v4.35 only the ports whose source v4.35 changed are held (port-drift);
+// it is built on v4.35 and v4.36.
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
 pub mod grind_elab;
 }
