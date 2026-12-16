@@ -574,6 +574,20 @@ static S_BUILTIN_PREFIX: LeanLazy<lean_obj::LString> =
 
 /// `KeyedDeclsAttribute.init df attrDeclName`: the table's reference, the scoped extension of the
 /// entries, the builtin attribute (unless `df.builtinName` is anonymous) and the attribute.
+/// spec 011 FR31: the names of the scoped extensions [`init`] registered: their import is a fold of
+/// `insert`s from the builtin table (`finalizeImport` is `id`, `ofOLeanEntry` evaluates its
+/// entry's declaration), so an extended import continues it from the base's state.
+static KEYED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// spec 011 FR31: whether `name` is the scoped extension of a keyed declarations attribute.
+pub fn is_keyed(name: &str) -> bool {
+    KEYED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|n| n == name)
+}
+
 pub fn init(
     df: Def<Obj>,
     attr_decl_name: Name,
@@ -598,6 +612,10 @@ pub fn init(
         LOption::none(),
     );
     let ext = scoped::register_scoped_env_extension_unsafe(d)?.into_obj();
+    KEYED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(crate::module_data::name_string(&attr_decl_name));
     if !matches!(
         df.builtin_name().view(),
         lean_types::init::prelude::NameView::Anonymous
