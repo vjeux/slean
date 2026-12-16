@@ -49,7 +49,12 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>, K: Fn(&Expr, u32) -> bool> Drop for R
         if cache.capacity() == 0 || cache.capacity() > POOLED_CACHE_CAPACITY {
             return;
         }
-        cache.clear();
+        // `clear` writes every control byte even when nothing was cached (most `instantiate`s
+        // return their unchanged subterms before the cache: 1% of TauCeti's InfiniteSum). An empty
+        // map has no entry and, as entries are never removed, no tombstone to reset.
+        if !cache.is_empty() {
+            cache.clear();
+        }
         // During thread teardown the pool may be gone: the map is then just freed.
         let _ = REPLACE_CACHES.try_with(|p| p.borrow_mut().push(cache));
     }
