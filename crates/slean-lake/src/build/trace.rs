@@ -205,7 +205,7 @@ pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
 
 /// `Lake.computeTextFileHash`: `Hash.ofText` of the file's text.
 pub fn compute_text_file_hash(file: &FilePath) -> Result<u64, IoError> {
-    let text = slean_init::system::init::system::io::read_file(file)?;
+    let text = crate::util::io::read_file(file)?;
     Ok(of_text(&text))
 }
 
@@ -221,7 +221,7 @@ pub fn compute_file_hash(file: &FilePath, text: bool) -> Result<u64, IoError> {
 /// `Lake.Hash.load?`: the file's hash (`ofString?` of its text), or nothing when it cannot be
 /// read.
 pub fn load_q(file: &FilePath) -> Option<Boxed<u64>> {
-    match slean_init::system::init::system::io::read_file(file) {
+    match crate::util::io::read_file(file) {
         Ok(text) => of_string_q(&text),
         Err(_) => Option::none(),
     }

@@ -4632,7 +4632,7 @@ pub fn module_rec_fetch_input(
         );
         let r = (|| {
             let path = lean_types::init::system::file_path::FilePath::cast_ref(ps.get()).clone();
-            let contents = jm.log.io(slean_init::system::init::system::io::read_file(&path))?;
+            let contents = jm.log.io(crate::util::io::read_file(&path))?;
             let mtime = jm.log.io(crate::build::trace::get_file_m_time(&path))?;
             let caption = path.to_string().clone();
             let trace = crate::build::trace::trace(
@@ -5242,7 +5242,7 @@ pub fn setup_server_module(
             Some(h) => h.clone().into_obj(),
             None => {
                 let r = l
-                    .io(slean_init::system::init::system::io::read_file(&path))
+                    .io(crate::util::io::read_file(&path))
                     .and_then(|contents| {
                         l.io(slean_elab::parse_imports_fast::parse_imports_prime(
                             contents,
@@ -5402,7 +5402,7 @@ pub fn prepare_lean_command(
                 }
                 None => {
                     let r = l
-                        .io(slean_init::system::init::system::io::read_file(&path))
+                        .io(crate::util::io::read_file(&path))
                         .and_then(|contents| {
                             l.io(slean_elab::parse_imports_fast::parse_imports_prime(
                                 contents,

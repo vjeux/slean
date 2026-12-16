@@ -149,6 +149,20 @@ impl P<'_> {
     pub(crate) fn str(&mut self) -> R<String> {
         let mut acc = String::new();
         loop {
+            // The run of plain characters up to the next quote, backslash or control character,
+            // taken at once (spec 031 FR85 step 2.1: Lake's traces are mostly such strings; the
+            // characters one by one were a tenth of a no-op build's instructions).
+            let b = self.s.as_bytes();
+            let start = self.pos;
+            let mut end = start;
+            while let Some(&c) = b.get(end) {
+                if c == b'"' || c == b'\\' || c < 0x20 {
+                    break;
+                }
+                end += 1;
+            }
+            acc.push_str(&self.s[start..end]);
+            self.pos = end;
             let c = self.peek()?;
             if c == '"' {
                 self.skip(c);
@@ -157,8 +171,6 @@ impl P<'_> {
             let c = self.any()?;
             if c == '\\' {
                 acc.push(self.escaped_char()?);
-            } else if c as u32 >= 0x20 {
-                acc.push(c);
             } else {
                 return fail("unexpected character in string");
             }
@@ -706,3 +718,44 @@ const TOP_DEPTH: usize = if slean_version::LEAN_MINOR >= 37 {
 } else {
     usize::MAX
 };
+
+#[cfg(test)]
+mod str_tests {
+    use super::{E, P};
+
+    fn str_of(s: &str) -> (Result<String, String>, usize) {
+        let mut p = P { s, pos: 0 };
+        let r = p.str().map_err(|e| match e {
+            E::Eof => "eof".to_string(),
+            E::Other(m) => m,
+        });
+        (r, p.pos)
+    }
+
+    /// spec 031 FR85 step 2.1: `Json.Parser.str` takes runs of plain characters at once and
+    /// reads exactly as one character at a time: escapes, non-ASCII characters, the closing
+    /// quote's position, and its errors (a control character, the end of the input).
+    #[test]
+    fn json_strings_parse_as_leans() {
+        assert_eq!(str_of("abc\" rest"), (Ok("abc".into()), 4));
+        assert_eq!(str_of("\""), (Ok(String::new()), 1));
+        assert_eq!(
+            str_of(r#"a\"b\\c\/d\n\t\r\b\f\u0041\u00e9""#),
+            (Ok("a\"b\\c/d\n\t\r\u{8}\u{c}A\u{e9}".into()), 33)
+        );
+        assert_eq!(str_of("é😀x\"").0, Ok("é😀x".into()));
+        assert_eq!(str_of("😀\"").1, "😀\"".len());
+        assert_eq!(str_of(r#"\ud83d\ude00""#).0, Ok("😀".into()));
+        assert_eq!(str_of(r#"\ud83dx""#).0, Ok("\u{fffd}x".into()));
+        assert_eq!(str_of("abc").0, Err("eof".into()));
+        assert_eq!(
+            str_of("a\u{1}b\"").0,
+            Err("unexpected character in string".into())
+        );
+        assert_eq!(
+            str_of("a\nb\"").0,
+            Err("unexpected character in string".into())
+        );
+        assert_eq!(str_of(r#"\q""#).0, Err("illegal \\u escape".into()));
+    }
+}

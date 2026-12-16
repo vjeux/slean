@@ -473,7 +473,7 @@ fn file_string(file: &FilePath) -> String {
 
 /// Read `file` and decode it; a decoding error is the IO user error `{file}: {e}`.
 fn load_with(file: &FilePath, decode: fn(&Obj) -> Decoded<Obj>) -> Result<Obj, IoError> {
-    let contents = slean_init::system::init::system::io::read_file(file)?;
+    let contents = crate::util::io::read_file(file)?;
     parse_json(contents)
         .and_then(|j| decode(&j))
         .map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", file_string(file)))))

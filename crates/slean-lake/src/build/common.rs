@@ -391,7 +391,7 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = match slean_init::system::init::system::io::read_file(&p) {
+    let r = match crate::util::io::read_file(&p) {
         Ok(contents) => match parse_metadata(contents) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
@@ -589,7 +589,7 @@ pub(crate) fn save_artifact_in(
     use_local: bool,
 ) -> Result<Obj, IoError> {
     let (hash, contents) = if text {
-        let contents = slean_init::system::init::system::io::read_file(file)?;
+        let contents = crate::util::io::read_file(file)?;
         let normalized = trace::crlf_to_lf(contents.as_str()).into_owned();
         let normalized = LString::new(&normalized);
         (trace::of_string(&normalized), Ok(normalized))
