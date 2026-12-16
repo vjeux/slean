@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ea0aaae99bf54b66
+//! ports.txt fingerprint: 31067c77729bcd62
 
 lean_obj::export! {
     module init = "Init";
@@ -8247,7 +8247,6 @@ lean_obj::export! {
         l_String_utf8SetAux___boxed(O, O, O, O) -> O; // String.utf8SetAux (boxed)
         l_instDecidableIsValidUTF8(O) -> u8; // instDecidableIsValidUTF8 def (@& Object) : UInt8
         l_instDecidableIsValidUTF8___boxed(O) -> O; // instDecidableIsValidUTF8 (boxed)
-        lean_string_offsetofpos(O, O) -> O; // String.Internal.offsetOfPosImpl def (Object, TObject) : TObject
     ];
     extern_boxed [
         l_ByteArray_validateUTF8___boxed = lean_string_validate_utf8(O borrowed) -> u8; // ByteArray.validateUTF8 (boxed, over its extern symbol)
@@ -8311,6 +8310,9 @@ lean_obj::export! {
     }
     port "String.fromUTF8?" = crate::core_data::init::data::string::basic::string_from_utf8_q {
         fn l_String_fromUTF8_x3f(x0: lean_types::ByteArray) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "String.Internal.offsetOfPosImpl" = crate::core_data::init::data::string::basic::string_offset_of_pos_impl {
+        fn lean_string_offsetofpos(x0: lean_obj::LString, x1: lean_types::init::prelude::PosRaw) -> lean_obj::Nat;
     }
     port "String.pos!" = crate::core_data::init::data::string::basic::string_pos_bang {
         fn l_String_pos_x21(x0: lean_obj::LString, x1: &lean_types::init::prelude::PosRaw) -> lean_types::init::data::string::defs::StringPos;
@@ -8561,7 +8563,6 @@ lean_obj::export! {
         l_String_toSubstring(O) -> O; // String.toSubstring def (Object) : Object
         l_String_toSubstring_x27(O) -> O; // String.toSubstring' def (Object) : Object
         l_String_toUTF8(O) -> O; // String.toUTF8 def (Object) : Object
-        lean_string_intercalate(O, O) -> O; // String.Internal.intercalateImpl def (Object, TObject) : Object
     ];
     extern_boxed [
         l_String_append___boxed = lean_string_append(O, O borrowed) -> O; // String.append (boxed, over its extern symbol)
@@ -8572,6 +8573,9 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "String.Internal.intercalateImpl" = crate::core_data::init::data::string::defs::string_intercalate_impl {
+        fn lean_string_intercalate(x0: lean_obj::LString, x1: lean_types::List<lean_obj::LString>) -> lean_obj::LString;
+    }
     port "String.Internal.isEmptyImpl" = crate::core_data::init::data::string::defs::string_is_empty_impl {
         fn lean_string_isempty(x0: lean_obj::LString) -> bool;
         boxed l_String_Internal_isEmptyImpl___boxed;

@@ -1,7 +1,9 @@
-//! Init/Data/String/Defs.lean (Lean 4, Apache 2.0): `String.toSlice` (spec 002 FR29).
+//! Init/Data/String/Defs.lean (Lean 4, Apache 2.0): `String.toSlice`, `String.intercalate`
+//! (spec 002 FR29).
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos};
+use lean_types::{List, ListApi};
 
 /// `String.toSlice s`: the slice of the whole string, `0` to its UTF-8 size.
 pub fn string_to_slice(s: LString) -> Slice {
@@ -51,4 +53,43 @@ pub fn inst_hadd_slice_raw_lam(s: &lean_obj::Obj, p: &lean_obj::Obj) -> lean_obj
 /// `String.instHSubRawSlice`'s `p - s` (`_lam_0`): `⟨p.byteIdx - s.utf8ByteSize⟩`.
 pub fn inst_hsub_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
     Nat::cast_ref(p).sub(&slice_size(s)).into_obj()
+}
+
+/// `String.Internal.intercalateImpl s l` (`lean_string_intercalate`, `String.intercalate`): the
+/// strings of `l` with `s` between each two of them (`""` for no strings).
+pub fn string_intercalate_impl(s: LString, l: List<LString>) -> LString {
+    let mut out = String::new();
+    for (i, a) in l.iter().enumerate() {
+        if i > 0 {
+            out.push_str(s.as_str());
+        }
+        out.push_str(a.as_str());
+    }
+    LString::new(&out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 002 FR29: `String.intercalate`'s documented examples (`lean_string_intercalate`,
+    /// which `String.Internal.intercalate` calls): the separator goes between each two strings,
+    /// empty ones included, and no strings give `""`.
+    #[test]
+    fn intercalate_joins_with_the_separator() {
+        let list = |xs: &[&str]| {
+            xs.iter().rev().fold(lean_types::List::nil(), |acc, x| {
+                lean_types::List::cons(LString::new(x), acc)
+            })
+        };
+        let join = |s: &str, xs: &[&str]| string_intercalate_impl(LString::new(s), list(xs));
+        assert_eq!(
+            join(", ", &["red", "green", "blue"]).as_str(),
+            "red, green, blue"
+        );
+        assert_eq!(join(" and ", &["tea", "coffee"]).as_str(), "tea and coffee");
+        assert_eq!(join(" | ", &["M", "", "N"]).as_str(), "M |  | N");
+        assert_eq!(join(", ", &["one"]).as_str(), "one");
+        assert_eq!(join(", ", &[]).as_str(), "");
+    }
 }

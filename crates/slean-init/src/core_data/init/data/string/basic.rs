@@ -83,3 +83,37 @@ pub fn string_first_diff_pos(a: &LString, b: &LString) -> PosRaw {
     }
     PosRaw::mk(Nat::small(i))
 }
+
+/// `String.Internal.offsetOfPosImpl s pos` (`lean_string_offsetofpos`,
+/// `String.Pos.Raw.offsetOfPos`): how many characters start before byte `pos`, at most the
+/// string's length (`offsetOfPosAux` walks from 0 by `Pos.Raw.next`, so only character starts
+/// count, and a position inside a character counts that character).
+pub fn string_offset_of_pos_impl(s: LString, pos: PosRaw) -> Nat {
+    let t = s.as_str();
+    let n = match pos.byte_idx().to_u64() {
+        Some(p) => t
+            .char_indices()
+            .take_while(|&(b, _)| (b as u64) < p)
+            .count(),
+        None => t.chars().count(),
+    };
+    Nat::small(n)
+}
+
+#[cfg(test)]
+mod offset_of_pos_tests {
+    use super::*;
+
+    /// spec 002 FR29: `String.Pos.Raw.offsetOfPos`'s documented examples
+    /// (`lean_string_offsetofpos`): a byte inside a multi-byte character counts it, a position
+    /// past the end gives the length.
+    #[test]
+    fn offset_of_pos_counts_the_characters_before() {
+        let at = |p: usize| {
+            string_offset_of_pos_impl(LString::new("L∃∀N"), PosRaw::mk(Nat::small(p))).to_u64()
+        };
+        for (p, n) in [(0, 0), (1, 1), (2, 2), (4, 2), (5, 3), (50, 4)] {
+            assert_eq!(at(p), Some(n), "offsetOfPos ⟨{p}⟩");
+        }
+    }
+}
