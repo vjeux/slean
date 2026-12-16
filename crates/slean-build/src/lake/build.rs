@@ -1737,8 +1737,10 @@ impl Plan {
                 .any(|(pk, lb, _)| self.lake_loaded.contains(&(*pk, *lb)))
             {
                 let (dynlibs, plugins, libs_loaded) = self.load_order(&nodes, &mut memo)?;
-                loaded.extend(libs_loaded);
-                loads[i] = Some((dynlibs, plugins));
+                if !(dynlibs.is_empty() && plugins.is_empty()) {
+                    loaded.extend(libs_loaded);
+                    loads[i] = Some((dynlibs, plugins));
+                }
             }
             let mut trace = BuildTrace::nil("import dynlibs");
             let mut any = false;
@@ -1846,9 +1848,10 @@ impl Plan {
 
     /// `computeModuleDeps` over a module's imported libraries (`mkLoadOrder`: each library after
     /// its dependencies, depth first): the `dynlibs` and the `plugins` of its setup, the toolchain's
-    /// `libLake_shared` first among the plugins on Linux and macOS, and the libraries loaded. `Err`
-    /// when one of them is not there to load (Lake would build it), or was unpacked from a
-    /// downloaded archive (spec 031 FR18: its native code is never loaded).
+    /// `libLake_shared` first among the plugins on Linux and macOS, and the libraries loaded. A
+    /// library unpacked from a downloaded archive, or linked with one, is never loaded (spec 031
+    /// FR18: its modules' IR runs in the interpreter, as with Lake's own build). `Err` when another
+    /// one is not there to load (Lake would build it).
     #[allow(clippy::type_complexity)]
     fn load_order(
         &self,
@@ -1876,18 +1879,29 @@ impl Plan {
         for &n in nodes {
             go(self, n, &mut seen, &mut order, memo);
         }
+        // spec 031 FR18: an archive's libraries, and those linked with one (their initializers
+        // would call the archive's), are never loaded.
+        let mut archived: HashSet<LibNode> = HashSet::new();
+        for &n in &order {
+            let (file, _, _) = self.lib_node_file(n);
+            if super::archive::in_archive(&file)
+                || self
+                    .lib_node_deps(n, memo)
+                    .iter()
+                    .any(|d| archived.contains(d))
+            {
+                archived.insert(n);
+            }
+        }
         let (mut dynlibs, mut plugins, mut libs) = (Vec::new(), Vec::new(), Vec::new());
         for n in order {
+            if archived.contains(&n) {
+                continue;
+            }
             let (file, plugin, key) = self.lib_node_file(n);
             if !file.is_file() {
                 return Err(format!(
                     "{}: a shared library Lake would build to load is missing",
-                    file.display()
-                ));
-            }
-            if super::archive::in_archive(&file) {
-                return Err(format!(
-                    "{}: a downloaded archive's library, which is never loaded (FR18)",
                     file.display()
                 ));
             }

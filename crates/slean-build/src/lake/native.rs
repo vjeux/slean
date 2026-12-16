@@ -75,10 +75,12 @@ pub fn try_lake(args: &[String]) -> Lake {
     if slean_config::off("lake-native") {
         return Lake::Delegate(None);
     }
-    // The native Lake follows Lean v4.36's (spec 036 FR2): v4.37's Lake changed the builds it
-    // covers (a source changed during the build is an error, module-system imports, traces), so
-    // there every command goes to that version's own Lake.
-    if slean_version::TARGET.minor() >= 37 {
+    // The native Lake is Lean v4.36's (spec 036 FR2, spec 031 FR15): another version's Lake differs
+    // in the builds it covers (v4.37: a source changed during the build is an error, module-system
+    // imports, traces; v4.35: no `irArts` jobs, `.olean` artifacts in setups, its trace format:
+    // Lean's tests/lake query, shake, trace and noRelease on v4.35), so there every command goes to
+    // that version's own Lake.
+    if slean_version::TARGET.minor() != 36 {
         return Lake::Delegate(None);
     }
     // The child side of `offer`: Lean's Lake, unchanged.

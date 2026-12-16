@@ -2144,6 +2144,33 @@ pub fn run(args: &Args) -> Result<(), String> {
         "@[extern \"my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\ndef three : UInt32 := myAdd 1 2\ndef four : UInt32 := myAdd 2 2\n",
     )?;
     let (cx4, cx4_path) = cx_run(&cx_native)?;
+    // The library's build directory as a downloaded archive leaves it (spec 031 FR18: its native
+    // binaries removed, the directory marked), Lake's own build after it: an edited importer that
+    // runs none of the C is built natively, loading nothing (an archive's library never is).
+    let (cx5, _) = cx_run(&cx_own)?;
+    let cx_build = cx_dep.join(".lake/build");
+    let mut stack = vec![cx_build.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| e.to_string())?.flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|x| x == "so" || x == "a" || x == "o")
+            {
+                std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    self::write(
+        &cx_build.join(".slean-archive"),
+        "https://example.invalid/dep.tgz\n",
+    )?;
+    self::write(&cx_root.join("R.lean"), "import Dep\ndef r : Nat := 1\n")?;
+    let (cx6, cx6_path) = cx_run(&cx_native)?;
+    let cx6_setup =
+        std::fs::read_to_string(cx_root.join(".lake/build/ir/R.setup.json")).unwrap_or_default();
     step(
         50,
         "a precompiled library whose code needs C: importers built natively, loading Lake's library",
@@ -2157,9 +2184,13 @@ pub fn run(args: &Args) -> Result<(), String> {
             && cx3.code == 0
             && count(&cx3, "Built ") == 0
             && cx4.code == 0
-            && cx4_path.contains("needs building"),
+            && cx4_path.contains("needs building")
+            && cx5.code == 0
+            && cx6.code == 0
+            && cx6_path.starts_with("native:")
+            && !cx6_setup.contains(".so"),
         format!(
-            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}",
+            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}",
             cx1.code,
             cx1.out,
             cx1.err,
@@ -2171,7 +2202,10 @@ pub fn run(args: &Args) -> Result<(), String> {
             cx3.err,
             cx4.code,
             cx4.out,
-            cx4.err
+            cx4.err,
+            cx6.code,
+            cx6.out,
+            cx6.err
         ),
     );
     // 51. `lake test` and `lake lint` natively (spec 031 FR30): a library test driver built as
