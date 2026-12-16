@@ -5,10 +5,5 @@
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
-#[cfg(not(slean_non_default_abi))]
 pub mod globals;
-#[cfg(not(slean_non_default_abi))]
-pub mod instances;
-#[cfg(not(slean_non_default_abi))]
-pub mod overrides;
-slean_version::lean_glue_non_default_abi_mods!();
+slean_version::lean_glue_compat_mods!();

@@ -857,7 +857,8 @@ fn glue_violations(text: &str) -> Vec<(usize, &'static str)> {
                 || code.starts_with("lean_obj::global!")
                 || code.starts_with("lean_obj::export!")
                 || code.starts_with("lean_obj::trampoline!")
-                || code.starts_with("slean_version::lean_glue_non_default_abi_mods!")
+                || code.starts_with("slean_version::if_")
+                || code.starts_with("slean_version::lean_glue_compat_mods!")
                 || code.starts_with("slean_version::lean_calls_non_default_abi_mods!");
             if !ok {
                 out.push((i + 1, "not a macro invocation"));

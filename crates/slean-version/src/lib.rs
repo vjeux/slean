@@ -553,63 +553,27 @@ macro_rules! lean_types_non_default_abi_mods {
     };
 }
 
-/// Declare `lean-glue`'s non-default generated `globals`, `instances`, and `overrides` modules.
-#[cfg(not(any(
-    feature = "lean_4_33",
-    feature = "lean_4_34",
-    feature = "lean_4_35",
-    feature = "lean_4_37"
-)))]
+/// Declare `lean-glue`'s `instances` and `overrides` modules across all 5 supported Lean versions
+/// directly from checked-in sources (zero `target/lean-abi/<V>/lean-glue`, spec 036 FR2).
 #[macro_export]
-macro_rules! lean_glue_non_default_abi_mods {
-    () => {};
-}
-#[cfg(feature = "lean_4_33")]
-#[macro_export]
-macro_rules! lean_glue_non_default_abi_mods {
+macro_rules! lean_glue_compat_mods {
     () => {
-        #[path = "../../../target/lean-abi/4.33/lean-glue/globals.rs"]
-        pub mod globals;
-        #[path = "../../../target/lean-abi/4.33/lean-glue/instances.rs"]
-        pub mod instances;
-        #[path = "../../../target/lean-abi/4.33/lean-glue/overrides.rs"]
-        pub mod overrides;
-    };
-}
-#[cfg(feature = "lean_4_34")]
-#[macro_export]
-macro_rules! lean_glue_non_default_abi_mods {
-    () => {
-        #[path = "../../../target/lean-abi/4.34/lean-glue/globals.rs"]
-        pub mod globals;
-        #[path = "../../../target/lean-abi/4.34/lean-glue/instances.rs"]
-        pub mod instances;
-        #[path = "../../../target/lean-abi/4.34/lean-glue/overrides.rs"]
-        pub mod overrides;
-    };
-}
-#[cfg(feature = "lean_4_35")]
-#[macro_export]
-macro_rules! lean_glue_non_default_abi_mods {
-    () => {
-        #[path = "../../../target/lean-abi/4.35/lean-glue/globals.rs"]
-        pub mod globals;
-        #[path = "../../../target/lean-abi/4.35/lean-glue/instances.rs"]
-        pub mod instances;
-        #[path = "../../../target/lean-abi/4.35/lean-glue/overrides.rs"]
-        pub mod overrides;
-    };
-}
-#[cfg(feature = "lean_4_37")]
-#[macro_export]
-macro_rules! lean_glue_non_default_abi_mods {
-    () => {
-        #[path = "../../../target/lean-abi/4.37/lean-glue/globals.rs"]
-        pub mod globals;
-        #[path = "../../../target/lean-abi/4.37/lean-glue/instances.rs"]
-        pub mod instances;
-        #[path = "../../../target/lean-abi/4.37/lean-glue/overrides.rs"]
-        pub mod overrides;
+        mod compat_instances;
+        mod compat_overrides;
+        #[path = "instances.rs"]
+        mod gen_instances;
+        #[path = "overrides.rs"]
+        mod gen_overrides;
+
+        pub mod instances {
+            pub use crate::compat_instances::*;
+            pub use crate::gen_instances::*;
+        }
+
+        pub mod overrides {
+            pub use crate::compat_overrides::*;
+            pub use crate::gen_overrides::*;
+        }
     };
 }
 
