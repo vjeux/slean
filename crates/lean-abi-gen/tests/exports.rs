@@ -316,8 +316,9 @@ fn state_t_over_a_handle_gets_the_handle() {
 /// spec 016 FR46: an instance named like a derived one is the closed-constant generator's when
 /// an `instance` command wrote it (`Lean.KVMap.instBEq`, `instance : BEq KVMap where`) or its
 /// `deriving` clause sits on a `def` (`Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle`,
-/// `def SuggestionStyle := Json deriving Inhabited, ToJson`); one a structure's or inductive
-/// type's clause made (`Lean.IR.instBEqArg`) stays lean-derive's.
+/// `def SuggestionStyle := Json deriving Inhabited, ToJson`; Std.Time's units, their clause at column
+/// 0 under the `def`); one a structure's or inductive type's clause made (`Lean.IR.instBEqArg`)
+/// stays lean-derive's.
 #[test]
 fn hand_written_instances_are_told_from_derived_ones_by_their_source() {
     let sysroot =
@@ -364,4 +365,24 @@ fn hand_written_instances_are_told_from_derived_ones_by_their_source() {
         !level.contains(&name("Lean.instInhabitedLevel")),
         "{level:?}"
     );
+    // At column 0 too (Std.Time's units: `def Offset : Type := UnitVal 86400` then `deriving Repr,
+    // Inhabited, …`); a structure's column-0 clause (`PlainTime`) stays lean-derive's.
+    let day = lean_abi_gen::calls::hand_written(
+        &search,
+        "Std.Time.Date.Unit.Day",
+        &[
+            name("Std.Time.Day.instReprOrdinal"),
+            name("Std.Time.Day.instReprOffset"),
+            name("Std.Time.Day.instInhabitedOffset"),
+        ],
+    )
+    .expect("Std.Time.Date.Unit.Day's ranges and source read");
+    assert_eq!(day.len(), 3, "{day:?}");
+    let plain_time = lean_abi_gen::calls::hand_written(
+        &search,
+        "Std.Time.Time.PlainTime",
+        &[name("Std.Time.instReprPlainTime")],
+    )
+    .expect("Std.Time.Time.PlainTime's ranges and source read");
+    assert!(plain_time.is_empty(), "{plain_time:?}");
 }

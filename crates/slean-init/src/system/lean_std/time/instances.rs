@@ -392,9 +392,13 @@ pub fn plain_date_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     add_app_paren(text, prec).into_obj()
 }
 
-/// `Nanosecond.Ordinal`'s `Repr` (`deriving Repr` of `Bounded.LE 0 999999999`: `reprPrec n :=
-/// reprPrec n.val`, the `Int`'s).
-pub fn nanosecond_inst_repr_ordinal_lam_0(n: &Obj, prec: &Obj) -> Obj {
+/// The `Repr` of the units over an `Int` (Std/Time/Date/Unit, Std/Time/Time/Unit): the lambda of each
+/// `deriving Repr` on a `def` whose instance is the `Int`'s `reprPrec` (`Bounded.LE lo hi`'s and
+/// `UnitVal n`'s `reprPrec x := reprPrec x.val`, Std/Time/Internal; `Year.Offset` and `Month.Offset`
+/// are `Int`): `Day.Ordinal`, `Month.Ordinal`, `Week.Offset`, `Weekday.Ordinal`, `Year.Offset`,
+/// `Hour.Ordinal`, `Millisecond.Ordinal`, `Minute.Ordinal`, `Nanosecond.Ordinal`, `Second.Offset`
+/// (Lean's compiler shares one lambda among a module's identical instances).
+pub fn int_unit_inst_repr_lam_0(n: &Obj, prec: &Obj) -> Obj {
     int_repr_prec(int(n), prec).into_obj()
 }
 

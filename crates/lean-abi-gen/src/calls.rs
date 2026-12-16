@@ -314,14 +314,18 @@ pub fn hand_written(
             .join("\n");
         // A delta-derived instance (`def SuggestionStyle := Json deriving Inhabited, ToJson`):
         // its clause sits on a `def`/`abbrev` command, which lean-derive's handlers do not cover,
-        // on the command's line or on a line of its own under it (`def LMVarIdSet := …` then
-        // `  deriving Inhabited, EmptyCollection`): the command an indented `deriving` line
-        // continues is the nearest line above that starts at column 0. A `deriving instance … for
-        // T` command starts at column 0 itself and stays lean-derive's.
+        // on the command's line or on a line of its own under it, indented (`def LMVarIdSet := …`
+        // then `  deriving Inhabited, EmptyCollection`) or at column 0 (Std.Time's units:
+        // `@[expose] def Offset : Type := UnitVal 86400` then `deriving Repr, Inhabited, …`): the
+        // command a `deriving` clause continues is the nearest line above that starts at column 0.
+        // A `deriving instance … for T` command is a command of its own and stays lean-derive's.
         let line_text = lines.get(line.saturating_sub(1)).copied().unwrap_or("");
-        let owner = if line_text.starts_with(char::is_whitespace)
-            && command_keyword(line_text) == Some("deriving")
-        {
+        let clause = command_keyword(line_text) == Some("deriving")
+            && !line_text
+                .trim_start()
+                .strip_prefix("deriving")
+                .is_some_and(|r| r.trim_start().starts_with("instance"));
+        let owner = if clause {
             lines[..line.saturating_sub(1)]
                 .iter()
                 .rev()

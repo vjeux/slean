@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1270fda2b31a632d
+//! ports.txt fingerprint: ea0aaae99bf54b66
 
 lean_obj::export! {
     module init = "Init";
@@ -22130,12 +22130,11 @@ lean_obj::export! {
         l_Std_Time_Day_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Day.instDecidableLtOrdinal (boxed)
         l_Std_Time_Day_instOfNatOffset(O) -> O; // Std.Time.Day.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Day_instOfNatOrdinal(O) -> O; // Std.Time.Day.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Day_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Day_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Day_instReprOffset, l_Std_Time_Day_instReprOrdinal];
-    globals [l_Std_Time_Day_instInhabitedOffset, l_Std_Time_Day_instInhabitedOrdinal, l_Std_Time_Day_instLEOffset, l_Std_Time_Day_instLEOrdinal, l_Std_Time_Day_instLTOffset, l_Std_Time_Day_instLTOrdinal, l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3, l_Std_Time_Day_Ordinal_ofNat___auto__1, l_Std_Time_Day_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Day_instLEOrdinal "Std.Time.Day.instLEOrdinal", constant l_Std_Time_Day_instLTOrdinal "Std.Time.Day.instLTOrdinal", constant l_Std_Time_Day_instInhabitedOrdinal "Std.Time.Day.instInhabitedOrdinal", constant l_Std_Time_Day_instInhabitedOffset___aux__1 "Std.Time.Day.instInhabitedOffset._aux_1", constant l_Std_Time_Day_instInhabitedOffset "Std.Time.Day.instInhabitedOffset", constant l_Std_Time_Day_instLEOffset "Std.Time.Day.instLEOffset", constant l_Std_Time_Day_instLTOffset "Std.Time.Day.instLTOffset"] meta [constant l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3", constant l_Std_Time_Day_Ordinal_ofNat___auto__1 "Std.Time.Day.Ordinal.ofNat._auto_1"];
     port "Std.Time.Day.instToStringOffset._aux_1" = crate::system::lean_std::time::units::day_offset_to_string {
         fn l_Std_Time_Day_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Day_instToStringOffset___aux__1___boxed;
@@ -22152,12 +22151,27 @@ lean_obj::export! {
         fn l_Std_Time_Day_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Day_instOrdOffset___aux__1___boxed;
     }
+    port "Std.Time.Day.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Day_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Day_instReprOrdinal___lam__0___boxed;
+    }
     global l_Std_Time_Day_instAddOffset = crate::gen_constants::c_l_std_time_day_instaddoffset;
+    global l_Std_Time_Day_instInhabitedOffset = crate::gen_constants::c_l_std_time_day_instinhabitedoffset;
+    global l_Std_Time_Day_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_day_instinhabitedordinal;
+    global l_Std_Time_Day_instLEOffset = crate::gen_constants::c_l_std_time_day_instleoffset;
+    global l_Std_Time_Day_instLEOrdinal = crate::gen_constants::c_l_std_time_day_instleordinal;
+    global l_Std_Time_Day_instLTOffset = crate::gen_constants::c_l_std_time_day_instltoffset;
+    global l_Std_Time_Day_instLTOrdinal = crate::gen_constants::c_l_std_time_day_instltordinal;
     global l_Std_Time_Day_instNegOffset = crate::gen_constants::c_l_std_time_day_instnegoffset;
     global l_Std_Time_Day_instOrdOffset = crate::gen_constants::c_l_std_time_day_instordoffset;
     global l_Std_Time_Day_instOrdOrdinal = crate::gen_constants::c_l_std_time_day_instordordinal;
+    global l_Std_Time_Day_instReprOffset = crate::gen_constants::c_l_std_time_day_instreproffset;
+    global l_Std_Time_Day_instReprOrdinal = crate::gen_constants::c_l_std_time_day_instreprordinal;
     global l_Std_Time_Day_instSubOffset = crate::gen_constants::c_l_std_time_day_instsuboffset;
     global l_Std_Time_Day_instToStringOffset = crate::gen_constants::c_l_std_time_day_insttostringoffset;
+    global l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3 = crate::gen_constants::c_l_std_time_day_ordinal_ofyear_ofnat_auto_3;
+    global l_Std_Time_Day_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_day_ordinal_ofnat_auto_1;
+    global l_Std_Time_Day_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_day_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -22213,12 +22227,11 @@ lean_obj::export! {
         l_Std_Time_Month_instOfNatOffset(O) -> O; // Std.Time.Month.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Month_instOfNatOrdinal(O) -> O; // Std.Time.Month.instOfNatOrdinal def (TObject) : TObject
         l_Std_Time_Month_instOfNatQuarter(O) -> O; // Std.Time.Month.instOfNatQuarter def (TObject) : TObject
-        l_Std_Time_Month_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Month_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Month_instReprOffset, l_Std_Time_Month_instReprOrdinal, l_Std_Time_Month_instReprQuarter];
-    globals [l_Std_Time_Month_Ordinal_april, l_Std_Time_Month_Ordinal_august, l_Std_Time_Month_Ordinal_december, l_Std_Time_Month_Ordinal_february, l_Std_Time_Month_Ordinal_january, l_Std_Time_Month_Ordinal_july, l_Std_Time_Month_Ordinal_june, l_Std_Time_Month_Ordinal_march, l_Std_Time_Month_Ordinal_may, l_Std_Time_Month_Ordinal_november, l_Std_Time_Month_Ordinal_october, l_Std_Time_Month_Ordinal_september, l_Std_Time_Month_instInhabitedOffset, l_Std_Time_Month_instInhabitedOrdinal, l_Std_Time_Month_instInhabitedQuarter, l_Std_Time_Month_instLEOffset, l_Std_Time_Month_instLEOrdinal, l_Std_Time_Month_instLEQuarter, l_Std_Time_Month_instLTOffset, l_Std_Time_Month_instLTOrdinal, l_Std_Time_Month_instLTQuarter, l_Std_Time_Month_Ordinal_ofNat___auto__1, l_Std_Time_Month_instInhabitedOffset___aux__1, l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_cumulativeSizes, l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_monthSizesNonLeap];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Month_instLEOrdinal "Std.Time.Month.instLEOrdinal", constant l_Std_Time_Month_instLTOrdinal "Std.Time.Month.instLTOrdinal", constant l_Std_Time_Month_instInhabitedOrdinal "Std.Time.Month.instInhabitedOrdinal", constant l_Std_Time_Month_instInhabitedOffset___aux__1 "Std.Time.Month.instInhabitedOffset._aux_1", constant l_Std_Time_Month_instInhabitedOffset "Std.Time.Month.instInhabitedOffset", constant l_Std_Time_Month_instLTOffset "Std.Time.Month.instLTOffset", constant l_Std_Time_Month_instLEOffset "Std.Time.Month.instLEOffset", constant l_Std_Time_Month_instLTQuarter "Std.Time.Month.instLTQuarter", constant l_Std_Time_Month_instLEQuarter "Std.Time.Month.instLEQuarter", constant l_Std_Time_Month_instInhabitedQuarter "Std.Time.Month.instInhabitedQuarter", constant l_Std_Time_Month_Ordinal_january "Std.Time.Month.Ordinal.january", constant l_Std_Time_Month_Ordinal_february "Std.Time.Month.Ordinal.february", constant l_Std_Time_Month_Ordinal_march "Std.Time.Month.Ordinal.march", constant l_Std_Time_Month_Ordinal_april "Std.Time.Month.Ordinal.april", constant l_Std_Time_Month_Ordinal_may "Std.Time.Month.Ordinal.may", constant l_Std_Time_Month_Ordinal_june "Std.Time.Month.Ordinal.june", constant l_Std_Time_Month_Ordinal_july "Std.Time.Month.Ordinal.july", constant l_Std_Time_Month_Ordinal_august "Std.Time.Month.Ordinal.august", constant l_Std_Time_Month_Ordinal_september "Std.Time.Month.Ordinal.september", constant l_Std_Time_Month_Ordinal_october "Std.Time.Month.Ordinal.october", constant l_Std_Time_Month_Ordinal_november "Std.Time.Month.Ordinal.november", constant l_Std_Time_Month_Ordinal_december "Std.Time.Month.Ordinal.december", constant l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_monthSizesNonLeap "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap", constant l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_cumulativeSizes "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes"] meta [constant l_Std_Time_Month_Ordinal_ofNat___auto__1 "Std.Time.Month.Ordinal.ofNat._auto_1"];
     port "Std.Time.Month.instToStringOffset._aux_1" = crate::system::lean_std::time::units::month_offset_to_string {
         fn l_Std_Time_Month_instToStringOffset___aux__1(x0: &lean_obj::Int) -> lean_obj::LString;
         boxed l_Std_Time_Month_instToStringOffset___aux__1___boxed;
@@ -22239,15 +22252,47 @@ lean_obj::export! {
         fn l_Std_Time_Month_instOrdQuarter___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Month_instOrdQuarter___aux__1___boxed;
     }
+    port "Std.Time.Month.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Month_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Month_instReprOrdinal___lam__0___boxed;
+    }
+    global l_Std_Time_Month_Ordinal_april = crate::gen_constants::c_l_std_time_month_ordinal_april;
+    global l_Std_Time_Month_Ordinal_august = crate::gen_constants::c_l_std_time_month_ordinal_august;
+    global l_Std_Time_Month_Ordinal_december = crate::gen_constants::c_l_std_time_month_ordinal_december;
+    global l_Std_Time_Month_Ordinal_february = crate::gen_constants::c_l_std_time_month_ordinal_february;
+    global l_Std_Time_Month_Ordinal_january = crate::gen_constants::c_l_std_time_month_ordinal_january;
+    global l_Std_Time_Month_Ordinal_july = crate::gen_constants::c_l_std_time_month_ordinal_july;
+    global l_Std_Time_Month_Ordinal_june = crate::gen_constants::c_l_std_time_month_ordinal_june;
+    global l_Std_Time_Month_Ordinal_march = crate::gen_constants::c_l_std_time_month_ordinal_march;
+    global l_Std_Time_Month_Ordinal_may = crate::gen_constants::c_l_std_time_month_ordinal_may;
+    global l_Std_Time_Month_Ordinal_november = crate::gen_constants::c_l_std_time_month_ordinal_november;
+    global l_Std_Time_Month_Ordinal_october = crate::gen_constants::c_l_std_time_month_ordinal_october;
+    global l_Std_Time_Month_Ordinal_september = crate::gen_constants::c_l_std_time_month_ordinal_september;
     global l_Std_Time_Month_instAddOffset = crate::gen_constants::c_l_std_time_month_instaddoffset;
     global l_Std_Time_Month_instDivOffset = crate::gen_constants::c_l_std_time_month_instdivoffset;
+    global l_Std_Time_Month_instInhabitedOffset = crate::gen_constants::c_l_std_time_month_instinhabitedoffset;
+    global l_Std_Time_Month_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_month_instinhabitedordinal;
+    global l_Std_Time_Month_instInhabitedQuarter = crate::gen_constants::c_l_std_time_month_instinhabitedquarter;
+    global l_Std_Time_Month_instLEOffset = crate::gen_constants::c_l_std_time_month_instleoffset;
+    global l_Std_Time_Month_instLEOrdinal = crate::gen_constants::c_l_std_time_month_instleordinal;
+    global l_Std_Time_Month_instLEQuarter = crate::gen_constants::c_l_std_time_month_instlequarter;
+    global l_Std_Time_Month_instLTOffset = crate::gen_constants::c_l_std_time_month_instltoffset;
+    global l_Std_Time_Month_instLTOrdinal = crate::gen_constants::c_l_std_time_month_instltordinal;
+    global l_Std_Time_Month_instLTQuarter = crate::gen_constants::c_l_std_time_month_instltquarter;
     global l_Std_Time_Month_instMulOffset = crate::gen_constants::c_l_std_time_month_instmuloffset;
     global l_Std_Time_Month_instNegOffset = crate::gen_constants::c_l_std_time_month_instnegoffset;
     global l_Std_Time_Month_instOrdOffset = crate::gen_constants::c_l_std_time_month_instordoffset;
     global l_Std_Time_Month_instOrdOrdinal = crate::gen_constants::c_l_std_time_month_instordordinal;
     global l_Std_Time_Month_instOrdQuarter = crate::gen_constants::c_l_std_time_month_instordquarter;
+    global l_Std_Time_Month_instReprOffset = crate::gen_constants::c_l_std_time_month_instreproffset;
+    global l_Std_Time_Month_instReprOrdinal = crate::gen_constants::c_l_std_time_month_instreprordinal;
+    global l_Std_Time_Month_instReprQuarter = crate::gen_constants::c_l_std_time_month_instreprquarter;
     global l_Std_Time_Month_instSubOffset = crate::gen_constants::c_l_std_time_month_instsuboffset;
     global l_Std_Time_Month_instToStringOffset = crate::gen_constants::c_l_std_time_month_insttostringoffset;
+    global l_Std_Time_Month_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_month_ordinal_ofnat_auto_1;
+    global l_Std_Time_Month_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_month_instinhabitedoffset_aux_1;
+    global l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_cumulativeSizes = crate::gen_constants::c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes;
+    global l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_monthSizesNonLeap = crate::gen_constants::c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap;
 }
 
 lean_obj::export! {
@@ -22312,12 +22357,11 @@ lean_obj::export! {
         l_Std_Time_Week_instDecidableLtOffset___boxed(O, O) -> O; // Std.Time.Week.instDecidableLtOffset (boxed)
         l_Std_Time_Week_instOfNatOffset(O) -> O; // Std.Time.Week.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Week_instOfNatOrdinal(O) -> O; // Std.Time.Week.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Week_instReprOffset___lam__0(O, O) -> O; // Std.Time.Week.instReprOffset._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Week_instReprOffset___lam__0___boxed(O, O) -> O; // Std.Time.Week.instReprOffset._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Week_Aligned_instReprOrdinal, l_Std_Time_Week_OfYear_instReprOrdinal, l_Std_Time_Week_instReprOffset, l_Std_Time_Week_instReprOrdinal];
-    globals [l_Std_Time_Week_Aligned_instInhabitedOrdinal, l_Std_Time_Week_OfYear_instInhabitedOrdinal, l_Std_Time_Week_OfYear_instLEOrdinal, l_Std_Time_Week_OfYear_instLTOrdinal, l_Std_Time_Week_instInhabitedOffset, l_Std_Time_Week_instInhabitedOrdinal, l_Std_Time_Week_instLEOffset, l_Std_Time_Week_instLTOffset, l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1, l_Std_Time_Week_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Week_instInhabitedOffset___aux__1 "Std.Time.Week.instInhabitedOffset._aux_1", constant l_Std_Time_Week_instInhabitedOffset "Std.Time.Week.instInhabitedOffset", constant l_Std_Time_Week_instLEOffset "Std.Time.Week.instLEOffset", constant l_Std_Time_Week_instLTOffset "Std.Time.Week.instLTOffset", constant l_Std_Time_Week_OfYear_instLEOrdinal "Std.Time.Week.OfYear.instLEOrdinal", constant l_Std_Time_Week_OfYear_instLTOrdinal "Std.Time.Week.OfYear.instLTOrdinal", constant l_Std_Time_Week_OfYear_instInhabitedOrdinal "Std.Time.Week.OfYear.instInhabitedOrdinal", constant l_Std_Time_Week_Aligned_instInhabitedOrdinal "Std.Time.Week.Aligned.instInhabitedOrdinal", constant l_Std_Time_Week_instInhabitedOrdinal "Std.Time.Week.instInhabitedOrdinal"] meta [constant l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1"];
     port "Std.Time.Week.instToStringOffset._aux_1" = crate::system::lean_std::time::units::week_offset_to_string {
         fn l_Std_Time_Week_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Week_instToStringOffset___aux__1___boxed;
@@ -22342,14 +22386,32 @@ lean_obj::export! {
         fn l_Std_Time_Week_OfYear_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Week_OfYear_instOrdOrdinal___aux__1___boxed;
     }
+    port "Std.Time.Week.instReprOffset._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Week_instReprOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Week_instReprOffset___lam__0___boxed;
+    }
+    global l_Std_Time_Week_Aligned_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instinhabitedordinal;
     global l_Std_Time_Week_Aligned_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instordordinal;
+    global l_Std_Time_Week_Aligned_instReprOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instreprordinal;
+    global l_Std_Time_Week_OfYear_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instinhabitedordinal;
+    global l_Std_Time_Week_OfYear_instLEOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instleordinal;
+    global l_Std_Time_Week_OfYear_instLTOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instltordinal;
     global l_Std_Time_Week_OfYear_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instordordinal;
+    global l_Std_Time_Week_OfYear_instReprOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instreprordinal;
     global l_Std_Time_Week_instAddOffset = crate::gen_constants::c_l_std_time_week_instaddoffset;
+    global l_Std_Time_Week_instInhabitedOffset = crate::gen_constants::c_l_std_time_week_instinhabitedoffset;
+    global l_Std_Time_Week_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_instinhabitedordinal;
+    global l_Std_Time_Week_instLEOffset = crate::gen_constants::c_l_std_time_week_instleoffset;
+    global l_Std_Time_Week_instLTOffset = crate::gen_constants::c_l_std_time_week_instltoffset;
     global l_Std_Time_Week_instNegOffset = crate::gen_constants::c_l_std_time_week_instnegoffset;
     global l_Std_Time_Week_instOrdOffset = crate::gen_constants::c_l_std_time_week_instordoffset;
     global l_Std_Time_Week_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_instordordinal;
+    global l_Std_Time_Week_instReprOffset = crate::gen_constants::c_l_std_time_week_instreproffset;
+    global l_Std_Time_Week_instReprOrdinal = crate::gen_constants::c_l_std_time_week_instreprordinal;
     global l_Std_Time_Week_instSubOffset = crate::gen_constants::c_l_std_time_week_instsuboffset;
     global l_Std_Time_Week_instToStringOffset = crate::gen_constants::c_l_std_time_week_insttostringoffset;
+    global l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_week_ofyear_ordinal_ofnat_auto_1;
+    global l_Std_Time_Week_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_week_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -22375,8 +22437,6 @@ lean_obj::export! {
         l_Std_Time_Weekday_instDecidableLtOrdinal(O, O) -> u8; // Std.Time.Weekday.instDecidableLtOrdinal def (@& TObject, @& TObject) : UInt8
         l_Std_Time_Weekday_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Weekday.instDecidableLtOrdinal (boxed)
         l_Std_Time_Weekday_instOfNatOrdinal(O) -> O; // Std.Time.Weekday.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Weekday_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Weekday.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Weekday_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Weekday.instReprOrdinal._lam_0 (boxed)
         l_Std_Time_Weekday_isWeekend(u8) -> u8; // Std.Time.Weekday.isWeekend def (UInt8) : UInt8
         l_Std_Time_Weekday_isWeekend___boxed(O) -> O; // Std.Time.Weekday.isWeekend (boxed)
         l_Std_Time_Weekday_monday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.monday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
@@ -22418,7 +22478,7 @@ lean_obj::export! {
         l_Std_Time_instDecidableEqWeekday(u8, u8) -> u8; // Std.Time.instDecidableEqWeekday def (UInt8, UInt8) : UInt8
         l_Std_Time_instDecidableEqWeekday___boxed(O, O) -> O; // Std.Time.instDecidableEqWeekday (boxed)
     ];
-    aliases [l_Std_Time_Weekday_instReprOrdinal];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedWeekday_default "Std.Time.instInhabitedWeekday.default" u8, constant l_Std_Time_instInhabitedWeekday "Std.Time.instInhabitedWeekday" u8, constant l_Std_Time_Weekday_instLTOrdinal "Std.Time.Weekday.instLTOrdinal", constant l_Std_Time_Weekday_instLEOrdinal "Std.Time.Weekday.instLEOrdinal", constant l_Std_Time_Weekday_instInhabitedOrdinal "Std.Time.Weekday.instInhabitedOrdinal"] meta [];
@@ -22437,11 +22497,16 @@ lean_obj::export! {
         fn l_Std_Time_Weekday_toOrdinal(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday) -> lean_obj::Obj;
         boxed l_Std_Time_Weekday_toOrdinal___boxed;
     }
+    port "Std.Time.Weekday.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Weekday_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Weekday_instReprOrdinal___lam__0___boxed;
+    }
     global l_Std_Time_Weekday_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_weekday_instinhabitedordinal;
     global l_Std_Time_Weekday_instLEOrdinal = crate::gen_constants::c_l_std_time_weekday_instleordinal;
     global l_Std_Time_Weekday_instLTOrdinal = crate::gen_constants::c_l_std_time_weekday_instltordinal;
     global l_Std_Time_Weekday_instOrd = crate::gen_constants::c_l_std_time_weekday_instord;
     global l_Std_Time_Weekday_instOrdOrdinal = crate::gen_constants::c_l_std_time_weekday_instordordinal;
+    global l_Std_Time_Weekday_instReprOrdinal = crate::gen_constants::c_l_std_time_weekday_instreprordinal;
 }
 
 lean_obj::export! {
@@ -22487,13 +22552,17 @@ lean_obj::export! {
         l_Std_Time_Year_instDecidableLtOffset___boxed(O, O) -> O; // Std.Time.Year.instDecidableLtOffset (boxed)
         l_Std_Time_Year_instOfNatOffset(O) -> O; // Std.Time.Year.instOfNatOffset def (TObject) : TObject
     ];
-    aliases [l_Std_Time_Year_instReprEra, l_Std_Time_Year_instReprOffset];
-    globals [l_Std_Time_Year_instInhabitedOffset, l_Std_Time_Year_instLEOffset, l_Std_Time_Year_instLTOffset, l_Std_Time_Year_instInhabitedOffset___aux__1];
-    scalar_globals [l_Std_Time_Year_instInhabitedEra: u8, l_Std_Time_Year_instInhabitedEra_default: u8];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Year_instInhabitedEra_default "Std.Time.Year.instInhabitedEra.default" u8, constant l_Std_Time_Year_instInhabitedEra "Std.Time.Year.instInhabitedEra" u8, constant l_Std_Time_Year_instInhabitedOffset___aux__1 "Std.Time.Year.instInhabitedOffset._aux_1", constant l_Std_Time_Year_instInhabitedOffset "Std.Time.Year.instInhabitedOffset", constant l_Std_Time_Year_instLEOffset "Std.Time.Year.instLEOffset", constant l_Std_Time_Year_instLTOffset "Std.Time.Year.instLTOffset"] meta [];
+    global l_Std_Time_Year_instInhabitedEra: u8 = crate::derived::std_time_year_inst_inhabited_era;
+    global l_Std_Time_Year_instInhabitedEra_default: u8 = crate::derived::std_time_year_inst_inhabited_era_default;
     port "Std.Time.Year.instReprEra.repr" = crate::derived::std_time_year_inst_repr_era_repr {
         fn l_Std_Time_Year_instReprEra_repr(x0: u8 as lean_types::lean_std::time::date::unit::year::Era, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Std_Time_Year_instReprEra_repr___boxed;
     }
+    global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
     port "Std.Time.Year.instToStringOffset._aux_1" = crate::system::lean_std::time::units::year_offset_to_string {
         fn l_Std_Time_Year_instToStringOffset___aux__1(x0: &lean_obj::Int) -> lean_obj::LString;
         boxed l_Std_Time_Year_instToStringOffset___aux__1___boxed;
@@ -22506,12 +22575,21 @@ lean_obj::export! {
         fn l_Std_Time_Year_instToStringEra___lam__0(x0: u8) -> lean_obj::Obj;
         boxed l_Std_Time_Year_instToStringEra___lam__0___boxed;
     }
+    port "Std.Time.Year.instReprOffset._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Year_instReprOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Year_instReprOffset___lam__0___boxed;
+    }
     global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
+    global l_Std_Time_Year_instInhabitedOffset = crate::gen_constants::c_l_std_time_year_instinhabitedoffset;
+    global l_Std_Time_Year_instLEOffset = crate::gen_constants::c_l_std_time_year_instleoffset;
+    global l_Std_Time_Year_instLTOffset = crate::gen_constants::c_l_std_time_year_instltoffset;
     global l_Std_Time_Year_instNegOffset = crate::gen_constants::c_l_std_time_year_instnegoffset;
     global l_Std_Time_Year_instOrdOffset = crate::gen_constants::c_l_std_time_year_instordoffset;
+    global l_Std_Time_Year_instReprOffset = crate::gen_constants::c_l_std_time_year_instreproffset;
     global l_Std_Time_Year_instSubOffset = crate::gen_constants::c_l_std_time_year_instsuboffset;
     global l_Std_Time_Year_instToStringEra = crate::gen_constants::c_l_std_time_year_insttostringera;
     global l_Std_Time_Year_instToStringOffset = crate::gen_constants::c_l_std_time_year_insttostringoffset;
+    global l_Std_Time_Year_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_year_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -24779,12 +24857,11 @@ lean_obj::export! {
         l_Std_Time_Hour_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Hour.instDecidableLtOrdinal (boxed)
         l_Std_Time_Hour_instOfNatOffset(O) -> O; // Std.Time.Hour.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Hour_instOfNatOrdinal(O) -> O; // Std.Time.Hour.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Hour_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Hour_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Hour_instReprOffset, l_Std_Time_Hour_instReprOrdinal];
-    globals [l_Std_Time_Hour_instInhabitedOffset, l_Std_Time_Hour_instInhabitedOrdinal, l_Std_Time_Hour_instLEOffset, l_Std_Time_Hour_instLEOrdinal, l_Std_Time_Hour_instLTOffset, l_Std_Time_Hour_instLTOrdinal, l_Std_Time_Hour_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Hour_instLEOrdinal "Std.Time.Hour.instLEOrdinal", constant l_Std_Time_Hour_instLTOrdinal "Std.Time.Hour.instLTOrdinal", constant l_Std_Time_Hour_instInhabitedOrdinal "Std.Time.Hour.instInhabitedOrdinal", constant l_Std_Time_Hour_instInhabitedOffset___aux__1 "Std.Time.Hour.instInhabitedOffset._aux_1", constant l_Std_Time_Hour_instInhabitedOffset "Std.Time.Hour.instInhabitedOffset", constant l_Std_Time_Hour_instLTOffset "Std.Time.Hour.instLTOffset", constant l_Std_Time_Hour_instLEOffset "Std.Time.Hour.instLEOffset"] meta [];
     port "Std.Time.Hour.instToStringOffset._aux_1" = crate::system::lean_std::time::units::hour_offset_to_string {
         fn l_Std_Time_Hour_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Hour_instToStringOffset___aux__1___boxed;
@@ -24797,12 +24874,25 @@ lean_obj::export! {
         fn l_Std_Time_Hour_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Hour_instOrdOffset___aux__1___boxed;
     }
+    port "Std.Time.Hour.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Hour_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Hour_instReprOrdinal___lam__0___boxed;
+    }
     global l_Std_Time_Hour_instAddOffset = crate::gen_constants::c_l_std_time_hour_instaddoffset;
+    global l_Std_Time_Hour_instInhabitedOffset = crate::gen_constants::c_l_std_time_hour_instinhabitedoffset;
+    global l_Std_Time_Hour_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_hour_instinhabitedordinal;
+    global l_Std_Time_Hour_instLEOffset = crate::gen_constants::c_l_std_time_hour_instleoffset;
+    global l_Std_Time_Hour_instLEOrdinal = crate::gen_constants::c_l_std_time_hour_instleordinal;
+    global l_Std_Time_Hour_instLTOffset = crate::gen_constants::c_l_std_time_hour_instltoffset;
+    global l_Std_Time_Hour_instLTOrdinal = crate::gen_constants::c_l_std_time_hour_instltordinal;
     global l_Std_Time_Hour_instNegOffset = crate::gen_constants::c_l_std_time_hour_instnegoffset;
     global l_Std_Time_Hour_instOrdOffset = crate::gen_constants::c_l_std_time_hour_instordoffset;
     global l_Std_Time_Hour_instOrdOrdinal = crate::gen_constants::c_l_std_time_hour_instordordinal;
+    global l_Std_Time_Hour_instReprOffset = crate::gen_constants::c_l_std_time_hour_instreproffset;
+    global l_Std_Time_Hour_instReprOrdinal = crate::gen_constants::c_l_std_time_hour_instreprordinal;
     global l_Std_Time_Hour_instSubOffset = crate::gen_constants::c_l_std_time_hour_instsuboffset;
     global l_Std_Time_Hour_instToStringOffset = crate::gen_constants::c_l_std_time_hour_insttostringoffset;
+    global l_Std_Time_Hour_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_hour_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -24839,12 +24929,11 @@ lean_obj::export! {
         l_Std_Time_Millisecond_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Millisecond.instDecidableLtOrdinal (boxed)
         l_Std_Time_Millisecond_instOfNatOffset(O) -> O; // Std.Time.Millisecond.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Millisecond_instOfNatOrdinal(O) -> O; // Std.Time.Millisecond.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Millisecond_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Millisecond.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Millisecond_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Millisecond.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Millisecond_instReprOffset, l_Std_Time_Millisecond_instReprOrdinal];
-    globals [l_Std_Time_Millisecond_instInhabitedOffset, l_Std_Time_Millisecond_instInhabitedOrdinal, l_Std_Time_Millisecond_instLEOffset, l_Std_Time_Millisecond_instLEOrdinal, l_Std_Time_Millisecond_instLTOffset, l_Std_Time_Millisecond_instLTOrdinal, l_Std_Time_Millisecond_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Millisecond_instLEOrdinal "Std.Time.Millisecond.instLEOrdinal", constant l_Std_Time_Millisecond_instLTOrdinal "Std.Time.Millisecond.instLTOrdinal", constant l_Std_Time_Millisecond_instInhabitedOrdinal "Std.Time.Millisecond.instInhabitedOrdinal", constant l_Std_Time_Millisecond_instInhabitedOffset___aux__1 "Std.Time.Millisecond.instInhabitedOffset._aux_1", constant l_Std_Time_Millisecond_instInhabitedOffset "Std.Time.Millisecond.instInhabitedOffset", constant l_Std_Time_Millisecond_instLEOffset "Std.Time.Millisecond.instLEOffset", constant l_Std_Time_Millisecond_instLTOffset "Std.Time.Millisecond.instLTOffset"] meta [];
     port "Std.Time.Millisecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::millisecond_offset_to_string {
         fn l_Std_Time_Millisecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Millisecond_instToStringOffset___aux__1___boxed;
@@ -24857,12 +24946,25 @@ lean_obj::export! {
         fn l_Std_Time_Millisecond_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Millisecond_instOrdOrdinal___aux__1___boxed;
     }
+    port "Std.Time.Millisecond.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Millisecond_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Millisecond_instReprOrdinal___lam__0___boxed;
+    }
     global l_Std_Time_Millisecond_instAddOffset = crate::gen_constants::c_l_std_time_millisecond_instaddoffset;
+    global l_Std_Time_Millisecond_instInhabitedOffset = crate::gen_constants::c_l_std_time_millisecond_instinhabitedoffset;
+    global l_Std_Time_Millisecond_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_millisecond_instinhabitedordinal;
+    global l_Std_Time_Millisecond_instLEOffset = crate::gen_constants::c_l_std_time_millisecond_instleoffset;
+    global l_Std_Time_Millisecond_instLEOrdinal = crate::gen_constants::c_l_std_time_millisecond_instleordinal;
+    global l_Std_Time_Millisecond_instLTOffset = crate::gen_constants::c_l_std_time_millisecond_instltoffset;
+    global l_Std_Time_Millisecond_instLTOrdinal = crate::gen_constants::c_l_std_time_millisecond_instltordinal;
     global l_Std_Time_Millisecond_instNegOffset = crate::gen_constants::c_l_std_time_millisecond_instnegoffset;
     global l_Std_Time_Millisecond_instOrdOffset = crate::gen_constants::c_l_std_time_millisecond_instordoffset;
     global l_Std_Time_Millisecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_millisecond_instordordinal;
+    global l_Std_Time_Millisecond_instReprOffset = crate::gen_constants::c_l_std_time_millisecond_instreproffset;
+    global l_Std_Time_Millisecond_instReprOrdinal = crate::gen_constants::c_l_std_time_millisecond_instreprordinal;
     global l_Std_Time_Millisecond_instSubOffset = crate::gen_constants::c_l_std_time_millisecond_instsuboffset;
     global l_Std_Time_Millisecond_instToStringOffset = crate::gen_constants::c_l_std_time_millisecond_insttostringoffset;
+    global l_Std_Time_Millisecond_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_millisecond_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -24899,12 +25001,11 @@ lean_obj::export! {
         l_Std_Time_Minute_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Minute.instDecidableLtOrdinal (boxed)
         l_Std_Time_Minute_instOfNatOffset(O) -> O; // Std.Time.Minute.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Minute_instOfNatOrdinal(O) -> O; // Std.Time.Minute.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Minute_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Minute_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 (boxed)
     ];
-    aliases [l_Std_Time_Minute_instReprOffset, l_Std_Time_Minute_instReprOrdinal];
-    globals [l_Std_Time_Minute_instInhabitedOffset, l_Std_Time_Minute_instInhabitedOrdinal, l_Std_Time_Minute_instLEOffset, l_Std_Time_Minute_instLEOrdinal, l_Std_Time_Minute_instLTOffset, l_Std_Time_Minute_instLTOrdinal, l_Std_Time_Minute_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Minute_instLEOrdinal "Std.Time.Minute.instLEOrdinal", constant l_Std_Time_Minute_instLTOrdinal "Std.Time.Minute.instLTOrdinal", constant l_Std_Time_Minute_instInhabitedOrdinal "Std.Time.Minute.instInhabitedOrdinal", constant l_Std_Time_Minute_instInhabitedOffset___aux__1 "Std.Time.Minute.instInhabitedOffset._aux_1", constant l_Std_Time_Minute_instInhabitedOffset "Std.Time.Minute.instInhabitedOffset", constant l_Std_Time_Minute_instLTOffset "Std.Time.Minute.instLTOffset", constant l_Std_Time_Minute_instLEOffset "Std.Time.Minute.instLEOffset"] meta [];
     port "Std.Time.Minute.instToStringOffset._aux_1" = crate::system::lean_std::time::units::minute_offset_to_string {
         fn l_Std_Time_Minute_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Minute_instToStringOffset___aux__1___boxed;
@@ -24917,12 +25018,25 @@ lean_obj::export! {
         fn l_Std_Time_Minute_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Minute_instOrdOffset___aux__1___boxed;
     }
+    port "Std.Time.Minute.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Minute_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Minute_instReprOrdinal___lam__0___boxed;
+    }
     global l_Std_Time_Minute_instAddOffset = crate::gen_constants::c_l_std_time_minute_instaddoffset;
+    global l_Std_Time_Minute_instInhabitedOffset = crate::gen_constants::c_l_std_time_minute_instinhabitedoffset;
+    global l_Std_Time_Minute_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_minute_instinhabitedordinal;
+    global l_Std_Time_Minute_instLEOffset = crate::gen_constants::c_l_std_time_minute_instleoffset;
+    global l_Std_Time_Minute_instLEOrdinal = crate::gen_constants::c_l_std_time_minute_instleordinal;
+    global l_Std_Time_Minute_instLTOffset = crate::gen_constants::c_l_std_time_minute_instltoffset;
+    global l_Std_Time_Minute_instLTOrdinal = crate::gen_constants::c_l_std_time_minute_instltordinal;
     global l_Std_Time_Minute_instNegOffset = crate::gen_constants::c_l_std_time_minute_instnegoffset;
     global l_Std_Time_Minute_instOrdOffset = crate::gen_constants::c_l_std_time_minute_instordoffset;
     global l_Std_Time_Minute_instOrdOrdinal = crate::gen_constants::c_l_std_time_minute_instordordinal;
+    global l_Std_Time_Minute_instReprOffset = crate::gen_constants::c_l_std_time_minute_instreproffset;
+    global l_Std_Time_Minute_instReprOrdinal = crate::gen_constants::c_l_std_time_minute_instreprordinal;
     global l_Std_Time_Minute_instSubOffset = crate::gen_constants::c_l_std_time_minute_instsuboffset;
     global l_Std_Time_Minute_instToStringOffset = crate::gen_constants::c_l_std_time_minute_insttostringoffset;
+    global l_Std_Time_Minute_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_minute_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -24975,9 +25089,10 @@ lean_obj::export! {
         l_Std_Time_Nanosecond_instOfNatOrdinal(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal def (@& TObject) : TObject
         l_Std_Time_Nanosecond_instOfNatOrdinal___boxed(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal (boxed)
     ];
-    aliases [l_Std_Time_Nanosecond_Ordinal_instReprOfDay, l_Std_Time_Nanosecond_instReprOffset, l_Std_Time_Nanosecond_instReprOrdinal, l_Std_Time_Nanosecond_instReprSpan];
-    globals [l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay, l_Std_Time_Nanosecond_Ordinal_instLEOfDay, l_Std_Time_Nanosecond_Ordinal_instLTOfDay, l_Std_Time_Nanosecond_instInhabitedOffset, l_Std_Time_Nanosecond_instInhabitedOrdinal, l_Std_Time_Nanosecond_instInhabitedSpan, l_Std_Time_Nanosecond_instLEOffset, l_Std_Time_Nanosecond_instLEOrdinal, l_Std_Time_Nanosecond_instLESpan, l_Std_Time_Nanosecond_instLTOffset, l_Std_Time_Nanosecond_instLTOrdinal, l_Std_Time_Nanosecond_instLTSpan, l_Std_Time_Nanosecond_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Nanosecond_instLEOrdinal "Std.Time.Nanosecond.instLEOrdinal", constant l_Std_Time_Nanosecond_instLTOrdinal "Std.Time.Nanosecond.instLTOrdinal", constant l_Std_Time_Nanosecond_instInhabitedOrdinal "Std.Time.Nanosecond.instInhabitedOrdinal", constant l_Std_Time_Nanosecond_instInhabitedOffset___aux__1 "Std.Time.Nanosecond.instInhabitedOffset._aux_1", constant l_Std_Time_Nanosecond_instInhabitedOffset "Std.Time.Nanosecond.instInhabitedOffset", constant l_Std_Time_Nanosecond_instLEOffset "Std.Time.Nanosecond.instLEOffset", constant l_Std_Time_Nanosecond_instLTOffset "Std.Time.Nanosecond.instLTOffset", constant l_Std_Time_Nanosecond_instLESpan "Std.Time.Nanosecond.instLESpan", constant l_Std_Time_Nanosecond_instLTSpan "Std.Time.Nanosecond.instLTSpan", constant l_Std_Time_Nanosecond_instInhabitedSpan "Std.Time.Nanosecond.instInhabitedSpan", constant l_Std_Time_Nanosecond_Ordinal_instLEOfDay "Std.Time.Nanosecond.Ordinal.instLEOfDay", constant l_Std_Time_Nanosecond_Ordinal_instLTOfDay "Std.Time.Nanosecond.Ordinal.instLTOfDay", constant l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay "Std.Time.Nanosecond.Ordinal.instInhabitedOfDay"] meta [];
     port "Std.Time.Nanosecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::nanosecond_offset_to_string {
         fn l_Std_Time_Nanosecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Nanosecond_instToStringOffset___aux__1___boxed;
@@ -24998,18 +25113,35 @@ lean_obj::export! {
         fn l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1___boxed;
     }
-    port "Std.Time.Nanosecond.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::nanosecond_inst_repr_ordinal_lam_0 {
+    port "Std.Time.Nanosecond.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
         fn l_Std_Time_Nanosecond_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed;
     }
+    global l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instinhabitedofday;
+    global l_Std_Time_Nanosecond_Ordinal_instLEOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instleofday;
+    global l_Std_Time_Nanosecond_Ordinal_instLTOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instltofday;
     global l_Std_Time_Nanosecond_Ordinal_instOrdOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instordofday;
+    global l_Std_Time_Nanosecond_Ordinal_instReprOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instreprofday;
     global l_Std_Time_Nanosecond_instAddOffset = crate::gen_constants::c_l_std_time_nanosecond_instaddoffset;
+    global l_Std_Time_Nanosecond_instInhabitedOffset = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedoffset;
+    global l_Std_Time_Nanosecond_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedordinal;
+    global l_Std_Time_Nanosecond_instInhabitedSpan = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedspan;
+    global l_Std_Time_Nanosecond_instLEOffset = crate::gen_constants::c_l_std_time_nanosecond_instleoffset;
+    global l_Std_Time_Nanosecond_instLEOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instleordinal;
+    global l_Std_Time_Nanosecond_instLESpan = crate::gen_constants::c_l_std_time_nanosecond_instlespan;
+    global l_Std_Time_Nanosecond_instLTOffset = crate::gen_constants::c_l_std_time_nanosecond_instltoffset;
+    global l_Std_Time_Nanosecond_instLTOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instltordinal;
+    global l_Std_Time_Nanosecond_instLTSpan = crate::gen_constants::c_l_std_time_nanosecond_instltspan;
     global l_Std_Time_Nanosecond_instNegOffset = crate::gen_constants::c_l_std_time_nanosecond_instnegoffset;
     global l_Std_Time_Nanosecond_instOrdOffset = crate::gen_constants::c_l_std_time_nanosecond_instordoffset;
     global l_Std_Time_Nanosecond_instOrdOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instordordinal;
     global l_Std_Time_Nanosecond_instOrdSpan = crate::gen_constants::c_l_std_time_nanosecond_instordspan;
+    global l_Std_Time_Nanosecond_instReprOffset = crate::gen_constants::c_l_std_time_nanosecond_instreproffset;
+    global l_Std_Time_Nanosecond_instReprOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instreprordinal;
+    global l_Std_Time_Nanosecond_instReprSpan = crate::gen_constants::c_l_std_time_nanosecond_instreprspan;
     global l_Std_Time_Nanosecond_instSubOffset = crate::gen_constants::c_l_std_time_nanosecond_instsuboffset;
     global l_Std_Time_Nanosecond_instToStringOffset = crate::gen_constants::c_l_std_time_nanosecond_insttostringoffset;
+    global l_Std_Time_Nanosecond_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -25066,16 +25198,15 @@ lean_obj::export! {
         l_Std_Time_Second_instOfNatOffset(O) -> O; // Std.Time.Second.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Second_instOrdOrdinal(u8) -> O; // Std.Time.Second.instOrdOrdinal def (UInt8) : Object
         l_Std_Time_Second_instOrdOrdinal___boxed(O) -> O; // Std.Time.Second.instOrdOrdinal (boxed)
-        l_Std_Time_Second_instReprOffset___lam__0(O, O) -> O; // Std.Time.Second.instReprOffset._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Second_instReprOffset___lam__0___boxed(O, O) -> O; // Std.Time.Second.instReprOffset._lam_0 (boxed)
         l_Std_Time_Second_instReprOrdinal(u8) -> O; // Std.Time.Second.instReprOrdinal def (UInt8) : Object
         l_Std_Time_Second_instReprOrdinal___boxed(O) -> O; // Std.Time.Second.instReprOrdinal (boxed)
         l_Std_Time_Second_instReprOrdinal___redArg() -> O; // Std.Time.Second.instReprOrdinal._redArg def (Void) : Object
         l_Std_Time_Second_instReprOrdinal___redArg___boxed(O) -> O; // Std.Time.Second.instReprOrdinal._redArg (boxed)
     ];
-    aliases [l_Std_Time_Second_instReprOffset];
-    globals [l_Std_Time_Second_instInhabitedOffset, l_Std_Time_Second_instLEOffset, l_Std_Time_Second_instLTOffset, l_Std_Time_Second_instInhabitedOffset___aux__1];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Second_instInhabitedOffset___aux__1 "Std.Time.Second.instInhabitedOffset._aux_1", constant l_Std_Time_Second_instInhabitedOffset "Std.Time.Second.instInhabitedOffset", constant l_Std_Time_Second_instLEOffset "Std.Time.Second.instLEOffset", constant l_Std_Time_Second_instLTOffset "Std.Time.Second.instLTOffset"] meta [];
     port "Std.Time.Second.instOfNatOrdinal" = crate::system::lean_std::time::units::second_of_nat_ordinal {
         fn l_Std_Time_Second_instOfNatOrdinal(x0: bool, x1: lean_obj::Nat) -> lean_types::init::prelude::OfNat<lean_obj::Obj>;
         boxed l_Std_Time_Second_instOfNatOrdinal___boxed;
@@ -25094,11 +25225,20 @@ lean_obj::export! {
         fn l_Std_Time_Second_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Second_instOrdOffset___aux__1___boxed;
     }
+    port "Std.Time.Second.instReprOffset._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Second_instReprOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Second_instReprOffset___lam__0___boxed;
+    }
     global l_Std_Time_Second_instAddOffset = crate::gen_constants::c_l_std_time_second_instaddoffset;
+    global l_Std_Time_Second_instInhabitedOffset = crate::gen_constants::c_l_std_time_second_instinhabitedoffset;
+    global l_Std_Time_Second_instLEOffset = crate::gen_constants::c_l_std_time_second_instleoffset;
+    global l_Std_Time_Second_instLTOffset = crate::gen_constants::c_l_std_time_second_instltoffset;
     global l_Std_Time_Second_instNegOffset = crate::gen_constants::c_l_std_time_second_instnegoffset;
     global l_Std_Time_Second_instOrdOffset = crate::gen_constants::c_l_std_time_second_instordoffset;
+    global l_Std_Time_Second_instReprOffset = crate::gen_constants::c_l_std_time_second_instreproffset;
     global l_Std_Time_Second_instSubOffset = crate::gen_constants::c_l_std_time_second_instsuboffset;
     global l_Std_Time_Second_instToStringOffset = crate::gen_constants::c_l_std_time_second_insttostringoffset;
+    global l_Std_Time_Second_instInhabitedOffset___aux__1 = crate::gen_constants::c_l_std_time_second_instinhabitedoffset_aux_1;
 }
 
 lean_obj::export! {
@@ -25641,113 +25781,6 @@ lean_obj::export! {
     global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
     global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
     global l_instTransIff = crate::gen_constants::c_l_insttransiff;
-}
-
-lean_obj::export! {
-    pending std_time_date_unit_day_pending;
-    global l_Std_Time_Day_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_day_instinhabitedordinal;
-    global l_Std_Time_Day_instLEOffset = crate::gen_constants::c_l_std_time_day_instleoffset;
-    global l_Std_Time_Day_instLEOrdinal = crate::gen_constants::c_l_std_time_day_instleordinal;
-    global l_Std_Time_Day_instLTOffset = crate::gen_constants::c_l_std_time_day_instltoffset;
-    global l_Std_Time_Day_instLTOrdinal = crate::gen_constants::c_l_std_time_day_instltordinal;
-    global l_Std_Time_Day_Ordinal_OfYear_ofNat___auto__3 = crate::gen_constants::c_l_std_time_day_ordinal_ofyear_ofnat_auto_3;
-    global l_Std_Time_Day_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_day_ordinal_ofnat_auto_1;
-}
-
-lean_obj::export! {
-    pending std_time_date_unit_month_pending;
-    global l_Std_Time_Month_Ordinal_april = crate::gen_constants::c_l_std_time_month_ordinal_april;
-    global l_Std_Time_Month_Ordinal_august = crate::gen_constants::c_l_std_time_month_ordinal_august;
-    global l_Std_Time_Month_Ordinal_december = crate::gen_constants::c_l_std_time_month_ordinal_december;
-    global l_Std_Time_Month_Ordinal_february = crate::gen_constants::c_l_std_time_month_ordinal_february;
-    global l_Std_Time_Month_Ordinal_january = crate::gen_constants::c_l_std_time_month_ordinal_january;
-    global l_Std_Time_Month_Ordinal_july = crate::gen_constants::c_l_std_time_month_ordinal_july;
-    global l_Std_Time_Month_Ordinal_june = crate::gen_constants::c_l_std_time_month_ordinal_june;
-    global l_Std_Time_Month_Ordinal_march = crate::gen_constants::c_l_std_time_month_ordinal_march;
-    global l_Std_Time_Month_Ordinal_may = crate::gen_constants::c_l_std_time_month_ordinal_may;
-    global l_Std_Time_Month_Ordinal_november = crate::gen_constants::c_l_std_time_month_ordinal_november;
-    global l_Std_Time_Month_Ordinal_october = crate::gen_constants::c_l_std_time_month_ordinal_october;
-    global l_Std_Time_Month_Ordinal_september = crate::gen_constants::c_l_std_time_month_ordinal_september;
-    global l_Std_Time_Month_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_month_instinhabitedordinal;
-    global l_Std_Time_Month_instInhabitedQuarter = crate::gen_constants::c_l_std_time_month_instinhabitedquarter;
-    global l_Std_Time_Month_instLEOffset = crate::gen_constants::c_l_std_time_month_instleoffset;
-    global l_Std_Time_Month_instLEOrdinal = crate::gen_constants::c_l_std_time_month_instleordinal;
-    global l_Std_Time_Month_instLEQuarter = crate::gen_constants::c_l_std_time_month_instlequarter;
-    global l_Std_Time_Month_instLTOffset = crate::gen_constants::c_l_std_time_month_instltoffset;
-    global l_Std_Time_Month_instLTOrdinal = crate::gen_constants::c_l_std_time_month_instltordinal;
-    global l_Std_Time_Month_instLTQuarter = crate::gen_constants::c_l_std_time_month_instltquarter;
-    global l_Std_Time_Month_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_month_ordinal_ofnat_auto_1;
-    global l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_cumulativeSizes = crate::gen_constants::c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes;
-    global l___private_Std_Time_Date_Unit_Month_0__Std_Time_Month_Ordinal_monthSizesNonLeap = crate::gen_constants::c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap;
-}
-
-lean_obj::export! {
-    pending std_time_date_unit_week_pending;
-    global l_Std_Time_Week_Aligned_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instinhabitedordinal;
-    global l_Std_Time_Week_OfYear_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instinhabitedordinal;
-    global l_Std_Time_Week_OfYear_instLEOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instleordinal;
-    global l_Std_Time_Week_OfYear_instLTOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instltordinal;
-    global l_Std_Time_Week_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_week_instinhabitedordinal;
-    global l_Std_Time_Week_instLEOffset = crate::gen_constants::c_l_std_time_week_instleoffset;
-    global l_Std_Time_Week_instLTOffset = crate::gen_constants::c_l_std_time_week_instltoffset;
-    global l_Std_Time_Week_OfYear_Ordinal_ofNat___auto__1 = crate::gen_constants::c_l_std_time_week_ofyear_ordinal_ofnat_auto_1;
-}
-
-lean_obj::export! {
-    pending std_time_date_unit_year_pending;
-    global l_Std_Time_Year_instInhabitedEra: u8 = crate::derived::std_time_year_inst_inhabited_era;
-    global l_Std_Time_Year_instInhabitedEra_default: u8 = crate::derived::std_time_year_inst_inhabited_era_default;
-    global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
-    global l_Std_Time_Year_instLEOffset = crate::gen_constants::c_l_std_time_year_instleoffset;
-    global l_Std_Time_Year_instLTOffset = crate::gen_constants::c_l_std_time_year_instltoffset;
-}
-
-lean_obj::export! {
-    pending std_time_time_unit_hour_pending;
-    global l_Std_Time_Hour_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_hour_instinhabitedordinal;
-    global l_Std_Time_Hour_instLEOffset = crate::gen_constants::c_l_std_time_hour_instleoffset;
-    global l_Std_Time_Hour_instLEOrdinal = crate::gen_constants::c_l_std_time_hour_instleordinal;
-    global l_Std_Time_Hour_instLTOffset = crate::gen_constants::c_l_std_time_hour_instltoffset;
-    global l_Std_Time_Hour_instLTOrdinal = crate::gen_constants::c_l_std_time_hour_instltordinal;
-}
-
-lean_obj::export! {
-    pending std_time_time_unit_millisecond_pending;
-    global l_Std_Time_Millisecond_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_millisecond_instinhabitedordinal;
-    global l_Std_Time_Millisecond_instLEOffset = crate::gen_constants::c_l_std_time_millisecond_instleoffset;
-    global l_Std_Time_Millisecond_instLEOrdinal = crate::gen_constants::c_l_std_time_millisecond_instleordinal;
-    global l_Std_Time_Millisecond_instLTOffset = crate::gen_constants::c_l_std_time_millisecond_instltoffset;
-    global l_Std_Time_Millisecond_instLTOrdinal = crate::gen_constants::c_l_std_time_millisecond_instltordinal;
-}
-
-lean_obj::export! {
-    pending std_time_time_unit_minute_pending;
-    global l_Std_Time_Minute_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_minute_instinhabitedordinal;
-    global l_Std_Time_Minute_instLEOffset = crate::gen_constants::c_l_std_time_minute_instleoffset;
-    global l_Std_Time_Minute_instLEOrdinal = crate::gen_constants::c_l_std_time_minute_instleordinal;
-    global l_Std_Time_Minute_instLTOffset = crate::gen_constants::c_l_std_time_minute_instltoffset;
-    global l_Std_Time_Minute_instLTOrdinal = crate::gen_constants::c_l_std_time_minute_instltordinal;
-}
-
-lean_obj::export! {
-    pending std_time_time_unit_nanosecond_pending;
-    global l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instinhabitedofday;
-    global l_Std_Time_Nanosecond_Ordinal_instLEOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instleofday;
-    global l_Std_Time_Nanosecond_Ordinal_instLTOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instltofday;
-    global l_Std_Time_Nanosecond_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedordinal;
-    global l_Std_Time_Nanosecond_instInhabitedSpan = crate::gen_constants::c_l_std_time_nanosecond_instinhabitedspan;
-    global l_Std_Time_Nanosecond_instLEOffset = crate::gen_constants::c_l_std_time_nanosecond_instleoffset;
-    global l_Std_Time_Nanosecond_instLEOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instleordinal;
-    global l_Std_Time_Nanosecond_instLESpan = crate::gen_constants::c_l_std_time_nanosecond_instlespan;
-    global l_Std_Time_Nanosecond_instLTOffset = crate::gen_constants::c_l_std_time_nanosecond_instltoffset;
-    global l_Std_Time_Nanosecond_instLTOrdinal = crate::gen_constants::c_l_std_time_nanosecond_instltordinal;
-    global l_Std_Time_Nanosecond_instLTSpan = crate::gen_constants::c_l_std_time_nanosecond_instltspan;
-}
-
-lean_obj::export! {
-    pending std_time_time_unit_second_pending;
-    global l_Std_Time_Second_instLEOffset = crate::gen_constants::c_l_std_time_second_instleoffset;
-    global l_Std_Time_Second_instLTOffset = crate::gen_constants::c_l_std_time_second_instltoffset;
 }
 
 lean_obj::export! {
