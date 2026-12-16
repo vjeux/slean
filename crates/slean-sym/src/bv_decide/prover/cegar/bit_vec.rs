@@ -35,9 +35,6 @@ type CexArray = LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>;
 lean_obj::import! {
     /// `AIG.empty` (its instances unused).
     fn aig_empty(hashable: &Obj, dec_eq: &Obj) -> AIG<BVBit> = "l_Std_Sat_AIG_empty"(hashable, dec_eq);
-    /// `BVExpr.Cache.empty` (at the given AIG).
-    fn bv_expr_cache_empty(aig: &AIG<BVBit>) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache =
-        "l_Std_Tactic_BVDecide_BVExpr_Cache_empty___boxed"(aig);
     /// `instance : DecidableEq BVBit` as an instance object.
     pap fn dec_eq_bv_bit() -> Closure = "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
     /// `reconstructCounterExample aig assignment atomsAssignment` (Prover/Basic.lean).
@@ -53,6 +50,15 @@ lean_obj::import! {
         "l_Std_Sat_AIG_toCNF_State_cast___redArg"(aig2, state);
 }
 
+/// `BVExpr.Cache.empty` (Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/Expr.lean, Copyright (c)
+/// 2024 Lean FRO, LLC, Apache 2.0): `⟨{}, _⟩`, a structure whose one field is its map (the AIG it
+/// is indexed by is erased), so the empty map (spec 002 FR29: no compiled `Cache.empty`).
+fn bv_expr_cache_empty()
+-> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache {
+    use lean_obj::Value;
+    Value::from_obj(lean_containers::hash_map::raw::empty(8))
+}
+
 /// `(fun _ => {})`'s value: the empty bitvector state.
 fn empty_bit_vec_state() -> BitVecState {
     let hashable =
@@ -62,7 +68,7 @@ fn empty_bit_vec_state() -> BitVecState {
             .into_obj();
     let dec_eq = dec_eq_bv_bit().into_obj();
     let aig = aig_empty(&hashable, &dec_eq);
-    let cache = bv_expr_cache_empty(&aig);
+    let cache = bv_expr_cache_empty();
     let cnf = lean_calls::lean_std::sat::aig::cnf::empty(
         &lean_types::init::prelude::Hashable::from_obj(hashable),
         &dec_eq,

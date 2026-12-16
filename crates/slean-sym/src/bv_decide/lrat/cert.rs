@@ -374,34 +374,27 @@ pub fn inst_to_expr_int_action() -> lean_obj::Obj {
 
 // ----- `runExternal`: the SAT solver on the problem written to a temporary DIMACS file.
 
-lean_obj::import! {
-    /// `cnf.dimacs`.
-    fn cnf_dimacs(cnf: &lean_obj::Obj) -> LString = "l_Std_Sat_CNF_dimacs"(cnf);
-}
-
-/// `cnf.dimacs`'s bytes, written by slean-sat (perf-sat, spec 028 FR7): `None` for an atom beyond
-/// 64 bits or a clause whose polarities do not match its atoms, which the compiled `dimacs`
-/// writes instead.
-pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Option<Vec<u8>> {
+/// `cnf.dimacs`'s bytes (Std/Sat/CNF/Dimacs.lean, Copyright (c) 2024 Lean FRO, LLC, Apache 2.0),
+/// written by slean-sat (perf-sat, spec 028 FR7), atoms of any size (spec 002 FR29: no compiled
+/// `dimacs`). A clause's polarities and atoms have the same size (`CNF.Clause.size_polarities`).
+pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Vec<u8> {
     use lean_obj::Value;
     use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+    use slean_sat::lrat::Atom;
     let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
     let mut w = slean_sat::lrat::DimacsWriter::new();
     for c in cnf.clauses().iter() {
         let view = c.view();
         let pols = <lean_obj::LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
-        if pols.len() != view.atoms.len() {
-            return None;
-        }
-        let mut lits = Vec::with_capacity(pols.len());
-        for (a, &p) in view.atoms.iter().zip(pols) {
-            lits.push((a.to_u64()?, p == 1));
-        }
-        if !w.clause(lits) {
-            return None;
-        }
+        w.clause_atoms(view.atoms.iter().zip(pols).map(|(a, &p)| {
+            let atom = match a.to_u64() {
+                Some(v) => Atom::Small(v),
+                None => Atom::Big(a.limbs().expect("a big number")),
+            };
+            (atom, p == 1)
+        }));
     }
-    Some(w.finish())
+    w.finish()
 }
 
 type Assignment = LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>;
@@ -455,25 +448,18 @@ fn run_external_with(
                 }
             };
             let bytes = dimacs_bytes(cnf);
-            // `SLEAN_LOG=sat-inprocess`: the writer's text against the compiled `cnf.dimacs`.
+            // `SLEAN_LOG=sat-inprocess`: the size of the text written.
             if crate::bv_decide::external_in_process::logging() {
-                let same = bytes
-                    .as_deref()
-                    .map(|b| b == cnf_dimacs(cnf).as_str().as_bytes());
                 crate::bv_decide::external_in_process::log_line(&format!(
-                    "{{\"dimacs_bytes\":{},\"same_dimacs\":{}}}\n",
-                    bytes.as_ref().map_or(0, |b| b.len()),
-                    same.map_or("null".into(), |s| s.to_string())
+                    "{{\"dimacs_bytes\":{}}}\n",
+                    bytes.len()
                 ));
             }
-            if in_process && bytes.is_some() {
-                return Ok(bytes);
+            if in_process {
+                return Ok(Some(bytes));
             }
-            let s = match bytes {
-                // ASCII: the writer's digits, signs, spaces and newlines.
-                Some(b) => LString::new(std::str::from_utf8(&b).expect("ASCII")),
-                None => cnf_dimacs(cnf),
-            };
+            // ASCII: the writer's digits, signs, spaces and newlines.
+            let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
             lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
             lift_io(m, lean_calls::init::system::io::flush(handle))?;
             Ok(None)

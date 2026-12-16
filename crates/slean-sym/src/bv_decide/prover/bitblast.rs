@@ -399,7 +399,7 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
                 aig.len(),
                 entry.aig().decls().len(),
                 ours.len(),
-                lean_dimacs.as_deref() == Some(&ours[..]),
+                lean_dimacs == ours,
             );
             log.write(&line);
         }

@@ -710,12 +710,13 @@ fn dimacs_writer_cases() {
     );
 }
 
-/// spec 028 FR7: the writer's bound, on both sides: the largest atom whose `atom + 1` fits 64 bits
-/// is written, `u64::MAX` is refused (the compiled `dimacs` writes such a problem; atoms beyond 64
-/// bits never reach the writer).
+/// spec 028 FR7, spec 002 FR29: atoms of any size, as `CNF.dimacs` writes them on Lean's numbers
+/// (no compiled `dimacs` for what 64 bits do not hold): the largest atom whose `atom + 1` fits 64
+/// bits, `u64::MAX` (whose successor is 2^64), atoms past 64 bits by their limbs (a carry through
+/// every limb included), and the header one past the largest of them, whichever kind it is.
 #[test]
-fn dimacs_writer_atom_bound() {
-    use super::DimacsWriter;
+fn dimacs_writer_atoms_of_any_size() {
+    use super::{Atom, DimacsWriter};
     let mut w = DimacsWriter::new();
     assert!(w.clause([(u64::MAX - 1, false)]));
     assert_eq!(
@@ -723,7 +724,32 @@ fn dimacs_writer_atom_bound() {
         b"p cnf 18446744073709551615 1\n-18446744073709551615 0\n"
     );
     let mut w = DimacsWriter::new();
-    assert!(!w.clause([(1, true), (u64::MAX, true)]));
+    assert!(w.clause([(1, true), (u64::MAX, true)]));
+    assert_eq!(
+        w.finish(),
+        b"p cnf 18446744073709551616 1\n2 18446744073709551616 0\n"
+    );
+    let mut w = DimacsWriter::new();
+    w.clause_atoms([(Atom::Big(&[u64::MAX, u64::MAX]), false)]);
+    w.clause_atoms([(Atom::Big(&[0, 1]), true), (Atom::Small(3), false)]);
+    assert_eq!(
+        w.finish(),
+        b"p cnf 340282366920938463463374607431768211456 2\n-340282366920938463463374607431768211456 0\n18446744073709551617 -4 0\n"
+    );
+    // 10^19 exactly, a digit chunk's boundary: (10^19 - 1) + 1.
+    let mut w = DimacsWriter::new();
+    w.clause_atoms([(Atom::Small(9_999_999_999_999_999_999), true)]);
+    assert_eq!(
+        w.finish(),
+        b"p cnf 10000000000000000000 1\n10000000000000000000 0\n"
+    );
+    // 10^19 * 2^64 + 1 - 1, across limbs: its chunks padded to 19 digits.
+    let mut w = DimacsWriter::new();
+    w.clause_atoms([(Atom::Big(&[0, 10_000_000_000_000_000_000]), true)]);
+    assert_eq!(
+        w.finish(),
+        b"p cnf 184467440737095516160000000000000000001 1\n184467440737095516160000000000000000001 0\n"
+    );
 }
 
 /// spec 028 FR4: the certificate printer's numbers, at every digit count and at the bounds.
