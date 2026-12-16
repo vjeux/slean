@@ -3052,7 +3052,14 @@ pub fn run(args: &Args) -> Result<(), String> {
                 }
             }
         }
-        let env_n = [native_env[0], ("COMPARATOR_BWRAP", bwrap.as_str())];
+        // Lake's own test workspaces precompile (tests/lake/tests/lean's `precompileModules`):
+        // slean builds them with clang as stock Lake does here (spec 015 FR21's
+        // `SLEAN_TUNE=precompile=clang`, the oracle's Lake parity, spec 040 FR50).
+        let env_n = [
+            native_env[0],
+            ("COMPARATOR_BWRAP", bwrap.as_str()),
+            ("SLEAN_TUNE", "precompile=clang"),
+        ];
         let env_o = [
             native_env[0],
             ("COMPARATOR_BWRAP", bwrap.as_str()),
