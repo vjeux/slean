@@ -31,7 +31,8 @@ pub const DRIVERS: &[(&str, &str, &str)] = &[
 ];
 
 /// Whether `dir` is a stock toolchain this build can use: its `lean`, its sources and its
-/// archives.
+/// archives (`libLean.a`, `libInit.a`: their symbols decide the swaps). Not CaDiCaL's, which slean
+/// does not link (slean-cadical, spec 028 DEC-3) and v4.35's release does not ship.
 pub fn usable(dir: &Path) -> bool {
     let lean = if cfg!(windows) {
         "bin/lean.exe"
@@ -41,7 +42,7 @@ pub fn usable(dir: &Path) -> bool {
     dir.join(lean).is_file()
         && dir.join("src/lean/Init.lean").is_file()
         && dir.join("lib/lean/libLean.a").is_file()
-        && dir.join("lib/lean/libcadical.a").is_file()
+        && dir.join("lib/lean/libInit.a").is_file()
 }
 
 /// Lean's `Name.mangle` of a module name whose components are identifiers: the components joined
@@ -408,6 +409,36 @@ fn ldflags_of(text: &str, lib: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// spec 004 FR30: a release is usable with its `lean`, sources and archives, and without CaDiCaL's
+    /// archive, which slean does not link and v4.35's release does not ship (its build fell back to a
+    /// Lean build that no longer exists, Dec 15).
+    #[test]
+    fn a_release_without_cadical_s_archive_is_usable() {
+        let d = std::env::temp_dir().join(format!("slean-usable-{}", std::process::id()));
+        let lean = if cfg!(windows) {
+            "bin/lean.exe"
+        } else {
+            "bin/lean"
+        };
+        let files = [
+            lean,
+            "src/lean/Init.lean",
+            "lib/lean/libLean.a",
+            "lib/lean/libInit.a",
+        ];
+        for f in files {
+            std::fs::create_dir_all(d.join(f).parent().unwrap()).unwrap();
+            std::fs::write(d.join(f), b"").unwrap();
+        }
+        assert!(super::usable(&d));
+        for f in files {
+            std::fs::remove_file(d.join(f)).unwrap();
+            assert!(!super::usable(&d), "usable without {f}");
+            std::fs::write(d.join(f), b"").unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 004 FR30: another Lean version generates every package's C from its release's sources:
     /// Lake's from `src/lean/lake`, the others' from `src/lean`, each package's root file a module
