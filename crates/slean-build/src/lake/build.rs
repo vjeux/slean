@@ -2274,9 +2274,15 @@ impl Plan {
                     bad.push(format!("{} ({why})", precompiled.join(", ")));
                 }
             }
-            // spec 031 FR15: a package whose artifact cache Lake writes (`enableArtifactCache`) is
-            // built natively, its artifacts not copied into the cache (DIFFERENCES.md); what the
-            // cache holds that Lake would restore sends a build to Lake (`artifact_cache_unconsulted`).
+            // spec 031 FR15: a dependency whose artifact cache Lake writes (its own
+            // `enableArtifactCache`) is built natively, its artifacts not copied into the cache
+            // (DIFFERENCES.md); the root package's goes to Lake, which writes the cache the
+            // workspace asked for (its packages' default too: `Workspace.enableArtifactCache?`).
+            // What the cache holds that Lake would restore sends a build to Lake
+            // (`artifact_cache_unconsulted`).
+            if p.ws_idx == 0 && p.config.enable_artifact_cache == Some(true) {
+                bad.push("enableArtifactCache".into());
+            }
             // Lake postpones the code generation of a module under `compiler.postponeCompile`
             // (Lake.Build.Module, `Module.postponeCompile`): `lean` runs without `-c`, then the
             // module's `irArts` job runs `leanir` on its `.irsetup.json`, which slean-build does

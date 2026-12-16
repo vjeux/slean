@@ -363,10 +363,11 @@ fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
     Ok(tc)
 }
 
-/// Whether Lake's artifact cache can change what this build does: holding artifacts Lake would
-/// restore instead of building (it reads the cache by default, `Package.isArtifactCacheReadable`).
-/// What Lake writes into it (`enableArtifactCache`, `LAKE_ARTIFACT_CACHE`) a native build does not
-/// write (DIFFERENCES.md: its modules are `.slean` files, kept by slean's own caches). The cache is Lake's
+/// Whether Lake's artifact cache can change what this build does: written by it for every package
+/// (`LAKE_ARTIFACT_CACHE` true), or holding artifacts Lake would restore instead of building (it
+/// reads the cache by default, `Package.isArtifactCacheReadable`). What Lake writes for a
+/// dependency of its own `enableArtifactCache` a native build does not write (DIFFERENCES.md: its
+/// modules are `.slean` files, kept by slean's own caches). The cache is Lake's
 /// `lakeCache`: `LAKE_CACHE_DIR` (empty: the workspace's `.lake/cache`), else the toolchain's
 /// directory under elan, else the system cache's `lake`, else the workspace's.
 fn artifact_cache_use(root: &std::path::Path, scopes: Option<&[String]>) -> CacheUse {
@@ -378,7 +379,8 @@ fn artifact_cache_use(root: &std::path::Path, scopes: Option<&[String]>) -> Cach
 enum CacheUse {
     /// Nothing Lake would restore, and nothing Lake writes.
     None,
-    /// Without the workspace's scopes, the cache holds artifacts: the build is Lake's.
+    /// Lake writes the cache for every package (`LAKE_ARTIFACT_CACHE`), or, without the
+    /// workspace's scopes, the cache holds artifacts: the build is Lake's.
     Lake,
     /// Mappings under these of the workspace's scopes (their indexes), which Lake reads for the
     /// jobs it would run in those packages.
@@ -404,6 +406,13 @@ fn artifact_cache_use_with(
     scopes: Option<&[String]>,
     env_var: &dyn Fn(&str) -> Option<String>,
 ) -> CacheUse {
+    if env_var("LAKE_ARTIFACT_CACHE")
+        .as_deref()
+        .and_then(env_to_bool)
+        == Some(true)
+    {
+        return CacheUse::Lake;
+    }
     let mut dirs: Vec<PathBuf> = vec![root.join(".lake").join("cache")];
     match env_var("LAKE_CACHE_DIR") {
         Some(d) if !d.is_empty() => dirs.push(PathBuf::from(d)),
@@ -1448,11 +1457,11 @@ mod tests {
         assert_eq!(unhandled_option(&s(&["-U"])), Some("-U"));
     }
 
-    /// spec 031 FR15: Lake's artifact cache, when it holds what Lake would restore in the cache it
-    /// reads (`LAKE_CACHE_DIR`, empty for the workspace's own): any artifact without the scopes
-    /// sends the build to Lake (tests/lake/tests/ltar); with the workspace's scopes, the scopes
-    /// holding mappings, which a dry run of the plan then weighs. Whether Lake would write it
-    /// (`LAKE_ARTIFACT_CACHE`) changes nothing: a native build writes no cache (DIFFERENCES.md).
+    /// spec 031 FR15: Lake's artifact cache, when Lake writes it for every package
+    /// (`LAKE_ARTIFACT_CACHE`, tests/lake/tests/cache) or holds what Lake would restore in the
+    /// cache it reads (`LAKE_CACHE_DIR`, empty for the workspace's own): any artifact without the
+    /// scopes sends the build to Lake (tests/lake/tests/ltar); with the workspace's scopes, the
+    /// scopes holding mappings, which a dry run of the plan then weighs.
     #[test]
     fn artifact_caches_go_to_lake() {
         let root = std::env::temp_dir().join(format!("slean-artcache-{}", std::process::id()));
@@ -1470,7 +1479,7 @@ mod tests {
         assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::None);
         assert_eq!(
             artifact_cache_use_with(&root, None, &written),
-            CacheUse::None
+            CacheUse::Lake
         );
         let arts = root.join(".lake/cache/artifacts");
         std::fs::create_dir_all(&arts).unwrap();
@@ -1501,11 +1510,7 @@ mod tests {
         );
         assert_eq!(
             artifact_cache_use_with(&root, Some(&scopes[..1]), &written),
-            CacheUse::None
-        );
-        assert_eq!(
-            artifact_cache_use_with(&root, Some(&scopes), &written),
-            CacheUse::Scopes(vec![1])
+            CacheUse::Lake
         );
         let _ = std::fs::remove_dir_all(&root);
     }
