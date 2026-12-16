@@ -334,3 +334,189 @@ fn bv_bit_and_packed_bit_vec_instances_answer_as_lean_s() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const EVAL: &str = r#"import Std.Tactic.BVDecide.Bitblast.EfficientEval
+open Std.Tactic.BVDecide
+
+def assign : Nat → BVExpr.PackedBitVec
+  | 0 => ⟨0xa5#8⟩ | 1 => ⟨0x3c#8⟩ | 2 => ⟨0#8⟩ | 3 => ⟨0xbeef#16⟩
+  | 4 => ⟨BitVec.ofNat 70 (2^69 + 2^64 + 12345)⟩ | 5 => ⟨BitVec.ofNat 70 (2^65 + 7)⟩
+  | _ => ⟨0#8⟩
+
+def x : BVExpr 8 := .var 0
+def y : BVExpr 8 := .var 1
+def z : BVExpr 8 := .var 2
+def u : BVExpr 70 := .var 4
+def v : BVExpr 70 := .var 5
+
+def es : List ((w : Nat) × BVExpr w) := [
+  ⟨8, .bin x .and y⟩, ⟨8, .bin x .or y⟩, ⟨8, .bin x .xor y⟩, ⟨8, .bin x .add y⟩,
+  ⟨8, .bin x .mul y⟩, ⟨8, .bin x .udiv y⟩, ⟨8, .bin x .umod y⟩, ⟨8, .bin x .udiv z⟩,
+  ⟨8, .bin x .umod z⟩, ⟨8, .un .not x⟩, ⟨8, .un (.rotateLeft 3) x⟩, ⟨8, .un (.rotateLeft 11) x⟩,
+  ⟨8, .un (.rotateRight 5) x⟩, ⟨8, .un (.arithShiftRightConst 3) x⟩,
+  ⟨8, .un (.arithShiftRightConst 2) y⟩, ⟨8, .un .reverse x⟩, ⟨8, .un .clz y⟩, ⟨8, .un .clz z⟩,
+  ⟨8, .un .cpop x⟩, ⟨4, .extract 2 4 x⟩, ⟨16, .append x y rfl⟩, ⟨24, .replicate 3 x rfl⟩,
+  ⟨8, .shiftLeft x (.const 3#3)⟩, ⟨8, .shiftLeft x (.const 9#4)⟩, ⟨8, .shiftRight x (.const 2#2)⟩,
+  ⟨8, .arithShiftRight x (.const 9#4)⟩, ⟨8, .var 3⟩,
+  ⟨70, .bin u .add v⟩, ⟨70, .bin u .mul v⟩, ⟨70, .un .not u⟩, ⟨70, .un (.rotateLeft 5) u⟩,
+  ⟨70, .un (.arithShiftRightConst 66) u⟩, ⟨70, .un .reverse v⟩, ⟨70, .un .clz v⟩,
+  ⟨70, .un .cpop u⟩, ⟨10, .extract 60 10 u⟩, ⟨70, .bin u .udiv v⟩, ⟨70, .bin u .umod v⟩
+]
+
+def ls : List BVLogicalExpr := [
+  .literal (.bin x .eq y), .literal (.bin y .ult x), .literal (.getLsbD x 0),
+  .not (.literal (.getLsbD x 1)),
+  .gate .xor (.literal (.bin x .eq x)) (.gate .beq (.const false) (.literal (.getLsbD u 69))),
+  .gate .or (.const false) (.gate .and (.literal (.bin u .ult v)) (.const true)),
+  .ite (.literal (.getLsbD v 65)) (.literal (.bin (.bin u .add v) .eq u)) (.const true)
+]
+
+def main : IO Unit := do
+  for e in es do
+    IO.println (EfficientEval.BVExpr.evalEfficient assign e.2).toNat
+  for e in ls do
+    IO.println (EfficientEval.BVLogicalExpr.evalEfficient assign e)
+"#;
+
+/// spec 002 FR29: `BVExpr.evalEfficient` and `BVLogicalExpr.evalEfficient` compute what stock
+/// Lean's compiled ones compute: every binary and unary operator (division and remainder by 0,
+/// rotations past the width, arithmetic shifts of negative values, `clz` of 0), `extract`,
+/// `append`, `replicate`, shifts by amounts past the width, a variable truncated to its use's width,
+/// and widths past 64 bits; then every predicate and gate.
+#[test]
+fn efficient_evaluation_computes_what_lean_s_computes() {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi};
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVExpr, PackedBitVec, PackedBitVecApi,
+    };
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval::{
+        bv_expr_eval_efficient, bv_logical_eval_efficient,
+    };
+    let Some(root) = sysroot() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-bv-eval-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Eval.lean"), EVAL).unwrap();
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .args(["--run", "Eval.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "lean --run: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lean = String::from_utf8(out.stdout).unwrap();
+    let pv = |w: u64, limbs: &[u64]| {
+        PackedBitVec::mk(
+            Nat::from_u64(w),
+            BitVec::mk(Fin::mk(Nat::from_limbs(limbs))),
+        )
+        .into_obj()
+    };
+    let assign = || {
+        Closure::from_fn(1, move |args| {
+            let i = Nat::cast_ref(&args[0]).to_u64().unwrap();
+            match i {
+                0 => pv(8, &[0xa5]),
+                1 => pv(8, &[0x3c]),
+                2 => pv(8, &[0]),
+                3 => pv(16, &[0xbeef]),
+                // 2^69 + 2^64 + 12345, 2^65 + 7.
+                4 => pv(70, &[12345, (1 << 5) | 1]),
+                5 => pv(70, &[7, 1 << 1]),
+                _ => pv(8, &[0]),
+            }
+        })
+        .into_obj()
+    };
+    let x = || var(8, 0);
+    let y = || var(8, 1);
+    let z = || var(8, 2);
+    let u = || var(70, 4);
+    let v = || var(70, 5);
+    let c = |w: u64, val: u64| konst(w, n(val));
+    let (and, or, xor, add, mul, udiv, umod) = (0, 1, 2, 3, 4, 5, 6);
+    let (not, rev, clz, cpop) = (Obj::boxed(0), Obj::boxed(4), Obj::boxed(5), Obj::boxed(6));
+    let es: Vec<(u64, Obj)> = vec![
+        (8, bin(8, x(), and, y())),
+        (8, bin(8, x(), or, y())),
+        (8, bin(8, x(), xor, y())),
+        (8, bin(8, x(), add, y())),
+        (8, bin(8, x(), mul, y())),
+        (8, bin(8, x(), udiv, y())),
+        (8, bin(8, x(), umod, y())),
+        (8, bin(8, x(), udiv, z())),
+        (8, bin(8, x(), umod, z())),
+        (8, un(8, not.clone(), x())),
+        (8, un(8, rot(1, 3), x())),
+        (8, un(8, rot(1, 11), x())),
+        (8, un(8, rot(2, 5), x())),
+        (8, un(8, rot(3, 3), x())),
+        (8, un(8, rot(3, 2), y())),
+        (8, un(8, rev.clone(), x())),
+        (8, un(8, clz.clone(), y())),
+        (8, un(8, clz.clone(), z())),
+        (8, un(8, cpop.clone(), x())),
+        (4, extract(8, 2, 4, x())),
+        (16, append(8, 8, 16, x(), y())),
+        (24, replicate(8, 24, 3, x())),
+        (8, shift(7, 8, 3, x(), c(3, 3))),
+        (8, shift(7, 8, 4, x(), c(4, 9))),
+        (8, shift(8, 8, 2, x(), c(2, 2))),
+        (8, shift(9, 8, 4, x(), c(4, 9))),
+        (8, var(8, 3)),
+        (70, bin(70, u(), add, v())),
+        (70, bin(70, u(), mul, v())),
+        (70, un(70, not.clone(), u())),
+        (70, un(70, rot(1, 5), u())),
+        (70, un(70, rot(3, 66), u())),
+        (70, un(70, rev.clone(), v())),
+        (70, un(70, clz.clone(), v())),
+        (70, un(70, cpop.clone(), u())),
+        (10, extract(70, 60, 10, u())),
+        (70, bin(70, u(), udiv, v())),
+        (70, bin(70, u(), umod, v())),
+    ];
+    let (eq, ult) = (0, 1);
+    let ls: Vec<Obj> = vec![
+        lit(pbin(8, x(), eq, y())),
+        lit(pbin(8, y(), ult, x())),
+        lit(lsb(8, x(), 0)),
+        bnot(lit(lsb(8, x(), 1))),
+        gate(
+            1,
+            lit(pbin(8, x(), eq, x())),
+            gate(2, bconst(false), lit(lsb(70, u(), 69))),
+        ),
+        gate(
+            3,
+            bconst(false),
+            gate(0, lit(pbin(70, u(), ult, v())), bconst(true)),
+        ),
+        ite(
+            lit(lsb(70, v(), 65)),
+            lit(pbin(70, bin(70, u(), add, v()), eq, u())),
+            bconst(true),
+        ),
+    ];
+    let mut ours: Vec<String> = es
+        .iter()
+        .map(|(w, e)| {
+            bv_expr_eval_efficient(&Nat::from_u64(*w), assign(), BVExpr::cast_ref(e)).to_string()
+        })
+        .collect();
+    ours.extend(
+        ls.iter()
+            .map(|e| bv_logical_eval_efficient(assign(), BVLogicalExpr::cast_ref(e)).to_string()),
+    );
+    let lean: Vec<&str> = lean.lines().collect();
+    assert_eq!(lean.len(), ours.len(), "{lean:?}");
+    for (i, (l, o)) in lean.iter().zip(&ours).enumerate() {
+        assert_eq!(l, o, "line {i}: lean {lean:?}, ours {ours:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
