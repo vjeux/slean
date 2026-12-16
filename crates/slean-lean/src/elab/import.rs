@@ -53,6 +53,13 @@ lean_obj::import! {
     /// spec 011 FR19: after a restore, the `[init]` declarations whose values the image left out (they
     /// held an external object), in their original order: the importer runs each again.
     fn import_image_init_take_rerun() -> LArray<Obj> = "slean_import_image_init_take_rerun";
+    /// spec 011 FR31: after a miss, the image the import extends (its key and module count): the
+    /// best base the miss found, when no save follows it.
+    fn import_image_extend_base() -> LOption<Prod<LString, Nat>> = "slean_import_image_extend_base";
+    /// spec 011 FR31: the base image `key`, the import of the importer's first modules (their names
+    /// and regions, as its key named them), its references into `all_regions` (the importer's)
+    /// checked; none when it does not hold.
+    fn import_image_load_base(key: &LString, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, all_regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_load_base";
     /// spec 011 FR26: the environment of an import image found before the walk, through the manifest its
     /// save wrote under the import's pre-key (the imports, options, trust level, flags, the search
     /// path `search` and Lake's artifacts `arts`), when it still holds; none otherwise (nothing mapped).
@@ -84,10 +91,22 @@ fn image_key(
     LArray<Name>,
     LArray<lean_types::lean::compacted_region::CompactedRegion>,
 ) {
+    use lean_types::lean::environment::ImportStateApi as _;
+    image_key_of(s, s.module_names().len())
+}
+
+/// [`image_key`] of the import of `s`'s first `n` modules (spec 011 FR31: a base's key).
+fn image_key_of(
+    s: &lean_types::lean::environment::ImportState,
+    n: usize,
+) -> (
+    LArray<Name>,
+    LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) {
     use lean_types::ProdApi as _;
     use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
-    let modules: Vec<_> = s
-        .module_names()
+    let names: Vec<Name> = s.module_names().iter().take(n).cloned().collect();
+    let modules: Vec<_> = names
         .iter()
         .filter_map(|n| {
             use lean_containers::HashMapExt as _;
@@ -101,7 +120,7 @@ fn image_key(
     for m in &modules {
         regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
     }
-    (s.module_names().clone(), LArray::from_vec(regions))
+    (LArray::from_vec(names), LArray::from_vec(regions))
 }
 
 /// spec 011, spec 031 FR61: `importModules (loadExts := true)` of a persistent environment
@@ -205,8 +224,9 @@ fn import_modules_with_image(
             }
             // the import level; `leakEnv` and `loadExts` are set
             let flags = 0x300 | level as u32;
-            // What a hit does after the image is loaded, found before the walk or after it.
-            let on_hit = |env: LeanEnvironment| -> Result<LeanEnvironment, IoError> {
+            // What a hit does after the image is loaded, found before the walk or after it (spec
+            // 011 FR31: and after a base image is loaded): the modules' initializers.
+            let hit_inits = |env: &LeanEnvironment| -> Result<(), IoError> {
                 let native = import_image_native_inits()?;
                 // spec 011 FR19: the image keeps what the initializers changed (builtin references,
                 // `[init]` values), restored instead of running them, unless compiled modules'
@@ -224,12 +244,10 @@ fn import_modules_with_image(
                 if !restored {
                     let mods = if native {
                         use lean_types::lean::environment::EnvironmentHeaderApi as _;
-                        let n = crate::env::environment::header(&env).modules().len();
+                        let n = crate::env::environment::header(env).modules().len();
                         LArray::from_vec((0..n).map(Nat::small).collect())
                     } else {
-                        crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(
-                            &env,
-                        )
+                        crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(env)
                     };
                     crate::compiler_ir::compiler::init_attr::run_init_attrs_for_modules(
                         env.clone(),
@@ -243,7 +261,7 @@ fn import_modules_with_image(
                         let Some(decl) = name_of_comps(comps) else {
                             continue;
                         };
-                        crate::compiler_ir::compiler::init_attr::run_init_decl(&env, &opts, &decl)
+                        crate::compiler_ir::compiler::init_attr::run_init_decl(env, &opts, &decl)
                             .map_err(|e| {
                                 slean_init::system::init::system::io_error::user_error(
                                     LString::new(&e),
@@ -251,6 +269,10 @@ fn import_modules_with_image(
                             })?;
                     }
                 }
+                Ok(())
+            };
+            let on_hit = |env: LeanEnvironment| -> Result<LeanEnvironment, IoError> {
+                hit_inits(&env)?;
                 if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
                     hook(args);
                 }
@@ -298,6 +320,49 @@ fn import_modules_with_image(
                 std::mem::forget(s);
                 std::mem::forget(st);
                 return on_hit(env);
+            }
+            // spec 011 FR31: the image of the import's first modules the miss found (its best
+            // base, when no save follows: FR29), extended with the other modules
+            if let Some(base) = import_image_extend_base().get().cloned() {
+                use lean_types::ProdApi as _;
+                let (key, n) = (base.fst().clone(), base.snd().to_small().unwrap_or(0));
+                let (base_names, base_regions) = image_key_of(&s, n);
+                let loaded = import_image_load_base(
+                    &key,
+                    &opts,
+                    trust_level,
+                    flags,
+                    &base_names,
+                    &base_regions,
+                    &regions,
+                )?;
+                if let Some(base_env) = loaded.get().cloned() {
+                    // its modules' initializers' state restored, or they run (as a hit's), then
+                    // the other modules' run in the extension's finalization
+                    hit_inits(&base_env)?;
+                    crate::env::keyed_decls_attribute::flush_all_pending();
+                    let extended = crate::env::module_data::extend_import(
+                        &base_env,
+                        &s,
+                        imports.clone(),
+                        opts.clone(),
+                        trust_level,
+                        true,
+                        true,
+                        lean_types::lean::environment::OLeanLevel::from_repr(level),
+                        level != 2,
+                        false,
+                    )?;
+                    crate::env::keyed_decls_attribute::flush_all_pending();
+                    if let Some(env) = extended {
+                        std::mem::forget(s);
+                        std::mem::forget(st);
+                        if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                            hook(args);
+                        }
+                        return Ok(env);
+                    }
+                }
             }
             // spec 011 FR19: what the modules' initializers change (they run in `finalize_import`) is
             // recorded for the image saved below; the builtin tables' parked entries (spec 017 FR24)

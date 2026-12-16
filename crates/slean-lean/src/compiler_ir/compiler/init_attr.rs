@@ -538,7 +538,7 @@ pub fn run_init_attr_for_mod(
 ) -> Result<(), IoError> {
     // spec 011 FR30: the extensions its initializers register are the module's
     let module = m.to_import().module().clone();
-    slean_env::environment::running_inits_of(&module, || {
+    crate::env::environment::running_inits_of(&module, || {
         run_init_attr_for_mod_inits(env, opts, m, mod_idx)
     })
 }

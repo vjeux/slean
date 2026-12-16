@@ -5193,7 +5193,7 @@ pub fn get_state_impl_port<S: Value>(
     exts: &LArray<Obj>,
 ) -> Obj {
     match ext_index(ext, exts) {
-        Some(i) => crate::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
+        Some(i) => crate::env::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
         None => initial_state(ext).unwrap_or_else(|| {
             use lean_types::init::prelude::InhabitedApi;
             invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
@@ -5234,7 +5234,7 @@ pub fn modify_state_impl_port<S: Value>(
     };
     {
         let mut m = exts.make_mut();
-        let s = crate::lazy_import::force(i, m.take(i));
+        let s = crate::env::lazy_import::force(i, m.take(i));
         m.set(i, f(s));
     }
     exts

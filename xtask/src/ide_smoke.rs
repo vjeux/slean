@@ -12,7 +12,8 @@
 //!   `lake clean` and `lake env lean --version`;
 //! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
 //!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
-//!   writes the first environment's module data.
+//!   writes the first environment's module data; and an import whose image is extended from the
+//!   image of its first modules (spec 011 FR31), its environment the cold import's.
 //!
 //! None needs Mathlib or the network, so it runs in gates and CI.
 
@@ -32,8 +33,9 @@ pub const USAGE: &str =
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
-      uncached one (spec 038 FR6), and a program importing three closures in one process, the
-      first environment made before the second's extension was registered (spec 011 FR30).
+      uncached one (spec 038 FR6), a program importing three closures in one process, the
+      first environment made before the second's extension was registered (spec 011 FR30), and
+      an import extended from its base image, as a cold import makes it (spec 011 FR31).
       Each step must finish within SECS (default 60). Fails on any
       failed step. BIN defaults to target/slean-toolchain/bin/lean; the scratch directory is
       removed unless --keep.
@@ -745,6 +747,26 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// An import whose image becomes the base of [`EXTENDED_IMPORT`]'s.
+const BASE_IMPORT: &str = "import Lean.Elab.Command
+";
+
+/// An import of [`BASE_IMPORT`]'s modules first, then 43 more, and what its environment holds: its
+/// modules, constant maps (a fold's order included), instances, simp lemmas and module indices,
+/// then a theorem proved by `simp` and its axioms.
+const EXTENDED_IMPORT: &str = "import Lean.Elab.Command
+import Lean.Elab.Tactic.Simp
+open Lean Meta in
+#eval show CoreM Unit from do
+  let env ← getEnv
+  IO.println s!\"modules {env.header.moduleNames.size} map1 {env.constants.map₁.size} map2 {env.constants.foldStage2 (fun n _ _ => n + 1) 0} c2m {env.const2ModIdx.size}\"
+  IO.println s!\"first {env.header.moduleNames.toList.take 3} last {env.header.moduleNames.toList.reverse.take 2}\"
+  IO.println s!\"instances {(Meta.instanceExtension.getState env).instanceNames.toList.length} simp {(← getSimpTheorems).lemmaNames.fold (fun n _ => n + 1) 0} sum {env.constants.fold (fun (h : UInt64) n _ => h + hash n) 0} order {env.constants.map₁.fold (fun (h : UInt64) n _ => mixHash h (hash n)) 7}\"
+  IO.println s!\"idx {env.getModuleIdxFor? `Lean.Elab.Command.elabCommand} {env.getModuleIdxFor? `Nat.add_comm}\"
+theorem t (a b : Nat) : a + b = b + a := by simp [Nat.add_comm]
+#print axioms t
+";
+
 /// spec 011 FR30: several import closures in one process. A module whose initializer registers
 /// an extension, compiled, then a program importing `Init.Prelude`, that module and
 /// `Init.Prelude` again, which writes the first environment's module data: an environment made
@@ -778,6 +800,25 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             ))
         }
     };
+    // `lean FILE` in `dir` with the variables `env`: its output
+    let lean_with = |file: &str, env: &[(&str, String)]| -> Result<String, String> {
+        let mut cmd = Command::new(bin);
+        cmd.arg(file).current_dir(dir).env_remove("LEAN_SYSROOT");
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let o = output_within(cmd, timeout).map_err(|e| format!("lean {file}: {e}"))?;
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+        if o.status.success() {
+            Ok(text)
+        } else {
+            Err(format!("lean {file}: {}\n{text}", o.status))
+        }
+    };
     let ok = step(&mut steps, "env: an extension's module", || {
         std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
         std::fs::write(dir.join("SmokeExt.lean"), EXT_MODULE).map_err(|e| e.to_string())?;
@@ -799,6 +840,37 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("expected `1 0 1 true`, got:\n{text}"));
         }
         Ok("an environment made before an extension was registered reads its initial state".into())
+    });
+    // spec 011 FR31: an import's image extended from its best base, as a cold import makes it
+    step(&mut steps, "env: an image extended", || {
+        std::fs::write(dir.join("Base.lean"), BASE_IMPORT).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("Extended.lean"), EXTENDED_IMPORT).map_err(|e| e.to_string())?;
+        let log = dir.join("image.log");
+        let images = [
+            ("XDG_CACHE_HOME", dir.join("xdg").display().to_string()),
+            ("SLEAN_LOG", format!("image={}", log.display())),
+            ("SLEAN_DEBUG", "image-sync".to_string()),
+        ];
+        // the base's image: a marker, then the image
+        for _ in 0..2 {
+            lean_with("Base.lean", &images)?;
+        }
+        let extended = lean_with("Extended.lean", &images)?;
+        let cold = lean_with(
+            "Extended.lean",
+            &[
+                ("XDG_CACHE_HOME", dir.join("xdg-cold").display().to_string()),
+                ("SLEAN_IMAGES", "0".to_string()),
+            ],
+        )?;
+        let lines = std::fs::read_to_string(&log).unwrap_or_default();
+        if !lines.lines().any(|l| l.starts_with("base-hit ")) {
+            return Err(format!("no base image loaded:\n{lines}"));
+        }
+        if extended != cold || !extended.contains("depends on axioms: [propext]") {
+            return Err(format!("extended:\n{extended}\ncold:\n{cold}"));
+        }
+        Ok("the base image extended by 43 modules, the environment a cold import makes".into())
     });
     steps
 }
