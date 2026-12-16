@@ -499,12 +499,13 @@ pub struct SideRun {
     pub log: NormalizedLog,
     /// Every file the build created, restamped or deleted, with its content hash.
     pub outputs: BTreeMap<String, String>,
-    /// slean's `lake`: its `SLEAN_LOG=lake-native` lines (`native: …`, `delegated (why): …`).
-    #[serde(default)]
-    pub lake_path: Vec<String>,
     /// The no-op rebuild that followed a successful build (FR9).
     #[serde(default)]
     pub noop: Option<NoopRun>,
+    /// spec 031 FR85: Lake's everyday costs besides the no-op, measured after it with
+    /// `--lake-probes`.
+    #[serde(default)]
+    pub probes: Option<LakeProbes>,
     /// Where the build's tree was kept, if it was.
     #[serde(default)]
     pub tree: Option<PathBuf>,
@@ -529,9 +530,87 @@ pub struct NoopRun {
     pub jobs: Option<u64>,
     /// Files it created, restamped or deleted (a no-op rebuild writes nothing).
     pub changed: Vec<String>,
-    /// slean's `lake`: how it ran this rebuild (`native: …`, `delegated (why): …`).
-    #[serde(default)]
-    pub lake_path: Vec<String>,
+}
+
+/// spec 031 FR85 (`--lake-probes`): after a successful build and its no-op rebuild, what an
+/// editor and an edit cost Lake on the module built last (the root package's newest trace):
+/// `lake setup-file` of its source, which an editor runs when it opens the file, and a rebuild
+/// after a one-line edit of it (the edit then undone and the module rebuilt, unmeasured, so the
+/// kept tree is the build's).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LakeProbes {
+    /// The probed source file, relative to the workspace.
+    pub file: String,
+    pub setup_file: ProbeRun,
+    pub edit: ProbeRun,
+}
+
+/// One probe's exit and resource usage.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ProbeRun {
+    pub exit: Exit,
+    pub usage: Usage,
+}
+
+/// spec 031 FR85: the source of the root package's module built last: the newest `.trace` in the
+/// workspace's library directory (`.lake/build/lib/lean`), as Lake writes a module's trace once
+/// it is built, mapped back to its `.lean` file: at the same path from the workspace, else the
+/// shortest path in the workspace ending with it (a library with its own `srcDir`).
+pub fn probe_file(ws: &Path) -> Option<PathBuf> {
+    let lib = ws.join(".lake").join("build").join("lib").join("lean");
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    let mut stack = vec![lib.clone()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let path = e.path();
+            let Ok(meta) = e.metadata() else {
+                continue;
+            };
+            if meta.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|x| x.to_str()) != Some("trace") {
+                continue;
+            }
+            let Ok(m) = meta.modified() else {
+                continue;
+            };
+            if newest.as_ref().is_none_or(|(t, p)| (m, &path) > (*t, p)) {
+                newest = Some((m, path));
+            }
+        }
+    }
+    let rel = newest?.1.strip_prefix(&lib).ok()?.with_extension("lean");
+    if ws.join(&rel).is_file() {
+        return Some(rel);
+    }
+    let mut found: Vec<PathBuf> = Vec::new();
+    let mut stack = vec![ws.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let path = e.path();
+            let hidden = e.file_name().to_string_lossy().starts_with('.');
+            if hidden {
+                continue;
+            }
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.ends_with(&rel)
+                && let Ok(r) = path.strip_prefix(ws)
+            {
+                found.push(r.to_path_buf());
+            }
+        }
+    }
+    found.sort_by_key(|p| (p.components().count(), p.clone()));
+    found.into_iter().next()
 }
 
 /// What a build needs besides the package.
@@ -553,6 +632,9 @@ pub struct BuildSetup<'a> {
     /// Keep one XDG cache home per side across the run's builds, as a user's `~/.cache` (FR18
     /// `--persistent-cache`), instead of a fresh one per build.
     pub persistent_cache: bool,
+    /// spec 031 FR85: measure `lake setup-file` and a one-line edit's rebuild after the no-op
+    /// (`--lake-probes`).
+    pub lake_probes: bool,
 }
 
 /// The XDG cache home of a build: one per side kept across builds with `persistent`, else one
@@ -669,22 +751,10 @@ pub fn build_side(
     }
     std::fs::create_dir_all(&cache_home).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(b.logs).map_err(|e| e.to_string())?;
-    let native_log = b.logs.join(format!("{}-{}.lake-path.log", b.side, b.round));
-    let _ = std::fs::remove_file(&native_log);
-    let mut own = b.own_env.clone();
-    if b.side.starts_with("slean") {
-        // spec 007 FR4: the item joins a SLEAN_LOG the run already sets.
-        let item = format!("lake-native={}", native_log.display());
-        match own.iter_mut().find(|(k, _)| k == "SLEAN_LOG") {
-            Some((_, v)) => {
-                v.push(',');
-                v.push_str(&item);
-            }
-            None => own.push(("SLEAN_LOG".into(), item)),
-        }
-    }
+    let own = b.own_env.clone();
     let mut args = vec!["build".to_string()];
     args.extend(pkg.targets.iter().cloned());
+    let pkg_env = pkg.env_pairs()?;
     let mut spec = build_spec(
         &tc.join("bin").join("lake"),
         &args,
@@ -692,7 +762,7 @@ pub fn build_side(
         &tc.join("bin"),
         b.jobs,
         &cache_home,
-        &pkg.env_pairs()?,
+        &pkg_env,
         &own,
         b.cpus,
         b.timeout,
@@ -713,12 +783,6 @@ pub fn build_side(
         std::fs::read_to_string(&stderr).unwrap_or_default()
     );
     let log = compare::normalize_log(&text, &reps);
-    let read_lake_path = || -> Vec<String> {
-        std::fs::read_to_string(&native_log)
-            .map(|t| t.lines().map(|l| compare::replace_all(l, &reps)).collect())
-            .unwrap_or_default()
-    };
-    let lake_path = read_lake_path();
     // FR9: a successful build is followed by a no-op rebuild in the same tree, which measures what
     // Lake itself costs (loading, planning, checking every trace) and must write nothing.
     let noop = if o.exit == Exit::Code(0) {
@@ -744,8 +808,29 @@ pub fn build_side(
             usage: n.usage,
             jobs: compare::normalize_log(&ntext, &reps).jobs,
             changed,
-            lake_path: read_lake_path().into_iter().skip(lake_path.len()).collect(),
         })
+    } else {
+        None
+    };
+    let probes = if b.lake_probes && o.exit == Exit::Code(0) {
+        let lake = tc.join("bin").join("lake");
+        let spec_of = |args: &[String]| {
+            let mut s = build_spec(
+                &lake,
+                args,
+                &ws,
+                &tc.join("bin"),
+                b.jobs,
+                &cache_home,
+                &pkg_env,
+                &own,
+                b.cpus,
+                b.timeout,
+            );
+            s.perf = b.perf;
+            s
+        };
+        lake_probes(&ws, &spec, &spec_of, b)?
     } else {
         None
     };
@@ -767,14 +852,64 @@ pub fn build_side(
         usage: o.usage,
         log,
         outputs,
-        lake_path,
         noop,
+        probes,
         tree: Some(tree),
         work_resolved: resolved_work(b.cache, &key),
         stdout,
         stderr,
         started_unix,
     })
+}
+
+/// spec 031 FR85: [`LakeProbes`] in the built workspace `ws`: `lake setup-file` of
+/// [`probe_file`]'s source, then the build `build` again after a one-line edit of it, both
+/// measured; then the edit undone and `build` run once more, unmeasured. None when no module
+/// source is found.
+fn lake_probes(
+    ws: &Path,
+    build: &Spec,
+    spec_of: &dyn Fn(&[String]) -> Spec,
+    b: &BuildSetup,
+) -> Result<Option<LakeProbes>, String> {
+    let Some(file) = probe_file(ws) else {
+        return Ok(None);
+    };
+    let log = |what: &str, ext: &str| b.logs.join(format!("{}-{}.{what}.{ext}", b.side, b.round));
+    let run = |spec: &Spec, what: &str| -> Result<ProbeRun, String> {
+        let o = process::run_split(spec, &log(what, "stdout"), &log(what, "stderr"))?;
+        Ok(ProbeRun {
+            exit: o.exit,
+            usage: o.usage,
+        })
+    };
+    let name = file.to_string_lossy().to_string();
+    let setup_file = run(
+        &spec_of(&["setup-file".to_string(), name.clone()]),
+        "setup-file",
+    )?;
+    let path = ws.join(&file);
+    let original = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut edited = original.clone();
+    edited.extend_from_slice(b"\n-- slean corpus: edit probe\n");
+    std::fs::write(&path, &edited).map_err(|e| format!("{}: {e}", path.display()))?;
+    let edit = run(build, "edit");
+    std::fs::write(&path, &original).map_err(|e| format!("{}: {e}", path.display()))?;
+    let undo = run(build, "edit-undone");
+    let edit = edit?;
+    if let Ok(u) = undo
+        && u.exit != Exit::Code(0)
+    {
+        eprintln!(
+            "corpus: {name}: the rebuild after undoing the edit probe exited with {}",
+            u.exit
+        );
+    }
+    Ok(Some(LakeProbes {
+        file: name,
+        setup_file,
+        edit,
+    }))
 }
 
 /// The paths normalized in a side's logs and outputs: its toolchain directory, the build tree and
@@ -1063,6 +1198,37 @@ mod replacement_tests {
 mod reuse_tests {
     use super::*;
 
+    /// spec 031 FR85: the probed module is the root package's module built last (its newest
+    /// trace), at its source beside the workspace's root, else under a library's own source
+    /// directory (the shortest path ending with it).
+    #[test]
+    fn the_probed_module_is_the_one_built_last() {
+        let ws = std::env::temp_dir().join(format!("corpus-probe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        let lib = ws.join(".lake/build/lib/lean");
+        std::fs::create_dir_all(lib.join("B")).unwrap();
+        std::fs::create_dir_all(ws.join("src/B")).unwrap();
+        std::fs::write(ws.join("A.lean"), "").unwrap();
+        std::fs::write(ws.join("src/B/C.lean"), "").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        let new = old + std::time::Duration::from_secs(60);
+        for (f, t) in [("A.trace", new), ("B/C.trace", old)] {
+            let file = std::fs::File::create(lib.join(f)).unwrap();
+            file.set_modified(t).unwrap();
+        }
+        assert_eq!(probe_file(&ws), Some(PathBuf::from("A.lean")));
+        std::fs::File::options()
+            .write(true)
+            .open(lib.join("B/C.trace"))
+            .unwrap()
+            .set_modified(new + std::time::Duration::from_secs(60))
+            .unwrap();
+        assert_eq!(probe_file(&ws), Some(PathBuf::from("src/B/C.lean")));
+        std::fs::remove_file(ws.join("src/B/C.lean")).unwrap();
+        assert_eq!(probe_file(&ws), None);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
     /// spec 041 FR2, FR19: a byte comparison reuses a cached reference result only from a build
     /// at the same resolved work path (its outputs may record their sources' absolute paths);
     /// out of the box any serves, and a run that counts instructions needs counted ones.
@@ -1082,8 +1248,8 @@ mod reuse_tests {
             },
             log: NormalizedLog::default(),
             outputs: BTreeMap::new(),
-            lake_path: vec![],
             noop: None,
+            probes: None,
             tree: None,
             work_resolved: resolved.map(str::to_string),
             stdout: PathBuf::new(),

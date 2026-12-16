@@ -2,7 +2,7 @@
 //! computed from it.
 
 use super::compare::Verdict;
-use super::prepare::{Prepared, SideRun};
+use super::prepare::{LakeProbes, Prepared, ProbeRun, SideRun};
 use serde::{Deserialize, Serialize};
 
 /// A run with more major page faults than this is not selected for timing (spec 005 DEC-2).
@@ -90,6 +90,24 @@ impl PackageResult {
         (s > 0.0).then(|| r / s)
     }
 
+    /// spec 031 FR85: the reference's fastest probe over slean's (`--lake-probes`: `setup-file`,
+    /// or the rebuild after a one-line edit), for an agreeing package.
+    pub fn probe_speedup(&self, probe: fn(&LakeProbes) -> &ProbeRun) -> Option<f64> {
+        if !self.verdict.agrees() {
+            return None;
+        }
+        let fastest = |runs: &[SideRun]| {
+            runs.iter()
+                .filter_map(|r| r.probes.as_ref())
+                .map(probe)
+                .filter(|p| p.exit == slean_oracle::process::Exit::Code(0))
+                .map(|p| p.usage.wall_s)
+                .min_by(|a, b| a.total_cmp(b))
+        };
+        let (r, s) = (fastest(&self.reference)?, fastest(&self.slean)?);
+        (s > 0.0).then(|| r / s)
+    }
+
     /// The reference's user-space instructions over slean's (above 1: slean does less work),
     /// from the runs that count for timing, for an agreeing package whose builds were counted
     /// (`--instructions`, FR19).
@@ -138,23 +156,6 @@ impl PackageResult {
             ));
         }
         why
-    }
-
-    /// How slean's `lake` ran: `native`, `delegated (why)`, or mixed, from its log.
-    pub fn lake_path(&self) -> String {
-        let Some(s) = self.slean.first() else {
-            return String::new();
-        };
-        let mut kinds: Vec<String> = s
-            .lake_path
-            .iter()
-            .map(|l| match l.split_once(": ") {
-                Some((k, _)) => k.to_string(),
-                None => l.clone(),
-            })
-            .collect();
-        kinds.dedup();
-        kinds.join(", ")
     }
 }
 
@@ -230,11 +231,13 @@ impl Report {
         if self.out_of_the_box {
             s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
         let mut pars: Vec<(f64, f64)> = vec![];
         let mut noop_speedups = vec![];
+        let mut setup_speedups = vec![];
+        let mut edit_speedups = vec![];
         let mut instr_ratios = vec![];
         for p in &self.packages {
             *counts.entry(p.verdict.as_str()).or_default() += 1;
@@ -290,8 +293,25 @@ impl Report {
                     .map(|n| secs(n.usage.wall_s))
                     .unwrap_or_else(|| "-".into())
             };
+            // spec 031 FR85: the probes' wall times, reference/slean.
+            let probe = |f: fn(&LakeProbes) -> &ProbeRun| {
+                let side = |x: Option<&SideRun>| {
+                    x.and_then(|x| x.probes.as_ref())
+                        .map(|p| secs(f(p).usage.wall_s))
+                        .unwrap_or_else(|| "-".into())
+                };
+                format!("{}/{}", side(r), side(sl))
+            };
+            let setup_of: fn(&LakeProbes) -> &ProbeRun = |p| &p.setup_file;
+            let edit_of: fn(&LakeProbes) -> &ProbeRun = |p| &p.edit;
+            if let Some(x) = p.probe_speedup(setup_of) {
+                setup_speedups.push(x);
+            }
+            if let Some(x) = p.probe_speedup(edit_of) {
+                edit_speedups.push(x);
+            }
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 p.name,
                 p.category,
                 p.verdict.as_str(),
@@ -325,7 +345,8 @@ impl Report {
                     .unwrap_or_else(|| "-".into()),
                 ginstr(r),
                 ginstr(sl),
-                p.lake_path(),
+                probe(setup_of),
+                probe(edit_of),
             ));
         }
         s.push_str("\nVerdicts: ");
@@ -361,6 +382,18 @@ impl Report {
                 noop_speedups.len()
             ));
         }
+        if let Some(g) = geomean(&setup_speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean `lake setup-file` speedup over the {} agreeing packages probed (what an editor waits for when it opens a file, spec 031 FR85): {g:.3}x\n",
+                setup_speedups.len()
+            ));
+        }
+        if let Some(g) = geomean(&edit_speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean one-line-edit rebuild speedup over the {} agreeing packages probed (spec 031 FR85): {g:.3}x\n",
+                edit_speedups.len()
+            ));
+        }
         let rss: Vec<f64> = self.packages.iter().filter_map(|p| p.rss_ratio()).collect();
         if let Some(g) = geomean(&instr_ratios) {
             s.push_str(&format!(
@@ -393,28 +426,6 @@ impl Report {
             for (p, why) in outliers {
                 s.push_str(&format!("- **{}**: {}\n", p.name, why.join("; ")));
             }
-        }
-        // How slean's `lake` ran each build: native, or delegated to Lean's Lake and why.
-        let mut paths: std::collections::BTreeMap<String, usize> = Default::default();
-        for p in &self.packages {
-            for l in p.slean.iter().take(1).flat_map(|s| s.lake_path.iter()) {
-                let kind = match l.split_once(": lake") {
-                    Some((k, _)) => k.to_string(),
-                    None => l.clone(),
-                };
-                *paths.entry(kind).or_default() += 1;
-            }
-        }
-        if !paths.is_empty() {
-            s.push_str("\nslean's lake: ");
-            s.push_str(
-                &paths
-                    .iter()
-                    .map(|(k, v)| format!("{v} {k}"))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            );
-            s.push('\n');
         }
         if self.packages.iter().any(|p| p.reference_cached) {
             s.push_str("\nSome reference results come from an earlier run's cache (timed then, not interleaved): run with --rounds 3 for timing claims.\n");
@@ -579,8 +590,8 @@ mod tests {
             },
             log: NormalizedLog::default(),
             outputs: Default::default(),
-            lake_path: vec!["native: lake build".into()],
             noop: None,
+            probes: None,
             tree: None,
             work_resolved: None,
             stdout: "o".into(),
@@ -612,7 +623,6 @@ mod tests {
         };
         assert_eq!(best(&p.reference).unwrap().usage.wall_s, 9.0);
         assert_eq!(p.speedup(), Some(2.0));
-        assert_eq!(p.lake_path(), "native");
         p.verdict = Verdict::Differs;
         assert_eq!(p.speedup(), None);
         let all_faulty = [run(3.0, 500), run(2.0, 900)];
@@ -813,7 +823,10 @@ mod tests {
         assert!(md.contains("Geometric mean speedup over the 2 agreeing packages"));
         assert!(md.contains(": 1.000x"), "{md}");
         assert!(md.contains("Verdicts: 2 identical"));
-        assert!(md.contains("slean's lake: 2 native"), "{md}");
+        assert!(
+            md.contains("| setup-file ref/slean | edit ref/slean |"),
+            "{md}"
+        );
         let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
         if !host.trim().is_empty() {
             assert!(!md.contains(host.trim()));
@@ -948,13 +961,22 @@ mod noop_tests {
             usage: usage(10.0),
             log: NormalizedLog::default(),
             outputs: Default::default(),
-            lake_path: vec![],
             noop: noop.map(|w| NoopRun {
                 exit: Exit::Code(0),
                 usage: usage(w),
                 jobs: Some(3),
                 changed: vec![],
-                lake_path: vec![],
+            }),
+            probes: noop.map(|w| LakeProbes {
+                file: "A.lean".into(),
+                setup_file: ProbeRun {
+                    exit: Exit::Code(0),
+                    usage: usage(w / 2.0),
+                },
+                edit: ProbeRun {
+                    exit: Exit::Code(0),
+                    usage: usage(w * 2.0),
+                },
             }),
             tree: None,
             work_resolved: None,
@@ -986,7 +1008,11 @@ mod noop_tests {
             notes: vec![],
         };
         assert_eq!(p.noop_speedup(), Some(2.0));
+        // spec 031 FR85: the probes' speedups the same way.
+        assert_eq!(p.probe_speedup(|p| &p.setup_file), Some(2.0));
+        assert_eq!(p.probe_speedup(|p| &p.edit), Some(2.0));
         p.verdict = Verdict::Differs;
         assert_eq!(p.noop_speedup(), None);
+        assert_eq!(p.probe_speedup(|p| &p.edit), None);
     }
 }

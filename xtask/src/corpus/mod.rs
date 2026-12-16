@@ -227,6 +227,10 @@ struct CorpusArgs {
     /// slean's import regions, images and proof cache warm up across packages and rounds.
     #[arg(long)]
     persistent_cache: bool,
+    /// spec 031 FR85: after each successful build and its no-op rebuild, time `lake setup-file`
+    /// of the module built last and a rebuild after a one-line edit of it (undone afterwards).
+    #[arg(long)]
+    lake_probes: bool,
     /// Timeout of each build in seconds (default: the manifest's, else 3600).
     #[arg(long)]
     timeout: Option<u64>,
@@ -935,6 +939,7 @@ fn run_package(
             round,
             perf: a.instructions,
             persistent_cache: a.persistent_cache,
+            lake_probes: a.lake_probes,
         };
         eprintln!("corpus: {} — {side} build (round {})", pkg.name, round + 1);
         match prepare::build_side(pkg, &prepared, &base_listing, &b) {
