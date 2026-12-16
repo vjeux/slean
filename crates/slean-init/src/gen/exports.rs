@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b5963cfcadf65337
+//! ports.txt fingerprint: 3a179c63caedd504
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -15712,6 +15712,10 @@ lean_obj::export! {
         boxed l_Std_Internal_Parsec_tryCatch___boxed;
         red_arg l_Std_Internal_Parsec_tryCatch___redArg(x4, x6, x8, x9, x10, x11);
     }
+    port "Std.Internal.Parsec.instToStringError._lam_0" = crate::system::lean_std::internal::parsec::basic::inst_to_string_error_lam_0 {
+        fn l_Std_Internal_Parsec_instToStringError___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Internal_Parsec_instToStringError___lam__0___boxed;
+    }
     global l_Std_Internal_Parsec_instToStringError = crate::gen_constants::c_l_std_internal_parsec_insttostringerror;
 }
 
@@ -15776,6 +15780,28 @@ lean_obj::export! {
     port "_private.Std.Internal.Parsec.ByteArray.0.Std.Internal.Parsec.ByteArray.skipWs" = crate::system::lean_std::internal::parsec::byte_array::skip_ws {
         fn l___private_Std_Internal_Parsec_ByteArray_0__Std_Internal_Parsec_ByteArray_skipWs(x0: lean_types::init::data::byte_array::basic::Iterator) -> lean_types::init::data::byte_array::basic::Iterator;
     }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_0" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_0 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__0___boxed;
+    }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_1" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_1 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_2" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_2 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__2(x0: &lean_obj::Obj) -> u8;
+        boxed l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__2___boxed;
+    }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_3" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_3 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__3___boxed;
+    }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_4" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_4 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__4(x0: lean_obj::Obj, x1: _ O) -> lean_obj::Obj;
+    }
+    port "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat._lam_5" = crate::system::lean_std::internal::parsec::byte_array::inst_input_iterator_uint8_nat_lam_5 {
+        fn l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__5(x0: &lean_obj::Obj, x1: _ O) -> u8;
+        boxed l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat___lam__5___boxed;
+    }
     global l_Std_Internal_Parsec_ByteArray_instInputIteratorUInt8Nat = crate::gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat;
 }
 
@@ -15816,6 +15842,28 @@ lean_obj::export! {
     }
     port "Std.Internal.Parsec.String.pstring" = crate::system::lean_std::internal::parsec::string::pstring {
         fn l_Std_Internal_Parsec_String_pstring(x0: lean_obj::LString, x1: lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>) -> lean_types::lean_std::internal::parsec::basic::ParseResult<lean_obj::LString, lean_types::init::core::Sigma<lean_obj::LString, lean_types::init::data::string::defs::StringPos>>;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_0" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_0 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__0___boxed;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_1" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_1 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_2" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_2 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__2(x0: &lean_obj::Obj) -> u32;
+        boxed l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__2___boxed;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_3" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_3 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__3(x0: &lean_obj::Obj) -> u8;
+        boxed l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__3___boxed;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_4" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_4 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__4(x0: lean_obj::Obj, x1: _ O) -> lean_obj::Obj;
+    }
+    port "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_5" = crate::system::lean_std::internal::parsec::string::inst_input_sigma_string_pos_char_raw_lam_5 {
+        fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5(x0: &lean_obj::Obj, x1: _ O) -> u32;
+        boxed l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5___boxed;
     }
     global l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw = crate::gen_constants::c_l_std_internal_parsec_string_instinputsigmastringposcharraw;
 }
@@ -16007,18 +16055,10 @@ lean_obj::export! {
         l_Std_Sat_AIG_instDecidableEqDecl___boxed(O, O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl (boxed)
         l_Std_Sat_AIG_instDecidableEqDecl___redArg(O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl._redArg def (Object, TObject, TObject) : UInt8
         l_Std_Sat_AIG_instDecidableEqDecl___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl._redArg (boxed)
-        l_Std_Sat_AIG_instDecidableEqDecl_decEq(O, O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl.decEq def (Erased, Object, TObject, TObject) : UInt8
-        l_Std_Sat_AIG_instDecidableEqDecl_decEq___boxed(O, O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl.decEq (boxed)
-        l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg(O, O, O) -> u8; // Std.Sat.AIG.instDecidableEqDecl.decEq._redArg def (Object, TObject, TObject) : UInt8
-        l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg___boxed(O, O, O) -> O; // Std.Sat.AIG.instDecidableEqDecl.decEq._redArg (boxed)
         l_Std_Sat_AIG_instDecidableEqFanin(O, O) -> u8; // Std.Sat.AIG.instDecidableEqFanin def (@& TObject, @& TObject) : UInt8
         l_Std_Sat_AIG_instDecidableEqFanin___boxed(O, O) -> O; // Std.Sat.AIG.instDecidableEqFanin (boxed)
         l_Std_Sat_AIG_instHashableDecl(O, O) -> O; // Std.Sat.AIG.instHashableDecl def (Erased, Object) : Object
         l_Std_Sat_AIG_instHashableDecl___redArg(O) -> O; // Std.Sat.AIG.instHashableDecl._redArg def (Object) : Object
-        l_Std_Sat_AIG_instHashableDecl_hash(O, O, O) -> u64; // Std.Sat.AIG.instHashableDecl.hash def (Erased, Object, TObject) : UInt64
-        l_Std_Sat_AIG_instHashableDecl_hash___boxed(O, O, O) -> O; // Std.Sat.AIG.instHashableDecl.hash (boxed)
-        l_Std_Sat_AIG_instHashableDecl_hash___redArg(O, O) -> u64; // Std.Sat.AIG.instHashableDecl.hash._redArg def (Object, TObject) : UInt64
-        l_Std_Sat_AIG_instHashableDecl_hash___redArg___boxed(O, O) -> O; // Std.Sat.AIG.instHashableDecl.hash._redArg (boxed)
         l_Std_Sat_AIG_instInhabitedDecl(O) -> O; // Std.Sat.AIG.instInhabitedDecl def (Erased) : TObject
         l_Std_Sat_AIG_instInhabitedDecl___redArg() -> O; // Std.Sat.AIG.instInhabitedDecl._redArg def (Void) : TObject
         l_Std_Sat_AIG_instInhabitedDecl___redArg___boxed(O) -> O; // Std.Sat.AIG.instInhabitedDecl._redArg (boxed)
@@ -16073,6 +16113,16 @@ lean_obj::export! {
         red_arg l_Std_Sat_AIG_instReprFanin_repr___redArg(x0);
     }
     global l_Std_Sat_AIG_instReprFanin = crate::derived::std_sat_aig_inst_repr_fanin;
+    port "Std.Sat.AIG.instHashableDecl.hash" = crate::derived::std_sat_aig_inst_hashable_decl_hash {
+        fn l_Std_Sat_AIG_instHashableDecl_hash(x0: _ O, x1: lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> u64;
+        boxed l_Std_Sat_AIG_instHashableDecl_hash___boxed;
+        red_arg l_Std_Sat_AIG_instHashableDecl_hash___redArg(x1, x2) boxed l_Std_Sat_AIG_instHashableDecl_hash___redArg___boxed;
+    }
+    port "Std.Sat.AIG.instDecidableEqDecl.decEq" = crate::derived::std_sat_aig_inst_decidable_eq_decl_dec_eq {
+        fn l_Std_Sat_AIG_instDecidableEqDecl_decEq(x0: _ O, x1: lean_obj::Obj, x2: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>, x3: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> bool;
+        boxed l_Std_Sat_AIG_instDecidableEqDecl_decEq___boxed;
+        red_arg l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg(x1, x2, x3) boxed l_Std_Sat_AIG_instDecidableEqDecl_decEq___redArg___boxed;
+    }
     port "Std.Sat.AIG.toGraphviz" = crate::sat::lean_std::sat::aig::basic::to_graphviz {
         fn l_Std_Sat_AIG_toGraphviz(x0: _ O, x1: &lean_obj::Obj, x2: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>) -> lean_obj::LString;
         boxed l_Std_Sat_AIG_toGraphviz___boxed;
@@ -16247,27 +16297,9 @@ lean_obj::export! {
     module std_sync_cancellationcontext = "Std.Sync.CancellationContext";
     initializers runtime_initialize_Std_Sync_CancellationContext, meta_initialize_Std_Sync_CancellationContext, initialize_Std_Sync_CancellationContext;
     imports [
-        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
-        Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
-        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
-        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
-        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
-        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
-        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
-        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
-        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
-        Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
-        Std_Data_TreeSet_Slice: runtime_initialize_Std_Data_TreeSet_Slice, initialize_Std_Data_TreeSet_Slice;
-        Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
-        Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
-        Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
-        Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
+        Std_Sync_CancellationToken: runtime_initialize_Std_Sync_CancellationToken, initialize_Std_Sync_CancellationToken;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    phases runtime [runtime_initialize_Std_Sync_CancellationToken] meta [];
     forward [
         l_Std_CancellationContext_countAliveTokens(O) -> O; // Std.CancellationContext.countAliveTokens def (Object, Void) : TObject
         l_Std_CancellationContext_countAliveTokens___boxed(O, O) -> O; // Std.CancellationContext.countAliveTokens (boxed)
@@ -16557,6 +16589,14 @@ lean_obj::export! {
         fn l_Std_Channel_forAsync(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::lean_std::sync::channel::Channel<lean_obj::Obj>, x4: lean_obj::Nat, x5: void) -> lean_types::Task<lean_obj::Obj>;
         boxed l_Std_Channel_forAsync___boxed;
         red_arg l_Std_Channel_forAsync___redArg(x1, x2, x3, x4, void) boxed l_Std_Channel_forAsync___redArg___boxed;
+    }
+    port "Std.CloseableChannel.instMonadLiftEIOErrorIO._lam_0" = crate::system::lean_std::sync::channel::inst_monad_lift_eioerror_io_lam_0 {
+        fn l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed;
+    }
+    port "Std.CloseableChannel.instToStringError._lam_0" = crate::system::lean_std::sync::channel::inst_to_string_error_lam_0 {
+        fn l_Std_CloseableChannel_instToStringError___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Std_CloseableChannel_instToStringError___lam__0___boxed;
     }
     global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
     global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
@@ -17296,6 +17336,322 @@ lean_obj::export! {
         fn l_Std_Time_instHSubOffsetOffset__9___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instHSubOffsetOffset__9___lam__0___boxed;
     }
+    port "Std.Time.instHAddOffsetOffset_10._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_10_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__10___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__10___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_11._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_11_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__11___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__11___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_12._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_12_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__12___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__12___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_13._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_13_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__13___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__13___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_14._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_14_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__14___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__14___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_15._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_15_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__15___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__15___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_16._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_16_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__16___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__16___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_17._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_17_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__17___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__17___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_18._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_18_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__18___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__18___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_19._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_19_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__19___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__19___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_1._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_1_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__1___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_20._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_20_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__20___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__20___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_22._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_22_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__22___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__22___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_23._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_23_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__23___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__23___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_24._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_24_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__24___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__24___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_25._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_25_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__25___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__25___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_26._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_26_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__26___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__26___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_28._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_28_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__28___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__28___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_29._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_29_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__29___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__29___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_2._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_2_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__2___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__2___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_30._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_30_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__30___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__30___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_31._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_31_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__31___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__31___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_32._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_32_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__32___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__32___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_33._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_33_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__33___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__33___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_34._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_34_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__34___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__34___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_35._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_35_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__35___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__35___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_36._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_36_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__36___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__36___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_37._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_37_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__37___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__37___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_38._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_38_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__38___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__38___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_39._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_39_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__39___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__39___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_3._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_3_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__3___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__3___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_40._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_40_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__40___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__40___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_41._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_41_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__41___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__41___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_4._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_4_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__4___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__4___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_5._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_5_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__5___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__5___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_6._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_6_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__6___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__6___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_7._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_7_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__7___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__7___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_8._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_8_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__8___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__8___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset_9._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_9_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset__9___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset__9___lam__0___boxed;
+    }
+    port "Std.Time.instHAddOffsetOffset._lam_0" = crate::system::lean_std::time::instances::inst_hadd_offset_offset_lam_0 {
+        fn l_Std_Time_instHAddOffsetOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHAddOffsetOffset___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_10._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_10_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__10___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__10___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_11._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_11_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__11___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__11___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_12._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_12_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__12___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__12___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_13._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_13_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__13___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__13___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_14._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_14_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__14___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__14___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_15._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_15_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__15___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__15___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_16._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_16_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__16___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__16___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_17._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_17_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__17___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__17___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_18._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_18_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__18___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__18___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_19._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_19_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__19___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__19___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_1._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_1_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__1___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_20._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_20_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__20___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__20___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_22._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_22_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__22___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__22___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_23._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_23_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__23___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__23___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_24._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_24_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__24___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__24___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_25._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_25_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__25___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__25___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_26._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_26_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__26___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__26___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_28._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_28_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__28___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__28___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_29._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_29_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__29___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__29___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_2._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_2_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__2___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__2___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_30._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_30_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__30___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__30___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_31._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_31_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__31___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__31___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_32._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_32_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__32___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__32___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_33._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_33_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__33___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__33___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_34._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_34_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__34___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__34___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_35._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_35_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__35___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__35___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_36._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_36_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__36___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__36___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_37._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_37_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__37___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__37___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_38._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_38_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__38___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__38___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_39._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_39_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__39___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__39___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_3._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_3_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__3___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__3___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_40._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_40_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__40___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__40___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_41._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_41_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__41___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__41___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_4._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_4_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__4___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__4___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_5._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_5_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__5___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__5___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_6._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_6_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__6___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__6___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_7._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_7_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__7___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__7___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset_8._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_8_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset__8___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset__8___lam__0___boxed;
+    }
+    port "Std.Time.instHSubOffsetOffset._lam_0" = crate::system::lean_std::time::instances::inst_hsub_offset_offset_lam_0 {
+        fn l_Std_Time_instHSubOffsetOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instHSubOffsetOffset___lam__0___boxed;
+    }
     global l_Std_Time_instHAddOffsetOffset = crate::gen_constants::c_l_std_time_insthaddoffsetoffset;
     global l_Std_Time_instHAddOffsetOffset__1 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_1;
     global l_Std_Time_instHAddOffsetOffset__10 = crate::gen_constants::c_l_std_time_insthaddoffsetoffset_10;
@@ -17477,6 +17833,18 @@ lean_obj::export! {
         fn l_Std_Time_PlainDate_subWeeks(x0: lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date::plain_date::PlainDate;
         boxed l_Std_Time_PlainDate_subWeeks___boxed;
     }
+    port "Std.Time.instOrdPlainDate._lam_0" = crate::system::lean_std::time::instances::inst_ord_plain_date_lam_0 {
+        fn l_Std_Time_instOrdPlainDate___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDate___lam__0___boxed;
+    }
+    port "Std.Time.instOrdPlainDate._lam_1" = crate::system::lean_std::time::instances::inst_ord_plain_date_lam_1 {
+        fn l_Std_Time_instOrdPlainDate___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDate___lam__1___boxed;
+    }
+    port "Std.Time.instOrdPlainDate._lam_2" = crate::system::lean_std::time::instances::inst_ord_plain_date_lam_2 {
+        fn l_Std_Time_instOrdPlainDate___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDate___lam__2___boxed;
+    }
     global l_Std_Time_PlainDate_instHAddOffset = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset;
     global l_Std_Time_PlainDate_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset_1;
     global l_Std_Time_PlainDate_instHSubOffset = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset;
@@ -17608,6 +17976,10 @@ lean_obj::export! {
         fn l_Std_Time_Day_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Day_instOrdOrdinal___aux__1___boxed;
     }
+    port "Std.Time.Day.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::day_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Day_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Day_instOrdOffset___aux__1___boxed;
+    }
     global l_Std_Time_Day_instAddOffset = crate::gen_constants::c_l_std_time_day_instaddoffset;
     global l_Std_Time_Day_instNegOffset = crate::gen_constants::c_l_std_time_day_instnegoffset;
     global l_Std_Time_Day_instOrdOffset = crate::gen_constants::c_l_std_time_day_instordoffset;
@@ -17686,6 +18058,14 @@ lean_obj::export! {
     port "Std.Time.Month.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::month_ordinal_compare {
         fn l_Std_Time_Month_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Month_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Month.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::month_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Month_instOrdOffset___aux__1(x0: &lean_obj::Int, x1: &lean_obj::Int) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Month_instOrdOffset___aux__1___boxed;
+    }
+    port "Std.Time.Month.instOrdQuarter._aux_1" = crate::system::lean_std::time::instances::month_inst_ord_quarter_aux_1 {
+        fn l_Std_Time_Month_instOrdQuarter___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Month_instOrdQuarter___aux__1___boxed;
     }
     global l_Std_Time_Month_instAddOffset = crate::gen_constants::c_l_std_time_month_instaddoffset;
     global l_Std_Time_Month_instDivOffset = crate::gen_constants::c_l_std_time_month_instdivoffset;
@@ -17773,6 +18153,22 @@ lean_obj::export! {
     port "Std.Time.Week.Offset.toDays" = crate::system::lean_std::time::calendar::week_offset_to_days {
         fn l_Std_Time_Week_Offset_toDays(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
         boxed l_Std_Time_Week_Offset_toDays___boxed;
+    }
+    port "Std.Time.Week.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::week_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Week_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Week_instOrdOffset___aux__1___boxed;
+    }
+    port "Std.Time.Week.instOrdOrdinal._aux_1" = crate::system::lean_std::time::instances::week_inst_ord_ordinal_aux_1 {
+        fn l_Std_Time_Week_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Week_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Week.Aligned.instOrdOrdinal._aux_1" = crate::system::lean_std::time::instances::week_aligned_inst_ord_ordinal_aux_1 {
+        fn l_Std_Time_Week_Aligned_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Week_Aligned_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Week.OfYear.instOrdOrdinal._aux_1" = crate::system::lean_std::time::instances::week_of_year_inst_ord_ordinal_aux_1 {
+        fn l_Std_Time_Week_OfYear_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Week_OfYear_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Week_Aligned_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instordordinal;
     global l_Std_Time_Week_OfYear_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instordordinal;
@@ -17933,6 +18329,10 @@ lean_obj::export! {
     port "Std.Time.Year.instOrdOffset._aux_1" = crate::system::lean_std::time::calendar::year_offset_compare {
         fn l_Std_Time_Year_instOrdOffset___aux__1(x0: &lean_obj::Int, x1: &lean_obj::Int) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Year_instOrdOffset___aux__1___boxed;
+    }
+    port "Std.Time.Year.instToStringEra._lam_0" = crate::system::lean_std::time::instances::year_inst_to_string_era_lam_0 {
+        fn l_Std_Time_Year_instToStringEra___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Std_Time_Year_instToStringEra___lam__0___boxed;
     }
     global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
     global l_Std_Time_Year_instNegOffset = crate::gen_constants::c_l_std_time_year_instnegoffset;
@@ -18129,6 +18529,10 @@ lean_obj::export! {
         fn l_Std_Time_DateTime_subWeeks(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
         boxed l_Std_Time_DateTime_subWeeks___boxed;
     }
+    port "Std.Time.DateTime.instHSubDuration._lam_0" = crate::system::lean_std::time::instances::date_time_inst_hsub_duration_lam_0 {
+        fn l_Std_Time_DateTime_instHSubDuration___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_DateTime_instHSubDuration___lam__0___boxed;
+    }
     global l_Std_Time_DateTime_instHAddDuration = crate::gen_constants::c_l_std_time_datetime_insthaddduration;
     global l_Std_Time_DateTime_instHAddOffset = crate::gen_constants::c_l_std_time_datetime_insthaddoffset;
     global l_Std_Time_DateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_1;
@@ -18314,6 +18718,17 @@ lean_obj::export! {
         fn l_Std_Time_PlainDateTime_subWeeks(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
         boxed l_Std_Time_PlainDateTime_subWeeks___boxed;
     }
+    port "Std.Time.instOrdPlainDateTime._lam_0" = crate::system::lean_std::time::instances::inst_ord_plain_date_time_lam_0 {
+        fn l_Std_Time_instOrdPlainDateTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDateTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdPlainDateTime._lam_1" = crate::system::lean_std::time::instances::inst_ord_plain_date_time_lam_1 {
+        fn l_Std_Time_instOrdPlainDateTime___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDateTime___lam__1___boxed;
+    }
+    port "Std.Time.PlainDate.instHSubDuration._lam_0" = crate::system::lean_std::time::instances::plain_date_inst_hsub_duration_lam_0 {
+        fn l_Std_Time_PlainDate_instHSubDuration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Std_Time_PlainDateTime_instHAddDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthaddduration;
     global l_Std_Time_PlainDateTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset;
     global l_Std_Time_PlainDateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_1;
@@ -18455,6 +18870,18 @@ lean_obj::export! {
         fn l_Std_Time_Timestamp_subDuration(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
         boxed l_Std_Time_Timestamp_subDuration___boxed;
     }
+    port "Std.Time.instOrdTimestamp._lam_0" = crate::system::lean_std::time::instances::inst_ord_timestamp_lam_0 {
+        fn l_Std_Time_instOrdTimestamp___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdTimestamp___lam__0___boxed;
+    }
+    port "Std.Time.instReprTimestamp_1._lam_0" = crate::system::lean_std::time::instances::inst_repr_timestamp_1_lam_0 {
+        fn l_Std_Time_instReprTimestamp__1___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instReprTimestamp__1___lam__0___boxed;
+    }
+    port "Std.Time.Timestamp.instHSubDuration_1._lam_0" = crate::system::lean_std::time::instances::timestamp_inst_hsub_duration_1_lam_0 {
+        fn l_Std_Time_Timestamp_instHSubDuration__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Timestamp_instHSubDuration__1___lam__0___boxed;
+    }
     global l_Std_Time_Timestamp_instHAddDuration = crate::gen_constants::c_l_std_time_timestamp_insthaddduration;
     global l_Std_Time_Timestamp_instHAddOffset = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset;
     global l_Std_Time_Timestamp_instHAddOffset__1 = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset_1;
@@ -18593,6 +19020,18 @@ lean_obj::export! {
     port "Std.Time.WallTime.subDuration" = crate::system::lean_std::time::calendar::wall_time_sub_duration {
         fn l_Std_Time_WallTime_subDuration(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
         boxed l_Std_Time_WallTime_subDuration___boxed;
+    }
+    port "Std.Time.instOrdWallTime._lam_0" = crate::system::lean_std::time::instances::inst_ord_wall_time_lam_0 {
+        fn l_Std_Time_instOrdWallTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdWallTime___lam__0___boxed;
+    }
+    port "Std.Time.instReprWallTime_1._lam_0" = crate::system::lean_std::time::instances::inst_repr_wall_time_1_lam_0 {
+        fn l_Std_Time_instReprWallTime__1___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instReprWallTime__1___lam__0___boxed;
+    }
+    port "Std.Time.WallTime.instHSubDuration_1._lam_0" = crate::system::lean_std::time::instances::wall_time_inst_hsub_duration_1_lam_0 {
+        fn l_Std_Time_WallTime_instHSubDuration__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_WallTime_instHSubDuration__1___lam__0___boxed;
     }
     global l_Std_Time_WallTime_instHAddDuration = crate::gen_constants::c_l_std_time_walltime_insthaddduration;
     global l_Std_Time_WallTime_instHAddOffset = crate::gen_constants::c_l_std_time_walltime_insthaddoffset;
@@ -18736,6 +19175,30 @@ lean_obj::export! {
     port "Std.Time.Duration.ofSeconds" = crate::system::lean_std::time::calendar::duration_of_seconds {
         fn l_Std_Time_Duration_ofSeconds(x0: lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
     }
+    port "Std.Time.Duration.instHAddPlainTime._lam_0" = crate::system::lean_std::time::instances::duration_inst_hadd_plain_time_lam_0 {
+        fn l_Std_Time_Duration_instHAddPlainTime___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHAddPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHMulInt_1._lam_0" = crate::system::lean_std::time::instances::duration_inst_hmul_int_1_lam_0 {
+        fn l_Std_Time_Duration_instHMulInt__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHMulInt__1___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHMulInt._lam_0" = crate::system::lean_std::time::instances::duration_inst_hmul_int_lam_0 {
+        fn l_Std_Time_Duration_instHMulInt___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHMulInt___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHSubPlainTime._lam_0" = crate::system::lean_std::time::instances::duration_inst_hsub_plain_time_lam_0 {
+        fn l_Std_Time_Duration_instHSubPlainTime___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHSubPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdDuration._lam_0" = crate::system::lean_std::time::instances::inst_ord_duration_lam_0 {
+        fn l_Std_Time_instOrdDuration___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdDuration___lam__0___boxed;
+    }
+    port "Std.Time.instOrdDuration._lam_1" = crate::system::lean_std::time::instances::inst_ord_duration_lam_1 {
+        fn l_Std_Time_instOrdDuration___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdDuration___lam__1___boxed;
+    }
     global l_Std_Time_Duration_instCoeOffset = crate::gen_constants::c_l_std_time_duration_instcoeoffset;
     global l_Std_Time_Duration_instCoeOffset__1 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_1;
     global l_Std_Time_Duration_instCoeOffset__2 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_2;
@@ -18790,7 +19253,6 @@ lean_obj::export! {
         l_Std_Time_DateTime_parse(O) -> O; // Std.Time.DateTime.parse def (Object) : Object
         l_Std_Time_DateTime_toDateTimeWithZoneString(O) -> O; // Std.Time.DateTime.toDateTimeWithZoneString def (Object) : Object
         l_Std_Time_DateTime_toHTTPDateString(O) -> O; // Std.Time.DateTime.toHTTPDateString def (Object) : Object
-        l_Std_Time_DateTime_toLeanDateTimeWithZoneString(O) -> O; // Std.Time.DateTime.toLeanDateTimeWithZoneString def (Object) : Object
         l_Std_Time_DateTime_toRFC822String(O) -> O; // Std.Time.DateTime.toRFC822String def (Object) : Object
         l_Std_Time_DateTime_toRFC850String(O) -> O; // Std.Time.DateTime.toRFC850String def (Object) : Object
         l_Std_Time_PlainDateTime_format(O, O, O) -> O; // Std.Time.PlainDateTime.format def (Object, Object, Object) : Object
@@ -18843,11 +19305,30 @@ lean_obj::export! {
     port "Std.Time.DateTime.toLeanDateTimeWithIdentifierString" = crate::system::lean_std::time::format::to_lean_date_time_with_identifier_string {
         fn l_Std_Time_DateTime_toLeanDateTimeWithIdentifierString(x0: lean_types::lean_std::time::date_time::DateTime) -> lean_obj::LString;
     }
+    port "Std.Time.DateTime.toLeanDateTimeWithZoneString" = crate::system::lean_std::time::format::to_lean_date_time_with_zone_string {
+        fn l_Std_Time_DateTime_toLeanDateTimeWithZoneString(x0: lean_types::lean_std::time::date_time::DateTime) -> lean_obj::LString;
+    }
     port "Std.Time.PlainDateTime.toLeanDateTimeString" = crate::system::lean_std::time::format::to_lean_date_time_string {
         fn l_Std_Time_PlainDateTime_toLeanDateTimeString(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime) -> lean_obj::LString;
     }
     port "Std.Time.PlainTime.toLeanTime24Hour" = crate::system::lean_std::time::format::to_lean_time24_hour {
         fn l_Std_Time_PlainTime_toLeanTime24Hour(x0: lean_types::lean_std::time::time::plain_time::PlainTime) -> lean_obj::LString;
+    }
+    port "Std.Time.PlainTime.instRepr._lam_0" = crate::system::lean_std::time::instances::plain_time_inst_repr_lam_0 {
+        fn l_Std_Time_PlainTime_instRepr___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_PlainTime_instRepr___lam__0___boxed;
+    }
+    port "Std.Time.PlainDateTime.instRepr._lam_0" = crate::system::lean_std::time::instances::plain_date_time_inst_repr_lam_0 {
+        fn l_Std_Time_PlainDateTime_instRepr___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_PlainDateTime_instRepr___lam__0___boxed;
+    }
+    port "Std.Time.DateTime.instRepr._lam_0" = crate::system::lean_std::time::instances::date_time_inst_repr_lam_0 {
+        fn l_Std_Time_DateTime_instRepr___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_DateTime_instRepr___lam__0___boxed;
+    }
+    port "Std.Time.PlainDate.instRepr._lam_0" = crate::system::lean_std::time::instances::plain_date_inst_repr_lam_0 {
+        fn l_Std_Time_PlainDate_instRepr___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_PlainDate_instRepr___lam__0___boxed;
     }
     global l_Std_Time_DateTime_instRepr = crate::gen_constants::c_l_std_time_datetime_instrepr;
     global l_Std_Time_DateTime_instToString = crate::gen_constants::c_l_std_time_datetime_insttostring;
@@ -18999,6 +19480,15 @@ lean_obj::export! {
         fn l_Std_Time_GenericFormat_parseBuilder(x0: &lean_types::lean_std::time::format::basic::Awareness, x1: _ O, x2: lean_types::lean_std::time::format::basic::GenericFormat, x3: lean_obj::Obj, x4: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
         boxed l_Std_Time_GenericFormat_parseBuilder___boxed;
         red_arg l_Std_Time_GenericFormat_parseBuilder___redArg(x2, x3, x4);
+    }
+    port "Std.Time.Awareness.instCoeTimeZone._lam_0" = crate::system::lean_std::time::instances::awareness_inst_coe_time_zone_lam_0 {
+        fn l_Std_Time_Awareness_instCoeTimeZone___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Time.instCoeModifierFormatPart._lam_0" = crate::system::lean_std::time::instances::inst_coe_modifier_format_part_lam_0 {
+        fn l_Std_Time_instCoeModifierFormatPart___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Time.instCoeStringFormatPart._lam_0" = crate::system::lean_std::time::instances::inst_coe_string_format_part_lam_0 {
+        fn l_Std_Time_instCoeStringFormatPart___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Std_Time_Awareness_instCoeTimeZone = crate::gen_constants::c_l_std_time_awareness_instcoetimezone;
     global l_Std_Time_instCoeModifierFormatPart = crate::gen_constants::c_l_std_time_instcoemodifierformatpart;
@@ -19838,6 +20328,10 @@ lean_obj::export! {
         boxed l_Std_Time_instReprHourMarker_repr___boxed;
     }
     global l_Std_Time_instReprHourMarker = crate::derived::std_time_inst_repr_hour_marker;
+    port "Std.Time.instOrdHourMarker._lam_0" = crate::system::lean_std::time::instances::inst_ord_hour_marker_lam_0 {
+        fn l_Std_Time_instOrdHourMarker___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_Std_Time_instOrdHourMarker___lam__0___boxed;
+    }
     global l_Std_Time_instOrdHourMarker = crate::gen_constants::c_l_std_time_instordhourmarker;
 }
 
@@ -19931,6 +20425,22 @@ lean_obj::export! {
     port "Std.Time.PlainTime.subHours" = crate::system::lean_std::time::calendar::plain_time_sub_hours {
         fn l_Std_Time_PlainTime_subHours(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
         boxed l_Std_Time_PlainTime_subHours___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_0" = crate::system::lean_std::time::instances::inst_ord_plain_time_lam_0 {
+        fn l_Std_Time_instOrdPlainTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_1" = crate::system::lean_std::time::instances::inst_ord_plain_time_lam_1 {
+        fn l_Std_Time_instOrdPlainTime___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__1___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_2" = crate::system::lean_std::time::instances::inst_ord_plain_time_lam_2 {
+        fn l_Std_Time_instOrdPlainTime___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__2___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_3" = crate::system::lean_std::time::instances::inst_ord_plain_time_lam_3 {
+        fn l_Std_Time_instOrdPlainTime___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__3___boxed;
     }
     global l_Std_Time_PlainTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset;
     global l_Std_Time_PlainTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_1;
@@ -20099,6 +20609,10 @@ lean_obj::export! {
         fn l_Std_Time_Hour_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Hour_instOrdOrdinal___aux__1___boxed;
     }
+    port "Std.Time.Hour.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::hour_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Hour_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Hour_instOrdOffset___aux__1___boxed;
+    }
     global l_Std_Time_Hour_instAddOffset = crate::gen_constants::c_l_std_time_hour_instaddoffset;
     global l_Std_Time_Hour_instNegOffset = crate::gen_constants::c_l_std_time_hour_instnegoffset;
     global l_Std_Time_Hour_instOrdOffset = crate::gen_constants::c_l_std_time_hour_instordoffset;
@@ -20150,6 +20664,14 @@ lean_obj::export! {
     port "Std.Time.Millisecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::millisecond_offset_to_string {
         fn l_Std_Time_Millisecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Millisecond_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Millisecond.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::millisecond_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Millisecond_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Millisecond_instOrdOffset___aux__1___boxed;
+    }
+    port "Std.Time.Millisecond.instOrdOrdinal._aux_1" = crate::system::lean_std::time::instances::millisecond_inst_ord_ordinal_aux_1 {
+        fn l_Std_Time_Millisecond_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Millisecond_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Millisecond_instAddOffset = crate::gen_constants::c_l_std_time_millisecond_instaddoffset;
     global l_Std_Time_Millisecond_instNegOffset = crate::gen_constants::c_l_std_time_millisecond_instnegoffset;
@@ -20206,6 +20728,10 @@ lean_obj::export! {
     port "Std.Time.Minute.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::minute_ordinal_compare {
         fn l_Std_Time_Minute_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Minute_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Minute.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::minute_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Minute_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Minute_instOrdOffset___aux__1___boxed;
     }
     global l_Std_Time_Minute_instAddOffset = crate::gen_constants::c_l_std_time_minute_instaddoffset;
     global l_Std_Time_Minute_instNegOffset = crate::gen_constants::c_l_std_time_minute_instnegoffset;
@@ -20264,8 +20790,6 @@ lean_obj::export! {
         l_Std_Time_Nanosecond_instOfNatOffset(O) -> O; // Std.Time.Nanosecond.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Nanosecond_instOfNatOrdinal(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal def (@& TObject) : TObject
         l_Std_Time_Nanosecond_instOfNatOrdinal___boxed(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal (boxed)
-        l_Std_Time_Nanosecond_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Nanosecond.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
-        l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Nanosecond.instReprOrdinal._lam_0 (boxed)
     ];
     aliases [l_Std_Time_Nanosecond_Ordinal_instReprOfDay, l_Std_Time_Nanosecond_instReprOffset, l_Std_Time_Nanosecond_instReprOrdinal, l_Std_Time_Nanosecond_instReprSpan];
     globals [l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay, l_Std_Time_Nanosecond_Ordinal_instLEOfDay, l_Std_Time_Nanosecond_Ordinal_instLTOfDay, l_Std_Time_Nanosecond_instInhabitedOffset, l_Std_Time_Nanosecond_instInhabitedOrdinal, l_Std_Time_Nanosecond_instInhabitedSpan, l_Std_Time_Nanosecond_instLEOffset, l_Std_Time_Nanosecond_instLEOrdinal, l_Std_Time_Nanosecond_instLESpan, l_Std_Time_Nanosecond_instLTOffset, l_Std_Time_Nanosecond_instLTOrdinal, l_Std_Time_Nanosecond_instLTSpan, l_Std_Time_Nanosecond_instInhabitedOffset___aux__1];
@@ -20281,6 +20805,18 @@ lean_obj::export! {
     port "Std.Time.Nanosecond.instOrdSpan._aux_1" = crate::system::lean_std::time::calendar::nanosecond_span_compare {
         fn l_Std_Time_Nanosecond_instOrdSpan___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Std_Time_Nanosecond_instOrdSpan___aux__1___boxed;
+    }
+    port "Std.Time.Nanosecond.instOrdOffset._aux_1" = crate::system::lean_std::time::instances::nanosecond_inst_ord_offset_aux_1 {
+        fn l_Std_Time_Nanosecond_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Nanosecond_instOrdOffset___aux__1___boxed;
+    }
+    port "Std.Time.Nanosecond.Ordinal.instOrdOfDay._aux_1" = crate::system::lean_std::time::instances::nanosecond_ordinal_inst_ord_of_day_aux_1 {
+        fn l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1___boxed;
+    }
+    port "Std.Time.Nanosecond.instReprOrdinal._lam_0" = crate::system::lean_std::time::instances::nanosecond_inst_repr_ordinal_lam_0 {
+        fn l_Std_Time_Nanosecond_instReprOrdinal___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed;
     }
     global l_Std_Time_Nanosecond_Ordinal_instOrdOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instordofday;
     global l_Std_Time_Nanosecond_instAddOffset = crate::gen_constants::c_l_std_time_nanosecond_instaddoffset;
@@ -20767,6 +21303,10 @@ lean_obj::export! {
         fn l_Std_Time_TimeZone_Offset_toIsoString(x0: lean_types::lean_std::time::zoned::time_zone::Offset, x1: bool) -> lean_obj::LString;
         boxed l_Std_Time_TimeZone_Offset_toIsoString___boxed;
     }
+    port "Std.Time.TimeZone.instOrdOffset._lam_0" = crate::system::lean_std::time::instances::time_zone_inst_ord_offset_lam_0 {
+        fn l_Std_Time_TimeZone_instOrdOffset___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_TimeZone_instOrdOffset___lam__0___boxed;
+    }
     global l_Std_Time_TimeZone_GMT = crate::gen_constants::c_l_std_time_timezone_gmt;
     global l_Std_Time_TimeZone_Offset_zero = crate::gen_constants::c_l_std_time_timezone_offset_zero;
     global l_Std_Time_TimeZone_UTC = crate::gen_constants::c_l_std_time_timezone_utc;
@@ -20908,6 +21448,16 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending std_sync_cancellationtoken_pending;
+    port "Std.instBEqCancellationReason.beq" = crate::derived::std_inst_beq_cancellation_reason_beq {
+        fn l_Std_instBEqCancellationReason_beq(x0: &lean_types::lean_std::sync::cancellation_token::CancellationReason, x1: &lean_types::lean_std::sync::cancellation_token::CancellationReason) -> bool;
+        boxed l_Std_instBEqCancellationReason_beq___boxed;
+    }
+    global l_Std_instBEqCancellationReason = crate::derived::std_inst_beq_cancellation_reason;
+    port "Std.instReprCancellationReason.repr" = crate::derived::std_inst_repr_cancellation_reason_repr {
+        fn l_Std_instReprCancellationReason_repr(x0: lean_types::lean_std::sync::cancellation_token::CancellationReason, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_instReprCancellationReason_repr___boxed;
+    }
+    global l_Std_instReprCancellationReason = crate::derived::std_inst_repr_cancellation_reason;
     global l_Std_instToStringCancellationReason = crate::gen_constants::c_l_std_insttostringcancellationreason;
 }
 

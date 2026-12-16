@@ -61,6 +61,8 @@ mod std_internal_uv_system;
 pub use std_internal_uv_system::*;
 mod std_sat_aig_basic;
 pub use std_sat_aig_basic::*;
+mod std_sync_cancellationtoken;
+pub use std_sync_cancellationtoken::*;
 mod std_sync_channel;
 pub use std_sync_channel::*;
 mod std_tactic_bvdecide_bitblast_bvexpr_basic;

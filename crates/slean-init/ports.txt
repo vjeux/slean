@@ -1945,6 +1945,10 @@ instReprOrdering = derived::inst_repr_ordering
 instDecidableEqRat.decEq = derived::inst_decidable_eq_rat_dec_eq
 instHashableRat.hash = derived::inst_hashable_rat_hash
 instHashableRat = derived::inst_hashable_rat
+# pending (derived instances, off until their landing gate): Std.instBEqCancellationReason.beq = derived::std_inst_beq_cancellation_reason_beq
+# pending (derived instances, off until their landing gate): Std.instBEqCancellationReason = derived::std_inst_beq_cancellation_reason
+# pending (derived instances, off until their landing gate): Std.instReprCancellationReason.repr = derived::std_inst_repr_cancellation_reason_repr
+# pending (derived instances, off until their landing gate): Std.instReprCancellationReason = derived::std_inst_repr_cancellation_reason
 Std.CloseableChannel.instHashableError.hash = derived::std_closeable_channel_inst_hashable_error_hash
 Std.CloseableChannel.instHashableError = derived::std_closeable_channel_inst_hashable_error
 Std.CloseableChannel.instReprError.repr = derived::std_closeable_channel_inst_repr_error_repr
@@ -2130,7 +2134,6 @@ IO.FS.instInhabitedStream.default._lam_5 = derived::io_fs_inst_inhabited_stream_
 Std.Time.instInhabitedGenericFormat = derived::std_time_inst_inhabited_generic_format
 Std.Time.instInhabitedGenericFormat.default = derived::std_time_inst_inhabited_generic_format_default
 # ---- end of derived instances ----
-
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 boolToProp = gen_constants::c_l_booltoprop
