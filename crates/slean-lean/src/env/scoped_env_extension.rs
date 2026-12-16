@@ -774,6 +774,94 @@ fn add_imported_eager(
     ))
 }
 
+/// spec 011 FR31: the scoped extensions whose import may continue from a base's, besides the keyed
+/// declarations attributes' (`keyed_decls_attribute::is_keyed`): `finalizeImport` is `id` (so the
+/// base's state is the fold of its modules' entries), and `ofOLeanEntry` reads only the state and
+/// the constants of its entry's module. The parser extension's import is most of the extensions'
+/// finalization (51 of 73 ms on `import Lean`, every parser entry evaluated). The base's state
+/// starts from the builtin tables of the process that saved its image, as a hit's states do.
+const CONTINUED: [&str; 1] = ["Lean.Parser.parserExtension"];
+
+/// spec 011 FR31: the import of the scoped extension `name` continued from `base`, the state stack
+/// its import of a base's modules gave ([`add_imported_eager`]'s), over the later modules' entries
+/// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
+/// after the base's. `None` for an extension neither in [`CONTINUED`] nor a keyed declarations
+/// attribute's, or a base that is not one import's stack.
+pub fn add_imported_continued(
+    name: &Name,
+    base: &Obj,
+    as_: &LArray<LArray<Entry<Obj>>>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Option<Result<Obj, lean_types::init::system::io_error::Error>> {
+    use lean_obj::closure::decode_est_out;
+    type IoError = lean_types::init::system::io_error::Error;
+    let n = crate::env::module_data::name_string(name);
+    if !CONTINUED.contains(&n.as_str()) && !crate::env::keyed_decls_attribute::is_keyed(&n) {
+        return None;
+    }
+    let exts = LArray::<Obj>::from_obj(
+        lean_obj::monad::LeanRef::new(
+            crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .expect("scopedEnvExtensionsRef: an IO.Ref")
+        .get(),
+    );
+    let descr = exts
+        .iter()
+        .map(|e| Ext::cast_ref(e).descr().clone())
+        .find(|d| lean_calls::init::prelude::name_beq(d.name(), name))?;
+    let base = Stack::cast_ref(base);
+    let ListView::Cons { head, tail } = base.state_stack().view() else {
+        return None;
+    };
+    if !matches!(tail.view(), ListView::Nil) {
+        return None;
+    }
+    let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
+    let mut s = head.state().clone();
+    let mut scoped = base.scoped_entries().clone();
+    let of_olean = closure(descr.of_o_lean_entry());
+    let r = (|| -> Result<Obj, IoError> {
+        for a in as_.iter() {
+            for e in a.iter() {
+                match e.view() {
+                    EntryView::Global { a0 } => {
+                        let b = io(of_olean.apply4(
+                            s.clone(),
+                            a0.clone(),
+                            ctx.clone().into_obj(),
+                            Obj::boxed(0),
+                        ))?;
+                        s = closure(descr.add_entry()).apply2(s.clone(), b);
+                    }
+                    EntryView::Scoped { a0: ns, a1 } => {
+                        let b = io(of_olean.apply4(
+                            s.clone(),
+                            a1.clone(),
+                            ctx.clone().into_obj(),
+                            Obj::boxed(0),
+                        ))?;
+                        scoped = scoped_entries_insert(scoped.clone(), ns.clone(), b);
+                    }
+                    _ => unreachable!(),
+                }
+            }
+        }
+        let s = closure(descr.finalize_import()).apply1(s.clone());
+        let state = lean_types::compat::scoped_state_mk(
+            s,
+            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
+            true,
+            false,
+            LArray::new(),
+        );
+        Ok(Stack::mk(List::cons(state, List::nil()), scoped.clone(), List::nil()).into_obj())
+    })();
+    Some(r)
+}
+
 // ----- Registration: `ScopedEnvExtension.mkInitial`, `registerScopedEnvExtensionUnsafe` -----
 
 type ScopedIoError = lean_types::init::system::io_error::Error;
