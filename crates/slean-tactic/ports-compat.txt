@@ -148,7 +148,6 @@
 <=4.34 Lean.Elab.Tactic.evalConstructor = hold
 <=4.34 Lean.MVarId.byCases = hold
 <=4.34 Lean.MVarId.byCasesDec = hold
-<=4.35 Lean.addMessageContextFull = hold
 <=4.34 _private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig = hold
 <=4.34 _private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr = hold
 <=4.34 _private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getNumExplicitFields = hold
