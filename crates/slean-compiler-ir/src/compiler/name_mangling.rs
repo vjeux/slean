@@ -23,12 +23,17 @@ fn push_hex(n: u32, val: u32, s: &mut String) {
     }
 }
 
-/// `String.mangleAux`: appends the mangled characters of `s` to `r`.
+/// `String.mangleAux`: appends the mangled characters of `s` to `r`, a run of letters and digits
+/// copied at once (spec 015 FR34: module initializers' names are mangled at every import).
 fn mangle_aux(s: &str, r: &mut String) {
-    for c in s.chars() {
+    let mut run = 0;
+    for (i, c) in s.char_indices() {
         if c.is_ascii_alphabetic() || c.is_ascii_digit() {
-            r.push(c);
-        } else if c == '_' {
+            continue;
+        }
+        r.push_str(&s[run..i]);
+        run = i + c.len_utf8();
+        if c == '_' {
             r.push_str("__");
         } else if (c as u32) < 0x100 {
             r.push_str("_x");
@@ -41,6 +46,7 @@ fn mangle_aux(s: &str, r: &mut String) {
             push_hex(8, c as u32, r);
         }
     }
+    r.push_str(&s[run..]);
 }
 
 /// `String.Internal.mangle` on a Rust string.
@@ -127,28 +133,26 @@ fn need_disambiguation(prev: &Name, next: &str) -> bool {
     }) || check_disambiguation(next)
 }
 
-/// `Lean.Name.mangleAux`: appends the mangled components of `n` to `out`.
+/// `Lean.Name.mangleAux`: appends the mangled components of `n` to `out`, each mangled in place
+/// (the `00` that disambiguates a component inserted before it once its mangled form is known).
 fn name_mangle_aux(n: &Name, out: &mut String) {
     match n.view() {
         NameView::Anonymous => {}
         NameView::Str { pre, str } => {
-            let m = mangle_str(str.as_str());
-            match pre.view() {
-                NameView::Anonymous => {
-                    if check_disambiguation(&m) {
-                        out.push_str("00");
-                    }
-                    out.push_str(&m);
-                }
-                _ => {
-                    name_mangle_aux(pre, out);
-                    out.push_str(if need_disambiguation(pre, &m) {
-                        "_00"
-                    } else {
-                        "_"
-                    });
-                    out.push_str(&m);
-                }
+            let top = matches!(pre.view(), NameView::Anonymous);
+            if !top {
+                name_mangle_aux(pre, out);
+                out.push('_');
+            }
+            let start = out.len();
+            mangle_aux(str.as_str(), out);
+            let m = &out[start..];
+            if if top {
+                check_disambiguation(m)
+            } else {
+                need_disambiguation(pre, m)
+            } {
+                out.insert_str(start, "00");
             }
         }
         NameView::Num { pre, i } => match pre.view() {
@@ -164,9 +168,11 @@ fn name_mangle_aux(n: &Name, out: &mut String) {
     }
 }
 
-/// `Lean.Name.mangle` on Rust strings: `pre` followed by the mangled name.
+/// `Lean.Name.mangle` on Rust strings: `pre` followed by the mangled name (in a string sized
+/// for the usual symbol, not grown from the prefix's).
 pub fn name_mangle_str(n: &Name, pre: &str) -> String {
-    let mut out = String::from(pre);
+    let mut out = String::with_capacity(pre.len() + 96);
+    out.push_str(pre);
     name_mangle_aux(n, &mut out);
     out
 }
@@ -381,4 +387,51 @@ pub fn demangle_q_str(s: &str) -> Option<Name> {
 /// `Lean.Name.demangle?`: the demangled name, if `s` is the result of `Name.mangle _ ""`.
 pub fn name_demangle_q(s: &LString) -> LOption<Name> {
     LOption::from_option(demangle_q_str(s.as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    /// `String.mangleAux` as Lean writes it, a character at a time.
+    fn reference(s: &str) -> String {
+        let mut r = String::new();
+        for c in s.chars() {
+            if c.is_ascii_alphanumeric() {
+                r.push(c);
+            } else if c == '_' {
+                r.push_str("__");
+            } else if (c as u32) < 0x100 {
+                r.push_str(&format!("_x{:02x}", c as u32));
+            } else if (c as u32) < 0x10000 {
+                r.push_str(&format!("_u{:04x}", c as u32));
+            } else {
+                r.push_str(&format!("_U{:08x}", c as u32));
+            }
+        }
+        r
+    }
+
+    /// spec 015 FR34: mangling a string a run of letters and digits at a time gives what Lean's
+    /// `String.mangleAux` gives a character at a time: underscores, escapes of every width, and
+    /// runs at either end.
+    #[test]
+    fn mangling_by_runs_matches_lean() {
+        for s in [
+            "Lean",
+            "_closed_3",
+            "a_b__c_",
+            "x\u{ab}y",
+            "\u{3b1}\u{2081}",
+            "a\u{271d}",
+            "b'",
+            "",
+            "_",
+            "\u{1f600}z",
+            "\u{7f}\u{100}\u{ffff}\u{10000}",
+            "a.b c",
+        ] {
+            let mut r = String::from("pre");
+            super::mangle_aux(s, &mut r);
+            assert_eq!(r, format!("pre{}", reference(s)), "{s:?}");
+        }
+    }
 }

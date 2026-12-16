@@ -383,57 +383,62 @@ pub fn register_symbol(name: &str, addr: usize) {
 /// their `builtin_initialize` state never set up.
 static HIDDEN: OnceLock<Hidden> = OnceLock::new();
 
-/// [`HIDDEN`]'s names and prefixes, with the first `head_len` bytes of each (the length of the
-/// shortest, at most 8), sorted: a name sharing none of these heads is hidden by none of them,
-/// which most names show with one search (spec 015 FR34: the full test cost every symbol lookup
-/// twenty comparisons).
+/// [`HIDDEN`]'s names and prefixes as a trie of their bytes: a name walks it only as far as it
+/// shares bytes with one of them (spec 015 FR34: comparing every symbol looked up with all of
+/// them, twenty for `lean`, cost each module initializer's lookup about 650 instructions).
 struct Hidden {
-    exact: Vec<String>,
-    prefixes: Vec<String>,
-    head_len: usize,
-    heads: Vec<u64>,
+    /// The trie's nodes, the root first.
+    nodes: Vec<HiddenNode>,
 }
 
-/// The first `n` (at most 8) bytes of `s` as a word.
-fn head(s: &[u8], n: usize) -> u64 {
-    let mut w = [0u8; 8];
-    w[..n].copy_from_slice(&s[..n]);
-    u64::from_le_bytes(w)
+/// A node of [`Hidden`]: the bytes that continue it (sorted, with their nodes), and whether a
+/// hidden name or a hidden prefix ends here.
+#[derive(Default)]
+struct HiddenNode {
+    next: Vec<(u8, u32)>,
+    exact: bool,
+    prefix: bool,
 }
 
 impl Hidden {
     fn new(exact: Vec<String>, prefixes: Vec<String>) -> Hidden {
-        let head_len = exact
-            .iter()
-            .chain(&prefixes)
-            .map(|s| s.len())
-            .min()
-            .unwrap_or(0)
-            .min(8);
-        let mut heads: Vec<u64> = exact
-            .iter()
-            .chain(&prefixes)
-            .map(|s| head(s.as_bytes(), head_len))
-            .collect();
-        heads.sort_unstable();
-        heads.dedup();
-        Hidden {
-            exact,
-            prefixes,
-            head_len,
-            heads,
+        let mut nodes = vec![HiddenNode::default()];
+        let entries = exact.iter().map(|s| (s, false));
+        for (s, is_prefix) in entries.chain(prefixes.iter().map(|s| (s, true))) {
+            let mut n = 0;
+            for &b in s.as_bytes() {
+                n = match nodes[n].next.binary_search_by_key(&b, |e| e.0) {
+                    Ok(i) => nodes[n].next[i].1 as usize,
+                    Err(i) => {
+                        nodes.push(HiddenNode::default());
+                        let id = nodes.len() - 1;
+                        nodes[n].next.insert(i, (b, id as u32));
+                        id
+                    }
+                };
+            }
+            if is_prefix {
+                nodes[n].prefix = true;
+            } else {
+                nodes[n].exact = true;
+            }
         }
+        Hidden { nodes }
     }
 
     /// Whether `name` is one of the names or starts with one of the prefixes ([`hidden_by`]).
     fn hides(&self, name: &str) -> bool {
-        let b = name.as_bytes();
-        // A hidden name, or a name a hidden prefix starts, is at least `head_len` long and shares
-        // its head with that name or prefix.
-        if b.len() >= self.head_len && self.heads.binary_search(&head(b, self.head_len)).is_err() {
-            return false;
+        let mut n = &self.nodes[0];
+        for &b in name.as_bytes() {
+            if n.prefix {
+                return true;
+            }
+            match n.next.binary_search_by_key(&b, |e| e.0) {
+                Ok(i) => n = &self.nodes[n.next[i].1 as usize],
+                Err(_) => return false,
+            }
         }
-        hidden_by(&self.exact, &self.prefixes, name)
+        n.prefix || n.exact
     }
 }
 
@@ -1811,12 +1816,12 @@ mod hidden_tests {
         assert!(!hidden("l_Lean_Elab_Command_elabCommand"));
     }
 
-    /// spec 015 FR34: the test of a name against the hidden ones' first bytes hides exactly what
-    /// comparing every hidden name and prefix hides (`lean` hides four packages: twenty
-    /// comparisons a symbol lookup made for nothing), names shorter than the shortest hidden one
-    /// and a hidden set with an empty prefix included.
+    /// spec 015 FR34: the trie of the hidden names and prefixes hides exactly what comparing a name
+    /// with every one of them hides (`lean` hides four packages: twenty comparisons each symbol
+    /// lookup made), for names sharing a hidden one's first bytes or shorter than it, nested
+    /// prefixes and names, and a hidden set with an empty prefix.
     #[test]
-    fn the_head_filter_hides_what_the_full_test_hides() {
+    fn the_hidden_trie_hides_what_the_full_test_hides() {
         let mut exact = Vec::new();
         let mut prefixes = Vec::new();
         for p in ["Lake", "LakeMain", "LeanExport", "LeanChecker"] {
@@ -1827,14 +1832,19 @@ mod hidden_tests {
         let names = [
             "initialize_Lake",
             "initialize_Lake_Build",
+            "initialize_LakeMain",
+            "initialize_LakeM",
             "meta_initialize_LakeMain",
             "runtime_initialize_LeanChecker_Replay",
             "l_Lake_cli",
+            "l_Lake_",
+            "l_Lake",
             "l___private_LeanExport_0__x",
             "l___private_Lean_Parser_0__y",
             "l_Lean_Parser_Term_app",
             "l_Lakefile",
             "initialize_Lean",
+            "initialize_Lean_Parser_Term",
             "l_",
             "",
             "lp_mathlib_Mathlib_x",
@@ -1844,6 +1854,15 @@ mod hidden_tests {
             assert_eq!(h.hides(n), super::hidden_by(&exact, &prefixes, n), "{n}");
         }
         assert!(h.hides("l_Lake_cli") && !h.hides("l_Lean_Parser_Term_app"));
+        // A prefix inside another, and a name that is a prefix of a prefix.
+        let (e, p) = (
+            vec!["l_A".to_string()],
+            vec!["l_A_".to_string(), "l_A_B_".to_string()],
+        );
+        let nested = super::Hidden::new(e.clone(), p.clone());
+        for n in ["l_A", "l_A_", "l_A_C", "l_A_B", "l_A_B_x", "l_", "l_AB"] {
+            assert_eq!(nested.hides(n), super::hidden_by(&e, &p, n), "{n}");
+        }
         let all = super::Hidden::new(Vec::new(), vec![String::new()]);
         assert!(names.iter().all(|n| all.hides(n)));
         let none = super::Hidden::new(Vec::new(), Vec::new());
