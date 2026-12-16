@@ -48,6 +48,10 @@ const REGION_BIG_FROM: usize = 64 << 20;
 /// values ([`region_min`]).
 const REGION_BIG_MIN: usize = 64 << 10;
 
+/// The bytes of big numbers' digits rollbacks give back before the C library's heap is trimmed
+/// ([`crate::alloc::trim_system_heap`], at most once a second).
+const TRIM_BIG_FREED: usize = 64 << 20;
+
 /// The memo fields of older values a rollback carries, at most.
 const MAX_CARRIED_MEMOS: usize = 64;
 
@@ -360,7 +364,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.env_index.remove(h, id);
         }
         for i in (m.bigs..self.big_nats.len() as u32).rev() {
-            self.big_bytes -= (self.big_nats[i as usize].bits() as usize).div_ceil(8) + 16;
+            let bytes = (self.big_nats[i as usize].bits() as usize).div_ceil(8) + 16;
+            self.big_bytes -= bytes;
+            self.region_big_freed += bytes;
             let h = self.big_hashes[i as usize];
             if let Ok(e) = self.big_index.find_entry(h, |&j| j == i) {
                 e.remove();
@@ -373,6 +379,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.frame_vals.truncate(m.frame_vals as usize);
         self.big_nats.truncate(m.bigs as usize);
         self.big_hashes.truncate(m.bigs as usize);
+        // The digits given back stay in the C library's arenas until a trim (a CFSG run at -j 88 held
+        // 35 GiB of them past its heavy declarations' budget).
+        if self.region_big_freed >= TRIM_BIG_FREED {
+            self.region_big_freed = 0;
+            crate::alloc::trim_system_heap();
+        }
         self.lctx.truncate(m.lctx as usize);
         self.in_scope.truncate(m.lctx as usize);
         self.closed_noted.truncate(m.closed_noted as usize);
