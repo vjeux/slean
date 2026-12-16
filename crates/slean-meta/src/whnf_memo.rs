@@ -501,20 +501,27 @@ fn key_print(key: &Obj) -> u64 {
 }
 
 /// `events` without the lookups that repeat an earlier one (the same field, key and answer)
-/// with no insert or emptying of their field between: they find what it found.
+/// with no insert or emptying of their field between: they find what it found. A field's
+/// lookups between two of its writes form one epoch, part of the key: a write starts the next
+/// epoch rather than dropping the field's keys from the set, which made a long trace quadratic.
 fn compact(events: &[Event]) -> Vec<Event> {
-    let mut seen: slean_leanobj::fx::FxHashSet<(usize, u64, usize)> = Default::default();
+    let mut epochs: Vec<u32> = Vec::new();
+    let mut seen: slean_leanobj::fx::FxHashSet<(usize, u32, u64, usize)> = Default::default();
     let mut out = Vec::with_capacity(events.len());
     for ev in events {
         match ev {
             Event::Lookup { field, key, found } => {
                 let answer = found.as_ref().map_or(0, |o| o.addr());
-                if seen.insert((*field, key_print(key), answer)) {
+                let epoch = epochs.get(*field).copied().unwrap_or(0);
+                if seen.insert((*field, epoch, key_print(key), answer)) {
                     out.push(ev.clone());
                 }
             }
             Event::Insert { field, .. } | Event::Reset { field } => {
-                seen.retain(|k| k.0 != *field);
+                if epochs.len() <= *field {
+                    epochs.resize(*field + 1, 0);
+                }
+                epochs[*field] += 1;
                 out.push(ev.clone());
             }
         }
