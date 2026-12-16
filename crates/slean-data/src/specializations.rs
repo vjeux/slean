@@ -8,6 +8,7 @@ use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::MVarId;
 
 /// A `Lean.Option α` (Lean/Data/Options.lean): its `name` and `defValue`.
 fn option_parts(opt: &Obj) -> (&Name, &Obj) {
@@ -46,17 +47,18 @@ pub fn persistent_hash_map_empty() -> Obj {
     PersistentHashMap::<Name, Obj>::empty().into_obj()
 }
 
-/// `m.contains k` of a `PersistentHashMap` keyed by `MVarId`s or names (an `MVarId` is its name,
-/// hashed and compared as one: `MVarId.isAssigned`'s `eAssignment.contains`).
-pub fn persistent_hash_map_contains_name(m: &Obj, k: &Obj) -> u8 {
-    u8::from(PersistentHashMap::<Name, Obj>::cast_ref(m).contains(Name::cast_ref(k)))
+/// `m.contains k` of a `PersistentHashMap` keyed by `MVarId`s (`MVarId.isAssigned`'s
+/// `eAssignment.contains`). spec 016 FR53: the key hashes by `MVarId`'s derived `Hashable`
+/// (`mixHash 0 (hash name)`), not its name's hash; a name-keyed lookup misses every entry.
+pub fn persistent_hash_map_contains_mvar_id(m: &Obj, k: &Obj) -> u8 {
+    u8::from(PersistentHashMap::<MVarId, Obj>::cast_ref(m).contains(MVarId::cast_ref(k)))
 }
 
-/// `m.insert k v` of a `PersistentHashMap` keyed by `MVarId`s or names (`MVarId.assign`'s and
-/// `assignExp`'s `eAssignment.insert`).
-pub fn persistent_hash_map_insert_name(m: Obj, k: Obj, v: Obj) -> Obj {
-    PersistentHashMap::<Name, Obj>::from_obj(m)
-        .insert(Name::from_obj(k), v)
+/// `m.insert k v` of a `PersistentHashMap` keyed by `MVarId`s (`MVarId.assign`'s and
+/// `assignExp`'s `eAssignment.insert`), hashed by `MVarId`'s derived `Hashable`.
+pub fn persistent_hash_map_insert_mvar_id(m: Obj, k: Obj, v: Obj) -> Obj {
+    PersistentHashMap::<MVarId, Obj>::from_obj(m)
+        .insert(MVarId::from_obj(k), v)
         .into_obj()
 }
 

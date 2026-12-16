@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6f8ade03c60525ac
+//! ports.txt fingerprint: 1b1957995455dd7c
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6542,11 +6542,11 @@ lean_obj::export! {
         fn l_Lean_MVarId_splitAnd(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_splitAnd___boxed;
     }
-    port "Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg" = ::slean_data::specializations::persistent_hash_map_contains_name {
+    port "Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg" = ::slean_data::specializations::persistent_hash_map_contains_mvar_id {
         fn l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg___boxed;
     }
-    port "Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg" = ::slean_data::specializations::persistent_hash_map_insert_name {
+    port "Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg" = ::slean_data::specializations::persistent_hash_map_insert_mvar_id {
         fn l_Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.MVarId.applyN.spec_1.spec_1" = crate::specializations::add_message_context_full {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a8134a05370fa487
+//! ports.txt fingerprint: c0b23e47cd2f8790
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13227,7 +13227,7 @@ lean_obj::export! {
         fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: lean_types::lean::expr::Expr, x4: bool, x5: &lean_types::lean::metavar_context::MkBindingContext, x6: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
         boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType___boxed;
     }
-    port "Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg" = crate::specializations::persistent_hash_map_insert_name {
+    port "Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg" = crate::specializations::persistent_hash_map_insert_mvar_id {
         fn l_Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_instBEqLocalInstance = crate::gen_constants::c_l_lean_instbeqlocalinstance;
