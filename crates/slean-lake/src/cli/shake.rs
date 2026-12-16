@@ -1851,7 +1851,8 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let add_imported = field(&ext, 2).clone();
     let async_mode =
         lean_types::lean::environment::AsyncMode::from_obj(field(env_ext.as_obj(), 2).clone());
-    let unlogged = byte(env_ext.as_obj(), 0) != 0;
+    // `EnvExtension.logWrites`: a scalar byte from v4.36 (v4.35's extension has no scalars).
+    let unlogged = slean_version::if_else_ge_4_36!({ byte(env_ext.as_obj(), 0) != 0 } else { false });
     // `default`: `([], {})`, the state of a simple persistent extension
     let empty_map =
         lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj();
