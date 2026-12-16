@@ -205,7 +205,7 @@ fn ir_symbol_modules(lib: &Path) -> BTreeMap<String, String> {
 
 /// The C symbols Rust code names (`import!`'s `= "l_x"`, generated constants' imports and globals,
 /// lean-calls), outside the export glue's own forwarder, alias and global lists.
-fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
+pub(crate) fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut stack = vec![root.join("crates")];
     while let Some(dir) = stack.pop() {
@@ -260,6 +260,27 @@ fn symbols_named_in(text: &str, glue: bool, out: &mut BTreeSet<String>) {
                 .unwrap_or(tail.len());
             out.insert(tail[..end].to_string());
             rest = &tail[end..];
+        }
+        // Hand-written Rust also names a symbol unquoted: an `extern "C" { fn l_x(...); }`
+        // declaration, or a call `l_x(...)`.
+        if !glue {
+            let b = line.as_bytes();
+            let mut k = 0;
+            while let Some(i) = line[k..].find("l_") {
+                let at = k + i;
+                let boundary = at == 0
+                    || !(b[at - 1].is_ascii_alphanumeric()
+                        || b[at - 1] == b'_'
+                        || b[at - 1] == b'"');
+                let tail = &line[at..];
+                let end = tail
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(tail.len());
+                if boundary && end > 2 && tail[end..].starts_with('(') {
+                    out.insert(tail[..end].to_string());
+                }
+                k = at + end.max(2);
+            }
         }
     }
 }

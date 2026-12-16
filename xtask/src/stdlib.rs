@@ -298,6 +298,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
+    // spec 002 FR28/FR29: the default Lean version links no compiled Lean code at all (no
+    // libInit.a, libStd.a, libInitStdOriginals.a): every symbol is Rust's, the initializers pure
+    // Rust needs none of PROVIDEd as a no-op. `--no-stock` also assembles the toolchain with no
+    // stock base; a non-default minor still links its version's unported modules.
+    let pure_rust_link = no_stock || minor.is_default();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
@@ -487,7 +492,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // below reuses every library. A separate dev-profile build of the packages used to compile the
     // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
-    let rust_symbols = if no_stock && !cfg!(windows) {
+    let rust_symbols = if pure_rust_link && !cfg!(windows) {
         BTreeSet::new()
     } else {
         let mut scan: Vec<String> = toolchain_cargo_args_for("gate", &features, &LIBRARIES, minor);
@@ -552,7 +557,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         let text: String = rust_symbols.iter().map(|s| format!("{s}\n")).collect();
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", Path::new(&p).display()))?;
     }
-    let link_file = if no_stock {
+    let link_file = if pure_rust_link {
         write_pure_rust_link_args(&args, &out, &rust_symbols)?
     } else {
         compile(&args, &rust_symbols)?

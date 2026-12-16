@@ -2179,8 +2179,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             use ::slean_rt::lean::*;
             const MODULE: &str = #name;
             /// Whether this module's compiled original can be linked, so its globals are shared
-            /// with it (`keeps_originals`: not for Lean.*, whose originals no build links).
-            const KEEPS_ORIGINALS: bool = #keep;
+            /// with it (`keeps_originals`: not for Lean.*, whose originals no build links; and,
+            /// spec 002 FR28, for no module at all in the default version's build, which links no
+            /// compiled Lean code: only a non-default version still links Init's and Std's).
+            const KEEPS_ORIGINALS: bool = #keep && cfg!(slean_non_default_abi);
             /// `set_original_global` for a module that keeps its original; nothing otherwise.
             #[inline(always)]
             #[allow(dead_code)]
