@@ -487,14 +487,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(None)
     }
 
-    /// `try_unfold_proj_app`: a projection (applied or not) at the head reduces.
-    /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`.
-    /// A bare projection, which `whnf_core_cheap` left (FR37), waits for the other side to unfold
-    /// instead: reducing its structure here would undo FR37.
+    /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`,
+    /// when that takes under [`super::whnf::PROJ_PROBE`] steps (spec 014 FR37). A bare
+    /// projection, which `whnf_core_cheap` left, and an applied one whose structure computes at
+    /// length wait for the other side to unfold instead (`List.brecOn.go … cbT ….1 0 =?=
+    /// Function.comp …`, where one step of the right side lands on the left side's earlier form,
+    /// evaluated `cbT` for over 7 minutes and 98 GiB, a CFSG certificate, gruszka-verify). Once
+    /// neither side unfolds, `whnf_core2` reduces them.
     fn unfold_proj_app(&mut self, v: V) -> R<Option<V>> {
         let (h, k) = self.head(v);
-        if k > 0 && self.tag(h) == Tag::Proj {
-            let n = self.whnf_core(v)?;
+        if k > 0
+            && self.tag(h) == Tag::Proj
+            && let Some(n) = self.probe(super::whnf::PROJ_PROBE, |c| c.whnf_core(v))?
+        {
             return Ok((n != v).then_some(n));
         }
         Ok(None)

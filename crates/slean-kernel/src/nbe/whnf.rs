@@ -17,7 +17,7 @@ use crate::tc::{nat_bytes, nat_max_size};
 
 /// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
 /// `whnf_core` (spec 014 FR37).
-const PROJ_PROBE: u64 = 1 << 12;
+pub(super) const PROJ_PROBE: u64 = 1 << 12;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
