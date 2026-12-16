@@ -431,7 +431,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // spec 040 FR59: never the default version's slean against this version's
                 // reference (tactics, Dec 15: a failed 4.37 build left 4.36 tested silently).
                 return Err(format!(
-                    "oracle: --lean-version {v}: no slean toolchain for it at {tc} (build it with `cargo xtask stdlib --lean-version {v}`, or name one with --slean)",
+                    "oracle: --lean-version {v}: no slean toolchain for it at {tc} (build it with `cargo xtask slean --lean-version {v}`, or name one with --slean)",
                     v = minor.default_version_str()
                 ));
             }

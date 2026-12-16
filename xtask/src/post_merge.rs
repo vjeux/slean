@@ -632,7 +632,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// spec 004 FR6 (layer 2): `version`'s lean-tests: its toolchain built from its stock Lean
-/// (`cargo xtask stdlib --lean-version V`, target/slean-toolchain-<minor>), then
+/// (`cargo xtask slean --lean-version V`, target/slean-toolchain-<minor>), then
 /// `oracle lean-tests --lean-version V --strict` against that version's reference. The failing
 /// tests, or why the run could not tell.
 fn version_lean_tests(root: &Path, version: &str) -> Result<Vec<String>, String> {
@@ -647,9 +647,9 @@ fn version_lean_tests(root: &Path, version: &str) -> Result<Vec<String>, String>
             .map(|s| s.success())
             .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))
     };
-    if !run(&["stdlib", "--lean-version", version])? {
+    if !run(&["slean", "--lean-version", version])? {
         return Err(format!(
-            "its toolchain does not build (`cargo xtask stdlib --lean-version {version}`)"
+            "its toolchain does not build (`cargo xtask slean --lean-version {version}`)"
         ));
     }
     let report = state_path().with_file_name(format!("post-merge-lean-tests-{version}.json"));
