@@ -21,6 +21,23 @@ pub(crate) const HEAVY_FROM: usize = 128 << 20;
 /// The growth a heavy worker registers at a time.
 pub(crate) const HEAVY_STEP: usize = 32 << 20;
 
+/// The share of the budget a deferred declaration reserves at least when checked again: with as
+/// little as they reached, at most this many deferred declarations are checked at a time.
+pub(crate) const RETRY_SHARE: usize = 24;
+
+/// The bytes a declaration deferred at `reached` bytes reserves when checked again (spec 014
+/// FR28): twice what it reached, since it was still growing, and at least a [`RETRY_SHARE`]th of
+/// the budget, at most all of it. Reserving only what it reached let every worker of a run take a
+/// deferred declaration at once when room came back (88 of 128-180 MiB in 45 GiB), all of which
+/// then grew together: +64.7 GiB of the process in 30 s past the machine, and each deferred again
+/// 5-10 times (the last 0.2% of CFSG's 43.26M declarations took 100 minutes, gruszka-verify).
+pub(crate) fn retry_reservation(reached: usize, budget: usize) -> usize {
+    reached
+        .saturating_mul(2)
+        .max(budget / RETRY_SHARE)
+        .min(budget)
+}
+
 /// A worker's claim on its run's gate: the bytes it registered and its ticket (0: none).
 pub(crate) struct Claim {
     pub gate: std::sync::Arc<HeavyGate>,
@@ -201,6 +218,22 @@ mod tests {
         gate.release(first, 140);
         assert!(gate.try_reserve(second, 50));
         assert_eq!(gate.held(), (50, 1));
+    }
+
+    /// spec 014 FR28: a declaration deferred with little reserves twice that and at least a share
+    /// of the budget when checked again, so that room coming back lets a few of them in, not
+    /// every worker at once.
+    #[test]
+    fn deferred_declarations_come_back_a_few_at_a_time() {
+        let budget = 45_000usize << 20;
+        assert_eq!(retry_reservation(150 << 20, budget), budget / RETRY_SHARE);
+        assert_eq!(retry_reservation(4_000 << 20, budget), 8_000 << 20);
+        assert_eq!(retry_reservation(budget, budget), budget);
+        let gate = HeavyGate::new(budget);
+        let admitted = (1..=88u64)
+            .filter(|&t| gate.try_reserve(t, retry_reservation(150 << 20, budget)))
+            .count();
+        assert_eq!(admitted, RETRY_SHARE);
     }
 
     /// spec 014 FR28: a deferred declaration waits for room, older than the heavy workers running
