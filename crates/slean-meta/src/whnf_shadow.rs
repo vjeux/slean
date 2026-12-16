@@ -57,11 +57,24 @@ fn samples_enabled() -> bool {
     *ON.get_or_init(|| slean_config::debug("whnf-shadow-samples"))
 }
 
-/// Which reduction a shadow redoes.
+/// Whether the `isDefEq` shadow runs (`SLEAN_DEBUG=defeq-shadow`, Step 3 Phase 3.1.d).
+pub fn defeq_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("defeq-shadow"))
+}
+
+/// Which call a shadow redoes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
     Whnf = 0,
     WhnfCore = 1,
+    DefEq = 2,
+}
+
+/// What a shadowed call answered: a term, or (`isDefEq`, with its right-hand side) a verdict.
+enum Want<'a> {
+    Term(&'a Expr),
+    Bool(&'a Expr, bool),
 }
 
 thread_local! {
@@ -69,10 +82,13 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 2]> =
-    std::sync::Mutex::new([Stats::new("whnf"), Stats::new("whnfCore")]);
+static STATS: std::sync::Mutex<[Stats; 3]> = std::sync::Mutex::new([
+    Stats::new("whnf"),
+    Stats::new("whnfCore"),
+    Stats::new("isDefEq"),
+]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 2]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 3]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -1155,12 +1171,54 @@ fn shadowed(
     let obj_ns = t0.elapsed().as_nanos() as u64;
     if let Ok(out) = &r {
         // Nothing the shadow reads is a read of the elaboration (slean-record, spec 030).
-        slean_record::unrecorded(|| shadow(m, class, &input, out, obj_ns));
+        slean_record::unrecorded(|| shadow(m, class, &input, Want::Term(out), obj_ns));
     }
     r
 }
 
-fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
+/// `isExprDefEq t s`, shadowed (Step 3 Phase 3.1.d): `f` is the real call. The outermost call
+/// on terms without metavariables is redone on the checker's `is_def_eq` and its verdict
+/// compared; with metavariables (assignments, postponement) it is not shadowed yet.
+pub fn is_def_eq(
+    m: &mut MetaM<'_>,
+    t: Expr,
+    s: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
+) -> crate::imports::MetaResult<bool> {
+    if !defeq_enabled() {
+        return f(m, t, s);
+    }
+    let d = DEPTH.with(|d| {
+        let v = d.get();
+        d.set(v + 1);
+        v
+    });
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    let _leave = Leave;
+    if d > 0 {
+        return f(m, t, s);
+    }
+    if t.has_expr_mvar() || t.has_level_mvar() || s.has_expr_mvar() || s.has_level_mvar() {
+        with_stats(|st| st[Class::DefEq as usize].skipped += 1);
+        return f(m, t, s);
+    }
+    let (ti, si) = (t.clone(), s.clone());
+    let t0 = std::time::Instant::now();
+    let r = f(m, t, s);
+    let obj_ns = t0.elapsed().as_nanos() as u64;
+    if let Ok(b) = &r {
+        let b = *b;
+        slean_record::unrecorded(|| shadow(m, Class::DefEq, &ti, Want::Bool(&si, b), obj_ns));
+    }
+    r
+}
+
+fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -1240,7 +1298,10 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
             return Outcome::Skipped;
         };
-        let Some(rid) = dec.expr(&mut chk.st, out.as_obj()) else {
+        let other = match &want {
+            Want::Term(out) | Want::Bool(out, _) => out,
+        };
+        let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
             return Outcome::Skipped;
         };
         let Some(decls) = dec.decls(&mut chk.st) else {
@@ -1249,9 +1310,30 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         chk.ctx.fvars = decls;
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
+        if let Want::Bool(_, real) = want {
+            let res = chk.is_def_eq(id, rid);
+            let native_ns = t1.elapsed().as_nanos() as u64;
+            return match res {
+                Ok(b) if b == real => Outcome::Agree {
+                    decode_ns,
+                    native_ns,
+                },
+                Ok(b) => Outcome::Differ {
+                    decode_ns,
+                    sample: samples.then(|| {
+                        format!(
+                            "IN {} =?= {} | REAL {real} | NATIVE {b}",
+                            clip(chk.pp(id)),
+                            clip(chk.pp(rid))
+                        )
+                    }),
+                },
+                Err(_) => Outcome::Declined { decode_ns },
+            };
+        }
         let res = match class {
             Class::Whnf => chk.whnf(id),
-            Class::WhnfCore => chk.whnf_core(id, false, false),
+            Class::WhnfCore | Class::DefEq => chk.whnf_core(id, false, false),
         };
         let native_ns = t1.elapsed().as_nanos() as u64;
         match res {
@@ -1654,6 +1736,16 @@ impl<'l> Dec<'l> {
             return Some(k);
         }
         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        // One free variable may be several objects (an `FVarId` built again from its name):
+        // it is the same variable when its name is.
+        use lean_types::lean::expr::FVarIdApi as _;
+        if let Some(k) = self.fvar_objs.iter().position(|o| {
+            <lean_types::lean::expr::FVarId as Value>::cast_ref(o).name() == id.name()
+        }) {
+            let k = k as u32;
+            self.fvars.insert(fv.addr(), k);
+            return Some(k);
+        }
         self.lctx.fvar_id_to_decl().find(id)?;
         let k = self.fvar_objs.len() as u32;
         self.fvars.insert(fv.addr(), k);
