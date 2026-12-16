@@ -17,7 +17,7 @@ pub(crate) struct ParamInfo {
 
 /// `isProp ty`: `ty`'s type is `Prop`.
 pub(crate) fn is_prop_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
-    let tt = chk.infer(ty)?;
+    let tt = crate::infer::infer_type(chk, ty)?;
     let tt = default_whnf(chk, tt)?;
     Ok(match chk.st.expr_view(tt) {
         ExprView::Sort(l) => {
@@ -121,7 +121,7 @@ fn fun_info_at<C: ArenaCtx>(
     n: usize,
     mint: bool,
 ) -> R<Vec<ParamInfo>> {
-    let mut ty = chk.infer(f)?;
+    let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut types: Vec<ExprId> = Vec::new();
     let mut infos: Vec<ParamInfo> = Vec::new();
@@ -164,7 +164,7 @@ fn fun_info_at<C: ArenaCtx>(
                         continue;
                     }
                     if let Some(idx) = fvars.iter().position(|&v| v == a) {
-                        let at = chk.infer(a)?;
+                        let at = crate::infer::infer_type(chk, a)?;
                         let at = chk.whnf(at)?;
                         if matches!(chk.st.expr_view(at), ExprView::Pi(..)) {
                             infos[idx].ho_out = true;

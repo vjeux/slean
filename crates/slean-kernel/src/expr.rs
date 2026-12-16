@@ -112,7 +112,7 @@ pub(crate) fn replace_rec<T: TermsMut>(
 }
 
 /// Lifts loose bound variables `>= s` by `d`.
-pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -132,7 +132,7 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
 }
 
 /// Lowers loose bound variables `>= s` by `d` (requires `s >= d`).
-pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -189,7 +189,7 @@ pub(crate) fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> Exp
 }
 
 /// `instantiate_rev(e, subst)`: bound variable `i` becomes `subst[n - 1 - i]`.
-pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
+pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
     let n = subst.len() as u32;
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
         return e;

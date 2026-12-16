@@ -138,7 +138,7 @@ fn check_assignment<C: ArenaCtx>(
     v: ExprId,
 ) -> R<Checked> {
     for &x in xs {
-        let ty = chk.infer(x)?;
+        let ty = crate::infer::infer_type(chk, x)?;
         if !occurs_check(chk, mvar, ty) {
             return Ok(Checked::Fail);
         }
@@ -302,46 +302,7 @@ pub(crate) fn has_loose_bvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, i: u3
 
 /// `e.lowerLooseBVars 1 1`: every loose bound variable `#j` (`j ≥ 1`) becomes `#(j-1)`.
 pub(crate) fn lower_loose_bvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, depth: u32) -> ExprId {
-        if chk.st.expr(e).loose_bvar_range() <= depth + 1 {
-            return e;
-        }
-        match chk.st.expr_view(e) {
-            ExprView::BVar(j) => {
-                if j > depth {
-                    chk.st.mk_bvar(j - 1)
-                } else {
-                    e
-                }
-            }
-            ExprView::App(f, a) => {
-                let (f, a) = (go(chk, f, depth), go(chk, a, depth));
-                chk.st.mk_app(f, a)
-            }
-            ExprView::Lam(n, t, b, bi) => {
-                let (t, b) = (go(chk, t, depth), go(chk, b, depth + 1));
-                chk.st.mk_lam(n, t, b, bi)
-            }
-            ExprView::Pi(n, t, b, bi) => {
-                let (t, b) = (go(chk, t, depth), go(chk, b, depth + 1));
-                chk.st.mk_pi(n, t, b, bi)
-            }
-            ExprView::Let(n, t, v, b, nd) => {
-                let (t, v, b) = (go(chk, t, depth), go(chk, v, depth), go(chk, b, depth + 1));
-                chk.st.mk_let(n, t, v, b, nd)
-            }
-            ExprView::MData(m, x) => {
-                let x = go(chk, x, depth);
-                chk.st.mk_mdata(m, x)
-            }
-            ExprView::Proj(s, i, x) => {
-                let x = go(chk, x, depth);
-                chk.st.mk_proj(s, i, x)
-            }
-            _ => e,
-        }
-    }
-    go(chk, e, 0)
+    slean_kernel::lower_loose_bvars(&mut chk.st, e, 1, 1)
 }
 
 /// `checkTypesAndAssign mvar v`
@@ -362,7 +323,7 @@ fn check_types_and_assign<C: ArenaCtx>(
         let v = inst(chk, v);
         if spine_mvars_admissible(chk, v)? {
             let mty = inst(chk, d.ty);
-            let vty = chk.infer(v)?;
+            let vty = crate::infer::infer_type(chk, v)?;
             if check_types_for_instance_typed(chk, mty, vty, v)? {
                 chk.ctx.mctx_mut().assign(mvar, v);
                 return Ok(true);
@@ -371,7 +332,7 @@ fn check_types_and_assign<C: ArenaCtx>(
         return decline("checkTypesAndAssign: synthInstanceTypedMVarAndUnify");
     }
     let mty = inst(chk, d.ty);
-    let vty = chk.infer(v)?;
+    let vty = crate::infer::infer_type(chk, v)?;
     let ok = if flags.respect_transparency_types && flags.respect_transparency {
         let cfg = implicit_config(chk.ctx.config());
         C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, mty, vty))?
@@ -438,7 +399,7 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
         ty = chk.instantiate_body(body, x);
     }
     let app = chk.st.mk_apps(v, &xs);
-    let app_ty = chk.infer(app)?;
+    let app_ty = crate::infer::infer_type(chk, app)?;
     let cfg = instances_config(chk.ctx.config());
     C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, ty, app_ty))
 }

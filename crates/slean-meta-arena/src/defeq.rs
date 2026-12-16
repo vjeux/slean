@@ -415,11 +415,11 @@ fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     match is_proof_quick(chk, t)? {
         LB::False => Ok(LB::Undef),
         _ => {
-            let tt = chk.infer(t)?;
+            let tt = crate::infer::infer_type(chk, t)?;
             if !is_prop_type(chk, tt)? {
                 return Ok(LB::Undef);
             }
-            let st = chk.infer(s)?;
+            let st = crate::infer::infer_type(chk, s)?;
             let r = if chk.ctx.flags().respect_transparency {
                 is_expr_def_eq_aux(chk, tt, st)?
             } else {
@@ -504,7 +504,7 @@ fn is_def_eq_eta<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) ->
     {
         return Ok(LB::Undef);
     }
-    let bt = chk.infer(b)?;
+    let bt = crate::infer::infer_type(chk, b)?;
     let bt = default_whnf(chk, bt)?;
     let ExprView::Pi(n, d, _, c) = chk.st.expr_view(bt) else {
         return Ok(LB::Undef);
@@ -578,8 +578,8 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
     if !chk.is_non_rec_structure(cv.induct) {
         return Ok(false);
     }
-    let at = chk.infer(a)?;
-    let bt = chk.infer(b)?;
+    let at = crate::infer::infer_type(chk, a)?;
+    let bt = crate::infer::infer_type(chk, b)?;
     if !is_def_eq(chk, at, bt)? {
         return Ok(false);
     }
@@ -589,7 +589,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             let j = (i - np) as u32;
             // `mkProjFn ctorVal us params j a`: the field's projection function applied.
             let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j, a)?;
-            let pt = chk.infer(proj)?;
+            let pt = crate::infer::infer_type(chk, proj)?;
             if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
                 continue;
             }
@@ -755,7 +755,7 @@ fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
 
 /// `isDefEqUnitLike t s`
 fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    let tt = chk.infer(t)?;
+    let tt = crate::infer::infer_type(chk, t)?;
     let tt = chk.whnf(tt)?;
     let Some((c, _)) = const_head(chk, tt) else {
         return Ok(false);
@@ -783,7 +783,7 @@ fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Expr
     if !use_eta_struct(chk, induct) {
         return Ok(false);
     }
-    let st = chk.infer(s)?;
+    let st = crate::infer::infer_type(chk, s)?;
     is_expr_def_eq_aux(chk, tt, st)
 }
 
@@ -899,6 +899,10 @@ fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R
         return Ok(true);
     };
     if d.kind == MVarKind::SyntheticOpaque {
+        return Ok(false);
+    }
+    let cfg = chk.ctx.config();
+    if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
         return Ok(false);
     }
     let ty = d.ty;
@@ -1123,7 +1127,7 @@ fn is_def_eq_singleton<C: ArenaCtx>(
     if cv.num_fields != 1 {
         return Ok(false);
     }
-    let st = chk.infer(s)?;
+    let st = crate::infer::infer_type(chk, s)?;
     let st = chk.whnf(st)?;
     let (stf, starg) = spine(chk, st);
     let ExprView::Const(c, ls) = chk.st.expr_view(stf) else {

@@ -120,6 +120,8 @@ struct Stats {
     samples: Vec<String>,
     /// Differences by the input's head.
     heads: Option<FxHashMap<String, u64>>,
+    /// Declines by reason.
+    declines: Option<FxHashMap<String, u64>>,
     last: Option<std::time::Instant>,
 }
 
@@ -139,6 +141,7 @@ impl Stats {
             decode_ns: 0,
             samples: Vec::new(),
             heads: None,
+            declines: None,
             last: None,
         }
     }
@@ -166,6 +169,12 @@ fn report(s: &Stats) {
         s.decode_ns as f64 / 1e6,
         heads
     );
+    let mut why: Vec<(&String, &u64)> = s.declines.iter().flatten().collect();
+    why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    why.truncate(16);
+    if !why.is_empty() {
+        eprintln!("{}-shadow declines: {:?}", s.class, why);
+    }
     if samples_enabled() {
         for x in &s.samples {
             eprintln!("{}-shadow sample: {x}", s.class);
@@ -1684,6 +1693,16 @@ fn shadow_at(
             offset_cnstrs: cfg.offset_cnstrs(),
             in_type_class_resolution: m.context().in_type_class_resolution(),
             univ_approx: m.context().univ_approx(),
+            synth_pending_depth: m
+                .context()
+                .synth_pending_depth()
+                .to_u64()
+                .unwrap_or(u64::MAX)
+                .min(u32::MAX as u64) as u32,
+            max_synth_pending_depth: {
+                let (name, def) = crate::imports::max_synth_pending_depth_option();
+                slean_core::rt::options::get_nat(&m.inner().options(), &name, def) as u32
+            },
         },
         aflags: {
             let b = slean_core::rt::imports::option_flags_of_options(&m.inner().options());
@@ -1880,7 +1899,24 @@ fn shadow_at(
                     });
                     Outcome::Differ { decode_ns, sample }
                 }
-                Err(_) => Outcome::Declined { decode_ns },
+                Err(e) => {
+                    let why = e.msg.clone();
+                    // The first two declines of each reason, with the engine's steps.
+                    let sample = (samples && class == Class::DefEqMVars && decline_sampled(&why))
+                        .then(|| {
+                            let head = format!(
+                                "IN {} =?= {} | REAL {real}",
+                                clip(chk.pp(id)),
+                                clip(chk.pp(rid))
+                            );
+                            head + &steps(chk)
+                        });
+                    Outcome::Declined {
+                        decode_ns,
+                        why,
+                        sample,
+                    }
+                }
             };
         }
         let res = match class {
@@ -1904,7 +1940,11 @@ fn shadow_at(
                     )
                 }),
             },
-            Err(_) => Outcome::Declined { decode_ns },
+            Err(e) => Outcome::Declined {
+                decode_ns,
+                why: e.msg.clone(),
+                sample: None,
+            },
         }
     });
     with_stats(|all| {
@@ -1937,9 +1977,22 @@ fn shadow_at(
                     s.samples.push(format!("{h}: {x}"));
                 }
             }
-            Outcome::Declined { decode_ns } => {
+            Outcome::Declined {
+                decode_ns,
+                why,
+                sample,
+            } => {
                 s.declined += 1;
                 s.decode_ns += decode_ns;
+                if let Some(x) = sample
+                    && s.samples.len() < 120
+                {
+                    s.samples.push(format!("DECLINE {why}: {x}"));
+                }
+                *s.declines
+                    .get_or_insert_with(FxHashMap::default)
+                    .entry(why)
+                    .or_insert(0) += 1;
             }
             Outcome::Skipped => s.skipped += 1,
         }
@@ -1949,6 +2002,22 @@ fn shadow_at(
             report(s);
         }
     });
+}
+
+thread_local! {
+    /// The declines sampled so far, by reason.
+    static DECLINE_SAMPLES: std::cell::RefCell<FxHashMap<String, u32>> =
+        std::cell::RefCell::new(FxHashMap::default());
+}
+
+/// Whether a decline for `why` gets a sample (the first two of each reason).
+fn decline_sampled(why: &str) -> bool {
+    DECLINE_SAMPLES.with(|m| {
+        let mut m = m.borrow_mut();
+        let n = m.entry(why.to_string()).or_insert(0);
+        *n += 1;
+        *n <= 2
+    })
 }
 
 /// Whether `a` and `b` are the same term but for their metadata maps (the loader keeps a
@@ -2022,6 +2091,8 @@ enum Outcome {
     },
     Declined {
         decode_ns: u64,
+        why: String,
+        sample: Option<String>,
     },
     Skipped,
 }

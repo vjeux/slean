@@ -275,7 +275,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
     }
     // `ifNatExpr`: `s`'s type is `Nat` (in a new metavariable context depth: nothing assigned).
     let if_nat = |chk: &mut Checker<'_, C>| -> R<bool> {
-        let ty = chk.infer(s)?;
+        let ty = crate::infer::infer_type(chk, s)?;
         let ty = inst(chk, ty);
         if chk.st.expr(ty).has_mvar() {
             return decline("isDefEqOffset: the type of the offset has metavariables");

@@ -20,6 +20,7 @@
 mod assign;
 pub mod defeq;
 mod funinfo;
+pub mod infer;
 mod level;
 mod offset;
 
@@ -98,6 +99,11 @@ pub struct Config {
     pub in_type_class_resolution: bool,
     /// The context's `univApprox`.
     pub univ_approx: bool,
+    /// `Meta.Context.synthPendingDepth`: `synthPending` answers `false` without synthesizing
+    /// above [`Config::max_synth_pending_depth`].
+    pub synth_pending_depth: u32,
+    /// The `maxSynthPendingDepth` option.
+    pub max_synth_pending_depth: u32,
 }
 
 impl Config {
