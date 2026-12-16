@@ -11,7 +11,7 @@
 //! hash, buckets, insertion, growth and fold order (Std/Data/DHashMap/Internal/Defs.lean).
 //!
 //! A run gives up ([`Abort`]) where it would leave the integers or the pure algorithm: a value
-//! past `i64`, a hard equality (whose `bmod` term is a new atom, in `OmegaM`), or Lean's
+//! past `i128`, a hard equality (whose `bmod` term is a new atom, in `OmegaM`), or Lean's
 //! `data[0]!` on an empty selection (a panic message); the caller then runs Lean's.
 
 #![forbid(unsafe_code)]
@@ -86,7 +86,7 @@ pub struct Fact {
 /// Why a run gave up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Abort {
-    /// A value past `i64`.
+    /// A value past `i128`.
     Overflow,
     /// A hard equality: `dealWithHardEquality` adds an atom (`OmegaM`).
     HardEquality,
@@ -105,11 +105,10 @@ pub enum Outcome {
 
 type R<T> = Result<T, Abort>;
 
-/// A value of the run: within `i64`, whose proof literals are boxed natural numbers in Lean (a
-/// bigger one's literal is a number object, whose identity the .olean shows: spec 001 FR3).
+/// A value of the run: any `i128` (a value past `i64` is a big number object in Lean, which a
+/// module file may now share by value: spec 001 FR3, DEC-8).
 fn small(v: Option<i128>) -> R<i128> {
-    v.filter(|v| i64::try_from(*v).is_ok())
-        .ok_or(Abort::Overflow)
+    v.ok_or(Abort::Overflow)
 }
 
 fn add(a: i128, b: i128) -> R<i128> {
@@ -608,7 +607,7 @@ impl Problem {
 
     /// `fourierMotzkin p`.
     fn fourier_motzkin(&self, justs: &mut Justs) -> R<Problem> {
-        let d = fourier_motzkin_select(fourier_motzkin_data(self))?;
+        let d = fourier_motzkin_data_of(self, fourier_motzkin_select_var(self)?);
         let mut r = Problem::fresh();
         for f in d.irrelevant {
             r = r.insert_constraint(f);
@@ -633,6 +632,7 @@ struct FmData {
     upper_exact: bool,
 }
 
+#[cfg(test)]
 impl FmData {
     fn is_empty(&self) -> bool {
         self.lower.is_empty() && self.upper.is_empty()
@@ -645,7 +645,9 @@ impl FmData {
     }
 }
 
-/// `fourierMotzkinData p`.
+/// `fourierMotzkinData p`: kept to check [`fourier_motzkin_select_var`] and
+/// [`fourier_motzkin_data_of`] against.
+#[cfg(test)]
 fn fourier_motzkin_data(p: &Problem) -> Vec<FmData> {
     let n = p.num_vars;
     let mut data: Vec<FmData> = (0..n)
@@ -690,7 +692,113 @@ fn fourier_motzkin_data(p: &Problem) -> Vec<FmData> {
     data
 }
 
+/// What `fourierMotzkinSelect` reads of one variable's data: its bounds' counts and exactness.
+#[derive(Clone, Copy)]
+struct FmStats {
+    lower: usize,
+    upper: usize,
+    lower_exact: bool,
+    upper_exact: bool,
+}
+
+/// `fourierMotzkinSelect (fourierMotzkinData p)`'s variable, from the counts alone: the data of
+/// every variable is not built to keep one (`O(facts × variables)` clones of facts).
+fn fourier_motzkin_select_var(p: &Problem) -> R<usize> {
+    let n = p.num_vars;
+    let mut stats = vec![
+        FmStats {
+            lower: 0,
+            upper: 0,
+            lower_exact: true,
+            upper_exact: true,
+        };
+        n
+    ];
+    for (_, f) in p.constraints.iter() {
+        let (has_lower, has_upper) = (f.constraint.lower.is_some(), f.constraint.upper.is_some());
+        for (i, d) in stats.iter_mut().enumerate() {
+            let x = get(&f.coeffs, i);
+            if x == 0 {
+                continue;
+            }
+            let (lower, upper) = if x > 0 {
+                (has_lower, has_upper)
+            } else {
+                (has_upper, has_lower)
+            };
+            if lower {
+                d.lower += 1;
+                d.lower_exact = d.lower_exact && x.unsigned_abs() == 1;
+            }
+            if upper {
+                d.upper += 1;
+                d.upper_exact = d.upper_exact && x.unsigned_abs() == 1;
+            }
+        }
+    }
+    let size = |d: &FmStats| d.lower * d.upper;
+    let exact = |d: &FmStats| d.lower_exact || d.upper_exact;
+    let mut candidates = (0..n).filter(|&i| stats[i].lower + stats[i].upper > 0);
+    let Some(first) = candidates.next() else {
+        return Err(Abort::NothingToEliminate);
+    };
+    let (mut best, mut best_size, mut best_exact) =
+        (first, size(&stats[first]), exact(&stats[first]));
+    if best_size == 0 {
+        return Ok(best);
+    }
+    for i in candidates {
+        let (e, sz) = (exact(&stats[i]), size(&stats[i]));
+        if sz == 0 || (!best_exact && e) || (best_exact == e && sz < best_size) {
+            if sz == 0 {
+                return Ok(i);
+            }
+            best = i;
+            best_exact = e;
+            best_size = sz;
+        }
+    }
+    Ok(best)
+}
+
+/// [`fourier_motzkin_data`] of the variable `var` alone.
+fn fourier_motzkin_data_of(p: &Problem, var: usize) -> FmData {
+    let mut d = FmData {
+        irrelevant: Vec::new(),
+        lower: Vec::new(),
+        upper: Vec::new(),
+        lower_exact: true,
+        upper_exact: true,
+    };
+    for (_, f) in p.constraints.iter() {
+        let (has_lower, has_upper) = (f.constraint.lower.is_some(), f.constraint.upper.is_some());
+        let x = get(&f.coeffs, var);
+        if x == 0 {
+            d.irrelevant.push(f.clone());
+            continue;
+        }
+        let (lower, upper) = if x > 0 {
+            (has_lower, has_upper)
+        } else {
+            (has_upper, has_lower)
+        };
+        if lower {
+            d.lower.push((f.clone(), x));
+            d.lower_exact = d.lower_exact && x.unsigned_abs() == 1;
+        }
+        if upper {
+            d.upper.push((f.clone(), x));
+            d.upper_exact = d.upper_exact && x.unsigned_abs() == 1;
+        }
+    }
+    d.irrelevant.reverse();
+    d.lower.reverse();
+    d.upper.reverse();
+    d
+}
+
 /// `fourierMotzkinSelect data`.
+#[cfg(test)]
 fn fourier_motzkin_select(data: Vec<FmData>) -> R<FmData> {
     let mut data: Vec<FmData> = data.into_iter().filter(|d| !d.is_empty()).collect();
     if data.is_empty() {
@@ -858,6 +966,50 @@ mod tests {
             coeffs: coeffs.into(),
             constraint: Constraint { lower, upper },
             just,
+        }
+    }
+
+    /// spec 001 FR2: the variable `fourierMotzkin` eliminates and its data, from the counts and
+    /// one variable's walk, are those of `fourierMotzkinSelect (fourierMotzkinData p)` over
+    /// random problems: the same facts in the same order, the same coefficients and exactness.
+    #[test]
+    fn selected_variable_data_matches_the_full_data() {
+        let mut seed: u128 = 7;
+        let mut next = |m: u128| {
+            seed = lcg(seed);
+            ((seed >> 33) % m) as i128
+        };
+        for _ in 0..500 {
+            let mut justs = Justs::default();
+            let mut p = Problem::fresh();
+            let (vars, facts) = (1 + next(6) as usize, 1 + next(12) as usize);
+            for i in 0..facts {
+                let len = next(vars as u128 + 1) as usize;
+                let coeffs: Vec<i128> = (0..len).map(|_| next(5) - 2).collect();
+                let bound = |b: i128| (b != 0).then_some(b);
+                let (lower, upper) = (bound(next(3) - 1), bound(next(3) - 1));
+                let f = fact(&mut justs, i, &coeffs, lower.map(|_| -3), upper.map(|_| 3));
+                p = p.insert_constraint(f);
+            }
+            let full = fourier_motzkin_select(fourier_motzkin_data(&p));
+            let fast = fourier_motzkin_select_var(&p).map(|v| fourier_motzkin_data_of(&p, v));
+            match (full, fast) {
+                (Err(a), Err(b)) => assert_eq!(a, b),
+                (Ok(a), Ok(b)) => {
+                    let ids = |v: &[Fact]| v.iter().map(|f| f.just).collect::<Vec<_>>();
+                    let pairs = |v: &[(Fact, i128)]| {
+                        v.iter().map(|(f, x)| (f.just, *x)).collect::<Vec<_>>()
+                    };
+                    assert_eq!(ids(&a.irrelevant), ids(&b.irrelevant));
+                    assert_eq!(pairs(&a.lower), pairs(&b.lower));
+                    assert_eq!(pairs(&a.upper), pairs(&b.upper));
+                    assert_eq!(
+                        (a.lower_exact, a.upper_exact),
+                        (b.lower_exact, b.upper_exact)
+                    );
+                }
+                (a, b) => panic!("full {:?} vs fast {:?}", a.is_ok(), b.is_ok()),
+            }
         }
     }
 

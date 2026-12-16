@@ -123,18 +123,18 @@ impl Int {
         if let Some(v) = self.to_small() {
             return Some(v);
         }
-        let min = Int::from_i64(i64::MIN);
-        let max = Int::from_i64(i64::MAX);
-        if self.cmp(&min) == Ordering::Less || self.cmp(&max) == Ordering::Greater {
+        // A big integer (past Lean's 32-bit small range) read off its limbs, allocating nothing:
+        // within i64's range when its magnitude is one limb up to 2^63 - 1, or 2^63 negated.
+        let (neg, mag) = self.parts()?;
+        let [m] = mag else {
             return None;
-        }
-        // A big integer within i64's range: through its absolute value and sign.
-        let abs = self.nat_abs().to_u64()? as i128;
-        Some(if self.cmp(&Int::from_i64(0)) == Ordering::Less {
-            -abs
+        };
+        let v = if neg {
+            0i128 - i128::from(*m)
         } else {
-            abs
-        } as i64)
+            i128::from(*m)
+        };
+        i64::try_from(v).ok()
     }
 
     pub fn neg(&self) -> Int {

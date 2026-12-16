@@ -358,6 +358,25 @@ fn strings_follow_leans_growth_rules() {
     assert_eq!((x.as_str(), x.utf8_len()), ("éü!", 3));
 }
 
+/// spec 003 FR5: `Int::to_i64` read off a big integer's limbs: the values past Lean's 32-bit
+/// small range up to `i64`'s ends, and `None` one past them and beyond.
+#[test]
+fn int_to_i64_reads_big_integers_to_the_ends_of_i64() {
+    use lean_obj::{Int, Nat};
+    let pow = |e: u32| Int::of_nat(&Nat::small(1)).mul(&Int::of_nat(&Nat::from_u64(1u64 << e)));
+    assert_eq!(pow(31).to_i64(), Some(1 << 31));
+    assert_eq!(pow(31).neg().to_i64(), Some(-(1 << 31)));
+    assert_eq!(Int::from_i64(i64::MAX).to_i64(), Some(i64::MAX));
+    assert_eq!(Int::from_i64(i64::MIN).to_i64(), Some(i64::MIN));
+    let one = Int::from_i64(1);
+    assert_eq!(Int::from_i64(i64::MAX).add(&one).to_i64(), None);
+    assert_eq!(Int::from_i64(i64::MIN).sub(&one).to_i64(), None);
+    let two64 = Int::of_nat(&Nat::from_u64(u64::MAX)).add(&one);
+    assert_eq!(two64.to_i64(), None);
+    assert_eq!(two64.neg().to_i64(), None);
+    assert_eq!(two64.sub(&two64.sub(&one)).to_i64(), Some(1));
+}
+
 /// spec 003 FR5: big integers by sign and magnitude, small ones boxed, zero unsigned,
 /// agreeing with the runtime's arithmetic.
 #[test]

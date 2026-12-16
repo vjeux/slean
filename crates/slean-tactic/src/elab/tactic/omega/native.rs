@@ -1,6 +1,6 @@
 //! `Problem.elimination` by slean-omega, over flat integers, when it can: the same run as the
 //! port's (spec 001 FR2: its hash maps' order, its justifications), so the same proof. A run it
-//! gives up (a big integer, a value past `i128`, a hard equality) is the port's.
+//! gives up (an integer past `i128`, a hard equality) is the port's.
 
 use super::core::{constraints_entries, insert_constraint};
 use lean_obj::{Int, Nat};
@@ -13,8 +13,23 @@ use slean_omega as so;
 
 type Coeffs = lean_types::List<Int>;
 
+/// The value of `i` when it fits an `i128`: a small integer, or a big one of one or two limbs
+/// (`2^64` and the like, `UInt64` and `BitVec 64` bounds, run natively too).
 fn flat_int(i: &Int) -> Option<i128> {
-    i.to_small().or_else(|| i.to_i64()).map(i128::from)
+    if let Some(v) = i.to_small() {
+        return Some(i128::from(v));
+    }
+    let (neg, mag) = i.parts()?;
+    let m: u128 = match mag {
+        [a] => u128::from(*a),
+        [a, b] => u128::from(*a) | (u128::from(*b) << 64),
+        _ => return None,
+    };
+    if neg {
+        0i128.checked_sub_unsigned(m)
+    } else {
+        i128::try_from(m).ok()
+    }
 }
 
 fn flat_coeffs(c: &Coeffs) -> Option<so::Coeffs> {
