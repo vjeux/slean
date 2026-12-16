@@ -3502,6 +3502,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["check-build", "--old"],
         &["-d", "nonexist", "env"],
         &["-f", "x.toml", "env"],
+        &["env", "--no-cache", "printenv", "LAKE_NO_CACHE"],
+        &[
+            "--no-cache",
+            "--try-cache",
+            "env",
+            "printenv",
+            "LAKE_NO_CACHE",
+        ],
+        &["serve", "--no-cache", "x"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(

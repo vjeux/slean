@@ -175,6 +175,38 @@ pub fn try_lake(args: &[String]) -> Lake {
     }
 }
 
+/// `--no-cache`/`--try-cache` (Lake's `noCache` option, the last one given), over
+/// `LAKE_NO_CACHE`.
+static NO_CACHE: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+
+/// Records the `--no-cache`/`--try-cache` among `other` (the last wins).
+fn note_no_cache(other: &[String]) {
+    let mut rest = other.iter();
+    while let Some(o) = rest.next() {
+        match o.as_str() {
+            "--no-cache" => *NO_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(true),
+            "--try-cache" => *NO_CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(false),
+            o if super::cli_args::takes_arg(o) => {
+                rest.next();
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Lake's `Env.noCache`: `--no-cache`/`--try-cache`, else `LAKE_NO_CACHE` (a boolean).
+pub(crate) fn lake_no_cache() -> bool {
+    NO_CACHE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(|| {
+            env_var("LAKE_NO_CACHE")
+                .as_deref()
+                .and_then(env_to_bool)
+                .unwrap_or(false)
+        })
+}
+
 /// The native run's exit code, or why the invocation goes to Lean's Lake.
 fn try_native(args: &[String]) -> Result<i32, Delegated> {
     // spec 031 FR41: Lake's usage and version (`lake`, `lake --version`), and the help `lake help
@@ -190,6 +222,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         return Ok(0);
     }
     let mut inv = Invocation::parse(args)?;
+    note_no_cache(&inv.opts.other);
     if !inv.opts.wants_help {
         // spec 031 FR45: `lake`'s own errors (`lakeCli`).
         match inv.command.as_deref() {
@@ -2283,14 +2316,14 @@ enum OptUse {
 
 /// The first option the native path does not model for a command of kind `use_`, which goes to
 /// Lake: the load's (`-K`, `-R`, `--update`/`-U`, `--packages`, `--keep-toolchain`) go through
-/// Lake's loader ([`load_recorded_or_toml`]); `--no-cache`/`--try-cache` change the environment;
-/// `--old`, `--fail-fast`, `--offline` and `-o` change a build. Lake ignores every other option for
-/// these commands.
+/// Lake's loader ([`load_recorded_or_toml`]); `--no-cache`/`--try-cache` are Lake's `noCache`
+/// ([`lake_no_cache`]); `--old`, `--fail-fast`, `--offline` and `-o` change a build. Lake ignores
+/// every other option for these commands.
 fn foreign_option(other: &[String], use_: OptUse) -> Option<&str> {
+    note_no_cache(other);
     let mut rest = other.iter();
     while let Some(o) = rest.next() {
         match o.as_str() {
-            "--no-cache" | "--try-cache" if use_ != OptUse::Load => return Some(o),
             "--old" | "--fail-fast" | "--offline" | "-o" if use_ == OptUse::Build => {
                 return Some(o);
             }
@@ -2961,16 +2994,7 @@ fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<Str
             ),
         ),
         ("LAKE_PKG_URL_MAP", Some("{}".into())),
-        (
-            "LAKE_NO_CACHE",
-            Some(
-                env_var("LAKE_NO_CACHE")
-                    .as_deref()
-                    .and_then(env_to_bool)
-                    .unwrap_or(false)
-                    .to_string(),
-            ),
-        ),
+        ("LAKE_NO_CACHE", Some(lake_no_cache().to_string())),
         (
             "LAKE_CACHE_KEY",
             env_var("LAKE_CACHE_KEY").map(|k| k.trim().to_string()),
