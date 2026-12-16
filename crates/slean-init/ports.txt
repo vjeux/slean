@@ -1837,6 +1837,7 @@ _private.Init.Data.Format.Basic.0.Std.Format.instInhabitedSpaceResult = derived:
 Std.Format.instInhabitedSpaceResult.default = derived::std_format_inst_inhabited_space_result_default
 _private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq = derived::_private_std_time_format_basic_0_std_time_inst_beq_reason_beq
 _private.Std.Time.Format.Basic.0.Std.Time.instBEqReason = derived::_private_std_time_format_basic_0_std_time_inst_beq_reason
+instBEqOption.beq = derived::inst_beq_option_beq
 IO.FS.instInhabitedStream.default._lam_1 = derived::io_fs_inst_inhabited_stream_default_lam_1
 IO.FS.instInhabitedStream.default._lam_0 = derived::io_fs_inst_inhabited_stream_default_lam_0
 IO.FS.instInhabitedStream.default._lam_4 = derived::io_fs_inst_inhabited_stream_default_lam_4

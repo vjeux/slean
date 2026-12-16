@@ -26,4 +26,9 @@ pub fn inst_inhabited_pnon_scalar() -> lean_types::init::prelude::Inhabited<lean
     <lean_types::init::prelude::Inhabited<lean_types::init::core::PNonScalar> as lean_types::init::prelude::InhabitedApi<lean_types::init::core::PNonScalar>>::mk(
         <lean_types::init::core::PNonScalar as Inhabited>::default_value())
 }
+/// `instBEqOption.beq`: lean-types' `derive_hand::option_beq_by_inst`.
+pub fn inst_beq_option_beq(inst: lean_types::init::prelude::BEq<lean_obj::Obj>, a: lean_types::Option<lean_obj::Obj>,
+        b: lean_types::Option<lean_obj::Obj>) -> bool {
+    lean_types::derive_hand::option_beq_by_inst(&inst, &a, &b)
+}
 }

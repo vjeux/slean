@@ -164,6 +164,20 @@ pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
     "Repr",
     "level_mvar_id_derived_repr",
 )];
+/// spec 002 FR17: derived instances of parametric types whose method reaches the values of a
+/// parameter through that parameter's instance object (`[BEq α]`), which lean-derive's `#[derive]`
+/// (`T: BEq`) cannot take: the declaration, its function in lean-types' derive_hand.rs, the export's
+/// parameters (name, type) as `abi-gen --exports` types them, and its result.
+pub const PARAMETRIC_HAND_DERIVED: &[(&str, &str, &[(&str, &str)], &str)] = &[(
+    "instBEqOption.beq",
+    "option_beq_by_inst",
+    &[
+        ("inst", "lean_types::init::prelude::BEq<lean_obj::Obj>"),
+        ("a", "lean_types::Option<lean_obj::Obj>"),
+        ("b", "lean_types::Option<lean_obj::Obj>"),
+    ],
+    "bool",
+)];
 /// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
 /// scalar's derived default, a scalar constant (spec 016 FR36).
 pub const SCALAR_DEFAULT_PATH: &str = "scalar-default:";

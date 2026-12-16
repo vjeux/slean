@@ -3065,3 +3065,24 @@ fn name_overrides_build_names_with_their_hash() {
     );
     assert_ne!(p::name_hash_override(&a), p::name_hash_override(&a1));
 }
+
+/// spec 002 FR17: `instBEqOption.beq` (Init/Core.lean's `deriving instance BEq for Option`),
+/// lean-types' hand-written derived instance for it (derive_hand.rs): two `none`s, or two `some`s
+/// whose values the elements' `BEq` instance (its `beq` closure) finds equal.
+#[test]
+fn derived_option_beq_compares_through_its_elements_instance() {
+    use lean_types::init::prelude::{BEq, BEqApi};
+    let digit = |o: &lean_obj::Obj| Nat::cast_ref(o).to_u64().unwrap() % 10;
+    let same_digit = Closure::from_fn(2, move |a| {
+        lean_obj::Obj::boxed(usize::from(digit(&a[0]) == digit(&a[1])))
+    });
+    let inst = || BEq::<lean_obj::Obj>::mk(same_digit.clone().into_obj());
+    let some = |n: u64| lean_types::Option::some(Nat::from_u64(n).into_obj());
+    let none = lean_types::Option::<lean_obj::Obj>::none;
+    let beq = slean_init::derived::inst_beq_option_beq;
+    assert!(beq(inst(), none(), none()));
+    assert!(beq(inst(), some(3), some(13)));
+    assert!(!beq(inst(), some(3), some(4)));
+    assert!(!beq(inst(), some(3), none()));
+    assert!(!beq(inst(), none(), some(3)));
+}

@@ -6050,6 +6050,40 @@ fn derived_exports(
             .push(format!("{decl} = derived::{f}"));
         globals.insert(format!("{decl} = derived::{f}"));
     }
+    // spec 002 FR17: a parametric type's derived instance whose method reaches a parameter's values
+    // through its instance object (`[BEq α]`), which lean-derive's `#[derive]` cannot take: its
+    // export calls lean-types' hand-written function for it (derive_hand.rs).
+    for (decl, f, params, ret) in lean_abi_gen::derive_attrs::PARAMETRIC_HAND_DERIVED {
+        let Some(module) = tdb.module_of(decl) else {
+            continue;
+        };
+        let Some(owner) = owners.get(&module) else {
+            continue;
+        };
+        let Some(c) = derived_crates
+            .iter()
+            .map(|s| s.as_str())
+            .find(|d| d == owner)
+        else {
+            continue;
+        };
+        if hand_ported.contains(*decl) {
+            skipped.push(format!("{decl} (hand-ported)"));
+            continue;
+        }
+        let fname = snake_decl(decl);
+        let sig: Vec<String> = params.iter().map(|(n, t)| format!("{n}: {t}")).collect();
+        let args: Vec<String> = params.iter().map(|(n, _)| format!("&{n}")).collect();
+        derived_text(&mut code, c, &derived_module(tdb, decl)).push_str(&format!(
+            "/// `{decl}`: lean-types' `derive_hand::{f}`.\npub fn {fname}({}) -> {ret} {{\n    lean_types::derive_hand::{f}({})\n}}\n",
+            sig.join(", "),
+            args.join(", ")
+        ));
+        entries
+            .get_mut(c)
+            .expect("a derived crate")
+            .push(format!("{decl} = derived::{fname}"));
+    }
     // spec 002 FR17 with spec 016 FR46: a derived default of a type without parameters whose
     // kernel value has no Rust translation (its value holds closures: "a function", a monadic
     // default past its lambdas; or it reduces through a recursor, a platform's path) is left

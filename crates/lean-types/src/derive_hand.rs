@@ -1372,3 +1372,28 @@ impl Hashable for crate::lean::meta::tactic::simp::simp_theorems::Origin {
         }
     }
 }
+
+/// spec 002 FR17: Lean's derived `BEq` of `Option α` (Init/Core.lean's `deriving instance BEq for
+/// Option`; Lean/Elab/Deriving/BEq.lean: the same constructor and equal fields), its `some` values
+/// compared through `inst`, the `BEq α` instance its compiled method takes (a one-field class: its
+/// `beq` closure). lean-derive's `BEq` of `Option<T>` needs `T: BEq`; this one takes the instance
+/// object, as `instBEqOption.beq` does.
+pub fn option_beq_by_inst(
+    inst: &crate::init::prelude::BEq<lean_obj::Obj>,
+    a: &crate::Option<lean_obj::Obj>,
+    b: &crate::Option<lean_obj::Obj>,
+) -> bool {
+    use crate::OptionApi as _;
+    use crate::init::prelude::BEqApi as _;
+    use lean_obj::Value as _;
+    match (a.get(), b.get()) {
+        (None, None) => true,
+        (Some(x), Some(y)) => {
+            lean_obj::closure::Closure::cast_ref(inst.beq())
+                .apply2(x.clone(), y.clone())
+                .unbox()
+                == Some(1)
+        }
+        _ => false,
+    }
+}
