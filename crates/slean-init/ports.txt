@@ -1464,6 +1464,8 @@ Array.mkArray0._redArg = core_data::init::prelude::array_mk_array0_red_arg
 Init.Notation = module
 Init.GrindInstances.Ring.Int = module
 # owns: Init.GrindInstances.Ring.Int
+Std.WP.Tactic = module
+# owns: Std.WP.Tactic
 Lean.Grind.instCommRingInt._lam_0 = core_data::init::grind_instances::ring::int::inst_comm_ring_int_lam
 Lean.instCoeOutTSyntaxSyntax._redArg._lam_0 = core_data::init::notation::inst_coe_out_tsyntax_syntax_lam
 Lean.instCoeSyntaxNodeKindSyntaxNodeKinds._lam_0 = core_data::init::notation::inst_coe_syntax_node_kind_syntax_node_kinds_lam
@@ -4235,4 +4237,16 @@ Std.Time.TimeZone.instInhabitedTransition = gen_constants::c_l_std_time_timezone
 Std.Time.TimeZone.instInhabitedTransition.default = gen_constants::c_l_std_time_timezone_instinhabitedtransition_default
 Std.Time.TimeZone.instInhabitedZoneRules = gen_constants::c_l_std_time_timezone_instinhabitedzonerules
 Std.Time.TimeZone.instInhabitedZoneRules.default = gen_constants::c_l_std_time_timezone_instinhabitedzonerules_default
+Lean.Parser.Attr.spec = gen_constants::c_l_lean_parser_attr_spec
+Lean.Parser.Category.vcgenDischarge = gen_constants::c_l_lean_parser_category_vcgendischarge
+Lean.Parser.Tactic.Grind.vcgen = gen_constants::c_l_lean_parser_tactic_grind_vcgen
+Lean.Parser.Tactic.frameAlt = gen_constants::c_l_lean_parser_tactic_framealt
+Lean.Parser.Tactic.invariantAlts = gen_constants::c_l_lean_parser_tactic_invariantalts
+Lean.Parser.Tactic.invariantCaseAlt = gen_constants::c_l_lean_parser_tactic_invariantcasealt
+Lean.Parser.Tactic.invariantDotAlt = gen_constants::c_l_lean_parser_tactic_invariantdotalt
+Lean.Parser.Tactic.invariantsKW = gen_constants::c_l_lean_parser_tactic_invariantskw
+Lean.Parser.Tactic.vcgen = gen_constants::c_l_lean_parser_tactic_vcgen
+Lean.Parser.Tactic.vcgenDischargeGrind = gen_constants::c_l_lean_parser_tactic_vcgendischargegrind
+Lean.Parser.Tactic.vcgenDischargeTactic = gen_constants::c_l_lean_parser_tactic_vcgendischargetactic
+Lean.Parser.Tactic.vcgenDischarge.quot = gen_constants::c_l_lean_parser_tactic_vcgendischarge_quot
 # ---- end of generated constants ----
