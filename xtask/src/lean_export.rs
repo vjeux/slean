@@ -78,6 +78,9 @@ pub(crate) struct CrateSource {
     /// Its table's `derived` entries (spec 016 FR69): a declaration and the instantiated derive
     /// function its port block calls.
     pub derived: Vec<(String, String)>,
+    /// Its `pub use crate::a::f as g;` re-exports: the alias's path (`m::g`), the function's
+    /// (`a::f`), and where the item is (file, line).
+    pub aliases: Vec<(String, String, PathBuf, usize)>,
 }
 
 impl CrateSource {
@@ -158,7 +161,11 @@ pub(crate) fn derived_entries(
         .join("crates")
         .join(krate.replace('_', "-"))
         .join("src");
-    let rel = module.join("/");
+    let rel = module
+        .iter()
+        .map(|s| s.trim_start_matches("r#"))
+        .collect::<Vec<_>>()
+        .join("/");
     let file = [src.join(format!("{rel}.rs")), src.join(&rel).join("mod.rs")]
         .into_iter()
         .find(|f| f.exists())
@@ -231,7 +238,19 @@ fn module_of(rel: &Path) -> Option<String> {
     if s == "lib" || s == "main" {
         return Some(String::new());
     }
-    Some(s.replace('/', "::"))
+    // A module named after a keyword is written raw (`impl.rs` is `r#impl`).
+    Some(
+        s.split('/')
+            .map(|seg| {
+                if syn::parse_str::<syn::Ident>(seg).is_ok() {
+                    seg.to_string()
+                } else {
+                    format!("r#{seg}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("::"),
+    )
 }
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -295,10 +314,11 @@ fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     for item in items {
         match item {
             syn::Item::Use(u) => tree(&u.tree, out),
-            syn::Item::Type(t) if t.generics.params.is_empty() => {
+            // `type Al = AssocList<Obj, Obj>;`, `type LOption<T> = lean_types::Option<T>;`: the
+            // alias names its target's type.
+            syn::Item::Type(t) => {
                 if let syn::Type::Path(p) = &*t.ty
                     && let Some(seg) = p.path.segments.last()
-                    && matches!(seg.arguments, syn::PathArguments::None)
                 {
                     out.insert(t.ident.to_string(), seg.ident.to_string());
                 }
@@ -374,7 +394,11 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
     let src = dir.join("src");
     let local = rest.join("::");
     for k in (0..=module.len()).rev() {
-        let prefix = module[..k].join("/");
+        let prefix = module[..k]
+            .iter()
+            .map(|s| s.trim_start_matches("r#"))
+            .collect::<Vec<_>>()
+            .join("/");
         let candidates = if k == 0 {
             vec![src.join("lib.rs")]
         } else {
@@ -472,34 +496,84 @@ fn walk(
     for item in items {
         match item {
             syn::Item::Fn(f) => {
-                let attr = match f.attrs.iter().find(|a| is_lean_export(a)) {
-                    Some(a) => {
-                        let args: ExportArgs = a.parse_args().map_err(|e| {
-                            format!(
-                                "{}:{}: #[lean_export]: {e}",
-                                file.display(),
-                                a.span().start().line
-                            )
-                        })?;
-                        Some(((a.span().start().line, a.span().end().line), args))
-                    }
-                    None => None,
-                };
                 let (line, indent) = fn_start(f, lines);
                 let name = f.sig.ident.to_string();
-                out.fns.push(FnSite {
-                    file: file.to_path_buf(),
-                    rust: if module.is_empty() {
-                        name
+                let rust = if module.is_empty() {
+                    name
+                } else {
+                    format!("{module}::{name}")
+                };
+                // One site per `#[lean_export]` (a function may port several declarations: its
+                // own and its `_redArg`'s, each its own C entry); one with none.
+                let mut attrs = Vec::new();
+                for a in f.attrs.iter().filter(|a| is_lean_export(a)) {
+                    let args: ExportArgs = a.parse_args().map_err(|e| {
+                        format!(
+                            "{}:{}: #[lean_export]: {e}",
+                            file.display(),
+                            a.span().start().line
+                        )
+                    })?;
+                    attrs.push(Some(((a.span().start().line, a.span().end().line), args)));
+                }
+                if attrs.is_empty() {
+                    attrs.push(None);
+                }
+                for attr in attrs {
+                    out.fns.push(FnSite {
+                        file: file.to_path_buf(),
+                        rust: rust.clone(),
+                        line,
+                        indent: indent.clone(),
+                        sig: f.sig.clone(),
+                        attr,
+                        renames: renames.clone(),
+                    });
+                }
+            }
+            syn::Item::Use(u) if matches!(u.vis, syn::Visibility::Public(_)) => {
+                let alias_of = |r: &syn::UseRename, prefix: &[String]| {
+                    let mut path: Vec<String> = prefix.to_vec();
+                    path.push(r.ident.to_string());
+                    let alias = if module.is_empty() {
+                        r.rename.to_string()
                     } else {
-                        format!("{module}::{name}")
-                    },
-                    line,
-                    indent,
-                    sig: f.sig.clone(),
-                    attr,
-                    renames: renames.clone(),
-                });
+                        format!("{module}::{}", r.rename)
+                    };
+                    (alias, path.join("::"))
+                };
+                // `pub use crate::a::f as g;` (a path from the crate root).
+                fn renames_in(
+                    t: &syn::UseTree,
+                    prefix: &mut Vec<String>,
+                    out: &mut Vec<(syn::UseRename, Vec<String>)>,
+                ) {
+                    match t {
+                        syn::UseTree::Path(p) => {
+                            prefix.push(p.ident.to_string());
+                            renames_in(&p.tree, prefix, out);
+                            prefix.pop();
+                        }
+                        syn::UseTree::Rename(r) => out.push((r.clone(), prefix.clone())),
+                        syn::UseTree::Group(g) => {
+                            g.items.iter().for_each(|t| renames_in(t, prefix, out))
+                        }
+                        _ => {}
+                    }
+                }
+                let mut found = Vec::new();
+                renames_in(&u.tree, &mut Vec::new(), &mut found);
+                for (r, prefix) in found {
+                    if prefix.first().map(String::as_str) == Some("crate") {
+                        let (alias, target) = alias_of(&r, &prefix[1..]);
+                        out.aliases.push((
+                            alias,
+                            target,
+                            file.to_path_buf(),
+                            u.span().start().line,
+                        ));
+                    }
+                }
             }
             syn::Item::Mod(m) => {
                 if let Some((_, items)) = &m.content {
@@ -807,8 +881,9 @@ fn ret_class(r: &str) -> String {
         Some(t) => ("eio ", t),
         None => ("", r),
     };
+    // `()` is `box(0)`, an object in C.
     let c = match t {
-        "()" | "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => t,
+        "u8" | "u16" | "u32" | "u64" | "usize" | "f32" | "f64" => t,
         _ => "object",
     };
     format!("{eio}{c}")
@@ -819,19 +894,22 @@ fn is_object(k: &str) -> bool {
         k,
         "_ O" | "void" | "slot" | "slot owned" | "slot scalar u8" | "u8" | "u16" | "u32" | "u64"
     ) && !matches!(k, "usize" | "f32" | "f64")
+        && !k.contains(" as ")
 }
 
-/// Whether an argument's kind matches the IR's: equal, or any object view where the IR types it
-/// only as an object (a declaration with no kernel constant, a type parameter).
+/// Whether an argument's kind matches the IR's (spec 016 FR70): equal, or two object views of
+/// the same ownership — in C an object argument is a `lean_object*`, borrowed or owned, whatever
+/// view of it either side names (`Environment` and `LeanEnvironment`, `Trie` and `Trie<Obj>`).
 fn param_matches(expected: &str, actual: &str) -> bool {
     if expected == actual {
         return true;
     }
-    match (expected.strip_prefix('&'), actual.strip_prefix('&')) {
-        (Some(e), Some(a)) => e == "Obj" && is_object(a),
-        (None, None) => expected == "Obj" && is_object(actual) && !actual.starts_with('&'),
-        _ => false,
-    }
+    let split = |k: &str| match k.strip_prefix('&') {
+        Some(k) => (true, k.to_string()),
+        None => (false, k.to_string()),
+    };
+    let ((eb, e), (ab, a)) = (split(expected), split(actual));
+    eb == ab && is_object(&e) && is_object(&a)
 }
 
 /// What differs between the ABI abi-gen derives from the IR (`expected`) and an attribute's
@@ -962,7 +1040,10 @@ pub(crate) fn args_from_block(
             _ => {}
         }
     }
-    a.io = sk.params.iter().any(|p| p == "void") && sk.via.is_none();
+    // A world argument with no monad: `io` when the result is `EIO`, `world` (BaseIO) when plain.
+    let world = sk.params.iter().any(|p| p == "void") && sk.via.is_none();
+    a.io = world && sk.ret.starts_with("eio ");
+    a.world = world && !sk.ret.starts_with("eio ");
     if let Some(h) = &sk.via {
         let implied = a
             .via
@@ -1171,6 +1252,57 @@ pub(crate) fn check_items(items: &str, src: &CrateSource, check: &mut Check) -> 
         out.push_str(&format!("    keep [{}];\n", keep.join(", ")));
     }
     out
+}
+
+/// The re-exports a migration replaced with attributes (`pub use crate::a::f as g;`, named only
+/// by the port list): each one-line item whose alias the crate's sources name nowhere else is
+/// deleted (no dead code).
+fn remove_unused_aliases(
+    dir: &Path,
+    aliases: &[(String, String, PathBuf, usize)],
+) -> Result<(), String> {
+    if aliases.is_empty() {
+        return Ok(());
+    }
+    let mut files = Vec::new();
+    rs_files(&dir.join("src"), &mut files);
+    let texts: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .filter_map(|f| std::fs::read_to_string(&f).ok().map(|t| (f, t)))
+        .collect();
+    let mut by_file: BTreeMap<&Path, Vec<usize>> = BTreeMap::new();
+    for (alias, _, file, line) in aliases {
+        let ident = alias.rsplit("::").next().unwrap_or(alias);
+        let named_elsewhere = texts.iter().any(|(f, t)| {
+            t.lines().enumerate().any(|(i, l)| {
+                (f != file || i + 1 != *line)
+                    && l.split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|w| w == ident)
+            })
+        });
+        let single_line = texts
+            .iter()
+            .find(|(f, _)| f == file)
+            .and_then(|(_, t)| t.lines().nth(line - 1))
+            .is_some_and(|l| l.trim_start().starts_with("pub use ") && l.trim_end().ends_with(';'));
+        if !named_elsewhere && single_line {
+            by_file.entry(file.as_path()).or_default().push(*line);
+        }
+    }
+    for (file, mut lines) in by_file {
+        lines.sort_unstable();
+        lines.dedup();
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let kept: Vec<&str> = text
+            .lines()
+            .enumerate()
+            .filter(|(i, _)| lines.binary_search(&(i + 1)).is_err())
+            .map(|(_, l)| l)
+            .collect();
+        std::fs::write(file, format!("{}\n", kept.join("\n")))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
 }
 
 /// spec 016 FR67: the `lean_ports!` table's text, entries in its order (modules, owned modules,
@@ -1680,6 +1812,7 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
     let mut table = src.table.clone();
     let mut edits = Vec::new();
     let mut errors = Vec::new();
+    let mut used_aliases: Vec<(String, String, PathBuf, usize)> = Vec::new();
     for raw in text.lines() {
         let l = raw.trim();
         if l.is_empty() {
@@ -1731,15 +1864,30 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         } else {
             match sites.get(p.rust.as_str()) {
                 Some(s) => (*s).clone(),
-                None => {
-                    errors.push(format!(
-                        "{}: no function {} in {}",
-                        p.lean,
-                        p.rust,
-                        dir.display()
-                    ));
-                    continue;
-                }
+                // A re-export (`pub use crate::a::f as g;`): another attribute on `f`, its own C
+                // entry; the re-export goes once nothing else names it.
+                None => match src
+                    .aliases
+                    .iter()
+                    .find(|(a, ..)| *a == p.rust)
+                    .and_then(|al| sites.get(al.1.as_str()).map(|s| (al, s)))
+                {
+                    Some((al, s)) => {
+                        used_aliases.push(al.clone());
+                        let mut s = (*s).clone();
+                        s.attr = None;
+                        s
+                    }
+                    None => {
+                        errors.push(format!(
+                            "{}: no function {} in {}",
+                            p.lean,
+                            p.rust,
+                            dir.display()
+                        ));
+                        continue;
+                    }
+                },
             }
         };
         let f = &site;
@@ -1801,6 +1949,7 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         ));
     }
     set_attributes(&edits)?;
+    remove_unused_aliases(dir, &used_aliases)?;
     let table_empty = |t: &PortsTable| {
         t.modules.is_empty()
             && t.owns.is_empty()
@@ -1840,6 +1989,39 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR67: the scanner reads a function's every `#[lean_export]` (one site each, as a
+    /// declaration and its `_redArg` may share a function), a `pub use crate::…::f as g;`
+    /// re-export (a declaration ported under another name), a module named after a keyword
+    /// (`r#impl`), and an alias's target type.
+    #[test]
+    fn the_scanner_reads_every_way_a_function_is_named() {
+        let root = std::env::temp_dir().join(format!("lean-scan-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            src.join("lib.rs"),
+            "pub mod r#impl;\npub use crate::r#impl::f as g;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            src.join("impl.rs"),
+            "type Al = AssocList<Obj, Obj>;\n#[lean_obj::lean_export(\"A.f\")]\n#[lean_obj::lean_export(\"A.f._redArg\")]\npub fn f(a: &Al) -> bool { true }\n",
+        )
+        .unwrap();
+        let c = scan(&root.join("crates/c")).unwrap();
+        let leans: Vec<&str> = c.exports().map(|f| f.args().lean.as_str()).collect();
+        assert_eq!(leans, ["A.f", "A.f._redArg"]);
+        assert!(c.exports().all(|f| f.rust == "r#impl::f"));
+        assert_eq!(c.aliases.len(), 1);
+        assert_eq!(
+            (c.aliases[0].0.as_str(), c.aliases[0].1.as_str()),
+            ("g", "r#impl::f")
+        );
+        let f = c.exports().next().unwrap();
+        assert_eq!((f.rename())("Al"), "AssocList");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     fn site(src: &str) -> FnSite {
         let f: syn::ItemFn = syn::parse_str(src).unwrap();
@@ -1883,6 +2065,24 @@ mod tests {
         };
         let e = args_from_block(block, &f, &base).unwrap_err();
         assert!(e.contains("x0: &Name (IR: Name)"), "{e}");
+    }
+
+    /// spec 016 FR70: in C an object argument is a `lean_object*`: two views of one ownership agree
+    /// (an alias, a type argument left out), a borrow and an owned one or an object and a scalar do
+    /// not; `()` is `box(0)`, an object.
+    #[test]
+    fn object_views_of_one_ownership_agree() {
+        assert!(param_matches("LeanEnvironment", "Environment"));
+        assert!(param_matches("&Trie<Obj>", "&Trie"));
+        assert!(param_matches(
+            "Expr",
+            "impl std :: borrow :: Borrow < Expr >"
+        ));
+        assert!(!param_matches("&Name", "Name"));
+        assert!(!param_matches("usize", "Obj"));
+        assert!(!param_matches("u8 as Kind", "Kind"));
+        assert_eq!(ret_class("eio ()"), ret_class("eio Obj"));
+        assert_ne!(ret_class("eio u8"), ret_class("eio Obj"));
     }
 
     /// spec 016 FR70: an import's ownership is checked against its callee's IR: a borrow of what

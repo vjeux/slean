@@ -41,6 +41,8 @@ pub struct ExportArgs {
     pub erased: Vec<usize>,
     /// `io`: an `IO` declaration with no monad handle: a trailing world argument, an `EIO` result.
     pub io: bool,
+    /// `world`: a `BaseIO` declaration: a trailing world argument, its result plain.
+    pub world: bool,
     /// `monad = Handle`: the monad handle the function's first argument is, when its type does not
     /// name one (a generic handle).
     pub monad: Option<String>,
@@ -106,6 +108,7 @@ impl Parse for ExportArgs {
                     a.erased = int_list(input)?;
                 }
                 "io" => a.io = true,
+                "world" => a.world = true,
                 "monad" => {
                     input.parse::<Token![=]>()?;
                     a.monad = Some(input.parse::<Ident>()?.to_string());
@@ -198,6 +201,9 @@ impl ExportArgs {
         }
         if self.io {
             s.push_str(", io");
+        }
+        if self.world {
+            s.push_str(", world");
         }
         if let Some(m) = &self.monad {
             let _ = write!(s, ", monad = {m}");
@@ -614,7 +620,7 @@ pub fn port_block(
             h.name
         ));
     }
-    if rest.is_empty() && args.erased.is_empty() && !args.io && handle.is_none() {
+    if rest.is_empty() && args.erased.is_empty() && !args.io && !args.world && handle.is_none() {
         return Ok(None);
     }
     let n_explicit = rest.len() + args.erased.len();
@@ -666,7 +672,7 @@ pub fn port_block(
             params.push(quote!(#x: #kind));
         }
     }
-    if handle.is_some() || args.io {
+    if handle.is_some() || args.io || args.world {
         let x = format_ident!("x{}", n);
         params.push(quote!(#x: void));
     }
@@ -1059,5 +1065,25 @@ mod tests {
         let f: syn::ItemFn = syn::parse_str("fn c() -> Name { todo!() }").unwrap();
         let a: ExportArgs = syn::parse_str(r#""Lean.c""#).unwrap();
         assert!(port_block(&a, &f.sig, &quote!(crate::c)).unwrap().is_none());
+    }
+
+    /// spec 016 FR67: a `BaseIO` declaration (`world`) takes the world last and returns its result
+    /// plain; `io`'s result is `EIO`.
+    #[test]
+    fn a_base_io_function_takes_the_world_and_returns_plain() {
+        let f: syn::ItemFn = syn::parse_str("fn new() -> CancelToken { todo!() }").unwrap();
+        let a: ExportArgs = syn::parse_str(r#""IO.CancelToken.new", world, boxed"#).unwrap();
+        assert_eq!(a.render(), r#""IO.CancelToken.new", world, boxed"#);
+        let b = port_block(&a, &f.sig, &quote!(crate::new))
+            .unwrap()
+            .unwrap();
+        let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
+        assert_eq!(sk.params, ["void"]);
+        assert_eq!(sk.ret, "CancelToken");
+        let io: ExportArgs = syn::parse_str(r#""IO.f", io"#).unwrap();
+        let g: syn::ItemFn = syn::parse_str("fn g() -> Result<Name, IoError> { todo!() }").unwrap();
+        let b = port_block(&io, &g.sig, &quote!(crate::g)).unwrap().unwrap();
+        let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
+        assert_eq!(sk.ret, "eio Name");
     }
 }
