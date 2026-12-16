@@ -187,6 +187,12 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if matches!(inv.command.as_deref(), Some("script" | "scripts" | "run")) {
         return lake_script(&mut inv, args);
     }
+    if matches!(
+        inv.command.as_deref(),
+        Some("version-tags" | "reservoir-config")
+    ) {
+        return lake_reservoir(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -745,6 +751,106 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     };
     log_native(args);
     Ok(code)
+}
+
+/// `lake version-tags` and `lake reservoir-config` natively for a `lakefile.toml` root (spec 031
+/// FR43, Lake/CLI/Main.lean `versionTags`, `reservoirConfig`): the package's Git tags (`git tag`)
+/// that are version-like (a `v` and a digit: `defaultVersionTags`), one per line, or its
+/// Reservoir configuration as pretty JSON (`ReservoirConfig`, schema 1.0.0: name, version, those
+/// tags, description, homepage, keywords, `platformIndependent`, license, the license files that
+/// exist (under the package's directory) and the README if it exists, `doIndex`). A configured `versionTags`, a schema version asked for and a
+/// `lakefile.lean` root go to Lake.
+fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let cmd = inv.command.clone().unwrap_or_default();
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    if !inv.args.is_empty() {
+        return Err(format!("{cmd}: arguments").into());
+    }
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if needs_lake_loader(&dir) || !dir.join("lakefile.toml").is_file() {
+        return Err(format!("{cmd}: not a lakefile.toml root").into());
+    }
+    // `loadPackage`: the root package alone.
+    let root = std::fs::canonicalize(&dir).map_err(|e| format!("{cmd}: {e}"))?;
+    let lake = std::env::current_exe()
+        .map_err(|e| format!("{cmd}: {e}"))?
+        .with_file_name("lake");
+    let cfg = super::config::load_config(&root.join("lakefile.toml"), &lake)
+        .map_err(|e| format!("{cmd}: {}", e.0))?;
+    let cfg = &cfg;
+    if cfg.version_tags_set {
+        return Err(format!("{cmd}: versionTags").into());
+    }
+    // `GitRepo.getTags`: `git tag`'s lines (none when Git fails).
+    let tags: Vec<String> = std::process::Command::new("git")
+        .args(["tag"])
+        .current_dir(&root)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .split('\n')
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    // `isVerLike`.
+    let ver_like = |s: &str| {
+        let b = s.as_bytes();
+        b.len() >= 2 && b[0] == b'v' && b[1].is_ascii_digit()
+    };
+    let version_tags: Vec<String> = tags.into_iter().filter(|t| ver_like(t)).collect();
+    log_native(args);
+    if cmd == "version-tags" {
+        for t in &version_tags {
+            println!("{t}");
+        }
+        return Ok(0);
+    }
+    let license_files: Vec<String> = cfg
+        .license_files
+        .clone()
+        .unwrap_or_else(|| vec!["LICENSE".to_string()])
+        .into_iter()
+        // `Package.licenseFiles`: each under the package's directory, as Lake prints them.
+        .map(|f| root.join(f))
+        .filter(|f| f.exists())
+        .map(|f| f.display().to_string())
+        .collect();
+    let readme = cfg
+        .readme_file
+        .clone()
+        .unwrap_or_else(|| "README.md".to_string());
+    let readme = root.join(&readme).exists().then_some(readme);
+    let version = if cfg.version.is_empty() {
+        "0.0.0".to_string()
+    } else {
+        cfg.version.clone()
+    };
+    let json = serde_json::json!({
+        "name": cfg.orig_name.to_string(),
+        "version": version,
+        "versionTags": version_tags,
+        "description": cfg.description,
+        "homepage": cfg.homepage,
+        "keywords": cfg.keywords,
+        "platformIndependent": cfg.lean.platform_independent,
+        "license": cfg.license,
+        "licenseFiles": license_files,
+        "readmeFile": readme,
+        "doIndex": cfg.reservoir,
+        "schemaVersion": "1.0.0",
+    });
+    println!("{}", super::lean_json::pretty(&json));
+    Ok(0)
 }
 
 /// `lake script list|run|doc|help`, `lake scripts` and `lake run` natively for a workspace of

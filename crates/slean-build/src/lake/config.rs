@@ -322,6 +322,17 @@ pub struct PackageConfig {
     pub test_driver_args: Vec<String>,
     /// `moreGlobalServerArgs` (`moreServerArgs`): what `lake serve` adds to `lean --server`.
     pub more_global_server_args: Vec<String>,
+    /// What `lake reservoir-config` reports (spec 031 FR43): `description`, `homepage`,
+    /// `license`, `keywords`, `licenseFiles` (`None`: `LICENSE`), `readmeFile` (`None`:
+    /// `README.md`), `reservoir` (`doIndex`), and whether `versionTags` is configured.
+    pub description: String,
+    pub homepage: String,
+    pub license: String,
+    pub keywords: Vec<String>,
+    pub license_files: Option<Vec<String>>,
+    pub readme_file: Option<String>,
+    pub reservoir: bool,
+    pub version_tags_set: bool,
     pub lint_driver: String,
     pub lint_driver_args: Vec<String>,
     /// `builtinLint?`: whether `lake lint` runs Lake's builtin linting (Lake's, not native).

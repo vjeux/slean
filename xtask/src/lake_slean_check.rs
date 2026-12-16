@@ -3289,6 +3289,92 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.is_empty(),
         sc_wrong.join("\n\n"),
     );
+    // 59. `lake version-tags` and `lake reservoir-config` natively for a `lakefile.toml` root
+    // (spec 031 FR43): its version-like Git tags (`v` and a digit, in `git tag`'s order) and its
+    // Reservoir configuration (every field configured, a license file and the README present,
+    // one listed license file missing), and with every field at its default; each natively, with
+    // Lake's own output and exit code.
+    let rv = scratch.join("reservoir");
+    let rv_full = rv.join("full");
+    self::write(
+        &rv_full.join("lakefile.toml"),
+        "name = \"rv\"\nversion = \"1.2.3\"\ndescription = \"A package\"\nhomepage = \"https://example.invalid\"\nkeywords = [\"b\", \"a\"]\nlicense = \"Apache-2.0\"\nlicenseFiles = [\"LICENSE\", \"COPYING\"]\nreservoir = false\nplatformIndependent = true\n\n[[lean_lib]]\nname = \"Rv\"\n",
+    )?;
+    self::write(&rv_full.join("Rv.lean"), "def rv := 1\n")?;
+    self::write(&rv_full.join("LICENSE"), "license\n")?;
+    self::write(&rv_full.join("README.md"), "readme\n")?;
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(&rv_full)
+            .env("GIT_CEILING_DIRECTORIES", &rv)
+            .output()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    };
+    git(&["init", "-q"])?;
+    git(&["add", "-A"])?;
+    git(&[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e",
+        "commit",
+        "-qm",
+        "init",
+    ])?;
+    for tag in ["v1.0.0", "v2", "foo", "1.2", "vX", "v10-rc"] {
+        git(&["tag", tag])?;
+    }
+    let rv_plain = rv.join("plain");
+    self::write(&rv_plain.join("lakefile.toml"), "name = \"plain\"\n")?;
+    let rv_log = rv.join("native.log");
+    let rv_log_arg = format!("lake-native={}", rv_log.to_string_lossy());
+    let mut rv_wrong = Vec::new();
+    for (d, cmd) in [
+        (&rv_full, "version-tags"),
+        (&rv_full, "reservoir-config"),
+        (&rv_plain, "version-tags"),
+        (&rv_plain, "reservoir-config"),
+    ] {
+        let _ = std::fs::remove_file(&rv_log);
+        let native = run_in(
+            d,
+            &lake,
+            &[cmd],
+            &[native_env[0], ("SLEAN_LOG", rv_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&rv_log).unwrap_or_default();
+        let own = run_in(
+            d,
+            &lake,
+            &[cmd],
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            rv_wrong.push(format!(
+                "lake {cmd} in {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                d.display(),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        59,
+        "lake version-tags and reservoir-config natively, as Lake's own (FR43)",
+        rv_wrong.is_empty(),
+        rv_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

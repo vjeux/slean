@@ -629,6 +629,7 @@ impl D {
                 | "binDir" | "irDir" | "readmeFile" => {
                     if let Ok(f) = self.file_path(v) {
                         match k.as_str() {
+                            "readmeFile" => p.readme_file = Some(f.display().to_string()),
                             "srcDir" => p.src_dir = f,
                             "buildDir" => p.build_dir = f,
                             "leanLibDir" => p.lean_lib_dir = f,
@@ -665,7 +666,12 @@ impl D {
                         p.prefer_release_build = b;
                     }
                 }
-                "reservoir" | "libPrefixOnWindows" => {
+                "reservoir" => {
+                    if let Ok(b) = self.bool(v) {
+                        p.reservoir = b;
+                    }
+                }
+                "libPrefixOnWindows" => {
                     let _ = self.bool(v);
                 }
                 "extraDepTargets" => {
@@ -692,7 +698,9 @@ impl D {
                     }
                 }
                 "keywords" => {
-                    let _ = self.strings(v);
+                    if let Ok(a) = self.strings(v) {
+                        p.keywords = a;
+                    }
                 }
                 "releaseRepo" | "releaseRepo?" => {
                     if let Ok(s) = self.string(v) {
@@ -715,10 +723,18 @@ impl D {
                     }
                 }
                 "description" | "homepage" | "license" => {
-                    let _ = self.string(v);
+                    if let Ok(s) = self.string(v) {
+                        match k.as_str() {
+                            "description" => p.description = s,
+                            "homepage" => p.homepage = s,
+                            _ => p.license = s,
+                        }
+                    }
                 }
                 "licenseFiles" => {
-                    let _ = self.array(v, |d, v| d.file_path(v));
+                    if let Ok(a) = self.array(v, |d, v| d.file_path(v)) {
+                        p.license_files = Some(a.iter().map(|f| f.display().to_string()).collect());
+                    }
                 }
                 "version" => {
                     if let Ok(s) = self.std_ver(v) {
@@ -727,6 +743,7 @@ impl D {
                 }
                 "versionTags" => {
                     let _ = self.version_tags(v);
+                    p.version_tags_set = true;
                 }
                 "enableArtifactCache" | "enableArtifactCache?" => {
                     if let Ok(b) = self.opt_bool(v) {
@@ -1206,6 +1223,14 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         test_driver: String::new(),
         test_driver_args: Vec::new(),
         more_global_server_args: Vec::new(),
+        description: String::new(),
+        homepage: String::new(),
+        license: String::new(),
+        keywords: Vec::new(),
+        license_files: None,
+        readme_file: None,
+        reservoir: true,
+        version_tags_set: false,
         builtin_lint: None,
         lint_driver: String::new(),
         lint_driver_args: Vec::new(),
