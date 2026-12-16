@@ -159,7 +159,7 @@ jobs:
         run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
       - if: runner.os == 'Windows'
         name: Build Windows release archive
-        timeout-minutes: 90
+        timeout-minutes: 240
         shell: pwsh
         run: |
           $args = @("xtask", "release", "build", "--tag", $env:TAG, "--profile", $env:PROFILE)
