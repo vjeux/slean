@@ -3969,8 +3969,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         for args in *runs {
             let rn = without_durations(&run_in(&n, &lake, args, &env_n)?, &n);
             let ro = without_durations(&run_in(&o, &lake, args, &env_o)?, &o);
-            let rn = (rn.0, cut_tmp(&rn.1), cut_tmp(&rn.2));
-            let ro = (ro.0, cut_tmp(&ro.1), cut_tmp(&ro.2));
+            // Jobs finishing in parallel take their `[k/N]` numbers and log lines in either order.
+            let rn = (rn.0, cut_tmp(&rn.1), unordered_jobs(&cut_tmp(&rn.2)));
+            let ro = (ro.0, cut_tmp(&ro.1), unordered_jobs(&cut_tmp(&ro.2)));
             if rn != ro {
                 lb_wrong.push(format!(
                     "{test}: lake {}: natively {rn:?}, Lake's own {ro:?}",
@@ -3986,19 +3987,21 @@ pub fn run(args: &Args) -> Result<(), String> {
         lb_wrong.join("\n\n"),
     );
     // 46. Reservoir requirements natively (spec 031 FR53), against Lake's own, with a mock
-    // Reservoir (`RESERVOIR_API_URL` a `file://` directory `curl` reads: a package whose Git source
-    // is a local repository, Reservoir's 404, a server error, invalid JSON, JSON that is not a package, and a package it has no
-    // file for, `curl`'s failure). `lake update` of a `lakefile.toml` root requiring the package at
-    // a `rev` and at its default branch, of the missing, failing, broken and absent ones, of a
-    // `lakefile.lean` root requiring it `@ git`, and `lake new` with the math templates
-    // (`updateManifest` of Mathlib, here the mock's): each the same exit code, output (the copies'
-    // directory names aside) and manifest.
+    // Reservoir on 127.0.0.1 (`RESERVOIR_API_URL`; each answer HTTP 200, as Lake reads only the
+    // body), whose packages' Git sources are local repositories: a package, its versions, Reservoir's
+    // 404, a server error, invalid JSON, JSON that is not a package, a versions lookup that fails,
+    // and an unknown path (its "Not Found" page); and a closed port (`curl`'s failure). `lake update`
+    // of a `lakefile.toml` root requiring the package at a `rev`, at its default branch, at a
+    // `git#` version, at version ranges Reservoir has and has not, at an invalid range, and the
+    // failing ones; of a `lakefile.lean` root requiring it `@ git` and `@` a range; and `lake new`
+    // with the math templates (`updateManifest` of Mathlib, here the mock's): each the same exit
+    // code, output (the copies' directory names aside) and manifest.
     let rsv = scratch.join("reservoir");
     let _ = std::fs::remove_dir_all(&rsv);
     let rsv_s = rsv.to_string_lossy().to_string();
     let mut rsv_wrong = Vec::new();
-    let rsv_git = |dir: &Path, args: &[&str]| -> Result<(), String> {
-        let s = Command::new("git")
+    let rsv_git = |dir: &Path, args: &[&str]| -> Result<String, String> {
+        let o = Command::new("git")
             .args([
                 "-c",
                 "user.name=t",
@@ -4010,86 +4013,216 @@ pub fn run(args: &Args) -> Result<(), String> {
             .args(args)
             .current_dir(dir)
             .env("GIT_CEILING_DIRECTORIES", &rsv_s)
-            .stdout(std::process::Stdio::null())
-            .status()
+            .output()
             .map_err(|e| format!("git: {e}"))?;
-        if s.success() {
-            Ok(())
+        if o.status.success() {
+            Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
         } else {
-            Err(format!("git {}: {s}", args.join(" ")))
+            Err(format!("git {}: {}", args.join(" "), o.status))
         }
     };
-    let rsv_repo = |name: &str, tags: &[&str]| -> Result<PathBuf, String> {
+    // A package repository: a commit per tag, each tag's commit returned.
+    let rsv_repo = |name: &str, tags: &[&str]| -> Result<(PathBuf, Vec<String>), String> {
         let d = rsv.join("repos").join(name);
-        self::write(
-            &d.join("lakefile.toml"),
-            &format!("name = \"{name}\"\n\n[[lean_lib]]\nname = \"Lib{name}\"\n"),
-        )?;
-        self::write(&d.join(format!("Lib{name}.lean")), "def x := 1\n")?;
         self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
         rsv_git(&d, &["init", "-q"])?;
-        rsv_git(&d, &["add", "-A"])?;
-        rsv_git(&d, &["commit", "-qm", "one"])?;
-        for t in tags {
+        let mut shas = Vec::new();
+        for (i, t) in tags.iter().enumerate() {
+            self::write(
+                &d.join("lakefile.toml"),
+                &format!("name = \"{name}\"\n\n[[lean_lib]]\nname = \"Lib{name}\"\n"),
+            )?;
+            self::write(
+                &d.join(format!("Lib{name}.lean")),
+                &format!("def x := {i}\n"),
+            )?;
+            rsv_git(&d, &["add", "-A"])?;
+            rsv_git(&d, &["commit", "-qm", t])?;
             rsv_git(&d, &["tag", t])?;
+            shas.push(rsv_git(&d, &["rev-parse", "HEAD"])?);
         }
-        Ok(d)
+        Ok((d, shas))
     };
-    let dep_repo = rsv_repo("dep", &["v1"])?;
-    let math_repo = rsv_repo("mathlib", &["v4.36.0"])?;
-    let api = rsv.join("api");
+    let (dep_repo, dep_shas) = rsv_repo("dep", &["v1", "v2"])?;
+    let (math_repo, _) = rsv_repo("mathlib", &["v4.36.0"])?;
     let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
         format!(
-            "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}\n",
+            "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}",
             repo.display()
         )
     };
-    self::write(
-        &api.join("packages/acme/dep"),
-        &pkg_json("dep", "acme", &dep_repo),
-    )?;
-    self::write(
-        &api.join("packages/leanprover-community/mathlib"),
-        &pkg_json("mathlib", "leanprover-community", &math_repo),
-    )?;
-    self::write(
-        &api.join("packages/acme/missing"),
-        "{\"error\": {\"status\": 404, \"message\": \"not found\"}}\n",
-    )?;
-    self::write(
-        &api.join("packages/acme/failing"),
-        "{\"error\": {\"status\": 500, \"message\": \"internal error\"}}\n",
-    )?;
-    self::write(&api.join("packages/acme/broken"), "not json\n")?;
-    self::write(
-        &api.join("packages/acme/odd"),
-        "{\"data\": {\"name\": \"odd\", \"fullName\": \"acme/odd\", \"sources\": [1]}}\n",
-    )?;
-    let api_url = format!("file://{}", api.display());
-    let toml_req = |name: &str, rev: Option<&str>| -> String {
-        let rev = rev.map_or(String::new(), |r| format!("rev = \"{r}\"\n"));
-        format!("name = \"w\"\n\n[[require]]\nname = \"{name}\"\nscope = \"acme\"\n{rev}")
+    let vers_json = format!(
+        "{{\"data\": [{{\"version\": \"2.0.0\", \"revision\": \"{}\"}}, {{\"version\": \"1.0.0\", \"revision\": \"{}\"}}]}}",
+        dep_shas[1], dep_shas[0]
+    );
+    let routes: Vec<(String, String)> = vec![
+        (
+            "/v1/packages/acme/dep".into(),
+            pkg_json("dep", "acme", &dep_repo),
+        ),
+        ("/v1/packages/acme/dep/versions".into(), vers_json),
+        (
+            "/v1/packages/acme/nover".into(),
+            pkg_json("nover", "acme", &dep_repo),
+        ),
+        (
+            "/v1/packages/acme/nover/versions".into(),
+            "{\"error\": {\"status\": 404, \"message\": \"no versions\"}}".into(),
+        ),
+        (
+            "/v1/packages/leanprover-community/mathlib".into(),
+            pkg_json("mathlib", "leanprover-community", &math_repo),
+        ),
+        (
+            "/v1/packages/acme/missing".into(),
+            "{\"error\": {\"status\": 404, \"message\": \"not found\"}}".into(),
+        ),
+        (
+            "/v1/packages/acme/failing".into(),
+            "{\"error\": {\"status\": 500, \"message\": \"internal error\"}}".into(),
+        ),
+        ("/v1/packages/acme/broken".into(), "not json".into()),
+        (
+            "/v1/packages/acme/odd".into(),
+            "{\"data\": {\"name\": \"odd\", \"fullName\": \"acme/odd\", \"sources\": [1]}}".into(),
+        ),
+    ];
+    let api_url = mock_reservoir(routes)?;
+    // A closed port: `curl` cannot connect.
+    let down_url = {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+        let port = l.local_addr().map_err(|e| e.to_string())?.port();
+        drop(l);
+        format!("http://127.0.0.1:{port}/v1")
     };
-    let rsv_cases: Vec<(&str, &str, String, Vec<&str>)> =
-        vec![
-        ("rev", "lakefile.toml", toml_req("dep", Some("v1")), vec!["update"]),
-        ("default-branch", "lakefile.toml", toml_req("dep", None), vec!["update"]),
-        ("missing", "lakefile.toml", toml_req("missing", Some("v1")), vec!["update"]),
-        ("failing", "lakefile.toml", toml_req("failing", None), vec!["update"]),
-        ("broken", "lakefile.toml", toml_req("broken", None), vec!["update"]),
-        ("odd", "lakefile.toml", toml_req("odd", None), vec!["update"]),
-        ("absent", "lakefile.toml", toml_req("absent", None), vec!["update"]),
+    let toml_req = |name: &str, extra: &str| -> String {
+        format!("name = \"w\"\n\n[[require]]\nname = \"{name}\"\nscope = \"acme\"\n{extra}")
+    };
+    let lean_req = |ver: &str| -> String {
+        format!("import Lake\nopen Lake DSL\n\npackage w\n\nrequire \"acme\" / \"dep\" @ {ver}\n")
+    };
+    let rsv_cases: Vec<(&str, &str, String, Vec<&str>, &str)> = vec![
+        (
+            "rev",
+            "lakefile.toml",
+            toml_req("dep", "rev = \"v1\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "default-branch",
+            "lakefile.toml",
+            toml_req("dep", ""),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "git-version",
+            "lakefile.toml",
+            toml_req("dep", "version = \"git#v1\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "range",
+            "lakefile.toml",
+            toml_req("dep", "version = \"^1.0\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "range-missing",
+            "lakefile.toml",
+            toml_req("dep", "version = \"^3\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "range-invalid",
+            "lakefile.toml",
+            toml_req("dep", "version = \"v1\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "versions-error",
+            "lakefile.toml",
+            toml_req("nover", "version = \"^1.0\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "missing",
+            "lakefile.toml",
+            toml_req("missing", "version = \"^1.0\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "failing",
+            "lakefile.toml",
+            toml_req("failing", ""),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "broken",
+            "lakefile.toml",
+            toml_req("broken", ""),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "odd",
+            "lakefile.toml",
+            toml_req("odd", ""),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "unknown",
+            "lakefile.toml",
+            toml_req("unknown", "rev = \"v1\"\n"),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "down",
+            "lakefile.toml",
+            toml_req("dep", ""),
+            vec!["update"],
+            &down_url,
+        ),
         (
             "lean-root",
             "lakefile.lean",
-            "import Lake\nopen Lake DSL\n\npackage w\n\nrequire \"acme\" / \"dep\" @ git \"v1\"\n"
-                .to_string(),
+            lean_req("git \"v1\""),
             vec!["update"],
+            &api_url,
         ),
-        ("new-math", "", String::new(), vec!["new", "m", "math"]),
-        ("new-math-toml", "", String::new(), vec!["new", "m", "math.toml"]),
+        (
+            "lean-root-range",
+            "lakefile.lean",
+            lean_req("\"^2.0\""),
+            vec!["update"],
+            &api_url,
+        ),
+        (
+            "new-math",
+            "",
+            String::new(),
+            vec!["new", "m", "math"],
+            &api_url,
+        ),
+        (
+            "new-math-toml",
+            "",
+            String::new(),
+            vec!["new", "m", "math.toml"],
+            &api_url,
+        ),
     ];
-    for (case, cfg_file, cfg, args) in &rsv_cases {
+    for (case, cfg_file, cfg, args, url) in &rsv_cases {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rsv.join(case).join(side);
@@ -4100,8 +4233,10 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
             let mut env = vec![
                 native_env[0],
-                ("RESERVOIR_API_URL", api_url.as_str()),
+                ("RESERVOIR_API_URL", *url),
                 ("GIT_CEILING_DIRECTORIES", rsv_s.as_str()),
+                ("NO_PROXY", "127.0.0.1,localhost"),
+                ("no_proxy", "127.0.0.1,localhost"),
             ];
             if side == "o" {
                 env.push(("SLEAN_OFF", "lake-native"));
@@ -4357,4 +4492,55 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A mock Reservoir API on 127.0.0.1 (spec 031 FR53's check): each request's path answered with
+/// its body (HTTP 200), any other with a 404 "Not Found" page, until the check ends; its URL.
+fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = l.local_addr().map_err(|e| e.to_string())?.port();
+    std::thread::spawn(move || {
+        for stream in l.incoming() {
+            let Ok(mut s) = stream else { continue };
+            let mut req = Vec::new();
+            let mut buf = [0u8; 4096];
+            while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                match s.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => req.extend_from_slice(&buf[..n]),
+                }
+            }
+            let text = String::from_utf8_lossy(&req);
+            let path = text.split_whitespace().nth(1).unwrap_or("");
+            let (status, body) = match routes.iter().find(|(p, _)| p == path) {
+                Some((_, b)) => ("200 OK", b.as_str()),
+                None => ("404 Not Found", "Not Found"),
+            };
+            let resp = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = s.write_all(resp.as_bytes());
+        }
+    });
+    Ok(format!("http://127.0.0.1:{port}/v1"))
+}
+
+/// A build log compared without the order parallel jobs finish in: each monitor line's job number
+/// (`[k/N]`) cut to `[*/N]`, the lines sorted.
+fn unordered_jobs(log: &str) -> String {
+    let mut lines: Vec<String> = log
+        .lines()
+        .map(|l| match (l.find('['), l.find('/'), l.find(']')) {
+            (Some(a), Some(s), Some(b))
+                if a < s && s < b && l[a + 1..s].bytes().all(|c| c.is_ascii_digit()) =>
+            {
+                format!("{}[*{}", &l[..a], &l[s..])
+            }
+            _ => l.to_string(),
+        })
+        .collect();
+    lines.sort();
+    lines.join("\n")
 }

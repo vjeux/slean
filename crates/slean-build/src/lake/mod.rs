@@ -55,6 +55,7 @@ pub mod toml;
 pub mod trace;
 pub mod translate;
 pub mod update;
+pub mod ver_range;
 pub mod workspace;
 
 pub use archive::ARCHIVE_MARKER;

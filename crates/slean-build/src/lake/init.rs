@@ -331,7 +331,7 @@ impl Logger {
 
 /// `lake new` (`new`) or `lake init`, natively: the exit code, or why it goes to Lake.
 pub(super) fn run(inv: &mut Invocation, new: bool) -> Result<i32, Delegated> {
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if inv.opts.wants_help {
         return Err("option -h".into());
     }

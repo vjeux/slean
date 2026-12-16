@@ -10,10 +10,12 @@
 
 use super::config::{Dependency, DependencySrc, PackageConfig};
 use super::hash::Name;
+use super::ver_range::InputVer;
 mod git;
 mod manifest;
 mod reservoir;
 mod toolchain;
+pub(crate) use toolchain::StdVer;
 
 use git::{Failed, Log, Repo, filter_url, materialize_git_repo};
 use manifest::{Entry, EntrySrc, Manifest};
@@ -237,8 +239,9 @@ impl Ws<'_> {
 
     /// spec 031 FR53: `Dependency.materialize` of a requirement with no source: the package
     /// Reservoir knows under the requirement's scope and name, cloned from its Git source into the
-    /// packages directory under Reservoir's name, at the requirement's `rev` (`InputVer.git`), else
-    /// (`InputVer.none`) the source's default branch. A `version` range is Lake's.
+    /// packages directory under Reservoir's name, at the requirement's Git revision (`InputVer.git`:
+    /// its `rev`, or a `git#<rev>` version), at the revision of the first version Reservoir lists
+    /// in its range (`InputVer.ver`), else (`InputVer.none`) at the source's default branch.
     fn materialize_reservoir(
         &self,
         dep: &Dependency,
@@ -251,15 +254,15 @@ impl Ws<'_> {
             )));
         }
         let full = format!("{}/{pretty}", dep.scope);
-        if dep.version {
-            return Err(self.error(&format!(
-                "{full}: a version range is resolved by Lake, not slean's native update"
-            )));
-        }
+        // `dep.version`: the `version`, else the `rev` as a Git revision.
+        let version = dep
+            .version
+            .clone()
+            .or_else(|| dep.rev.clone().map(InputVer::Git));
         let pkg = match reservoir::fetch_pkg(&dep.scope, pretty, self.log) {
             Ok(Some(p)) => p,
             Ok(None) => {
-                return Err(self.error(&pkg_not_indexed(&full, pretty, dep.rev.as_deref())));
+                return Err(self.error(&pkg_not_indexed(&full, pretty, version.as_ref())));
             }
             Err(Failed) => {
                 return Err(self.error(&format!(
@@ -273,7 +276,34 @@ impl Ws<'_> {
                 pkg.full_name
             )));
         };
-        let rev = dep.rev.clone().or_else(|| src.default_branch.clone());
+        let rev = match &version {
+            None => src.default_branch.clone(),
+            Some(InputVer::Git(rev)) => Some(rev.clone()),
+            Some(InputVer::Ver(range)) => {
+                match reservoir::fetch_pkg_versions(&dep.scope, pretty, self.log) {
+                    Ok(vers) => match vers.into_iter().find(|v| range.test(&v.version)) {
+                        Some(v) => {
+                            self.log.info(&format!(
+                                "{full}: using version `{}` at revision `{}`",
+                                v.version, v.revision
+                            ));
+                            Some(v.revision)
+                        }
+                        None => {
+                            return Err(self.error(&format!(
+                                "{full}: version `{}` not found on Reservoir",
+                                range.text
+                            )));
+                        }
+                    },
+                    Err(Failed) => {
+                        return Err(self.error(&format!(
+                            "{full}: could not fetch package versions: this may be a transient error or a bug in Lake or Reservoir"
+                        )));
+                    }
+                }
+            }
+        };
         self.materialize_git(
             dep,
             inherited,
@@ -893,7 +923,7 @@ pub(super) fn run(
     resolve: bool,
 ) -> Result<i32, super::native::Delegated> {
     use super::native::Delegated;
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if inv.opts.wants_help {
         return Err("option -h".into());
     }
@@ -941,10 +971,6 @@ pub(super) fn run(
             std::fs::read_to_string(dir.join("lakefile.toml")).map_err(|_| "lakefile.toml")?;
         let config = super::toml::decode::load_toml_config(&text, "lakefile.toml")
             .map_err(|_| "lakefile.toml errors")?;
-        // spec 031 FR53: a Reservoir requirement's `version` range is Lake's.
-        if config.requires.iter().any(|d| d.src.is_none() && d.version) {
-            return Err("a Reservoir version range".into());
-        }
         Some(config)
     } else {
         None
@@ -995,9 +1021,6 @@ pub(super) fn run(
                 return Err("the root's description".into());
             };
             // (Its load is cached: Lake's own loads it again silently.)
-            if c.requires.iter().any(|d| d.src.is_none() && d.version) {
-                return Err("a Reservoir version range".into());
-            }
             (c, hooks, "lakefile.lean")
         }
     };
@@ -1126,16 +1149,20 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
 
 /// `pkgNotIndexed dep` (Lake/Load/Materialize.lean): a requirement Reservoir does not know, with
 /// the Git source to add instead (its `rev`, an `InputVer.git`, kept).
-fn pkg_not_indexed(full: &str, pretty: &str, rev: Option<&str>) -> String {
+fn pkg_not_indexed(full: &str, pretty: &str, version: Option<&InputVer>) -> String {
     let scope = full
         .strip_suffix(pretty)
         .and_then(|s| s.strip_suffix('/'))
         .unwrap_or(full);
-    let (lean_ver, toml_ver) = match rev {
+    let (lean_ver, toml_ver) = match version {
         None => (String::new(), String::new()),
-        Some(r) => {
+        Some(InputVer::Git(r)) => {
             let q = super::lean_json_parse::quote(r);
             (format!(" @ {q}"), format!("\n    rev = {q}"))
+        }
+        Some(InputVer::Ver(v)) => {
+            let q = super::lean_json_parse::quote(&v.text);
+            (format!(" @ {q}"), format!("\n    version = {q}"))
         }
     };
     format!(

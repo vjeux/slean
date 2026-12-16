@@ -280,9 +280,9 @@ pub struct Dependency {
     /// A path source's `copy` (spec 031 FR34: `lake update` copies the directory into the
     /// packages directory).
     pub copy: bool,
-    /// spec 031 FR53: whether the requirement names a `version` (`InputVer.ver`, a range Reservoir
-    /// resolves), which Lake materializes.
-    pub version: bool,
+    /// spec 031 FR53: the requirement's `version` (`InputVer.parse`: a `git#<rev>` or a range
+    /// Reservoir resolves); without one, its `rev` is the version (`InputVer.git`).
+    pub version: Option<super::ver_range::InputVer>,
 }
 
 #[derive(Clone, Debug)]

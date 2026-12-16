@@ -989,10 +989,10 @@ impl D {
         let scope = self
             .try_opt(t, "scope", |d, v| d.string(v))
             .unwrap_or_default();
-        let version = t.get("version").is_some();
-        if let Some(ver) = t.get("version") {
-            let _ = self.input_ver(ver);
-        }
+        let version = match t.get("version") {
+            Some(ver) => self.input_ver(ver).ok(),
+            None => None,
+        };
         let opts = self.try_opt(t, "options", |d, v| {
             let t = d.table(v)?;
             let mut out = Vec::new();
@@ -1058,10 +1058,10 @@ impl D {
     }
 
     /// `InputVer.decodeToml`: a version constraint, a `git#rev` or a version range.
-    fn input_ver(&mut self, v: &Value) -> E<()> {
+    fn input_ver(&mut self, v: &Value) -> E<super::super::ver_range::InputVer> {
         let s = self.string(v)?;
-        match check_input_ver(&s) {
-            Ok(()) => Ok(()),
+        match super::super::ver_range::parse_input_ver(&s) {
+            Ok(ver) => Ok(ver),
             Err(e) => self.err(
                 v.range().start,
                 format!("invalid dependency version constraint: {e}"),
@@ -1118,7 +1118,7 @@ fn parse_ver_components(s: &str) -> (Vec<&str>, &str) {
 }
 
 /// `String.Slice.isNat`: digits with single `_` separators.
-fn is_nat(s: &str) -> bool {
+pub(crate) fn is_nat(s: &str) -> bool {
     let mut last_digit = false;
     for c in s.chars() {
         if c == '_' {
@@ -1171,17 +1171,6 @@ pub fn check_partial_build_key(s: &str) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// `InputVer.parse`: accepted forms only (a `git#rev`, or a version range); Lake's messages for
-/// the others come from its version-range parser, which is not ported yet, so they are reported as
-/// that parser's generic failure.
-fn check_input_ver(s: &str) -> Result<(), String> {
-    if s.starts_with("git#") || !s.trim().is_empty() {
-        Ok(())
-    } else {
-        Err("expected version range".into())
-    }
 }
 
 /// `loadTomlConfig`: the package configuration of `lakefile.toml`, or the messages Lake prints

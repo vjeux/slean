@@ -162,6 +162,15 @@ fn registry_pkg(v: &serde_json::Value) -> Result<RegistryPkg, String> {
 /// (`data`, else the object itself), `Ok(Err((status, message)))` for an `error` object; Lake's
 /// error for JSON that is neither.
 fn decode(json: &serde_json::Value) -> Result<Result<RegistryPkg, (u64, String)>, String> {
+    resp(json, registry_pkg)
+}
+
+/// `ReservoirResp.fromJson?` at the type `data` decodes: `Ok(Ok(a))` for its data (`data`, else
+/// the JSON itself), `Ok(Err((status, message)))` for an `error` object.
+fn resp<T>(
+    json: &serde_json::Value,
+    data: impl Fn(&serde_json::Value) -> Result<T, String>,
+) -> Result<Result<T, (u64, String)>, String> {
     if let Some(o) = json.as_object() {
         let err = get_opt(o, "error", |v| object(v).cloned())?;
         if let Some(e) = err {
@@ -173,10 +182,43 @@ fn decode(json: &serde_json::Value) -> Result<Result<RegistryPkg, (u64, String)>
             return Ok(Err((status, message)));
         }
         if let Some(d) = o.get("data").filter(|d| !d.is_null()) {
-            return registry_pkg(d).map(Ok);
+            return data(d).map(Ok);
         }
     }
-    registry_pkg(json).map(Ok)
+    data(json).map(Ok)
+}
+
+/// `RegistryVer`: a version Reservoir lists, and its Git revision.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RegistryVer {
+    pub version: super::StdVer,
+    pub revision: String,
+}
+
+/// `Array RegistryVer`'s decoding (`Array.fromJson?`, `RegistryVer.fromJson?`: `FromJson StdVer`
+/// parses the version with `StdVer.parse`).
+fn registry_vers(v: &serde_json::Value) -> Result<Vec<RegistryVer>, String> {
+    let Some(a) = v.as_array() else {
+        return Err(format!(
+            "expected JSON array, got '{}'",
+            crate::lake::lean_json::compress(v)
+        ));
+    };
+    a.iter()
+        .map(|v| {
+            (|| {
+                let o = object(v)?;
+                let version = get(o, "version", |v| {
+                    let s = string(v)?;
+                    crate::lake::toml::decode::parse_std_ver(&s)?;
+                    super::StdVer::parse(&s).ok_or_else(|| format!("invalid version: {s}"))
+                })?;
+                let revision = get(o, "revision", string)?;
+                Ok(RegistryVer { version, revision })
+            })()
+            .map_err(|e: String| format!("invalid registry version: {e}"))
+        })
+        .collect()
 }
 
 /// `Reservoir.fetchPkg? lakeEnv owner pkg`: the package's metadata from Reservoir's API
@@ -211,6 +253,49 @@ pub fn fetch_pkg(owner: &str, pkg: &str, log: &dyn Log) -> Result<Option<Registr
         Ok(Err((404, _))) => Ok(None),
         Ok(Err((_, msg))) => {
             log.log(3, &format!("{owner}/{pkg}: Reservoir lookup failed: {msg}"));
+            Err(Failed)
+        }
+        Err(e) => Err(invalid("unsupported JSON", &e)),
+    }
+}
+
+/// `Reservoir.fetchPkgVersions lakeEnv owner pkg`: the versions Reservoir lists for the package, in
+/// its order; `Err` after Lake's errors for a failed lookup (any `error` status included).
+pub fn fetch_pkg_versions(
+    owner: &str,
+    pkg: &str,
+    log: &dyn Log,
+) -> Result<Vec<RegistryVer>, Failed> {
+    use crate::lake::build_cache::{reservoir_api_url, uri_encode};
+    let url = format!(
+        "{}/packages/{}/{}/versions",
+        reservoir_api_url(),
+        uri_encode(owner),
+        uri_encode(pkg)
+    );
+    let Ok(out) = get_url(&url, log) else {
+        log.log(3, &format!("{owner}/{pkg}: Reservoir lookup failed"));
+        return Err(Failed);
+    };
+    let invalid = |what: &str, e: &str| {
+        log.log(
+            3,
+            &format!("{owner}/{pkg}: Reservoir lookup failed; server returned {what}: {e}"),
+        );
+        log.trace(&format!("{owner}/{pkg}: Reservoir responded with:\n{out}"));
+        Failed
+    };
+    let json = match crate::lake::lean_json_parse::parse(&out) {
+        Ok(j) => j,
+        Err(e) => return Err(invalid("invalid JSON", &e)),
+    };
+    match resp(&json, registry_vers) {
+        Ok(Ok(vers)) => Ok(vers),
+        Ok(Err((status, msg))) => {
+            log.log(
+                3,
+                &format!("{owner}/{pkg}: Reservoir lookup failed (code: {status}): {msg}"),
+            );
             Err(Failed)
         }
         Err(e) => Err(invalid("unsupported JSON", &e)),
