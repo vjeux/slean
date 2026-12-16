@@ -426,6 +426,11 @@ lean_obj::import! {
     pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__3___boxed" / 1;
     pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__4" / 2;
     pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5___boxed" / 2;
+    pap fn p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVBinOp_toString___boxed" / 1;
+    pap fn p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVBinPred_toString___boxed" / 1;
+    pap fn p_l_std_tactic_bvdecide_bvpred_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVPred_toString" / 1;
+    pap fn p_l_std_tactic_bvdecide_bvunop_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVUnOp_toString" / 1;
+    pap fn p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instToStringBVBit___lam__0" / 1;
     pap fn p_l_std_time_awareness_instcoetimezone_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Time_Awareness_instCoeTimeZone___lam__0" / 1;
     pap fn p_l_std_time_database_tzdb_getlocalzonerules_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_TZdb_getLocalZoneRules___boxed" / 2;
     pap fn p_l_std_time_database_tzdb_getzonerules_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Database_TZdb_getZoneRules___boxed" / 3;
@@ -7963,6 +7968,57 @@ fn c_l_std_sat_aig_empty_redarg_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Std.Tactic.BVDecide.BVBinOp.instToString`
+pub fn c_l_std_tactic_bvdecide_bvbinop_insttostring() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Std.Tactic.BVDecide.BVBinPred.instToString`
+pub fn c_l_std_tactic_bvdecide_bvbinpred_insttostring() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Std.Tactic.BVDecide.BVPred.instToString`
+pub fn c_l_std_tactic_bvdecide_bvpred_insttostring() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_std_tactic_bvdecide_bvpred_tostring_0())
+    });
+    V.get().clone()
+}
+
+/// `Std.Tactic.BVDecide.BVUnOp.instToString`
+pub fn c_l_std_tactic_bvdecide_bvunop_insttostring() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_std_tactic_bvdecide_bvunop_tostring_0())
+    });
+    V.get().clone()
+}
+
+/// `Std.Tactic.BVDecide.instInhabitedBVBit`
+pub fn c_l_std_tactic_bvdecide_instinhabitedbvbit() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v898_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let v898_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [v898_x_2.clone(), v898_x_1.clone(), v898_x_2.clone()], 0)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Std.Tactic.BVDecide.instToStringBVBit`
+pub fn c_l_std_tactic_bvdecide_insttostringbvbit() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0())
+    });
+    V.get().clone()
+}
+
 /// `Std.Time.Awareness.instCoeTimeZone`
 pub fn c_l_std_time_awareness_instcoetimezone() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -7974,27 +8030,27 @@ pub fn c_l_std_time_awareness_instcoetimezone() -> lean_obj::Obj {
 /// `Std.Time.Database.TZdb.default`
 pub fn c_l_std_time_database_tzdb_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v899_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("/usr/share/lib/zoneinfo"));
-        let v899_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("/etc/zoneinfo"));
-        let v899_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("/share/zoneinfo"));
-        let v899_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("/usr/share/zoneinfo"));
+        let v905_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("/usr/share/lib/zoneinfo"));
+        let v905_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("/etc/zoneinfo"));
+        let v905_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("/share/zoneinfo"));
+        let v905_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("/usr/share/zoneinfo"));
         let _x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
-        let v899_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v899_x_7 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v899_x_6.clone())
-                .push(v899_x_4.clone()),
+        let v905_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v905_x_7 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v905_x_6.clone())
+                .push(v905_x_4.clone()),
         );
-        let v899_x_8 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v899_x_7.clone())
-                .push(v899_x_3.clone()),
+        let v905_x_8 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v905_x_7.clone())
+                .push(v905_x_3.clone()),
         );
-        let v899_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v899_x_8.clone())
-                .push(v899_x_2.clone()),
+        let v905_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v905_x_8.clone())
+                .push(v905_x_2.clone()),
         );
         lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v899_x_9.clone())
-                .push(v899_x_1.clone()),
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v905_x_9.clone())
+                .push(v905_x_1.clone()),
         )
     });
     V.get().clone()
@@ -8003,10 +8059,10 @@ pub fn c_l_std_time_database_tzdb_default() -> lean_obj::Obj {
 /// `Std.Time.Database.TZdb.inst`
 pub fn c_l_std_time_database_tzdb_inst() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v902_x_1 =
+        let v908_x_1 =
             lean_obj::Value::into_obj(p_l_std_time_database_tzdb_getlocalzonerules_boxed_0());
-        let v902_x_2 = lean_obj::Value::into_obj(p_l_std_time_database_tzdb_getzonerules_boxed_0());
-        lean_obj::Obj::new_ctor(0, [v902_x_2.clone(), v902_x_1.clone()], 0).finish()
+        let v908_x_2 = lean_obj::Value::into_obj(p_l_std_time_database_tzdb_getzonerules_boxed_0());
+        lean_obj::Obj::new_ctor(0, [v908_x_2.clone(), v908_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -8021,11 +8077,11 @@ pub fn c_l_std_time_database_windowsdb_default() -> lean_obj::Obj {
 /// `Std.Time.Database.WindowsDb.inst`
 pub fn c_l_std_time_database_windowsdb_inst() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v905_x_1 =
+        let v911_x_1 =
             lean_obj::Value::into_obj(p_l_std_time_database_windowsdb_inst_lam_1_boxed_0());
-        let v905_x_2 =
+        let v911_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_database_windowsdb_inst_lam_0_boxed_0());
-        lean_obj::Obj::new_ctor(0, [v905_x_2.clone(), v905_x_1.clone()], 0).finish()
+        lean_obj::Obj::new_ctor(0, [v911_x_2.clone(), v911_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -8033,12 +8089,12 @@ pub fn c_l_std_time_database_windowsdb_inst() -> lean_obj::Obj {
 /// `Std.Time.DateFormat.enUS`
 pub fn c_l_std_time_dateformat_enus() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v907_x_1 = c_l_std_time_dateformatsymbols_enus();
-        let v906_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        let v907_x_2 = f_lean_nat_to_int(v906_x_1.clone());
-        let v907_x_3 = 6u8;
-        lean_obj::Obj::new_ctor(0, [v907_x_2.clone(), v907_x_1.clone()], 1)
-            .u8(0, v907_x_3)
+        let v913_x_1 = c_l_std_time_dateformatsymbols_enus();
+        let v912_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let v913_x_2 = f_lean_nat_to_int(v912_x_1.clone());
+        let v913_x_3 = 6u8;
+        lean_obj::Obj::new_ctor(0, [v913_x_2.clone(), v913_x_1.clone()], 1)
+            .u8(0, v913_x_3)
             .finish()
     });
     V.get().clone()
@@ -8047,125 +8103,147 @@ pub fn c_l_std_time_dateformat_enus() -> lean_obj::Obj {
 /// `Std.Time.DateFormatSymbols.enUS`
 pub fn c_l_std_time_dateformatsymbols_enus() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v915_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("evening"));
-        let v915_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("afternoon"));
-        let v915_x_3 = c_l_std_time_dateformatsymbols_enus_closed_92();
-        let v915_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("morning"));
-        let v915_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("night"));
-        let v915_x_6 = c_l_std_time_dateformatsymbols_enus_closed_93();
+        let v921_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("evening"));
+        let v921_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("afternoon"));
+        let v921_x_3 = c_l_std_time_dateformatsymbols_enus_closed_92();
+        let v921_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("morning"));
+        let v921_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("night"));
+        let v921_x_6 = c_l_std_time_dateformatsymbols_enus_closed_93();
         let _x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
-        let v915_x_8 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v915_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_8.clone())
-                .push(v915_x_6.clone()),
+        let v921_x_8 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v921_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_8.clone())
+                .push(v921_x_6.clone()),
         );
-        let v915_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_9.clone())
-                .push(v915_x_5.clone()),
+        let v921_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_9.clone())
+                .push(v921_x_5.clone()),
         );
-        let v915_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_10.clone())
-                .push(v915_x_4.clone()),
+        let v921_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_10.clone())
+                .push(v921_x_4.clone()),
         );
-        let v915_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_11.clone())
-                .push(v915_x_3.clone()),
+        let v921_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_11.clone())
+                .push(v921_x_3.clone()),
         );
-        let v915_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_12.clone())
-                .push(v915_x_2.clone()),
+        let v921_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_12.clone())
+                .push(v921_x_2.clone()),
         );
-        let v916_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v915_x_13.clone())
-                .push(v915_x_1.clone()),
+        let v922_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v921_x_13.clone())
+                .push(v921_x_1.clone()),
         );
-        let v1000_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("in the evening"));
-        let v1000_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("in the afternoon"));
-        let v1000_x_3 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
-        let v1000_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("in the morning"));
-        let v1000_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("at night"));
-        let v1000_x_6 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
+        let v1006_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("in the evening"));
+        let v1006_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("in the afternoon"));
+        let v1006_x_3 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
+        let v1006_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("in the morning"));
+        let v1006_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("at night"));
+        let v1006_x_6 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
         let _x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
-        let v1000_x_8 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v1000_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_8.clone())
-                .push(v1000_x_6.clone()),
+        let v1006_x_8 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v1006_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_8.clone())
+                .push(v1006_x_6.clone()),
         );
-        let v1000_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_9.clone())
-                .push(v1000_x_5.clone()),
+        let v1006_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_9.clone())
+                .push(v1006_x_5.clone()),
         );
-        let v1000_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_10.clone())
-                .push(v1000_x_4.clone()),
+        let v1006_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_10.clone())
+                .push(v1006_x_4.clone()),
         );
-        let v1000_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_11.clone())
-                .push(v1000_x_3.clone()),
+        let v1006_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_11.clone())
+                .push(v1006_x_3.clone()),
         );
-        let v1000_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_12.clone())
-                .push(v1000_x_2.clone()),
+        let v1006_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_12.clone())
+                .push(v1006_x_2.clone()),
         );
-        let v916_x_2 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1000_x_13.clone())
-                .push(v1000_x_1.clone()),
+        let v922_x_2 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1006_x_13.clone())
+                .push(v1006_x_1.clone()),
         );
-        let v995_x_1 = c_l_std_time_dateformatsymbols_enus_closed_93();
-        let v995_x_2 = c_l_std_time_dateformatsymbols_enus_closed_92();
-        let v995_x_3 = c_l_std_time_dateformatsymbols_enus_closed_89();
-        let v995_x_4 = c_l_std_time_dateformatsymbols_enus_closed_88();
-        let v916_x_3 = lean_obj::Obj::new_ctor(
+        let v1001_x_1 = c_l_std_time_dateformatsymbols_enus_closed_93();
+        let v1001_x_2 = c_l_std_time_dateformatsymbols_enus_closed_92();
+        let v1001_x_3 = c_l_std_time_dateformatsymbols_enus_closed_89();
+        let v1001_x_4 = c_l_std_time_dateformatsymbols_enus_closed_88();
+        let v922_x_3 = lean_obj::Obj::new_ctor(
             0,
             [
-                v995_x_4.clone(),
-                v995_x_3.clone(),
-                v995_x_2.clone(),
-                v995_x_1.clone(),
+                v1001_x_4.clone(),
+                v1001_x_3.clone(),
+                v1001_x_2.clone(),
+                v1001_x_1.clone(),
             ],
             0,
         )
         .finish();
-        let v994_x_1 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
-        let v994_x_2 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
-        let v994_x_3 = c_l_std_time_dateformatsymbols_enus_closed_87();
-        let v994_x_4 = c_l_std_time_dateformatsymbols_enus_closed_86();
-        let v916_x_4 = lean_obj::Obj::new_ctor(
+        let v1000_x_1 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
+        let v1000_x_2 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
+        let v1000_x_3 = c_l_std_time_dateformatsymbols_enus_closed_87();
+        let v1000_x_4 = c_l_std_time_dateformatsymbols_enus_closed_86();
+        let v922_x_4 = lean_obj::Obj::new_ctor(
             0,
             [
-                v994_x_4.clone(),
-                v994_x_3.clone(),
-                v994_x_2.clone(),
-                v994_x_1.clone(),
+                v1000_x_4.clone(),
+                v1000_x_3.clone(),
+                v1000_x_2.clone(),
+                v1000_x_1.clone(),
             ],
             0,
         )
         .finish();
-        let v993_x_1 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
-        let v993_x_2 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
-        let v993_x_3 = c_l_std_time_dateformatsymbols_enus_closed_85();
-        let v993_x_4 = c_l_std_time_dateformatsymbols_enus_closed_84();
-        let v916_x_5 = lean_obj::Obj::new_ctor(
+        let v999_x_1 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15();
+        let v999_x_2 = c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12();
+        let v999_x_3 = c_l_std_time_dateformatsymbols_enus_closed_85();
+        let v999_x_4 = c_l_std_time_dateformatsymbols_enus_closed_84();
+        let v922_x_5 = lean_obj::Obj::new_ctor(
             0,
             [
-                v993_x_4.clone(),
-                v993_x_3.clone(),
-                v993_x_2.clone(),
-                v993_x_1.clone(),
+                v999_x_4.clone(),
+                v999_x_3.clone(),
+                v999_x_2.clone(),
+                v999_x_1.clone(),
             ],
             0,
         )
         .finish();
-        let v916_x_6 = c_l_std_time_dateformatsymbols_enus_closed_89();
-        let v916_x_7 = c_l_std_time_dateformatsymbols_enus_closed_88();
-        let v916_x_8 = c_l_std_time_dateformatsymbols_enus_closed_87();
-        let v916_x_9 = c_l_std_time_dateformatsymbols_enus_closed_86();
-        let v916_x_10 = c_l_std_time_dateformatsymbols_enus_closed_85();
-        let v916_x_11 = c_l_std_time_dateformatsymbols_enus_closed_84();
-        let v991_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("4"));
-        let v991_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("3"));
-        let v991_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("2"));
-        let v991_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("1"));
+        let v922_x_6 = c_l_std_time_dateformatsymbols_enus_closed_89();
+        let v922_x_7 = c_l_std_time_dateformatsymbols_enus_closed_88();
+        let v922_x_8 = c_l_std_time_dateformatsymbols_enus_closed_87();
+        let v922_x_9 = c_l_std_time_dateformatsymbols_enus_closed_86();
+        let v922_x_10 = c_l_std_time_dateformatsymbols_enus_closed_85();
+        let v922_x_11 = c_l_std_time_dateformatsymbols_enus_closed_84();
+        let v997_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("4"));
+        let v997_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("3"));
+        let v997_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("2"));
+        let v997_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("1"));
+        let _x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
+        let v997_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v997_x_7 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v997_x_6.clone())
+                .push(v997_x_4.clone()),
+        );
+        let v997_x_8 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v997_x_7.clone())
+                .push(v997_x_3.clone()),
+        );
+        let v997_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v997_x_8.clone())
+                .push(v997_x_2.clone()),
+        );
+        let v922_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v997_x_9.clone())
+                .push(v997_x_1.clone()),
+        );
+        let v991_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("4th quarter"));
+        let v991_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("3rd quarter"));
+        let v991_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("2nd quarter"));
+        let v991_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("1st quarter"));
         let _x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
         let v991_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v991_x_7 = lean_obj::Value::into_obj(
@@ -8180,446 +8258,424 @@ pub fn c_l_std_time_dateformatsymbols_enus() -> lean_obj::Obj {
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v991_x_8.clone())
                 .push(v991_x_2.clone()),
         );
-        let v916_x_12 = lean_obj::Value::into_obj(
+        let v922_x_13 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v991_x_9.clone())
                 .push(v991_x_1.clone()),
         );
-        let v985_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("4th quarter"));
-        let v985_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("3rd quarter"));
-        let v985_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("2nd quarter"));
-        let v985_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("1st quarter"));
+        let v986_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Q4"));
+        let v986_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Q3"));
+        let v986_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Q2"));
+        let v986_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Q1"));
         let _x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
-        let v985_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v985_x_7 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v985_x_6.clone())
-                .push(v985_x_4.clone()),
+        let v986_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v986_x_7 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v986_x_6.clone())
+                .push(v986_x_4.clone()),
         );
-        let v985_x_8 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v985_x_7.clone())
-                .push(v985_x_3.clone()),
+        let v986_x_8 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v986_x_7.clone())
+                .push(v986_x_3.clone()),
         );
-        let v985_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v985_x_8.clone())
-                .push(v985_x_2.clone()),
+        let v986_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v986_x_8.clone())
+                .push(v986_x_2.clone()),
         );
-        let v916_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v985_x_9.clone())
-                .push(v985_x_1.clone()),
+        let v922_x_14 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v986_x_9.clone())
+                .push(v986_x_1.clone()),
         );
-        let v980_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Q4"));
-        let v980_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Q3"));
-        let v980_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Q2"));
-        let v980_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Q1"));
-        let _x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
-        let v980_x_6 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v980_x_7 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_6.clone())
-                .push(v980_x_4.clone()),
-        );
-        let v980_x_8 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_7.clone())
-                .push(v980_x_3.clone()),
-        );
-        let v980_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_8.clone())
+        let v980_x_1 = c_l_std_time_dateformatsymbols_enus_closed_28();
+        let v980_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("B"));
+        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let v980_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v980_x_5 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_4.clone())
                 .push(v980_x_2.clone()),
         );
-        let v916_x_14 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_9.clone())
+        let v922_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v980_x_5.clone())
                 .push(v980_x_1.clone()),
         );
-        let v974_x_1 = c_l_std_time_dateformatsymbols_enus_closed_28();
-        let v974_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("B"));
+        let v978_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Anno Domini"));
+        let v978_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Before Christ"));
         let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let v974_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v974_x_5 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v974_x_4.clone())
-                .push(v974_x_2.clone()),
+        let v978_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v978_x_5 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v978_x_4.clone())
+                .push(v978_x_2.clone()),
         );
-        let v916_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v974_x_5.clone())
-                .push(v974_x_1.clone()),
+        let v922_x_16 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v978_x_5.clone())
+                .push(v978_x_1.clone()),
         );
-        let v972_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Anno Domini"));
-        let v972_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Before Christ"));
+        let v975_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("AD"));
+        let v975_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("BC"));
         let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let v972_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v972_x_5 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_4.clone())
+        let v975_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v975_x_5 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v975_x_4.clone())
+                .push(v975_x_2.clone()),
+        );
+        let v922_x_17 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v975_x_5.clone())
+                .push(v975_x_1.clone()),
+        );
+        let v972_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Su"));
+        let v972_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Sa"));
+        let v972_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Fr"));
+        let v972_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Th"));
+        let v972_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("We"));
+        let v972_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tu"));
+        let v972_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Mo"));
+        let _x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
+        let v972_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v972_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_9.clone())
+                .push(v972_x_7.clone()),
+        );
+        let v972_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_10.clone())
+                .push(v972_x_6.clone()),
+        );
+        let v972_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_11.clone())
+                .push(v972_x_5.clone()),
+        );
+        let v972_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_12.clone())
+                .push(v972_x_4.clone()),
+        );
+        let v972_x_14 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_13.clone())
+                .push(v972_x_3.clone()),
+        );
+        let v972_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_14.clone())
                 .push(v972_x_2.clone()),
         );
-        let v916_x_16 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_5.clone())
+        let v922_x_18 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v972_x_15.clone())
                 .push(v972_x_1.clone()),
         );
-        let v969_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("AD"));
-        let v969_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("BC"));
-        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let v969_x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v969_x_5 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v969_x_4.clone())
-                .push(v969_x_2.clone()),
-        );
-        let v916_x_17 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v969_x_5.clone())
-                .push(v969_x_1.clone()),
-        );
-        let v966_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Su"));
-        let v966_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Sa"));
-        let v966_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Fr"));
-        let v966_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Th"));
-        let v966_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("We"));
-        let v966_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tu"));
-        let v966_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Mo"));
-        let _x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
-        let v966_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v966_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_9.clone())
-                .push(v966_x_7.clone()),
-        );
-        let v966_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_10.clone())
-                .push(v966_x_6.clone()),
-        );
-        let v966_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_11.clone())
-                .push(v966_x_5.clone()),
-        );
-        let v966_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_12.clone())
-                .push(v966_x_4.clone()),
-        );
-        let v966_x_14 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_13.clone())
-                .push(v966_x_3.clone()),
-        );
-        let v966_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_14.clone())
-                .push(v966_x_2.clone()),
-        );
-        let v916_x_18 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v966_x_15.clone())
-                .push(v966_x_1.clone()),
-        );
-        let v957_x_1 = c_l_std_time_dateformatsymbols_enus_closed_29();
-        let v957_x_2 = c_l_std_time_dateformatsymbols_enus_closed_26();
-        let v957_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("W"));
-        let v957_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("T"));
-        let v957_x_5 = c_l_std_time_dateformatsymbols_enus_closed_27();
+        let v963_x_1 = c_l_std_time_dateformatsymbols_enus_closed_29();
+        let v963_x_2 = c_l_std_time_dateformatsymbols_enus_closed_26();
+        let v963_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("W"));
+        let v963_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("T"));
+        let v963_x_5 = c_l_std_time_dateformatsymbols_enus_closed_27();
         let _x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
-        let v957_x_7 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v957_x_8 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_7.clone())
-                .push(v957_x_5.clone()),
+        let v963_x_7 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v963_x_8 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_7.clone())
+                .push(v963_x_5.clone()),
         );
-        let v957_x_9 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_8.clone())
-                .push(v957_x_4.clone()),
+        let v963_x_9 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_8.clone())
+                .push(v963_x_4.clone()),
         );
-        let v957_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_9.clone())
-                .push(v957_x_3.clone()),
+        let v963_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_9.clone())
+                .push(v963_x_3.clone()),
         );
-        let v957_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_10.clone())
-                .push(v957_x_4.clone()),
+        let v963_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_10.clone())
+                .push(v963_x_4.clone()),
         );
-        let v957_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_11.clone())
-                .push(v957_x_2.clone()),
+        let v963_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_11.clone())
+                .push(v963_x_2.clone()),
         );
-        let v957_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_12.clone())
-                .push(v957_x_1.clone()),
+        let v963_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_12.clone())
+                .push(v963_x_1.clone()),
         );
-        let v916_x_19 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v957_x_13.clone())
-                .push(v957_x_1.clone()),
+        let v922_x_19 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v963_x_13.clone())
+                .push(v963_x_1.clone()),
         );
-        let v953_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Sun"));
-        let v953_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Sat"));
-        let v953_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Fri"));
-        let v953_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Thu"));
-        let v953_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Wed"));
-        let v953_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tue"));
-        let v953_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Mon"));
+        let v959_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Sun"));
+        let v959_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Sat"));
+        let v959_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Fri"));
+        let v959_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Thu"));
+        let v959_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Wed"));
+        let v959_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tue"));
+        let v959_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Mon"));
         let _x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
-        let v953_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v953_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_9.clone())
-                .push(v953_x_7.clone()),
+        let v959_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v959_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_9.clone())
+                .push(v959_x_7.clone()),
         );
-        let v953_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_10.clone())
-                .push(v953_x_6.clone()),
+        let v959_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_10.clone())
+                .push(v959_x_6.clone()),
         );
-        let v953_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_11.clone())
-                .push(v953_x_5.clone()),
+        let v959_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_11.clone())
+                .push(v959_x_5.clone()),
         );
-        let v953_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_12.clone())
-                .push(v953_x_4.clone()),
+        let v959_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_12.clone())
+                .push(v959_x_4.clone()),
         );
-        let v953_x_14 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_13.clone())
-                .push(v953_x_3.clone()),
+        let v959_x_14 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_13.clone())
+                .push(v959_x_3.clone()),
         );
-        let v953_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_14.clone())
-                .push(v953_x_2.clone()),
+        let v959_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_14.clone())
+                .push(v959_x_2.clone()),
         );
-        let v916_x_20 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v953_x_15.clone())
-                .push(v953_x_1.clone()),
+        let v922_x_20 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v959_x_15.clone())
+                .push(v959_x_1.clone()),
         );
-        let v945_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Sunday"));
-        let v945_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Saturday"));
-        let v945_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Friday"));
-        let v945_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Thursday"));
-        let v945_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Wednesday"));
-        let v945_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tuesday"));
-        let v945_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Monday"));
+        let v951_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Sunday"));
+        let v951_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Saturday"));
+        let v951_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Friday"));
+        let v951_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Thursday"));
+        let v951_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Wednesday"));
+        let v951_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Tuesday"));
+        let v951_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Monday"));
         let _x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
-        let v945_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v945_x_10 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_9.clone())
-                .push(v945_x_7.clone()),
+        let v951_x_9 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v951_x_10 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_9.clone())
+                .push(v951_x_7.clone()),
         );
-        let v945_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_10.clone())
-                .push(v945_x_6.clone()),
+        let v951_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_10.clone())
+                .push(v951_x_6.clone()),
         );
-        let v945_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_11.clone())
-                .push(v945_x_5.clone()),
+        let v951_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_11.clone())
+                .push(v951_x_5.clone()),
         );
-        let v945_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_12.clone())
-                .push(v945_x_4.clone()),
+        let v951_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_12.clone())
+                .push(v951_x_4.clone()),
         );
-        let v945_x_14 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_13.clone())
-                .push(v945_x_3.clone()),
+        let v951_x_14 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_13.clone())
+                .push(v951_x_3.clone()),
         );
-        let v945_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_14.clone())
-                .push(v945_x_2.clone()),
+        let v951_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_14.clone())
+                .push(v951_x_2.clone()),
         );
-        let v916_x_21 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v945_x_15.clone())
-                .push(v945_x_1.clone()),
+        let v922_x_21 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v951_x_15.clone())
+                .push(v951_x_1.clone()),
         );
-        let v937_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("D"));
-        let v937_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("N"));
-        let v937_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("O"));
-        let v937_x_4 = c_l_std_time_dateformatsymbols_enus_closed_29();
-        let v937_x_5 = c_l_std_time_dateformatsymbols_enus_closed_28();
-        let v937_x_6 = c_l_std_time_dateformatsymbols_enus_closed_27();
-        let v937_x_7 = c_l_std_time_dateformatsymbols_enus_closed_26();
-        let v937_x_8 = lean_obj::Value::into_obj(lean_obj::LString::new("J"));
+        let v943_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("D"));
+        let v943_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("N"));
+        let v943_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("O"));
+        let v943_x_4 = c_l_std_time_dateformatsymbols_enus_closed_29();
+        let v943_x_5 = c_l_std_time_dateformatsymbols_enus_closed_28();
+        let v943_x_6 = c_l_std_time_dateformatsymbols_enus_closed_27();
+        let v943_x_7 = c_l_std_time_dateformatsymbols_enus_closed_26();
+        let v943_x_8 = lean_obj::Value::into_obj(lean_obj::LString::new("J"));
         let _x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
-        let v937_x_10 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v937_x_11 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_10.clone())
-                .push(v937_x_8.clone()),
+        let v943_x_10 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v943_x_11 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_10.clone())
+                .push(v943_x_8.clone()),
         );
-        let v937_x_12 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_11.clone())
-                .push(v937_x_7.clone()),
+        let v943_x_12 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_11.clone())
+                .push(v943_x_7.clone()),
         );
-        let v937_x_13 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_12.clone())
-                .push(v937_x_6.clone()),
+        let v943_x_13 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_12.clone())
+                .push(v943_x_6.clone()),
         );
-        let v937_x_14 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_13.clone())
-                .push(v937_x_5.clone()),
+        let v943_x_14 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_13.clone())
+                .push(v943_x_5.clone()),
         );
+        let v943_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_14.clone())
+                .push(v943_x_6.clone()),
+        );
+        let v943_x_16 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_15.clone())
+                .push(v943_x_8.clone()),
+        );
+        let v943_x_17 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_16.clone())
+                .push(v943_x_8.clone()),
+        );
+        let v943_x_18 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_17.clone())
+                .push(v943_x_5.clone()),
+        );
+        let v943_x_19 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_18.clone())
+                .push(v943_x_4.clone()),
+        );
+        let v943_x_20 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_19.clone())
+                .push(v943_x_3.clone()),
+        );
+        let v943_x_21 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_20.clone())
+                .push(v943_x_2.clone()),
+        );
+        let v922_x_22 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v943_x_21.clone())
+                .push(v943_x_1.clone()),
+        );
+        let v937_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Dec"));
+        let v937_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Nov"));
+        let v937_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Oct"));
+        let v937_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Sep"));
+        let v937_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Aug"));
+        let v937_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Jul"));
+        let v937_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Jun"));
+        let v937_x_8 = c_l_std_time_dateformatsymbols_enus_closed_4();
+        let v937_x_9 = lean_obj::Value::into_obj(lean_obj::LString::new("Apr"));
+        let v937_x_10 = lean_obj::Value::into_obj(lean_obj::LString::new("Mar"));
+        let v937_x_11 = lean_obj::Value::into_obj(lean_obj::LString::new("Feb"));
+        let v937_x_12 = lean_obj::Value::into_obj(lean_obj::LString::new("Jan"));
+        let _x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
+        let v937_x_14 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
         let v937_x_15 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_14.clone())
-                .push(v937_x_6.clone()),
+                .push(v937_x_12.clone()),
         );
         let v937_x_16 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_15.clone())
-                .push(v937_x_8.clone()),
+                .push(v937_x_11.clone()),
         );
         let v937_x_17 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_16.clone())
-                .push(v937_x_8.clone()),
+                .push(v937_x_10.clone()),
         );
         let v937_x_18 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_17.clone())
-                .push(v937_x_5.clone()),
+                .push(v937_x_9.clone()),
         );
         let v937_x_19 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_18.clone())
-                .push(v937_x_4.clone()),
+                .push(v937_x_8.clone()),
         );
         let v937_x_20 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_19.clone())
-                .push(v937_x_3.clone()),
+                .push(v937_x_7.clone()),
         );
         let v937_x_21 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_20.clone())
+                .push(v937_x_6.clone()),
+        );
+        let v937_x_22 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_21.clone())
+                .push(v937_x_5.clone()),
+        );
+        let v937_x_23 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_22.clone())
+                .push(v937_x_4.clone()),
+        );
+        let v937_x_24 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_23.clone())
+                .push(v937_x_3.clone()),
+        );
+        let v937_x_25 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_24.clone())
                 .push(v937_x_2.clone()),
         );
-        let v916_x_22 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_21.clone())
+        let v922_x_23 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v937_x_25.clone())
                 .push(v937_x_1.clone()),
         );
-        let v931_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("Dec"));
-        let v931_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("Nov"));
-        let v931_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Oct"));
-        let v931_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("Sep"));
-        let v931_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("Aug"));
-        let v931_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("Jul"));
-        let v931_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("Jun"));
-        let v931_x_8 = c_l_std_time_dateformatsymbols_enus_closed_4();
-        let v931_x_9 = lean_obj::Value::into_obj(lean_obj::LString::new("Apr"));
-        let v931_x_10 = lean_obj::Value::into_obj(lean_obj::LString::new("Mar"));
-        let v931_x_11 = lean_obj::Value::into_obj(lean_obj::LString::new("Feb"));
-        let v931_x_12 = lean_obj::Value::into_obj(lean_obj::LString::new("Jan"));
+        let v924_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("December"));
+        let v924_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("November"));
+        let v924_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("October"));
+        let v924_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("September"));
+        let v924_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("August"));
+        let v924_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("July"));
+        let v924_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("June"));
+        let v924_x_8 = c_l_std_time_dateformatsymbols_enus_closed_4();
+        let v924_x_9 = lean_obj::Value::into_obj(lean_obj::LString::new("April"));
+        let v924_x_10 = lean_obj::Value::into_obj(lean_obj::LString::new("March"));
+        let v924_x_11 = lean_obj::Value::into_obj(lean_obj::LString::new("February"));
+        let v924_x_12 = lean_obj::Value::into_obj(lean_obj::LString::new("January"));
         let _x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
-        let v931_x_14 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v931_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_14.clone())
-                .push(v931_x_12.clone()),
+        let v924_x_14 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v924_x_15 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_14.clone())
+                .push(v924_x_12.clone()),
         );
-        let v931_x_16 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_15.clone())
-                .push(v931_x_11.clone()),
+        let v924_x_16 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_15.clone())
+                .push(v924_x_11.clone()),
         );
-        let v931_x_17 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_16.clone())
-                .push(v931_x_10.clone()),
+        let v924_x_17 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_16.clone())
+                .push(v924_x_10.clone()),
         );
-        let v931_x_18 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_17.clone())
-                .push(v931_x_9.clone()),
+        let v924_x_18 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_17.clone())
+                .push(v924_x_9.clone()),
         );
-        let v931_x_19 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_18.clone())
-                .push(v931_x_8.clone()),
+        let v924_x_19 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_18.clone())
+                .push(v924_x_8.clone()),
         );
-        let v931_x_20 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_19.clone())
-                .push(v931_x_7.clone()),
+        let v924_x_20 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_19.clone())
+                .push(v924_x_7.clone()),
         );
-        let v931_x_21 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_20.clone())
-                .push(v931_x_6.clone()),
+        let v924_x_21 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_20.clone())
+                .push(v924_x_6.clone()),
         );
-        let v931_x_22 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_21.clone())
-                .push(v931_x_5.clone()),
+        let v924_x_22 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_21.clone())
+                .push(v924_x_5.clone()),
         );
-        let v931_x_23 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_22.clone())
-                .push(v931_x_4.clone()),
+        let v924_x_23 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_22.clone())
+                .push(v924_x_4.clone()),
         );
-        let v931_x_24 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_23.clone())
-                .push(v931_x_3.clone()),
+        let v924_x_24 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_23.clone())
+                .push(v924_x_3.clone()),
         );
-        let v931_x_25 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_24.clone())
-                .push(v931_x_2.clone()),
+        let v924_x_25 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_24.clone())
+                .push(v924_x_2.clone()),
         );
-        let v916_x_23 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v931_x_25.clone())
-                .push(v931_x_1.clone()),
-        );
-        let v918_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("December"));
-        let v918_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("November"));
-        let v918_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("October"));
-        let v918_x_4 = lean_obj::Value::into_obj(lean_obj::LString::new("September"));
-        let v918_x_5 = lean_obj::Value::into_obj(lean_obj::LString::new("August"));
-        let v918_x_6 = lean_obj::Value::into_obj(lean_obj::LString::new("July"));
-        let v918_x_7 = lean_obj::Value::into_obj(lean_obj::LString::new("June"));
-        let v918_x_8 = c_l_std_time_dateformatsymbols_enus_closed_4();
-        let v918_x_9 = lean_obj::Value::into_obj(lean_obj::LString::new("April"));
-        let v918_x_10 = lean_obj::Value::into_obj(lean_obj::LString::new("March"));
-        let v918_x_11 = lean_obj::Value::into_obj(lean_obj::LString::new("February"));
-        let v918_x_12 = lean_obj::Value::into_obj(lean_obj::LString::new("January"));
-        let _x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
-        let v918_x_14 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v918_x_15 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_14.clone())
-                .push(v918_x_12.clone()),
-        );
-        let v918_x_16 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_15.clone())
-                .push(v918_x_11.clone()),
-        );
-        let v918_x_17 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_16.clone())
-                .push(v918_x_10.clone()),
-        );
-        let v918_x_18 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_17.clone())
-                .push(v918_x_9.clone()),
-        );
-        let v918_x_19 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_18.clone())
-                .push(v918_x_8.clone()),
-        );
-        let v918_x_20 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_19.clone())
-                .push(v918_x_7.clone()),
-        );
-        let v918_x_21 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_20.clone())
-                .push(v918_x_6.clone()),
-        );
-        let v918_x_22 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_21.clone())
-                .push(v918_x_5.clone()),
-        );
-        let v918_x_23 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_22.clone())
-                .push(v918_x_4.clone()),
-        );
-        let v918_x_24 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_23.clone())
-                .push(v918_x_3.clone()),
-        );
-        let v918_x_25 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_24.clone())
-                .push(v918_x_2.clone()),
-        );
-        let v916_x_24 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v918_x_25.clone())
-                .push(v918_x_1.clone()),
+        let v922_x_24 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v924_x_25.clone())
+                .push(v924_x_1.clone()),
         );
         lean_obj::Obj::new_ctor(
             0,
             [
-                v916_x_24.clone(),
-                v916_x_23.clone(),
-                v916_x_22.clone(),
-                v916_x_21.clone(),
-                v916_x_20.clone(),
-                v916_x_19.clone(),
-                v916_x_18.clone(),
-                v916_x_17.clone(),
-                v916_x_16.clone(),
-                v916_x_15.clone(),
-                v916_x_14.clone(),
-                v916_x_13.clone(),
-                v916_x_12.clone(),
-                v916_x_11.clone(),
-                v916_x_10.clone(),
-                v916_x_9.clone(),
-                v916_x_8.clone(),
-                v916_x_7.clone(),
-                v916_x_6.clone(),
-                v916_x_5.clone(),
-                v916_x_4.clone(),
-                v916_x_3.clone(),
-                v916_x_2.clone(),
-                v916_x_2.clone(),
-                v916_x_1.clone(),
+                v922_x_24.clone(),
+                v922_x_23.clone(),
+                v922_x_22.clone(),
+                v922_x_21.clone(),
+                v922_x_20.clone(),
+                v922_x_19.clone(),
+                v922_x_18.clone(),
+                v922_x_17.clone(),
+                v922_x_16.clone(),
+                v922_x_15.clone(),
+                v922_x_14.clone(),
+                v922_x_13.clone(),
+                v922_x_12.clone(),
+                v922_x_11.clone(),
+                v922_x_10.clone(),
+                v922_x_9.clone(),
+                v922_x_8.clone(),
+                v922_x_7.clone(),
+                v922_x_6.clone(),
+                v922_x_5.clone(),
+                v922_x_4.clone(),
+                v922_x_3.clone(),
+                v922_x_2.clone(),
+                v922_x_2.clone(),
+                v922_x_1.clone(),
             ],
             0,
         )
@@ -8883,16 +8939,16 @@ pub fn c_l_std_time_day_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Day.instInhabitedOrdinal`
 pub fn c_l_std_time_day_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1025_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
-        let v1024_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
-        let v1023_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
-        let v1022_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
-        let v1021_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
-        let v1022_x_2 = f_lean_int_sub(&v1021_x_1, &v1021_x_1);
-        let v1023_x_2 = f_lean_int_emod(&v1022_x_2, &v1022_x_1);
-        let v1024_x_2 = f_lean_int_add(&v1023_x_2, &v1023_x_1);
-        let v1025_x_2 = f_lean_int_emod(&v1024_x_2, &v1024_x_1);
-        f_lean_int_add(&v1025_x_2, &v1025_x_1)
+        let v1031_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v1030_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v1029_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v1028_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
+        let v1027_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v1028_x_2 = f_lean_int_sub(&v1027_x_1, &v1027_x_1);
+        let v1029_x_2 = f_lean_int_emod(&v1028_x_2, &v1028_x_1);
+        let v1030_x_2 = f_lean_int_add(&v1029_x_2, &v1029_x_1);
+        let v1031_x_2 = f_lean_int_emod(&v1030_x_2, &v1030_x_1);
+        f_lean_int_add(&v1031_x_2, &v1031_x_1)
     });
     V.get().clone()
 }
@@ -8945,12 +9001,12 @@ fn c_l_std_time_day_instofnatordinal_aux_1_closed_0() -> lean_obj::Obj {
 fn c_l_std_time_day_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
-        let v1029_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
-        let v1027_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
-        let v1028_x_1 = f_lean_nat_to_int(v1027_x_1.clone());
-        let v1028_x_2 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
-        let v1029_x_2 = f_lean_int_add(&v1028_x_2, &v1028_x_1);
-        let x_2 = f_lean_int_sub(&v1029_x_2, &v1029_x_1);
+        let v1035_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v1033_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
+        let v1034_x_1 = f_lean_nat_to_int(v1033_x_1.clone());
+        let v1034_x_2 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
+        let v1035_x_2 = f_lean_int_add(&v1034_x_2, &v1034_x_1);
+        let x_2 = f_lean_int_sub(&v1035_x_2, &v1035_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -9031,70 +9087,7 @@ fn c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2() -> lean_obj::Obj {
 /// `Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_26`
 fn c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1039_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
-        let v1039_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9();
-        let v1039_x_3 = lean_obj::Obj::boxed(2);
-        let v1040_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1039_x_3.clone(), v1039_x_2.clone(), v1039_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1040_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
-        let v1041_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1040_x_2.clone())
-                .push(v1040_x_1.clone()),
-        );
-        let v1038_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
-        let v1038_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
-        let v1038_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
-        let v1038_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
-        let v1041_x_2 = f_l_lean_name_mkstr4(
-            v1038_x_4.clone(),
-            v1038_x_3.clone(),
-            v1038_x_2.clone(),
-            v1038_x_1.clone(),
-        );
-        let v1041_x_3 = lean_obj::Obj::boxed(2);
-        let v1042_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1041_x_3.clone(), v1041_x_2.clone(), v1041_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1035_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
-        let v1036_x_1 = f_l_lean_mkatom(v1035_x_1.clone());
-        let v1036_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
-        let v1042_x_2 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1036_x_2.clone())
-                .push(v1036_x_1.clone()),
-        );
-        let v1043_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1042_x_2.clone())
-                .push(v1042_x_1.clone()),
-        );
-        let v1034_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
-        let v1034_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
-        let v1034_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
-        let v1034_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
-        let v1043_x_2 = f_l_lean_name_mkstr4(
-            v1034_x_4.clone(),
-            v1034_x_3.clone(),
-            v1034_x_2.clone(),
-            v1034_x_1.clone(),
-        );
-        let v1043_x_3 = lean_obj::Obj::boxed(2);
-        let v1044_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1043_x_3.clone(), v1043_x_2.clone(), v1043_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1044_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
-        let v1045_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1044_x_2.clone())
-                .push(v1044_x_1.clone()),
-        );
+        let v1045_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
         let v1045_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9();
         let v1045_x_3 = lean_obj::Obj::boxed(2);
         let v1046_x_1 = lean_obj::Obj::new_ctor(
@@ -9108,15 +9101,15 @@ fn c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() -> lean_obj::Obj {
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1046_x_2.clone())
                 .push(v1046_x_1.clone()),
         );
-        let v1052_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
-        let v1052_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
-        let v1052_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
-        let v1052_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v1044_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
+        let v1044_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v1044_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v1044_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
         let v1047_x_2 = f_l_lean_name_mkstr4(
-            v1052_x_4.clone(),
-            v1052_x_3.clone(),
-            v1052_x_2.clone(),
-            v1052_x_1.clone(),
+            v1044_x_4.clone(),
+            v1044_x_3.clone(),
+            v1044_x_2.clone(),
+            v1044_x_1.clone(),
         );
         let v1047_x_3 = lean_obj::Obj::boxed(2);
         let v1048_x_1 = lean_obj::Obj::new_ctor(
@@ -9125,20 +9118,83 @@ fn c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() -> lean_obj::Obj {
             0,
         )
         .finish();
-        let v1048_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
-        let x_1 = lean_obj::Value::into_obj(
+        let v1041_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
+        let v1042_x_1 = f_l_lean_mkatom(v1041_x_1.clone());
+        let v1042_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v1048_x_2 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1042_x_2.clone())
+                .push(v1042_x_1.clone()),
+        );
+        let v1049_x_1 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1048_x_2.clone())
                 .push(v1048_x_1.clone()),
         );
-        let v1050_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
-        let v1050_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
-        let v1050_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
-        let v1050_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v1040_x_1 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10();
+        let v1040_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v1040_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v1040_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v1049_x_2 = f_l_lean_name_mkstr4(
+            v1040_x_4.clone(),
+            v1040_x_3.clone(),
+            v1040_x_2.clone(),
+            v1040_x_1.clone(),
+        );
+        let v1049_x_3 = lean_obj::Obj::boxed(2);
+        let v1050_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1049_x_3.clone(), v1049_x_2.clone(), v1049_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1050_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v1051_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1050_x_2.clone())
+                .push(v1050_x_1.clone()),
+        );
+        let v1051_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9();
+        let v1051_x_3 = lean_obj::Obj::boxed(2);
+        let v1052_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1051_x_3.clone(), v1051_x_2.clone(), v1051_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1052_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let v1053_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1052_x_2.clone())
+                .push(v1052_x_1.clone()),
+        );
+        let v1058_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
+        let v1058_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v1058_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v1058_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
+        let v1053_x_2 = f_l_lean_name_mkstr4(
+            v1058_x_4.clone(),
+            v1058_x_3.clone(),
+            v1058_x_2.clone(),
+            v1058_x_1.clone(),
+        );
+        let v1053_x_3 = lean_obj::Obj::boxed(2);
+        let v1054_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1053_x_3.clone(), v1053_x_2.clone(), v1053_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1054_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5();
+        let x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1054_x_2.clone())
+                .push(v1054_x_1.clone()),
+        );
+        let v1056_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
+        let v1056_x_2 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_2();
+        let v1056_x_3 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1();
+        let v1056_x_4 = c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0();
         let x_2 = f_l_lean_name_mkstr4(
-            v1050_x_4.clone(),
-            v1050_x_3.clone(),
-            v1050_x_2.clone(),
-            v1050_x_1.clone(),
+            v1056_x_4.clone(),
+            v1056_x_3.clone(),
+            v1056_x_2.clone(),
+            v1056_x_1.clone(),
         );
         let x_3 = lean_obj::Obj::boxed(2);
         lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
@@ -9189,14 +9245,14 @@ fn c_l_std_time_duration_instcoeoffset_1_closed_0() -> lean_obj::Obj {
 /// `Std.Time.Duration.instCoeOffset_2`
 pub fn c_l_std_time_duration_instcoeoffset_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1055_x_1 = lean_obj::Value::into_obj(p_l_std_time_minute_offset_toseconds_boxed_0());
-        let v1055_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
+        let v1061_x_1 = lean_obj::Value::into_obj(p_l_std_time_minute_offset_toseconds_boxed_0());
+        let v1061_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
         lean_obj::Value::into_obj(p_l_function_comp_5(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1055_x_2.clone(),
-            v1055_x_1.clone(),
+            v1061_x_2.clone(),
+            v1061_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -9205,14 +9261,14 @@ pub fn c_l_std_time_duration_instcoeoffset_2() -> lean_obj::Obj {
 /// `Std.Time.Duration.instCoeOffset_3`
 pub fn c_l_std_time_duration_instcoeoffset_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1057_x_1 = lean_obj::Value::into_obj(p_l_std_time_hour_offset_toseconds_boxed_0());
-        let v1057_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
+        let v1063_x_1 = lean_obj::Value::into_obj(p_l_std_time_hour_offset_toseconds_boxed_0());
+        let v1063_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
         lean_obj::Value::into_obj(p_l_function_comp_5(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1057_x_2.clone(),
-            v1057_x_1.clone(),
+            v1063_x_2.clone(),
+            v1063_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -9221,22 +9277,22 @@ pub fn c_l_std_time_duration_instcoeoffset_3() -> lean_obj::Obj {
 /// `Std.Time.Duration.instCoeOffset_4`
 pub fn c_l_std_time_duration_instcoeoffset_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1059_x_1 = lean_obj::Value::into_obj(p_l_std_time_week_offset_todays_boxed_0());
-        let v1059_x_2 = c_l_std_time_duration_instcoeoffset_4_closed_0();
-        let v1060_x_1 = lean_obj::Value::into_obj(p_l_function_comp_5(
+        let v1065_x_1 = lean_obj::Value::into_obj(p_l_std_time_week_offset_todays_boxed_0());
+        let v1065_x_2 = c_l_std_time_duration_instcoeoffset_4_closed_0();
+        let v1066_x_1 = lean_obj::Value::into_obj(p_l_function_comp_5(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1059_x_2.clone(),
-            v1059_x_1.clone(),
+            v1065_x_2.clone(),
+            v1065_x_1.clone(),
         ));
-        let v1060_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
+        let v1066_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
         lean_obj::Value::into_obj(p_l_function_comp_5(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1060_x_2.clone(),
-            v1060_x_1.clone(),
+            v1066_x_2.clone(),
+            v1066_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -9253,14 +9309,14 @@ fn c_l_std_time_duration_instcoeoffset_4_closed_0() -> lean_obj::Obj {
 /// `Std.Time.Duration.instCoeOffset_5`
 pub fn c_l_std_time_duration_instcoeoffset_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1061_x_1 = c_l_std_time_duration_instcoeoffset_4_closed_0();
-        let v1061_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
+        let v1067_x_1 = c_l_std_time_duration_instcoeoffset_4_closed_0();
+        let v1067_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
         lean_obj::Value::into_obj(p_l_function_comp_5(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1061_x_2.clone(),
-            v1061_x_1.clone(),
+            v1067_x_2.clone(),
+            v1067_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -9441,18 +9497,18 @@ pub fn c_l_std_time_duration_instlt() -> lean_obj::Obj {
 /// `Std.Time.Formats.americanDate`
 pub fn c_l_std_time_formats_americandate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1083_x_1 = c_l_std_time_formats_americandate_closed_1();
-        let v1083_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1084_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1083_x_2.clone(), v1083_x_1.clone()], 0).finish();
-        let v1084_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1085_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1084_x_2.clone(), v1084_x_1.clone()], 0).finish();
-        let v1085_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1086_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1085_x_2.clone(), v1085_x_1.clone()], 0).finish();
-        let v1086_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1086_x_2.clone(), v1086_x_1.clone()], 0).finish()
+        let v1089_x_1 = c_l_std_time_formats_americandate_closed_1();
+        let v1089_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1090_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1089_x_2.clone(), v1089_x_1.clone()], 0).finish();
+        let v1090_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1091_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1090_x_2.clone(), v1090_x_1.clone()], 0).finish();
+        let v1091_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1092_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1091_x_2.clone(), v1091_x_1.clone()], 0).finish();
+        let v1092_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1092_x_2.clone(), v1092_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9480,14 +9536,14 @@ fn c_l_std_time_formats_americandate_closed_1() -> lean_obj::Obj {
 /// `Std.Time.Formats.ascTime`
 pub fn c_l_std_time_formats_asctime() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1093_x_1 = c_l_std_time_formats_asctime_closed_15();
-        let v1087_x_1 = 0u8;
-        let v1088_x_1 = lean_obj::Obj::new_ctor(12, [], 1).u8(0, v1087_x_1).finish();
-        let v1093_x_2 = lean_obj::Obj::new_ctor(1, [v1088_x_1.clone()], 0).finish();
-        let v1094_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1093_x_2.clone(), v1093_x_1.clone()], 0).finish();
-        let v1094_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1094_x_2.clone(), v1094_x_1.clone()], 0).finish()
+        let v1099_x_1 = c_l_std_time_formats_asctime_closed_15();
+        let v1093_x_1 = 0u8;
+        let v1094_x_1 = lean_obj::Obj::new_ctor(12, [], 1).u8(0, v1093_x_1).finish();
+        let v1099_x_2 = lean_obj::Obj::new_ctor(1, [v1094_x_1.clone()], 0).finish();
+        let v1100_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1099_x_2.clone(), v1099_x_1.clone()], 0).finish();
+        let v1100_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1100_x_2.clone(), v1100_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9495,27 +9551,27 @@ pub fn c_l_std_time_formats_asctime() -> lean_obj::Obj {
 /// `Std.Time.Formats.ascTime._closed_12`
 fn c_l_std_time_formats_asctime_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1096_x_1 = c_l_std_time_formats_americandate_closed_0();
+        let v1102_x_1 = c_l_std_time_formats_americandate_closed_0();
+        let v1102_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1103_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1102_x_2.clone(), v1102_x_1.clone()], 0).finish();
+        let v1103_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1104_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1103_x_2.clone(), v1103_x_1.clone()], 0).finish();
+        let v1104_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1105_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1104_x_2.clone(), v1104_x_1.clone()], 0).finish();
+        let v1105_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1106_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1105_x_2.clone(), v1105_x_1.clone()], 0).finish();
+        let v1106_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1095_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1106_x_2.clone(), v1106_x_1.clone()], 0).finish();
+        let v1095_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1096_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1095_x_2.clone(), v1095_x_1.clone()], 0).finish();
         let v1096_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1097_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1096_x_2.clone(), v1096_x_1.clone()], 0).finish();
-        let v1097_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1098_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1097_x_2.clone(), v1097_x_1.clone()], 0).finish();
-        let v1098_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1099_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1098_x_2.clone(), v1098_x_1.clone()], 0).finish();
-        let v1099_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1100_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1099_x_2.clone(), v1099_x_1.clone()], 0).finish();
-        let v1100_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1089_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1100_x_2.clone(), v1100_x_1.clone()], 0).finish();
-        let v1089_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1090_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1089_x_2.clone(), v1089_x_1.clone()], 0).finish();
-        let v1090_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1090_x_2.clone(), v1090_x_1.clone()], 0).finish();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1096_x_2.clone(), v1096_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_longdateformat_closed_8();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -9525,12 +9581,12 @@ fn c_l_std_time_formats_asctime_closed_12() -> lean_obj::Obj {
 /// `Std.Time.Formats.ascTime._closed_15`
 fn c_l_std_time_formats_asctime_closed_15() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1091_x_1 = c_l_std_time_formats_asctime_closed_12();
-        let v1091_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1092_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1091_x_2.clone(), v1091_x_1.clone()], 0).finish();
-        let v1092_x_2 = c_l_std_time_formats_asctime_closed_4();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1092_x_2.clone(), v1092_x_1.clone()], 0).finish();
+        let v1097_x_1 = c_l_std_time_formats_asctime_closed_12();
+        let v1097_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1098_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1097_x_2.clone(), v1097_x_1.clone()], 0).finish();
+        let v1098_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1098_x_2.clone(), v1098_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_time12hour_closed_3();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -9550,8 +9606,8 @@ fn c_l_std_time_formats_asctime_closed_2() -> lean_obj::Obj {
 /// `Std.Time.Formats.ascTime._closed_4`
 fn c_l_std_time_formats_asctime_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1095_x_1 = c_l_std_time_formats_asctime_closed_2();
-        let x_1 = lean_obj::Obj::new_ctor(4, [v1095_x_1.clone()], 0).finish();
+        let v1101_x_1 = c_l_std_time_formats_asctime_closed_2();
+        let x_1 = lean_obj::Obj::new_ctor(4, [v1101_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9560,27 +9616,27 @@ fn c_l_std_time_formats_asctime_closed_4() -> lean_obj::Obj {
 /// `Std.Time.Formats.dateTime24Hour`
 pub fn c_l_std_time_formats_datetime24hour() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1102_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
-        let v1102_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1103_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1102_x_2.clone(), v1102_x_1.clone()], 0).finish();
-        let v1103_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1104_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1103_x_2.clone(), v1103_x_1.clone()], 0).finish();
-        let v1104_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1105_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1104_x_2.clone(), v1104_x_1.clone()], 0).finish();
-        let v1105_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1106_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1105_x_2.clone(), v1105_x_1.clone()], 0).finish();
-        let v1106_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1107_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1106_x_2.clone(), v1106_x_1.clone()], 0).finish();
-        let v1107_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1108_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1107_x_2.clone(), v1107_x_1.clone()], 0).finish();
-        let v1108_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1108_x_2.clone(), v1108_x_1.clone()], 0).finish()
+        let v1108_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v1108_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1109_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1108_x_2.clone(), v1108_x_1.clone()], 0).finish();
+        let v1109_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1110_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1109_x_2.clone(), v1109_x_1.clone()], 0).finish();
+        let v1110_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1111_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1110_x_2.clone(), v1110_x_1.clone()], 0).finish();
+        let v1111_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1112_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1111_x_2.clone(), v1111_x_1.clone()], 0).finish();
+        let v1112_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1113_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1112_x_2.clone(), v1112_x_1.clone()], 0).finish();
+        let v1113_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1114_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1113_x_2.clone(), v1113_x_1.clone()], 0).finish();
+        let v1114_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1114_x_2.clone(), v1114_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9597,24 +9653,24 @@ fn c_l_std_time_formats_datetime24hour_closed_1() -> lean_obj::Obj {
 /// `Std.Time.Formats.dateTime24Hour._closed_10`
 fn c_l_std_time_formats_datetime24hour_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1110_x_1 = lean_obj::Obj::boxed(0);
-        let v1110_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
-        let v1111_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1110_x_2.clone(), v1110_x_1.clone()], 0).finish();
-        let v1111_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
-        let v1112_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1111_x_2.clone(), v1111_x_1.clone()], 0).finish();
-        let v1112_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1113_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1112_x_2.clone(), v1112_x_1.clone()], 0).finish();
-        let v1113_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1114_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1113_x_2.clone(), v1113_x_1.clone()], 0).finish();
-        let v1114_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1115_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1114_x_2.clone(), v1114_x_1.clone()], 0).finish();
-        let v1115_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1115_x_2.clone(), v1115_x_1.clone()], 0).finish();
+        let v1116_x_1 = lean_obj::Obj::boxed(0);
+        let v1116_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v1117_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1116_x_2.clone(), v1116_x_1.clone()], 0).finish();
+        let v1117_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v1118_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1117_x_2.clone(), v1117_x_1.clone()], 0).finish();
+        let v1118_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1119_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1118_x_2.clone(), v1118_x_1.clone()], 0).finish();
+        let v1119_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1120_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1119_x_2.clone(), v1119_x_1.clone()], 0).finish();
+        let v1120_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1121_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1120_x_2.clone(), v1120_x_1.clone()], 0).finish();
+        let v1121_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1121_x_2.clone(), v1121_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_iso8601_closed_13();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -9624,8 +9680,8 @@ fn c_l_std_time_formats_datetime24hour_closed_10() -> lean_obj::Obj {
 /// `Std.Time.Formats.dateTime24Hour._closed_3`
 fn c_l_std_time_formats_datetime24hour_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1109_x_1 = lean_obj::Obj::boxed(0);
-        let x_1 = lean_obj::Obj::new_ctor(25, [v1109_x_1.clone()], 0).finish();
+        let v1115_x_1 = lean_obj::Obj::boxed(0);
+        let x_1 = lean_obj::Obj::new_ctor(25, [v1115_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9634,48 +9690,48 @@ fn c_l_std_time_formats_datetime24hour_closed_3() -> lean_obj::Obj {
 /// `Std.Time.Formats.dateTimeWithZone`
 pub fn c_l_std_time_formats_datetimewithzone() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1125_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
-        let v1125_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v1131_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
+        let v1131_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v1132_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1131_x_2.clone(), v1131_x_1.clone()], 0).finish();
+        let v1132_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v1133_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1132_x_2.clone(), v1132_x_1.clone()], 0).finish();
+        let v1133_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1134_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1133_x_2.clone(), v1133_x_1.clone()], 0).finish();
+        let v1134_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1135_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1134_x_2.clone(), v1134_x_1.clone()], 0).finish();
+        let v1135_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1136_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1135_x_2.clone(), v1135_x_1.clone()], 0).finish();
+        let v1136_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1137_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1136_x_2.clone(), v1136_x_1.clone()], 0).finish();
+        let v1137_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1124_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1137_x_2.clone(), v1137_x_1.clone()], 0).finish();
+        let v1124_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1125_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1124_x_2.clone(), v1124_x_1.clone()], 0).finish();
+        let v1125_x_2 = c_l_std_time_formats_iso8601_closed_9();
         let v1126_x_1 =
             lean_obj::Obj::new_ctor(1, [v1125_x_2.clone(), v1125_x_1.clone()], 0).finish();
-        let v1126_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v1126_x_2 = c_l_std_time_formats_iso8601_closed_4();
         let v1127_x_1 =
             lean_obj::Obj::new_ctor(1, [v1126_x_2.clone(), v1126_x_1.clone()], 0).finish();
-        let v1127_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1127_x_2 = c_l_std_time_formats_iso8601_closed_7();
         let v1128_x_1 =
             lean_obj::Obj::new_ctor(1, [v1127_x_2.clone(), v1127_x_1.clone()], 0).finish();
-        let v1128_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1128_x_2 = c_l_std_time_formats_iso8601_closed_4();
         let v1129_x_1 =
             lean_obj::Obj::new_ctor(1, [v1128_x_2.clone(), v1128_x_1.clone()], 0).finish();
-        let v1129_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1129_x_2 = c_l_std_time_formats_iso8601_closed_2();
         let v1130_x_1 =
             lean_obj::Obj::new_ctor(1, [v1129_x_2.clone(), v1129_x_1.clone()], 0).finish();
-        let v1130_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1131_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1130_x_2.clone(), v1130_x_1.clone()], 0).finish();
-        let v1131_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1118_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1131_x_2.clone(), v1131_x_1.clone()], 0).finish();
-        let v1118_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1119_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1118_x_2.clone(), v1118_x_1.clone()], 0).finish();
-        let v1119_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1120_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1119_x_2.clone(), v1119_x_1.clone()], 0).finish();
-        let v1120_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1121_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1120_x_2.clone(), v1120_x_1.clone()], 0).finish();
-        let v1121_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1122_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1121_x_2.clone(), v1121_x_1.clone()], 0).finish();
-        let v1122_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1123_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1122_x_2.clone(), v1122_x_1.clone()], 0).finish();
-        let v1123_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1124_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1123_x_2.clone(), v1123_x_1.clone()], 0).finish();
-        let v1124_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1124_x_2.clone(), v1124_x_1.clone()], 0).finish()
+        let v1130_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1130_x_2.clone(), v1130_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9684,9 +9740,9 @@ pub fn c_l_std_time_formats_datetimewithzone() -> lean_obj::Obj {
 fn c_l_std_time_formats_datetimewithzone_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
-        let v1116_x_1 = 0u8;
-        let v1117_x_1 = lean_obj::Obj::new_ctor(35, [], 1).u8(0, v1116_x_1).finish();
-        let x_2 = lean_obj::Obj::new_ctor(1, [v1117_x_1.clone()], 0).finish();
+        let v1122_x_1 = 0u8;
+        let v1123_x_1 = lean_obj::Obj::new_ctor(35, [], 1).u8(0, v1122_x_1).finish();
+        let x_2 = lean_obj::Obj::new_ctor(1, [v1123_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9695,18 +9751,18 @@ fn c_l_std_time_formats_datetimewithzone_closed_2() -> lean_obj::Obj {
 /// `Std.Time.Formats.europeanDate`
 pub fn c_l_std_time_formats_europeandate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1132_x_1 = c_l_std_time_formats_americandate_closed_1();
-        let v1132_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1133_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1132_x_2.clone(), v1132_x_1.clone()], 0).finish();
-        let v1133_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1134_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1133_x_2.clone(), v1133_x_1.clone()], 0).finish();
-        let v1134_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1135_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1134_x_2.clone(), v1134_x_1.clone()], 0).finish();
-        let v1135_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1135_x_2.clone(), v1135_x_1.clone()], 0).finish()
+        let v1138_x_1 = c_l_std_time_formats_americandate_closed_1();
+        let v1138_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1139_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1138_x_2.clone(), v1138_x_1.clone()], 0).finish();
+        let v1139_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1140_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1139_x_2.clone(), v1139_x_1.clone()], 0).finish();
+        let v1140_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1141_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1140_x_2.clone(), v1140_x_1.clone()], 0).finish();
+        let v1141_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1141_x_2.clone(), v1141_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9714,30 +9770,30 @@ pub fn c_l_std_time_formats_europeandate() -> lean_obj::Obj {
 /// `Std.Time.Formats.httpDate`
 pub fn c_l_std_time_formats_httpdate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1138_x_1 = c_l_std_time_formats_httpdate_closed_9();
-        let v1138_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1139_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1138_x_2.clone(), v1138_x_1.clone()], 0).finish();
-        let v1139_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1140_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1139_x_2.clone(), v1139_x_1.clone()], 0).finish();
-        let v1140_x_2 = c_l_std_time_formats_asctime_closed_4();
-        let v1141_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1140_x_2.clone(), v1140_x_1.clone()], 0).finish();
-        let v1141_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1142_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1141_x_2.clone(), v1141_x_1.clone()], 0).finish();
-        let v1142_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1143_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1142_x_2.clone(), v1142_x_1.clone()], 0).finish();
-        let v1143_x_2 = c_l_std_time_formats_longdateformat_closed_3();
-        let v1144_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1143_x_2.clone(), v1143_x_1.clone()], 0).finish();
-        let v1144_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v1144_x_1 = c_l_std_time_formats_httpdate_closed_9();
+        let v1144_x_2 = c_l_std_time_formats_iso8601_closed_2();
         let v1145_x_1 =
             lean_obj::Obj::new_ctor(1, [v1144_x_2.clone(), v1144_x_1.clone()], 0).finish();
-        let v1145_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1145_x_2.clone(), v1145_x_1.clone()], 0).finish()
+        let v1145_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1146_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1145_x_2.clone(), v1145_x_1.clone()], 0).finish();
+        let v1146_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v1147_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1146_x_2.clone(), v1146_x_1.clone()], 0).finish();
+        let v1147_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1148_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1147_x_2.clone(), v1147_x_1.clone()], 0).finish();
+        let v1148_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1149_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1148_x_2.clone(), v1148_x_1.clone()], 0).finish();
+        let v1149_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1150_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1149_x_2.clone(), v1149_x_1.clone()], 0).finish();
+        let v1150_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v1151_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1150_x_2.clone(), v1150_x_1.clone()], 0).finish();
+        let v1151_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1151_x_2.clone(), v1151_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9745,28 +9801,28 @@ pub fn c_l_std_time_formats_httpdate() -> lean_obj::Obj {
 /// `Std.Time.Formats.httpDate._closed_9`
 fn c_l_std_time_formats_httpdate_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1146_x_1 = lean_obj::Obj::boxed(0);
-        let v1137_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("GMT"));
-        let v1146_x_2 = lean_obj::Obj::new_ctor(0, [v1137_x_1.clone()], 0).finish();
-        let v1147_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1146_x_2.clone(), v1146_x_1.clone()], 0).finish();
-        let v1147_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1148_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1147_x_2.clone(), v1147_x_1.clone()], 0).finish();
-        let v1148_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1149_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1148_x_2.clone(), v1148_x_1.clone()], 0).finish();
-        let v1149_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1150_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1149_x_2.clone(), v1149_x_1.clone()], 0).finish();
-        let v1150_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1151_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1150_x_2.clone(), v1150_x_1.clone()], 0).finish();
-        let v1151_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1152_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1151_x_2.clone(), v1151_x_1.clone()], 0).finish();
-        let v1152_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1152_x_2.clone(), v1152_x_1.clone()], 0).finish();
+        let v1152_x_1 = lean_obj::Obj::boxed(0);
+        let v1143_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("GMT"));
+        let v1152_x_2 = lean_obj::Obj::new_ctor(0, [v1143_x_1.clone()], 0).finish();
+        let v1153_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1152_x_2.clone(), v1152_x_1.clone()], 0).finish();
+        let v1153_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1154_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1153_x_2.clone(), v1153_x_1.clone()], 0).finish();
+        let v1154_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1155_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1154_x_2.clone(), v1154_x_1.clone()], 0).finish();
+        let v1155_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1156_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1155_x_2.clone(), v1155_x_1.clone()], 0).finish();
+        let v1156_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1157_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1156_x_2.clone(), v1156_x_1.clone()], 0).finish();
+        let v1157_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1158_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1157_x_2.clone(), v1157_x_1.clone()], 0).finish();
+        let v1158_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1158_x_2.clone(), v1158_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_time12hour_closed_3();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -9776,47 +9832,47 @@ fn c_l_std_time_formats_httpdate_closed_9() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601`
 pub fn c_l_std_time_formats_iso8601() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1161_x_1 = lean_obj::Obj::boxed(0);
-        let v1159_x_1 = 2u8;
-        let v1160_x_1 = lean_obj::Obj::new_ctor(33, [], 1).u8(0, v1159_x_1).finish();
-        let v1161_x_2 = lean_obj::Obj::new_ctor(1, [v1160_x_1.clone()], 0).finish();
-        let v1162_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1161_x_2.clone(), v1161_x_1.clone()], 0).finish();
-        let v1162_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1163_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1162_x_2.clone(), v1162_x_1.clone()], 0).finish();
-        let v1163_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1164_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1163_x_2.clone(), v1163_x_1.clone()], 0).finish();
-        let v1164_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1165_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1164_x_2.clone(), v1164_x_1.clone()], 0).finish();
-        let v1165_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1166_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1165_x_2.clone(), v1165_x_1.clone()], 0).finish();
-        let v1166_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1167_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1166_x_2.clone(), v1166_x_1.clone()], 0).finish();
-        let v1167_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1167_x_1 = lean_obj::Obj::boxed(0);
+        let v1165_x_1 = 2u8;
+        let v1166_x_1 = lean_obj::Obj::new_ctor(33, [], 1).u8(0, v1165_x_1).finish();
+        let v1167_x_2 = lean_obj::Obj::new_ctor(1, [v1166_x_1.clone()], 0).finish();
         let v1168_x_1 =
             lean_obj::Obj::new_ctor(1, [v1167_x_2.clone(), v1167_x_1.clone()], 0).finish();
-        let v1168_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1170_x_1 =
+        let v1168_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1169_x_1 =
             lean_obj::Obj::new_ctor(1, [v1168_x_2.clone(), v1168_x_1.clone()], 0).finish();
-        let v1170_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1169_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1170_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1169_x_2.clone(), v1169_x_1.clone()], 0).finish();
+        let v1170_x_2 = c_l_std_time_formats_iso8601_closed_17();
         let v1171_x_1 =
             lean_obj::Obj::new_ctor(1, [v1170_x_2.clone(), v1170_x_1.clone()], 0).finish();
-        let v1171_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1171_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v1172_x_1 =
             lean_obj::Obj::new_ctor(1, [v1171_x_2.clone(), v1171_x_1.clone()], 0).finish();
-        let v1172_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1172_x_2 = c_l_std_time_formats_iso8601_closed_13();
         let v1173_x_1 =
             lean_obj::Obj::new_ctor(1, [v1172_x_2.clone(), v1172_x_1.clone()], 0).finish();
-        let v1173_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1173_x_2 = c_l_std_time_formats_iso8601_closed_11();
         let v1174_x_1 =
             lean_obj::Obj::new_ctor(1, [v1173_x_2.clone(), v1173_x_1.clone()], 0).finish();
-        let v1174_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1174_x_2.clone(), v1174_x_1.clone()], 0).finish()
+        let v1174_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1176_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1174_x_2.clone(), v1174_x_1.clone()], 0).finish();
+        let v1176_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1177_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1176_x_2.clone(), v1176_x_1.clone()], 0).finish();
+        let v1177_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1178_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1177_x_2.clone(), v1177_x_1.clone()], 0).finish();
+        let v1178_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1179_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1178_x_2.clone(), v1178_x_1.clone()], 0).finish();
+        let v1179_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1180_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1179_x_2.clone(), v1179_x_1.clone()], 0).finish();
+        let v1180_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1180_x_2.clone(), v1180_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9845,8 +9901,8 @@ fn c_l_std_time_formats_iso8601_closed_11() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_13`
 fn c_l_std_time_formats_iso8601_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1155_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let x_1 = lean_obj::Obj::new_ctor(22, [v1155_x_1.clone()], 0).finish();
+        let v1161_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let x_1 = lean_obj::Obj::new_ctor(22, [v1161_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9864,8 +9920,8 @@ fn c_l_std_time_formats_iso8601_closed_15() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_17`
 fn c_l_std_time_formats_iso8601_closed_17() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1157_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let x_1 = lean_obj::Obj::new_ctor(23, [v1157_x_1.clone()], 0).finish();
+        let v1163_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let x_1 = lean_obj::Obj::new_ctor(23, [v1163_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9874,8 +9930,8 @@ fn c_l_std_time_formats_iso8601_closed_17() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_19`
 fn c_l_std_time_formats_iso8601_closed_19() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1158_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let x_1 = lean_obj::Obj::new_ctor(24, [v1158_x_1.clone()], 0).finish();
+        let v1164_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let x_1 = lean_obj::Obj::new_ctor(24, [v1164_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9884,8 +9940,8 @@ fn c_l_std_time_formats_iso8601_closed_19() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_2`
 fn c_l_std_time_formats_iso8601_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1153_x_1 = lean_obj::Obj::boxed(2);
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1153_x_1.clone()], 0).finish();
+        let v1159_x_1 = lean_obj::Obj::boxed(2);
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1159_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9903,9 +9959,9 @@ fn c_l_std_time_formats_iso8601_closed_4() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_7`
 fn c_l_std_time_formats_iso8601_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1175_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let v1176_x_1 = lean_obj::Obj::new_ctor(0, [v1175_x_1.clone()], 0).finish();
-        let x_1 = lean_obj::Obj::new_ctor(4, [v1176_x_1.clone()], 0).finish();
+        let v1181_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let v1182_x_1 = lean_obj::Obj::new_ctor(0, [v1181_x_1.clone()], 0).finish();
+        let x_1 = lean_obj::Obj::new_ctor(4, [v1182_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9914,8 +9970,8 @@ fn c_l_std_time_formats_iso8601_closed_7() -> lean_obj::Obj {
 /// `Std.Time.Formats.iso8601._closed_9`
 fn c_l_std_time_formats_iso8601_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1177_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let x_1 = lean_obj::Obj::new_ctor(6, [v1177_x_1.clone()], 0).finish();
+        let v1183_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let x_1 = lean_obj::Obj::new_ctor(6, [v1183_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -9931,34 +9987,7 @@ pub fn c_l_std_time_formats_leandate() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDate._closed_5`
 fn c_l_std_time_formats_leandate_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1178_x_1 = lean_obj::Obj::boxed(0);
-        let v1178_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1179_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1178_x_2.clone(), v1178_x_1.clone()], 0).finish();
-        let v1179_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1180_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1179_x_2.clone(), v1179_x_1.clone()], 0).finish();
-        let v1180_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1181_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1180_x_2.clone(), v1180_x_1.clone()], 0).finish();
-        let v1181_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1182_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1181_x_2.clone(), v1181_x_1.clone()], 0).finish();
-        let v1182_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1182_x_2.clone(), v1182_x_1.clone()], 0).finish();
-        let x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
-    });
-    V.get().clone()
-}
-
-/// `Std.Time.Formats.leanDateTime24Hour`
-pub fn c_l_std_time_formats_leandatetime24hour() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1183_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
-        let v1183_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1184_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1183_x_2.clone(), v1183_x_1.clone()], 0).finish();
+        let v1184_x_1 = lean_obj::Obj::boxed(0);
         let v1184_x_2 = c_l_std_time_formats_iso8601_closed_9();
         let v1185_x_1 =
             lean_obj::Obj::new_ctor(1, [v1184_x_2.clone(), v1184_x_1.clone()], 0).finish();
@@ -9972,10 +10001,37 @@ pub fn c_l_std_time_formats_leandatetime24hour() -> lean_obj::Obj {
         let v1188_x_1 =
             lean_obj::Obj::new_ctor(1, [v1187_x_2.clone(), v1187_x_1.clone()], 0).finish();
         let v1188_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1189_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1188_x_2.clone(), v1188_x_1.clone()], 0).finish();
-        let v1189_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1189_x_2.clone(), v1189_x_1.clone()], 0).finish()
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1188_x_2.clone(), v1188_x_1.clone()], 0).finish();
+        let x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Std.Time.Formats.leanDateTime24Hour`
+pub fn c_l_std_time_formats_leandatetime24hour() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v1189_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v1189_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1190_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1189_x_2.clone(), v1189_x_1.clone()], 0).finish();
+        let v1190_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1191_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1190_x_2.clone(), v1190_x_1.clone()], 0).finish();
+        let v1191_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1192_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1191_x_2.clone(), v1191_x_1.clone()], 0).finish();
+        let v1192_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1193_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1192_x_2.clone(), v1192_x_1.clone()], 0).finish();
+        let v1193_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1194_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1193_x_2.clone(), v1193_x_1.clone()], 0).finish();
+        let v1194_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1195_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1194_x_2.clone(), v1194_x_1.clone()], 0).finish();
+        let v1195_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1195_x_2.clone(), v1195_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -9983,27 +10039,27 @@ pub fn c_l_std_time_formats_leandatetime24hour() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDateTime24HourNoNanos`
 pub fn c_l_std_time_formats_leandatetime24hournonanos() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1190_x_1 = c_l_std_time_formats_time24hour_closed_4();
-        let v1190_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1191_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1190_x_2.clone(), v1190_x_1.clone()], 0).finish();
-        let v1191_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1192_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1191_x_2.clone(), v1191_x_1.clone()], 0).finish();
-        let v1192_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1193_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1192_x_2.clone(), v1192_x_1.clone()], 0).finish();
-        let v1193_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1194_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1193_x_2.clone(), v1193_x_1.clone()], 0).finish();
-        let v1194_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1195_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1194_x_2.clone(), v1194_x_1.clone()], 0).finish();
-        let v1195_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1196_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1195_x_2.clone(), v1195_x_1.clone()], 0).finish();
-        let v1196_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1196_x_2.clone(), v1196_x_1.clone()], 0).finish()
+        let v1196_x_1 = c_l_std_time_formats_time24hour_closed_4();
+        let v1196_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1197_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1196_x_2.clone(), v1196_x_1.clone()], 0).finish();
+        let v1197_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1198_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1197_x_2.clone(), v1197_x_1.clone()], 0).finish();
+        let v1198_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1199_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1198_x_2.clone(), v1198_x_1.clone()], 0).finish();
+        let v1199_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1200_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1199_x_2.clone(), v1199_x_1.clone()], 0).finish();
+        let v1200_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1201_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1200_x_2.clone(), v1200_x_1.clone()], 0).finish();
+        let v1201_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1202_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1201_x_2.clone(), v1201_x_1.clone()], 0).finish();
+        let v1202_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1202_x_2.clone(), v1202_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10011,42 +10067,42 @@ pub fn c_l_std_time_formats_leandatetime24hournonanos() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDateTimeWithIdentifier`
 pub fn c_l_std_time_formats_leandatetimewithidentifier() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1216_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
-        let v1216_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1199_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1216_x_2.clone(), v1216_x_1.clone()], 0).finish();
-        let v1199_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1200_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1199_x_2.clone(), v1199_x_1.clone()], 0).finish();
-        let v1200_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1201_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1200_x_2.clone(), v1200_x_1.clone()], 0).finish();
-        let v1201_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1202_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1201_x_2.clone(), v1201_x_1.clone()], 0).finish();
-        let v1202_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1203_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1202_x_2.clone(), v1202_x_1.clone()], 0).finish();
-        let v1203_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1204_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1203_x_2.clone(), v1203_x_1.clone()], 0).finish();
-        let v1204_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1222_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
+        let v1222_x_2 = c_l_std_time_formats_iso8601_closed_19();
         let v1205_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1204_x_2.clone(), v1204_x_1.clone()], 0).finish();
-        let v1205_x_2 = c_l_std_time_formats_iso8601_closed_4();
+            lean_obj::Obj::new_ctor(1, [v1222_x_2.clone(), v1222_x_1.clone()], 0).finish();
+        let v1205_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v1206_x_1 =
             lean_obj::Obj::new_ctor(1, [v1205_x_2.clone(), v1205_x_1.clone()], 0).finish();
-        let v1206_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1206_x_2 = c_l_std_time_formats_iso8601_closed_17();
         let v1207_x_1 =
             lean_obj::Obj::new_ctor(1, [v1206_x_2.clone(), v1206_x_1.clone()], 0).finish();
-        let v1207_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1207_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v1208_x_1 =
             lean_obj::Obj::new_ctor(1, [v1207_x_2.clone(), v1207_x_1.clone()], 0).finish();
-        let v1208_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1210_x_1 =
+        let v1208_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1209_x_1 =
             lean_obj::Obj::new_ctor(1, [v1208_x_2.clone(), v1208_x_1.clone()], 0).finish();
-        let v1210_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1210_x_2.clone(), v1210_x_1.clone()], 0).finish()
+        let v1209_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1210_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1209_x_2.clone(), v1209_x_1.clone()], 0).finish();
+        let v1210_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1211_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1210_x_2.clone(), v1210_x_1.clone()], 0).finish();
+        let v1211_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1212_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1211_x_2.clone(), v1211_x_1.clone()], 0).finish();
+        let v1212_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1213_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1212_x_2.clone(), v1212_x_1.clone()], 0).finish();
+        let v1213_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1214_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1213_x_2.clone(), v1213_x_1.clone()], 0).finish();
+        let v1214_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1216_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1214_x_2.clone(), v1214_x_1.clone()], 0).finish();
+        let v1216_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1216_x_2.clone(), v1216_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10054,17 +10110,17 @@ pub fn c_l_std_time_formats_leandatetimewithidentifier() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDateTimeWithIdentifier._closed_8`
 fn c_l_std_time_formats_leandatetimewithidentifier_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1214_x_1 = lean_obj::Obj::boxed(0);
-        let v1213_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
-        let v1214_x_2 = lean_obj::Obj::new_ctor(0, [v1213_x_1.clone()], 0).finish();
-        let v1215_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1214_x_2.clone(), v1214_x_1.clone()], 0).finish();
-        let v1209_x_1 = 1u8;
-        let v1211_x_1 = lean_obj::Obj::new_ctor(30, [], 1).u8(0, v1209_x_1).finish();
-        let v1215_x_2 = lean_obj::Obj::new_ctor(1, [v1211_x_1.clone()], 0).finish();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1215_x_2.clone(), v1215_x_1.clone()], 0).finish();
-        let v1198_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("["));
-        let x_2 = lean_obj::Obj::new_ctor(0, [v1198_x_1.clone()], 0).finish();
+        let v1220_x_1 = lean_obj::Obj::boxed(0);
+        let v1219_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
+        let v1220_x_2 = lean_obj::Obj::new_ctor(0, [v1219_x_1.clone()], 0).finish();
+        let v1221_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1220_x_2.clone(), v1220_x_1.clone()], 0).finish();
+        let v1215_x_1 = 1u8;
+        let v1217_x_1 = lean_obj::Obj::new_ctor(30, [], 1).u8(0, v1215_x_1).finish();
+        let v1221_x_2 = lean_obj::Obj::new_ctor(1, [v1217_x_1.clone()], 0).finish();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1221_x_2.clone(), v1221_x_1.clone()], 0).finish();
+        let v1204_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("["));
+        let x_2 = lean_obj::Obj::new_ctor(0, [v1204_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -10073,48 +10129,48 @@ fn c_l_std_time_formats_leandatetimewithidentifier_closed_8() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDateTimeWithIdentifierAndNanos`
 pub fn c_l_std_time_formats_leandatetimewithidentifierandnanos() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1217_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
-        let v1217_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
-        let v1218_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1217_x_2.clone(), v1217_x_1.clone()], 0).finish();
-        let v1218_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
-        let v1223_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1218_x_2.clone(), v1218_x_1.clone()], 0).finish();
-        let v1223_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1223_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
+        let v1223_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
         let v1224_x_1 =
             lean_obj::Obj::new_ctor(1, [v1223_x_2.clone(), v1223_x_1.clone()], 0).finish();
-        let v1224_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1225_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1224_x_2.clone(), v1224_x_1.clone()], 0).finish();
-        let v1225_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1226_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1225_x_2.clone(), v1225_x_1.clone()], 0).finish();
-        let v1226_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1227_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1226_x_2.clone(), v1226_x_1.clone()], 0).finish();
-        let v1227_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1228_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1227_x_2.clone(), v1227_x_1.clone()], 0).finish();
-        let v1228_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1224_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
         let v1229_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1228_x_2.clone(), v1228_x_1.clone()], 0).finish();
-        let v1229_x_2 = c_l_std_time_formats_iso8601_closed_9();
+            lean_obj::Obj::new_ctor(1, [v1224_x_2.clone(), v1224_x_1.clone()], 0).finish();
+        let v1229_x_2 = c_l_std_time_formats_iso8601_closed_19();
         let v1230_x_1 =
             lean_obj::Obj::new_ctor(1, [v1229_x_2.clone(), v1229_x_1.clone()], 0).finish();
-        let v1230_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1219_x_1 =
+        let v1230_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1231_x_1 =
             lean_obj::Obj::new_ctor(1, [v1230_x_2.clone(), v1230_x_1.clone()], 0).finish();
-        let v1219_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1220_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1219_x_2.clone(), v1219_x_1.clone()], 0).finish();
-        let v1220_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1221_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1220_x_2.clone(), v1220_x_1.clone()], 0).finish();
-        let v1221_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1222_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1221_x_2.clone(), v1221_x_1.clone()], 0).finish();
-        let v1222_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1222_x_2.clone(), v1222_x_1.clone()], 0).finish()
+        let v1231_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1232_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1231_x_2.clone(), v1231_x_1.clone()], 0).finish();
+        let v1232_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1233_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1232_x_2.clone(), v1232_x_1.clone()], 0).finish();
+        let v1233_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1234_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1233_x_2.clone(), v1233_x_1.clone()], 0).finish();
+        let v1234_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1235_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1234_x_2.clone(), v1234_x_1.clone()], 0).finish();
+        let v1235_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1236_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1235_x_2.clone(), v1235_x_1.clone()], 0).finish();
+        let v1236_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1225_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1236_x_2.clone(), v1236_x_1.clone()], 0).finish();
+        let v1225_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1226_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1225_x_2.clone(), v1225_x_1.clone()], 0).finish();
+        let v1226_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1227_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1226_x_2.clone(), v1226_x_1.clone()], 0).finish();
+        let v1227_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1228_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1227_x_2.clone(), v1227_x_1.clone()], 0).finish();
+        let v1228_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1228_x_2.clone(), v1228_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10122,48 +10178,48 @@ pub fn c_l_std_time_formats_leandatetimewithidentifierandnanos() -> lean_obj::Ob
 /// `Std.Time.Formats.leanDateTimeWithZone`
 pub fn c_l_std_time_formats_leandatetimewithzone() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1240_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
-        let v1240_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v1246_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
+        let v1246_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
+        let v1247_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1246_x_2.clone(), v1246_x_1.clone()], 0).finish();
+        let v1247_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v1248_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1247_x_2.clone(), v1247_x_1.clone()], 0).finish();
+        let v1248_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1249_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1248_x_2.clone(), v1248_x_1.clone()], 0).finish();
+        let v1249_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1250_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1249_x_2.clone(), v1249_x_1.clone()], 0).finish();
+        let v1250_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1251_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1250_x_2.clone(), v1250_x_1.clone()], 0).finish();
+        let v1251_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1252_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1251_x_2.clone(), v1251_x_1.clone()], 0).finish();
+        let v1252_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1239_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1252_x_2.clone(), v1252_x_1.clone()], 0).finish();
+        let v1239_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1240_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1239_x_2.clone(), v1239_x_1.clone()], 0).finish();
+        let v1240_x_2 = c_l_std_time_formats_iso8601_closed_9();
         let v1241_x_1 =
             lean_obj::Obj::new_ctor(1, [v1240_x_2.clone(), v1240_x_1.clone()], 0).finish();
-        let v1241_x_2 = c_l_std_time_formats_datetime24hour_closed_1();
+        let v1241_x_2 = c_l_std_time_formats_iso8601_closed_4();
         let v1242_x_1 =
             lean_obj::Obj::new_ctor(1, [v1241_x_2.clone(), v1241_x_1.clone()], 0).finish();
-        let v1242_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1242_x_2 = c_l_std_time_formats_iso8601_closed_7();
         let v1243_x_1 =
             lean_obj::Obj::new_ctor(1, [v1242_x_2.clone(), v1242_x_1.clone()], 0).finish();
-        let v1243_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1243_x_2 = c_l_std_time_formats_iso8601_closed_4();
         let v1244_x_1 =
             lean_obj::Obj::new_ctor(1, [v1243_x_2.clone(), v1243_x_1.clone()], 0).finish();
-        let v1244_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1244_x_2 = c_l_std_time_formats_iso8601_closed_2();
         let v1245_x_1 =
             lean_obj::Obj::new_ctor(1, [v1244_x_2.clone(), v1244_x_1.clone()], 0).finish();
-        let v1245_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1246_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1245_x_2.clone(), v1245_x_1.clone()], 0).finish();
-        let v1246_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1233_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1246_x_2.clone(), v1246_x_1.clone()], 0).finish();
-        let v1233_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1234_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1233_x_2.clone(), v1233_x_1.clone()], 0).finish();
-        let v1234_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1235_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1234_x_2.clone(), v1234_x_1.clone()], 0).finish();
-        let v1235_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1236_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1235_x_2.clone(), v1235_x_1.clone()], 0).finish();
-        let v1236_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1237_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1236_x_2.clone(), v1236_x_1.clone()], 0).finish();
-        let v1237_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1238_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1237_x_2.clone(), v1237_x_1.clone()], 0).finish();
-        let v1238_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1239_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1238_x_2.clone(), v1238_x_1.clone()], 0).finish();
-        let v1239_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1239_x_2.clone(), v1239_x_1.clone()], 0).finish()
+        let v1245_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1245_x_2.clone(), v1245_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10172,9 +10228,9 @@ pub fn c_l_std_time_formats_leandatetimewithzone() -> lean_obj::Obj {
 fn c_l_std_time_formats_leandatetimewithzone_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
-        let v1231_x_1 = 2u8;
-        let v1232_x_1 = lean_obj::Obj::new_ctor(35, [], 1).u8(0, v1231_x_1).finish();
-        let x_2 = lean_obj::Obj::new_ctor(1, [v1232_x_1.clone()], 0).finish();
+        let v1237_x_1 = 2u8;
+        let v1238_x_1 = lean_obj::Obj::new_ctor(35, [], 1).u8(0, v1237_x_1).finish();
+        let x_2 = lean_obj::Obj::new_ctor(1, [v1238_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -10183,42 +10239,42 @@ fn c_l_std_time_formats_leandatetimewithzone_closed_2() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanDateTimeWithZoneNoNanos`
 pub fn c_l_std_time_formats_leandatetimewithzonenonanos() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1247_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
-        let v1247_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1248_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1247_x_2.clone(), v1247_x_1.clone()], 0).finish();
-        let v1248_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1251_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1248_x_2.clone(), v1248_x_1.clone()], 0).finish();
-        let v1251_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1252_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1251_x_2.clone(), v1251_x_1.clone()], 0).finish();
-        let v1252_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1253_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1252_x_2.clone(), v1252_x_1.clone()], 0).finish();
-        let v1253_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1253_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
+        let v1253_x_2 = c_l_std_time_formats_iso8601_closed_19();
         let v1254_x_1 =
             lean_obj::Obj::new_ctor(1, [v1253_x_2.clone(), v1253_x_1.clone()], 0).finish();
-        let v1254_x_2 = c_l_std_time_formats_iso8601_closed_11();
-        let v1255_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1254_x_2.clone(), v1254_x_1.clone()], 0).finish();
-        let v1255_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1256_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1255_x_2.clone(), v1255_x_1.clone()], 0).finish();
-        let v1256_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1254_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v1257_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1256_x_2.clone(), v1256_x_1.clone()], 0).finish();
-        let v1257_x_2 = c_l_std_time_formats_iso8601_closed_7();
+            lean_obj::Obj::new_ctor(1, [v1254_x_2.clone(), v1254_x_1.clone()], 0).finish();
+        let v1257_x_2 = c_l_std_time_formats_iso8601_closed_17();
         let v1258_x_1 =
             lean_obj::Obj::new_ctor(1, [v1257_x_2.clone(), v1257_x_1.clone()], 0).finish();
-        let v1258_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1249_x_1 =
+        let v1258_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1259_x_1 =
             lean_obj::Obj::new_ctor(1, [v1258_x_2.clone(), v1258_x_1.clone()], 0).finish();
-        let v1249_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1250_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1249_x_2.clone(), v1249_x_1.clone()], 0).finish();
-        let v1250_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1250_x_2.clone(), v1250_x_1.clone()], 0).finish()
+        let v1259_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1260_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1259_x_2.clone(), v1259_x_1.clone()], 0).finish();
+        let v1260_x_2 = c_l_std_time_formats_iso8601_closed_11();
+        let v1261_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1260_x_2.clone(), v1260_x_1.clone()], 0).finish();
+        let v1261_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1262_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1261_x_2.clone(), v1261_x_1.clone()], 0).finish();
+        let v1262_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1263_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1262_x_2.clone(), v1262_x_1.clone()], 0).finish();
+        let v1263_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1264_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1263_x_2.clone(), v1263_x_1.clone()], 0).finish();
+        let v1264_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1255_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1264_x_2.clone(), v1264_x_1.clone()], 0).finish();
+        let v1255_x_2 = c_l_std_time_formats_iso8601_closed_2();
+        let v1256_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1255_x_2.clone(), v1255_x_1.clone()], 0).finish();
+        let v1256_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1256_x_2.clone(), v1256_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10226,9 +10282,9 @@ pub fn c_l_std_time_formats_leandatetimewithzonenonanos() -> lean_obj::Obj {
 /// `Std.Time.Formats.leanTime24Hour`
 pub fn c_l_std_time_formats_leantime24hour() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1259_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
-        let v1259_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1259_x_2.clone(), v1259_x_1.clone()], 0).finish()
+        let v1265_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
+        let v1265_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1265_x_2.clone(), v1265_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10243,37 +10299,37 @@ pub fn c_l_std_time_formats_leantime24hournonanos() -> lean_obj::Obj {
 /// `Std.Time.Formats.longDateFormat`
 pub fn c_l_std_time_formats_longdateformat() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1274_x_1 = c_l_std_time_formats_time24hour_closed_4();
-        let v1274_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1262_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1274_x_2.clone(), v1274_x_1.clone()], 0).finish();
-        let v1262_x_2 = c_l_std_time_formats_iso8601_closed_2();
-        let v1263_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1262_x_2.clone(), v1262_x_1.clone()], 0).finish();
-        let v1263_x_2 = c_l_std_time_formats_longdateformat_closed_3();
-        let v1264_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1263_x_2.clone(), v1263_x_1.clone()], 0).finish();
-        let v1264_x_2 = c_l_std_time_formats_longdateformat_closed_8();
-        let v1265_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1264_x_2.clone(), v1264_x_1.clone()], 0).finish();
-        let v1265_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1266_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1265_x_2.clone(), v1265_x_1.clone()], 0).finish();
-        let v1271_x_1 = c_l_std_time_formats_longdateformat_closed_4();
-        let v1272_x_1 = lean_obj::Obj::new_ctor(4, [v1271_x_1.clone()], 0).finish();
-        let v1266_x_2 = lean_obj::Obj::new_ctor(1, [v1272_x_1.clone()], 0).finish();
-        let v1267_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1266_x_2.clone(), v1266_x_1.clone()], 0).finish();
-        let v1267_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1280_x_1 = c_l_std_time_formats_time24hour_closed_4();
+        let v1280_x_2 = c_l_std_time_formats_time12hour_closed_3();
         let v1268_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1267_x_2.clone(), v1267_x_1.clone()], 0).finish();
-        let v1260_x_1 = 1u8;
-        let v1261_x_1 = lean_obj::Obj::new_ctor(12, [], 1).u8(0, v1260_x_1).finish();
-        let v1268_x_2 = lean_obj::Obj::new_ctor(1, [v1261_x_1.clone()], 0).finish();
+            lean_obj::Obj::new_ctor(1, [v1280_x_2.clone(), v1280_x_1.clone()], 0).finish();
+        let v1268_x_2 = c_l_std_time_formats_iso8601_closed_2();
         let v1269_x_1 =
             lean_obj::Obj::new_ctor(1, [v1268_x_2.clone(), v1268_x_1.clone()], 0).finish();
-        let v1269_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1269_x_2.clone(), v1269_x_1.clone()], 0).finish()
+        let v1269_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1270_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1269_x_2.clone(), v1269_x_1.clone()], 0).finish();
+        let v1270_x_2 = c_l_std_time_formats_longdateformat_closed_8();
+        let v1271_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1270_x_2.clone(), v1270_x_1.clone()], 0).finish();
+        let v1271_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1272_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1271_x_2.clone(), v1271_x_1.clone()], 0).finish();
+        let v1277_x_1 = c_l_std_time_formats_longdateformat_closed_4();
+        let v1278_x_1 = lean_obj::Obj::new_ctor(4, [v1277_x_1.clone()], 0).finish();
+        let v1272_x_2 = lean_obj::Obj::new_ctor(1, [v1278_x_1.clone()], 0).finish();
+        let v1273_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1272_x_2.clone(), v1272_x_1.clone()], 0).finish();
+        let v1273_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1274_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1273_x_2.clone(), v1273_x_1.clone()], 0).finish();
+        let v1266_x_1 = 1u8;
+        let v1267_x_1 = lean_obj::Obj::new_ctor(12, [], 1).u8(0, v1266_x_1).finish();
+        let v1274_x_2 = lean_obj::Obj::new_ctor(1, [v1267_x_1.clone()], 0).finish();
+        let v1275_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1274_x_2.clone(), v1274_x_1.clone()], 0).finish();
+        let v1275_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1275_x_2.clone(), v1275_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10300,8 +10356,8 @@ fn c_l_std_time_formats_longdateformat_closed_4() -> lean_obj::Obj {
 /// `Std.Time.Formats.longDateFormat._closed_8`
 fn c_l_std_time_formats_longdateformat_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1273_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        let x_1 = lean_obj::Obj::new_ctor(6, [v1273_x_1.clone()], 0).finish();
+        let v1279_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let x_1 = lean_obj::Obj::new_ctor(6, [v1279_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -10310,27 +10366,27 @@ fn c_l_std_time_formats_longdateformat_closed_8() -> lean_obj::Obj {
 /// `Std.Time.Formats.rfc822`
 pub fn c_l_std_time_formats_rfc822() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1276_x_1 = c_l_std_time_formats_rfc822_closed_9();
-        let v1276_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1277_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1276_x_2.clone(), v1276_x_1.clone()], 0).finish();
-        let v1277_x_2 = c_l_std_time_formats_asctime_closed_4();
-        let v1278_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1277_x_2.clone(), v1277_x_1.clone()], 0).finish();
-        let v1278_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1279_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1278_x_2.clone(), v1278_x_1.clone()], 0).finish();
-        let v1279_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1280_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1279_x_2.clone(), v1279_x_1.clone()], 0).finish();
-        let v1280_x_2 = c_l_std_time_formats_longdateformat_closed_3();
-        let v1281_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1280_x_2.clone(), v1280_x_1.clone()], 0).finish();
-        let v1281_x_2 = c_l_std_time_formats_rfc822_closed_1();
-        let v1282_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1281_x_2.clone(), v1281_x_1.clone()], 0).finish();
-        let v1282_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1282_x_2.clone(), v1282_x_1.clone()], 0).finish()
+        let v1282_x_1 = c_l_std_time_formats_rfc822_closed_9();
+        let v1282_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1283_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1282_x_2.clone(), v1282_x_1.clone()], 0).finish();
+        let v1283_x_2 = c_l_std_time_formats_asctime_closed_4();
+        let v1284_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1283_x_2.clone(), v1283_x_1.clone()], 0).finish();
+        let v1284_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1285_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1284_x_2.clone(), v1284_x_1.clone()], 0).finish();
+        let v1285_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1286_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1285_x_2.clone(), v1285_x_1.clone()], 0).finish();
+        let v1286_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1287_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1286_x_2.clone(), v1286_x_1.clone()], 0).finish();
+        let v1287_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v1288_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1287_x_2.clone(), v1287_x_1.clone()], 0).finish();
+        let v1288_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1288_x_2.clone(), v1288_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10338,8 +10394,8 @@ pub fn c_l_std_time_formats_rfc822() -> lean_obj::Obj {
 /// `Std.Time.Formats.rfc822._closed_1`
 fn c_l_std_time_formats_rfc822_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1275_x_1 = c_l_std_time_formats_asctime_closed_2();
-        let x_1 = lean_obj::Obj::new_ctor(13, [v1275_x_1.clone()], 0).finish();
+        let v1281_x_1 = c_l_std_time_formats_asctime_closed_2();
+        let x_1 = lean_obj::Obj::new_ctor(13, [v1281_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -10348,27 +10404,27 @@ fn c_l_std_time_formats_rfc822_closed_1() -> lean_obj::Obj {
 /// `Std.Time.Formats.rfc822._closed_9`
 fn c_l_std_time_formats_rfc822_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1283_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
-        let v1283_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let v1284_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1283_x_2.clone(), v1283_x_1.clone()], 0).finish();
-        let v1284_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1285_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1284_x_2.clone(), v1284_x_1.clone()], 0).finish();
-        let v1285_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1286_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1285_x_2.clone(), v1285_x_1.clone()], 0).finish();
-        let v1286_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1287_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1286_x_2.clone(), v1286_x_1.clone()], 0).finish();
-        let v1287_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1288_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1287_x_2.clone(), v1287_x_1.clone()], 0).finish();
-        let v1288_x_2 = c_l_std_time_formats_iso8601_closed_13();
-        let v1289_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1288_x_2.clone(), v1288_x_1.clone()], 0).finish();
+        let v1289_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
         let v1289_x_2 = c_l_std_time_formats_time12hour_closed_3();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1289_x_2.clone(), v1289_x_1.clone()], 0).finish();
+        let v1290_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1289_x_2.clone(), v1289_x_1.clone()], 0).finish();
+        let v1290_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1291_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1290_x_2.clone(), v1290_x_1.clone()], 0).finish();
+        let v1291_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1292_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1291_x_2.clone(), v1291_x_1.clone()], 0).finish();
+        let v1292_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1293_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1292_x_2.clone(), v1292_x_1.clone()], 0).finish();
+        let v1293_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1294_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1293_x_2.clone(), v1293_x_1.clone()], 0).finish();
+        let v1294_x_2 = c_l_std_time_formats_iso8601_closed_13();
+        let v1295_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1294_x_2.clone(), v1294_x_1.clone()], 0).finish();
+        let v1295_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1295_x_2.clone(), v1295_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_iso8601_closed_2();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -10378,27 +10434,27 @@ fn c_l_std_time_formats_rfc822_closed_9() -> lean_obj::Obj {
 /// `Std.Time.Formats.rfc850`
 pub fn c_l_std_time_formats_rfc850() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1290_x_1 = c_l_std_time_formats_rfc822_closed_9();
-        let v1290_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1291_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1290_x_2.clone(), v1290_x_1.clone()], 0).finish();
-        let v1291_x_2 = c_l_std_time_formats_iso8601_closed_7();
-        let v1292_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1291_x_2.clone(), v1291_x_1.clone()], 0).finish();
-        let v1292_x_2 = c_l_std_time_formats_iso8601_closed_4();
-        let v1293_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1292_x_2.clone(), v1292_x_1.clone()], 0).finish();
-        let v1293_x_2 = c_l_std_time_formats_iso8601_closed_9();
-        let v1294_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1293_x_2.clone(), v1293_x_1.clone()], 0).finish();
-        let v1294_x_2 = c_l_std_time_formats_longdateformat_closed_3();
-        let v1295_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1294_x_2.clone(), v1294_x_1.clone()], 0).finish();
-        let v1295_x_2 = c_l_std_time_formats_rfc822_closed_1();
-        let v1296_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1295_x_2.clone(), v1295_x_1.clone()], 0).finish();
-        let v1296_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1296_x_2.clone(), v1296_x_1.clone()], 0).finish()
+        let v1296_x_1 = c_l_std_time_formats_rfc822_closed_9();
+        let v1296_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1297_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1296_x_2.clone(), v1296_x_1.clone()], 0).finish();
+        let v1297_x_2 = c_l_std_time_formats_iso8601_closed_7();
+        let v1298_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1297_x_2.clone(), v1297_x_1.clone()], 0).finish();
+        let v1298_x_2 = c_l_std_time_formats_iso8601_closed_4();
+        let v1299_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1298_x_2.clone(), v1298_x_1.clone()], 0).finish();
+        let v1299_x_2 = c_l_std_time_formats_iso8601_closed_9();
+        let v1300_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1299_x_2.clone(), v1299_x_1.clone()], 0).finish();
+        let v1300_x_2 = c_l_std_time_formats_longdateformat_closed_3();
+        let v1301_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1300_x_2.clone(), v1300_x_1.clone()], 0).finish();
+        let v1301_x_2 = c_l_std_time_formats_rfc822_closed_1();
+        let v1302_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1301_x_2.clone(), v1301_x_1.clone()], 0).finish();
+        let v1302_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1302_x_2.clone(), v1302_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10413,34 +10469,34 @@ pub fn c_l_std_time_formats_sqldate() -> lean_obj::Obj {
 /// `Std.Time.Formats.time12Hour`
 pub fn c_l_std_time_formats_time12hour() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1306_x_1 = lean_obj::Obj::boxed(0);
-        let v1304_x_1 = 0u8;
-        let v1305_x_1 = lean_obj::Obj::new_ctor(16, [], 1).u8(0, v1304_x_1).finish();
-        let v1306_x_2 = lean_obj::Obj::new_ctor(1, [v1305_x_1.clone()], 0).finish();
+        let v1312_x_1 = lean_obj::Obj::boxed(0);
+        let v1310_x_1 = 0u8;
+        let v1311_x_1 = lean_obj::Obj::new_ctor(16, [], 1).u8(0, v1310_x_1).finish();
+        let v1312_x_2 = lean_obj::Obj::new_ctor(1, [v1311_x_1.clone()], 0).finish();
+        let v1313_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1312_x_2.clone(), v1312_x_1.clone()], 0).finish();
+        let v1313_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1314_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1313_x_2.clone(), v1313_x_1.clone()], 0).finish();
+        let v1314_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1315_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1314_x_2.clone(), v1314_x_1.clone()], 0).finish();
+        let v1315_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1305_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1315_x_2.clone(), v1315_x_1.clone()], 0).finish();
+        let v1305_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1306_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1305_x_2.clone(), v1305_x_1.clone()], 0).finish();
+        let v1306_x_2 = c_l_std_time_formats_iso8601_closed_15();
         let v1307_x_1 =
             lean_obj::Obj::new_ctor(1, [v1306_x_2.clone(), v1306_x_1.clone()], 0).finish();
-        let v1307_x_2 = c_l_std_time_formats_time12hour_closed_3();
+        let v1303_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let v1304_x_1 = lean_obj::Obj::new_ctor(19, [v1303_x_1.clone()], 0).finish();
+        let v1307_x_2 = lean_obj::Obj::new_ctor(1, [v1304_x_1.clone()], 0).finish();
         let v1308_x_1 =
             lean_obj::Obj::new_ctor(1, [v1307_x_2.clone(), v1307_x_1.clone()], 0).finish();
-        let v1308_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1309_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1308_x_2.clone(), v1308_x_1.clone()], 0).finish();
-        let v1309_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1299_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1309_x_2.clone(), v1309_x_1.clone()], 0).finish();
-        let v1299_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1300_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1299_x_2.clone(), v1299_x_1.clone()], 0).finish();
-        let v1300_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1301_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1300_x_2.clone(), v1300_x_1.clone()], 0).finish();
-        let v1297_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        let v1298_x_1 = lean_obj::Obj::new_ctor(19, [v1297_x_1.clone()], 0).finish();
-        let v1301_x_2 = lean_obj::Obj::new_ctor(1, [v1298_x_1.clone()], 0).finish();
-        let v1302_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1301_x_2.clone(), v1301_x_1.clone()], 0).finish();
-        let v1302_x_2 = c_l_std_time_formats_iso8601_closed_0();
-        lean_obj::Obj::new_ctor(0, [v1302_x_2.clone(), v1302_x_1.clone()], 0).finish()
+        let v1308_x_2 = c_l_std_time_formats_iso8601_closed_0();
+        lean_obj::Obj::new_ctor(0, [v1308_x_2.clone(), v1308_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -10464,18 +10520,18 @@ pub fn c_l_std_time_formats_time24hour() -> lean_obj::Obj {
 /// `Std.Time.Formats.time24Hour._closed_4`
 fn c_l_std_time_formats_time24hour_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1310_x_1 = lean_obj::Obj::boxed(0);
-        let v1310_x_2 = c_l_std_time_formats_iso8601_closed_19();
-        let v1311_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1310_x_2.clone(), v1310_x_1.clone()], 0).finish();
-        let v1311_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let v1312_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1311_x_2.clone(), v1311_x_1.clone()], 0).finish();
-        let v1312_x_2 = c_l_std_time_formats_iso8601_closed_17();
-        let v1313_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1312_x_2.clone(), v1312_x_1.clone()], 0).finish();
-        let v1313_x_2 = c_l_std_time_formats_iso8601_closed_15();
-        let x_1 = lean_obj::Obj::new_ctor(1, [v1313_x_2.clone(), v1313_x_1.clone()], 0).finish();
+        let v1316_x_1 = lean_obj::Obj::boxed(0);
+        let v1316_x_2 = c_l_std_time_formats_iso8601_closed_19();
+        let v1317_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1316_x_2.clone(), v1316_x_1.clone()], 0).finish();
+        let v1317_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let v1318_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1317_x_2.clone(), v1317_x_1.clone()], 0).finish();
+        let v1318_x_2 = c_l_std_time_formats_iso8601_closed_17();
+        let v1319_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1318_x_2.clone(), v1318_x_1.clone()], 0).finish();
+        let v1319_x_2 = c_l_std_time_formats_iso8601_closed_15();
+        let x_1 = lean_obj::Obj::new_ctor(1, [v1319_x_2.clone(), v1319_x_1.clone()], 0).finish();
         let x_2 = c_l_std_time_formats_iso8601_closed_13();
         lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     });
@@ -10502,16 +10558,16 @@ pub fn c_l_std_time_hour_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Hour.instInhabitedOrdinal`
 pub fn c_l_std_time_hour_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1319_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
-        let v1318_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
-        let v1317_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
-        let v1316_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
-        let v1315_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
-        let v1316_x_2 = f_lean_int_sub(&v1315_x_1, &v1315_x_1);
-        let v1317_x_2 = f_lean_int_emod(&v1316_x_2, &v1316_x_1);
-        let v1318_x_2 = f_lean_int_add(&v1317_x_2, &v1317_x_1);
-        let v1319_x_2 = f_lean_int_emod(&v1318_x_2, &v1318_x_1);
-        f_lean_int_add(&v1319_x_2, &v1319_x_1)
+        let v1325_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v1324_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v1323_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v1322_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
+        let v1321_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v1322_x_2 = f_lean_int_sub(&v1321_x_1, &v1321_x_1);
+        let v1323_x_2 = f_lean_int_emod(&v1322_x_2, &v1322_x_1);
+        let v1324_x_2 = f_lean_int_add(&v1323_x_2, &v1323_x_1);
+        let v1325_x_2 = f_lean_int_emod(&v1324_x_2, &v1324_x_1);
+        f_lean_int_add(&v1325_x_2, &v1325_x_1)
     });
     V.get().clone()
 }
@@ -10554,14 +10610,14 @@ pub fn c_l_std_time_hour_instnegoffset() -> lean_obj::Obj {
 /// `Std.Time.Hour.instOfNatOrdinal._aux_1._closed_4`
 fn c_l_std_time_hour_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1324_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        let x_1 = f_lean_nat_to_int(v1324_x_1.clone());
-        let v1323_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
-        let v1321_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
-        let v1322_x_1 = f_lean_nat_to_int(v1321_x_1.clone());
-        let v1322_x_2 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
-        let v1323_x_2 = f_lean_int_add(&v1322_x_2, &v1322_x_1);
-        let x_2 = f_lean_int_sub(&v1323_x_2, &v1323_x_1);
+        let v1330_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let x_1 = f_lean_nat_to_int(v1330_x_1.clone());
+        let v1329_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v1327_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
+        let v1328_x_1 = f_lean_nat_to_int(v1327_x_1.clone());
+        let v1328_x_2 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
+        let v1329_x_2 = f_lean_int_add(&v1328_x_2, &v1328_x_1);
+        let x_2 = f_lean_int_sub(&v1329_x_2, &v1329_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11340,9 +11396,9 @@ fn c_l_std_time_instinhabiteddatetime_private_1_closed_2() -> lean_obj::Obj {
             .get()
             .clone();
         let x_3 = G_L_STD_TIME_INSTINHABITEDTIMESTAMP_DEFAULT.get().clone();
-        let v1408_x_1 =
+        let v1414_x_1 =
             lean_obj::Value::into_obj(p_l_std_time_instinhabiteddatetime_private_1_lam_0_0());
-        let x_4 = f_lean_mk_thunk(v1408_x_1.clone());
+        let x_4 = f_lean_mk_thunk(v1414_x_1.clone());
         lean_obj::Obj::new_ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
@@ -11351,9 +11407,9 @@ fn c_l_std_time_instinhabiteddatetime_private_1_closed_2() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedDuration`
 pub fn c_l_std_time_instinhabitedduration() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1409_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1410_x_1 = f_lean_nat_to_int(v1409_x_1.clone());
-        lean_obj::Obj::new_ctor(0, [v1410_x_1.clone(), v1410_x_1.clone()], 0).finish()
+        let v1415_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1416_x_1 = f_lean_nat_to_int(v1415_x_1.clone());
+        lean_obj::Obj::new_ctor(0, [v1416_x_1.clone(), v1416_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -11368,10 +11424,10 @@ pub fn c_l_std_time_instinhabitedformatconfig() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedFormatConfig.default`
 pub fn c_l_std_time_instinhabitedformatconfig_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1411_x_1 = G_L_STD_TIME_DATEFORMAT_ENUS.get().clone();
-        let v1411_x_2 = 0u8;
-        lean_obj::Obj::new_ctor(0, [v1411_x_1.clone()], 1)
-            .u8(0, v1411_x_2)
+        let v1417_x_1 = G_L_STD_TIME_DATEFORMAT_ENUS.get().clone();
+        let v1417_x_2 = 0u8;
+        lean_obj::Obj::new_ctor(0, [v1417_x_1.clone()], 1)
+            .u8(0, v1417_x_2)
             .finish()
     });
     V.get().clone()
@@ -11380,12 +11436,12 @@ pub fn c_l_std_time_instinhabitedformatconfig_default() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedPlainDate`
 pub fn c_l_std_time_instinhabitedplaindate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1419_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
-        let v1419_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
-        let v1419_x_3 = c_l_std_time_instinhabitedplaindate_closed_0();
+        let v1425_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
+        let v1425_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
+        let v1425_x_3 = c_l_std_time_instinhabitedplaindate_closed_0();
         lean_obj::Obj::new_ctor(
             0,
-            [v1419_x_3.clone(), v1419_x_2.clone(), v1419_x_1.clone()],
+            [v1425_x_3.clone(), v1425_x_2.clone(), v1425_x_1.clone()],
             0,
         )
         .finish()
@@ -11406,12 +11462,12 @@ fn c_l_std_time_instinhabitedplaindate_closed_0() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaindate_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1415_x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1413_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
-        let v1414_x_1 = f_lean_nat_to_int(v1413_x_1.clone());
-        let v1414_x_2 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1415_x_2 = f_lean_int_add(&v1414_x_2, &v1414_x_1);
-        let x_2 = f_lean_int_sub(&v1415_x_2, &v1415_x_1);
+        let v1421_x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
+        let v1419_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
+        let v1420_x_1 = f_lean_nat_to_int(v1419_x_1.clone());
+        let v1420_x_2 = c_l_std_time_instinhabitedplaindate_closed_0();
+        let v1421_x_2 = f_lean_int_add(&v1420_x_2, &v1420_x_1);
+        let x_2 = f_lean_int_sub(&v1421_x_2, &v1421_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11421,13 +11477,13 @@ fn c_l_std_time_instinhabitedplaindate_closed_13() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaindate_closed_17() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1418_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
-        let v1417_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
-        let v1416_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
-        let v1416_x_2 = c_l_std_time_instinhabitedplaindate_closed_5();
-        let v1417_x_2 = f_lean_int_emod(&v1416_x_2, &v1416_x_1);
-        let v1418_x_2 = f_lean_int_add(&v1417_x_2, &v1417_x_1);
-        let x_2 = f_lean_int_emod(&v1418_x_2, &v1418_x_1);
+        let v1424_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
+        let v1423_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
+        let v1422_x_1 = c_l_std_time_instinhabitedplaindate_closed_13();
+        let v1422_x_2 = c_l_std_time_instinhabitedplaindate_closed_5();
+        let v1423_x_2 = f_lean_int_emod(&v1422_x_2, &v1422_x_1);
+        let v1424_x_2 = f_lean_int_add(&v1423_x_2, &v1423_x_1);
+        let x_2 = f_lean_int_emod(&v1424_x_2, &v1424_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11437,12 +11493,12 @@ fn c_l_std_time_instinhabitedplaindate_closed_17() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaindate_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1421_x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1412_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(11));
-        let v1420_x_1 = f_lean_nat_to_int(v1412_x_1.clone());
-        let v1420_x_2 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1421_x_2 = f_lean_int_add(&v1420_x_2, &v1420_x_1);
-        let x_2 = f_lean_int_sub(&v1421_x_2, &v1421_x_1);
+        let v1427_x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
+        let v1418_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(11));
+        let v1426_x_1 = f_lean_nat_to_int(v1418_x_1.clone());
+        let v1426_x_2 = c_l_std_time_instinhabitedplaindate_closed_0();
+        let v1427_x_2 = f_lean_int_add(&v1426_x_2, &v1426_x_1);
+        let x_2 = f_lean_int_sub(&v1427_x_2, &v1427_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11461,13 +11517,13 @@ fn c_l_std_time_instinhabitedplaindate_closed_5() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaindate_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindate_closed_0();
-        let v1424_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
-        let v1423_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
-        let v1422_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
-        let v1422_x_2 = c_l_std_time_instinhabitedplaindate_closed_5();
-        let v1423_x_2 = f_lean_int_emod(&v1422_x_2, &v1422_x_1);
-        let v1424_x_2 = f_lean_int_add(&v1423_x_2, &v1423_x_1);
-        let x_2 = f_lean_int_emod(&v1424_x_2, &v1424_x_1);
+        let v1430_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
+        let v1429_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
+        let v1428_x_1 = c_l_std_time_instinhabitedplaindate_closed_4();
+        let v1428_x_2 = c_l_std_time_instinhabitedplaindate_closed_5();
+        let v1429_x_2 = f_lean_int_emod(&v1428_x_2, &v1428_x_1);
+        let v1430_x_2 = f_lean_int_add(&v1429_x_2, &v1429_x_1);
+        let x_2 = f_lean_int_emod(&v1430_x_2, &v1430_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11483,65 +11539,65 @@ pub fn c_l_std_time_instinhabitedplaindatetime() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedPlainDateTime.default`
 pub fn c_l_std_time_instinhabitedplaindatetime_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1451_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1450_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1450_x_2 = 1u8;
-        let v1451_x_2 = f_l_std_time_second_instofnatordinal(v1450_x_2, v1450_x_1.clone());
-        let v1449_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1448_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
-        let v1447_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
-        let v1446_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
-        let v1446_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_24();
+        let v1457_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1456_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1456_x_2 = 1u8;
+        let v1457_x_2 = f_l_std_time_second_instofnatordinal(v1456_x_2, v1456_x_1.clone());
+        let v1455_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1454_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
+        let v1453_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
+        let v1452_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_32();
+        let v1452_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_24();
+        let v1453_x_2 = f_lean_int_emod(&v1452_x_2, &v1452_x_1);
+        let v1454_x_2 = f_lean_int_add(&v1453_x_2, &v1453_x_1);
+        let v1455_x_2 = f_lean_int_emod(&v1454_x_2, &v1454_x_1);
+        let v1457_x_3 = f_lean_int_add(&v1455_x_2, &v1455_x_1);
+        let v1447_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1446_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
+        let v1445_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
+        let v1444_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
+        let v1444_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_24();
+        let v1445_x_2 = f_lean_int_emod(&v1444_x_2, &v1444_x_1);
+        let v1446_x_2 = f_lean_int_add(&v1445_x_2, &v1445_x_1);
         let v1447_x_2 = f_lean_int_emod(&v1446_x_2, &v1446_x_1);
-        let v1448_x_2 = f_lean_int_add(&v1447_x_2, &v1447_x_1);
-        let v1449_x_2 = f_lean_int_emod(&v1448_x_2, &v1448_x_1);
-        let v1451_x_3 = f_lean_int_add(&v1449_x_2, &v1449_x_1);
-        let v1441_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1440_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
-        let v1439_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
-        let v1438_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_23();
-        let v1438_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_24();
-        let v1439_x_2 = f_lean_int_emod(&v1438_x_2, &v1438_x_1);
-        let v1440_x_2 = f_lean_int_add(&v1439_x_2, &v1439_x_1);
-        let v1441_x_2 = f_lean_int_emod(&v1440_x_2, &v1440_x_1);
-        let v1451_x_4 = f_lean_int_add(&v1441_x_2, &v1441_x_1);
-        let v1452_x_1 = lean_obj::Obj::new_ctor(
+        let v1457_x_4 = f_lean_int_add(&v1447_x_2, &v1447_x_1);
+        let v1458_x_1 = lean_obj::Obj::new_ctor(
             0,
             [
-                v1451_x_4.clone(),
-                v1451_x_3.clone(),
-                v1451_x_2.clone(),
-                v1451_x_1.clone(),
+                v1457_x_4.clone(),
+                v1457_x_3.clone(),
+                v1457_x_2.clone(),
+                v1457_x_1.clone(),
             ],
             0,
         )
         .finish();
-        let v1432_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1431_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
-        let v1430_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
-        let v1429_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
-        let v1429_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_6();
-        let v1430_x_2 = f_lean_int_emod(&v1429_x_2, &v1429_x_1);
-        let v1431_x_2 = f_lean_int_add(&v1430_x_2, &v1430_x_1);
-        let v1432_x_2 = f_lean_int_emod(&v1431_x_2, &v1431_x_1);
-        let v1433_x_1 = f_lean_int_add(&v1432_x_2, &v1432_x_1);
-        let v1425_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1456_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
-        let v1455_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
-        let v1454_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
-        let v1454_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_6();
-        let v1455_x_2 = f_lean_int_emod(&v1454_x_2, &v1454_x_1);
-        let v1456_x_2 = f_lean_int_add(&v1455_x_2, &v1455_x_1);
-        let v1425_x_2 = f_lean_int_emod(&v1456_x_2, &v1456_x_1);
-        let v1433_x_2 = f_lean_int_add(&v1425_x_2, &v1425_x_1);
-        let v1433_x_3 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1452_x_2 = lean_obj::Obj::new_ctor(
+        let v1438_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1437_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
+        let v1436_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
+        let v1435_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_14();
+        let v1435_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_6();
+        let v1436_x_2 = f_lean_int_emod(&v1435_x_2, &v1435_x_1);
+        let v1437_x_2 = f_lean_int_add(&v1436_x_2, &v1436_x_1);
+        let v1438_x_2 = f_lean_int_emod(&v1437_x_2, &v1437_x_1);
+        let v1439_x_1 = f_lean_int_add(&v1438_x_2, &v1438_x_1);
+        let v1431_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1462_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
+        let v1461_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
+        let v1460_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_5();
+        let v1460_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_6();
+        let v1461_x_2 = f_lean_int_emod(&v1460_x_2, &v1460_x_1);
+        let v1462_x_2 = f_lean_int_add(&v1461_x_2, &v1461_x_1);
+        let v1431_x_2 = f_lean_int_emod(&v1462_x_2, &v1462_x_1);
+        let v1439_x_2 = f_lean_int_add(&v1431_x_2, &v1431_x_1);
+        let v1439_x_3 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1458_x_2 = lean_obj::Obj::new_ctor(
             0,
-            [v1433_x_3.clone(), v1433_x_2.clone(), v1433_x_1.clone()],
+            [v1439_x_3.clone(), v1439_x_2.clone(), v1439_x_1.clone()],
             0,
         )
         .finish();
-        lean_obj::Obj::new_ctor(0, [v1452_x_2.clone(), v1452_x_1.clone()], 0).finish()
+        lean_obj::Obj::new_ctor(0, [v1458_x_2.clone(), v1458_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -11568,12 +11624,12 @@ fn c_l_std_time_instinhabitedplaindatetime_default_closed_1() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaindatetime_default_closed_14() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1428_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1426_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
-        let v1427_x_1 = f_lean_nat_to_int(v1426_x_1.clone());
-        let v1427_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1428_x_2 = f_lean_int_add(&v1427_x_2, &v1427_x_1);
-        let x_2 = f_lean_int_sub(&v1428_x_2, &v1428_x_1);
+        let v1434_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1432_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
+        let v1433_x_1 = f_lean_nat_to_int(v1432_x_1.clone());
+        let v1433_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1434_x_2 = f_lean_int_add(&v1433_x_2, &v1433_x_1);
+        let x_2 = f_lean_int_sub(&v1434_x_2, &v1434_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11583,12 +11639,12 @@ fn c_l_std_time_instinhabitedplaindatetime_default_closed_14() -> lean_obj::Obj 
 fn c_l_std_time_instinhabitedplaindatetime_default_closed_23() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1437_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1435_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
-        let v1436_x_1 = f_lean_nat_to_int(v1435_x_1.clone());
-        let v1436_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1437_x_2 = f_lean_int_add(&v1436_x_2, &v1436_x_1);
-        let x_2 = f_lean_int_sub(&v1437_x_2, &v1437_x_1);
+        let v1443_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1441_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
+        let v1442_x_1 = f_lean_nat_to_int(v1441_x_1.clone());
+        let v1442_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1443_x_2 = f_lean_int_add(&v1442_x_2, &v1442_x_1);
+        let x_2 = f_lean_int_sub(&v1443_x_2, &v1443_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11607,12 +11663,12 @@ fn c_l_std_time_instinhabitedplaindatetime_default_closed_24() -> lean_obj::Obj 
 fn c_l_std_time_instinhabitedplaindatetime_default_closed_32() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1445_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1442_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
-        let v1444_x_1 = f_lean_nat_to_int(v1442_x_1.clone());
-        let v1444_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
-        let v1445_x_2 = f_lean_int_add(&v1444_x_2, &v1444_x_1);
-        let x_2 = f_lean_int_sub(&v1445_x_2, &v1445_x_1);
+        let v1451_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1448_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
+        let v1450_x_1 = f_lean_nat_to_int(v1448_x_1.clone());
+        let v1450_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
+        let v1451_x_2 = f_lean_int_add(&v1450_x_2, &v1450_x_1);
+        let x_2 = f_lean_int_sub(&v1451_x_2, &v1451_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11622,12 +11678,12 @@ fn c_l_std_time_instinhabitedplaindatetime_default_closed_32() -> lean_obj::Obj 
 fn c_l_std_time_instinhabitedplaindatetime_default_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1453_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1434_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(11));
-        let v1443_x_1 = f_lean_nat_to_int(v1434_x_1.clone());
-        let v1443_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
-        let v1453_x_2 = f_lean_int_add(&v1443_x_2, &v1443_x_1);
-        let x_2 = f_lean_int_sub(&v1453_x_2, &v1453_x_1);
+        let v1459_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1440_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(11));
+        let v1449_x_1 = f_lean_nat_to_int(v1440_x_1.clone());
+        let v1449_x_2 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
+        let v1459_x_2 = f_lean_int_add(&v1449_x_2, &v1449_x_1);
+        let x_2 = f_lean_int_sub(&v1459_x_2, &v1459_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11645,33 +11701,33 @@ fn c_l_std_time_instinhabitedplaindatetime_default_closed_6() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedPlainTime`
 pub fn c_l_std_time_instinhabitedplaintime() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1466_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1466_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
-        let v1465_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1464_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
-        let v1463_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
-        let v1462_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
-        let v1462_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
-        let v1463_x_2 = f_lean_int_emod(&v1462_x_2, &v1462_x_1);
-        let v1464_x_2 = f_lean_int_add(&v1463_x_2, &v1463_x_1);
-        let v1465_x_2 = f_lean_int_emod(&v1464_x_2, &v1464_x_1);
-        let v1466_x_3 = f_lean_int_add(&v1465_x_2, &v1465_x_1);
+        let v1472_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1472_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
         let v1471_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1470_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
-        let v1469_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
-        let v1468_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
+        let v1470_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
+        let v1469_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
+        let v1468_x_1 = c_l_std_time_instinhabitedplaintime_closed_13();
         let v1468_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
         let v1469_x_2 = f_lean_int_emod(&v1468_x_2, &v1468_x_1);
         let v1470_x_2 = f_lean_int_add(&v1469_x_2, &v1469_x_1);
         let v1471_x_2 = f_lean_int_emod(&v1470_x_2, &v1470_x_1);
-        let v1466_x_4 = f_lean_int_add(&v1471_x_2, &v1471_x_1);
+        let v1472_x_3 = f_lean_int_add(&v1471_x_2, &v1471_x_1);
+        let v1477_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1476_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
+        let v1475_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
+        let v1474_x_1 = c_l_std_time_instinhabitedplaintime_closed_4();
+        let v1474_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
+        let v1475_x_2 = f_lean_int_emod(&v1474_x_2, &v1474_x_1);
+        let v1476_x_2 = f_lean_int_add(&v1475_x_2, &v1475_x_1);
+        let v1477_x_2 = f_lean_int_emod(&v1476_x_2, &v1476_x_1);
+        let v1472_x_4 = f_lean_int_add(&v1477_x_2, &v1477_x_1);
         lean_obj::Obj::new_ctor(
             0,
             [
-                v1466_x_4.clone(),
-                v1466_x_3.clone(),
-                v1466_x_2.clone(),
-                v1466_x_1.clone(),
+                v1472_x_4.clone(),
+                v1472_x_3.clone(),
+                v1472_x_2.clone(),
+                v1472_x_1.clone(),
             ],
             0,
         )
@@ -11684,12 +11740,12 @@ pub fn c_l_std_time_instinhabitedplaintime() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaintime_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaintime_closed_3();
-        let v1461_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1459_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
-        let v1460_x_1 = f_lean_nat_to_int(v1459_x_1.clone());
-        let v1460_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1461_x_2 = f_lean_int_add(&v1460_x_2, &v1460_x_1);
-        let x_2 = f_lean_int_sub(&v1461_x_2, &v1461_x_1);
+        let v1467_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1465_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
+        let v1466_x_1 = f_lean_nat_to_int(v1465_x_1.clone());
+        let v1466_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1467_x_2 = f_lean_int_add(&v1466_x_2, &v1466_x_1);
+        let x_2 = f_lean_int_sub(&v1467_x_2, &v1467_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11718,12 +11774,12 @@ fn c_l_std_time_instinhabitedplaintime_closed_3() -> lean_obj::Obj {
 fn c_l_std_time_instinhabitedplaintime_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaintime_closed_3();
-        let v1467_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1457_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
-        let v1458_x_1 = f_lean_nat_to_int(v1457_x_1.clone());
-        let v1458_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1467_x_2 = f_lean_int_add(&v1458_x_2, &v1458_x_1);
-        let x_2 = f_lean_int_sub(&v1467_x_2, &v1467_x_1);
+        let v1473_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1463_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
+        let v1464_x_1 = f_lean_nat_to_int(v1463_x_1.clone());
+        let v1464_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1473_x_2 = f_lean_int_add(&v1464_x_2, &v1464_x_1);
+        let x_2 = f_lean_int_sub(&v1473_x_2, &v1473_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -11748,9 +11804,9 @@ pub fn c_l_std_time_instinhabitedtimestamp() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedTimestamp.default`
 pub fn c_l_std_time_instinhabitedtimestamp_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1522_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1472_x_1 = f_lean_nat_to_int(v1522_x_1.clone());
-        lean_obj::Obj::new_ctor(0, [v1472_x_1.clone(), v1472_x_1.clone()], 0).finish()
+        let v1528_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1478_x_1 = f_lean_nat_to_int(v1528_x_1.clone());
+        lean_obj::Obj::new_ctor(0, [v1478_x_1.clone(), v1478_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -11765,15 +11821,15 @@ pub fn c_l_std_time_instinhabitedtimezone() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedTimeZone.default`
 pub fn c_l_std_time_instinhabitedtimezone_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1474_x_1 = 0u8;
-        let v1474_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
-        let v1474_x_3 = c_l_std_time_timezone_offset_toisostring_closed_4();
+        let v1480_x_1 = 0u8;
+        let v1480_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+        let v1480_x_3 = c_l_std_time_timezone_offset_toisostring_closed_4();
         lean_obj::Obj::new_ctor(
             0,
-            [v1474_x_3.clone(), v1474_x_2.clone(), v1474_x_2.clone()],
+            [v1480_x_3.clone(), v1480_x_2.clone(), v1480_x_2.clone()],
             1,
         )
-        .u8(0, v1474_x_1)
+        .u8(0, v1480_x_1)
         .finish()
     });
     V.get().clone()
@@ -11789,9 +11845,9 @@ pub fn c_l_std_time_instinhabitedwalltime() -> lean_obj::Obj {
 /// `Std.Time.instInhabitedWallTime.default`
 pub fn c_l_std_time_instinhabitedwalltime_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1524_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1475_x_1 = f_lean_nat_to_int(v1524_x_1.clone());
-        lean_obj::Obj::new_ctor(0, [v1475_x_1.clone(), v1475_x_1.clone()], 0).finish()
+        let v1530_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1481_x_1 = f_lean_nat_to_int(v1530_x_1.clone());
+        lean_obj::Obj::new_ctor(0, [v1481_x_1.clone(), v1481_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -11827,29 +11883,29 @@ pub fn c_l_std_time_instltwalltime() -> lean_obj::Obj {
 /// `Std.Time.instOrdDuration`
 pub fn c_l_std_time_instordduration() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1481_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordduration_lam_1_boxed_0());
-        let v1481_x_2 =
+        let v1487_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordduration_lam_1_boxed_0());
+        let v1487_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_nanosecond_instordspan_aux_1_boxed_0());
-        let v1482_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1488_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1481_x_2.clone(),
-            v1481_x_1.clone(),
+            v1487_x_2.clone(),
+            v1487_x_1.clone(),
         ));
-        let v1480_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordduration_lam_0_boxed_0());
-        let v1480_x_2 =
+        let v1486_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordduration_lam_0_boxed_0());
+        let v1486_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_second_instordoffset_aux_1_boxed_0());
-        let v1482_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1488_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1480_x_2.clone(),
-            v1480_x_1.clone(),
+            v1486_x_2.clone(),
+            v1486_x_1.clone(),
         ));
         lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1482_x_2.clone(),
-            v1482_x_1.clone(),
+            v1488_x_2.clone(),
+            v1488_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -11866,63 +11922,32 @@ pub fn c_l_std_time_instordhourmarker() -> lean_obj::Obj {
 /// `Std.Time.instOrdPlainDate`
 pub fn c_l_std_time_instordplaindate() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1493_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_2_boxed_0());
-        let v1493_x_2 = lean_obj::Value::into_obj(p_l_std_time_day_instordordinal_aux_1_boxed_0());
-        let v1494_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1499_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_2_boxed_0());
+        let v1499_x_2 = lean_obj::Value::into_obj(p_l_std_time_day_instordordinal_aux_1_boxed_0());
+        let v1500_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1493_x_2.clone(),
-            v1493_x_1.clone(),
+            v1499_x_2.clone(),
+            v1499_x_1.clone(),
         ));
-        let v1492_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_1_boxed_0());
-        let v1492_x_2 =
+        let v1498_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_1_boxed_0());
+        let v1498_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_month_instordordinal_aux_1_boxed_0());
-        let v1494_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            v1492_x_2.clone(),
-            v1492_x_1.clone(),
-        ));
-        let v1486_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            v1494_x_2.clone(),
-            v1494_x_1.clone(),
-        ));
-        let v1491_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_0_boxed_0());
-        let v1491_x_2 = lean_obj::Value::into_obj(p_l_std_time_year_instordoffset_aux_1_boxed_0());
-        let v1486_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            v1491_x_2.clone(),
-            v1491_x_1.clone(),
-        ));
-        lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
-            lean_obj::Obj::boxed(0),
-            lean_obj::Obj::boxed(0),
-            v1486_x_2.clone(),
-            v1486_x_1.clone(),
-        ))
-    });
-    V.get().clone()
-}
-
-/// `Std.Time.instOrdPlainDateTime`
-pub fn c_l_std_time_instordplaindatetime() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1498_x_1 =
-            lean_obj::Value::into_obj(p_l_std_time_instordplaindatetime_lam_1_boxed_0());
-        let v1498_x_2 = G_L_STD_TIME_INSTORDPLAINTIME.get().clone();
-        let v1499_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1500_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             v1498_x_2.clone(),
             v1498_x_1.clone(),
         ));
-        let v1497_x_1 =
-            lean_obj::Value::into_obj(p_l_std_time_instordplaindatetime_lam_0_boxed_0());
-        let v1497_x_2 = G_L_STD_TIME_INSTORDPLAINDATE.get().clone();
-        let v1499_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1492_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            v1500_x_2.clone(),
+            v1500_x_1.clone(),
+        ));
+        let v1497_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaindate_lam_0_boxed_0());
+        let v1497_x_2 = lean_obj::Value::into_obj(p_l_std_time_year_instordoffset_aux_1_boxed_0());
+        let v1492_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             v1497_x_2.clone(),
@@ -11931,8 +11956,39 @@ pub fn c_l_std_time_instordplaindatetime() -> lean_obj::Obj {
         lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1499_x_2.clone(),
-            v1499_x_1.clone(),
+            v1492_x_2.clone(),
+            v1492_x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Std.Time.instOrdPlainDateTime`
+pub fn c_l_std_time_instordplaindatetime() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v1504_x_1 =
+            lean_obj::Value::into_obj(p_l_std_time_instordplaindatetime_lam_1_boxed_0());
+        let v1504_x_2 = G_L_STD_TIME_INSTORDPLAINTIME.get().clone();
+        let v1505_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            v1504_x_2.clone(),
+            v1504_x_1.clone(),
+        ));
+        let v1503_x_1 =
+            lean_obj::Value::into_obj(p_l_std_time_instordplaindatetime_lam_0_boxed_0());
+        let v1503_x_2 = G_L_STD_TIME_INSTORDPLAINDATE.get().clone();
+        let v1505_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            v1503_x_2.clone(),
+            v1503_x_1.clone(),
+        ));
+        lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            v1505_x_2.clone(),
+            v1505_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -11941,61 +11997,61 @@ pub fn c_l_std_time_instordplaindatetime() -> lean_obj::Obj {
 /// `Std.Time.instOrdPlainTime`
 pub fn c_l_std_time_instordplaintime() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1503_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_3_boxed_0());
-        let v1503_x_2 =
+        let v1509_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_3_boxed_0());
+        let v1509_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0());
-        let v1504_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1510_x_1 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1503_x_2.clone(),
-            v1503_x_1.clone(),
+            v1509_x_2.clone(),
+            v1509_x_1.clone(),
         ));
-        let v1502_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_2_boxed_0());
-        let v1514_x_1 = 1u8;
-        let v1514_x_2 = lean_obj::Obj::boxed(v1514_x_1 as usize);
-        let v1502_x_2 = lean_obj::Value::into_obj(
-            p_l_std_time_second_instordordinal_aux_1_boxed_1(v1514_x_2.clone()),
+        let v1508_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_2_boxed_0());
+        let v1520_x_1 = 1u8;
+        let v1520_x_2 = lean_obj::Obj::boxed(v1520_x_1 as usize);
+        let v1508_x_2 = lean_obj::Value::into_obj(
+            p_l_std_time_second_instordordinal_aux_1_boxed_1(v1520_x_2.clone()),
         );
-        let v1504_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1510_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1502_x_2.clone(),
-            v1502_x_1.clone(),
+            v1508_x_2.clone(),
+            v1508_x_1.clone(),
         ));
-        let v1505_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
+        let v1511_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1504_x_2.clone(),
-            v1504_x_1.clone(),
+            v1510_x_2.clone(),
+            v1510_x_1.clone(),
         ));
-        let v1513_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_1_boxed_0());
-        let v1513_x_2 =
+        let v1519_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_1_boxed_0());
+        let v1519_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_minute_instordordinal_aux_1_boxed_0());
-        let v1505_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1511_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1513_x_2.clone(),
-            v1513_x_1.clone(),
+            v1519_x_2.clone(),
+            v1519_x_1.clone(),
         ));
-        let v1506_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
+        let v1512_x_1 = lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1505_x_2.clone(),
-            v1505_x_1.clone(),
+            v1511_x_2.clone(),
+            v1511_x_1.clone(),
         ));
-        let v1512_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_0_boxed_0());
-        let v1512_x_2 = lean_obj::Value::into_obj(p_l_std_time_hour_instordordinal_aux_1_boxed_0());
-        let v1506_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
+        let v1518_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordplaintime_lam_0_boxed_0());
+        let v1518_x_2 = lean_obj::Value::into_obj(p_l_std_time_hour_instordordinal_aux_1_boxed_0());
+        let v1512_x_2 = lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1512_x_2.clone(),
-            v1512_x_1.clone(),
+            v1518_x_2.clone(),
+            v1518_x_1.clone(),
         ));
         lean_obj::Value::into_obj(p_l_comparelex_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1506_x_2.clone(),
-            v1506_x_1.clone(),
+            v1512_x_2.clone(),
+            v1512_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -12004,13 +12060,13 @@ pub fn c_l_std_time_instordplaintime() -> lean_obj::Obj {
 /// `Std.Time.instOrdTimestamp`
 pub fn c_l_std_time_instordtimestamp() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1516_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordtimestamp_lam_0_boxed_0());
-        let v1516_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
+        let v1522_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordtimestamp_lam_0_boxed_0());
+        let v1522_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
         lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1516_x_2.clone(),
-            v1516_x_1.clone(),
+            v1522_x_2.clone(),
+            v1522_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -12019,13 +12075,13 @@ pub fn c_l_std_time_instordtimestamp() -> lean_obj::Obj {
 /// `Std.Time.instOrdWallTime`
 pub fn c_l_std_time_instordwalltime() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1518_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordwalltime_lam_0_boxed_0());
-        let v1518_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
+        let v1524_x_1 = lean_obj::Value::into_obj(p_l_std_time_instordwalltime_lam_0_boxed_0());
+        let v1524_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
         lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1518_x_2.clone(),
-            v1518_x_1.clone(),
+            v1524_x_2.clone(),
+            v1524_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -12121,16 +12177,16 @@ pub fn c_l_std_time_millisecond_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Millisecond.instInhabitedOrdinal`
 pub fn c_l_std_time_millisecond_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1533_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
-        let v1532_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
-        let v1531_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
-        let v1530_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
-        let v1529_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
-        let v1530_x_2 = f_lean_int_sub(&v1529_x_1, &v1529_x_1);
-        let v1531_x_2 = f_lean_int_emod(&v1530_x_2, &v1530_x_1);
-        let v1532_x_2 = f_lean_int_add(&v1531_x_2, &v1531_x_1);
-        let v1533_x_2 = f_lean_int_emod(&v1532_x_2, &v1532_x_1);
-        f_lean_int_add(&v1533_x_2, &v1533_x_1)
+        let v1539_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v1538_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v1537_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v1536_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
+        let v1535_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v1536_x_2 = f_lean_int_sub(&v1535_x_1, &v1535_x_1);
+        let v1537_x_2 = f_lean_int_emod(&v1536_x_2, &v1536_x_1);
+        let v1538_x_2 = f_lean_int_add(&v1537_x_2, &v1537_x_1);
+        let v1539_x_2 = f_lean_int_emod(&v1538_x_2, &v1538_x_1);
+        f_lean_int_add(&v1539_x_2, &v1539_x_1)
     });
     V.get().clone()
 }
@@ -12173,14 +12229,14 @@ pub fn c_l_std_time_millisecond_instnegoffset() -> lean_obj::Obj {
 /// `Std.Time.Millisecond.instOfNatOrdinal._aux_1._closed_4`
 fn c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1538_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        let x_1 = f_lean_nat_to_int(v1538_x_1.clone());
-        let v1537_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
-        let v1535_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(999));
-        let v1536_x_1 = f_lean_nat_to_int(v1535_x_1.clone());
-        let v1536_x_2 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
-        let v1537_x_2 = f_lean_int_add(&v1536_x_2, &v1536_x_1);
-        let x_2 = f_lean_int_sub(&v1537_x_2, &v1537_x_1);
+        let v1544_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let x_1 = f_lean_nat_to_int(v1544_x_1.clone());
+        let v1543_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v1541_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(999));
+        let v1542_x_1 = f_lean_nat_to_int(v1541_x_1.clone());
+        let v1542_x_2 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
+        let v1543_x_2 = f_lean_int_add(&v1542_x_2, &v1542_x_1);
+        let x_2 = f_lean_int_sub(&v1543_x_2, &v1543_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -12235,16 +12291,16 @@ pub fn c_l_std_time_minute_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Minute.instInhabitedOrdinal`
 pub fn c_l_std_time_minute_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1548_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
-        let v1547_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
-        let v1546_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
-        let v1545_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
-        let v1544_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
-        let v1545_x_2 = f_lean_int_sub(&v1544_x_1, &v1544_x_1);
-        let v1546_x_2 = f_lean_int_emod(&v1545_x_2, &v1545_x_1);
-        let v1547_x_2 = f_lean_int_add(&v1546_x_2, &v1546_x_1);
-        let v1548_x_2 = f_lean_int_emod(&v1547_x_2, &v1547_x_1);
-        f_lean_int_add(&v1548_x_2, &v1548_x_1)
+        let v1554_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v1553_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v1552_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v1551_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
+        let v1550_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v1551_x_2 = f_lean_int_sub(&v1550_x_1, &v1550_x_1);
+        let v1552_x_2 = f_lean_int_emod(&v1551_x_2, &v1551_x_1);
+        let v1553_x_2 = f_lean_int_add(&v1552_x_2, &v1552_x_1);
+        let v1554_x_2 = f_lean_int_emod(&v1553_x_2, &v1553_x_1);
+        f_lean_int_add(&v1554_x_2, &v1554_x_1)
     });
     V.get().clone()
 }
@@ -12287,14 +12343,14 @@ pub fn c_l_std_time_minute_instnegoffset() -> lean_obj::Obj {
 /// `Std.Time.Minute.instOfNatOrdinal._aux_1._closed_4`
 fn c_l_std_time_minute_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1553_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        let x_1 = f_lean_nat_to_int(v1553_x_1.clone());
-        let v1552_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
-        let v1550_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
-        let v1551_x_1 = f_lean_nat_to_int(v1550_x_1.clone());
-        let v1551_x_2 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
-        let v1552_x_2 = f_lean_int_add(&v1551_x_2, &v1551_x_1);
-        let x_2 = f_lean_int_sub(&v1552_x_2, &v1552_x_1);
+        let v1559_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        let x_1 = f_lean_nat_to_int(v1559_x_1.clone());
+        let v1558_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v1556_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
+        let v1557_x_1 = f_lean_nat_to_int(v1556_x_1.clone());
+        let v1557_x_2 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
+        let v1558_x_2 = f_lean_int_add(&v1557_x_2, &v1557_x_1);
+        let x_2 = f_lean_int_sub(&v1558_x_2, &v1558_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -12373,13 +12429,13 @@ fn c_l_std_time_month_instinhabitedordinal_closed_0() -> lean_obj::Obj {
 fn c_l_std_time_month_instinhabitedordinal_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1562_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1561_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1560_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1560_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
-        let v1561_x_2 = f_lean_int_emod(&v1560_x_2, &v1560_x_1);
-        let v1562_x_2 = f_lean_int_add(&v1561_x_2, &v1561_x_1);
-        let x_2 = f_lean_int_emod(&v1562_x_2, &v1562_x_1);
+        let v1568_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1567_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1566_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1566_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
+        let v1567_x_2 = f_lean_int_emod(&v1566_x_2, &v1566_x_1);
+        let v1568_x_2 = f_lean_int_add(&v1567_x_2, &v1567_x_1);
+        let x_2 = f_lean_int_emod(&v1568_x_2, &v1568_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -12388,15 +12444,15 @@ fn c_l_std_time_month_instinhabitedordinal_closed_4() -> lean_obj::Obj {
 /// `Std.Time.Month.instInhabitedQuarter`
 pub fn c_l_std_time_month_instinhabitedquarter() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1566_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1565_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
-        let v1564_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
-        let v1563_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
-        let v1563_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
-        let v1564_x_2 = f_lean_int_emod(&v1563_x_2, &v1563_x_1);
-        let v1565_x_2 = f_lean_int_add(&v1564_x_2, &v1564_x_1);
-        let v1566_x_2 = f_lean_int_emod(&v1565_x_2, &v1565_x_1);
-        f_lean_int_add(&v1566_x_2, &v1566_x_1)
+        let v1572_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1571_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v1570_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v1569_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
+        let v1569_x_2 = c_l_std_time_month_instinhabitedordinal_closed_0();
+        let v1570_x_2 = f_lean_int_emod(&v1569_x_2, &v1569_x_1);
+        let v1571_x_2 = f_lean_int_add(&v1570_x_2, &v1570_x_1);
+        let v1572_x_2 = f_lean_int_emod(&v1571_x_2, &v1571_x_1);
+        f_lean_int_add(&v1572_x_2, &v1572_x_1)
     });
     V.get().clone()
 }
@@ -12479,11 +12535,11 @@ fn c_l_std_time_month_instofnatordinal_aux_1_closed_1() -> lean_obj::Obj {
 fn c_l_std_time_month_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1570_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1569_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
-        let v1569_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1570_x_2 = f_lean_int_add(&v1569_x_2, &v1569_x_1);
-        let x_2 = f_lean_int_sub(&v1570_x_2, &v1570_x_1);
+        let v1576_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1575_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
+        let v1575_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1576_x_2 = f_lean_int_add(&v1575_x_2, &v1575_x_1);
+        let x_2 = f_lean_int_sub(&v1576_x_2, &v1576_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -12502,11 +12558,11 @@ fn c_l_std_time_month_instofnatquarter_aux_1_closed_0() -> lean_obj::Obj {
 fn c_l_std_time_month_instofnatquarter_aux_1_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1572_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1571_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
-        let v1571_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1572_x_2 = f_lean_int_add(&v1571_x_2, &v1571_x_1);
-        let x_2 = f_lean_int_sub(&v1572_x_2, &v1572_x_1);
+        let v1578_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1577_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
+        let v1577_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1578_x_2 = f_lean_int_add(&v1577_x_2, &v1577_x_1);
+        let x_2 = f_lean_int_sub(&v1578_x_2, &v1578_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -12553,31 +12609,12 @@ pub fn c_l_std_time_month_insttostringoffset() -> lean_obj::Obj {
 /// `Std.Time.Month.Ordinal.april`
 pub fn c_l_std_time_month_ordinal_april() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1583_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1582_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1581_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1580_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1579_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1578_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
-        let v1579_x_2 = f_lean_nat_to_int(v1578_x_1.clone());
-        let v1580_x_2 = f_lean_int_sub(&v1579_x_2, &v1579_x_1);
-        let v1581_x_2 = f_lean_int_emod(&v1580_x_2, &v1580_x_1);
-        let v1582_x_2 = f_lean_int_add(&v1581_x_2, &v1581_x_1);
-        let v1583_x_2 = f_lean_int_emod(&v1582_x_2, &v1582_x_1);
-        f_lean_int_add(&v1583_x_2, &v1583_x_1)
-    });
-    V.get().clone()
-}
-
-/// `Std.Time.Month.Ordinal.august`
-pub fn c_l_std_time_month_ordinal_august() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1589_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1588_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1587_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1586_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1585_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1584_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(8));
+        let v1584_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
         let v1585_x_2 = f_lean_nat_to_int(v1584_x_1.clone());
         let v1586_x_2 = f_lean_int_sub(&v1585_x_2, &v1585_x_1);
         let v1587_x_2 = f_lean_int_emod(&v1586_x_2, &v1586_x_1);
@@ -12588,15 +12625,15 @@ pub fn c_l_std_time_month_ordinal_august() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.december`
-pub fn c_l_std_time_month_ordinal_december() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.august`
+pub fn c_l_std_time_month_ordinal_august() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1595_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1594_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1593_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1592_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1591_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1590_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
+        let v1590_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(8));
         let v1591_x_2 = f_lean_nat_to_int(v1590_x_1.clone());
         let v1592_x_2 = f_lean_int_sub(&v1591_x_2, &v1591_x_1);
         let v1593_x_2 = f_lean_int_emod(&v1592_x_2, &v1592_x_1);
@@ -12607,21 +12644,40 @@ pub fn c_l_std_time_month_ordinal_december() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.february`
-pub fn c_l_std_time_month_ordinal_february() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.december`
+pub fn c_l_std_time_month_ordinal_december() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1601_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1600_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1599_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1598_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1597_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1596_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let v1596_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(12));
         let v1597_x_2 = f_lean_nat_to_int(v1596_x_1.clone());
         let v1598_x_2 = f_lean_int_sub(&v1597_x_2, &v1597_x_1);
         let v1599_x_2 = f_lean_int_emod(&v1598_x_2, &v1598_x_1);
         let v1600_x_2 = f_lean_int_add(&v1599_x_2, &v1599_x_1);
         let v1601_x_2 = f_lean_int_emod(&v1600_x_2, &v1600_x_1);
         f_lean_int_add(&v1601_x_2, &v1601_x_1)
+    });
+    V.get().clone()
+}
+
+/// `Std.Time.Month.Ordinal.february`
+pub fn c_l_std_time_month_ordinal_february() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v1607_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1606_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1605_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1604_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1603_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1602_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        let v1603_x_2 = f_lean_nat_to_int(v1602_x_1.clone());
+        let v1604_x_2 = f_lean_int_sub(&v1603_x_2, &v1603_x_1);
+        let v1605_x_2 = f_lean_int_emod(&v1604_x_2, &v1604_x_1);
+        let v1606_x_2 = f_lean_int_add(&v1605_x_2, &v1605_x_1);
+        let v1607_x_2 = f_lean_int_emod(&v1606_x_2, &v1606_x_1);
+        f_lean_int_add(&v1607_x_2, &v1607_x_1)
     });
     V.get().clone()
 }
@@ -12636,31 +12692,12 @@ pub fn c_l_std_time_month_ordinal_january() -> lean_obj::Obj {
 /// `Std.Time.Month.Ordinal.july`
 pub fn c_l_std_time_month_ordinal_july() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1607_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1606_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1605_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1604_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1603_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1602_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
-        let v1603_x_2 = f_lean_nat_to_int(v1602_x_1.clone());
-        let v1604_x_2 = f_lean_int_sub(&v1603_x_2, &v1603_x_1);
-        let v1605_x_2 = f_lean_int_emod(&v1604_x_2, &v1604_x_1);
-        let v1606_x_2 = f_lean_int_add(&v1605_x_2, &v1605_x_1);
-        let v1607_x_2 = f_lean_int_emod(&v1606_x_2, &v1606_x_1);
-        f_lean_int_add(&v1607_x_2, &v1607_x_1)
-    });
-    V.get().clone()
-}
-
-/// `Std.Time.Month.Ordinal.june`
-pub fn c_l_std_time_month_ordinal_june() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1613_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1612_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1611_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1610_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1609_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1608_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
+        let v1608_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(7));
         let v1609_x_2 = f_lean_nat_to_int(v1608_x_1.clone());
         let v1610_x_2 = f_lean_int_sub(&v1609_x_2, &v1609_x_1);
         let v1611_x_2 = f_lean_int_emod(&v1610_x_2, &v1610_x_1);
@@ -12671,34 +12708,34 @@ pub fn c_l_std_time_month_ordinal_june() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.march`
-pub fn c_l_std_time_month_ordinal_march() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.june`
+pub fn c_l_std_time_month_ordinal_june() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1618_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1619_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1618_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1617_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1616_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1615_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1614_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1614_x_2 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
-        let v1615_x_2 = f_lean_int_sub(&v1614_x_2, &v1614_x_1);
-        let v1616_x_2 = f_lean_int_emod(&v1615_x_2, &v1615_x_1);
-        let v1617_x_2 = f_lean_int_add(&v1616_x_2, &v1616_x_1);
-        let v1618_x_2 = f_lean_int_emod(&v1617_x_2, &v1617_x_1);
-        f_lean_int_add(&v1618_x_2, &v1618_x_1)
+        let v1615_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1614_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
+        let v1615_x_2 = f_lean_nat_to_int(v1614_x_1.clone());
+        let v1616_x_2 = f_lean_int_sub(&v1615_x_2, &v1615_x_1);
+        let v1617_x_2 = f_lean_int_emod(&v1616_x_2, &v1616_x_1);
+        let v1618_x_2 = f_lean_int_add(&v1617_x_2, &v1617_x_1);
+        let v1619_x_2 = f_lean_int_emod(&v1618_x_2, &v1618_x_1);
+        f_lean_int_add(&v1619_x_2, &v1619_x_1)
     });
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.may`
-pub fn c_l_std_time_month_ordinal_may() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.march`
+pub fn c_l_std_time_month_ordinal_march() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1624_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1623_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1622_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1621_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1620_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1619_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(5));
-        let v1620_x_2 = f_lean_nat_to_int(v1619_x_1.clone());
+        let v1620_x_2 = c_l_std_time_month_instofnatquarter_aux_1_closed_0();
         let v1621_x_2 = f_lean_int_sub(&v1620_x_2, &v1620_x_1);
         let v1622_x_2 = f_lean_int_emod(&v1621_x_2, &v1621_x_1);
         let v1623_x_2 = f_lean_int_add(&v1622_x_2, &v1622_x_1);
@@ -12708,34 +12745,34 @@ pub fn c_l_std_time_month_ordinal_may() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.november`
-pub fn c_l_std_time_month_ordinal_november() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.may`
+pub fn c_l_std_time_month_ordinal_may() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1629_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1630_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1629_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1628_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1627_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1626_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1625_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1625_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
-        let v1626_x_2 = f_lean_int_sub(&v1625_x_2, &v1625_x_1);
-        let v1627_x_2 = f_lean_int_emod(&v1626_x_2, &v1626_x_1);
-        let v1628_x_2 = f_lean_int_add(&v1627_x_2, &v1627_x_1);
-        let v1629_x_2 = f_lean_int_emod(&v1628_x_2, &v1628_x_1);
-        f_lean_int_add(&v1629_x_2, &v1629_x_1)
+        let v1626_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1625_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(5));
+        let v1626_x_2 = f_lean_nat_to_int(v1625_x_1.clone());
+        let v1627_x_2 = f_lean_int_sub(&v1626_x_2, &v1626_x_1);
+        let v1628_x_2 = f_lean_int_emod(&v1627_x_2, &v1627_x_1);
+        let v1629_x_2 = f_lean_int_add(&v1628_x_2, &v1628_x_1);
+        let v1630_x_2 = f_lean_int_emod(&v1629_x_2, &v1629_x_1);
+        f_lean_int_add(&v1630_x_2, &v1630_x_1)
     });
     V.get().clone()
 }
 
-/// `Std.Time.Month.Ordinal.october`
-pub fn c_l_std_time_month_ordinal_october() -> lean_obj::Obj {
+/// `Std.Time.Month.Ordinal.november`
+pub fn c_l_std_time_month_ordinal_november() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let v1635_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
         let v1634_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1633_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1632_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
         let v1631_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1630_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(10));
-        let v1631_x_2 = f_lean_nat_to_int(v1630_x_1.clone());
+        let v1631_x_2 = c_l_std_time_month_instofnatordinal_aux_1_closed_1();
         let v1632_x_2 = f_lean_int_sub(&v1631_x_2, &v1631_x_1);
         let v1633_x_2 = f_lean_int_emod(&v1632_x_2, &v1632_x_1);
         let v1634_x_2 = f_lean_int_add(&v1633_x_2, &v1633_x_1);
@@ -12745,73 +12782,29 @@ pub fn c_l_std_time_month_ordinal_october() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Std.Time.Month.Ordinal.october`
+pub fn c_l_std_time_month_ordinal_october() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let v1641_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1640_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1639_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1638_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1637_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1636_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(10));
+        let v1637_x_2 = f_lean_nat_to_int(v1636_x_1.clone());
+        let v1638_x_2 = f_lean_int_sub(&v1637_x_2, &v1637_x_1);
+        let v1639_x_2 = f_lean_int_emod(&v1638_x_2, &v1638_x_1);
+        let v1640_x_2 = f_lean_int_add(&v1639_x_2, &v1639_x_1);
+        let v1641_x_2 = f_lean_int_emod(&v1640_x_2, &v1640_x_1);
+        f_lean_int_add(&v1641_x_2, &v1641_x_1)
+    });
+    V.get().clone()
+}
+
 /// `Std.Time.Month.Ordinal.ofNat._auto_1`
 pub fn c_l_std_time_month_ordinal_ofnat_auto_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1641_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
-        let v1641_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
-        let v1641_x_3 = lean_obj::Obj::boxed(2);
-        let v1642_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1641_x_3.clone(), v1641_x_2.clone(), v1641_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1642_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
-        let v1643_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1642_x_2.clone())
-                .push(v1642_x_1.clone()),
-        );
-        let v1640_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
-        let v1640_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
-        let v1640_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
-        let v1640_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
-        let v1643_x_2 = f_l_lean_name_mkstr4(
-            v1640_x_4.clone(),
-            v1640_x_3.clone(),
-            v1640_x_2.clone(),
-            v1640_x_1.clone(),
-        );
-        let v1643_x_3 = lean_obj::Obj::boxed(2);
-        let v1644_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1643_x_3.clone(), v1643_x_2.clone(), v1643_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1637_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
-        let v1638_x_1 = f_l_lean_mkatom(v1637_x_1.clone());
-        let v1638_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
-        let v1644_x_2 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1638_x_2.clone())
-                .push(v1638_x_1.clone()),
-        );
-        let v1645_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1644_x_2.clone())
-                .push(v1644_x_1.clone()),
-        );
-        let v1636_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
-        let v1636_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
-        let v1636_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
-        let v1636_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
-        let v1645_x_2 = f_l_lean_name_mkstr4(
-            v1636_x_4.clone(),
-            v1636_x_3.clone(),
-            v1636_x_2.clone(),
-            v1636_x_1.clone(),
-        );
-        let v1645_x_3 = lean_obj::Obj::boxed(2);
-        let v1646_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1645_x_3.clone(), v1645_x_2.clone(), v1645_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1646_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
-        let v1647_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1646_x_2.clone())
-                .push(v1646_x_1.clone()),
-        );
+        let v1647_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
         let v1647_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
         let v1647_x_3 = lean_obj::Obj::boxed(2);
         let v1648_x_1 = lean_obj::Obj::new_ctor(
@@ -12825,15 +12818,15 @@ pub fn c_l_std_time_month_ordinal_ofnat_auto_1() -> lean_obj::Obj {
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1648_x_2.clone())
                 .push(v1648_x_1.clone()),
         );
-        let v1655_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
-        let v1655_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
-        let v1655_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
-        let v1655_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v1646_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
+        let v1646_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v1646_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v1646_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
         let v1649_x_2 = f_l_lean_name_mkstr4(
-            v1655_x_4.clone(),
-            v1655_x_3.clone(),
-            v1655_x_2.clone(),
-            v1655_x_1.clone(),
+            v1646_x_4.clone(),
+            v1646_x_3.clone(),
+            v1646_x_2.clone(),
+            v1646_x_1.clone(),
         );
         let v1649_x_3 = lean_obj::Obj::boxed(2);
         let v1650_x_1 = lean_obj::Obj::new_ctor(
@@ -12842,25 +12835,88 @@ pub fn c_l_std_time_month_ordinal_ofnat_auto_1() -> lean_obj::Obj {
             0,
         )
         .finish();
-        let v1650_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v1643_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
+        let v1644_x_1 = f_l_lean_mkatom(v1643_x_1.clone());
+        let v1644_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v1650_x_2 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1644_x_2.clone())
+                .push(v1644_x_1.clone()),
+        );
         let v1651_x_1 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1650_x_2.clone())
                 .push(v1650_x_1.clone()),
         );
-        let v1653_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
-        let v1653_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
-        let v1653_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
-        let v1653_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v1642_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_10();
+        let v1642_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v1642_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v1642_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
         let v1651_x_2 = f_l_lean_name_mkstr4(
-            v1653_x_4.clone(),
-            v1653_x_3.clone(),
-            v1653_x_2.clone(),
-            v1653_x_1.clone(),
+            v1642_x_4.clone(),
+            v1642_x_3.clone(),
+            v1642_x_2.clone(),
+            v1642_x_1.clone(),
         );
         let v1651_x_3 = lean_obj::Obj::boxed(2);
-        lean_obj::Obj::new_ctor(
+        let v1652_x_1 = lean_obj::Obj::new_ctor(
             1,
             [v1651_x_3.clone(), v1651_x_2.clone(), v1651_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1652_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v1653_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1652_x_2.clone())
+                .push(v1652_x_1.clone()),
+        );
+        let v1653_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
+        let v1653_x_3 = lean_obj::Obj::boxed(2);
+        let v1654_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1653_x_3.clone(), v1653_x_2.clone(), v1653_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1654_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v1655_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1654_x_2.clone())
+                .push(v1654_x_1.clone()),
+        );
+        let v1661_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
+        let v1661_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v1661_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v1661_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v1655_x_2 = f_l_lean_name_mkstr4(
+            v1661_x_4.clone(),
+            v1661_x_3.clone(),
+            v1661_x_2.clone(),
+            v1661_x_1.clone(),
+        );
+        let v1655_x_3 = lean_obj::Obj::boxed(2);
+        let v1656_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1655_x_3.clone(), v1655_x_2.clone(), v1655_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1656_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
+        let v1657_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1656_x_2.clone())
+                .push(v1656_x_1.clone()),
+        );
+        let v1659_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
+        let v1659_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_2();
+        let v1659_x_3 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_1();
+        let v1659_x_4 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_0();
+        let v1657_x_2 = f_l_lean_name_mkstr4(
+            v1659_x_4.clone(),
+            v1659_x_3.clone(),
+            v1659_x_2.clone(),
+            v1659_x_1.clone(),
+        );
+        let v1657_x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(
+            1,
+            [v1657_x_3.clone(), v1657_x_2.clone(), v1657_x_1.clone()],
             0,
         )
         .finish()
@@ -12917,18 +12973,18 @@ fn c_l_std_time_month_ordinal_ofnat_auto_1_closed_9() -> lean_obj::Obj {
 /// `Std.Time.Month.Ordinal.september`
 pub fn c_l_std_time_month_ordinal_september() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1662_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1661_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1660_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1659_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
-        let v1658_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
-        let v1657_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9));
-        let v1658_x_2 = f_lean_nat_to_int(v1657_x_1.clone());
-        let v1659_x_2 = f_lean_int_sub(&v1658_x_2, &v1658_x_1);
-        let v1660_x_2 = f_lean_int_emod(&v1659_x_2, &v1659_x_1);
-        let v1661_x_2 = f_lean_int_add(&v1660_x_2, &v1660_x_1);
-        let v1662_x_2 = f_lean_int_emod(&v1661_x_2, &v1661_x_1);
-        f_lean_int_add(&v1662_x_2, &v1662_x_1)
+        let v1668_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1667_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1666_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1665_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
+        let v1664_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
+        let v1663_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9));
+        let v1664_x_2 = f_lean_nat_to_int(v1663_x_1.clone());
+        let v1665_x_2 = f_lean_int_sub(&v1664_x_2, &v1664_x_1);
+        let v1666_x_2 = f_lean_int_emod(&v1665_x_2, &v1665_x_1);
+        let v1667_x_2 = f_lean_int_add(&v1666_x_2, &v1666_x_1);
+        let v1668_x_2 = f_lean_int_emod(&v1667_x_2, &v1667_x_1);
+        f_lean_int_add(&v1668_x_2, &v1668_x_1)
     });
     V.get().clone()
 }
@@ -12943,8 +12999,8 @@ pub fn c_l_std_time_nanosecond_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Nanosecond.instInhabitedOrdinal`
 pub fn c_l_std_time_nanosecond_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1664_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        f_lean_nat_to_int(v1664_x_1.clone())
+        let v1670_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        f_lean_nat_to_int(v1670_x_1.clone())
     });
     V.get().clone()
 }
@@ -13124,13 +13180,13 @@ pub fn c_l_std_time_plaindate_insthsuboffset_1() -> lean_obj::Obj {
 /// `Std.Time.PlainDate.instInhabited`
 pub fn c_l_std_time_plaindate_instinhabited() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1677_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
-        let v1677_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
-        let v1520_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1677_x_3 = f_lean_nat_to_int(v1520_x_1.clone());
+        let v1683_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
+        let v1683_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
+        let v1526_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1683_x_3 = f_lean_nat_to_int(v1526_x_1.clone());
         lean_obj::Obj::new_ctor(
             0,
-            [v1677_x_3.clone(), v1677_x_2.clone(), v1677_x_1.clone()],
+            [v1683_x_3.clone(), v1683_x_2.clone(), v1683_x_1.clone()],
             0,
         )
         .finish()
@@ -13397,33 +13453,33 @@ pub fn c_l_std_time_plaintime_insttostring() -> lean_obj::Obj {
 /// `Std.Time.PlainTime.midnight`
 pub fn c_l_std_time_plaintime_midnight() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1717_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1717_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
-        let v1716_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1715_x_1 = c_l_std_time_plaintime_midnight_closed_11();
-        let v1714_x_1 = c_l_std_time_plaintime_midnight_closed_11();
-        let v1713_x_1 = c_l_std_time_plaintime_midnight_closed_11();
-        let v1713_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
-        let v1714_x_2 = f_lean_int_emod(&v1713_x_2, &v1713_x_1);
-        let v1715_x_2 = f_lean_int_add(&v1714_x_2, &v1714_x_1);
-        let v1716_x_2 = f_lean_int_emod(&v1715_x_2, &v1715_x_1);
-        let v1717_x_3 = f_lean_int_add(&v1716_x_2, &v1716_x_1);
+        let v1723_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1723_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
         let v1722_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1721_x_1 = c_l_std_time_plaintime_midnight_closed_3();
-        let v1720_x_1 = c_l_std_time_plaintime_midnight_closed_3();
-        let v1719_x_1 = c_l_std_time_plaintime_midnight_closed_3();
+        let v1721_x_1 = c_l_std_time_plaintime_midnight_closed_11();
+        let v1720_x_1 = c_l_std_time_plaintime_midnight_closed_11();
+        let v1719_x_1 = c_l_std_time_plaintime_midnight_closed_11();
         let v1719_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
         let v1720_x_2 = f_lean_int_emod(&v1719_x_2, &v1719_x_1);
         let v1721_x_2 = f_lean_int_add(&v1720_x_2, &v1720_x_1);
         let v1722_x_2 = f_lean_int_emod(&v1721_x_2, &v1721_x_1);
-        let v1717_x_4 = f_lean_int_add(&v1722_x_2, &v1722_x_1);
+        let v1723_x_3 = f_lean_int_add(&v1722_x_2, &v1722_x_1);
+        let v1728_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1727_x_1 = c_l_std_time_plaintime_midnight_closed_3();
+        let v1726_x_1 = c_l_std_time_plaintime_midnight_closed_3();
+        let v1725_x_1 = c_l_std_time_plaintime_midnight_closed_3();
+        let v1725_x_2 = c_l_std_time_instinhabitedplaintime_closed_5();
+        let v1726_x_2 = f_lean_int_emod(&v1725_x_2, &v1725_x_1);
+        let v1727_x_2 = f_lean_int_add(&v1726_x_2, &v1726_x_1);
+        let v1728_x_2 = f_lean_int_emod(&v1727_x_2, &v1727_x_1);
+        let v1723_x_4 = f_lean_int_add(&v1728_x_2, &v1728_x_1);
         lean_obj::Obj::new_ctor(
             0,
             [
-                v1717_x_4.clone(),
-                v1717_x_3.clone(),
-                v1717_x_2.clone(),
-                v1717_x_1.clone(),
+                v1723_x_4.clone(),
+                v1723_x_3.clone(),
+                v1723_x_2.clone(),
+                v1723_x_1.clone(),
             ],
             0,
         )
@@ -13436,12 +13492,12 @@ pub fn c_l_std_time_plaintime_midnight() -> lean_obj::Obj {
 fn c_l_std_time_plaintime_midnight_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaintime_closed_3();
-        let v1712_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1723_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
-        let v1724_x_1 = f_lean_nat_to_int(v1723_x_1.clone());
-        let v1724_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1712_x_2 = f_lean_int_add(&v1724_x_2, &v1724_x_1);
-        let x_2 = f_lean_int_sub(&v1712_x_2, &v1712_x_1);
+        let v1718_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1729_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(59));
+        let v1730_x_1 = f_lean_nat_to_int(v1729_x_1.clone());
+        let v1730_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1718_x_2 = f_lean_int_add(&v1730_x_2, &v1730_x_1);
+        let x_2 = f_lean_int_sub(&v1718_x_2, &v1718_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -13451,12 +13507,12 @@ fn c_l_std_time_plaintime_midnight_closed_11() -> lean_obj::Obj {
 fn c_l_std_time_plaintime_midnight_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instinhabitedplaintime_closed_3();
-        let v1718_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1710_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
-        let v1711_x_1 = f_lean_nat_to_int(v1710_x_1.clone());
-        let v1711_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
-        let v1718_x_2 = f_lean_int_add(&v1711_x_2, &v1711_x_1);
-        let x_2 = f_lean_int_sub(&v1718_x_2, &v1718_x_1);
+        let v1724_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1716_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(23));
+        let v1717_x_1 = f_lean_nat_to_int(v1716_x_1.clone());
+        let v1717_x_2 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
+        let v1724_x_2 = f_lean_int_add(&v1717_x_2, &v1717_x_1);
+        let x_2 = f_lean_int_sub(&v1724_x_2, &v1724_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -13651,16 +13707,16 @@ pub fn c_l_std_time_timestamp_insthsuboffset_6() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.GMT`
 pub fn c_l_std_time_timezone_gmt() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1749_x_1 = 0u8;
-        let v1749_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("GMT"));
-        let v1749_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Greenwich Mean Time"));
-        let v1749_x_4 = c_l_std_time_timezone_offset_zero();
+        let v1755_x_1 = 0u8;
+        let v1755_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("GMT"));
+        let v1755_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new("Greenwich Mean Time"));
+        let v1755_x_4 = c_l_std_time_timezone_offset_zero();
         lean_obj::Obj::new_ctor(
             0,
-            [v1749_x_4.clone(), v1749_x_3.clone(), v1749_x_2.clone()],
+            [v1755_x_4.clone(), v1755_x_3.clone(), v1755_x_2.clone()],
             1,
         )
-        .u8(0, v1749_x_1)
+        .u8(0, v1755_x_1)
         .finish()
     });
     V.get().clone()
@@ -13676,20 +13732,20 @@ pub fn c_l_std_time_timezone_instinhabitedlocaltimetype() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.instInhabitedLocalTimeType.default`
 pub fn c_l_std_time_timezone_instinhabitedlocaltimetype_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1752_x_1 = 0u8;
-        let v1752_x_2 = 0u8;
-        let v1752_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
-        let v1752_x_4 = 0u8;
-        let v1750_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1752_x_5 = f_lean_nat_to_int(v1750_x_1.clone());
+        let v1758_x_1 = 0u8;
+        let v1758_x_2 = 0u8;
+        let v1758_x_3 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+        let v1758_x_4 = 0u8;
+        let v1756_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1758_x_5 = f_lean_nat_to_int(v1756_x_1.clone());
         lean_obj::Obj::new_ctor(
             0,
-            [v1752_x_5.clone(), v1752_x_3.clone(), v1752_x_3.clone()],
+            [v1758_x_5.clone(), v1758_x_3.clone(), v1758_x_3.clone()],
             3,
         )
-        .u8(0, v1752_x_4)
-        .u8(1, v1752_x_2)
-        .u8(2, v1752_x_1)
+        .u8(0, v1758_x_4)
+        .u8(1, v1758_x_2)
+        .u8(2, v1758_x_1)
         .finish()
     });
     V.get().clone()
@@ -13698,8 +13754,8 @@ pub fn c_l_std_time_timezone_instinhabitedlocaltimetype_default() -> lean_obj::O
 /// `Std.Time.TimeZone.instInhabitedOffset`
 pub fn c_l_std_time_timezone_instinhabitedoffset() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1753_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        f_lean_nat_to_int(v1753_x_1.clone())
+        let v1759_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        f_lean_nat_to_int(v1759_x_1.clone())
     });
     V.get().clone()
 }
@@ -13714,9 +13770,9 @@ pub fn c_l_std_time_timezone_instinhabitedtransition() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.instInhabitedTransition.default`
 pub fn c_l_std_time_timezone_instinhabitedtransition_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1755_x_1 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
-        let v1755_x_2 = f_l_std_time_internal_instinhabitedunitval_default_redarg();
-        lean_obj::Obj::new_ctor(0, [v1755_x_2.clone(), v1755_x_1.clone()], 0).finish()
+        let v1761_x_1 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
+        let v1761_x_2 = f_l_std_time_internal_instinhabitedunitval_default_redarg();
+        lean_obj::Obj::new_ctor(0, [v1761_x_2.clone(), v1761_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -13731,13 +13787,13 @@ pub fn c_l_std_time_timezone_instinhabitedzonerules() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.instInhabitedZoneRules.default`
 pub fn c_l_std_time_timezone_instinhabitedzonerules_default() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1757_x_1 = lean_obj::Obj::boxed(0);
+        let v1763_x_1 = lean_obj::Obj::boxed(0);
         let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1757_x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
-        let v1757_x_3 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
+        let v1763_x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let v1763_x_3 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
         lean_obj::Obj::new_ctor(
             0,
-            [v1757_x_3.clone(), v1757_x_2.clone(), v1757_x_1.clone()],
+            [v1763_x_3.clone(), v1763_x_2.clone(), v1763_x_1.clone()],
             0,
         )
         .finish()
@@ -13748,15 +13804,15 @@ pub fn c_l_std_time_timezone_instinhabitedzonerules_default() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.instOrdOffset`
 pub fn c_l_std_time_timezone_instordoffset() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1760_x_1 =
+        let v1766_x_1 =
             lean_obj::Value::into_obj(p_l_std_time_timezone_instordoffset_lam_0_boxed_0());
-        let v1760_x_2 =
+        let v1766_x_2 =
             lean_obj::Value::into_obj(p_l_std_time_second_instordoffset_aux_1_boxed_0());
         lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1760_x_2.clone(),
-            v1760_x_1.clone(),
+            v1766_x_2.clone(),
+            v1766_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -13781,15 +13837,15 @@ pub fn c_l_std_time_timezone_offset_zero() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.UTC`
 pub fn c_l_std_time_timezone_utc() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1762_x_1 = 0u8;
-        let v1762_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("UTC"));
-        let v1762_x_3 = c_l_std_time_timezone_offset_zero();
+        let v1768_x_1 = 0u8;
+        let v1768_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new("UTC"));
+        let v1768_x_3 = c_l_std_time_timezone_offset_zero();
         lean_obj::Obj::new_ctor(
             0,
-            [v1762_x_3.clone(), v1762_x_2.clone(), v1762_x_2.clone()],
+            [v1768_x_3.clone(), v1768_x_2.clone(), v1768_x_2.clone()],
             1,
         )
-        .u8(0, v1762_x_1)
+        .u8(0, v1768_x_1)
         .finish()
     });
     V.get().clone()
@@ -13798,14 +13854,14 @@ pub fn c_l_std_time_timezone_utc() -> lean_obj::Obj {
 /// `Std.Time.TimeZone.ZoneRules.UTC`
 pub fn c_l_std_time_timezone_zonerules_utc() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1765_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("UTC"));
-        let v1766_x_1 = lean_obj::Obj::new_ctor(1, [v1765_x_1.clone()], 0).finish();
-        let v1763_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1766_x_2 = f_lean_nat_to_int(v1763_x_1.clone());
+        let v1771_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("UTC"));
+        let v1772_x_1 = lean_obj::Obj::new_ctor(1, [v1771_x_1.clone()], 0).finish();
+        let v1769_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1772_x_2 = f_lean_nat_to_int(v1769_x_1.clone());
         f_l_std_time_timezone_zonerules_fixedoffsetzone(
-            v1766_x_2.clone(),
-            v1766_x_1.clone(),
-            v1766_x_1.clone(),
+            v1772_x_2.clone(),
+            v1772_x_1.clone(),
+            v1772_x_1.clone(),
         )
     });
     V.get().clone()
@@ -13950,15 +14006,15 @@ pub fn c_l_std_time_walltime_insthsuboffset_6() -> lean_obj::Obj {
 /// `Std.Time.Week.Aligned.instInhabitedOrdinal`
 pub fn c_l_std_time_week_aligned_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1787_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1786_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
-        let v1785_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
-        let v1784_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
-        let v1784_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
-        let v1785_x_2 = f_lean_int_emod(&v1784_x_2, &v1784_x_1);
-        let v1786_x_2 = f_lean_int_add(&v1785_x_2, &v1785_x_1);
-        let v1787_x_2 = f_lean_int_emod(&v1786_x_2, &v1786_x_1);
-        f_lean_int_add(&v1787_x_2, &v1787_x_1)
+        let v1793_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1792_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v1791_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v1790_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
+        let v1790_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v1791_x_2 = f_lean_int_emod(&v1790_x_2, &v1790_x_1);
+        let v1792_x_2 = f_lean_int_add(&v1791_x_2, &v1791_x_1);
+        let v1793_x_2 = f_lean_int_emod(&v1792_x_2, &v1792_x_1);
+        f_lean_int_add(&v1793_x_2, &v1793_x_1)
     });
     V.get().clone()
 }
@@ -13967,12 +14023,12 @@ pub fn c_l_std_time_week_aligned_instinhabitedordinal() -> lean_obj::Obj {
 fn c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1790_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1788_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
-        let v1789_x_1 = f_lean_nat_to_int(v1788_x_1.clone());
-        let v1789_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1790_x_2 = f_lean_int_add(&v1789_x_2, &v1789_x_1);
-        let x_2 = f_lean_int_sub(&v1790_x_2, &v1790_x_1);
+        let v1796_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1794_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
+        let v1795_x_1 = f_lean_nat_to_int(v1794_x_1.clone());
+        let v1795_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1796_x_2 = f_lean_int_add(&v1795_x_2, &v1795_x_1);
+        let x_2 = f_lean_int_sub(&v1796_x_2, &v1796_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -13996,15 +14052,15 @@ pub fn c_l_std_time_week_instaddoffset() -> lean_obj::Obj {
 /// `Std.Time.Week.instInhabitedOrdinal`
 pub fn c_l_std_time_week_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1796_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1795_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
-        let v1794_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
-        let v1793_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
-        let v1793_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
-        let v1794_x_2 = f_lean_int_emod(&v1793_x_2, &v1793_x_1);
-        let v1795_x_2 = f_lean_int_add(&v1794_x_2, &v1794_x_1);
-        let v1796_x_2 = f_lean_int_emod(&v1795_x_2, &v1795_x_1);
-        f_lean_int_add(&v1796_x_2, &v1796_x_1)
+        let v1802_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1801_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v1800_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v1799_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
+        let v1799_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v1800_x_2 = f_lean_int_emod(&v1799_x_2, &v1799_x_1);
+        let v1801_x_2 = f_lean_int_add(&v1800_x_2, &v1800_x_1);
+        let v1802_x_2 = f_lean_int_emod(&v1801_x_2, &v1801_x_1);
+        f_lean_int_add(&v1802_x_2, &v1802_x_1)
     });
     V.get().clone()
 }
@@ -14034,12 +14090,12 @@ pub fn c_l_std_time_week_instnegoffset() -> lean_obj::Obj {
 fn c_l_std_time_week_instofnatordinal_aux_1_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1800_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1798_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(5));
-        let v1799_x_1 = f_lean_nat_to_int(v1798_x_1.clone());
-        let v1799_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1800_x_2 = f_lean_int_add(&v1799_x_2, &v1799_x_1);
-        let x_2 = f_lean_int_sub(&v1800_x_2, &v1800_x_1);
+        let v1806_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1804_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(5));
+        let v1805_x_1 = f_lean_nat_to_int(v1804_x_1.clone());
+        let v1805_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1806_x_2 = f_lean_int_add(&v1805_x_2, &v1805_x_1);
+        let x_2 = f_lean_int_sub(&v1806_x_2, &v1806_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -14078,15 +14134,15 @@ pub fn c_l_std_time_week_insttostringoffset() -> lean_obj::Obj {
 /// `Std.Time.Week.OfYear.instInhabitedOrdinal`
 pub fn c_l_std_time_week_ofyear_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1808_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1807_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
-        let v1806_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
-        let v1805_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
-        let v1805_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
-        let v1806_x_2 = f_lean_int_emod(&v1805_x_2, &v1805_x_1);
-        let v1807_x_2 = f_lean_int_add(&v1806_x_2, &v1806_x_1);
-        let v1808_x_2 = f_lean_int_emod(&v1807_x_2, &v1807_x_1);
-        f_lean_int_add(&v1808_x_2, &v1808_x_1)
+        let v1814_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1813_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v1812_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v1811_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
+        let v1811_x_2 = c_l_std_time_week_ofyear_instinhabitedordinal_closed_0();
+        let v1812_x_2 = f_lean_int_emod(&v1811_x_2, &v1811_x_1);
+        let v1813_x_2 = f_lean_int_add(&v1812_x_2, &v1812_x_1);
+        let v1814_x_2 = f_lean_int_emod(&v1813_x_2, &v1813_x_1);
+        f_lean_int_add(&v1814_x_2, &v1814_x_1)
     });
     V.get().clone()
 }
@@ -14127,12 +14183,12 @@ fn c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0() -> lean_obj::Obj {
 fn c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1811_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1809_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(52));
-        let v1810_x_1 = f_lean_nat_to_int(v1809_x_1.clone());
-        let v1810_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
-        let v1811_x_2 = f_lean_int_add(&v1810_x_2, &v1810_x_1);
-        let x_2 = f_lean_int_sub(&v1811_x_2, &v1811_x_1);
+        let v1817_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1815_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(52));
+        let v1816_x_1 = f_lean_nat_to_int(v1815_x_1.clone());
+        let v1816_x_2 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
+        let v1817_x_2 = f_lean_int_add(&v1816_x_2, &v1816_x_1);
+        let x_2 = f_lean_int_sub(&v1817_x_2, &v1817_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -14149,70 +14205,7 @@ pub fn c_l_std_time_week_ofyear_instordordinal() -> lean_obj::Obj {
 /// `Std.Time.Week.OfYear.Ordinal.ofNat._auto_1`
 pub fn c_l_std_time_week_ofyear_ordinal_ofnat_auto_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1818_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
-        let v1818_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
-        let v1818_x_3 = lean_obj::Obj::boxed(2);
-        let v1819_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1818_x_3.clone(), v1818_x_2.clone(), v1818_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1819_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
-        let v1820_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1819_x_2.clone())
-                .push(v1819_x_1.clone()),
-        );
-        let v1817_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
-        let v1817_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
-        let v1817_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
-        let v1817_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
-        let v1820_x_2 = f_l_lean_name_mkstr4(
-            v1817_x_4.clone(),
-            v1817_x_3.clone(),
-            v1817_x_2.clone(),
-            v1817_x_1.clone(),
-        );
-        let v1820_x_3 = lean_obj::Obj::boxed(2);
-        let v1821_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1820_x_3.clone(), v1820_x_2.clone(), v1820_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1814_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
-        let v1815_x_1 = f_l_lean_mkatom(v1814_x_1.clone());
-        let v1815_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
-        let v1821_x_2 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1815_x_2.clone())
-                .push(v1815_x_1.clone()),
-        );
-        let v1822_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1821_x_2.clone())
-                .push(v1821_x_1.clone()),
-        );
-        let v1813_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
-        let v1813_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
-        let v1813_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
-        let v1813_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
-        let v1822_x_2 = f_l_lean_name_mkstr4(
-            v1813_x_4.clone(),
-            v1813_x_3.clone(),
-            v1813_x_2.clone(),
-            v1813_x_1.clone(),
-        );
-        let v1822_x_3 = lean_obj::Obj::boxed(2);
-        let v1823_x_1 = lean_obj::Obj::new_ctor(
-            1,
-            [v1822_x_3.clone(), v1822_x_2.clone(), v1822_x_1.clone()],
-            0,
-        )
-        .finish();
-        let v1823_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
-        let v1824_x_1 = lean_obj::Value::into_obj(
-            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1823_x_2.clone())
-                .push(v1823_x_1.clone()),
-        );
+        let v1824_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
         let v1824_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
         let v1824_x_3 = lean_obj::Obj::boxed(2);
         let v1825_x_1 = lean_obj::Obj::new_ctor(
@@ -14226,15 +14219,15 @@ pub fn c_l_std_time_week_ofyear_ordinal_ofnat_auto_1() -> lean_obj::Obj {
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1825_x_2.clone())
                 .push(v1825_x_1.clone()),
         );
-        let v1832_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
-        let v1832_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
-        let v1832_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
-        let v1832_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v1823_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("optConfig"));
+        let v1823_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v1823_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v1823_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
         let v1826_x_2 = f_l_lean_name_mkstr4(
-            v1832_x_4.clone(),
-            v1832_x_3.clone(),
-            v1832_x_2.clone(),
-            v1832_x_1.clone(),
+            v1823_x_4.clone(),
+            v1823_x_3.clone(),
+            v1823_x_2.clone(),
+            v1823_x_1.clone(),
         );
         let v1826_x_3 = lean_obj::Obj::boxed(2);
         let v1827_x_1 = lean_obj::Obj::new_ctor(
@@ -14243,25 +14236,88 @@ pub fn c_l_std_time_week_ofyear_ordinal_ofnat_auto_1() -> lean_obj::Obj {
             0,
         )
         .finish();
-        let v1827_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v1820_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
+        let v1821_x_1 = f_l_lean_mkatom(v1820_x_1.clone());
+        let v1821_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v1827_x_2 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1821_x_2.clone())
+                .push(v1821_x_1.clone()),
+        );
         let v1828_x_1 = lean_obj::Value::into_obj(
             <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1827_x_2.clone())
                 .push(v1827_x_1.clone()),
         );
-        let v1830_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
-        let v1830_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
-        let v1830_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
-        let v1830_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v1819_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_10();
+        let v1819_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v1819_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v1819_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
         let v1828_x_2 = f_l_lean_name_mkstr4(
-            v1830_x_4.clone(),
-            v1830_x_3.clone(),
-            v1830_x_2.clone(),
-            v1830_x_1.clone(),
+            v1819_x_4.clone(),
+            v1819_x_3.clone(),
+            v1819_x_2.clone(),
+            v1819_x_1.clone(),
         );
         let v1828_x_3 = lean_obj::Obj::boxed(2);
-        lean_obj::Obj::new_ctor(
+        let v1829_x_1 = lean_obj::Obj::new_ctor(
             1,
             [v1828_x_3.clone(), v1828_x_2.clone(), v1828_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1829_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v1830_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1829_x_2.clone())
+                .push(v1829_x_1.clone()),
+        );
+        let v1830_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
+        let v1830_x_3 = lean_obj::Obj::boxed(2);
+        let v1831_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1830_x_3.clone(), v1830_x_2.clone(), v1830_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1831_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v1832_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1831_x_2.clone())
+                .push(v1831_x_1.clone()),
+        );
+        let v1838_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"));
+        let v1838_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v1838_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v1838_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v1832_x_2 = f_l_lean_name_mkstr4(
+            v1838_x_4.clone(),
+            v1838_x_3.clone(),
+            v1838_x_2.clone(),
+            v1838_x_1.clone(),
+        );
+        let v1832_x_3 = lean_obj::Obj::boxed(2);
+        let v1833_x_1 = lean_obj::Obj::new_ctor(
+            1,
+            [v1832_x_3.clone(), v1832_x_2.clone(), v1832_x_1.clone()],
+            0,
+        )
+        .finish();
+        let v1833_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
+        let v1834_x_1 = lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v1833_x_2.clone())
+                .push(v1833_x_1.clone()),
+        );
+        let v1836_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq"));
+        let v1836_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_2();
+        let v1836_x_3 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_1();
+        let v1836_x_4 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_0();
+        let v1834_x_2 = f_l_lean_name_mkstr4(
+            v1836_x_4.clone(),
+            v1836_x_3.clone(),
+            v1836_x_2.clone(),
+            v1836_x_1.clone(),
+        );
+        let v1834_x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(
+            1,
+            [v1834_x_3.clone(), v1834_x_2.clone(), v1834_x_1.clone()],
             0,
         )
         .finish()
@@ -14318,16 +14374,16 @@ fn c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9() -> lean_obj::Obj {
 /// `Std.Time.Weekday.instInhabitedOrdinal`
 pub fn c_l_std_time_weekday_instinhabitedordinal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1838_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
-        let v1837_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
-        let v1836_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
-        let v1835_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
-        let v1834_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
-        let v1835_x_2 = f_lean_int_sub(&v1834_x_1, &v1834_x_1);
-        let v1836_x_2 = f_lean_int_emod(&v1835_x_2, &v1835_x_1);
-        let v1837_x_2 = f_lean_int_add(&v1836_x_2, &v1836_x_1);
-        let v1838_x_2 = f_lean_int_emod(&v1837_x_2, &v1837_x_1);
-        f_lean_int_add(&v1838_x_2, &v1838_x_1)
+        let v1844_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
+        let v1843_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
+        let v1842_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
+        let v1841_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
+        let v1840_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
+        let v1841_x_2 = f_lean_int_sub(&v1840_x_1, &v1840_x_1);
+        let v1842_x_2 = f_lean_int_emod(&v1841_x_2, &v1841_x_1);
+        let v1843_x_2 = f_lean_int_add(&v1842_x_2, &v1842_x_1);
+        let v1844_x_2 = f_lean_int_emod(&v1843_x_2, &v1843_x_1);
+        f_lean_int_add(&v1844_x_2, &v1844_x_1)
     });
     V.get().clone()
 }
@@ -14350,12 +14406,12 @@ pub fn c_l_std_time_weekday_instltordinal() -> lean_obj::Obj {
 fn c_l_std_time_weekday_instofnatordinal_aux_1_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_std_time_instreprweekday_repr_closed_15();
-        let v1841_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
-        let v1839_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
-        let v1840_x_1 = f_lean_nat_to_int(v1839_x_1.clone());
-        let v1840_x_2 = c_l_std_time_instreprweekday_repr_closed_15();
-        let v1841_x_2 = f_lean_int_add(&v1840_x_2, &v1840_x_1);
-        let x_2 = f_lean_int_sub(&v1841_x_2, &v1841_x_1);
+        let v1847_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
+        let v1845_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(6));
+        let v1846_x_1 = f_lean_nat_to_int(v1845_x_1.clone());
+        let v1846_x_2 = c_l_std_time_instreprweekday_repr_closed_15();
+        let v1847_x_2 = f_lean_int_add(&v1846_x_2, &v1846_x_1);
+        let x_2 = f_lean_int_sub(&v1847_x_2, &v1847_x_1);
         f_lean_int_add(&x_2, &x_1)
     });
     V.get().clone()
@@ -14364,13 +14420,13 @@ fn c_l_std_time_weekday_instofnatordinal_aux_1_closed_3() -> lean_obj::Obj {
 /// `Std.Time.Weekday.instOrd`
 pub fn c_l_std_time_weekday_instord() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1843_x_1 = lean_obj::Value::into_obj(p_l_std_time_weekday_toordinal_boxed_0());
-        let v1843_x_2 = c_l_std_time_weekday_instordordinal_closed_0();
+        let v1849_x_1 = lean_obj::Value::into_obj(p_l_std_time_weekday_toordinal_boxed_0());
+        let v1849_x_2 = c_l_std_time_weekday_instordordinal_closed_0();
         lean_obj::Value::into_obj(p_l_compareon_boxed_4(
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
-            v1843_x_2.clone(),
-            v1843_x_1.clone(),
+            v1849_x_2.clone(),
+            v1849_x_1.clone(),
         ))
     });
     V.get().clone()
@@ -14452,9 +14508,9 @@ pub fn c_l_std_time_year_insttostringoffset() -> lean_obj::Obj {
 /// `stdRange`
 pub fn c_l_stdrange() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1850_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483562));
-        let v1850_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-        lean_obj::Obj::new_ctor(0, [v1850_x_2.clone(), v1850_x_1.clone()], 0).finish()
+        let v1856_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483562));
+        let v1856_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+        lean_obj::Obj::new_ctor(0, [v1856_x_2.clone(), v1856_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -14548,11 +14604,11 @@ pub fn c_l_string_instinhabited() -> lean_obj::Obj {
 /// `String.instInhabitedSlice`
 pub fn c_l_string_instinhabitedslice() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1862_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1862_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+        let v1868_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1868_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
         lean_obj::Obj::new_ctor(
             0,
-            [v1862_x_2.clone(), v1862_x_1.clone(), v1862_x_1.clone()],
+            [v1868_x_2.clone(), v1868_x_1.clone(), v1868_x_1.clone()],
             0,
         )
         .finish()
@@ -14577,36 +14633,36 @@ pub fn c_l_string_instleraw() -> lean_obj::Obj {
 /// `String.instLinearOrderPackage`
 pub fn c_l_string_instlinearorderpackage() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1870_x_1 =
+        let v1876_x_1 =
             lean_obj::Value::into_obj(p_l_string_instlinearorderpackage_lam_1_boxed_0());
-        let v1870_x_2 =
+        let v1876_x_2 =
             lean_obj::Value::into_obj(p_l_string_instlinearorderpackage_lam_0_boxed_0());
-        let v1869_x_1 = c_l_string_instord_closed_0();
-        let v1868_x_1 = lean_obj::Value::into_obj(p_l_string_decidablelt_boxed_0());
-        let v1868_x_2 = lean_obj::Value::into_obj(p_l_string_decle_boxed_0());
-        let v1866_x_1 = lean_obj::Value::into_obj(p_l_instdecidableeqstring_boxed_0());
-        let v1868_x_3 = lean_obj::Value::into_obj(p_l_instbeqofdecidableeq_redarg_lam_0_boxed_1(
-            v1866_x_1.clone(),
+        let v1875_x_1 = c_l_string_instord_closed_0();
+        let v1874_x_1 = lean_obj::Value::into_obj(p_l_string_decidablelt_boxed_0());
+        let v1874_x_2 = lean_obj::Value::into_obj(p_l_string_decle_boxed_0());
+        let v1872_x_1 = lean_obj::Value::into_obj(p_l_instdecidableeqstring_boxed_0());
+        let v1874_x_3 = lean_obj::Value::into_obj(p_l_instbeqofdecidableeq_redarg_lam_0_boxed_1(
+            v1872_x_1.clone(),
         ));
-        let v1868_x_4 = lean_obj::Obj::boxed(0);
-        let v1868_x_5 = lean_obj::Obj::boxed(0);
-        let v1869_x_2 = lean_obj::Obj::new_ctor(
+        let v1874_x_4 = lean_obj::Obj::boxed(0);
+        let v1874_x_5 = lean_obj::Obj::boxed(0);
+        let v1875_x_2 = lean_obj::Obj::new_ctor(
             0,
             [
-                v1868_x_5.clone(),
-                v1868_x_4.clone(),
-                v1868_x_3.clone(),
-                v1868_x_2.clone(),
-                v1868_x_1.clone(),
+                v1874_x_5.clone(),
+                v1874_x_4.clone(),
+                v1874_x_3.clone(),
+                v1874_x_2.clone(),
+                v1874_x_1.clone(),
             ],
             0,
         )
         .finish();
-        let v1870_x_3 =
-            lean_obj::Obj::new_ctor(0, [v1869_x_2.clone(), v1869_x_1.clone()], 0).finish();
+        let v1876_x_3 =
+            lean_obj::Obj::new_ctor(0, [v1875_x_2.clone(), v1875_x_1.clone()], 0).finish();
         lean_obj::Obj::new_ctor(
             0,
-            [v1870_x_3.clone(), v1870_x_2.clone(), v1870_x_1.clone()],
+            [v1876_x_3.clone(), v1876_x_2.clone(), v1876_x_1.clone()],
             0,
         )
         .finish()
@@ -14674,16 +14730,16 @@ pub fn c_l_string_slice_insthashable() -> lean_obj::Obj {
 /// `String.Slice.instInhabitedRevByteIterator`
 pub fn c_l_string_slice_instinhabitedrevbyteiterator() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1877_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1876_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let v1876_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
-        let v1877_x_2 = lean_obj::Obj::new_ctor(
+        let v1883_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1882_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let v1882_x_2 = lean_obj::Value::into_obj(lean_obj::LString::new(""));
+        let v1883_x_2 = lean_obj::Obj::new_ctor(
             0,
-            [v1876_x_2.clone(), v1876_x_1.clone(), v1876_x_1.clone()],
+            [v1882_x_2.clone(), v1882_x_1.clone(), v1882_x_1.clone()],
             0,
         )
         .finish();
-        lean_obj::Obj::new_ctor(0, [v1877_x_2.clone(), v1877_x_1.clone()], 0).finish()
+        lean_obj::Obj::new_ctor(0, [v1883_x_2.clone(), v1883_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -14848,63 +14904,63 @@ pub fn c_l_system_uri_uriescape_nine() -> u8 {
 /// `System.Uri.UriEscape.rfc3986ReservedChars`
 pub fn c_l_system_uri_uriescape_rfc3986reservedchars() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1887_x_1 = lean_obj::Obj::boxed(0);
-        let v1887_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1();
-        let v1888_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1887_x_2.clone(), v1887_x_1.clone()], 0).finish();
-        let v1888_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1();
-        let v1898_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1888_x_2.clone(), v1888_x_1.clone()], 0).finish();
-        let v1898_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1();
-        let v1899_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1898_x_2.clone(), v1898_x_1.clone()], 0).finish();
-        let v1899_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1();
-        let v1900_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1899_x_2.clone(), v1899_x_1.clone()], 0).finish();
-        let v1900_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1();
-        let v1901_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1900_x_2.clone(), v1900_x_1.clone()], 0).finish();
-        let v1901_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1();
-        let v1902_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1901_x_2.clone(), v1901_x_1.clone()], 0).finish();
-        let v1902_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1();
-        let v1903_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1902_x_2.clone(), v1902_x_1.clone()], 0).finish();
-        let v1903_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1();
-        let v1904_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1903_x_2.clone(), v1903_x_1.clone()], 0).finish();
-        let v1904_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1();
-        let v1905_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1904_x_2.clone(), v1904_x_1.clone()], 0).finish();
-        let v1905_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1();
-        let v1889_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1905_x_2.clone(), v1905_x_1.clone()], 0).finish();
-        let v1889_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1();
-        let v1890_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1889_x_2.clone(), v1889_x_1.clone()], 0).finish();
-        let v1890_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1();
-        let v1891_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1890_x_2.clone(), v1890_x_1.clone()], 0).finish();
-        let v1891_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1();
-        let v1892_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1891_x_2.clone(), v1891_x_1.clone()], 0).finish();
-        let v1892_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1();
-        let v1893_x_1 =
-            lean_obj::Obj::new_ctor(1, [v1892_x_2.clone(), v1892_x_1.clone()], 0).finish();
-        let v1893_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1();
+        let v1893_x_1 = lean_obj::Obj::boxed(0);
+        let v1893_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1();
         let v1894_x_1 =
             lean_obj::Obj::new_ctor(1, [v1893_x_2.clone(), v1893_x_1.clone()], 0).finish();
-        let v1894_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1();
-        let v1895_x_1 =
+        let v1894_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1();
+        let v1904_x_1 =
             lean_obj::Obj::new_ctor(1, [v1894_x_2.clone(), v1894_x_1.clone()], 0).finish();
-        let v1895_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1();
+        let v1904_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1();
+        let v1905_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1904_x_2.clone(), v1904_x_1.clone()], 0).finish();
+        let v1905_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1();
+        let v1906_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1905_x_2.clone(), v1905_x_1.clone()], 0).finish();
+        let v1906_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1();
+        let v1907_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1906_x_2.clone(), v1906_x_1.clone()], 0).finish();
+        let v1907_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1();
+        let v1908_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1907_x_2.clone(), v1907_x_1.clone()], 0).finish();
+        let v1908_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1();
+        let v1909_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1908_x_2.clone(), v1908_x_1.clone()], 0).finish();
+        let v1909_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1();
+        let v1910_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1909_x_2.clone(), v1909_x_1.clone()], 0).finish();
+        let v1910_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1();
+        let v1911_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1910_x_2.clone(), v1910_x_1.clone()], 0).finish();
+        let v1911_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1();
+        let v1895_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1911_x_2.clone(), v1911_x_1.clone()], 0).finish();
+        let v1895_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1();
         let v1896_x_1 =
             lean_obj::Obj::new_ctor(1, [v1895_x_2.clone(), v1895_x_1.clone()], 0).finish();
-        let v1896_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1();
+        let v1896_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1();
         let v1897_x_1 =
             lean_obj::Obj::new_ctor(1, [v1896_x_2.clone(), v1896_x_1.clone()], 0).finish();
-        let v1897_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1();
-        lean_obj::Obj::new_ctor(1, [v1897_x_2.clone(), v1897_x_1.clone()], 0).finish()
+        let v1897_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1();
+        let v1898_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1897_x_2.clone(), v1897_x_1.clone()], 0).finish();
+        let v1898_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1();
+        let v1899_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1898_x_2.clone(), v1898_x_1.clone()], 0).finish();
+        let v1899_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1();
+        let v1900_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1899_x_2.clone(), v1899_x_1.clone()], 0).finish();
+        let v1900_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1();
+        let v1901_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1900_x_2.clone(), v1900_x_1.clone()], 0).finish();
+        let v1901_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1();
+        let v1902_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1901_x_2.clone(), v1901_x_1.clone()], 0).finish();
+        let v1902_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1();
+        let v1903_x_1 =
+            lean_obj::Obj::new_ctor(1, [v1902_x_2.clone(), v1902_x_1.clone()], 0).finish();
+        let v1903_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1();
+        lean_obj::Obj::new_ctor(1, [v1903_x_2.clone(), v1903_x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -15109,14 +15165,14 @@ pub fn c_l_task_priority_max() -> lean_obj::Obj {
 /// `«term∅»`
 pub fn c_l_term_u2205() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1909_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("∅"));
-        let v1910_x_1 = lean_obj::Obj::new_ctor(5, [v1909_x_1.clone()], 0).finish();
-        let v1910_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let v1907_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term∅"));
-        let v1910_x_3 = f_l_lean_name_mkstr1(v1907_x_1.clone());
+        let v1915_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("∅"));
+        let v1916_x_1 = lean_obj::Obj::new_ctor(5, [v1915_x_1.clone()], 0).finish();
+        let v1916_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v1913_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term∅"));
+        let v1916_x_3 = f_l_lean_name_mkstr1(v1913_x_1.clone());
         lean_obj::Obj::new_ctor(
             3,
-            [v1910_x_3.clone(), v1910_x_2.clone(), v1910_x_1.clone()],
+            [v1916_x_3.clone(), v1916_x_2.clone(), v1916_x_1.clone()],
             0,
         )
         .finish()
@@ -15127,24 +15183,24 @@ pub fn c_l_term_u2205() -> lean_obj::Obj {
 /// `«term{}»`
 pub fn c_l_term_x7b_x7d() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1920_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("}"));
-        let v1921_x_1 = lean_obj::Obj::new_ctor(5, [v1920_x_1.clone()], 0).finish();
-        let v1918_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("{"));
-        let v1921_x_2 = lean_obj::Obj::new_ctor(5, [v1918_x_1.clone()], 0).finish();
-        let v1912_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
-        let v1921_x_3 = f_l_lean_name_mkstr1(v1912_x_1.clone());
-        let v1922_x_1 = lean_obj::Obj::new_ctor(
+        let v1926_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("}"));
+        let v1927_x_1 = lean_obj::Obj::new_ctor(5, [v1926_x_1.clone()], 0).finish();
+        let v1924_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("{"));
+        let v1927_x_2 = lean_obj::Obj::new_ctor(5, [v1924_x_1.clone()], 0).finish();
+        let v1918_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("andthen"));
+        let v1927_x_3 = f_l_lean_name_mkstr1(v1918_x_1.clone());
+        let v1928_x_1 = lean_obj::Obj::new_ctor(
             2,
-            [v1921_x_3.clone(), v1921_x_2.clone(), v1921_x_1.clone()],
+            [v1927_x_3.clone(), v1927_x_2.clone(), v1927_x_1.clone()],
             0,
         )
         .finish();
-        let v1922_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
-        let v1916_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term{}"));
-        let v1922_x_3 = f_l_lean_name_mkstr1(v1916_x_1.clone());
+        let v1928_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let v1922_x_1 = lean_obj::Value::into_obj(lean_obj::LString::new("term{}"));
+        let v1928_x_3 = f_l_lean_name_mkstr1(v1922_x_1.clone());
         lean_obj::Obj::new_ctor(
             3,
-            [v1922_x_3.clone(), v1922_x_2.clone(), v1922_x_1.clone()],
+            [v1928_x_3.clone(), v1928_x_2.clone(), v1928_x_1.clone()],
             0,
         )
         .finish()
@@ -15190,10 +15246,10 @@ pub fn c_l_unit_unit() -> lean_obj::Obj {
 /// `USize.size`
 pub fn c_l_usize_size() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let v1886_x_1 = lean_obj::Obj::boxed(0);
-        let v1924_x_1 = f_lean_system_platform_nbits(v1886_x_1.clone());
-        let v1924_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
-        f_lean_nat_pow(&v1924_x_2, &v1924_x_1)
+        let v1892_x_1 = lean_obj::Obj::boxed(0);
+        let v1930_x_1 = f_lean_system_platform_nbits(v1892_x_1.clone());
+        let v1930_x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2));
+        f_lean_nat_pow(&v1930_x_2, &v1930_x_1)
     });
     V.get().clone()
 }
