@@ -1530,6 +1530,8 @@ dependencies = [
  "slean-leanobj",
  "slean-rt",
  "slean-rt-core",
+ "slean-sat",
+ "slean-sat-lean",
  "slean-version",
 ]
 

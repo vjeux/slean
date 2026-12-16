@@ -16,6 +16,10 @@ lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 slean-hash = { path = "../slean-hash" }
+# perf-sat: slean-sat's circuits, which `BVPred.bitblast` runs on Lean's AIG, and slean-sat-lean's
+# reader of `BVExpr`s into its arenas (spec 028 FR9).
+slean-sat = { path = "../slean-sat" }
+slean-sat-lean = { path = "../slean-sat-lean" }
 # The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }

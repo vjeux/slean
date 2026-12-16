@@ -155,7 +155,7 @@ impl<'a> Builder<'a> {
     }
 
     /// `getConstant aig ref`: `some ref.invert` for a reference to the constant node.
-    fn constant(&self, r: R) -> Option<bool> {
+    pub(crate) fn constant(&self, r: R) -> Option<bool> {
         let decls = LArray::<Decl<Obj>>::cast_ref(&self.decls);
         match decls
             .get(r.gate as usize)

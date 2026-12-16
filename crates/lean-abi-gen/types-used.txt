@@ -1895,6 +1895,7 @@ Std.Tactic.BVDecide.BVBit
 Std.Tactic.BVDecide.BVExpr
 Std.Tactic.BVDecide.BVExpr.Cache
 Std.Tactic.BVDecide.BVExpr.PackedBitVec
+Std.Tactic.BVDecide.BVExpr.WithCache
 Std.Tactic.BVDecide.BVPred
 Std.Tactic.BVDecide.BVUnOp
 Std.Tactic.BVDecide.BoolExpr
