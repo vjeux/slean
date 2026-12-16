@@ -52,7 +52,7 @@ fn started_queries_answer_as_git_unless_git_ran_since() {
         &["remote", "add", "origin", "https://example.com/x.git"],
     )
     .unwrap();
-    git_prefetch::start([r.clone()]);
+    git_prefetch::start([r.clone()], |_| None);
     assert_eq!(
         git_prefetch::take(&r, &REMOTE_URL),
         Some(Answer::Captured(git(&r, &REMOTE_URL)))
@@ -65,7 +65,7 @@ fn started_queries_answer_as_git_unless_git_ran_since() {
     assert_eq!(git_prefetch::take(&r, &NO_DIFF), Some(Answer::Tested(true)));
     std::fs::write(r.join("a.txt"), "changed\n").unwrap();
     git(&r, &["remote", "remove", "origin"]).unwrap();
-    git_prefetch::start([r.clone()]);
+    git_prefetch::start([r.clone()], |_| None);
     assert_eq!(
         git_prefetch::take(&r, &REMOTE_URL),
         Some(Answer::Captured(None)),
@@ -80,19 +80,19 @@ fn started_queries_answer_as_git_unless_git_ran_since() {
     // a query started leaves its answer unused; nothing answers what was not started, nor a
     // directory without `.git`. (One test: the started queries are the process's.)
     git(&r, &["checkout", "-q", "--", "a.txt"]).unwrap();
-    git_prefetch::start([r.clone()]);
+    git_prefetch::start([r.clone()], |_| None);
     git_prefetch::ran_in(&r);
     assert_eq!(git_prefetch::take(&r, &REMOTE_URL), None);
     assert_eq!(git_prefetch::take(&r, &NO_DIFF), None);
-    git_prefetch::start([r.clone()]);
+    git_prefetch::start([r.clone()], |_| None);
     git_prefetch::ran_anywhere();
     assert_eq!(git_prefetch::take(&r, &NO_DIFF), None);
-    git_prefetch::start([r.clone()]);
+    git_prefetch::start([r.clone()], |_| None);
     assert_eq!(git_prefetch::take(&r, &["status"]), None);
     assert_eq!(git_prefetch::take(&r, &NO_DIFF), Some(Answer::Tested(true)));
     let plain = r.join("plain");
     std::fs::create_dir_all(&plain).unwrap();
-    git_prefetch::start([plain.clone()]);
+    git_prefetch::start([plain.clone()], |_| None);
     assert_eq!(git_prefetch::take(&plain, &NO_DIFF), None);
     let _ = std::fs::remove_dir_all(&r);
 }

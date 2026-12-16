@@ -52,10 +52,13 @@ fn key(repo: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(repo).ok()
 }
 
+/// A remote URL read without git: `Some(answer)`, or `None` when git must answer (spec 031 FR65).
+pub type NativeUrl = fn(&Path) -> Option<Option<String>>;
+
 /// Starts both queries in each of `repos` that has a `.git`, each in a thread of its own, as Lake
-/// runs them: git in the repository, no standard input; `get-url`'s output captured, `diff`'s
-/// streams discarded.
-pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
+/// runs them: git in the repository, no standard input; `get-url`'s output captured (or the URL
+/// `native` reads, when it can), `diff`'s streams discarded.
+pub fn start(repos: impl IntoIterator<Item = PathBuf>, native: NativeUrl) {
     for repo in repos {
         let Some(k) = key(&repo) else {
             continue;
@@ -69,7 +72,10 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
             let (generation, epoch) =
                 with_state(|s| (s.generations.get(&k).copied().unwrap_or(0), s.epoch));
             let dir = repo.clone();
-            let answer = std::thread::spawn(move || run(&dir, args));
+            let answer = std::thread::spawn(move || match native(&dir) {
+                Some(url) if args == REMOTE_URL => Answer::Captured(url),
+                _ => run(&dir, args),
+            });
             let started = Started {
                 generation,
                 epoch,

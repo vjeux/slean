@@ -1234,11 +1234,14 @@ pub fn materialize_deps(
         }
         // spec 031 FR63: each Git dependency's queries, started at once (`materializeGitRepo` runs
         // them in `wsDir / relPkgsDir / name`).
-        crate::util::git_prefetch::start(git_entry_repos(
-            &inserted,
-            &path_str(ws_dir(&ws).as_obj()),
-            &path_str(rel_pkgs_dir.as_obj()),
-        ));
+        crate::util::git_prefetch::start(
+            git_entry_repos(
+                &inserted,
+                &path_str(ws_dir(&ws).as_obj()),
+                &path_str(rel_pkgs_dir.as_obj()),
+            ),
+            crate::util::git::native_remote_url,
+        );
         // Materialize all dependencies.
         let mut materialize = |pkg: &Obj, dep: &Obj, ws: &Obj| -> Lio<Obj> {
             if let Some(entry) = map_find(&pkg_entries, field(dep, 0)) {

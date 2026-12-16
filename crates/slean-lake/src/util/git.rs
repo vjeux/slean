@@ -99,13 +99,25 @@ fn exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<(), Failed> 
 }
 
 fn capture_opt(repo: &FilePath, args: &[&str]) -> Option<String> {
+    let dir = s(repo);
+    let dir = std::path::Path::new(&dir);
     // spec 031 FR63: the answer of the query started as the load began, when it still holds.
-    if let Some(git_prefetch::Answer::Captured(r)) =
-        git_prefetch::take(std::path::Path::new(&s(repo)), args)
-    {
+    if let Some(git_prefetch::Answer::Captured(r)) = git_prefetch::take(dir, args) {
         return r;
     }
+    // spec 031 FR65: the origin's URL from git's configuration files, when they hold it plainly.
+    if args == git_prefetch::REMOTE_URL
+        && let Some(url) = native_remote_url(dir)
+    {
+        return url;
+    }
     capture_proc_opt(git(repo, args))
+}
+
+/// spec 031 FR65: `git remote get-url origin`'s answer read from git's configuration files, or
+/// `None` when git must answer.
+pub(crate) fn native_remote_url(repo: &std::path::Path) -> Option<Option<String>> {
+    crate::util::git_native::remote_url(repo, crate::util::git_native::config_files()?)
 }
 
 fn test(repo: &FilePath, args: &[&str]) -> bool {
