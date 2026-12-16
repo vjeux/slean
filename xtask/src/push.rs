@@ -1081,7 +1081,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     // spec 004 FR13: the line-keyed merge driver .gitattributes names (`merge=slean-lines`) for
-    // ports.txt, calls*.txt, batches.tsv and the canary list, registered in this checkout's config
+    // ports.txt, calls*.txt and the canary list, registered in this checkout's config
     // so the rebases below (and the owner's own) honour deletions and edits.
     if let Err(e) = crate::merge_lines::register(&repo_root()) {
         eprintln!("push: registering the merge driver failed: {e}");
@@ -2896,7 +2896,6 @@ mod union_tests {
     fn append_only_files_use_the_line_keyed_merge() {
         let attrs = include_str!("../../.gitattributes");
         for f in [
-            "porting/batches.tsv",
             "crates/lean-abi-gen/calls.txt",
             "crates/lean-abi-gen/calls-aux.txt",
             "crates/*/ports.txt",
@@ -2907,16 +2906,6 @@ mod union_tests {
             );
         }
         assert!(!attrs.contains("merge=union"));
-        let (m, c) = crate::merge_lines::merge(
-            "porting/batches.tsv",
-            "date\tagent\n",
-            "date\tagent\n2026-12-09\tkernel\n",
-            "date\tagent\n2026-12-09\ttactics\n",
-        );
-        assert_eq!(
-            (m.as_str(), c),
-            ("date\tagent\n2026-12-09\tkernel\n2026-12-09\ttactics\n", 0)
-        );
     }
 }
 

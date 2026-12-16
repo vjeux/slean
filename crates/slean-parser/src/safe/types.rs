@@ -2,7 +2,7 @@
 //! 2.0) on lean-obj's safe API and lean-types' views (SAFETY.md tier 3): the parser state and its
 //! operations, syntax stacks, errors, first-token sets and the parser cache. It replaces the
 //! unsafe port in `crate::parser::types` when its batch is switched on (spec 004 FR3); its
-//! declarations wait in ports.pending.txt until then.
+//! declarations wait as `# pending` lines of ports.txt until then.
 
 #![forbid(unsafe_code)]
 

@@ -1,7 +1,7 @@
 //! The ported declarations of Lean.Parser.Types and Lean.Parser.Basic as abi-gen's `port` items call
 //! them (spec 016): each takes its declaration's parameters with Lean's ownership (borrowed `&T`,
 //! owned `T`, closures as `Obj`) and runs the safe port in `super::types` and `super::basic`. They
-//! are named in ports.pending.txt until the parser batch is switched on (spec 004 FR3).
+//! are `# pending` in ports.txt until the parser batch is switched on (spec 004 FR3).
 
 #![forbid(unsafe_code)]
 

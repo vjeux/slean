@@ -29,7 +29,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 - **FR10 — Parallel, reported in order.** Items MUST run in parallel and be reported in the corpus's order, whatever order they finish in.
 - **FR11 — Reproducible edit sequences.** The edit corpus MUST generate the same edit sequences from the same seed and compare messages independently of progress output and of the order of concurrent messages.
 - **FR12 — Coverage selection.** `--affected` and `--affected-by` MUST run exactly the tests whose processes enter compiled functions of the named modules beyond a startup baseline, at most `--affected-max` of them, those reaching the most of the modules' functions.
-- **FR13 — Port progress from code.** The share of Lean's implementation ported MUST be computed from the code lines (no comments or blank lines) of the modules slean reports as ported, partial ports by their share of entry points, and the time per batch from `porting/batches.tsv`.
+- **FR13 — Port progress from code.** The share of Lean's implementation ported MUST be computed from the code lines (no comments or blank lines) of the modules slean reports as ported, partial ports by their share of entry points.
 - **FR14 — Module items replay Lake.** Module items MUST recompile each module with the command line and setup file Lake used for it, read from Lake's own trace.
 - **FR15 — lean-bench items.** Each lean-bench program MUST become items named after the program, with its theorems listed for the kernel's re-check.
 - **FR16 — Performance reports.** Reported ratios MUST be geometric means over the items both sides were measured on, with dates in UTC.
@@ -96,7 +96,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR10 | `results_keep_the_input_order` | unit |
 | FR11 | `sequences_are_reproducible`; `messages_ignore_progress_and_order`; `oracle edits` | unit, integration |
 | FR12 | `lean_files_in_comments`; `select_by_name_and_prefix_with_a_cap`; `oracle coverage` | unit, integration |
-| FR13 | `counts_code_lines`; `areas_and_shares`; `batches_time_split`; `oracle port-progress` | unit |
+| FR13 | `counts_code_lines`; `areas_and_shares`; `oracle port-progress` | unit |
 | FR14 | `trace_commands_are_parsed`; `oracle mathlib-modules` | unit, corpus |
 | FR15 | `examples_get_names`; `kernel_recheck_lists_theorems`; `oracle lean-bench` | unit, integration |
 | FR16 | `geometric_means`; `dates`; `xtask perf` | unit |

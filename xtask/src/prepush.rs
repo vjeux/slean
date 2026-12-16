@@ -651,11 +651,7 @@ fn resurrected_files<'a>(
     added
         .filter(|f| !f.is_empty())
         // Generated files come and go with their generators.
-        .filter(|f| {
-            !f.contains("/src/gen/")
-                && !f.starts_with("crates/lean-calls/")
-                && !f.ends_with("ports.pending.txt")
-        })
+        .filter(|f| !f.contains("/src/gen/") && !f.starts_with("crates/lean-calls/"))
         .filter(|f| {
             !messages
                 .lines()
@@ -756,7 +752,7 @@ mod tests {
         assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
         assert_eq!(
             why(
-                &["specs/004-gates/spec.md", "porting/batches.tsv"],
+                &["specs/004-gates/spec.md", "PLAN.md"],
                 &["crates/a/src/y.rs"]
             ),
             None

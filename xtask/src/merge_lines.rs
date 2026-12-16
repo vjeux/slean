@@ -1,9 +1,8 @@
 //! `cargo xtask merge-lines BASE OURS THEIRS PATH`: git's merge driver (`merge=slean-lines` in
 //! .gitattributes) for the line-keyed files every batch edits: `ports.txt`, `calls.txt`,
-//! `calls-aux.txt`, `porting/batches.tsv`, the Mathlib canary. A three-way merge by key: a
-//! declaration's name for an entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the
-//! module and declaration for a calls-aux line, the date, agent and commits for a batches.tsv row,
-//! the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
+//! `calls-aux.txt`, the Mathlib canary. A three-way merge by key: a declaration's name for an
+//! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the module and declaration for
+//! a calls-aux line, the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
 //! both sides changing one key differently is a conflict (spec 004 FR13; grind-elab, Dec 10:
 //! `merge=union` kept deleted lines and both versions of an edited one, ~60 duplicate entries).
 //!
@@ -14,7 +13,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 pub const USAGE: &str = "  merge-lines BASE OURS THEIRS PATH | merge-lines --dedupe FILE...
-      git's merge driver for ports.txt, calls*.txt, batches.tsv and the canary list (registered
+      git's merge driver for ports.txt, calls*.txt and the canary list (registered
       by `cargo xtask push`): a three-way merge keyed by declaration (or row); deletions and
       edits survive, both sides changing one key conflicts. --dedupe: drop exact duplicate lines
       of a key, list the keys whose duplicates differ.
@@ -40,13 +39,9 @@ fn entry_of(line: &str) -> Option<&str> {
     Some(entry.trim())
 }
 
-/// The key of a line of the file at `path`.
-pub fn key_of(path: &str, line: &str) -> String {
+/// The key of a line.
+pub fn key_of(line: &str) -> String {
     let t = line.trim_end();
-    // A batches.tsv row is its own key (rows of one agent and day often share their columns).
-    if path.ends_with("batches.tsv") && !t.starts_with('#') && !t.trim().is_empty() {
-        return format!("row\t{t}");
-    }
     if let Some(e) = entry_of(t)
         && let Some((k, _)) = e.split_once('=')
     {
@@ -57,11 +52,11 @@ pub fn key_of(path: &str, line: &str) -> String {
 
 /// The lines of `text`, each with its key and the key's occurrence number (blank lines and
 /// repeated comments stay distinct by position).
-fn index(path: &str, text: &str) -> Vec<(String, String)> {
+fn index(text: &str) -> Vec<(String, String)> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     text.lines()
         .map(|l| {
-            let k = key_of(path, l);
+            let k = key_of(l);
             let n = seen.entry(k.clone()).or_default();
             *n += 1;
             (format!("{k}\t#{n}"), l.to_string())
@@ -71,8 +66,8 @@ fn index(path: &str, text: &str) -> Vec<(String, String)> {
 
 /// The three-way merge of `ours` and `theirs` from `base`: the merged text and the number of
 /// conflicting keys (written with conflict markers).
-pub fn merge(path: &str, base: &str, ours: &str, theirs: &str) -> (String, usize) {
-    let (o, a, b) = (index(path, base), index(path, ours), index(path, theirs));
+pub fn merge(base: &str, ours: &str, theirs: &str) -> (String, usize) {
+    let (o, a, b) = (index(base), index(ours), index(theirs));
     let map = |v: &[(String, String)]| -> HashMap<String, String> { v.iter().cloned().collect() };
     let (om, am, bm) = (map(&o), map(&a), map(&b));
     // Ours' order, then each key only theirs has after its nearest predecessor in theirs.
@@ -160,12 +155,12 @@ pub struct Dedupe {
 /// `text` without the union merge's leftovers: exact duplicate lines of a key (the first stays),
 /// and pending copies of an on entry that are not deliberate switch-offs (`deliberate(i)`: the
 /// commit that last touched pending line i removed the on entry in the same diff).
-pub fn dedupe(path: &str, text: &str, deliberate: &dyn Fn(usize) -> bool) -> (String, Dedupe) {
+pub fn dedupe(text: &str, deliberate: &dyn Fn(usize) -> bool) -> (String, Dedupe) {
     let lines: Vec<&str> = text.lines().collect();
-    let keyed = |k: &str| k.starts_with("decl\t") || k.starts_with("row\t");
+    let keyed = |k: &str| k.starts_with("decl\t");
     let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
     for (i, l) in lines.iter().enumerate() {
-        let k = key_of(path, l);
+        let k = key_of(l);
         if keyed(&k) {
             by_key.entry(k).or_default().push(i);
         }
@@ -235,7 +230,7 @@ pub fn dedupe(path: &str, text: &str, deliberate: &dyn Fn(usize) -> bool) -> (St
 /// Which lines of `file` are deliberate switch-offs: for each line, whether the commit that last
 /// touched it (`git blame`, in the file's own checkout) removed an on entry of the same key in its
 /// diff of the file. Lines that are not pending entries are never deliberate.
-fn switch_off_evidence(path: &str, file: &str) -> Vec<bool> {
+fn switch_off_evidence(file: &str) -> Vec<bool> {
     let p = Path::new(file);
     let dir = p
         .parent()
@@ -280,15 +275,13 @@ fn switch_off_evidence(path: &str, file: &str) -> Vec<bool> {
             if !l.trim_start().starts_with('#') || sha.is_empty() {
                 return false;
             }
-            let key = key_of(path, l);
+            let key = key_of(l);
             let diff = diffs
                 .entry(sha.clone())
                 .or_insert_with(|| git(&["show", "--format=", "-U0", sha, "--", &name]));
             diff.lines().any(|d| {
                 d.strip_prefix('-').is_some_and(|r| {
-                    !r.starts_with("--")
-                        && !r.trim_start().starts_with('#')
-                        && key_of(path, r) == key
+                    !r.starts_with("--") && !r.trim_start().starts_with('#') && key_of(r) == key
                 })
             })
         })
@@ -327,8 +320,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut total = 0;
         for f in &args[1..] {
             let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
-            let evidence = switch_off_evidence(f, f);
-            let (out, r) = dedupe(f, &text, &|i| evidence.get(i).copied().unwrap_or(false));
+            let evidence = switch_off_evidence(f);
+            let (out, r) = dedupe(&text, &|i| evidence.get(i).copied().unwrap_or(false));
             let removed = r.exact + r.stale_pending;
             total += removed;
             if removed > 0 {
@@ -349,7 +342,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             for k in r.undone_switch_offs.iter().chain(&r.differing) {
                 println!("  {k}:");
                 for (i, l) in text.lines().enumerate() {
-                    if key_of(f, l).split('\t').nth(1) == Some(k.as_str()) {
+                    if key_of(l).split('\t').nth(1) == Some(k.as_str()) {
                         println!("    line {}: {l}", i + 1);
                     }
                 }
@@ -365,7 +358,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (merged, conflicts) = if path.ends_with("/src/lib.rs") {
         merge_module_lists(&read(base)?, &read(ours)?, &read(theirs)?)?
     } else {
-        merge(path, &read(base)?, &read(ours)?, &read(theirs)?)
+        merge(&read(base)?, &read(ours)?, &read(theirs)?)
     };
     std::fs::write(ours, merged).map_err(|e| format!("{ours}: {e}"))?;
     if conflicts > 0 {
@@ -386,16 +379,13 @@ mod tests {
     /// (positive control: two different paths still conflict).
     #[test]
     fn on_wins_over_the_same_entry_pending() {
-        let p = "crates/x/ports.txt";
         let (m, c) = merge(
-            p,
             "# a\n",
             "# a\nLean.A.f = a::f\n",
             "# a\n# pending (batch off until the landing gate): Lean.A.f = a::f\n",
         );
         assert_eq!((m.as_str(), c), ("# a\nLean.A.f = a::f\n", 0));
         let (_, c) = merge(
-            p,
             "# a\n",
             "# a\nLean.A.f = a::f\n",
             "# a\n# pending: Lean.A.f = b::f\n",
@@ -406,13 +396,12 @@ mod tests {
     /// stayed); both sides changing one key conflict.
     #[test]
     fn deletions_and_edits_survive_the_merge() {
-        let p = "crates/slean-grind/ports.txt";
         let base = "# header\nLean.A.f = a::f\n# pending: Lean.A.g = a::g\nLean.A.h = a::h\n";
         // Ours: deletes h, switches g on.
         let ours = "# header\nLean.A.f = a::f\nLean.A.g = a::g\n";
         // Theirs: adds i after f.
         let theirs = "# header\nLean.A.f = a::f\nLean.A.i = a::i\n# pending: Lean.A.g = a::g\nLean.A.h = a::h\n";
-        let (m, c) = merge(p, base, ours, theirs);
+        let (m, c) = merge(base, ours, theirs);
         assert_eq!(c, 0);
         assert_eq!(
             m,
@@ -421,32 +410,19 @@ mod tests {
         // Both sides change g differently: a conflict.
         let theirs2 =
             "# header\nLean.A.f = a::f\n# pending (perf): Lean.A.g = a::g\nLean.A.h = a::h\n";
-        let (m2, c2) = merge(p, base, ours, theirs2);
+        let (m2, c2) = merge(base, ours, theirs2);
         assert_eq!(c2, 1);
         assert!(m2.contains("<<<<<<< ours\nLean.A.g = a::g\n=======\n# pending (perf): Lean.A.g = a::g\n>>>>>>> theirs\n"));
-        // batches.tsv: rows keyed by date, agent and commits; both sides' new rows stay.
-        let t = "porting/batches.tsv";
-        let (m3, c3) = merge(
-            t,
-            "h\n",
-            "h\n2026-12-10\ta\tc1\t1\n",
-            "h\n2026-12-10\tb\tc2\t2\n",
-        );
-        assert_eq!(
-            (m3.as_str(), c3),
-            ("h\n2026-12-10\ta\tc1\t1\n2026-12-10\tb\tc2\t2\n", 0)
-        );
     }
 
     /// spec 004 FR13: --dedupe drops exact duplicates of a key and lists differing ones.
     #[test]
     fn exact_duplicates_are_dropped_and_differing_ones_listed() {
-        let p = "crates/x/ports.txt";
         // f: an exact duplicate; g: a pending copy of an on entry (a resurrection); h: a pending
         // switch-off a merge undid; k: two on entries with different paths.
         let text = "# a\nLean.A.f = a::f\nLean.A.f = a::f\n# pending: Lean.A.g = a::g\nLean.A.g = a::g\nLean.A.h = a::h\n# pending (perf): Lean.A.h = a::h\nLean.A.k = a::k\nLean.A.k = b::k\n# a\n";
         // Line 6 (h's pending line) is a deliberate switch-off: its commit removed the on entry.
-        let (out, r) = dedupe(p, text, &|i| i == 6);
+        let (out, r) = dedupe(text, &|i| i == 6);
         assert_eq!(
             out,
             "# a\nLean.A.f = a::f\nLean.A.g = a::g\nLean.A.h = a::h\n# pending (perf): Lean.A.h = a::h\nLean.A.k = a::k\nLean.A.k = b::k\n# a\n"

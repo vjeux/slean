@@ -3,7 +3,7 @@
 //! the token functions, antiquotations, the longest-match combinator and the Pratt parser. The
 //! closures are the ones compiled Lean builds (`imports`' `pap` forms over the same functions and
 //! lambdas). It replaces the unsafe port in `crate::parser::basic` when its batch is switched on
-//! (spec 004 FR3); its declarations wait in ports.pending.txt until then.
+//! (spec 004 FR3); its declarations wait as `# pending` lines of ports.txt until then.
 
 #![forbid(unsafe_code)]
 

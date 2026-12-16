@@ -467,21 +467,6 @@ Lean's implementation replaced by Rust: 1079 of 210446 code lines (0.51%), 24 of
 
 Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry points)
 
-Time per landed batch, as the porters report it in `porting/batches.tsv` (73 batches): writing, verifying (checks and gates), debugging the ported code, and debugging the infrastructure (harness, build, generated code, other tracks).
-
-| agent | batches | Lean lines | writing | verifying | debugging (porting) | debugging (infrastructure) | hours | Lean lines per hour |
-|---|--:|--:|--:|--:|--:|--:|--:|--:|
-| IR | 2 | 82 | 0.2 h (24%) | 0.3 h (39%) | 0.0 h (0%) | 0.3 h (38%) | 0.8 | 102 |
-| build | 10 | 2526 | 5.4 h (68%) | 2.3 h (29%) | 0.2 h (2%) | 0.2 h (2%) | 8.0 | 316 |
-| elaborator-core | 8 | 7083 | 6.2 h (37%) | 5.3 h (32%) | 2.3 h (14%) | 2.7 h (16%) | 16.4 | 431 |
-| frontend | 4 | 2603 | 8.3 h (57%) | 2.4 h (17%) | 0.3 h (2%) | 3.5 h (24%) | 14.6 | 178 |
-| kernel | 15 | 6429 | 6.6 h (45%) | 5.8 h (40%) | 0.4 h (2%) | 1.8 h (13%) | 14.7 | 439 |
-| kernel perf | 1 | 1450 | 1.1 h (56%) | 0.5 h (23%) | 0.1 h (3%) | 0.3 h (18%) | 2.0 | 744 |
-| olean/db | 14 | 6673 | 7.0 h (49%) | 4.2 h (29%) | 1.0 h (7%) | 2.1 h (14%) | 14.3 | 467 |
-| runtime | 12 | 8886 | 5.0 h (51%) | 3.4 h (34%) | 0.2 h (2%) | 1.3 h (13%) | 9.8 | 909 |
-| tactics | 7 | 5813 | 5.4 h (49%) | 3.5 h (32%) | 0.6 h (6%) | 1.5 h (13%) | 11.0 | 527 |
-| all | 73 | 41545 | 45.2 h (49%) | 27.6 h (30%) | 5.1 h (6%) | 13.7 h (15%) | 91.5 | 454 |
-
 ## History
 
 | date | commit | corpora | items compared | instructions (geometric mean of ratios) | wall time (geometric mean of ratios) | ported |
@@ -490,20 +475,6 @@ Time per landed batch, as the porters report it in `porting/batches.tsv` (73 bat
 | 2026-12-08T12:43:37Z | `0d31c3e0f780` | mathlib | 1 | 0.475 | 0.037 | 0.03% |
 | 2026-12-08T15:10:45Z | `0edc24260e0d` | lean-core, arena, lean-bench | 294 | 0.093 | 0.362 | 0.51% |
 | 2026-12-08T16:15:01Z | `0edc24260e0d-dirty` | mathlib | 1 | 0.121 | 0.009 | 0.51% |
-
-## Pilots
-
-The pilots of PORT-DESIGN.md section 6 and spec 002 DEC-7, ported on the safe API (spec 003) before porting at scale (`porting/pilots.tsv`): the Rust files whose header names the Lean source, their `unsafe` count (0 on the safe API), and the rate from `porting/batches.tsv`.
-
-| pilot | Lean module | owner | on main | Rust files | unsafe | Lean lines | hours | Lean lines per hour |
-|---|---|---|---|---|--:|--:|--:|--:|
-| type classes (riskiest semantics) | Lean.Meta.SynthInstance | elaborator core | yes | `crates/slean-meta/src/synth_instance.rs` | 0 | 2100 | 12.4 | 170 |
-| monad-generic | Lean.Elab.InfoTree.Main | frontend | yes | `crates/slean-elab/src/info_tree/main.rs`, `crates/slean-elab/src/info_tree/types.rs` | 0 | 596 | 3.3 | 178 |
-| monad-generic (tactics) | Lean.Meta.Tactic.Repeat | tactics | yes | `crates/slean-tactic/src/meta/tactic/repeat.rs` | 0 | 35 | 1.6 | 23 |
-| monad-generic (tactics) | Lean.Meta.Tactic.Lets | tactics | yes | `crates/slean-tactic/src/meta/tactic/lets.rs` | 0 | 962 | 1.7 | 583 |
-| extension table | Lean.ScopedEnvExtension | olean/db | yes | `crates/slean-env/src/scoped_env_extension.rs` | 0 | 362 | 2.1 | 174 |
-| parser grammar (generated) | Lean.Parser.Level | runtime | yes | `crates/slean-grammar/src/level.rs` | 0 | 31 | 0.3 | 94 |
-| grind solver | Lean.Meta.Tactic.Grind.Arith.Cutsat.DvdCnstr | kernel | yes | `crates/slean-grind/src/arith/cutsat/dvd_cnstr.rs` | 0 | 1860 | 2.8 | 664 |
 
 ## Specs
 

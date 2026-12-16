@@ -2,7 +2,7 @@
 //! views and lean-containers (PORT-DESIGN.md, SAFETY.md tier 3; owner: kernel-perf). One Rust
 //! file per Lean file, one function per definition. Module paths mirror Lean's below
 //! `Lean.Meta.Sym`: the port of `Lean.Meta.Sym.Arith.Poly` is [`arith::poly`]. Ported
-//! declarations are listed in `ports.txt` (`ports.pending.txt` until their batch's landing
+//! declarations are listed in `ports.txt` (`# pending` until their batch's landing
 //! gate); `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
 //! `lean_obj::export!` invocations.
 

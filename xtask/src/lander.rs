@@ -2024,7 +2024,6 @@ mod fr19_tests {
             "specs/004-gates/spec.md",
             "PLAN.md",
             "porting/owner-splits.md",
-            "porting/batches.tsv",
             "perf/OPPORTUNITIES.md",
             "crates/slean-elab/README.md",
         ] {

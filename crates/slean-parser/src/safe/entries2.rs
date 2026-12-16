@@ -1,7 +1,7 @@
 //! The ported declarations of Lean.Parser.StrInterpolation, Lean.Parser.Module and
 //! Lean.Parser.Extension as abi-gen's `port` items call them (spec 016), running the safe ports in
 //! `super::str_interpolation`, `super::module` and `super::extension`. They are named in
-//! ports.pending.txt until their batch is switched on (spec 004 FR3).
+//! `# pending` in ports.txt until their batch is switched on (spec 004 FR3).
 
 #![forbid(unsafe_code)]
 
