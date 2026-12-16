@@ -298,8 +298,20 @@ lean_obj::import! {
     pap fn string_hashable_raw_hash_pap() -> Closure = "l_String_instHashableRaw_hash___boxed" / 1;
     pap fn inst_hashable_prod_pap(a: Obj, b: Obj) -> Closure = "l_instHashableProd___redArg___lam__0___boxed" / 3;
     fn hash_map_insert(beq: Obj, hashable: Obj, m: Obj, k: Obj, v: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
-    fn hash_map_get_d(beq: Obj, hashable: Obj, m: Obj, k: Obj, d: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg";
     fn array_qsort(as_: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj = "l_Array_qsort___redArg";
+}
+
+/// `m.getD k d` of a `Std.HashMap` keyed through the `BEq` and `Hashable` instances given
+/// (`Std.DHashMap.Internal.Raw₀.Const.getD`): the value under `k`, else `d`.
+fn hash_map_get_d(beq: Obj, hashable: Obj, m: Obj, k: Obj, d: Obj) -> Obj {
+    let ops = lean_containers::key::Instances {
+        beq: &beq,
+        hash: &hashable,
+    };
+    match lean_containers::hash_map::raw::find_entry(&ops, &m, &k) {
+        Some((_, v)) => v.clone(),
+        None => d,
+    }
 }
 
 /// A `MonadTrace` instance.

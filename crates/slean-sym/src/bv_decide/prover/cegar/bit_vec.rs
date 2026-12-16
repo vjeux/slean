@@ -45,9 +45,18 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_lratBitblaster"(ctx, g, r, l..12);
     /// `Cadical.Solver.solve s` as a `BaseIO` action.
     pap fn solve_pap(s: lean_types::lean::cadical::basic::Solver) -> Closure = "l_Lean_Cadical_Solver_solve___boxed" / 2;
-    /// `cnfCache.cast h`: the CNF state at an extended AIG (its marks extended to the new size).
-    fn cnf_state_cast(aig2: &AIG<BVBit>, state: lean_types::lean_std::sat::aig::cnf::State<BVBit>) -> lean_types::lean_std::sat::aig::cnf::State<BVBit> =
-        "l_Std_Sat_AIG_toCNF_State_cast___redArg"(aig2, state);
+}
+
+/// `cnfCache.cast h`: the CNF state at an extended AIG (its marks extended to the new size;
+/// slean-init's port of `toCNF.State.cast`).
+fn cnf_state_cast(
+    aig2: &AIG<BVBit>,
+    state: lean_types::lean_std::sat::aig::cnf::State<BVBit>,
+) -> lean_types::lean_std::sat::aig::cnf::State<BVBit> {
+    use lean_obj::Value as _;
+    lean_types::lean_std::sat::aig::cnf::State::from_obj(
+        slean_init::sat::lean_std::sat::aig::cnf::state_cast(aig2.as_obj(), state.into_obj()),
+    )
 }
 
 /// `BVExpr.Cache.empty` (Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/Expr.lean, Copyright (c)

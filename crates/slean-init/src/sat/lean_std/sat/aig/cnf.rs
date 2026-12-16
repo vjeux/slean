@@ -271,3 +271,22 @@ slean_version::if_else_ge_4_36!({
         CNF::mk(push_clauses(LArray::new(), &new))
     }
 });
+
+/// `toCNF.Cache.cast cache hprefix` (Std/Sat/AIG/CNF.lean): the marks of the smaller AIG's nodes,
+/// then `false` for each node of `aig2` beyond them (a cache is its marks; an AIG's first field is
+/// its declarations).
+pub fn cache_cast(aig2: &Obj, cache: Obj) -> Obj {
+    let n = LArray::<Obj>::cast_ref(aig2.ctor().expect("an AIG").field(0)).len();
+    let mut marks = LArray::<Obj>::from_obj(cache);
+    while marks.len() < n {
+        marks = marks.push(Obj::boxed(0));
+    }
+    marks.into_obj()
+}
+
+/// `toCNF.State.cast state hprefix`: the clauses so far, the cache cast to `aig2`.
+pub fn state_cast(aig2: &Obj, state: Obj) -> Obj {
+    let c = state.ctor().expect("a toCNF.State");
+    let (cnf, cache) = (c.field(0).clone(), c.field(1).clone());
+    Obj::new_ctor(0, [cnf, cache_cast(aig2, cache)], 0).finish()
+}
