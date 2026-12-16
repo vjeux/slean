@@ -552,6 +552,16 @@ pub struct ProbeRun {
     pub usage: Usage,
 }
 
+/// spec 031 FR85: the source the probes of the workspace `ws` measure: `reference`'s (the file the
+/// reference side probed) when the workspace has it, so that both sides measure the same module,
+/// else [`probe_file`]'s.
+pub fn probe_source(ws: &Path, reference: Option<&str>) -> Option<PathBuf> {
+    reference
+        .map(PathBuf::from)
+        .filter(|f| ws.join(f).is_file())
+        .or_else(|| probe_file(ws))
+}
+
 /// spec 031 FR85: the source of the root package's module built last: the newest `.trace` in the
 /// workspace's library directory (`.lake/build/lib/lean`), as Lake writes a module's trace once
 /// it is built, mapped back to its `.lean` file: at the same path from the workspace, else the
@@ -635,6 +645,9 @@ pub struct BuildSetup<'a> {
     /// spec 031 FR85: measure `lake setup-file` and a one-line edit's rebuild after the no-op
     /// (`--lake-probes`).
     pub lake_probes: bool,
+    /// spec 031 FR85: the source the reference's probes measured, which slean's then measure too
+    /// (the module built last differs between the sides' builds); None for the reference.
+    pub probe_file: Option<String>,
 }
 
 /// The XDG cache home of a build: one per side kept across builds with `persistent`, else one
@@ -862,8 +875,8 @@ pub fn build_side(
     })
 }
 
-/// spec 031 FR85: [`LakeProbes`] in the built workspace `ws`: `lake setup-file` of
-/// [`probe_file`]'s source, then the build `build` again after a one-line edit of it, both
+/// spec 031 FR85: [`LakeProbes`] in the built workspace `ws`: `lake setup-file` of the source the
+/// reference probed (`b.probe_file`), else [`probe_file`]'s, then the build `build` again after a one-line edit of it, both
 /// measured; then the edit undone and `build` run once more, unmeasured. None when no module
 /// source is found.
 fn lake_probes(
@@ -872,7 +885,7 @@ fn lake_probes(
     spec_of: &dyn Fn(&[String]) -> Spec,
     b: &BuildSetup,
 ) -> Result<Option<LakeProbes>, String> {
-    let Some(file) = probe_file(ws) else {
+    let Some(file) = probe_source(ws, b.probe_file.as_deref()) else {
         return Ok(None);
     };
     let log = |what: &str, ext: &str| b.logs.join(format!("{}-{}.{what}.{ext}", b.side, b.round));
@@ -1200,7 +1213,7 @@ mod reuse_tests {
 
     /// spec 031 FR85: the probed module is the root package's module built last (its newest
     /// trace), at its source beside the workspace's root, else under a library's own source
-    /// directory (the shortest path ending with it).
+    /// directory (the shortest path ending with it); slean's side probes the reference's file.
     #[test]
     fn the_probed_module_is_the_one_built_last() {
         let ws = std::env::temp_dir().join(format!("corpus-probe-{}", std::process::id()));
@@ -1224,6 +1237,15 @@ mod reuse_tests {
             .set_modified(new + std::time::Duration::from_secs(60))
             .unwrap();
         assert_eq!(probe_file(&ws), Some(PathBuf::from("src/B/C.lean")));
+        // slean's probes measure the reference's file when the workspace has it.
+        assert_eq!(
+            probe_source(&ws, Some("A.lean")),
+            Some(PathBuf::from("A.lean"))
+        );
+        assert_eq!(
+            probe_source(&ws, Some("Missing.lean")),
+            Some(PathBuf::from("src/B/C.lean"))
+        );
         std::fs::remove_file(ws.join("src/B/C.lean")).unwrap();
         assert_eq!(probe_file(&ws), None);
         let _ = std::fs::remove_dir_all(&ws);

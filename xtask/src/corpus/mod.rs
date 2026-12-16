@@ -940,6 +940,14 @@ fn run_package(
             perf: a.instructions,
             persistent_cache: a.persistent_cache,
             lake_probes: a.lake_probes,
+            probe_file: if side == "reference" {
+                None
+            } else {
+                res.reference
+                    .first()
+                    .and_then(|r| r.probes.as_ref())
+                    .map(|p| p.file.clone())
+            },
         };
         eprintln!("corpus: {} — {side} build (round {})", pkg.name, round + 1);
         match prepare::build_side(pkg, &prepared, &base_listing, &b) {
