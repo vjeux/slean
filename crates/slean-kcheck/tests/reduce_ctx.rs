@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
+use slean_kernel::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::tc::LocalDecl;
 use slean_kernel::{Checker, Failure};
 use slean_term::decl::ConstantInfo;
@@ -60,6 +60,8 @@ struct Meta {
     reduce: HashMap<ExprId, ExprId>,
     beta: bool,
     iota: bool,
+    /// What `whnf` does with a term at its delta step, by term: unfold to another, or stop.
+    delta: HashMap<ExprId, Option<ExprId>>,
 }
 
 impl ReduceCtx for Meta {
@@ -102,6 +104,14 @@ impl ReduceCtx for Meta {
         Ok(chk.ctx.reduce.get(&e).copied())
     }
 
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Delta> {
+        Ok(match chk.ctx.delta.get(&e) {
+            None => Delta::Kernel,
+            Some(Some(x)) => Delta::To(*x),
+            Some(None) => Delta::Stop,
+        })
+    }
+
     fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
         match chk.st.expr_view(c) {
             ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
@@ -121,6 +131,7 @@ fn meta() -> Meta {
         reduce: HashMap::new(),
         beta: true,
         iota: true,
+        delta: HashMap::new(),
     }
 }
 
@@ -380,5 +391,45 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
         assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
         assert_eq!(m.unfold_head_definition(t), None);
         assert_eq!(m.instantiate_body(b, t), t);
+    });
+}
+
+/// spec 014 FR18: a context decides `whnf`'s delta step: the kernel's unfolding, another term
+/// (which `whnf` goes on reducing), or none (the term is the normal form).
+#[test]
+fn a_context_decides_whnfs_delta() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let ft = m.st.mk_app(f, t);
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        m.ctx.delta.insert(ft, None);
+        m.clear_caches();
+        assert_eq!(m.whnf(ft).unwrap(), ft);
+        let xn = m.st.mk_name_from_dotted("x");
+        let b = m.st.mk_bvar(0);
+        let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
+        let fft = m.st.mk_app(f, ft);
+        let redex = m.st.mk_app(id, ft);
+        m.ctx.delta.insert(fft, Some(redex));
+        m.clear_caches();
+        // `fft` goes to `(fun x => x) ft`, whose head reduces to `ft`, which stops.
+        assert_eq!(m.whnf(fft).unwrap(), ft);
+    });
+}
+
+/// spec 014 FR18: a constant is found once loaded, and a term's universe parameters are
+/// replaced (none here: the term is itself).
+#[test]
+fn constants_load_and_level_parameters_instantiate() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (_, t, _, fname) = terms(&mut m.st);
+        assert!(m.find_or_load_const(fname).is_some());
+        let un = m.st.mk_name_from_dotted("u");
+        assert_eq!(m.instantiate_level_params(t, &[un], &[LevelId::ZERO]), t);
+        assert_eq!(m.instantiate_level_params(t, &[], &[]), t);
     });
 }
