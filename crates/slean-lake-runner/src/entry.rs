@@ -16,10 +16,9 @@
 //! printed), so a load's side effects (a manifest written, dependencies cloned) and its messages
 //! happen once.
 //!
-//! On v4.35 and v4.36 every offer goes through the entry (Lake's own CLI, which runs there, does
-//! not know `--slean-describe`). It declines (`None`) a command line it does not run exactly as
-//! Lake would, another command or an option it does not know, which goes to Lake's own CLI
-//! without the offer.
+//! The entry runs behind slean-lake's CLI (`SLEAN_DEBUG=lake-runner-entry`) until the flip, and
+//! declines (`None`) a command line it does not run exactly as Lake would: another command, an
+//! option it does not know.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -519,37 +518,9 @@ fn build_loaded(inv: &Invocation, ws: Obj) -> u32 {
         )
     })
     .into_obj();
-    match workspace_run_build(Obj::boxed(0), ws.clone(), build, cfg) {
-        Ok(_) => {
-            refresh_region_archives(&ws);
-            0
-        }
+    match workspace_run_build(Obj::boxed(0), ws, build, cfg) {
+        Ok(_) => 0,
         Err(e) => main_error(slean_init::system::init::system::io_error::to_string(e).as_str()),
-    }
-}
-
-/// spec 038 FR7: after a build, each workspace package's library directory gets its region
-/// archive brought up to date when that is cheap (`Policy::WhenCheap`), as `slean build` and the
-/// native path do. Lake never reads the archive, so no trace changes; a failure is reported and the
-/// build still succeeds.
-fn refresh_region_archives(ws: &Obj) {
-    lean_obj::import! {
-        /// `Lake.Package.leanLibDir pkg`.
-        fn package_lean_lib_dir(pkg: Obj) -> LString = "l_Lake_Package_leanLibDir";
-    }
-    // `Workspace.packages` (field 4, v4.35 and v4.36).
-    let Some(packages) = ws.ctor().map(|c| c.field(4).clone()) else {
-        return;
-    };
-    for pkg in LArray::<Obj>::cast_ref(&packages).iter() {
-        let dir = std::path::PathBuf::from(package_lean_lib_dir(pkg.clone()).as_str());
-        if !dir.is_dir() {
-            continue;
-        }
-        let policy = slean_olean_abi::archive::Policy::WhenCheap;
-        if let Err(e) = slean_olean_abi::archive::refresh(&dir, policy) {
-            eprintln!("warning: region archive of {}: {e}", dir.display());
-        }
     }
 }
 

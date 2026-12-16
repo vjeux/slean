@@ -42,13 +42,11 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 031 FR25 (Step 2B): on v4.35 and v4.36, Lake is its own (the default Lean's compiled
-    // from its IR, v4.35's from its C; its CLI included), and an offer's command line
-    // (`--slean-describe`, which Lake's CLI does not know) goes through slean-lake-runner's entry,
-    // which loads with Lake's own exported loader and runs the rest of the command from Lake's
-    // exported functions (their layouts are the same in both versions).
+    // spec 031 FR25 (Step 2B): the offer's command line through slean-lake-runner's entry, which
+    // loads with Lake's own exported loader and hands the rest to Lake's own CLI; behind
+    // `SLEAN_DEBUG=lake-runner-entry` until slean-lake's CLI goes.
     let offer = |a: &CString| a.to_bytes().starts_with(b"--slean-describe");
-    if (35..=36).contains(&slean_version::LEAN_MINOR) && args.iter().skip(1).any(offer) {
+    if slean_config::env::debug("lake-runner-entry") && args.iter().skip(1).any(offer) {
         return slean_lake::lake_main::run_with(args, slean_lake_runner::entry::main);
     }
     slean_lake::lake_main::run(args)

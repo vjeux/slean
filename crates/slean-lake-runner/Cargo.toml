@@ -21,6 +21,4 @@ slean-data = { path = "../slean-data" }
 # `ModuleHeader`'s `ToJson` (setup-file's header), ported there.
 slean-env = { path = "../slean-env" }
 slean-version = { path = "../slean-version" }
-# spec 038 FR7: a build refreshes its packages' region archives.
-slean-olean-abi = { path = "../slean-olean-abi" }
 serde_json = { workspace = true }

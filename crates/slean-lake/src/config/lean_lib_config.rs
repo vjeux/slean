@@ -274,9 +274,7 @@ pub fn roots_inst_config_field(name: Name) -> Obj {
 /// `instInhabitedLeanLibConfig.default name`'s value: the parent `LeanConfig`'s `{}` is
 /// `LeanConfig`'s `Inhabited` default, and the other fields' values are equal.
 pub fn inst_empty_collection(name: Name) -> lean_types::init::core::EmptyCollection<Obj> {
-    lean_obj::import! {
-        /// `Lake.instInhabitedLeanLibConfig.default name`, Lake's own.
-        fn inst_inhabited_default(name: Name) -> Obj = "l_Lake_instInhabitedLeanLibConfig_default";
-    }
-    lean_types::init::core::EmptyCollection::from_obj(inst_inhabited_default(name))
+    lean_types::init::core::EmptyCollection::from_obj(
+        crate::derived::lake_inst_inhabited_lean_lib_config_default(name),
+    )
 }

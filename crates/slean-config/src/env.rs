@@ -690,6 +690,10 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
+        "lake-runner-entry",
+        "`lake --slean-describe` goes through slean-lake-runner's entry (Lake's own exported loader, then Lake's own CLI) rather than slean-lake's CLI (spec 031 FR25; Step 2B, until the flip).",
+    ),
+    e(
         "fork-server",
         "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
     ),

@@ -121,6 +121,12 @@ fn run_lake(
         .env_remove("SLEAN_OFF")
         // Each `lake` with its own toolchain (`LEAN_SYSROOT` would point both at one `lean`).
         .env_remove("LEAN_SYSROOT")
+        // The runner's entry answers slean's probes (spec 031 FR25), and only it builds what a
+        // probe needs (FR20); ignored once it is the only answerer.
+        .env(
+            "SLEAN_DEBUG",
+            crate::util::list_env("SLEAN_DEBUG", &["lake-runner-entry".to_string()]),
+        )
         .env(
             "SLEAN_LOG",
             crate::util::list_env("SLEAN_LOG", &[format!("lake-native={}", log.display())]),
