@@ -78,6 +78,12 @@ defaultFacets = ["leanArts"]
     )
 }
 
+/// `p`, a directory under `base`, relative to it.
+fn relative_to<'a>(p: &'a Path, base: &Path) -> Result<&'a Path, String> {
+    p.strip_prefix(base)
+        .map_err(|_| format!("{} is not under {}", p.display(), base.display()))
+}
+
 /// `p` as a TOML basic string: quoted, with its backslashes (Windows' separators) and quotes escaped.
 fn toml_string(p: &Path) -> String {
     let mut out = String::from("\"");
@@ -222,9 +228,12 @@ pub(crate) fn build_and_install(
     }
     std::fs::write(
         out.join("lakefile.toml"),
+        // The package's source and build directories relative to it (`src`, `build`), as Lean's own
+        // lakefile names them: an absolute Windows path (`D:\\...`) was joined onto the package's
+        // directory by the native Lake (49863552385: `...\\4.36/D:\\...\\src\\Init.lean`).
         lakefile(
-            &configured_src(src, out)?,
-            &build,
+            relative_to(&configured_src(src, out)?, out)?,
+            relative_to(&build, out)?,
             &toolchain.join("include"),
         ),
     )
