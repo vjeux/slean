@@ -2396,35 +2396,6 @@ fn artifact_cache_unconsulted(plan: &mut Plan) -> Result<(), String> {
                 pc.scope
             ));
         }
-        // (And its modules' archives, `.ltar`, which slean's descriptors do not name yet.)
-        if pc.writable && plan.modules.iter().any(|m| m.pkg == pi && m.ltar.exists()) {
-            return Err(format!(
-                "artifact cache: {} saves a module archive (.ltar)",
-                pc.scope
-            ));
-        }
-    }
-    // A module archive (`.ltar`) mapping, which Lake unpacks with `leantar`, slean's restore not
-    // yet. (A cache service's missing artifacts are downloaded, `resolve_artifact`.)
-    for pc in &ac.pkgs {
-        let Ok(rd) = std::fs::read_dir(ac.dir.join("outputs").join(&pc.scope)) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let Ok(text) = std::fs::read_to_string(e.path()) else {
-                continue;
-            };
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
-                continue;
-            };
-            let data = v.get("data").cloned().unwrap_or_default();
-            if data.is_string() || data.get("l").is_some() {
-                return Err(format!(
-                    "artifact cache: {}: a module archive (.ltar)",
-                    pc.scope
-                ));
-            }
-        }
     }
     Ok(())
 }
@@ -2438,6 +2409,11 @@ fn artifact_cache_writes(ws: &Workspace) -> Option<super::build::ArtCache> {
         .as_deref()
         .and_then(env_to_bool)
         .or(ws.root().config.enable_artifact_cache);
+    // `Package.restoreAllArtifacts`: its own, else `LAKE_RESTORE_ARTIFACTS`, else the root's.
+    let restore_default = env_var("LAKE_RESTORE_ARTIFACTS")
+        .as_deref()
+        .and_then(env_to_bool)
+        .or(ws.root().config.restore_all_artifacts);
     let pkgs = ws
         .packages
         .iter()
@@ -2447,6 +2423,11 @@ fn artifact_cache_writes(ws: &Workspace) -> Option<super::build::ArtCache> {
                 scope: super::workspace::display_unescaped(&p.base_name),
                 writable: set.unwrap_or(false),
                 readable: set.unwrap_or(true),
+                restore_all: p
+                    .config
+                    .restore_all_artifacts
+                    .or(restore_default)
+                    .unwrap_or(false),
             }
         })
         .collect();

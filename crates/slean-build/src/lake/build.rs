@@ -294,6 +294,30 @@ pub struct Outputs {
 }
 
 impl Outputs {
+    /// spec 031 FR47: the outputs a cached descriptor names (`ModuleOutputDescrs`, each
+    /// artifact's hash its name's stem); `None` for one without its `.olean` or `.ilean`.
+    pub fn from_descrs(data: &Value) -> Option<Outputs> {
+        let hash = |v: &Value| {
+            v.as_str()
+                .and_then(|s| s.split('.').next())
+                .and_then(Hash::from_hex)
+        };
+        let oleans = data.get("o")?.as_array()?;
+        let get = |k: &str| data.get(k).and_then(hash);
+        Some(Outputs {
+            is_module: data.get("m").and_then(Value::as_bool).unwrap_or(false),
+            olean: hash(oleans.first()?)?,
+            olean_server: oleans.get(1).and_then(hash),
+            olean_private: oleans.get(2).and_then(hash),
+            ilean: get("i")?,
+            ir_sig: get("rs"),
+            ir: get("r"),
+            c: get("c"),
+            ltar: get("l"),
+            slean: None,
+        })
+    }
+
     /// `ModuleOutputDescrs` as JSON, the `outputs` of a trace file.
     pub fn descrs_json(&self) -> Value {
         let d = |h: Hash, ext: &str| Value::String(format!("{}.{ext}", h.hex()));
@@ -363,6 +387,30 @@ impl ExportInfo {
     }
 
     /// `computeExportInfo` and `computeMetaExportInfo`.
+    /// [`ExportInfo::new`] for a module whose files `at` maps are read elsewhere (spec 031 FR47:
+    /// in the artifact cache, where `restoreNeededArtifacts` leaves them).
+    fn new_at(
+        m: &Module,
+        out: &Outputs,
+        info: &ImportInfo,
+        at: &HashMap<PathBuf, PathBuf>,
+    ) -> Result<ExportInfo, String> {
+        let mut m = m.clone();
+        for f in [
+            &mut m.olean,
+            &mut m.olean_server,
+            &mut m.olean_private,
+            &mut m.ir_sig,
+            &mut m.ir,
+            &mut m.c,
+        ] {
+            if let Some(p) = at.get(f) {
+                *f = p.clone();
+            }
+        }
+        ExportInfo::new(&m, out, info)
+    }
+
     fn new(m: &Module, out: &Outputs, info: &ImportInfo) -> Result<ExportInfo, String> {
         let t = |caption: &str, h: Hash| BuildTrace::of_hash(h, caption.to_string());
         let olean = t(&m.olean.display().to_string(), out.olean);
@@ -652,6 +700,10 @@ pub struct PkgCache {
     /// `Package.isArtifactCacheReadable`: an out-of-date module is restored when the cache has
     /// its outputs.
     pub readable: bool,
+    /// `Package.restoreAllArtifacts`: a restored module's artifacts all copied into the build
+    /// directory, else only its `.ilean` (`restoreNeededArtifacts`; with `.olean` files only,
+    /// slean's native mode restores them all).
+    pub restore_all: bool,
 }
 
 pub struct Plan {
@@ -704,6 +756,10 @@ pub struct Plan {
     /// spec 031 FR47: Lake's artifact cache, where the packages that write it save their modules'
     /// outputs (`None`: no package writes it).
     pub art_cache: Option<ArtCache>,
+    /// spec 031 FR47: the modules restored with their needed artifacts alone: each build-directory
+    /// file left in the cache, at its cache path (restored by a job that needs them all, the
+    /// module's archive's: `packLtar`).
+    restored_needed: std::sync::Mutex<HashMap<usize, HashMap<PathBuf, PathBuf>>>,
     /// The captions of the jobs the running build's logs failed, in the order they finished
     /// (`MonitorState.failures`: an error, or an entry at `failLv`, spec 031 FR24).
     failures: std::sync::Mutex<Vec<String>>,
@@ -1842,6 +1898,7 @@ impl Plan {
             co_of: Vec::new(),
             native_slean,
             art_cache: None,
+            restored_needed: Default::default(),
             failures: Default::default(),
             fork_server: Default::default(),
             fork_jobs: AtomicUsize::new(0),
@@ -4083,9 +4140,17 @@ impl Plan {
         // (`MTime.checkUpToDate`), unless a package that writes the cache has the input's outputs
         // there (`fetchFromCache?` comes first).
         let mut mtime_up_to_date = false;
+        let mut skip_restore = false;
         if !up_to_date && opts.old && self.newer_than_source(i) && !self.cache_maps(i, trace.hash) {
-            up_to_date = true;
-            mtime_up_to_date = true;
+            if self.artifacts_exist(i) {
+                up_to_date = true;
+                mtime_up_to_date = true;
+            } else {
+                // Up to date by modification time (its archive's) without its artifacts: rebuilt,
+                // never unpacked nor restored (`fetchCore`'s `buildLean`; a package that writes
+                // the cache tried it first).
+                skip_restore = true;
+            }
         }
         let total = self.modules.len();
         if up_to_date {
@@ -4110,6 +4175,10 @@ impl Plan {
                         }
                     }
                 }
+            } else if opts.lake_output {
+                // (Up to date by modification time without a trace: nothing replayed, the job's
+                // action unknown.)
+                self.lake_report(k, "Ran", &m.name.to_string(), None, &[], opts);
             }
             let out = self.outputs(i, opts.rehash, !opts.dry_run)?;
             if !opts.dry_run && !mtime_up_to_date {
@@ -4129,20 +4198,36 @@ impl Plan {
         }
         // spec 031 FR47: restored from Lake's artifact cache, when it has the module's outputs.
         let mut pre_log: Vec<LogEntry> = Vec::new();
-        let restored = if opts.dry_run {
+        let restored = if opts.dry_run || skip_restore {
             Restore::Miss(Vec::new())
         } else {
             self.restore_from_cache(i, trace.hash, saved.as_ref().and_then(|s| s.as_ref().ok()))?
         };
         if let Restore::Miss(log) = restored {
             pre_log = log;
-        } else if let Restore::Done(verb, log) = restored {
+        } else if let Restore::Done(verb, log, save, cached) = restored {
             let k = self.take_index(finished, opts, 2);
             if opts.lake_output {
                 self.lake_report(k, verb, &m.name.to_string(), None, &log, opts);
             }
-            let out = self.outputs(i, false, true)?;
-            let export = ExportInfo::new(m, &out, &info)?;
+            let (out, export) = match cached {
+                // (Its other artifacts read where the cache holds them.)
+                Some((out, at)) => {
+                    let export = ExportInfo::new_at(m, &out, &info, &at)?;
+                    if let Ok(mut r) = self.restored_needed.lock() {
+                        r.insert(i, at);
+                    }
+                    (out, export)
+                }
+                None => {
+                    let out = self.outputs(i, false, true)?;
+                    let export = ExportInfo::new(m, &out, &info)?;
+                    (out, export)
+                }
+            };
+            if save {
+                self.cache_module(i, &out, trace.hash)?;
+            }
             return Ok((
                 Done {
                     status: Status::UpToDate,
@@ -4301,6 +4386,10 @@ impl Plan {
         if let Some(h) = out.c {
             save(&m.c, format!("{}.c", h.hex()))?;
         }
+        // (Its archive too, when one was packed: `ltar?`, spec 031 FR57.)
+        if let Some(h) = out.ltar {
+            save(&m.ltar, format!("{}.ltar", h.hex()))?;
+        }
         let entry = super::cache_cmd::Entry {
             input: input.hex(),
             out: out.descrs_json(),
@@ -4421,9 +4510,15 @@ impl Plan {
             && t.dep_hash == input
             && let Some(data) = &t.outputs
             && let Some(plan) = self.cache_restore_plan(i, data)
-            && plan.iter().all(|(a, _)| arts.join(a).is_file())
         {
-            found = Some((data.clone(), plan, true));
+            if plan.iter().all(|(a, _)| arts.join(a).is_file()) {
+                found = Some((data.clone(), plan, true));
+            } else if let Some(ltar) = data.get("l").and_then(Value::as_str)
+                && arts.join(ltar).is_file()
+            {
+                // (`resolveModuleOutputs`: the archive alone, when the other outputs are not.)
+                return self.restore_ltar(i, input, ltar, None, None, Vec::new(), false);
+            }
         }
         let mut log: Vec<LogEntry> = Vec::new();
         let mut fetched = false;
@@ -4450,6 +4545,18 @@ impl Plan {
                 (None, Some(r)) => Some(super::cache_service::Scope::Repo(r.to_string())),
                 (None, None) => None,
             };
+            // A module archive alone (`ModuleOutputs.ltar`): unpacked (spec 031 FR57).
+            if let Some(ltar) = data.as_str() {
+                return self.restore_ltar(
+                    i,
+                    input,
+                    ltar,
+                    service.as_deref(),
+                    scope.as_ref(),
+                    log,
+                    false,
+                );
+            }
             let Some(plan) = self.cache_restore_plan(i, &data) else {
                 return Ok(Restore::Miss(log));
             };
@@ -4462,6 +4569,19 @@ impl Plan {
                     &mut log,
                     &mut fetched,
                 ) {
+                    // `resolveModuleOutputs`: with an archive, its failure dropped
+                    // (`dropLogFrom`), the archive alone.
+                    if let Some(ltar) = data.get("l").and_then(Value::as_str) {
+                        return self.restore_ltar(
+                            i,
+                            input,
+                            ltar,
+                            service.as_deref(),
+                            scope.as_ref(),
+                            log,
+                            fetched,
+                        );
+                    }
                     let mut msg = format!(
                         "input '{}' found in package artifact cache, but some output(s) have issues:",
                         &input.hex()[..7]
@@ -4527,9 +4647,24 @@ impl Plan {
                 let _ = std::fs::remove_file(f);
             }
         }
+        // `restoreNeededArtifacts`: the `.ilean` alone, unless the package restores them all (or
+        // the module is kept natively, read where its library directory holds it).
+        let needed_only = !native && pc.writable && !pc.restore_all;
+        let mut cached: Option<CachedArts> = None;
+        if needed_only {
+            let Some(out) = Outputs::from_descrs(&data) else {
+                return Ok(Restore::Miss(log));
+            };
+            let at: HashMap<PathBuf, PathBuf> = plan
+                .iter()
+                .filter(|(_, f)| *f != m.ilean)
+                .map(|(a, f)| (f.clone(), arts.join(a)))
+                .collect();
+            cached = Some((out, at));
+        }
         for (art, file) in plan {
             let src = arts.join(&art);
-            if file.exists() {
+            if file.exists() || (needed_only && file != m.ilean) {
                 continue;
             }
             log.push(LogEntry {
@@ -4573,7 +4708,118 @@ impl Plan {
             replayed.append(&mut log);
             log = replayed;
         }
-        Ok(Restore::Done(verb, log))
+        Ok(Restore::Done(verb, log, false, cached))
+    }
+
+    /// spec 031 FR47, FR57: `fetchFromCache?`'s archive branch: a mapping whose outputs are the
+    /// module's archive alone (`ltar`, downloaded from its service if missing): the job
+    /// `Unpacked` (or `Fetched`), the module's outputs cleared, the archive unpacked
+    /// (`unpackLtar`, its command logged) with the module's input hash. Then the trace it held: its
+    /// outputs restored from the cache when they are all there, else the archive restored into the
+    /// build directory and the trace's log replayed; in a package that writes the cache, the
+    /// outputs are then saved with the archive (`Restore::Done`'s flag).
+    fn restore_ltar(
+        &self,
+        i: usize,
+        input: Hash,
+        ltar: &str,
+        service: Option<&str>,
+        scope: Option<&super::cache_service::Scope>,
+        mut log: Vec<LogEntry>,
+        fetched_before: bool,
+    ) -> Result<Restore, String> {
+        let Some(ac) = &self.art_cache else {
+            return Ok(Restore::Miss(log));
+        };
+        let m = &self.modules[i];
+        let writable = ac.pkgs.get(m.pkg).is_some_and(|c| c.writable);
+        let arts = ac.dir.join("artifacts");
+        let mut fetched = fetched_before;
+        if let Err(issues) = resolve_artifact(&arts, ltar, service, scope, &mut log, &mut fetched) {
+            let mut msg = format!(
+                "input '{}' found in package artifact cache, but some output(s) have issues:",
+                &input.hex()[..7]
+            );
+            for e in issues {
+                msg.push_str(&format!("\n- {}", e.message));
+            }
+            log.push(LogEntry {
+                level: "trace".into(),
+                message: msg,
+            });
+            return Ok(Restore::Miss(log));
+        }
+        for f in [
+            &m.ltar,
+            &m.olean,
+            &m.olean_server,
+            &m.olean_private,
+            &m.ilean,
+            &m.ir_sig,
+            &m.ir,
+            &m.c,
+            &m.slean,
+        ] {
+            let _ = std::fs::remove_file(f);
+            let _ = std::fs::remove_file(hash_file(f));
+        }
+        let cmd = unpack_ltar(&self.toolchain, m, &arts.join(ltar), input)?;
+        log.push(LogEntry {
+            level: "trace".into(),
+            message: cmd,
+        });
+        let verb = if fetched { "Fetched" } else { "Unpacked" };
+        let unpacked = TraceFile::read(&m.trace_file)
+            .ok()
+            .flatten()
+            .and_then(Result::ok);
+        let restore_one = |log: &mut Vec<LogEntry>, art: &str, file: &Path| -> Result<(), String> {
+            let src = arts.join(art);
+            log.push(LogEntry {
+                level: "trace".into(),
+                message: format!("found artifact in cache: {}", src.display()),
+            });
+            if let Some(d) = file.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+            }
+            let _ = std::fs::remove_file(file);
+            if std::fs::hard_link(&src, file).is_err() {
+                std::fs::copy(&src, file).map_err(|e| format!("{}: {e}", file.display()))?;
+            }
+            log.push(LogEntry {
+                level: "trace".into(),
+                message: format!("restored artifact from cache to: {}", file.display()),
+            });
+            if let Some(h) = art.split('.').next().filter(|_| !art.ends_with(".slean")) {
+                let _ = std::fs::write(hash_file(file), h);
+            }
+            Ok(())
+        };
+        // `getArtifactsUsingTrace?` on the trace the archive held.
+        if let Some(t) = &unpacked
+            && t.dep_hash == input
+            && let Some(data) = &t.outputs
+            && let Some(plan) = self.cache_restore_plan(i, data)
+            && plan.iter().all(|(a, _)| arts.join(a).is_file())
+        {
+            for (art, file) in &plan {
+                if !file.exists() {
+                    restore_one(&mut log, art, file)?;
+                }
+            }
+            if !m.ltar.exists() {
+                restore_one(&mut log, ltar, &m.ltar)?;
+            }
+            return Ok(Restore::Done(verb, log, writable, None));
+        }
+        // The archive restored (`restoreAll`), the trace's log replayed (`replayIfUpToDate'`).
+        restore_one(&mut log, ltar, &m.ltar)?;
+        if let Some(t) = &unpacked
+            && t.dep_hash == input
+        {
+            log.extend(t.log.iter().cloned());
+        }
+        Ok(Restore::Done(verb, log, writable, None))
     }
 
     /// spec 031 FR47: what a module's cached outputs `data` restore, in `restoreAllArtifacts`'
@@ -4617,6 +4863,9 @@ impl Plan {
         }
         if let Some(c) = name_of("c") {
             plan.push((c, m.c.clone()));
+        }
+        if let Some(l) = name_of("l") {
+            plan.push((l, m.ltar.clone()));
         }
         Some(plan)
     }
@@ -4875,14 +5124,59 @@ impl Plan {
             return Some(Err(msg.into()));
         }
         let own_slean = matches!(self.held(i), Some(super::slean_files::Held::Own(_)));
+        // spec 031 FR47: `packLtar` restores a module's artifacts the cache alone holds
+        // (`restoreAllArtifacts`) first.
+        let mut log: Vec<LogEntry> = Vec::new();
+        let at = self
+            .restored_needed
+            .lock()
+            .ok()
+            .and_then(|r| r.get(&i).cloned());
+        if let Some(at) = at {
+            for file in [
+                &m.olean,
+                &m.olean_server,
+                &m.olean_private,
+                &m.ilean,
+                &m.ir_sig,
+                &m.ir,
+                &m.c,
+            ] {
+                let Some(src) = at.get(file) else { continue };
+                if file.exists() {
+                    continue;
+                }
+                log.push(LogEntry {
+                    level: "trace".into(),
+                    message: format!("found artifact in cache: {}", src.display()),
+                });
+                if let Some(d) = file.parent() {
+                    let _ = std::fs::create_dir_all(d);
+                }
+                if std::fs::hard_link(src, file).is_err() {
+                    let _ = std::fs::copy(src, file);
+                }
+                log.push(LogEntry {
+                    level: "trace".into(),
+                    message: format!("restored artifact from cache to: {}", file.display()),
+                });
+                if let Some(h) = src
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .and_then(|n| n.split('.').next())
+                {
+                    let _ = std::fs::write(hash_file(file), h);
+                }
+            }
+        }
         // (`proc` logs the `leantar` command in the job.)
         let r = pack_ltar(&self.toolchain, m, own_slean)
             .and_then(|cmd| Ok((cmd, fetch_file_hash(&m.ltar, true, true)?)));
         let r = r.map(|(cmd, h)| {
-            let log = [LogEntry {
+            log.push(LogEntry {
                 level: "trace".into(),
                 message: cmd,
-            }];
+            });
             (log, h)
         });
         if opts.lake_output {
@@ -5385,10 +5679,18 @@ fn log_entry_of_message(msg: &Value, rel_file: &str) -> Option<Option<LogEntry>>
     }))
 }
 
+/// spec 031 FR47: a module restored with its needed artifacts alone (`restoreNeededArtifacts`):
+/// its outputs (from the cached descriptors) and each build-directory file still in the cache, at
+/// its cache path.
+type CachedArts = (Outputs, HashMap<PathBuf, PathBuf>);
+
 /// What `Plan::restore_from_cache` did (spec 031 FR47).
 enum Restore {
-    /// Restored: the job's verb (`Reused`, `Replayed` or `Fetched`) and its log.
-    Done(&'static str, Vec<LogEntry>),
+    /// Restored: the job's verb (`Reused`, `Replayed`, `Unpacked` or `Fetched`), its log,
+    /// whether its outputs are then saved in the cache (unpacked from a cached archive alone),
+    /// and, for a module whose needed artifacts alone were restored, its outputs and where its
+    /// other artifacts are (in the cache).
+    Done(&'static str, Vec<LogEntry>, bool, Option<CachedArts>),
     /// Nothing restored: what the lookup logged (a download, Lake's note on a mapping whose
     /// outputs have issues), shown before the job's own log.
     Miss(Vec<LogEntry>),
