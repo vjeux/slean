@@ -49,7 +49,7 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 ## Heartbeats
 
-`maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command.
+`maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command. The replay memos of `whnf` and unification on terms with free variables (spec 027 FR12, FR13) charge a replayed call the heartbeats its recorded run took; under a limit they replay only while at least an eighth of it is left, so near the limit real work decides where it is hit (`SLEAN_TUNE=whnf-memo-limited=0` keeps them to commands without a limit).
 
 ## Errors in interpreted code called from compiled code
 

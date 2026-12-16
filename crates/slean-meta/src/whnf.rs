@@ -330,15 +330,15 @@ fn smart_unfolding_match_alt_q(e: &Expr) -> Option<Expr> {
 ///
 /// spec 027 FR14: whnfCore asks it of every definition at an application's head, and for an
 /// imported constant the answer (`auxRecExt`'s tag, read from the imported module's sorted
-/// entries, or one of the `Eq.ndrec` names) never changes. With `SLEAN_TUNE=aux-def-memo=1`
-/// (off by default until a full Mathlib pass), such answers are kept per thread, by name object
+/// entries, or one of the `Eq.ndrec` names) never changes. Such answers are kept per thread
+/// (on by default; `SLEAN_TUNE=aux-def-memo=0` turns it off), by name object
 /// (held, so its address is not reused), for the environment header they were read under (also
 /// held): a header change clears them. Names of the current module are always asked.
 fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
     // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
     m.with_env_ref(|env| {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*ON.get_or_init(|| slean_config::tune::<u64>("aux-def-memo") == Some(1)) {
+        if !*ON.get_or_init(|| slean_config::tune::<u64>("aux-def-memo") != Some(0)) {
             return crate::completion_name::is_aux_recursor(env, n);
         }
         let header = env_header(env);
