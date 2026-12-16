@@ -318,55 +318,63 @@ lean_obj::import! {
     /// `arithmeticFolders._lam_0` (`Nat.succ`).
     pap fn nat_succ_pap() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___lam__0___boxed" / 1;
-    /// `conversionFolders._lam_0` (`id` on `UInt64`).
-    pap fn id_u64_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed" / 1;
-    /// `conversionFolders._lam_1` (`id` on `UInt32`).
-    pap fn id_u32_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed" / 1;
-    /// `conversionFolders._lam_2` (`fun v => .usize (UInt64.ofNat v)`).
-    pap fn of_nat_usize_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed" / 1;
-    /// `conversionFolders._lam_3` (`fun v => .uint64 (UInt64.ofNat v)`).
-    pap fn of_nat_u64_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed" / 1;
-    /// `conversionFolders._lam_4` (`fun v => .uint32 (UInt32.ofNat v)`).
-    pap fn of_nat_u32_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed" / 1;
-    /// `conversionFolders._lam_5` (`fun v => .uint16 (UInt16.ofNat v)`).
-    pap fn of_nat_u16_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed" / 1;
-    /// `conversionFolders._lam_6` (`fun v => .uint8 (UInt8.ofNat v)`).
-    pap fn of_nat_u8_pap() -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed" / 1;
+}
+
+// v4.36 added conversionFolders._lam_6..37; <= v4.35 holds conversionFolders and all of its
+// lambdas in ports-compat.txt (spec 036 FR4), so keep the v4.36 lambda externs off <= v4.35 to
+// avoid undefined `conversionFolders___lam__6___boxed` references at link time.
+slean_version::if_ge_4_36! {
+    lean_obj::import! {
+        /// `conversionFolders._lam_0` (`id` on `UInt64`).
+        pap fn id_u64_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__0___boxed" / 1;
+        /// `conversionFolders._lam_1` (`id` on `UInt32`).
+        pap fn id_u32_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__1___boxed" / 1;
+        /// `conversionFolders._lam_2` (`fun v => .usize (UInt64.ofNat v)`).
+        pap fn of_nat_usize_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__2___boxed" / 1;
+        /// `conversionFolders._lam_3` (`fun v => .uint64 (UInt64.ofNat v)`).
+        pap fn of_nat_u64_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__3___boxed" / 1;
+        /// `conversionFolders._lam_4` (`fun v => .uint32 (UInt32.ofNat v)`).
+        pap fn of_nat_u32_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__4___boxed" / 1;
+        /// `conversionFolders._lam_5` (`fun v => .uint16 (UInt16.ofNat v)`).
+        pap fn of_nat_u16_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__5___boxed" / 1;
+        /// `conversionFolders._lam_6` (`fun v => .uint8 (UInt8.ofNat v)`).
+        pap fn of_nat_u8_pap() -> Closure =
+            "l_Lean_Compiler_LCNF_Simp_ConstantFold_conversionFolders___lam__6___boxed" / 1;
+    }
+
+    /// `id` on `UInt32`.
+    fn id_u32() -> Obj {
+        o(id_u32_pap())
+    }
+
+    /// `id` on `UInt64`.
+    fn id_u64() -> Obj {
+        o(id_u64_pap())
+    }
+
+    /// `fun v => .uintN (UIntN.ofNat v)` (`.usize (UInt64.ofNat v)` for `bits = 0`): the ported
+    /// lambda's closure.
+    fn of_nat_lit(bits: u32) -> Obj {
+        o(match bits {
+            8 => of_nat_u8_pap(),
+            16 => of_nat_u16_pap(),
+            32 => of_nat_u32_pap(),
+            64 => of_nat_u64_pap(),
+            _ => of_nat_usize_pap(),
+        })
+    }
 }
 
 /// `Nat.succ` as a function: the ported lambda's closure (no native closure: the tables live in
 /// an environment extension, which snapshots compact).
 fn nat_succ() -> Obj {
     o(nat_succ_pap())
-}
-
-/// `id` on `UInt32`.
-fn id_u32() -> Obj {
-    o(id_u32_pap())
-}
-
-/// `id` on `UInt64`.
-fn id_u64() -> Obj {
-    o(id_u64_pap())
-}
-
-/// `fun v => .uintN (UIntN.ofNat v)` (`.usize (UInt64.ofNat v)` for `bits = 0`): the ported
-/// lambda's closure.
-fn of_nat_lit(bits: u32) -> Obj {
-    o(match bits {
-        8 => of_nat_u8_pap(),
-        16 => of_nat_u16_pap(),
-        32 => of_nat_u32_pap(),
-        64 => of_nat_u64_pap(),
-        _ => of_nat_usize_pap(),
-    })
 }
 
 // ----- the folder builders, as the source writes them (the instances implicit)
@@ -1050,16 +1058,18 @@ fn relation_folders(t: &Tys) -> Table {
     ]
 }
 
-/// `conversionFolders`.
+/// `conversionFolders` (held on `<= v4.35` in `ports-compat.txt`, spec 036 FR4).
+#[allow(unused_variables)]
 fn conversion_folders(t: &Tys) -> Table {
-    let n = &t.nat;
-    vec![
-        ("UInt8.ofNat", o(p_of_nat(of_nat_lit(8)))),
-        ("UInt16.ofNat", o(p_of_nat(of_nat_lit(16)))),
-        ("UInt32.ofNat", o(p_of_nat(of_nat_lit(32)))),
-        ("UInt64.ofNat", o(p_of_nat(of_nat_lit(64)))),
-        ("USize.ofNat", o(p_of_nat(of_nat_lit(0)))),
-        ("Char.ofNat", o(p_char_of_nat())),
+    slean_version::if_else_ge_4_36!({{
+        let n = &t.nat;
+        vec![
+            ("UInt8.ofNat", o(p_of_nat(of_nat_lit(8)))),
+            ("UInt16.ofNat", o(p_of_nat(of_nat_lit(16)))),
+            ("UInt32.ofNat", o(p_of_nat(of_nat_lit(32)))),
+            ("UInt64.ofNat", o(p_of_nat(of_nat_lit(64)))),
+            ("USize.ofNat", o(p_of_nat(of_nat_lit(0)))),
+            ("Char.ofNat", o(p_char_of_nat())),
         ("UInt8.ofNatLT", o(p_of_nat_lt(of_nat_lit(8)))),
         ("UInt16.ofNatLT", o(p_of_nat_lt(of_nat_lit(16)))),
         ("UInt32.ofNatLT", o(p_of_nat_lt(of_nat_lit(32)))),
@@ -1139,9 +1149,12 @@ fn conversion_folders(t: &Tys) -> Table {
             "Bool.toUSize",
             mk_unary_to_usize(&t.bool, o(bool_to_u64()), o(bool_to_u32())),
         ),
-        ("getObjTagNat", o(p_get_obj_tag_nat())),
-        ("Nat.ctorIdx", o(p_nat_ctor_idx())),
-    ]
+            ("getObjTagNat", o(p_get_obj_tag_nat())),
+            ("Nat.ctorIdx", o(p_nat_ctor_idx())),
+        ]
+    }} else {
+        Vec::new()
+    })
 }
 
 /// `stringFolders`.

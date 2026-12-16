@@ -2175,6 +2175,7 @@ fn lake_parent() -> Option<(String, String)> {
 
 /// When the Lake build this process belongs to started (seconds since the epoch), when its parent
 /// is Lake (`/proc/stat`'s boot time plus the parent's start time); `None` otherwise.
+#[cfg(unix)]
 fn lake_start_unix() -> Option<f64> {
     let (_, start) = lake_parent()?;
     let ticks: f64 = start.parse().ok()?;
@@ -2188,6 +2189,11 @@ fn lake_start_unix() -> Option<f64> {
     // SAFETY: `sysconf` only reads a configuration value.
     let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
     (hz > 0).then(|| btime + ticks / hz as f64)
+}
+
+#[cfg(not(unix))]
+fn lake_start_unix() -> Option<f64> {
+    None
 }
 
 /// spec 011 FR22: whether a key covers a file written after `start` (the Lake build's start): a
