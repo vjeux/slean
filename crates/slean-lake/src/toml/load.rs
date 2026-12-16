@@ -25,12 +25,6 @@ lean_obj::import! {
     fn ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `ST.Prim.Ref.set` (as a swap, dropping the old value)
     fn ref_swap(r: &Obj, a: Obj) -> Obj = "lean_st_ref_swap";
-    /// `Lake.mkParserErrorMessage`
-    fn mk_parser_error_message(ictx: &Obj, s: &Obj, e: Obj) -> Obj = "l_Lake_mkParserErrorMessage";
-    /// `Lake.mkExceptionMessage`
-    fn mk_exception_message(ictx: &Obj, e: Obj) -> Obj = "l_Lake_mkExceptionMessage";
-    /// `Lake.mkMessageNoPos`
-    fn mk_message_no_pos(ictx: &Obj, msg: Obj, severity: u8) -> Obj = "l_Lake_mkMessageNoPos";
 }
 
 lean_obj::global! {
@@ -39,6 +33,18 @@ lean_obj::global! {
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
+}
+
+/// `mkParserErrorMessage ictx s e`, the port called directly: it takes `ictx` owned (spec 031
+/// FR84; through its symbol with `ictx` borrowed, a parse error freed the input context once too
+/// often, and a `lakefile.toml` syntax error crashed every command).
+fn parser_error_message(ictx: &InputContext, s: &Obj, e: Obj) -> Obj {
+    crate::util::message::mk_parser_error_message(
+        ictx.clone(),
+        lean_types::lean::parser::types::ParserState::cast_ref(s),
+        lean_types::lean::parser::types::Error::from_obj(e),
+    )
+    .into_obj()
 }
 
 /// `MessageLog.empty.add msg`.
@@ -227,7 +233,14 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
                 ),
             );
             let msg = Obj::new_ctor(7, [head.into_obj(), body.into_obj()], 0).finish();
-            return Err(single(mk_message_no_pos(&ictx_obj, msg, 2)));
+            return Err(single(
+                crate::util::message::mk_message_no_pos(
+                    ictx.clone(),
+                    lean_types::lean::message::MessageData::from_obj(msg),
+                    lean_types::lean::message::MessageSeverity::Error,
+                )
+                .into_obj(),
+            ));
         }
     };
     let pmctx = ParserModuleContext::mk(
@@ -250,8 +263,8 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
     );
     let s_obj = s.as_obj().clone();
     if let Some(err) = field(&s_obj, 4).ctor().filter(|c| c.tag() == 1) {
-        return Err(single(mk_parser_error_message(
-            &ictx_obj,
+        return Err(single(parser_error_message(
+            &ictx,
             &s_obj,
             err.field(0).clone(),
         )));
@@ -269,7 +282,7 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
             0,
         )
         .finish();
-        return Err(single(mk_parser_error_message(&ictx_obj, &s_obj, e)));
+        return Err(single(parser_error_message(&ictx, &s_obj, e)));
     }
     let stx = slean_parser::safe::entries::syntax_stack_back(
         lean_types::lean::parser::types::SyntaxStack::cast_ref(field(&s_obj, 0)),
@@ -310,7 +323,13 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
                 Ok(t)
             }
         }
-        Err(e) => Err(single(mk_exception_message(&ictx_obj, e))),
+        Err(e) => Err(single(
+            crate::util::message::mk_exception_message(
+                ictx.clone(),
+                lean_types::lean::exception::Exception::from_obj(e),
+            )
+            .into_obj(),
+        )),
     }
 }
 

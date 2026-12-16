@@ -154,7 +154,7 @@ slean's `lake` MUST be **one** 100% pure-Rust implementation built directly on `
 | FR81 | `review: retired with the parallel slean-build Lake CLI (DEC-1, FR84)` | review |
 | FR82 | `review: retired with the parallel slean-build Lake CLI (DEC-1, FR84)` | review |
 | FR83 | `review: retired with the parallel slean-build Lake CLI (DEC-1, FR84)` | review |
-| FR84 | `oracle lean-tests` (tests/lake and tests/pkg); `xtask lake-archive-check`; `xtask lake-slean-check` (single pure-Rust Lake entry point with parallel slean-build CLI deleted) | integration |
+| FR84 | `oracle lean-tests` (tests/lake and tests/pkg); `xtask lake-archive-check`; `xtask lake-slean-check` (single pure-Rust Lake entry point with parallel slean-build CLI deleted; step 49: a lakefile.toml syntax error reported as stock Lake reports it, for every command) | integration |
 | FR85 | `oracle lean-tests` (tests/lake and tests/pkg); `xtask lake-slean-check` step 79 (Lean's frontend initialized only when a lakefile.lean needs it); `xtask corpus` (industry20 no-op, incremental, cold build, and setup-file parity plus before/after instruction and wall benchmarks) | integration, benchmark |
 | FR86 | `oracle lean-tests` (tests/lake and tests/pkg); `xtask lake-custom-check` (custom lakefile.lean targets, scripts, and extern_lib execute in pure Rust inside the single slean-lake engine with zero trace seam) | integration |
 
