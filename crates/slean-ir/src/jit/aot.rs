@@ -60,22 +60,6 @@ pub struct Unit {
     /// The lazy slots of the symbols of other modules of the library this object refers to, by
     /// symbol (spec 015 FR13).
     lazy: HashMap<String, DataId>,
-    /// spec 002 FR30: the symbols this object defines under another name (`slean_lean_<symbol>`,
-    /// a ported module's original: Rust defines `<symbol>`), which its own references still name
-    /// as `<symbol>`, so that they bind to Rust's definition (spec 002 DEC-8's alias).
-    renamed: HashMap<String, String>,
-    /// The declarations defined under a name of `renamed`, which calls in this object reach
-    /// through their own symbol, not their renamed definition.
-    renamed_decls: std::collections::HashSet<FnId>,
-}
-
-/// How [`compile_modules_with`] compiles: per module (by name), the symbols it defines under
-/// another name ([`Unit::renamed`]), and whether each function gets a section of its own (so that
-/// a static link's `--gc-sections` drops what nothing references).
-#[derive(Default, Clone)]
-pub struct CompileOptions {
-    pub renamed: HashMap<Name, HashMap<String, String>>,
-    pub function_sections: bool,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -126,12 +110,6 @@ impl Jit {
             Backend::Aot(u) => u,
             Backend::Jit { .. } => unreachable!("not compiling an object file"),
         }
-    }
-
-    /// spec 002 FR30: whether this object defines `f` under another name, so that calls reach
-    /// it through its own symbol (Rust's definition).
-    pub(super) fn aot_renamed(&mut self, f: &Name) -> bool {
-        self.unit().renamed_decls.contains(&intern(f))
     }
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
@@ -471,39 +449,15 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// The literal object in `slot`: null until the module's literals are built (by its
-    /// initializers, which may never run: spec 002 FR30), in which case it builds them.
-    fn lit_load(&mut self, slot: DataId) -> ir::Value {
-        let addr = self.data_addr(slot);
-        let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
-        let build = self.b.create_block();
-        let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I64);
-        self.b.set_cold_block(build);
-        self.b.ins().brif(v, join, &[v.into()], build, &[]);
-        self.b.switch_to_block(build);
-        let lits = self
-            .jit
-            .unit()
-            .lits_init
-            .expect("declared before the bodies");
-        let fr = self.jit.m().declare_func_in_func(lits, self.b.func);
-        self.b.ins().call(fr, &[]);
-        let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
-        self.b.ins().jump(join, &[v.into()]);
-        self.b.switch_to_block(join);
-        r
-    }
-
     /// A literal in object code, built as the C backend builds it (`emitLit`).
     pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         match v {
-            // Built once, persistent (so `inc`/`dec` skip it): at module initialization, else at
-            // its first use (the builder is guarded).
+            // Built once at module initialization, persistent (so `inc`/`dec` skip it).
             LitVal::Str(_) => {
                 let slot = self.jit.literal_slot(v)?;
-                Ok(self.lit_load(slot))
+                let addr = self.data_addr(slot);
+                Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
             }
             LitVal::Num(n) if !t.is_scalar() => match n {
                 Nat::Small(v) if *v < 1 << 32 => {
@@ -511,7 +465,8 @@ impl Translator<'_, '_> {
                 }
                 _ => {
                     let slot = self.jit.literal_slot(v)?;
-                    Ok(self.lit_load(slot))
+                    let addr = self.data_addr(slot);
+                    Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
                 }
             },
             LitVal::Num(_) => {
@@ -623,17 +578,14 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, HashMap::new(), false, None)
+    compile_module_opts(env, info, out, None)
 }
 
-/// [`compile_module`] with the symbols it defines under another name and per-function sections
-/// ([`CompileOptions`]).
+/// [`compile_module`] with the escape summary of the batch it compiles in (spec 015 FR24).
 fn compile_module_opts(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
-    renamed: HashMap<String, String>,
-    function_sections: bool,
     summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
@@ -641,8 +593,7 @@ fn compile_module_opts(
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats =
-        compile_module_with(rec.clone(), info, out, renamed, function_sections, summary)?;
+    let mut stats = compile_module_with(rec.clone(), info, out, summary)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -655,20 +606,16 @@ fn compile_module_with(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
-    renamed: HashMap<String, String>,
-    function_sections: bool,
     batch_summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
-    builder.per_function_section(function_sections);
     // The `.eh_frame` is written by `write_eh_frame`, with PC-relative function addresses.
     builder.unwind_info(false);
     let module = ObjectModule::new(builder);
     let jit_env: Arc<dyn JitEnv> = env.clone();
     let mut jit = Jit {
-        extern_boxed: false,
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
             module,
@@ -683,8 +630,6 @@ fn compile_module_with(
             unwind: Vec::new(),
             #[cfg(windows)]
             win_unwind: Vec::new(),
-            renamed,
-            renamed_decls: Default::default(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -705,22 +650,6 @@ fn compile_module_with(
         .filter(|(_, _, builtin)| !builtin)
         .map(|(d, _, _)| d)
         .collect();
-    // The literals' builder, declared first: a literal is built at its first use when the module's
-    // initializers have not run (spec 002 FR30: C emits string literals and closed terms as static
-    // data, so a module of the IR archive that no one initializes, Lake's in the `lake` process or
-    // a port's with Rust steps, must not depend on its initializer for them).
-    {
-        let sym = format!(
-            "_slean_init_literals_{}",
-            module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
-        );
-        let sig = jit.m().make_signature();
-        let func = jit
-            .m()
-            .declare_function(&sym, Linkage::Local, &sig)
-            .map_err(|e| format!("{sym}: {e}"))?;
-        jit.unit().lits_init = Some(func);
-    }
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
     let mut consts = Vec::new();
@@ -735,15 +664,12 @@ fn compile_module_with(
             let ty = d.result_type().clone();
             let sym = jit.c_name(&d);
             let closed = is_closed_term(n);
-            // spec 002 FR30: a constant Rust defines keeps its own storage under its renamed name,
-            // which this module's initializer and code use (as the C original's do after
-            // `objcopy --redefine-syms`); Rust's variable, of the plain name, is the glue's.
-            let (data_sym, linkage) = match jit.unit().renamed.get(&sym) {
-                Some(new) => (new.clone(), Linkage::Export),
-                None if closed => (sym.clone(), Linkage::Local),
-                None => (sym.clone(), Linkage::Export),
+            let linkage = if closed {
+                Linkage::Local
+            } else {
+                Linkage::Export
             };
-            let value = jit.declare_data(&data_sym, linkage, size_of(&ty), true)?;
+            let value = jit.declare_data(&sym, linkage, size_of(&ty), true)?;
             // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
             // when the module is initialized as builtin, else the constant is computed from its
             // body when used, as the interpreter does for imported modules.
@@ -772,40 +698,26 @@ fn compile_module_with(
             );
             stats.constants += 1;
         } else {
-            let sym = jit.c_name(&d);
-            if let Some(new) = jit.unit().renamed.get(&sym).cloned() {
-                jit.declare_defined_as(&d, &new, Linkage::Export)?;
-                jit.unit().renamed_decls.insert(intern(n));
-            } else {
-                jit.declare_defined(&d, Linkage::Export)?;
-            }
+            jit.declare_defined(&d, Linkage::Export)?;
             funcs.push(d);
         }
     }
-    // spec 015 FR23: small callees of this module inlined (not the ported ones, whose calls reach
-    // Rust's definitions, spec 002 FR30).
+    // spec 015 FR23: small callees of this module inlined.
     let inline = !slean_config::env::off("aot-inline");
     let module_fns: std::collections::HashSet<&Name> = info.decls.iter().collect();
-    let ported = jit.unit().renamed_decls.clone();
     // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
-    // let an argument escape (a ported function's code is Rust's: not analyzed), and the
-    // constructors passed only to those, kept on the stack.
+    // let an argument escape, and the constructors passed only to those, kept on the stack.
     let stack_alloc = !slean_config::env::off("aot-stack-alloc");
     let summary = if let Some(s) = batch_summary {
         s
     } else if stack_alloc {
-        let own: Vec<Arc<Decl>> = funcs
-            .iter()
-            .filter(|d| !ported.contains(&intern(d.name())))
-            .cloned()
-            .collect();
-        Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
+        Arc::new(super::escape::analyze(&funcs, &|f: &Name| env.decl(f)))
     } else {
         Default::default()
     };
     for d in &funcs {
         let callee = |f: &Name| -> Option<Arc<Decl>> {
-            if !module_fns.contains(f) || ported.contains(&intern(f)) {
+            if !module_fns.contains(f) {
                 return None;
             }
             env.decl(f)
@@ -853,9 +765,6 @@ fn compile_module_with(
         legacy_init_fn(&mut jit, &info)?;
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
-    }
-    if !jit.unit().renamed.is_empty() {
-        static_init_fn(&mut jit, &info)?;
     }
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
@@ -1198,17 +1107,13 @@ fn init_fn(
         1,
         true,
     )?;
-    // spec 002 FR30: a ported module's original initializer is `slean_lean_<initializer>`.
-    let def_sym = jit
-        .unit()
-        .renamed
-        .get(&sym)
-        .cloned()
-        .unwrap_or_else(|| sym.clone());
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
-    let func = declare_init(jit, &def_sym, &sig)?;
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Export, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
     // Imports of this phase, by their initializers' names, and whether they are a package's
     // (in the library: called through lazy slots, spec 015 FR13).
     let imports: Vec<(String, bool)> = info
@@ -1386,17 +1291,13 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         1,
         true,
     )?;
-    // spec 002 FR30: a ported module's original initializer is `slean_lean_<initializer>`.
-    let def_sym = jit
-        .unit()
-        .renamed
-        .get(&sym)
-        .cloned()
-        .unwrap_or_else(|| sym.clone());
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
-    let func = declare_init(jit, &def_sym, &sig)?;
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Export, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
     // Imports' initializers (a package's through lazy slots, spec 015 FR13), then the module's
     // own phases (this object's).
     let mut calls: Vec<(String, bool)> = info
@@ -1409,14 +1310,14 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             )
         })
         .collect();
-    // The module's own phases are this object's definitions: a ported module's under their
-    // `slean_lean_` names (spec 002 FR30), as the C original's initializer runs its own phases
-    // (clang inlines them), not the port's.
-    for phase in [IrPhases::Runtime, IrPhases::Comptime] {
-        let own = module_init_fn_name(&info.name, info.package.as_deref(), phase);
-        let own = jit.unit().renamed.get(&own).cloned().unwrap_or(own);
-        calls.push((own, false));
-    }
+    calls.push((
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Runtime),
+        false,
+    ));
+    calls.push((
+        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::Comptime),
+        false,
+    ));
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1475,118 +1376,23 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 002 FR30: `slean_lean_static_initialize_<Module>(phase)` of a ported module compiled from
-/// IR for the Init/Std archive, which the port's Rust steps call in place of its initializers
-/// (`export!`): phase 0 builds the module's literals (before the steps, whose native `[init]`
-/// functions use them); phases 1 and 2, after the runtime and the meta steps, compute that
-/// phase's object constants left null, those C emits as static data (which no initializer
-/// computes), and mark the ones the steps stored as computed.
-fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
-    let sym = format!(
-        "slean_lean_static_{}",
-        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
-    );
-    let mut sig = jit.m().make_signature();
-    sig.params.push(AbiParam::new(types::I8).uext());
-    let func = declare_init(jit, &sym, &sig)?;
-    let builtin_init: std::collections::HashSet<&Name> =
-        info.inits.iter().map(|(d, _, _)| d).collect();
-    let mut consts: Vec<(Name, LocalConst)> = info
-        .decls
-        .iter()
-        .filter(|d| !builtin_init.contains(d))
-        .filter_map(|d| {
-            let c = jit.unit().consts.get(&intern(d))?;
-            (c.once.is_some() && !c.closed && !c.ty.is_scalar()).then(|| (d.clone(), c.clone()))
-        })
-        .collect();
-    consts.sort_by_cached_key(|(d, _)| d.to_string());
-    let target = jit.m_ref().target_config();
-    let mut fctx = std::mem::take(&mut jit.fctx);
-    let fresh = jit.m_ref().make_context();
-    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
-    ctx.func.signature = sig;
-    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
-    {
-        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
-        let entry = b.create_block();
-        b.append_block_params_for_function_params(entry);
-        b.switch_to_block(entry);
-        let phase = b.block_params(entry)[0];
-        let mut t = Translator {
-            jit: &mut *jit,
-            b,
-            vars: HashMap::new(),
-            self_id: intern(&info.name),
-            params: Vec::new(),
-            header: None,
-            callees: HashMap::new(),
-        };
-        let lits = t.b.create_block();
-        let fill = t.b.create_block();
-        t.b.ins().brif(phase, fill, &[], lits, &[]);
-        t.b.switch_to_block(lits);
-        if let Some(l) = t.jit.unit().lits_init {
-            let fr = t.jit.m().declare_func_in_func(l, t.b.func);
-            t.b.ins().call(fr, &[]);
-        }
-        t.b.ins().return_(&[]);
-        t.b.switch_to_block(fill);
-        // Phase 2 is the meta phase.
-        let meta = t.b.ins().icmp_imm_u(ir::condcodes::IntCC::Equal, phase, 2);
-        let (rt, mt) = (t.b.create_block(), t.b.create_block());
-        t.b.ins().brif(meta, mt, &[], rt, &[]);
-        for (block, is_meta) in [(rt, false), (mt, true)] {
-            t.b.switch_to_block(block);
-            for (d, c) in consts
-                .iter()
-                .filter(|(d, _)| info.meta.contains(d) == is_meta)
-            {
-                let _ = d;
-                let (cell, init) = c.once.unwrap();
-                let value = t.data_addr(c.value);
-                let v = t.b.ins().load(types::I64, NOTRAP, value, 0);
-                let (compute, mark, next) =
-                    (t.b.create_block(), t.b.create_block(), t.b.create_block());
-                t.b.ins().brif(v, mark, &[], compute, &[]);
-                t.b.switch_to_block(compute);
-                t.once(value, cell, init, &c.ty);
-                t.b.ins().jump(next, &[]);
-                t.b.switch_to_block(mark);
-                let cell = t.data_addr(cell);
-                let one = t.b.ins().iconst(types::I32, 1);
-                t.b.ins().store(NOTRAP, one, cell, 0);
-                t.b.ins().jump(next, &[]);
-                t.b.switch_to_block(next);
-            }
-            t.b.ins().return_(&[]);
-        }
-        let Translator { mut b, .. } = t;
-        b.seal_all_blocks();
-        b.finalize(target);
-    }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
-    jit.record_unwind(func, &ctx)?;
-    jit.m().clear_context(&mut ctx);
-    jit.ctx = ctx;
-    jit.fctx = fctx;
-    Ok(())
-}
-
 /// Defines the function building this module's string and big-number literals (once, guarded,
-/// persistent), which each of its initializers calls first, and a literal's first use when they
-/// have not run.
+/// persistent), which each of its initializers calls first, if any literal was used.
 fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     let lits = jit.unit().lit_values.clone();
+    if lits.is_empty() {
+        return Ok(());
+    }
     let sym = format!(
         "_slean_init_literals_{}",
         module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
     );
     let flag = jit.declare_data(&format!("{sym}_done"), Linkage::Local, 1, true)?;
     let sig = jit.m().make_signature();
-    let func = jit.unit().lits_init.expect("declared before the bodies");
+    let func = jit
+        .m()
+        .declare_function(&sym, Linkage::Local, &sig)
+        .map_err(|e| format!("{sym}: {e}"))?;
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1655,6 +1461,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
+    jit.unit().lits_init = Some(func);
     Ok(())
 }
 
@@ -1666,34 +1473,18 @@ pub fn compile_modules(
     dir: &Path,
     jobs: usize,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
-    compile_modules_with(env, mods, dir, jobs, &CompileOptions::default())
-}
-
-/// [`compile_modules`] with [`CompileOptions`] (spec 002 FR30's whole-module archive of Init and
-/// Std: ported modules' originals renamed, functions in sections of their own).
-pub fn compile_modules_with(
-    env: Arc<dyn JitEnv>,
-    mods: &[Arc<ModuleInfo>],
-    dir: &Path,
-    jobs: usize,
-    opts: &CompileOptions,
-) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
-    // spec 015 FR24: one summary for every function the modules compile together (but the ported
-    // ones, whose code is Rust's), so a constructor passed to another module's function of the
-    // batch can stay on the stack too.
+    // spec 015 FR24: one summary for every function the modules compile together, so a constructor
+    // passed to another module's function of the batch can stay on the stack too.
     let summary: Option<Arc<super::escape::Summary>> = (!slean_config::env::off("aot-stack-alloc"))
         .then(|| {
-            let ported: std::collections::HashSet<&String> =
-                opts.renamed.values().flat_map(|m| m.keys()).collect();
             let mut own = vec![];
             for m in mods {
                 for n in &m.decls {
                     if let Some(d) = env.decl(n)
                         && matches!(&*d, Decl::Fdecl { .. })
                         && !d.params().is_empty()
-                        && !ported.contains(&super::c_name_of(&*env, &d))
                     {
                         own.push(d);
                     }
@@ -1709,16 +1500,8 @@ pub fn compile_modules_with(
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
-                    let renamed = opts.renamed.get(&m.name).cloned().unwrap_or_default();
                     let r = slean_panic::catching(|| {
-                        compile_module_opts(
-                            env.clone(),
-                            m.clone(),
-                            &out,
-                            renamed.clone(),
-                            opts.function_sections,
-                            summary.clone(),
-                        )
+                        compile_module_opts(env.clone(), m.clone(), &out, summary.clone())
                     })
                     .unwrap_or_else(|p| {
                         Err(p
@@ -3043,11 +2826,4 @@ mod tests {
         assert!(r.is_empty(), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
-}
-
-/// Declares the module initializer `sym` (signature `sig`).
-fn declare_init(jit: &mut Jit, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
-    jit.m()
-        .declare_function(sym, Linkage::Export, sig)
-        .map_err(|e| format!("{sym}: {e}"))
 }

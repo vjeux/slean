@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap | --b0 DIR] [--owner NAME] [--jobs N] [--profile P]
+pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap] [--owner NAME] [--jobs N] [--profile P]
       Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
@@ -123,8 +123,8 @@ fn symbol_index(rsps: &[PathBuf]) -> Result<BTreeMap<String, (String, char)>, St
 }
 
 /// A ported module's original defines the symbols Rust defines as `slean_lean_<symbol>`: each such
-/// symbol is also indexed unprefixed, under the original's module (B0's resolution log, spec 002
-/// FR31's measuring pass, names an original's data and functions unprefixed).
+/// symbol is also indexed unprefixed, under the original's module (a report names an original's
+/// data and functions unprefixed).
 fn index_unprefixed(index: &mut BTreeMap<String, (String, char)>) {
     let renamed: Vec<(String, (String, char))> = index
         .iter()
@@ -589,84 +589,6 @@ pub fn stubs_source(syms: &[(String, char)]) -> String {
     s
 }
 
-/// spec 002 FR30: the B0 stubs (a slean built with no Init/Std C and no cold tail): a function
-/// stub calls `slean_resolve_stub` once with its symbol (the function compiled just in time with
-/// its module, `slean_ir::jit::shim::resolve_symbol`), keeps the address in a slot of its own and
-/// jumps to it with the caller's arguments untouched (a naked trampoline: the argument registers
-/// saved across the call, any signature); an initializer returns a static `IO` success (an
-/// unported module's constants come from its IR when read); a datum is a zeroed word. x86-64 only.
-pub fn stubs_resolve_source(syms: &[(String, char)]) -> String {
-    let mut s = String::from(
-        "#![no_std]\n#![allow(non_upper_case_globals, non_snake_case, static_mut_refs)]\n\
-         unsafe extern \"C\" {\n    fn slean_resolve_stub(symbol: *const u8) -> usize;\n    fn abort() -> !;\n}\n\
-         #[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    unsafe { abort() }\n}\n\
-         #[repr(C, align(8))]\npub struct IoOk([u64; 3]);\n\
-         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0001_0010_0000_0000, 1, 1]);\n",
-    );
-    for (i, (name, t)) in syms.iter().enumerate() {
-        if name.starts_with("slean_b0_") {
-            continue;
-        }
-        if is_initializer(name) {
-            let _ = writeln!(
-                s,
-                "#[unsafe(no_mangle)]\npub extern \"C\" fn {name}() -> *const IoOk {{\n    &SLEAN_STUB_IO_OK\n}}"
-            );
-        } else if matches!(t, 'T' | 't' | 'W' | 'w') {
-            let _ = writeln!(
-                s,
-                "static mut SLOT_{i}: usize = 0;\nstatic NAME_{i}: [u8; {n}] = *b\"{name}\\0\";\n\
-                 #[unsafe(no_mangle)]\n#[unsafe(naked)]\npub unsafe extern \"C\" fn {name}() {{\n    core::arch::naked_asm!(\n\
-                 \"mov rax, qword ptr [rip + {{slot}}]\", \"test rax, rax\", \"jz 2f\", \"jmp rax\", \"2:\",\n\
-                 \"push rdi\", \"push rsi\", \"push rdx\", \"push rcx\", \"push r8\", \"push r9\", \"sub rsp, 136\",\n\
-                 \"movdqu [rsp], xmm0\", \"movdqu [rsp + 16], xmm1\", \"movdqu [rsp + 32], xmm2\", \"movdqu [rsp + 48], xmm3\",\n\
-                 \"movdqu [rsp + 64], xmm4\", \"movdqu [rsp + 80], xmm5\", \"movdqu [rsp + 96], xmm6\", \"movdqu [rsp + 112], xmm7\",\n\
-                 \"lea rdi, [rip + {{name}}]\", \"call {{resolve}}\", \"mov qword ptr [rip + {{slot}}], rax\",\n\
-                 \"movdqu xmm0, [rsp]\", \"movdqu xmm1, [rsp + 16]\", \"movdqu xmm2, [rsp + 32]\", \"movdqu xmm3, [rsp + 48]\",\n\
-                 \"movdqu xmm4, [rsp + 64]\", \"movdqu xmm5, [rsp + 80]\", \"movdqu xmm6, [rsp + 96]\", \"movdqu xmm7, [rsp + 112]\",\n\
-                 \"add rsp, 136\", \"pop r9\", \"pop r8\", \"pop rcx\", \"pop rdx\", \"pop rsi\", \"pop rdi\", \"jmp rax\",\n\
-                 slot = sym SLOT_{i}, name = sym NAME_{i}, resolve = sym slean_resolve_stub,\n    )\n}}",
-                n = name.len() + 1
-            );
-        } else {
-            let _ = writeln!(s, "#[unsafe(no_mangle)]\npub static mut {name}: usize = 0;");
-        }
-    }
-    // spec 002 FR30: the mark by which the binary knows it is B0, and the table of its data stubs
-    // (name, slot) by which a global read null is filled from the IR (`lean_obj`'s null-global
-    // filler, slean-ir's `resolve::b0_fill_global`).
-    let data: Vec<(usize, &String)> = syms
-        .iter()
-        .enumerate()
-        .filter(|(_, (n, t))| {
-            !n.starts_with("slean_b0_") && !is_initializer(n) && !matches!(t, 'T' | 't' | 'W' | 'w')
-        })
-        .map(|(i, (n, _))| (i, n))
-        .collect();
-    s.push_str(
-        "#[unsafe(no_mangle)]\npub static slean_b0_stubs: u8 = 1;\n\
-         #[repr(C)]\npub struct DataEntry {\n    name: *const u8,\n    slot: *const usize,\n}\n\
-         unsafe impl Sync for DataEntry {}\n",
-    );
-    for (i, n) in &data {
-        let _ = writeln!(s, "static DNAME_{i}: [u8; {}] = *b\"{n}\\0\";", n.len() + 1);
-    }
-    let _ = writeln!(
-        s,
-        "#[unsafe(no_mangle)]\npub static slean_b0_data_len: usize = {};\n#[unsafe(no_mangle)]\npub static slean_b0_data: [DataEntry; {}] = [",
-        data.len(),
-        data.len()
-    );
-    for (i, n) in &data {
-        let _ = writeln!(
-            s,
-            "    DataEntry {{ name: DNAME_{i}.as_ptr(), slot: &raw const {n} }},"
-        );
-    }
-    s.push_str("];\n");
-    s
-}
-
 /// The stubs of `syms` as one object file (log mode: a stub records its symbol once per process in
 /// the file `SLEAN_STUB_LOG` names, or on stderr, and returns), only the stubs global.
 fn stub_object(tmp: &Path, syms: &[(String, char)], log: bool) -> Result<PathBuf, String> {
@@ -843,114 +765,6 @@ fn build_stubbed(
     if !ok {
         return Err(format!(
             "link-check: the all-Rust link with stubs failed:\n{}",
-            err.lines().take(20).collect::<Vec<_>>().join("\n")
-        ));
-    }
-    Ok(bin)
-}
-
-/// spec 002 FR30: B0, the toolchain at `out` (hard links of target/slean-toolchain) whose `lean` is
-/// linked without Init's and Std's compiled code (no C, no cold tail): each unported function is
-/// a B0 stub ([`stubs_resolve_source`]) compiled just in time at its first call, each initializer
-/// an `IO` success, each datum a zeroed word (the start-up closure ported to Rust covers the data
-/// read before a module is built).
-fn build_b0(
-    root: &Path,
-    tmp: &Path,
-    link: &NoImplLink,
-    syms: &[(String, char)],
-    out: &Path,
-    index: &BTreeMap<String, (String, char)>,
-) -> Result<PathBuf, String> {
-    // `slean_b0_stubs`: the mark by which the binary knows it is B0 (slean-ir's `resolve::is_b0`),
-    // global and in the dynamic symbol table.
-    let mut marked = syms.to_vec();
-    for m in ["slean_b0_stubs", "slean_b0_data", "slean_b0_data_len"] {
-        marked.push((m.to_string(), 'D'));
-    }
-    let stubs = stub_object_of(tmp, &marked, "resolve", &stubs_resolve_source(&marked))?;
-    let _ = std::fs::remove_dir_all(out);
-    let linked = Command::new("cp")
-        .arg("-al")
-        .arg(root.join("target/slean-toolchain"))
-        .arg(out)
-        .status()
-        .is_ok_and(|s| s.success());
-    if !linked {
-        let _ = std::fs::remove_dir_all(out);
-        let st = Command::new("cp")
-            .arg("-r")
-            .arg(root.join("target/slean-toolchain"))
-            .arg(out)
-            .status()
-            .map_err(|e| e.to_string())?;
-        if !st.success() {
-            return Err("link-check: copying target/slean-toolchain failed".into());
-        }
-    }
-    let bin = out.join("bin/lean");
-    let tools: Vec<&str> = crate::stdlib::MULTICALL_TOOLS
-        .iter()
-        .copied()
-        .filter(|t| std::fs::read_link(out.join("bin").join(t)).is_ok())
-        .collect();
-    if tools.is_empty() {
-        let _ = std::fs::remove_file(&bin);
-    } else {
-        std::fs::rename(&bin, out.join("bin/lean-hybrid"))
-            .map_err(|e| format!("{}: {e}", bin.display()))?;
-        crate::stdlib::link_tools(&out.join("bin"), &tools, "lean-hybrid")?;
-    }
-    let script = tmp.join("all-rust-resolve.ver");
-    std::fs::write(&script, version_script(&all_rust_hidden(root, syms)))
-        .map_err(|e| format!("{}: {e}", script.display()))?;
-    let (ok, err) = link.link(&bin, &relink_args(&stubs, &script))?;
-    if !ok {
-        return Err(format!(
-            "link-check: the B0 link failed:\n{}",
-            err.lines().take(20).collect::<Vec<_>>().join("\n")
-        ));
-    }
-    // The runtime functions Init and Std define in Lean (`@[export lean_string_contains]`,
-    // `lean_float_of_nat`, ...), which no Rust code references but externs name: stubs too, left
-    // in the dynamic symbol table, so that compiled code and the interpreter reach them by their C
-    // name (an extern's boxed wrapper compiled from IR would otherwise call itself).
-    let defined: BTreeSet<String> = Command::new("nm")
-        .args(["-D", "--defined-only"])
-        .arg(&bin)
-        .output()
-        .map(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .filter_map(|l| l.split_whitespace().nth(2).map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
-    let exports: Vec<(String, char)> = index
-        .iter()
-        .filter(|(s, (_, t))| {
-            s.starts_with("lean_")
-                && matches!(t, 'T' | 'W')
-                && !defined.contains(*s)
-                && !marked.iter().any(|(m, _)| m == *s)
-        })
-        .map(|(s, _)| (s.clone(), 'T'))
-        .collect();
-    if exports.is_empty() {
-        return Ok(bin);
-    }
-    marked.extend(exports);
-    let stubs = stub_object_of(
-        tmp,
-        &marked,
-        "resolve-exports",
-        &stubs_resolve_source(&marked),
-    )?;
-    let _ = std::fs::remove_file(&bin);
-    let (ok, err) = link.link(&bin, &relink_args(&stubs, &script))?;
-    if !ok {
-        return Err(format!(
-            "link-check: the B0 link with the exports' stubs failed:\n{}",
             err.lines().take(20).collect::<Vec<_>>().join("\n")
         ));
     }
@@ -1566,6 +1380,13 @@ fn startup_gap_report(
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
+    // spec 002 FR30, DEC-15: nothing resolves Init/Std from IR at run time (B0) or reads the cold
+    // tail's trace: their modes are gone, refused rather than ignored.
+    if let Some(gone) = args.iter().find(|a| *a == "--b0" || *a == "--hits") {
+        return Err(format!(
+            "link-check: {gone} is gone: no slean resolves Init or Std from .ir (spec 002 FR30, DEC-15)"
+        ));
+    }
     let value = |flag: &str| {
         args.iter()
             .position(|a| a == flag)
@@ -1786,36 +1607,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return discover_run(
             &root, &tmp, &link, &undefined, &index, sample, stubs, &owner_of,
         );
-    }
-    // spec 002 FR30: `--b0 DIR`: B0 (`xtask bootstrap`), its unported functions compiled just in time.
-    if let Some(out) = value("--b0") {
-        let syms: Vec<(String, char)> = undefined
-            .iter()
-            .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
-            .collect();
-        let data: Vec<&String> = syms
-            .iter()
-            .filter(|(s, t)| !is_initializer(s) && !matches!(t, 'T' | 't' | 'W' | 'w'))
-            .map(|(s, _)| s)
-            .collect();
-        let funcs = syms
-            .iter()
-            .filter(|(s, t)| !is_initializer(s) && matches!(t, 'T' | 't' | 'W' | 'w'))
-            .count();
-        std::fs::write(
-            tmp.join("b0-data.txt"),
-            data.iter().map(|s| format!("{s}\n")).collect::<String>(),
-        )
-        .map_err(|e| e.to_string())?;
-        let bin = build_b0(&root, &tmp, &link, &syms, Path::new(&out), &index)?;
-        println!(
-            "\nB0: {} (functions compiled just in time: {funcs}; initializers: {}; data with no Rust value, null until ported: {}, listed in {})",
-            bin.display(),
-            syms.iter().filter(|(s, _)| is_initializer(s)).count(),
-            data.len(),
-            tmp.join("b0-data.txt").display()
-        );
-        return Ok(());
     }
     if !run_tests {
         return Ok(());
@@ -2787,6 +2578,18 @@ mod delegation_tests {
 mod stub_visibility_tests {
     use super::*;
 
+    /// spec 002 FR30, DEC-15: B0 (Init and Std resolved from .ir at run time) and the cold tail's
+    /// trace report are gone: their modes are refused, with the reason, before anything is built.
+    #[test]
+    fn the_ir_modes_are_gone() {
+        for gone in ["--b0", "--hits"] {
+            let args = ["--init-std", gone, "/tmp/x"].map(String::from);
+            let e = run(args.into_iter()).expect_err(gone);
+            assert!(e.contains(gone) && e.contains("spec 002 FR30"), "{e}");
+        }
+        assert!(!USAGE.contains("--b0"));
+    }
+
     /// The names of the dynamic symbols an ELF executable defines.
     fn dynamic_symbols(path: &Path) -> BTreeSet<String> {
         use object::read::{Object, ObjectSymbol};
@@ -2796,47 +2599,6 @@ mod stub_visibility_tests {
             .filter(|s| s.is_definition())
             .filter_map(|s| s.name().ok().map(str::to_string))
             .collect()
-    }
-
-    /// spec 002 FR30: B0's stubs: a function is a trampoline through `slean_resolve_stub` with a
-    /// slot of its own, an initializer an `IO` success, a datum a word listed in the data table
-    /// (filled from the IR at its first read), and the B0 mark is defined; the source compiles
-    /// to an object whose stubs, mark and table stay global.
-    #[test]
-    fn b0_stubs_resolve_functions_and_list_data() {
-        let mut syms = vec![
-            ("l_f".to_string(), 'T'),
-            ("initialize_M".to_string(), 'T'),
-            ("l_c".to_string(), 'D'),
-        ];
-        for m in ["slean_b0_stubs", "slean_b0_data", "slean_b0_data_len"] {
-            syms.push((m.to_string(), 'D'));
-        }
-        let s = stubs_resolve_source(&syms);
-        assert!(s.contains("pub unsafe extern \"C\" fn l_f()"));
-        assert!(s.contains("resolve = sym slean_resolve_stub"));
-        assert!(s.contains("pub extern \"C\" fn initialize_M() -> *const IoOk"));
-        assert!(s.contains("pub static mut l_c: usize = 0;"));
-        assert!(s.contains("pub static slean_b0_data_len: usize = 1;"));
-        assert!(s.contains("slot: &raw const l_c"));
-        assert!(s.contains("pub static slean_b0_stubs: u8 = 1;"));
-        assert!(!s.contains("pub static mut slean_b0_data"));
-        if cfg!(target_arch = "x86_64") {
-            let tmp = std::env::temp_dir().join(format!("slean-b0-stubs-{}", std::process::id()));
-            std::fs::create_dir_all(&tmp).unwrap();
-            let obj = stub_object_of(&tmp, &syms, "resolve", &s).expect("the B0 stub object");
-            let nm = Command::new("nm").arg(&obj).output().unwrap();
-            let out = String::from_utf8_lossy(&nm.stdout);
-            for g in [
-                "T l_f",
-                "T initialize_M",
-                "slean_b0_stubs",
-                "slean_b0_data_len",
-            ] {
-                assert!(out.contains(g), "{g} in:\n{out}");
-            }
-            let _ = std::fs::remove_dir_all(&tmp);
-        }
     }
 
     /// spec 040 FR43: the all-Rust stubs resolve link-time references only. An executable linked

@@ -783,10 +783,3 @@ mod soname_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-
-/// spec 002 FR30: the address of the Init/Std function whose C symbol is `symbol`, compiled just in
-/// time with its whole module at the first request ([`crate::jit::resolve`]): what the link-time
-/// stubs of a slean built with no Init/Std C call.
-pub fn resolve_symbol(symbol: &str) -> Result<usize, String> {
-    crate::jit::resolve::resolve_symbol(symbol)
-}

@@ -67,18 +67,14 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_original(&original_name(symbol));
     if p.is_null() {
-        // spec 002 FR30: a binary with no compiled original (B0): an initializer is a no-op (the
-        // module's constants come from its IR when read), a function the IR compiled just in time.
+        // A binary with no compiled original (the all-Rust binary, spec 040 FR36): an initializer
+        // is a no-op (spec 002 FR30: nothing is compiled from IR).
         if is_module_initializer(symbol) {
             let f: extern "C" fn(u8) -> *mut lean_object = noop_initializer;
             // SAFETY: the caller asks for an initializer, of type `extern "C" fn(u8) -> O`.
             return unsafe {
                 std::mem::transmute_copy::<extern "C" fn(u8) -> *mut lean_object, F>(&f)
             };
-        }
-        if let Some(a) = b0_resolve(symbol, B0_FUNCTION) {
-            // SAFETY: the resolver compiled `symbol`'s declaration, of the caller's type `F`.
-            return unsafe { std::mem::transmute_copy::<usize, F>(&a) };
         }
         eprintln!("slean: slean_lean_{symbol} is not linked");
         std::process::abort();
@@ -96,11 +92,6 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_symbol(name.as_bytes());
     if p.is_null() {
-        // spec 002 FR30: B0 links no Init/Std C: an Init/Std function compiled from its IR.
-        if let Some(a) = b0_resolve(name, B0_FUNCTION) {
-            // SAFETY: the resolver compiled `name`'s declaration, of the caller's type `F`.
-            return unsafe { std::mem::transmute_copy::<usize, F>(&a) };
-        }
         eprintln!("slean: {name} is not linked");
         std::process::abort();
     }
@@ -115,14 +106,6 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
 /// Only resolves a symbol; using the address is the caller's business.
 pub unsafe fn original_addr(symbol: &str) -> usize {
     original_addr_if_linked(symbol).unwrap_or_else(|| {
-        // spec 002 FR30: a binary with no compiled original (B0): the function compiled from its
-        // IR, else the constant's value from its IR in a cell of its own (the global's address).
-        if let Some(a) = b0_resolve(symbol, B0_FUNCTION_QUIET) {
-            return a;
-        }
-        if let Some(v) = b0_resolve(symbol, B0_CONSTANT) {
-            return Box::leak(Box::new(v)) as *mut usize as usize;
-        }
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
         std::process::abort();
     })
@@ -197,10 +180,6 @@ pub unsafe fn original_cached<F: Copy>(cell: &std::sync::atomic::AtomicUsize, sy
 pub fn original_global(symbol: &str) -> *mut lean_object {
     let p = find_original(&original_name(symbol));
     if p.is_null() {
-        // spec 002 FR30: a binary with no compiled original (B0): the constant from its IR.
-        if let Some(v) = b0_resolve(symbol, B0_CONSTANT) {
-            return v as *mut lean_object;
-        }
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
         std::process::abort();
     }
@@ -452,19 +431,6 @@ pub fn original_addr_if_linked(symbol: &str) -> Option<usize> {
     (!p.is_null()).then_some(p as usize)
 }
 
-/// spec 002 FR30: runs phase `phase` of `slean_lean_static_initialize_<Module>` (`symbol` without the
-/// prefix) when the binary links it: the original compiled from IR for the Init/Std archive
-/// (`xtask slean --cold-tail`), whose initializers a port's Rust steps replace; 0 builds its
-/// literals, 1 and 2 compute the runtime and meta constants C keeps as static data. A C original
-/// has no such function.
-pub fn static_initialize_original(symbol: &str, phase: u8) {
-    if let Some(p) = original_addr_if_linked(symbol) {
-        // SAFETY: slean-ir's AOT backend defines the symbol as `extern "C" fn(u8)` (`static_init_fn`).
-        let f: extern "C" fn(u8) = unsafe { std::mem::transmute::<usize, extern "C" fn(u8)>(p) };
-        f(phase);
-    }
-}
-
 /// The object constants `init!` steps store (module, symbol, address of the Rust static), for
 /// [`check_registrations`].
 static INIT_CONSTANTS: std::sync::Mutex<Vec<(&'static str, &'static str, usize)>> =
@@ -526,14 +492,6 @@ pub fn check_registrations() -> Result<String, String> {
     }
     let consts = INIT_CONSTANTS.lock().unwrap().clone();
     let (mut reach, mut to_originals, mut scanned) = (0usize, Vec::new(), 0usize);
-    // spec 002 FR30: Init and Std compiled from their IR by slean's AOT backend (`xtask slean
-    // --cold-tail`) have no static closed terms: each is computed on first use, behind a once-cell
-    // (`_slean_once_<symbol>`, a local symbol only that backend emits), and calls the functions it
-    // closes over by symbol, so Rust's definitions, by construction.
-    let ir_compiled = syms
-        .symtab
-        .chunks_exact(24)
-        .any(|e| name_of(e).starts_with(b"_slean_once_l_"));
     let (mut same, mut differ, mut rust_only) = (0usize, Vec::new(), 0usize);
     // SAFETY: each scanned symbol is a Lean closed term (`l_…_value`, STT_OBJECT = 1, at least a
     // header and a function pointer long) in the executable's loaded data, so its header byte 7
@@ -590,13 +548,8 @@ pub fn check_registrations() -> Result<String, String> {
         if differ.is_empty() { "" } else { ": " },
         shown(&differ),
     );
-    if to_originals.is_empty() && differ.is_empty() && (scanned > 0 || ir_compiled) {
-        let ir = if ir_compiled {
-            " (Init and Std compiled from their IR: closed terms computed on first use)"
-        } else {
-            ""
-        };
-        Ok(format!("registrations ok{ir}: {report}"))
+    if to_originals.is_empty() && differ.is_empty() && scanned > 0 {
+        Ok(format!("registrations ok: {report}"))
     } else {
         Err(format!("registrations FAILED: {report}"))
     }
@@ -759,35 +712,6 @@ mod share_globals_tests {
     }
 }
 
-/// [`b0_resolve`]'s modes: a function's address (its failure reported), a constant's value, a
-/// function's address without a report (another mode follows).
-const B0_FUNCTION: u8 = 0;
-const B0_CONSTANT: u8 = 1;
-const B0_FUNCTION_QUIET: u8 = 2;
-
-/// spec 002 FR30: how a binary that links no compiled original of an Init or Std module (B0, the
-/// stage0-free bootstrap's first slean) gets one from the IR on its search path: slean-ir's
-/// `slean_b0_resolve`, found by its symbol (no binary registers it), which answers in B0 only. The
-/// function's address or the constant's value, None when the binary is not B0 or the IR has none
-/// (the reason printed).
-fn b0_resolve(symbol: &str, mode: u8) -> Option<usize> {
-    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let f = *F.get_or_init(|| find_symbol(b"slean_b0_resolve") as usize);
-    if f == 0 {
-        return None;
-    }
-    let name = CString::new(symbol).ok()?;
-    // SAFETY: slean-ir's `slean_b0_resolve`, `extern "C" fn(*const c_char, u8) -> usize`, on a
-    // NUL-terminated name.
-    let r = unsafe {
-        std::mem::transmute::<usize, unsafe extern "C" fn(*const std::ffi::c_char, u8) -> usize>(f)(
-            name.as_ptr(),
-            mode,
-        )
-    };
-    (r != 0).then_some(r)
-}
-
 /// Whether `symbol` is a module initializer (`initialize_<M>`, `runtime_initialize_<M>`,
 /// `meta_initialize_<M>`).
 fn is_module_initializer(symbol: &str) -> bool {
@@ -796,15 +720,17 @@ fn is_module_initializer(symbol: &str) -> bool {
         || symbol.starts_with("meta_initialize_")
 }
 
-/// spec 002 FR30: the initializer of a module whose compiled original B0 lacks: an `IO` success.
+/// spec 002 FR30: the initializer of a module whose compiled original the binary lacks (the all-Rust
+/// binary, spec 040 FR36): an `IO` success.
 extern "C" fn noop_initializer(_builtin: u8) -> *mut lean_object {
     // SAFETY: allocating the result object, as any initializer does.
     unsafe { crate::__lean::lean_io_result_mk_ok(crate::__lean::lean_box(0)) }
 }
 
 #[cfg(test)]
-mod b0_tests {
-    /// spec 002 FR30: a module initializer B0 lacks is recognized by its name (and only those).
+mod initializer_tests {
+    /// spec 002 FR30: a module initializer an all-Rust binary lacks is recognized by its name (and
+    /// only those).
     #[test]
     fn initializers_are_recognized_by_name() {
         assert!(super::is_module_initializer("runtime_initialize_Std_Time"));

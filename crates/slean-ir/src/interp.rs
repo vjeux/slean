@@ -93,6 +93,18 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
 }
 
+/// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: object code calls it where a constructor the
+/// escape analysis would keep on the stack dies while something else still holds it, which would
+/// be a use after free with the stack allocation: a bug of spec 015 FR24's analysis. Defined
+/// whatever slean-ir's features (object code imports it by name: spec 015 FR15).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_ir_rt_stack_escape() {
+    eprintln!(
+        "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
+    );
+    std::process::abort();
+}
+
 /// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
 ///
 /// # Safety
@@ -1223,15 +1235,6 @@ impl Interp {
     /// this process has it.
     fn resolve_native(&self, code: &Code, caller: Option<FnId>) -> Option<Native> {
         crate::jit::aot::ensure_loaded();
-        // spec 002 FR30: B0 links no Init/Std C, which holds the boxed wrappers of externs: one is
-        // compiled from its IR and registered before the lookups below (its body reaches the
-        // extern's implementation by the extern's own C name).
-        if code.is_extern && crate::jit::resolve::is_b0() {
-            let (_, boxed) = self.env.native_names(&code.name);
-            if abi::lookup_native(&boxed).is_null() {
-                let _ = crate::jit::resolve::resolve_symbol(&boxed);
-            }
-        }
         if let Some(&n) = native_cache().read().unwrap().get(&code.id) {
             return n;
         }
@@ -1789,8 +1792,8 @@ impl Interp {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
             // SAFETY: the symbol is the variable holding the constant, of type `t`.
-            let v = unsafe {
-                match t {
+            unsafe {
+                return Ok(match t {
                     Ty::Float => (*(n.addr as *const f64)).to_bits(),
                     Ty::Float32 => (*(n.addr as *const f32)).to_bits() as u64,
                     Ty::U8 => *(n.addr as *const u8) as u64,
@@ -1799,12 +1802,7 @@ impl Interp {
                     Ty::U64 => *(n.addr as *const u64),
                     Ty::USize => *(n.addr as *const usize) as u64,
                     Ty::Obj => *(n.addr as *const Obj) as u64,
-                }
-            };
-            // A null object was never initialized natively (a constant of a module whose
-            // initializer has not run): such a constant is computed from its IR below.
-            if v != 0 || t.is_scalar() {
-                return Ok(v);
+                });
             }
         }
         // No native code, so it might be part of the current module.

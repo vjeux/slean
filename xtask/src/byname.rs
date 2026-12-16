@@ -85,11 +85,6 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
-        "crates/lean-obj/src/ffi.rs",
-        "dynsym::lookup",
-        "spec 002 FR30: `Global::get`'s null-global filler, the one byte-string literal `slean_b0_fill_global` (slean-ir's export, which answers in B0 only)",
-    ),
-    (
         "crates/slean-rt-core/src/os.rs",
         "dlsym",
         "spec 035 FR11: slean-rt-core's cross-platform process symbol lookup wrapper (`dlsym(RTLD_DEFAULT, …)` on Unix; `slean_win_symtab_lookup` / `GetProcAddress` on Windows); names come from its callers",

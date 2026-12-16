@@ -127,11 +127,6 @@ runtime_fns! {
 
 static FNS: OnceLock<Fns> = OnceLock::new();
 
-/// Whether Lean's runtime is loaded in this process (`load_toolchain` or `load_process`).
-pub fn runtime_loaded() -> bool {
-    FNS.get().is_some()
-}
-
 #[inline]
 fn fns() -> &'static Fns {
     match FNS.get() {
@@ -1086,56 +1081,13 @@ pub fn in_aot_library(addr: usize) -> bool {
         })
 }
 
-/// spec 002 FR30: a runtime function a binary linked without Init's C (B0) lacks: two of them are
-/// Lean definitions of `Init.Data.OfScientific` (`@[export lean_float_of_nat] Float.ofNat`,
-/// `lean_float32_of_nat`), bound to their IR compiled at the first call; null for any other.
-fn from_ir_fallback(name: &str) -> *mut c_void {
-    match name {
-        "lean_float_of_nat" => float_of_nat_from_ir as *mut c_void,
-        "lean_float32_of_nat" => float32_of_nat_from_ir as *mut c_void,
-        _ => std::ptr::null_mut(),
-    }
-}
-
-/// The address of `symbol` compiled from its IR, once (aborting when it cannot be: its caller has
-/// no way to report it).
-fn compiled_from_ir(cell: &std::sync::OnceLock<usize>, symbol: &str) -> usize {
-    *cell.get_or_init(|| {
-        crate::jit::resolve::resolve_symbol(symbol).unwrap_or_else(|e| {
-            eprintln!("slean: {symbol} is not linked, and its IR: {e}");
-            std::process::abort()
-        })
-    })
-}
-
-extern "C-unwind" fn float_of_nat_from_ir(a: Obj) -> f64 {
-    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let f = compiled_from_ir(&F, "lean_float_of_nat");
-    // SAFETY: the compiled `Float.ofNat` (`Nat` to `Float`, its C signature), on the caller's `Nat`.
-    unsafe { std::mem::transmute::<usize, extern "C-unwind" fn(Obj) -> f64>(f)(a) }
-}
-
-extern "C-unwind" fn float32_of_nat_from_ir(a: Obj) -> f32 {
-    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    let f = compiled_from_ir(&F, "lean_float32_of_nat");
-    // SAFETY: the compiled `Float32.ofNat` (`Nat` to `Float32`, its C signature), on the caller's `Nat`.
-    unsafe { std::mem::transmute::<usize, extern "C-unwind" fn(Obj) -> f32>(f)(a) }
-}
-
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
 /// globally). Idempotent.
 pub fn load_process() -> Result<(), String> {
     if FNS.get().is_some() {
         return Ok(());
     }
-    let f = load_fns(&|name| {
-        let p = lookup_symbol(name);
-        if p.is_null() {
-            from_ir_fallback(name)
-        } else {
-            p
-        }
-    })?;
+    let f = load_fns(&lookup_symbol)?;
     let _ = FNS.set(f);
     Ok(())
 }

@@ -86,10 +86,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
     ),
     e(
-        "SLEAN_INTERNAL_B0_IR",
-        "Directories of IR (a path list) that B0's resolver alone reads after its search path, never imports (spec 002 FR30): a measuring run of the stage0-free bootstrap points it at a release's `lib/lean`.",
-    ),
-    e(
         "SLEAN_INTERNAL_FORK_SERVER_AGAIN",
         "Set in the image a native build's fork-server runs itself again in after a cold walk, whose pools it cannot fork with (spec 030 FR29).",
     ),
@@ -240,10 +236,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "import-bases",
         "A native `lake build`'s plan: each root module's dependency import prefix and the fork-server bases that would serve them (spec 030 FR28).",
-    ),
-    e(
-        "b0-resolve",
-        "Each symbol B0 (a slean linked without Init/Std C, spec 002 FR30) resolves from the IR, once per process: symbol, CLOCK_REALTIME ns, pid, `-`; each process first writes `#pid argv` (the cold-tail trace's format).",
     ),
     e(
         "cdn",

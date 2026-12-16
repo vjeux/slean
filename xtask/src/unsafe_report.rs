@@ -264,7 +264,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // thunked entries).
     // +1 (runtime, spec 010 FR26): Obj::freeze_persistent, the safe entry to freeze_persistent.
     // +2 (windows-port, spec 035 FR11): COFF `.slean$m` pointer-table Sync impl and slice walk.
-    // +1 (perf-jit, spec 002 FR30, B0): ffi::null_global_filler calls slean-ir's filler by its symbol.
+    // (perf-jit, spec 002 FR30, DEC-15: B0's ffi::null_global_filler, which called slean-ir's filler
+    // by its symbol, is deleted with B0: -1.)
     // +3 (runtime, spec 011 FR19): the exported slots' walk (dynsym::object_slots), an object
     // global's value (dynsym::slot_obj) and the recorded cells handed over (init_snapshot::stop).
     // -6 (runtime, vjeux's Dec 15 ask to shrink the budgets): LString's size and capacity read in one
@@ -272,7 +273,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // already do the same, and the array builder's push through LArray::push.
     // +2 (runtime, spec 011 FR19): graph::with_fields, the shallow copies (a constructor's and a
     // closure's) through which an import image's initializers' state refers to older objects.
-    ("lean-obj", 151),
+    ("lean-obj", 150),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -288,12 +289,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // lean-obj's object core. 62 -> 21 (Dec 13, frontend, PLAN Phase 1 #4): check mode's
     // run-both driver (crosscheck, crosscheck_m) and port.rs's comparisons deleted; -1, ObjOnce's
     // adoption of an original's closed term (check mode's once aliases).
-    // +1 (perf-jit, spec 002 FR30): port::static_initialize_original calls the IR-compiled original's
-    // static initializer by address.
-    // +4 (perf-jit, spec 002 FR30, B0): port::original and port::resolve return the IR-compiled
-    // function, or a no-op initializer, for what a binary without Init/Std C lacks; b0_resolve
-    // calls slean-ir's resolver by its symbol.
-    ("slean-leanobj", 25),
+    // +1 (perf-jit, spec 002 FR30): port::original returns a no-op initializer for a module whose
+    // original the all-Rust binary lacks. (DEC-15: the IR-compiled originals and B0's resolver, which
+    // port::static_initialize_original, port::original, port::resolve and b0_resolve called by
+    // address, are deleted: -4.)
+    ("slean-leanobj", 21),
     // spec 003 DEC-4 (Dec 12, the coordinator's sweep; perf-daemon's go-ahead): the raw recording
     // readers, without lean-obj (entry and diff fingerprints, slean-hooks' until its deletion on
     // Dec 13; a command's syntax fingerprint, the command hooks); the dead raw state path
@@ -317,16 +317,15 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // one block are deleted with the cold tail: -1.)
     // +7 (windows-port, spec 035 FR11): Win32 LoadLibraryW/GetProcAddress/GetModuleHandleExW/
     // GetModuleInformation/GetCurrentThreadStackLimits and RtlAddFunctionTable SEH JIT unwind.
-    // +7 (perf-jit, spec 002 FR30, B0): capi::slean_resolve_stub and slean_b0_resolve read the
-    // symbol passed; abi's two IR-compiled float conversions; resolve marks a computed constant
-    // persistent, reads the stub object's data table and fills a data word.
+    // (perf-jit, spec 002 FR30, DEC-15: B0's resolver is deleted, capi::slean_resolve_stub and
+    // slean_b0_resolve, abi's two IR-compiled float conversions and resolve.rs's three: -7.)
     // +1 (IR, spec 015 FR29, opportunity 5B, coordinator-approved): Interp::apply reads a stub
     // closure's fields and runs it in place, so that its errors return without unwinding.
     // +1 (IR, spec 015 FR30, runtime's ask): set_init_global marks a restored `[init]` value
     // persistent, as run_init does.
     // +1 (perf-daemon, Dec 15, vjeux's unsafe cleanup): abi::initialize_runtime_module, the safe
     // call of the idempotent runtime initialization, which was slean-build's one block.
-    ("slean-ir", 104),
+    ("slean-ir", 97),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

@@ -35,7 +35,6 @@ pub mod aot;
 mod escape;
 mod inline;
 mod ops;
-pub mod resolve;
 pub mod seal;
 pub mod shim;
 mod stack_alloc;
@@ -682,9 +681,6 @@ enum Backend {
 /// ([`aot::compile_module`]).
 pub struct Jit {
     backend: Backend,
-    /// spec 002 FR30: whether the boxed wrappers of `extern`s compile too (B0 links no C that
-    /// defines them; the extern's implementation is then reached by its own symbol).
-    extern_boxed: bool,
     ctx: Context,
     fctx: FunctionBuilderContext,
     env: Arc<dyn JitEnv>,
@@ -1031,7 +1027,6 @@ impl Jit {
             counts_runs: quick,
             counter: None,
             stack_ctors: Default::default(),
-            extern_boxed: false,
             stack_checks: Default::default(),
             alloc_charges: Default::default(),
         };
@@ -1119,18 +1114,6 @@ impl Jit {
                 "(interpreter) unknown declaration '{f}'"
             )));
         };
-        if self.is_aot() && self.aot_renamed(f) {
-            // spec 002 FR30: a ported module's original is defined as `slean_lean_<symbol>`;
-            // its own calls reach `<symbol>`, Rust's definition, as through the C original's alias.
-            let sym = self.c_name(&decl);
-            let sig = self.signature(&decl, false);
-            let func = self.declare_import(&sym, &sig)?;
-            return Ok(Callee::Direct {
-                func,
-                decl,
-                extern_c: false,
-            });
-        }
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             // spec 015 FR12: quick code calls the functions of its own batch through their entry
             // slots too (filled before any of it runs), so that a recursion or loop of them already
@@ -1254,12 +1237,6 @@ impl Jit {
     /// Declares the function `d` as defined by this compiler, under its C symbol.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
         let sym = self.c_name(d);
-        self.declare_defined_as(d, &sym, linkage)
-    }
-
-    /// [`Jit::declare_defined`] under the symbol `sym`.
-    fn declare_defined_as(&mut self, d: &Decl, sym: &str, linkage: Linkage) -> Result<(), String> {
-        let sym = sym.to_string();
         let sig = self.signature(d, false);
         let id = self
             .m()
@@ -1279,12 +1256,6 @@ impl Jit {
             .into_iter()
             .map(|(n, _)| n)
             .collect())
-    }
-
-    /// spec 002 FR30: compile the boxed wrappers of `extern`s too ([`Jit::compile`] skips them: in
-    /// a binary with Lean's C, theirs is native).
-    pub fn compile_extern_boxed(&mut self) {
-        self.extern_boxed = true;
     }
 
     /// spec 002 FR30: [`Jit::compile_addresses`] without registering the symbols.
@@ -1383,8 +1354,7 @@ impl Jit {
             // The boxed wrapper of an `extern` only calls the extern: its native code is the C
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
-            if !self.extern_boxed
-                && n.last_str() == Some("_boxed")
+            if n.last_str() == Some("_boxed")
                 && matches!(self.decl(&n.prefix()).as_deref(), Some(Decl::Extern { .. }))
             {
                 continue;

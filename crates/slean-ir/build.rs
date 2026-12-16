@@ -38,15 +38,17 @@ fn main() {
     );
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=build.rs");
-    // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw` and
-    // `slean_aot_resolve`, which the `slean-ir` binary references and exports; so does a shim the
+    // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw`, `slean_aot_resolve`
+    // and `slean_ir_rt_stack_escape`, which the `slean-ir` binary references and exports; so does a shim the
     // tests load (spec 015 FR18); and the interpreter's stub closures' code is exported as in
     // `lean` (spec 003 FR14 test).
     let exports = [
         ("bins", "slean_ir_throw"),
         ("bins", "slean_aot_resolve"),
+        ("bins", "slean_ir_rt_stack_escape"),
         ("tests", "slean_ir_throw"),
         ("tests", "slean_aot_resolve"),
+        ("tests", "slean_ir_rt_stack_escape"),
         ("tests", "l_slean_ir_stub_*"),
     ];
     // A Mach-O executable exports its global symbols already (and ld64's -exported_symbol fails a

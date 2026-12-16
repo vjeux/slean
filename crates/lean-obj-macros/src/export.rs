@@ -1731,8 +1731,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     let (phase_rt, phase_meta) = (&m.phase_runtime, &m.phase_meta);
     let rt_s = rt.to_string();
     let mt_s = mt.to_string();
-    // spec 002 FR30: the original compiled from IR (`slean_lean_static_initialize_<M>`), if linked.
-    let static_s = rt_s.replacen("runtime_initialize_", "static_initialize_", 1);
     let mut ports = Tokens::new();
     let mut port_symbols = Vec::new();
     let mut originals = Vec::new();
@@ -1852,34 +1850,11 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         .map(|(_, c, _)| c.tokens())
         .collect();
     let sgp_paths: Vec<&Path> = m.scalar_global_ports.iter().map(|(_, _, p)| p).collect();
-    // spec 002 FR30: a global whose compiled original the binary lacks (B0, the stage0-free
-    // bootstrap's slean linked without Init/Std C) is not computed at start-up but at its first
-    // read (`Global::get`: its filler, registered as a forcer; the interpreter and compiled code
-    // compute a null constant from its IR themselves), so that only what runs needs it.
-    let b0_fillers: Vec<Ident> = globals
-        .iter()
-        .map(|g| format_ident!("b0_fill_{}", g.to_string().to_lowercase()))
-        .collect();
-    let b0_fillers_def = quote! {
-        #(
-            fn #b0_fillers() {
-                // SAFETY: the global's first read where no compiled original computed it: the
-                // value from the original's IR, persistent; a racing read stores the same value.
-                unsafe {
-                    if #globals.is_null() {
-                        #globals = ::slean_leanobj::port::original_global(#global_names);
-                    }
-                }
-            }
-        )*
-    };
     let copy = quote! {
         #(
             if #globals.is_null() {
                 if ::slean_leanobj::port::original_addr_if_linked(#global_names).is_some() {
                     #globals = ::slean_leanobj::port::original_global(#global_names);
-                } else {
-                    ::lean_obj::ffi::register_global_forcer(&raw const #globals, #b0_fillers);
                 }
             }
         )*
@@ -1900,7 +1875,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // the Rust value of a `global` port or the interpreter's evaluation of its IR, stored into
     // the Rust static and the original's storage (so that registrations, interpreted or
     // compiled, read it), and each init entry's function runs in order.
-    let original_body = |init: &str, what: &str, phase: u8| {
+    let original_body = |init: &str, what: &str| {
         let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
         quote! {
             #register_forcers
@@ -1911,13 +1886,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 return Some(res);
             }
             lean_dec_ref(res);
-            // spec 002 FR30: an original compiled from IR computes the constants C keeps as static
-            // data at their first use, so its storage may still be null here: compute them
-            // before the copies read it (a C original has no such function).
-            __static_init(#phase);
-            // The aliases point at the original's objects, which an original compiled from IR
-            // builds in its initializer rather than as static data.
-            __alias_statics();
             #copy
             None
         }
@@ -2094,8 +2062,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     };
     let (rt_body, meta_body) = match &m.init_steps {
         None => (
-            original_body(&rt_s, "runtime", 1),
-            original_body(&mt_s, "comptime", 2),
+            original_body(&rt_s, "runtime"),
+            original_body(&mt_s, "comptime"),
         ),
         Some((rs, ms)) => {
             // The `global` ports no step stores (constants the initializer does not compute:
@@ -2136,7 +2104,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
             (
                 quote! {
-                    __static_init(0);
                     #register_forcers
                     #(
                         ::slean_leanobj::port::register_init_constant(
@@ -2158,19 +2125,12 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         }
                     })*
                     let __r: Option<O> = { #rt_steps };
-                    if __r.is_none() {
-                        __static_init(1);
-                        __alias_statics();
-                    }
                     __r
                 },
                 {
                     let ms_steps = steps_body(ms)?;
                     quote! {
                         let __r: Option<O> = { #ms_steps };
-                        if __r.is_none() {
-                            __static_init(2);
-                        }
                         __r
                     }
                 },
@@ -2204,15 +2164,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     None
                 }
             }
-            /// spec 002 FR30: phase `phase` of the original compiled from IR, for a module that keeps its
-            /// original (`port::static_initialize_original`).
-            #[inline(always)]
-            #[allow(dead_code)]
-            fn __static_init(phase: u8) {
-                if KEEPS_ORIGINALS {
-                    ::slean_leanobj::port::static_initialize_original(#static_s, phase);
-                }
-            }
             type O = *mut lean_object;
             /// Whether the constants defined in Rust are stored (by the first initializer to run).
             static __GLOBAL_PORTS_SET: ::core::sync::atomic::AtomicBool =
@@ -2235,7 +2186,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 pub static mut #gp_syms: O = ::std::ptr::null_mut();
             )*
             #forcers_def
-            #b0_fillers_def
             #(
                 #[unsafe(no_mangle)]
                 pub static mut #sgp_syms: #sgp_types = 0 as #sgp_types;
@@ -2461,73 +2411,6 @@ mod tests {
         let cut = expand_port(&p, false).expect("expands").0.to_string();
         assert!(kept.contains("slean_orig_l_k"), "{kept}");
         assert!(!cut.contains("slean_orig_l_k"), "{cut}");
-    }
-
-    /// spec 002 FR30: a ported Init/Std module's runtime initializer computes the constants its
-    /// original keeps as static data and points the aliases at the original's objects AFTER the
-    /// original's initializer ran: an original compiled from IR builds them there, and an alias
-    /// taken before was null (`--cold-tail`: tests/compile_bench/sigmaIterator read a null
-    /// Std.Time.instOrdPlainDate, Dec 15).
-    #[test]
-    fn aliases_follow_the_originals_initializer() {
-        let src = r#"module std_t = "Std.T";
-            initializers runtime_initialize_Std_T, meta_initialize_Std_T, initialize_Std_T;
-            imports [];
-            phases runtime [] meta [];
-            forward [];
-            aliases [l_Std_T_inst];
-            globals [];
-            scalar_globals [];"#;
-        let Export::Module(m) = syn::parse_str::<Export>(src).expect("a module") else {
-            panic!("not a module");
-        };
-        let s = expand_module(&m).expect("expands").to_string();
-        let init = s
-            .find("original :: < Init > (\"runtime_initialize_Std_T\")")
-            .unwrap_or_else(|| panic!("no original initializer call: {s}"));
-        let after = &s[init..];
-        let stat = after
-            .find("__static_init (1u8)")
-            .expect("static data computed after");
-        let alias = after
-            .find("__alias_statics ()")
-            .expect("aliases taken after");
-        assert!(stat < alias, "{after}");
-        assert!(alias < after.find("None").unwrap(), "{after}");
-    }
-
-    /// spec 002 FR30: a global copied from the original is copied only where the original is
-    /// linked; in a binary without it (B0) the glue registers a filler for the global's first
-    /// read instead, which computes it from the original's IR then (start-up computes nothing).
-    #[test]
-    fn globals_without_an_original_are_filled_at_their_first_read() {
-        let src = r#"module std_t = "Std.T";
-            initializers runtime_initialize_Std_T, meta_initialize_Std_T, initialize_Std_T;
-            imports [];
-            phases runtime [] meta [];
-            forward [];
-            aliases [];
-            globals [l_Std_T_inst];
-            scalar_globals [];"#;
-        let Export::Module(m) = syn::parse_str::<Export>(src).expect("a module") else {
-            panic!("not a module");
-        };
-        let s = expand_module(&m).expect("expands").to_string();
-        let linked = s
-            .find("original_addr_if_linked (\"l_Std_T_inst\") . is_some ()")
-            .unwrap_or_else(|| panic!("no linked check: {s}"));
-        let after = &s[linked..];
-        assert!(
-            after.find("original_global (\"l_Std_T_inst\")").is_some(),
-            "{after}"
-        );
-        assert!(
-            after
-                .find("register_global_forcer (& raw const l_Std_T_inst , b0_fill_l_std_t_inst)")
-                .is_some(),
-            "{after}"
-        );
-        assert!(s.contains("fn b0_fill_l_std_t_inst ()"), "{s}");
     }
 
     /// spec 016 FR35: two `@[extern]` declarations over one C symbol (`String.get?` and
