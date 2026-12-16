@@ -335,6 +335,11 @@ mod tests {
             crate::corpus::item_slean_env("tests/lean/elab/kernel_speculation.lean"),
             &[("SLEAN_KERNEL", "ref")]
         );
+        // spec 022 FR16: the tests of simp's candidate rejection run with it on.
+        assert_eq!(
+            crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean"),
+            &[("SLEAN_TUNE", "simp-arena=on")]
+        );
         // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
         assert_eq!(
             crate::corpus::item_slean_env("tests/lake/tests/copyDep"),

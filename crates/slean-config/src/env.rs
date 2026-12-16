@@ -178,6 +178,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Every part of each import key computed, to find what differs between two keys.",
     ),
     e(
+        "simp-arena",
+        "Under SLEAN_TUNE=simp-arena=shadow: each candidate simp theorem the rigid-mismatch test rejected that `isDefEq` accepted, or whose `isDefEq` minted a name or changed the metavariable context (a wrong rejection; spec 022 FR16).",
+    ),
+    e(
         "slots",
         "Each generated import slot's outcome: the Rust entry, none, or a signature that differs.",
     ),
@@ -620,6 +624,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "aux-def-memo",
         "0: no per-thread memo of `isAuxDef` for imported constants, which whnfCore asks of every definition at an application's head (default 1: the memo; spec 027 FR14).",
+    ),
+    e(
+        "simp-arena",
+        "shadow: simp's exact rigid-mismatch test of a candidate theorem runs beside `isDefEq`, logging wrong rejections to SLEAN_LOG=simp-arena; on: rejected candidates skip `isDefEq` (default off; spec 022 FR16).",
     ),
     e(
         "whnf-memo-limited",

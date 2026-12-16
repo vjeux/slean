@@ -11,6 +11,7 @@ autobins = false
 [dependencies]
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../slean-init" }
+slean-config = { path = "../slean-config" }
 slean-hash = { path = "../slean-hash" }
 slean-version = { path = "../slean-version" }
 slean-rt = { path = "../slean-rt" }

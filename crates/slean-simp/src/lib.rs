@@ -26,6 +26,7 @@ pub mod rewrite;
 pub mod runtime;
 pub mod simp_all;
 pub mod simp_congr_theorems;
+pub mod simp_reject;
 pub mod simp_theorems;
 pub mod simp_theorems_startup;
 pub mod simproc;

@@ -1364,6 +1364,10 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     if REF_KERNEL_ITEMS.contains(&id) {
         return &[("SLEAN_KERNEL", "ref")];
     }
+    // spec 022 FR16: the tests of simp's candidate rejection run with it on.
+    if id.starts_with("tests/lean/simp/simp_arena_") {
+        return &[("SLEAN_TUNE", "simp-arena=on")];
+    }
     const OLEAN: (&str, &str) = ("SLEAN_OLEAN", "1");
     match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
         (true, true) => &[CLANG, OLEAN],

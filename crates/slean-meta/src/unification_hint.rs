@@ -400,6 +400,14 @@ static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
 /// `getRecordedHints` (private, UnificationHint.lean:104): the extension's generation recorded
 /// (`recordExtGenAccess`, inside a recording computation), then its state read with
 /// `genRecorded := true`.
+/// [`get_recorded_hints`] for simp's candidate rejector (spec 022 FR16, tactics): a hint keyed by
+/// a head it compares may equate what the heads tell apart.
+pub fn recorded_hints(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
+    get_recorded_hints(m)
+}
+
 fn get_recorded_hints(
     m: &mut slean_core::rt::core_m::CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {

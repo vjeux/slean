@@ -2149,6 +2149,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-compiler-ir",
+ "slean-config",
  "slean-core",
  "slean-data",
  "slean-env",
