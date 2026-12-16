@@ -4776,7 +4776,7 @@ pub fn resolve_field_defaults(
                         // `repr inheritedDefaults` (`Array.repr` on the pairs' `Repr`)
                         slean_init::core_data::init::data::array::basic::array_repr(
                             ::lean_obj::retype(lean_calls::init::data::repr::inst_repr_prod_of_repr_tuple(
-                                lean_calls::init::meta::defs::NAME_INST_REPR.get().clone(),
+                                slean_init::lean_globals::init::meta::defs::NAME_INST_REPR.get().clone(),
                                 lean_calls::init::data::repr::inst_repr_tuple_of_repr(
                                     crate::lean_globals::lean::elab::structure::INST_REPR_STRUCT_FIELD_DEFAULT
                                         .get()

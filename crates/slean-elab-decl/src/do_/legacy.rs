@@ -1230,7 +1230,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: Syntax) -> R<LArray<Synta
     let p2 = pattern.clone();
     term_or_else(
         m,
-        |m| lean_calls::lean::elab::pattern_var::get_pattern_vars(m, pattern),
+        |m| crate::pattern_var::get_pattern_vars(m, pattern),
         |m| slean_elab::quotation::util::get_pattern_vars(m, p2),
     )
 }
@@ -1239,7 +1239,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: Syntax) -> R<LArray<Synta
 pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<Syntax>) -> R<LArray<Syntax>> {
     term_or_else(
         m,
-        |m| lean_calls::lean::elab::pattern_var::get_patterns_vars(m, patterns),
+        |m| crate::pattern_var::get_patterns_vars(m, patterns),
         |m| slean_elab::quotation::util::get_patterns_vars(m, patterns),
     )
 }

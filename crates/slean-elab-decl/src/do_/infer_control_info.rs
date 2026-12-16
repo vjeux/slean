@@ -712,7 +712,7 @@ fn term_env(m: &TermM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 /// `toString stx` (`ToString Syntax`).
 fn syntax_to_string(s: &Syntax) -> String {
     let f = lean_obj::closure::Closure::cast_ref(
-        lean_calls::init::data::format::syntax::INST_TO_STRING
+        slean_init::lean_globals::init::data::format::syntax::INST_TO_STRING
             .get()
             .as_obj(),
     )

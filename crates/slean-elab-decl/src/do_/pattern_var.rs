@@ -78,7 +78,7 @@ pub fn get_pattern_vars_ex(m: &mut TermM<'_>, pattern: TSyntax) -> R<LArray<TSyn
         |m| Ok(idents(slean_elab::quotation::util::get_pattern_vars(m, p)?)),
         |m| {
             Ok(idents(
-                lean_calls::lean::elab::pattern_var::get_pattern_vars(m, p2)?,
+                crate::pattern_var::get_pattern_vars(m, p2)?,
             ))
         },
     )
@@ -97,7 +97,7 @@ pub fn get_patterns_vars_ex(m: &mut TermM<'_>, patterns: &LArray<TSyntax>) -> R<
         },
         |m| {
             Ok(idents(
-                lean_calls::lean::elab::pattern_var::get_patterns_vars(m, &ps2)?,
+                crate::pattern_var::get_patterns_vars(m, &ps2)?,
             ))
         },
     )
@@ -162,7 +162,7 @@ pub fn get_let_decl_vars(m: &mut TermM<'_>, let_decl: TSyntax) -> R<LArray<TSynt
     }
     let s = LString::from_obj(
         Closure::cast_ref(
-            lean_calls::init::data::format::syntax::INST_TO_STRING
+            slean_init::lean_globals::init::data::format::syntax::INST_TO_STRING
                 .get()
                 .as_obj(),
         )

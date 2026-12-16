@@ -322,7 +322,7 @@ pub fn elab_match_alt(
     dm::with_ref(m, &alt_ref, |m| {
         // `DoMatchAltView := Term.MatchAltView ``doSeq`
         let k = List::from_vec(vec![name_of(&["Lean", "Parser", "Term", "doSeq"])]);
-        let r = lean_calls::lean::elab::pattern_var::collect_pattern_vars(dm::term(m), &k, alt)?;
+        let r = crate::pattern_var::collect_pattern_vars(dm::term(m), &k, alt)?;
         let (pattern_vars, alt) = r.view();
         let (pattern_vars, alt) = (pattern_vars.clone(), alt.clone());
         {
