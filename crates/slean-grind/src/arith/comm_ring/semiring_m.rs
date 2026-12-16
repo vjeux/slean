@@ -29,7 +29,11 @@ pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {
 
 /// `SemiringM.getCommSemiring`.
 pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
-    slean_version::if_4_35! { if true { return held_4_35_get_comm_semiring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
+    slean_version::if_lt_4_36! {
+        if true {
+            return Ok(super::types::v435_comm_semiring_to_sym(&get_comm_semiring_record_v435(m)?));
+        }
+    }
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.semirings().get(i) {
@@ -43,7 +47,11 @@ pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
 
 /// `SemiringM.getCommRing`: the ring of the semiring's envelope.
 pub fn get_comm_ring(m: &mut SemiringM<'_>) -> Res<CommRing> {
-    slean_version::if_4_35! { if true { return held_4_35_get_comm_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
+    slean_version::if_lt_4_36! {
+        if true {
+            return Ok(super::types::v435_comm_ring_to_sym(&get_comm_ring_record_v435(m)?));
+        }
+    }
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let ring_id = get_comm_semiring(m)?.ring_id().clone();
     match ring_id.to_small().and_then(|i| s.rings().get(i)) {
@@ -110,6 +118,14 @@ pub fn modify_comm_semiring(
     m: &mut SemiringM<'_>,
     f: impl FnOnce(CommSemiring) -> CommSemiring,
 ) -> Res<()> {
+    slean_version::if_lt_4_36! {
+        if true {
+            return modify_comm_semiring_record_v435(m, move |r| {
+                let s = f(super::types::v435_comm_semiring_to_sym(&r));
+                super::types::v435_comm_semiring_with_sym(r, &s)
+            });
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     let i = get_semiring_id(m)?.to_small().unwrap_or(usize::MAX);
     slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
@@ -121,6 +137,14 @@ pub fn modify_comm_semiring(
 
 /// `SemiringM.modifyCommRing f`: the record of the semiring's ring updated.
 pub fn modify_comm_ring(m: &mut SemiringM<'_>, f: impl FnOnce(CommRing) -> CommRing) -> Res<()> {
+    slean_version::if_lt_4_36! {
+        if true {
+            return modify_comm_ring_record_v435(m, move |r| {
+                let s = f(super::types::v435_comm_ring_to_sym(&r));
+                super::types::v435_comm_ring_with_sym(r, &s)
+            });
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::{CommSemiringApi, StateApi as ArithStateApi};
     let i = get_comm_semiring(m)?
         .ring_id()
@@ -193,6 +217,13 @@ fn denote_as_ring_expr_go(
                     ),
                 )),
             };
+            // v4.35: the atom `toQ x` as it is (no sharing, no internalization; `gen` is v4.36's).
+            slean_version::if_lt_4_36! {
+                if true {
+                    let _ = gen_;
+                    return Ok(Expr::app(to_q, v));
+                }
+            }
             let e = slean_sym::sym_m::share_common(
                 crate::handles::sym(m.inner_mut()),
                 Expr::app(to_q, v),
@@ -253,13 +284,86 @@ pub fn entry_denote_as_ring_expr_go(
     denote_as_ring_expr_go(m, &gen_, &e)
 }
 
-// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
-slean_version::if_4_35! {
-    lean_obj::import! {
-        /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommRing` on v4.35: its compiled original.
-        fn held_4_35_get_comm_ring(m: & mut SemiringM < '_ >) -> Res < CommRing > = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommRing"(m..11);
-        /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommSemiring` on v4.35: its compiled original.
-        fn held_4_35_get_comm_semiring(m: & mut SemiringM < '_ >) -> Res < CommSemiring > = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommSemiring"(m..11);
+
+// ---- v4.35 (SemiringM.lean of v4.35.0): the semiring's and its envelope ring's records live in
+// the solver's own state (`get'`) ----
+slean_version::if_lt_4_36! {
+    use super::types::CompatCommRingState as CommRingRecord;
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::StateApi as _;
+
+    /// v4.35 `SemiringM.getCommSemiring`: `(← get').semirings[semiringId]`, or the internal error.
+    pub fn get_comm_semiring_record_v435(m: &mut SemiringM<'_>) -> Res<SemiringState> {
+        let s = get_prime(m.inner_mut())?;
+        let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+        match s.semirings().get(i) {
+            Some(r) => Ok(r.clone()),
+            None => throw_error(
+                m.inner_mut(),
+                m!("`grind` internal error, invalid semiringId"),
+            ),
+        }
+    }
+
+    /// v4.35 `SemiringM.getCommRing`: `(← get').rings[(← getCommSemiring).ringId]`, or the error.
+    pub fn get_comm_ring_record_v435(m: &mut SemiringM<'_>) -> Res<CommRingRecord> {
+        let ring_id = get_comm_semiring_record_v435(m)?.ring_id().clone();
+        let s = get_prime(m.inner_mut())?;
+        match ring_id.to_small().and_then(|i| s.rings().get(i)) {
+            Some(r) => Ok(r.clone()),
+            None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+        }
+    }
+
+    /// v4.35 `SemiringM.modifyCommSemiring f`: `semirings.modify semiringId f` in `get'`.
+    pub fn modify_comm_semiring_record_v435(
+        m: &mut SemiringM<'_>,
+        f: impl FnOnce(SemiringState) -> SemiringState,
+    ) -> Res<()> {
+        let i = get_semiring_id(m)?.to_small().unwrap_or(usize::MAX);
+        modify_with(m.inner_mut(), move |s| {
+            let a = arr_modify(s.semirings(), i, f);
+            s.with_semirings(a)
+        });
+        Ok(())
+    }
+
+    /// v4.35 `SemiringM.modifyCommRing f`: `rings.modify (← getCommSemiring).ringId f` in `get'`.
+    pub fn modify_comm_ring_record_v435(
+        m: &mut SemiringM<'_>,
+        f: impl FnOnce(CommRingRecord) -> CommRingRecord,
+    ) -> Res<()> {
+        let i = get_comm_semiring_record_v435(m)?
+            .ring_id()
+            .to_small()
+            .unwrap_or(usize::MAX);
+        modify_with(m.inner_mut(), move |s| {
+            let a = arr_modify(s.rings(), i, f);
+            s.with_rings(a)
+        });
+        Ok(())
+    }
+
+    /// v4.35 `SemiringM.getCommSemiring`'s export: the record itself.
+    pub fn entry_get_comm_semiring_v435(m: &mut SemiringM<'_>) -> Res<SemiringState> {
+        get_comm_semiring_record_v435(m)
+    }
+
+    /// v4.35 `SemiringM.getCommRing`'s export: the record itself.
+    pub fn entry_get_comm_ring_v435(m: &mut SemiringM<'_>) -> Res<CommRingRecord> {
+        get_comm_ring_record_v435(m)
+    }
+
+    /// v4.35 `SemiringM.modifyCommSemiring`'s export (`f` a Lean function over the record).
+    pub fn entry_modify_comm_semiring_v435(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+        modify_comm_semiring_record_v435(m, move |x| {
+            SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        })
+    }
+
+    /// v4.35 `SemiringM.modifyCommRing`'s export (`f` a Lean function over the record).
+    pub fn entry_modify_comm_ring_v435(m: &mut SemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+        modify_comm_ring_record_v435(m, move |x| {
+            CommRingRecord::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        })
     }
 }
-// ---- end of port-drift --route v4.35 ----

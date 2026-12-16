@@ -26,7 +26,11 @@ use slean_core::rt::message::indent_expr;
 
 /// `NonCommRingM.getRing`.
 pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
-    slean_version::if_4_35! { if true { return held_4_35_nc_get_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
+    slean_version::if_lt_4_36! {
+        if true {
+            return Ok(super::types::v435_ring_to_sym(&nc_get_ring_record_v435(m)?));
+        }
+    }
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_rings().get(i) {
@@ -79,7 +83,11 @@ pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
 
 /// `NonCommSemiringM.getSemiring`.
 pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
-    slean_version::if_4_35! { if true { return held_4_35_nc_get_semiring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
+    slean_version::if_lt_4_36! {
+        if true {
+            return Ok(super::types::v435_semiring_to_sym(&nc_get_semiring_record_v435(m)?));
+        }
+    }
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_semirings().get(i) {
@@ -147,6 +155,14 @@ fn arr_modify<T: lean_obj::Value + Clone>(
 
 /// `NonCommRingM.modifyRing f`: the non-commutative ring's record in the arithmetic state updated.
 pub fn nc_modify_ring(m: &mut NonCommRingM<'_>, f: impl FnOnce(Ring) -> Ring) {
+    slean_version::if_lt_4_36! {
+        if true {
+            return nc_modify_ring_record_v435(m, move |r| {
+                let s = f(super::types::v435_ring_to_sym(&r));
+                super::types::v435_ring_with_sym(r, &s)
+            });
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
@@ -157,6 +173,14 @@ pub fn nc_modify_ring(m: &mut NonCommRingM<'_>, f: impl FnOnce(Ring) -> Ring) {
 
 /// `NonCommSemiringM.modifySemiring f`: the non-commutative semiring's record updated.
 pub fn nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: impl FnOnce(Semiring) -> Semiring) {
+    slean_version::if_lt_4_36! {
+        if true {
+            return nc_modify_semiring_record_v435(m, move |r| {
+                let s = f(super::types::v435_semiring_to_sym(&r));
+                super::types::v435_semiring_with_sym(r, &s)
+            });
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     slean_sym::arith::types::modify_arith_state(crate::handles::sym(m.inner_mut()), move |s| {
@@ -197,13 +221,79 @@ pub fn entry_nc_modify_semiring_state(m: &mut NonCommSemiringM<'_>, f: lean_obj:
     Ok(())
 }
 
-// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
-slean_version::if_4_35! {
-    lean_obj::import! {
-        /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRing` on v4.35: its compiled original.
-        fn held_4_35_nc_get_ring(m: & mut NonCommRingM < '_ >) -> Res < Ring > = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRing"(m..11);
-        /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiring` on v4.35: its compiled original.
-        fn held_4_35_nc_get_semiring(m: & mut NonCommSemiringM < '_ >) -> Res < Semiring > = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiring"(m..11);
+
+// ---- v4.35 (NonCommRingM.lean, NonCommSemiringM.lean of v4.35.0): the records live in the
+// solver's own state (`get'`) ----
+slean_version::if_lt_4_36! {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::StateApi as _;
+
+    /// v4.35 `NonCommRingM.getRing`: `(← get').ncRings[ringId]`, or the internal error.
+    pub fn nc_get_ring_record_v435(m: &mut NonCommRingM<'_>) -> Res<RingState> {
+        let s = get_prime(m.inner_mut())?;
+        let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+        match s.nc_rings().get(i) {
+            Some(r) => Ok(r.clone()),
+            None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+        }
+    }
+
+    /// v4.35 `NonCommSemiringM.getSemiring`: `(← get').ncSemirings[semiringId]`, or the error.
+    pub fn nc_get_semiring_record_v435(m: &mut NonCommSemiringM<'_>) -> Res<SemiringState> {
+        let s = get_prime(m.inner_mut())?;
+        let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+        match s.nc_semirings().get(i) {
+            Some(r) => Ok(r.clone()),
+            None => throw_error(
+                m.inner_mut(),
+                m!("`grind` internal error, invalid semiringId"),
+            ),
+        }
+    }
+
+    /// v4.35 `NonCommRingM.modifyRing f`: `ncRings.modify ringId f` in `get'`.
+    pub fn nc_modify_ring_record_v435(m: &mut NonCommRingM<'_>, f: impl FnOnce(RingState) -> RingState) {
+        let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+        modify_with(m.inner_mut(), move |s| {
+            let a = arr_modify(s.nc_rings(), i, f);
+            s.with_nc_rings(a)
+        });
+    }
+
+    /// v4.35 `NonCommSemiringM.modifySemiring f`: `ncSemirings.modify semiringId f` in `get'`.
+    pub fn nc_modify_semiring_record_v435(
+        m: &mut NonCommSemiringM<'_>,
+        f: impl FnOnce(SemiringState) -> SemiringState,
+    ) {
+        let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
+        modify_with(m.inner_mut(), move |s| {
+            let a = arr_modify(s.nc_semirings(), i, f);
+            s.with_nc_semirings(a)
+        });
+    }
+
+    /// v4.35 `NonCommRingM.getRing`'s export: the record itself.
+    pub fn entry_nc_get_ring_v435(m: &mut NonCommRingM<'_>) -> Res<RingState> {
+        nc_get_ring_record_v435(m)
+    }
+
+    /// v4.35 `NonCommSemiringM.getSemiring`'s export: the record itself.
+    pub fn entry_nc_get_semiring_v435(m: &mut NonCommSemiringM<'_>) -> Res<SemiringState> {
+        nc_get_semiring_record_v435(m)
+    }
+
+    /// v4.35 `NonCommRingM.modifyRing`'s export (`f` a Lean function over the record).
+    pub fn entry_nc_modify_ring_v435(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
+        nc_modify_ring_record_v435(m, move |x| {
+            RingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        });
+        Ok(())
+    }
+
+    /// v4.35 `NonCommSemiringM.modifySemiring`'s export (`f` a Lean function over the record).
+    pub fn entry_nc_modify_semiring_v435(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
+        nc_modify_semiring_record_v435(m, move |x| {
+            SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        });
+        Ok(())
     }
 }
-// ---- end of port-drift --route v4.35 ----

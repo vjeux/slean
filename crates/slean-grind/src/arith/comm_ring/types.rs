@@ -680,3 +680,130 @@ pub mod defaults {
         STATE.get().clone()
     }
 }
+
+// v4.35's `Lean.Meta.Tactic.Grind.Arith.CommRing.Types` keeps each (semi)ring's classification
+// (instances, cached operator functions, `one?`) in the solver's own records (`Ring`,
+// `CommRing extends Ring`, `Semiring`, `CommSemiring extends Semiring`, together with the per-goal
+// state), where v4.36 moved it to `Sym.Arith.State`. The ports read and update the classification
+// as `Sym.Arith` records; on v4.35 these views make them from the solver's records and write their
+// updates back, field for field (v4.35's `Sym.Arith` records have exactly these fields).
+slean_version::if_lt_4_36! {
+    use lean_types::lean::meta::sym::arith::types::{
+        CommRing as SymCommRing, CommRingApi as SymCommRingApi,
+        CommSemiring as SymCommSemiring, CommSemiringApi as SymCommSemiringApi, Ring as SymRing,
+        RingApi as SymRingApi, Semiring as SymSemiring, SemiringApi as SymSemiringApi,
+    };
+
+    /// v4.35: a ring record's classification as a `Sym.Arith.Ring`.
+    pub fn v435_ring_to_sym(r: &CompatRingState) -> SymRing {
+        SymRing::mk(
+            r.id().clone(),
+            r.r#type().clone(),
+            r.u().clone(),
+            r.ring_inst().clone(),
+            r.semiring_inst().clone(),
+            r.char_inst_q().clone(),
+            r.add_fn_q().clone(),
+            r.mul_fn_q().clone(),
+            r.sub_fn_q().clone(),
+            r.neg_fn_q().clone(),
+            r.pow_fn_q().clone(),
+            r.int_cast_fn_q().clone(),
+            r.nat_cast_fn_q().clone(),
+            r.one_q().clone(),
+        )
+    }
+
+    /// v4.35: a ring record with the classification `s` written back.
+    pub fn v435_ring_with_sym(r: CompatRingState, s: &SymRing) -> CompatRingState {
+        r.with_id(s.id().clone())
+            .with_type(s.r#type().clone())
+            .with_u(s.u().clone())
+            .with_ring_inst(s.ring_inst().clone())
+            .with_semiring_inst(s.semiring_inst().clone())
+            .with_char_inst_q(s.char_inst_q().clone())
+            .with_add_fn_q(s.add_fn_q().clone())
+            .with_mul_fn_q(s.mul_fn_q().clone())
+            .with_sub_fn_q(s.sub_fn_q().clone())
+            .with_neg_fn_q(s.neg_fn_q().clone())
+            .with_pow_fn_q(s.pow_fn_q().clone())
+            .with_int_cast_fn_q(s.int_cast_fn_q().clone())
+            .with_nat_cast_fn_q(s.nat_cast_fn_q().clone())
+            .with_one_q(s.one_q().clone())
+    }
+
+    /// v4.35: a commutative ring record's classification as a `Sym.Arith.CommRing`.
+    pub fn v435_comm_ring_to_sym(r: &CompatCommRingState) -> SymCommRing {
+        SymCommRing::mk(
+            v435_ring_to_sym(r.to_ring()),
+            r.inv_fn_q().clone(),
+            r.semiring_id_q().clone(),
+            r.comm_semiring_inst().clone(),
+            r.comm_ring_inst().clone(),
+            r.no_zero_div_inst_q().clone(),
+            r.field_inst_q().clone(),
+        )
+    }
+
+    /// v4.35: a commutative ring record with the classification `s` written back.
+    pub fn v435_comm_ring_with_sym(r: CompatCommRingState, s: &SymCommRing) -> CompatCommRingState {
+        let ring = v435_ring_with_sym(r.to_ring().clone(), s.to_ring());
+        r.with_to_ring(ring)
+            .with_inv_fn_q(s.inv_fn_q().clone())
+            .with_semiring_id_q(s.semiring_id_q().clone())
+            .with_comm_semiring_inst(s.comm_semiring_inst().clone())
+            .with_comm_ring_inst(s.comm_ring_inst().clone())
+            .with_no_zero_div_inst_q(s.no_zero_div_inst_q().clone())
+            .with_field_inst_q(s.field_inst_q().clone())
+    }
+
+    /// v4.35: a semiring record's classification as a `Sym.Arith.Semiring`.
+    pub fn v435_semiring_to_sym(r: &CompatSemiringState) -> SymSemiring {
+        SymSemiring::mk(
+            r.id().clone(),
+            r.r#type().clone(),
+            r.u().clone(),
+            r.semiring_inst().clone(),
+            r.add_fn_q().clone(),
+            r.mul_fn_q().clone(),
+            r.pow_fn_q().clone(),
+            r.nat_cast_fn_q().clone(),
+        )
+    }
+
+    /// v4.35: a semiring record with the classification `s` written back.
+    pub fn v435_semiring_with_sym(r: CompatSemiringState, s: &SymSemiring) -> CompatSemiringState {
+        r.with_id(s.id().clone())
+            .with_type(s.r#type().clone())
+            .with_u(s.u().clone())
+            .with_semiring_inst(s.semiring_inst().clone())
+            .with_add_fn_q(s.add_fn_q().clone())
+            .with_mul_fn_q(s.mul_fn_q().clone())
+            .with_pow_fn_q(s.pow_fn_q().clone())
+            .with_nat_cast_fn_q(s.nat_cast_fn_q().clone())
+    }
+
+    /// v4.35: a commutative semiring record's classification as a `Sym.Arith.CommSemiring`.
+    pub fn v435_comm_semiring_to_sym(r: &CompatCommSemiringState) -> SymCommSemiring {
+        SymCommSemiring::mk(
+            v435_semiring_to_sym(r.to_semiring()),
+            r.ring_id().clone(),
+            r.comm_semiring_inst().clone(),
+            r.add_right_cancel_inst_q().clone(),
+            r.to_q_fn_q().clone(),
+        )
+    }
+
+    /// v4.35: a commutative semiring record with the classification `s` written back.
+    pub fn v435_comm_semiring_with_sym(
+        r: CompatCommSemiringState,
+        s: &SymCommSemiring,
+    ) -> CompatCommSemiringState {
+        let sr = v435_semiring_with_sym(r.to_semiring().clone(), s.to_semiring());
+        r.with_to_semiring(sr)
+            .with_ring_id(s.ring_id().clone())
+            .with_comm_semiring_inst(s.comm_semiring_inst().clone())
+            .with_add_right_cancel_inst_q(s.add_right_cancel_inst_q().clone())
+            .with_to_q_fn_q(s.to_q_fn_q().clone())
+    }
+}

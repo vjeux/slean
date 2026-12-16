@@ -101,3 +101,13 @@
 >=4.37 _private.Std.Time.Format.Basic.0.Std.Time.parseWith = pending
 >=4.37 runST = pending
 # ---- end of port-drift 4.37 ----
+<=4.35 Std.Tactic.BVDecide.BVExpr.append._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.arithShiftRight._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.bin._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.const._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.extract._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.replicate._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.shiftLeft._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.shiftRight._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.un._override = hold
+<=4.35 Std.Tactic.BVDecide.BVExpr.var._override = hold

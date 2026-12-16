@@ -104,11 +104,12 @@ pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
 
 /// `RingM.getCommRing`: the ring's record in the arithmetic state.
 pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
-    slean_version::if_4_35! { if true { return held_4_35_get_comm_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
-    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     slean_version::if_lt_4_36! {
-        crate::main_result::set_last_rings_v435(s.rings().clone());
+        if true {
+            return get_comm_ring_v435(m);
+        }
     }
+    let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.rings().get(i) {
         Some(r) => Ok(r.clone()),
@@ -243,6 +244,11 @@ pub fn entry_get_next_q(
 /// `RingM.modifyCommRing f`: the ring's record in the arithmetic state updated (`Array.modify`:
 /// unchanged out of range).
 pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing) {
+    slean_version::if_lt_4_36! {
+        if true {
+            return modify_comm_ring_v435(m, f);
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     slean_sym::arith::types::modify_arith_state(sym(m.inner_mut()), move |s| {
@@ -256,6 +262,11 @@ pub fn modify_comm_ring(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing)
 
 /// `getOne`: the ring's `1` (made and recorded on first use), internalized unless already denoted.
 pub fn get_one(m: &mut RingM<'_>) -> Res<Expr> {
+    slean_version::if_lt_4_36! {
+        if true {
+            return get_one_v435(m);
+        }
+    }
     use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
     let ring = get_comm_ring(m)?.to_ring().clone();
     let one = match ring.one_q().get() {
@@ -337,11 +348,90 @@ pub fn nonzero_char_q(
     nonzero_char_q_red_arg(monad.into_obj(), monad_ring.into_obj())
 }
 
-// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
-slean_version::if_4_35! {
-    lean_obj::import! {
-        /// `Lean.Meta.Grind.Arith.CommRing.RingM.getCommRing` on v4.35: its compiled original.
-        fn held_4_35_get_comm_ring(m: & mut RingM < '_ >) -> Res < CommRing > = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRing"(m..11);
+
+// ---- v4.35 (RingM.lean of v4.35.0): the ring's record, classification and solver state together,
+// lives in the solver's own state (`get'`), not in `Sym.Arith.State` ----
+slean_version::if_lt_4_36! {
+    use super::types::{v435_comm_ring_to_sym, v435_comm_ring_with_sym};
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::StateApi as _;
+
+    /// v4.35 `RingM.getCommRing`: `(← get').rings[ringId]`, or the internal error; the record's
+    /// classification as the `Sym.Arith.CommRing` the ports read.
+    fn get_comm_ring_v435(m: &mut RingM<'_>) -> Res<CommRing> {
+        Ok(v435_comm_ring_to_sym(&get_comm_ring_record_v435(m)?))
+    }
+
+    /// v4.35 `RingM.getCommRing` itself: the solver's ring record.
+    pub fn get_comm_ring_record_v435(m: &mut RingM<'_>) -> Res<CommRingState> {
+        let s = get_prime(m.inner_mut())?;
+        let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+        match s.rings().get(i) {
+            Some(r) => Ok(r.clone()),
+            None => throw_error(m.inner_mut(), m!("`grind` internal error, invalid ringId")),
+        }
+    }
+
+    /// v4.35 `RingM.modifyCommRing f`: `modify' fun s => { s with rings := s.rings.modify ringId f }`
+    /// (unchanged out of range).
+    pub fn modify_comm_ring_record_v435(
+        m: &mut RingM<'_>,
+        f: impl FnOnce(CommRingState) -> CommRingState,
+    ) {
+        let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
+        modify_with(m.inner_mut(), move |s| {
+            let mut rings: Vec<CommRingState> = s.rings().iter().cloned().collect();
+            if let Some(r) = rings.get_mut(i) {
+                *r = f(r.clone());
+            }
+            s.with_rings(LArray::from_vec(rings))
+        });
+    }
+
+    /// `modifyCommRing` over the classification view: the update written back to the record.
+    fn modify_comm_ring_v435(m: &mut RingM<'_>, f: impl FnOnce(CommRing) -> CommRing) {
+        modify_comm_ring_record_v435(m, move |r| {
+            let s = f(v435_comm_ring_to_sym(&r));
+            v435_comm_ring_with_sym(r, &s)
+        });
+    }
+
+    /// v4.35 `getOne`: the ring's `1` when recorded; else made, recorded and internalized.
+    fn get_one_v435(m: &mut RingM<'_>) -> Res<Expr> {
+        use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
+        let ring = get_comm_ring(m)?.to_ring().clone();
+        if let Some(one) = ring.one_q().get() {
+            return Ok(one.clone());
+        }
+        let one = mk_one(
+            m,
+            ring.u().clone(),
+            ring.r#type().clone(),
+            ring.semiring_inst().clone(),
+        )?;
+        let o = one.clone();
+        modify_comm_ring(m, move |cr| {
+            let r = cr.to_ring().clone().with_one_q(LOption::some(o));
+            cr.with_to_ring(r)
+        });
+        crate::internalize::internalize_impl(
+            m.inner_mut(),
+            one.clone(),
+            Nat::small(0),
+            LOption::none(),
+        )?;
+        Ok(one)
+    }
+
+    /// v4.35 `RingM.getCommRing`'s export: the record itself (compiled callers read its state).
+    pub fn entry_get_comm_ring_v435(m: &mut RingM<'_>) -> Res<CommRingState> {
+        get_comm_ring_record_v435(m)
+    }
+
+    /// v4.35 `RingM.modifyCommRing`'s export (`f` a Lean function over the record).
+    pub fn entry_modify_comm_ring_v435(m: &mut RingM<'_>, f: lean_obj::Obj) -> Res<()> {
+        modify_comm_ring_record_v435(m, move |r| {
+            CommRingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(r.into_obj()))
+        });
+        Ok(())
     }
 }
-// ---- end of port-drift --route v4.35 ----
