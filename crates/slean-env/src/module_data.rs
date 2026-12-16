@@ -533,6 +533,94 @@ pub fn set_imported_entries(
     Ok(states)
 }
 
+/// spec 011 FR31: [`set_imported_entries`] of an extended import (`from`): each persistent
+/// extension's imported entries are the base's arrays (its modules', shared), then the later
+/// modules'; an extension registered since the base was imported gets every module's. The entries
+/// of the later modules no extension takes are kept for the passes after `[init]` declarations
+/// register extensions, as the cold import keeps them.
+fn set_imported_entries_from(
+    states: LArray<Obj>,
+    mods: &LArray<ModuleData>,
+    from: &ExtendBase,
+) -> Result<LArray<Obj>, IoError> {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    let mut states = states;
+    let ext_descrs = persistent_env_extensions();
+    let (n, nb) = (mods.len(), from.modules);
+    // by position among the extensions: whether every module's entries go to it (registered since)
+    let mut every = vec![false; ext_descrs.len()];
+    for (i, d) in ext_descrs.iter().enumerate() {
+        let ext = d.to_env_extension();
+        let base = ext
+            .idx()
+            .to_small()
+            .and_then(|idx| Some((idx, from.exts.get(idx)?.clone())))
+            .map(|(idx, s)| {
+                pees(crate::lazy_import::force(idx, s))
+                    .imported_entries()
+                    .clone()
+            })
+            .filter(|ie| ie.len() == nb);
+        let entries = match base {
+            Some(ie) => {
+                let empty = LArray::<Obj>::new();
+                LArray::from_vec(
+                    ie.iter()
+                        .cloned()
+                        .chain(std::iter::repeat_n(empty, n - nb))
+                        .collect(),
+                )
+            }
+            None => {
+                every[i] = true;
+                LArray::replicate(n, LArray::new())
+            }
+        };
+        states = crate::environment::modify_state_impl_port(ext, states, |s| {
+            pees(s).with_imported_entries(entries).into_obj()
+        });
+    }
+    let ext_name_idx = ExtByName::new(&ext_descrs, 0);
+    let place = |states: LArray<Obj>, entry_idx: usize, mod_idx: usize, e: &ImportedEntries| {
+        let d = ext_descrs
+            .get(entry_idx)
+            .expect("an index of the extensions");
+        let entries = e.snd().clone();
+        if entries.is_empty() {
+            return states;
+        }
+        crate::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+            pees(s)
+                .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
+                .into_obj()
+        })
+    };
+    let key = unplaced::key(mods);
+    let record = unplaced::recording(key);
+    let any_every = every.iter().any(|&b| b);
+    let mut left = Vec::new();
+    for (mod_idx, m) in mods.iter().enumerate() {
+        let later = mod_idx >= nb;
+        if !later && !any_every {
+            continue;
+        }
+        for e in m.entries().iter() {
+            match ext_name_idx.get(e.fst()) {
+                Some(entry_idx) if later || every[entry_idx] => {
+                    states = place(states, entry_idx, mod_idx, e)
+                }
+                Some(_) => {}
+                None if record && later => left.push((mod_idx, e.clone())),
+                None => {}
+            }
+        }
+    }
+    if record {
+        unplaced::put(key, left);
+    }
+    Ok(states)
+}
+
 /// A module's entries of one extension: its name and the entries.
 type ImportedEntries = Prod<Name, LArray<Obj>>;
 
@@ -1580,6 +1668,7 @@ fn finalize_import_v436(
         load_exts,
         level,
         is_module,
+        None,
     )
 }
 
@@ -1610,6 +1699,14 @@ pub fn extend_import(
     let Some(maps) = extended_const_maps(base, &parts, is_module) else {
         return Ok(None);
     };
+    use lean_types::lean::environment::{
+        EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+        VisibilityMapApi as _,
+    };
+    let from = ExtendBase {
+        exts: base.base().private().extensions().clone(),
+        modules: crate::environment::header(base).modules().len(),
+    };
     assemble_import(
         &parts,
         maps,
@@ -1620,8 +1717,47 @@ pub fn extend_import(
         load_exts,
         level,
         is_module,
+        Some(&from),
     )
     .map(Some)
+}
+
+/// spec 011 FR31: what an extended import's extensions continue from: the base's extension states
+/// and its number of modules (the first modules of the import).
+pub(crate) struct ExtendBase {
+    exts: LArray<Obj>,
+    modules: usize,
+}
+
+/// spec 011 FR31: the state of the persistent extension `descr` (its index `idx`, its imported
+/// entries `s`) continued from the base's, for an extension whose import is a fold over its
+/// entries (`scoped_env_extension::add_imported_continued`); `None` for the others.
+fn continued_state(
+    from: &ExtendBase,
+    descr: &Ext,
+    idx: usize,
+    s: &PersistentEnvExtensionState<Obj, Obj>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Option<Result<Obj, IoError>> {
+    use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
+    let base = crate::lazy_import::force(idx, from.exts.get(idx)?.clone());
+    let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&base);
+    let later = LArray::from_vec(
+        s.imported_entries()
+            .iter()
+            .skip(from.modules)
+            .map(|es| LArray::<lean_types::lean::scoped_env_extension::Entry<Obj>>::from_obj(es.clone().into_obj()))
+            .collect(),
+    );
+    let r = crate::scoped_env_extension::add_imported_continued(
+        descr.name(),
+        base.state(),
+        &later,
+        ctx,
+    )?;
+    Some(r.map(|state| {
+        PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), state).into_obj()
+    }))
 }
 
 /// What `finalizeImport` reads of an import's modules, in its order: each module, its main data
@@ -1844,6 +1980,7 @@ fn assemble_import(
     load_exts: bool,
     level: OLeanLevel,
     is_module: bool,
+    from: Option<&ExtendBase>,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -1930,7 +2067,10 @@ fn assemble_import(
     );
     // The entries this pass cannot place, kept for the loop's later passes (see `unplaced`).
     let _unplaced = unplaced::record(&md_arr);
-    let extensions = set_imported_entries(exts.clone(), md_arr.clone(), Nat::small(0))?;
+    let extensions = match from {
+        Some(f) => set_imported_entries_from(exts.clone(), &md_arr, f)?,
+        None => set_imported_entries(exts.clone(), md_arr.clone(), Nat::small(0))?,
+    };
     let server_is_main = level != OLeanLevel::Server;
     let ir_base_exts = set_imported_ir_entries(exts.clone(), LArray::from_vec(ir_data))?;
     let server_base_exts = if server_is_main {
@@ -1961,7 +2101,7 @@ fn assemble_import(
         env = lean_calls::init::system::io::mark_persistent(env);
     }
     if load_exts {
-        env = finalize_persistent_extensions(env, md_arr, opts.clone())?;
+        env = finalize_loop(md_arr, opts.clone(), 0, env, from)?;
         if leak_env {
             env = lean_calls::init::system::io::mark_persistent(env);
         }
@@ -2201,9 +2341,22 @@ pub fn finalize_persistent_extensions_loop(
     i: lean_obj::Nat,
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
+    let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    finalize_loop(mods, opts, i, env, None)
+}
+
+/// [`finalize_persistent_extensions_loop`], the extensions of an extended import (spec 011 FR31)
+/// continuing from the base's states where their import is a fold (`continued_state`).
+fn finalize_loop(
+    mods: LArray<ModuleData>,
+    opts: lean_types::lean::data::options::Options,
+    i: usize,
+    env: LeanEnvironment,
+    from: Option<&ExtendBase>,
+) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::environment::ContextApi;
     let mut env = env;
-    let mut i = i.to_u64().map_or(usize::MAX, |i| i as usize);
+    let mut i = i;
     let init_attr = Name::str(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
@@ -2273,8 +2426,10 @@ pub fn finalize_persistent_extensions_loop(
                 Obj::boxed(0),
             ))
         };
-        let slot = match lazy_state {
-            Some(thunk) => {
+        let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
+        let slot = match (continued, lazy_state) {
+            (Some(r), _) => r?,
+            (None, Some(thunk)) => {
                 if lazy == crate::lazy_import::Mode::Check {
                     let eager = sequential().map_err(IoError::from_obj)?;
                     let eager = PersistentEnvExtensionState::<Obj, Obj>::mk(
@@ -2290,7 +2445,7 @@ pub fn finalize_persistent_extensions_loop(
                 }
                 thunk
             }
-            None => {
+            (None, None) => {
                 let r = match prefetch.as_mut() {
                     Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
                         Some(r) => r,
