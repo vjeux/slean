@@ -660,25 +660,6 @@ fn lrat_trim_refuses() {
     assert_eq!(cert_of_lrat(refused[5], false), None);
 }
 
-/// spec 028 FR6: a real solver proof checked against its DIMACS problem (the portfolio's check),
-/// and a wrong problem refused.
-#[test]
-fn lrat_check_dimacs() {
-    use super::check_dimacs;
-    // (x1 | x2) & (x1 | !x2) & (!x1 | x2) & (!x1 | !x2), refuted by resolution.
-    let dimacs = b"p cnf 2 4\n1 2 0\n1 -2 0\n-1 2 0\n-1 -2 0\n";
-    let proof = b"5 1 0 1 2 0\n6 0 5 3 4 0\n";
-    assert_eq!(check_dimacs(dimacs, proof), Some(true));
-    // Without the last clause the hint names nothing: invalid.
-    assert_eq!(
-        check_dimacs(b"p cnf 2 3\n1 2 0\n1 -2 0\n-1 2 0\n", proof),
-        Some(false)
-    );
-    // A clause left open, or a word that is not a number: unreadable.
-    assert_eq!(check_dimacs(b"p cnf 2 1\n1 2\n", proof), None);
-    assert_eq!(check_dimacs(b"p cnf 2 1\n1 x 0\n", proof), None);
-}
-
 /// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.36.0 writes it: atoms shifted by one, a space
 /// after each literal, the header's variable count one past the largest atom (`1` for no
 /// literal), empty clauses kept.
@@ -694,7 +675,7 @@ fn dimacs_writer_cases() {
     let mut w = DimacsWriter::new();
     assert!(w.clause([(0, false)]));
     assert_eq!(w.finish(), b"p cnf 1 1\n-1 0\n");
-    // What the writer writes, the checker's reader reads back.
+    // The four clauses over two atoms a refutation reads back.
     let mut w = DimacsWriter::new();
     for c in [
         [(0, true), (1, true)],
@@ -705,8 +686,8 @@ fn dimacs_writer_cases() {
         assert!(w.clause(c));
     }
     assert_eq!(
-        super::check_dimacs(&w.finish(), b"5 1 0 1 2 0\n6 0 5 3 4 0\n"),
-        Some(true)
+        w.finish(),
+        b"p cnf 2 4\n1 2 0\n1 -2 0\n-1 2 0\n-1 -2 0\n".to_vec()
     );
 }
 

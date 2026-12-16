@@ -194,14 +194,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "What leanchecker's fast path did: declarations accepted, modules read, or why it replayed.",
     ),
     e(
-        "sat-inprocess",
-        "In-process CaDiCaL's identity evidence: the binary run too, and whether its answers match (JSON lines).",
-    ),
-    e(
-        "sat-bitblast",
-        "The flat bitblaster against Std's compiled one, per tactic call (JSON lines).",
-    ),
-    e(
         "record",
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
@@ -272,14 +264,6 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "aot-charge",
         "Ahead-of-time code charging the heartbeats the interpreter would spend.",
-    ),
-    e(
-        "sat-inprocess",
-        "`External.satQuery` with CaDiCaL in process; the `cadical` binary runs instead (spec 028 FR5).",
-    ),
-    e(
-        "sat-bitblast",
-        "slean-sat's flat bitblaster; Std's compiled code runs instead (spec 028 FR9).",
     ),
     e(
         "aot-inline",
@@ -456,14 +440,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "check-show",
         "The failures `slean check --olean` lists (default 50).",
-    ),
-    e(
-        "sat-portfolio",
-        "CaDiCaL instances raced per query, at most 64 (default 1: no portfolio; spec 028 FR6).",
-    ),
-    e(
-        "sat-cache",
-        "A directory: solver answers are kept there and reused (opt-in; spec 028 FR8).",
     ),
     e(
         "record-trace-ext",

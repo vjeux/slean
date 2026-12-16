@@ -2021,9 +2021,9 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-config",
  "slean-leanobj",
  "slean-rt",
+ "slean-rt-core",
  "slean-sat",
  "slean-version",
 ]
@@ -2093,7 +2093,6 @@ dependencies = [
 name = "slean-sym"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-calls",
  "lean-containers",
  "lean-obj",

@@ -308,7 +308,8 @@ enum Cnf {
     Dimacs(Vec<u8>),
 }
 
-/// `AIG.toCNF entry` by Std's compiled code.
+/// `AIG.toCNF entry` by Std's code: slean-init's port on v4.36, the compiled original where
+/// slean-init's ports-compat holds it (spec 036 FR4).
 fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
     slean_version::if_else_ge_4_36!({
         {
@@ -359,16 +360,14 @@ fn flat_dimacs(
     w.finish()
 }
 
-/// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's, unless it declines the expression or
-/// Lean's AIG is wanted. `SLEAN_LOG=sat-bitblast=<file>` also runs Std's compiled bitblaster
-/// and `toCNF` and appends a JSON line comparing the two (spec 028 FR9's identity log).
+/// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's (spec 028 FR9), unless it declines the
+/// expression (a number beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
+/// slean-init's port of Std's bitblaster builds.
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
-    use lean_obj::Value;
-    use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
     // spec 036 FR4: slean-sat-lean's flat bitblaster is built from v4.36 only (BVDecide and
     // slean-sat-lean's ports are held on <= v4.35).
     let flat = slean_version::if_else_ge_4_36!({
-        if !graphviz && slean_sat_lean::bitblast::enabled() {
+        if !graphviz {
             slean_sat_lean::bitblast::read(bv_expr)
         } else {
             None
@@ -379,20 +378,6 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     }});
     if let Some((p, root)) = flat {
         let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
-        if let Some(log) = slean_config::log("sat-bitblast") {
-            let entry = std_bitblast(bv_expr);
-            let lean_cnf = lean_to_cnf(&entry);
-            let lean_dimacs = crate::bv_decide::lrat::cert::dimacs_bytes(lean_cnf.as_obj());
-            let ours = flat_dimacs(&aig, out);
-            let line = format!(
-                "{{\"nodes\":{},\"lean_nodes\":{},\"dimacs_bytes\":{},\"same_cnf\":{}}}\n",
-                aig.len(),
-                entry.aig().decls().len(),
-                ours.len(),
-                lean_dimacs == ours,
-            );
-            log.write(&line);
-        }
         return Blasted::Flat(aig, out);
     }
     Blasted::Lean(std_bitblast(bv_expr))

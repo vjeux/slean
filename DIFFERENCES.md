@@ -51,6 +51,10 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 `maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command. The replay memos of `whnf` and unification on terms with free variables (spec 027 FR12, FR13) charge a replayed call the heartbeats its recorded run took; under a limit they replay only while at least an eighth of it is left, so near the limit real work decides where it is hit (`SLEAN_TUNE=whnf-memo-limited=0` keeps them to commands without a limit).
 
+## `bv_decide` proofs past 32-bit sizes
+
+`bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) rejects what slean-sat's flat buffers cannot hold: an expression with a width, length, count or variable index past 2^32, an LRAT problem with an atom beyond 2^31 − 2, or 2^32 clauses, words or RAT hint groups. Stock Lean tries such an input, building a node per bit or an assignment per atom, and needs tens of GiB of memory for it. Every other input gets stock Lean's verdict (spec 028 FR3).
+
 ## Errors in interpreted code called from compiled code
 
 Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.

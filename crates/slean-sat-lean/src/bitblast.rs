@@ -313,9 +313,14 @@ pub fn read(expr: &BVLogicalExpr) -> Option<(Problem, BoolId)> {
     Some((r.p, root))
 }
 
-/// The flat verdict of `verifyBVExpr`; `None` when the original must decide.
-fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> Option<bool> {
-    let (p, root) = read(bv)?;
+/// The flat verdict of `verifyBVExpr`. An expression beyond the arenas (a width, length, count or
+/// variable index past 2^32) or a formula beyond the buffer is false (spec 028 FR3,
+/// DIFFERENCES.md): Lean's bitblaster would build a node per bit. A certificate slean-sat's parser
+/// rejects is one Lean's rejects (spec 028 FR2).
+fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
+    let Some((p, root)) = read(bv) else {
+        return false;
+    };
     let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
     let bytes = cert.as_str().as_bytes();
     let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.len() + bytes.len() / 3);
@@ -332,18 +337,7 @@ fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> Option<bool> {
     // spec 001 FR5: a heartbeat per node and per clause, where Lean's bitblaster allocates
     // several objects for each.
     lean_obj::charge(aig.len() as u64 + clauses);
-    if !ok {
-        return None;
-    }
-    slean_sat::lrat::parse(bytes, &mut prob).ok()?;
-    Some(crate::lrat::check_charged(&prob))
-}
-
-/// Whether the flat bitblaster runs: `SLEAN_OFF=sat-bitblast` switches it off, and both callers
-/// run Std's compiled code.
-pub fn enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| !slean_config::off("sat-bitblast"))
+    ok && slean_sat::lrat::parse(bytes, &mut prob).is_ok() && crate::lrat::check_charged(&prob)
 }
 
 /// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
@@ -355,10 +349,5 @@ type CertArg<'a> = slean_version::if_else_ge_4_36!({ LString } else { &'a LStrin
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
 pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
     let cert_ref: &LString = slean_version::if_else_ge_4_36!({ &cert } else { cert });
-    if enabled()
-        && let Some(v) = verify_flat(&bv, cert_ref)
-    {
-        return v;
-    }
-    crate::exports::std_tactic_bvdecide_reflect::originals::verify_bv_expr(bv, cert)
+    verify_flat(&bv, cert_ref)
 }

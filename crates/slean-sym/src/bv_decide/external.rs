@@ -205,26 +205,19 @@ pub fn sat_query_dimacs(
             None => Ok(()),
         }
     };
-    // perf-sat (spec 028 FR5): the bundled CaDiCaL in process, opt-in (external_in_process).
+    // perf-sat (spec 028 FR5): the bundled CaDiCaL in process (external_in_process).
     if super::external_in_process::enabled()
         && super::external_in_process::is_bundled(solver_path.to_string().as_str())
-    {
-        let mut external = |m: &mut CoreM<'_>, proof: &str| {
-            write_problem(m)?;
-            let proof = lean_types::init::system::file_path::FilePath::mk(LString::new(proof));
-            sat_query_external(m, solver_path, problem_path, &proof, timeout, &cli_args)
-        };
-        if let Some(r) = super::external_in_process::sat_query(
+        && let Some(r) = super::external_in_process::sat_query(
             m,
             problem_path.to_string().as_str(),
             dimacs,
             proof_output.to_string().as_str(),
             timeout,
             &cli_args,
-            &mut external,
-        )? {
-            return Ok(r);
-        }
+        )?
+    {
+        return Ok(r);
     }
     write_problem(m)?;
     sat_query_external(

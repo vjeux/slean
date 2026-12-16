@@ -448,13 +448,6 @@ fn run_external_with(
                 }
             };
             let bytes = dimacs_bytes(cnf);
-            // `SLEAN_LOG=sat-inprocess`: the size of the text written.
-            if crate::bv_decide::external_in_process::logging() {
-                crate::bv_decide::external_in_process::log_line(&format!(
-                    "{{\"dimacs_bytes\":{}}}\n",
-                    bytes.len()
-                ));
-            }
             if in_process {
                 return Ok(Some(bytes));
             }
