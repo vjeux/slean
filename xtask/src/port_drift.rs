@@ -249,6 +249,8 @@ struct Counts {
     entries: usize,
     decls: usize,
     changed: usize,
+    /// Differ only in comments, layout or `public`/`private`/`@[expose]`.
+    cosmetic: usize,
     removed: usize,
     unlocated: usize,
 }
@@ -267,6 +269,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let base = slean_version::LeanMinor::parse(&flag("--base").unwrap_or("4.36".into()))?;
     let only = flag("--crate");
     let show_diff = args.iter().any(|a| a == "--diff");
+    let show_brief = args.iter().any(|a| a == "--brief");
     let write_compat = args.iter().any(|a| a == "--write-compat");
     if args.iter().any(|a| a == "--route") {
         let held = held_with_rust_callers(&PathBuf::from("."), target, only.as_deref(), false)?;
@@ -396,6 +399,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1}): unchanged, but it uses `{h}`, a helper of its module that changed, {} entries\n",
                     entries.len()
                 ));
+            } else if btext != ttext && cosmetic(&btext) == cosmetic(&ttext) {
+                // Only comments, layout or `public`/`private`/`@[expose]` differ: nothing to port.
+                c.cosmetic += 1;
             } else if btext != ttext {
                 c.changed += 1;
                 held.entry(krate.clone()).or_default().extend(
@@ -409,7 +415,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     "- {krate}: `{r}` ({module}:{bl0}-{bl1} → {tmodule}:{tl0}-{tl1}), {} entries\n",
                     entries.len()
                 ));
-                if show_diff {
+                if show_brief {
+                    details.push_str(&line_diff(
+                        &btext,
+                        &ttext,
+                        base.minor_str(),
+                        target.minor_str(),
+                    ));
+                } else if show_diff {
                     details.push_str(&format!(
                         "```lean\n-- {}\n{btext}-- {}\n{ttext}```\n",
                         base.minor_str(),
@@ -421,25 +434,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         table.push((krate.clone(), c));
     }
     println!(
-        "Ported declarations whose Lean source differs between {} and {}:\n\n| crate | entries | declarations | changed | removed | unlocated |\n|---|--:|--:|--:|--:|--:|",
+        "Ported declarations whose Lean source differs between {} and {}:\n\n| crate | entries | declarations | changed | cosmetic | removed | unlocated |\n|---|--:|--:|--:|--:|--:|--:|",
         base.minor_str(),
         target.minor_str()
     );
     let mut total = Counts::default();
     for (krate, c) in &table {
         println!(
-            "| {krate} | {} | {} | {} | {} | {} |",
-            c.entries, c.decls, c.changed, c.removed, c.unlocated
+            "| {krate} | {} | {} | {} | {} | {} | {} |",
+            c.entries, c.decls, c.changed, c.cosmetic, c.removed, c.unlocated
         );
         total.entries += c.entries;
         total.decls += c.decls;
         total.changed += c.changed;
+        total.cosmetic += c.cosmetic;
         total.removed += c.removed;
         total.unlocated += c.unlocated;
     }
     println!(
-        "| total | {} | {} | {} | {} | {} |\n",
-        total.entries, total.decls, total.changed, total.removed, total.unlocated
+        "| total | {} | {} | {} | {} | {} | {} |\n",
+        total.entries, total.decls, total.changed, total.cosmetic, total.removed, total.unlocated
     );
     print!("{details}");
     // An `# unreferenced` declaration has no port entry, but Rust may still stand in for it (a
@@ -957,7 +971,7 @@ fn changed_helpers(
             .split_whitespace()
             .take(12)
             .any(|w| matches!(w, "def" | "abbrev" | "theorem" | "opaque"));
-        let changed = is_def && tt.as_deref() != Some(bt.as_str());
+        let changed = is_def && tt.as_deref().map(cosmetic) != Some(cosmetic(&bt));
         by_module
             .entry(m.clone())
             .or_default()
@@ -1132,4 +1146,88 @@ fn is_local_helper(decl: &str, decls: &HashMap<String, (String, Range)>) -> bool
 /// and four characters or more (not a local `go` or `aux`).
 fn is_helper_name(t: &str) -> bool {
     t.len() >= 4 && t.chars().next().is_some_and(|c| c.is_lowercase())
+}
+
+/// A declaration's source with what does not change its behavior left out (spec 036 FR4): its
+/// comments, blank lines, runs of spaces after a line's indentation (kept: Lean's layout is
+/// indentation-sensitive) and the `public`, `private` and `@[expose]` markers, which change its
+/// visibility, not what it does. Two versions equal here have nothing to port.
+fn cosmetic(text: &str) -> String {
+    let mut out = String::new();
+    for line in strip_comments(text).lines() {
+        let indent = line.len() - line.trim_start().len();
+        let words: Vec<&str> = line
+            .split_whitespace()
+            .filter(|w| !matches!(*w, "public" | "private" | "@[expose]"))
+            .collect();
+        if words.is_empty() {
+            continue;
+        }
+        out.push_str(&" ".repeat(indent));
+        out.push_str(
+            &words
+                .join(" ")
+                .replace("@[expose, ", "@[")
+                .replace(", expose]", "]"),
+        );
+        out.push('\n');
+    }
+    out
+}
+
+/// The lines that differ between a declaration's two sources, as a unified diff without context
+/// (`-` the base's, `+` the target's), from their longest common subsequence of lines.
+fn line_diff(a: &str, b: &str, base: &str, target: &str) -> String {
+    let (x, y): (Vec<&str>, Vec<&str>) = (a.lines().collect(), b.lines().collect());
+    // lcs[i][j]: the longest common subsequence of x[i..] and y[j..].
+    let mut lcs = vec![vec![0u32; y.len() + 1]; x.len() + 1];
+    for i in (0..x.len()).rev() {
+        for j in (0..y.len()).rev() {
+            lcs[i][j] = if x[i] == y[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+    let mut out = format!("```diff\n--- {base}\n+++ {target}\n");
+    let (mut i, mut j) = (0, 0);
+    while i < x.len() || j < y.len() {
+        if i < x.len() && j < y.len() && x[i] == y[j] {
+            i += 1;
+            j += 1;
+        } else if i < x.len() && (j == y.len() || lcs[i + 1][j] >= lcs[i][j + 1]) {
+            out.push_str(&format!("-{}\n", x[i]));
+            i += 1;
+        } else {
+            out.push_str(&format!("+{}\n", y[j]));
+            j += 1;
+        }
+    }
+    out.push_str("```\n");
+    out
+}
+
+#[cfg(test)]
+mod cosmetic_tests {
+    /// spec 036 FR4: a declaration whose versions differ only in comments, layout or visibility
+    /// markers has nothing to port; one with a changed argument does.
+    #[test]
+    fn a_visibility_or_comment_change_is_no_change_to_port() {
+        let a = "/-- doc -/\ndef f (x : Nat) : Nat :=\n  x  +  1 -- note\n";
+        let b = "@[expose] public def f (x : Nat) : Nat :=\n\n  x + 1\n";
+        assert_eq!(super::cosmetic(a), super::cosmetic(b));
+        let c = "def f (x : Nat) : Nat :=\n  x + 2\n";
+        assert_ne!(super::cosmetic(a), super::cosmetic(c));
+        // Indentation is kept: Lean's layout is indentation-sensitive.
+        let d = "def f (x : Nat) : Nat :=\nx + 1\n";
+        assert_ne!(super::cosmetic(b), super::cosmetic(d));
+    }
+
+    /// spec 036 FR4: `--brief` shows only the lines that differ.
+    #[test]
+    fn a_brief_diff_shows_only_the_lines_that_differ() {
+        let d = super::line_diff("a\nb\nc\n", "a\nB\nc\n", "4.36", "4.35");
+        assert_eq!(d, "```diff\n--- 4.36\n+++ 4.35\n-b\n+B\n```\n");
+    }
 }
