@@ -35,6 +35,21 @@ fn runtime_version_consts_match_selected_minor() {
     assert_eq!(slean_rt::lean::lean_unbox(max_objs), 255);
 }
 
+/// spec 036 FR3: `lean.h`'s other `Lean.IR.Checker` limits of <= v4.35, which slean-rt-std exports
+/// there (v4.34's compiled checker calls them when its module initializes): the scalar area,
+/// the largest constructor tag and the word size.
+#[test]
+fn checker_limits_match_lean_h() {
+    use slean_rt_std::string as s;
+    let n = |x: lean_obj::Nat| x.to_u64().unwrap();
+    assert_eq!(
+        n(s::get_max_ctor_scalars_size(lean_obj::Obj::boxed(0))),
+        1024
+    );
+    assert_eq!(n(s::get_max_ctor_tag(lean_obj::Obj::boxed(0))), 243);
+    assert_eq!(n(s::get_usize_size(lean_obj::Obj::boxed(0))), 8);
+}
+
 /// spec 036 FR3: `String.data` (`lean_string_data`) round-trips ASCII and multi-byte UTF-8 via `String.mk`.
 #[test]
 fn string_data_roundtrip_utf8() {

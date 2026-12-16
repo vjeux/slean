@@ -17,6 +17,9 @@ slean_version::if_else_ge_4_36!({
         native fn lean_string_data(s: lean_obj::LString) -> lean_types::List<lean_types::Boxed<u32>> = crate::string::data;
         native fn lean_decode_lossy_utf8(a: &lean_obj::LByteArray) -> lean_obj::LString = crate::string::decode_lossy_utf8;
         native fn lean_get_max_ctor_fields(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_fields;
+        native fn lean_get_max_ctor_scalars_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_scalars_size;
+        native fn lean_get_max_ctor_tag(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_tag;
+        native fn lean_get_usize_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_usize_size;
     }
 });
 

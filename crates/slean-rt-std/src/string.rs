@@ -145,6 +145,23 @@ pub fn get_max_ctor_fields(_u: lean_obj::Obj) -> Nat {
     Nat::small(256)
 }
 
+/// `lean_get_max_ctor_scalars_size` (<= v4.35 `lean.h`, `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`;
+/// spec 036 FR3): `Lean.IR.Checker`'s `getMaxCtorScalarsSize`, which v4.34's compiled checker
+/// calls at its module's initialization (the v4.34 `leanchecker` aborted without it).
+pub fn get_max_ctor_scalars_size(_u: lean_obj::Obj) -> Nat {
+    Nat::small(1024)
+}
+
+/// `lean_get_max_ctor_tag` (<= v4.35 `lean.h`, `LeanMaxCtorTag = 243`; spec 036 FR3).
+pub fn get_max_ctor_tag(_u: lean_obj::Obj) -> Nat {
+    Nat::small(243)
+}
+
+/// `lean_get_usize_size` (<= v4.35 `lean.h`, `sizeof(size_t)`; spec 036 FR3).
+pub fn get_usize_size(_u: lean_obj::Obj) -> Nat {
+    Nat::small(std::mem::size_of::<usize>())
+}
+
 /// `String.toUTF8 s` (`lean_string_to_utf8`, owned in >= v4.36).
 pub fn to_utf8(s: LString) -> LByteArray {
     LByteArray::from_slice(s.as_bytes())

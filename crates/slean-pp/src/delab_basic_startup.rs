@@ -27,6 +27,7 @@ fn name(parts: &[&str]) -> Name {
 // spec 036 FR4: v4.37 renumbered these initFns' lambdas (xtask import-drift): held there, the compiled
 // initFns register the attributes.
 slean_version::if_lt_4_37! {
+slean_version::if_else_ge_4_35!({
 lean_obj::import! {
     pap fn delab_on_added_pap() -> Closure =
         "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 6;
@@ -35,6 +36,20 @@ lean_obj::import! {
     pap fn app_unexpander_eval_key_pap() -> Closure =
         "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed" / 5;
 }
+} else {
+// spec 036 FR4: v4.33 and v4.34 name `delabAttribute`'s initFn, and so its lambdas, by hygiene
+// hash 1489834770 (v4.35's `evalKey` records completion info, which renamed it 3103770728); the
+// v4.35 names left `appUnexpanderAttribute`'s `onAdded` on the gate build's unresolved-symbol trap,
+// which every `notation` (an `@[app_unexpander]`) called.
+lean_obj::import! {
+    pap fn delab_on_added_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1489834770____hygCtx___hyg_2____boxed" / 6;
+    pap fn delab_eval_key_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1489834770____hygCtx___hyg_2____boxed" / 5;
+    pap fn app_unexpander_eval_key_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed" / 5;
+}
+});
 }
 
 /// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
