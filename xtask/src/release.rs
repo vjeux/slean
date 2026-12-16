@@ -608,7 +608,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hex(&h.finalize()))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -793,6 +793,15 @@ fn build(args: &Args) -> Result<(), String> {
         tag.lean,
         minor.source_tarball_sha256()
     );
+    // spec 035 FR4, DEC-9: leantar and mimalloc's header from their own projects' releases, pinned,
+    // as Lean's build takes them (the default Lean version; the others keep the stock copy's).
+    if tag.lean == LEAN_VERSION {
+        let wrote = crate::release_src::install_third_party(&stage, &tag.lean, platform)?;
+        eprintln!(
+            "release: {} from their projects' pinned releases",
+            wrote.join(", ")
+        );
+    }
     // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
     // (`xtask slean --library-from-source`) gives the release its core, every module's `.slean`
     // and `.ilean`, in place of the stock copy's.
@@ -1560,6 +1569,18 @@ fn core_from_source(toolchain_lib: &Path, stage_lib: &Path) -> Result<usize, Str
             }
             std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
         }
+    }
+    // spec 035 FR4: the static archives users' programs link, built with the library.
+    for a in crate::library_src::STATIC_ARCHIVES {
+        let (from, to) = (toolchain_lib.join(a), stage_lib.join(a));
+        if !from.is_file() {
+            return Err(format!(
+                "spec 035 FR4: {} lacks lib/lean/{a}, which a library built from source has: rebuild it",
+                toolchain_lib.display()
+            ));
+        }
+        let _ = std::fs::remove_file(&to);
+        std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
     }
     let mut left = Vec::new();
     let mut files = Vec::new();
@@ -4045,7 +4066,15 @@ mod tests {
         }
         put(tc.join(slean_db::native::STORE_FILE), "a store");
         put(tc.join(".slean-library-from-source"), "key");
-        put(stage.join("libInit.a"), "kept");
+        put(stage.join("libInit.a"), "stock");
+        put(stage.join("libStd.a"), "stock");
+        put(stage.join("libleanshared.so"), "kept");
+        assert!(
+            core_from_source(&tc, &stage).is_err(),
+            "a library built from source without its static archives"
+        );
+        put(tc.join("libInit.a"), "from source");
+        put(tc.join("libStd.a"), "from source");
         assert_eq!(
             native_modules(&tc).unwrap(),
             [tc.join("Init/Prelude.slean"), tc.join("Lake/Build.slean")]
@@ -4065,11 +4094,17 @@ mod tests {
                 "Init/Prelude.slean",
                 "Lake/Build.ilean",
                 "Lake/Build.slean",
-                "libInit.a"
+                "libInit.a",
+                "libStd.a",
+                "libleanshared.so"
             ]
         );
         assert_eq!(
             std::fs::read_to_string(stage.join("Init/Prelude.ilean")).unwrap(),
+            "from source"
+        );
+        assert_eq!(
+            std::fs::read_to_string(stage.join("libStd.a")).unwrap(),
             "from source"
         );
         put(stage.join("Std/Data.olean"), "stock");

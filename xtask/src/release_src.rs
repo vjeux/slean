@@ -227,9 +227,198 @@ pub fn install(
     Ok(files.len())
 }
 
+/// spec 035 FR4, DEC-9: an upstream release asset a release carries, pinned by SHA-256: the
+/// archive at `url`, and in it the file `member`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Asset {
+    pub url: &'static str,
+    pub sha256: &'static str,
+    pub member: &'static str,
+}
+
+/// An [`Asset`] and where it goes in a release (`to`, relative), executable or not.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    pub asset: Asset,
+    pub to: &'static str,
+    pub executable: bool,
+}
+
+/// leantar v0.1.20 (digama0/leangz's release), the version Lean v4.33 to v4.36's builds download
+/// (`LEANTAR_VERSION`), for `platform`.
+fn leantar_0_1_20(platform: Platform) -> Asset {
+    match platform {
+        Platform::Linux => Asset {
+            url: "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-x86_64-unknown-linux-musl.tar.gz",
+            sha256: "1789878731efbd6eb56515dbe511f7836547defde237cf5e4b29e78eaedaeb86",
+            member: "leantar-v0.1.20-x86_64-unknown-linux-musl/leantar",
+        },
+        Platform::LinuxAarch64 => Asset {
+            url: "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-aarch64-unknown-linux-musl.tar.gz",
+            sha256: "aa84767faad11c42cdd2462321c7d3667a8e17e3f03fed54324261eb4cb5daff",
+            member: "leantar-v0.1.20-aarch64-unknown-linux-musl/leantar",
+        },
+        Platform::Darwin => Asset {
+            url: "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-x86_64-apple-darwin.tar.gz",
+            sha256: "c4fd3b4fcf15dee4744f4e2e4ae4d77826bd6814e609a9f9445eda3f3c6a6ff8",
+            member: "leantar-v0.1.20-x86_64-apple-darwin/leantar",
+        },
+        Platform::DarwinAarch64 => Asset {
+            url: "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-aarch64-apple-darwin.tar.gz",
+            sha256: "8729d67038b3444b778609a13c26187f512bf89c76ebfd4a607370300cba3ddb",
+            member: "leantar-v0.1.20-aarch64-apple-darwin/leantar",
+        },
+        Platform::Windows => Asset {
+            url: "https://github.com/digama0/leangz/releases/download/v0.1.20/leantar-v0.1.20-x86_64-pc-windows-msvc.zip",
+            sha256: "7bb21a0a8d152da25863ad53039edddf5fd656b9d7be298b221f4565027f8cc7",
+            member: "leantar-v0.1.20-x86_64-pc-windows-msvc/leantar.exe",
+        },
+    }
+}
+
+/// mimalloc v3.4.5's header (microsoft/mimalloc's tag), which Lean v4.35 to v4.37 build with and
+/// install beside `lean.h`.
+const MIMALLOC_3_4_5: Asset = Asset {
+    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.4.5.tar.gz",
+    sha256: "19a43af0645c57d348e729d5b31e23e912582911bb1047f795790834d3416221",
+    member: "mimalloc-3.4.5/include/mimalloc.h",
+};
+
+/// spec 035 FR4, DEC-9: what a release of Lean `lean` on `platform` takes from other projects'
+/// releases, as Lean's own build does (its `CMakeLists.txt`): `leantar` and mimalloc's header.
+/// Pinned for the default Lean version only so far.
+pub fn third_party(lean: &str, platform: Platform) -> Result<[Placed; 2], String> {
+    if lean != crate::release::LEAN_VERSION {
+        return Err(format!(
+            "spec 035 FR4: no pinned leantar and mimalloc for Lean v{lean}"
+        ));
+    }
+    Ok([
+        Placed {
+            asset: leantar_0_1_20(platform),
+            to: if platform == Platform::Windows {
+                "bin/leantar.exe"
+            } else {
+                "bin/leantar"
+            },
+            executable: true,
+        },
+        Placed {
+            asset: MIMALLOC_3_4_5,
+            to: "include/lean/mimalloc.h",
+            executable: false,
+        },
+    ])
+}
+
+/// `asset`'s member, from its archive fetched (with curl) and verified into `cache`, or found
+/// there verified; extracted with `tar` (which reads zip archives too on macOS and Windows).
+fn fetch(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
+    let dir = cache.join(asset.sha256);
+    let name = asset.url.rsplit('/').next().unwrap_or("asset");
+    let archive = dir.join(name);
+    let verified = |p: &Path| -> bool {
+        std::fs::read(p).is_ok_and(|b| {
+            use sha2::Digest;
+            crate::release::hex(&sha2::Sha256::digest(&b)) == asset.sha256
+        })
+    };
+    if !verified(&archive) {
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let part = dir.join(format!("{name}.part.{}", std::process::id()));
+        slean_cdn::curl(Path::new("curl"), asset.url, &part, false)?;
+        if !verified(&part) {
+            let _ = std::fs::remove_file(&part);
+            return Err(format!(
+                "spec 035 FR4: {} does not have its pinned SHA-256 {}",
+                asset.url, asset.sha256
+            ));
+        }
+        std::fs::rename(&part, &archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    }
+    let out = dir.join("x");
+    let member = out.join(asset.member);
+    if !member.is_file() {
+        std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+        let st = std::process::Command::new("tar")
+            .arg("-xf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&out)
+            .arg(asset.member)
+            .status()
+            .map_err(|e| format!("tar: {e}"))?;
+        if !st.success() || !member.is_file() {
+            return Err(format!(
+                "tar -xf {} {}: {st}",
+                archive.display(),
+                asset.member
+            ));
+        }
+    }
+    Ok(member)
+}
+
+/// spec 035 FR4, DEC-9: writes into `stage` what a release of Lean `lean` on `platform` takes from
+/// other projects' releases ([`third_party`]), in place of a stock copy's; cached under
+/// `~/.cache/slean/release-deps`. Returns what it wrote.
+pub fn install_third_party(
+    stage: &Path,
+    lean: &str,
+    platform: Platform,
+) -> Result<Vec<&'static str>, String> {
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let cache = PathBuf::from(home).join(".cache/slean/release-deps");
+    let mut wrote = Vec::new();
+    for p in third_party(lean, platform)? {
+        let from = fetch(&p.asset, &cache)?;
+        let to = stage.join(p.to);
+        let _ = std::fs::remove_file(&to);
+        copy(&from, &to)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = if p.executable { 0o755 } else { 0o644 };
+            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(mode))
+                .map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        wrote.push(p.to);
+    }
+    Ok(wrote)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR4, DEC-9: the upstream assets a v4.36.0 release carries are the ones Lean's own
+    /// build downloads (leantar v0.1.20 for each platform, mimalloc v3.4.5's header), pinned; the
+    /// other Lean versions have none pinned yet.
+    #[test]
+    fn third_party_assets_are_leans_own_pinned() {
+        for p in [
+            Platform::Linux,
+            Platform::LinuxAarch64,
+            Platform::Darwin,
+            Platform::DarwinAarch64,
+            Platform::Windows,
+        ] {
+            let [leantar, mimalloc] = third_party("4.36.0", p).unwrap();
+            assert!(
+                leantar
+                    .asset
+                    .url
+                    .starts_with("https://github.com/digama0/leangz/releases/download/v0.1.20/"),
+                "{p:?}"
+            );
+            assert_eq!(leantar.asset.sha256.len(), 64);
+            assert!(leantar.executable && leantar.to.starts_with("bin/leantar"));
+            assert_eq!(p == Platform::Windows, leantar.to.ends_with(".exe"));
+            assert_eq!(mimalloc.to, "include/lean/mimalloc.h");
+            assert_eq!(mimalloc.asset.member, "mimalloc-3.4.5/include/mimalloc.h");
+        }
+        assert!(third_party("4.35.0", Platform::Linux).is_err());
+    }
 
     /// spec 035 FR4: Lean v4.36.0's `version.h.in` and `config.h.in` filled in for Linux are the
     /// files of Lean's own v4.36.0 Linux release, byte for byte; a release candidate gets its special
