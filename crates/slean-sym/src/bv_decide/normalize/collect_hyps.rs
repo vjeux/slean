@@ -410,8 +410,19 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
     match target.view() {
         TargetView::MvarIdTarget { mvar } => {
             let s = m.inner_mut().inner_mut().inner_mut();
-            let g = crate::util::preprocess_mvar(s, mvar.clone())?;
-            let (_, g) = sym_by_contradiction(s, g)?;
+            let g = slean_version::if_else_ge_4_36!({
+                {
+                    let g = crate::util::preprocess_mvar(s, mvar.clone())?;
+                    let (_, g) = sym_by_contradiction(s, g)?;
+                    g
+                }
+            } else {
+                // v4.35: `symByContradiction` first, then `Sym.preprocessMVar`.
+                {
+                    let (_, g) = sym_by_contradiction(s, mvar.clone())?;
+                    crate::util::preprocess_mvar(s, g)?
+                }
+            });
             let t = Target::mvar_id_target(g.clone());
             m.state().update(|st| st.with_target(t));
             let s = m.inner_mut().inner_mut().inner_mut();

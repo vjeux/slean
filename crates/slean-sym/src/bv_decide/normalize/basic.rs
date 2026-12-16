@@ -798,7 +798,10 @@ pub(crate) fn empty_caches() -> Caches {
 
 /// `PreProcessM.dropPassCaches`: the passes' caches dropped, unless the context keeps them.
 pub fn drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
-    let keep = slean_version::if_else_ge_4_36!({ m.ctx().keep_caches() } else { false });
+    // v4.35: `if !(← isPushMode) then setCaches {}`.
+    let keep = slean_version::if_else_ge_4_36!({ m.ctx().keep_caches() } else {
+        slean_version::if_else_ge_4_35!({ mode_is_push(m.ctx().mode()) } else { false })
+    });
     if !keep {
         set_caches(m, empty_caches());
     }

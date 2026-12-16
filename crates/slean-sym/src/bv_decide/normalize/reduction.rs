@@ -53,6 +53,7 @@ fn eval_ground(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     crate::d_simp::eval_ground::eval_ground(d, &EvalStepConfig::mk(Nat::small(255)), e)
 }
 
+slean_version::if_ge_4_36! {
 fn dsimp_match(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     crate::d_simp::reduce::dsimp_match(d, &e)
 }
@@ -60,15 +61,26 @@ fn dsimp_match(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 fn dsimp_proj_prime(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     crate::bv_decide::normalize::procs::entry_dsimp_proj_q(d, e)
 }
+}
 
-const PRE: [DSimproc; 6] = [
-    eval_ground,
-    crate::d_simp::reduce::zeta,
-    crate::d_simp::reduce::zeta_delta_all,
-    crate::d_simp::reduce::beta,
-    dsimp_match,
-    dsimp_proj_prime,
-];
+/// The `pre` simprocs, in order; v4.35's stop at `beta` (no `dsimpMatch >> dsimpProj'`).
+const PRE: &[DSimproc] = slean_version::if_else_ge_4_36!({
+    &[
+        eval_ground,
+        crate::d_simp::reduce::zeta,
+        crate::d_simp::reduce::zeta_delta_all,
+        crate::d_simp::reduce::beta,
+        dsimp_match,
+        dsimp_proj_prime,
+    ]
+} else {
+    &[
+        eval_ground,
+        crate::d_simp::reduce::zeta,
+        crate::d_simp::reduce::zeta_delta_all,
+        crate::d_simp::reduce::beta,
+    ]
+});
 
 /// `reductionPass.run'`.
 pub fn reduction_run(m: &mut PreProcessM<'_>) -> Res<bool> {
@@ -76,7 +88,7 @@ pub fn reduction_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     let config = Config::mk(cfg.max_steps().clone(), true);
     let pre = Closure::from_monadic_fn::<DSimpFamily>(1, |d, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        and_then(d, &PRE, e)
+        and_then(d, PRE, e)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });

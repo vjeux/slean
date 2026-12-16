@@ -127,17 +127,19 @@ fn solver_cli_args(mode: SolverMode, binary_proofs: bool) -> Vec<String> {
         sat_options_to_args(&sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs))
     } else {
         {
-            let cfg = match mode {
-                SolverMode::Proof => "unsat",
-                SolverMode::Counterexample => "sat",
-                SolverMode::Default => "default",
+            // v4.35's `satQuery`: `--lrat`, `--binary={binaryProofs}` (a `Bool`), `--quiet`,
+            // `--shrink=0`, then `solverModeFlags mode`.
+            let mode_flag = match mode {
+                SolverMode::Proof => "--unsat",
+                SolverMode::Counterexample => "--sat",
+                SolverMode::Default => "--default",
             };
             vec![
-                flag(cfg),
-                flag("lrat"),
-                flag("quiet"),
-                flag_value("shrink", 0),
-                flag_value("binary", u32::from(binary_proofs)),
+                "--lrat".to_string(),
+                format!("--binary={binary_proofs}"),
+                "--quiet".to_string(),
+                "--shrink=0".to_string(),
+                mode_flag.to_string(),
             ]
         }
     })

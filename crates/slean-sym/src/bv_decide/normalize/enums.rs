@@ -40,9 +40,27 @@ pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
     }
 }
 
-/// `mkRealizedName env declName suffix`: `declName.suffix`, private.
+/// `mkRealizedName env declName suffix`: `declName.suffix`, private (v4.35: `Name.str declName
+/// suffix`, public).
 pub fn mk_realized_name(env: &LeanEnvironment, decl_name: &Name, suffix: &str) -> Name {
-    slean_core::modifiers::mk_private_name(env, Name::str(decl_name.clone(), LString::new(suffix)))
+    slean_version::if_else_ge_4_36!({
+        slean_core::modifiers::mk_private_name(env, Name::str(decl_name.clone(), LString::new(suffix)))
+    } else {
+        {
+            let _ = env;
+            Name::str(decl_name.clone(), LString::new(suffix))
+        }
+    })
+}
+
+/// v4.35's `let .str p s := fn | …; if s != enumToBitVecSuffix then …`: the enum a function
+/// named `p.enumToBitVec` translates.
+#[allow(dead_code)]
+fn enum_of_to_bit_vec_name(f: &Name) -> Option<Name> {
+    match f.view() {
+        NameView::Str { pre, str: s } if s.as_str() == ENUM_TO_BIT_VEC_SUFFIX => Some(pre.clone()),
+        _ => None,
+    }
 }
 
 /// `isRealizedName?.isSupportedSuffix s`.
@@ -122,7 +140,13 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         use slean_core::rt::core_m::CoreOps;
         d.meta_m().inner().env()
     };
-    let Some(p) = enum_to_bit_vec_type_q(&env, f) else {
+    let p = slean_version::if_else_ge_4_36!({ enum_to_bit_vec_type_q(&env, f) } else {
+        {
+            let _ = &env;
+            enum_of_to_bit_vec_name(f)
+        }
+    });
+    let Some(p) = p else {
         return Ok(rfl());
     };
     if !super::procs::is_enum_type(d.meta_m_mut(), &p)? {
@@ -1323,17 +1347,31 @@ fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<Option<(Name, Expr)>> 
         },
         _ => None,
     };
+    // v4.35: `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
+    let parts = slean_version::if_else_ge_4_36!({ parts } else {
+        parts.filter(|(f, _)| matches!(f.view(), NameView::Str { .. }))
+    });
     let Some((f, val)) = parts else {
+        let (line, col) = slean_version::if_else_ge_4_36!({ (534, 43) } else { (503, 58) });
         return slean_meta::imports::panic_meta(
             meta(m),
             &format!("{PRIVATE}.enumsPass.postprocess"),
             MODULE,
-            534,
-            43,
+            line,
+            col,
             UNREACHABLE,
         );
     };
-    Ok(enum_to_bit_vec_type_q(&env_of(meta(m)), &f).map(|t| (t, val)))
+    slean_version::if_else_ge_4_36!({
+        Ok(enum_to_bit_vec_type_q(&env_of(meta(m)), &f).map(|t| (t, val)))
+    } else {
+        {
+            let NameView::Str { pre, .. } = f.view() else {
+                unreachable!("filtered above")
+            };
+            Ok(Some((pre.clone(), val)))
+        }
+    })
 }
 
 /// `getConstInfoInduct constName`.
