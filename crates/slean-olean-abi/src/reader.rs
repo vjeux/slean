@@ -19,7 +19,7 @@ pub use slean_olean::header::HEADER_SIZE;
 
 /// A loaded region: the whole file's bytes at `buffer` (a mapping at `base_addr` when
 /// `is_mmap`), and its root object.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Loaded {
     pub root: *mut lean_object,
     pub buffer: *mut u8,
@@ -82,6 +82,149 @@ impl Drop for Fd {
     }
 }
 
+// ----- spec 011 FR32: regions shared by the imports of a process -----
+
+/// spec 011 FR32: what a region file is now, as [`read_file_with`] reads it: its directory's
+/// archive's entry (the archive's identity, the entry's place and base address, its source file's
+/// identity), or the file's identity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    File(FileId),
+    Archived {
+        archive: FileId,
+        offset: u64,
+        size: u64,
+        base_addr: u64,
+        source: FileId,
+    },
+}
+
+/// The [`Source`] of the region file `path`; `None` when there is none.
+fn source_of(path: &str) -> Option<Source> {
+    match crate::archive::lookup(path) {
+        Some((a, e)) => Some(Source::Archived {
+            archive: a.id(),
+            offset: e.offset,
+            size: e.size,
+            base_addr: e.base_addr,
+            source: e.source,
+        }),
+        None => FileId::of_path(path.as_bytes()).map(Source::File),
+    }
+}
+
+/// spec 011 FR32: a region a read loaded under [`Policy::DATA`], which later reads of the same
+/// unchanged file with the same dependencies share: its file, what the file was, the dependency
+/// regions it was read with (their addresses, in order), what it loaded, and how many reads hold it.
+struct SharedRegion {
+    path: Box<[u8]>,
+    source: Source,
+    deps: Vec<usize>,
+    loaded: Loaded,
+    refs: usize,
+}
+
+// SAFETY: the raw pointers of a loaded region are addresses of a mapping (or a buffer) that stays
+// until its last holder releases it; the table only hands them out under its lock.
+unsafe impl Send for SharedRegion {}
+
+/// The shared regions by their buffer's address, and the latest one of each file.
+#[derive(Default)]
+struct SharedRegions {
+    by_buffer: rustc_hash::FxHashMap<usize, SharedRegion>,
+    latest: rustc_hash::FxHashMap<Box<[u8]>, usize>,
+}
+
+fn shared() -> &'static std::sync::Mutex<SharedRegions> {
+    static S: OnceLock<std::sync::Mutex<SharedRegions>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// How many reads a region an earlier read loaded served (spec 011 FR32).
+static SHARED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// spec 011 FR32: the region an earlier read of `path` loaded, when the file is what it was then and
+/// `deps` are the regions it was read with, in order: held once more, nothing mapped, read,
+/// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
+fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
+    let &buffer = shared().lock().unwrap().latest.get(path.as_bytes())?;
+    // what the file is now, outside the lock (a `stat`, or the archive's lookup)
+    let now = source_of(path)?;
+    let mut t = shared().lock().unwrap();
+    let r = t.by_buffer.get_mut(&buffer)?;
+    let same_deps =
+        r.deps.len() == deps.len() && r.deps.iter().zip(deps).all(|(a, d)| *a == d.begin);
+    if r.source != now || !same_deps {
+        return None;
+    }
+    r.refs += 1;
+    SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // the identity of the file read, as a read records it
+    if let Source::File(id) | Source::Archived { source: id, .. } = now {
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), id);
+    }
+    Some(r.loaded)
+}
+
+/// spec 011 FR32: notes the region a read of `path` loaded (its file then `source`, its dependencies
+/// `deps`) for later reads of the file to share, when it was read as data (not as a snapshot whose
+/// closures made it an image's).
+fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded) {
+    let data = validated()
+        .lock()
+        .unwrap()
+        .get(&(loaded.buffer as usize))
+        .is_some_and(|v| v.policy == Policy::DATA);
+    if !data {
+        return;
+    }
+    let mut t = shared().lock().unwrap();
+    let key: Box<[u8]> = path.as_bytes().into();
+    t.latest.insert(key.clone(), loaded.buffer as usize);
+    t.by_buffer.insert(
+        loaded.buffer as usize,
+        SharedRegion {
+            path: key,
+            source,
+            deps: deps.iter().map(|d| d.begin).collect(),
+            loaded: *loaded,
+            refs: 1,
+        },
+    );
+}
+
+/// spec 011 FR32: one holder of the region at `buffer` lets it go: whether it was the last, its
+/// bytes then to be released and everything kept by their address forgotten (true for a region no
+/// read shared).
+pub fn shared_release(buffer: *mut u8) -> bool {
+    let mut t = shared().lock().unwrap();
+    let Some(r) = t.by_buffer.get_mut(&(buffer as usize)) else {
+        return true;
+    };
+    r.refs -= 1;
+    if r.refs > 0 {
+        return false;
+    }
+    let r = t.by_buffer.remove(&(buffer as usize)).expect("present");
+    if t.latest.get(&r.path) == Some(&(buffer as usize)) {
+        t.latest.remove(&r.path);
+    }
+    true
+}
+
+/// spec 011 FR32: how many reads the region at `buffer` is held by (0 for one no read shares).
+pub fn shared_holders(buffer: *mut u8) -> usize {
+    shared()
+        .lock()
+        .unwrap()
+        .by_buffer
+        .get(&(buffer as usize))
+        .map_or(0, |r| r.refs)
+}
+
 /// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
 ///
 /// # Safety
@@ -110,14 +253,6 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
-/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
-/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
-/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
-/// message.
-///
-/// # Safety
-/// `deps` must describe regions that stay loaded as long as the result is used.
 /// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
 /// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
 /// archived regions alike.
@@ -143,7 +278,45 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
     Ok((header[5], base as usize))
 }
 
+/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
+/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
+/// message. A file this process already read as data, unchanged since and with the same `deps`, is
+/// that read's region, held once more until each read frees it (spec 011 FR32).
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
 pub unsafe fn read_file_with(
+    path: &str,
+    deps: Vec<RegionView>,
+    policy: Policy,
+) -> Result<Loaded, String> {
+    // spec 011 FR32: an unchanged file a read of this process loaded as data is that read's region
+    // (heap images and snapshots with closures are read each time: slean-image releases its own)
+    if policy.allow_code {
+        // SAFETY: the caller's contract.
+        return unsafe { read_file_fresh(path, deps, policy) };
+    }
+    if let Some(l) = shared_read(path, &deps) {
+        return Ok(l);
+    }
+    let source = source_of(path);
+    let dep_views = deps.clone();
+    // SAFETY: the caller's contract.
+    let loaded = unsafe { read_file_fresh(path, deps, policy) }?;
+    // what the file was before the read is what it is now: the read's region stands for it
+    if let Some(source) = source.filter(|s| source_of(path) == Some(*s)) {
+        shared_note(path, source, &dep_views, &loaded);
+    }
+    Ok(loaded)
+}
+
+/// [`read_file_with`]'s read of the file (or its archive's entry), shared by no earlier read.
+///
+/// # Safety
+/// [`read_file_with`]'s contract.
+unsafe fn read_file_fresh(
     path: &str,
     deps: Vec<RegionView>,
     policy: Policy,
@@ -964,13 +1137,15 @@ fn note_read(at_base: bool, walked: bool) {
 
 /// What this process's region reads were (spec 038 FR4's `SLEAN_LOG=region-stats`): how many
 /// regions it read, how many of them it relocated (mapped or read away from their base address),
-/// and how many it walked to validate.
-pub fn read_counts() -> (u64, u64, u64) {
+/// how many it walked to validate, and how many reads a region an earlier read loaded served
+/// (spec 011 FR32, counted apart from the others).
+pub fn read_counts() -> (u64, u64, u64, u64) {
     use std::sync::atomic::Ordering::Relaxed;
     (
         READS[0].load(Relaxed),
         READS[1].load(Relaxed),
         READS[2].load(Relaxed),
+        SHARED_READS.load(Relaxed),
     )
 }
 

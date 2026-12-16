@@ -2061,7 +2061,7 @@ type SmokeStep<'a> = (
     Option<Bar>,
 );
 
-/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked>` of an import
+/// spec 038 FR4: `SLEAN_LOG=region-stats`'s `region-reads <read> <relocated> <walked> <shared>` of an import
 /// that loads its image: none walked and at most one region in a hundred relocated, the rest read in
 /// place (v4.36.0-slean.1.5.0: 12,095 read, 0 relocated on Linux, 40 on macOS). A store read twice
 /// (Dec 15: the second read of each core module's parts relocated, 19,352 read and 7,257
@@ -2080,8 +2080,10 @@ fn region_reads_in_place(stderr: &str) -> Result<(), String> {
                 .map_err(|_| format!("`{line}`: not a count"))
         })
         .collect::<Result<_, _>>()?;
-    let [read, relocated, walked] = n[..] else {
-        return Err(format!("`{line}`: expected three counts"));
+    // a release before spec 011 FR32's shared regions reports three counts
+    let (read, relocated, walked) = match n[..] {
+        [read, relocated, walked] | [read, relocated, walked, _] => (read, relocated, walked),
+        _ => return Err(format!("`{line}`: expected three or four counts")),
     };
     if walked > 0 || relocated * 100 > read {
         return Err(format!(
@@ -3763,6 +3765,10 @@ mod tests {
             .is_ok()
         );
         assert!(region_reads_in_place("region-reads 12095 40 0").is_ok());
+        assert!(
+            region_reads_in_place("region-reads 12095 0 0 7").is_ok(),
+            "shared reads"
+        );
         let twice = region_reads_in_place("region-reads 19353 7257 0").unwrap_err();
         assert!(twice.contains("7257 of 19353"), "{twice}");
         assert!(region_reads_in_place("region-reads 12095 0 3").is_err());
