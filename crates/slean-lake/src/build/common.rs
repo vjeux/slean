@@ -420,21 +420,20 @@ impl<'a> TraceText<'a> {
         (self.peek()? == c).then(|| self.pos += 1)
     }
 
-    /// A string without escapes or control characters (any of them: `None`).
+    /// A string without escapes or control characters (any of them: `None`). Its end is searched
+    /// for over the bytes (the position stays out of the loop).
     fn plain_str(&mut self) -> Option<&'a str> {
         self.eat(b'"')?;
         let start = self.pos;
-        loop {
-            match *self.bytes().get(self.pos)? {
-                b'"' => {
-                    self.pos += 1;
-                    return Some(&self.s[start..self.pos - 1]);
-                }
-                b'\\' => return None,
-                c if c < 0x20 => return None,
-                _ => self.pos += 1,
-            }
+        let rest = self.bytes().get(start..)?;
+        let n = rest
+            .iter()
+            .position(|&c| c == b'"' || c == b'\\' || c < 0x20)?;
+        if rest[n] != b'"' {
+            return None;
         }
+        self.pos = start + n + 1;
+        Some(&self.s[start..start + n])
     }
 
     /// `true` or `false`.
@@ -451,16 +450,15 @@ impl<'a> TraceText<'a> {
 
     /// Past a string from its opening quote, escapes included.
     fn skip_string(&mut self) -> Option<()> {
-        self.pos += 1;
+        let b = self.bytes();
+        let mut i = self.pos + 1;
         loop {
-            match *self.bytes().get(self.pos)? {
-                b'\\' => self.pos += 2,
-                b'"' => {
-                    self.pos += 1;
-                    return Some(());
-                }
-                _ => self.pos += 1,
+            i += b.get(i..)?.iter().position(|&c| c == b'"' || c == b'\\')?;
+            if b[i] == b'"' {
+                self.pos = i + 1;
+                return Some(());
             }
+            i += 2;
         }
     }
 
@@ -1424,7 +1422,9 @@ pub(crate) fn build_file_prime_in(
     let trace_file = path(&format!("{}.trace", path_string(&file)));
     let ce = lean_obj::closure::Closure::from_fn(2, |args| {
         let p = FilePath::cast_ref(&args[0]);
-        Obj::boxed(usize::from(slean_init::system::init::system::io::path_exists(p)))
+        Obj::boxed(usize::from(
+            slean_init::system::init::system::io::path_exists(p),
+        ))
     })
     .into_obj();
     let gm = lean_obj::closure::Closure::from_fn(2, |args| {
@@ -1889,7 +1889,9 @@ pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -
 fn file_instances() -> (Obj, Obj) {
     let ce = Closure::from_fn(2, |args| {
         let p = FilePath::cast_ref(&args[0]);
-        Obj::boxed(usize::from(slean_init::system::init::system::io::path_exists(p)))
+        Obj::boxed(usize::from(
+            slean_init::system::init::system::io::path_exists(p),
+        ))
     })
     .into_obj();
     let gm = Closure::from_fn(2, |args| {
@@ -3408,7 +3410,14 @@ mod tests {
         )
         .expect("a trace with a log");
         let entries = LArray::<Obj>::cast_ref(log.ctor().unwrap().field(2)).clone();
-        let entry = |i: usize| entries.get(i).unwrap().ctor().map(|c| (LString::cast_ref(c.field(0)).as_str().to_string(), c.u8(0))).unwrap();
+        let entry = |i: usize| {
+            entries
+                .get(i)
+                .unwrap()
+                .ctor()
+                .map(|c| (LString::cast_ref(c.field(0)).as_str().to_string(), c.u8(0)))
+                .unwrap()
+        };
         assert_eq!(entries.len(), 2);
         assert_eq!(entry(0), ("m".to_string(), 2));
         assert_eq!(entry(1), ("é".to_string(), 0));
