@@ -334,10 +334,10 @@ fn get_linter_options<M: OpenDeclM>(m: &mut M) -> lean_types::lean::linter::init
     use lean_types::lean::linter::init::{LinterOptions, LinterSetsStateApi as _};
     let env = m.get_env();
     let opts = m.get_options();
-    let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
+    let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let state = slean_core::rt::compat::persistent_ext_get_state(
-        lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+        crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
             .get()
             .clone(),
         ext,
@@ -366,7 +366,7 @@ fn log_lint<M: OpenDeclM>(
         MessageData::tagged(
             opt.name().clone(),
             MessageData::tagged(
-                lean_calls::lean::linter::init::LINTER_MESSAGE_TAG
+                crate::lean_globals::lean::linter::init::LINTER_MESSAGE_TAG
                     .get()
                     .clone(),
                 MessageData::compose(msg, disable),
@@ -388,7 +388,7 @@ fn check_ambiguous_open<M: OpenDeclM>(
     use lean_types::lean::data::open_decl::OpenDeclView;
     let opt = ambiguous_open::LINTER_AMBIGUOUS_OPEN.get();
     let lo = get_linter_options(m);
-    if !lean_calls::lean::linter::init::get_linter_value(opt, &lo) {
+    if !crate::linter::entries::get_linter_value(opt, &lo) {
         return Ok(());
     }
     let SyntaxView::Ident {

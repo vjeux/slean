@@ -849,7 +849,7 @@ pub fn run_frontend(
                     LOption::none(),
                     LArray::new(),
                 );
-                let env = lean_calls::lean::linter::persistent_lint_log::record_lints(
+                let env = crate::linter::persistent_lint_log::entries::record_lints(
                     lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
                     Value::from_obj(caps[2].clone()),
                     &command_lints,

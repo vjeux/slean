@@ -1236,7 +1236,7 @@ pub fn elab_let_fun_decl(
     let msg = slean_data::vocab::message::message_of_format(Format::text(LString::new(
         "`let_fun` has been deprecated in favor of `have`",
     )));
-    let opt = lean_calls::lean::linter::deprecated::DEPRECATED
+    let opt = crate::lean_globals::lean::linter::deprecated::DEPRECATED
         .get()
         .clone();
     crate::term::term_elab_m::with_ref(m, &stx.clone(), move |m| {

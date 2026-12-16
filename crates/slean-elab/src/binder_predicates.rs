@@ -32,9 +32,9 @@ pub fn check_binder_predicate(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), 
     let msg = LString::new("binder predicate");
     let name = arg(stx, 4);
     if slean_init::core_data::init::meta::defs::syntax_is_none(&name) {
-        lean_calls::lean::linter::missing_docs::lint(m, arg(stx, 3), msg)?;
+        crate::linter::missing_docs::entries::lint(m, arg(stx, 3), msg)?;
     } else {
-        lean_calls::lean::linter::missing_docs::lint_named(m, arg(&arg(&name, 0), 3), msg)?;
+        crate::linter::missing_docs::entries::lint_named(m, arg(&arg(&name, 0), 3), msg)?;
     }
     Ok(())
 }

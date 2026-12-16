@@ -66,9 +66,9 @@ fn name_of_comps(comps: &Obj) -> Option<Name> {
     let mut n = Name::anonymous();
     for c in LArray::<Obj>::cast_ref(comps).iter() {
         n = match c.unbox() {
-            Some(i) => lean_calls::init::prelude::mk_num(n, Nat::small(i)),
+            Some(i) => slean_init::core_data::init::prelude::name_mk_num(n, Nat::small(i)),
             None if c.tag() == Some(slean_rt::lean::LeanString as u8) => {
-                lean_calls::init::prelude::mk_str(n, LString::cast_ref(c).clone())
+                slean_init::core_data::init::prelude::name_mk_str(n, LString::cast_ref(c).clone())
             }
             None => return None,
         };
