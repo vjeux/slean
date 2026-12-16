@@ -511,7 +511,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "nbe-region-from",
-        "The values a fast-kernel session holds before the weak head normal forms of closed values are regions, rolled back when they end (spec 014 FR30; default 1048576, 2^20; 0: every one, as the tests that check rollbacks run; a number past every session's size: none).",
+        "The values a fast-kernel session holds before the weak head normal forms of closed values are regions, rolled back when they end (spec 014 FR30; by default none; 0: every one, as the tests that check rollbacks run).",
     ),
     e(
         "nbe-heavy-budget-mib",

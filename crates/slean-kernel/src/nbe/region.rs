@@ -4,7 +4,7 @@
 //! `decide +kernel` certificate) holds every value of the computation at once, most of them
 //! dead as soon as they were used (the instances and recursor steps between a closed
 //! predicate's application and its `Bool`: the CFSG closure's certificates held up to 8.7 GiB a
-//! worker). Once a session holds [`region_from`] values (2^20 by default), the weak head normal form of a
+//! worker). Once a session holds [`region_from`] values (none by default), the weak head normal form of a
 //! closed value is computed in a region: its marks are the lengths of the arenas (values, their
 //! memos and spines, environments and frames, big numbers, the local context) and
 //! of an undo log, which records from then on every write to what was there before (a memo field
@@ -55,16 +55,16 @@ const MAX_CARRIED_MEMOS: usize = 64;
 const MAX_REGIONS: u32 = 256;
 
 /// The values a session holds before its weak head normal forms of closed values are regions
-/// (`SLEAN_TUNE=nbe-region-from`; 2^20 by default, a value past every session's size for none).
-/// From 2^20 values (on one quiet 88-core box): the RH export
-/// (`--cold-proofs`, 8 threads) 12.99 → 11.00 GiB and 5:56 → 5:45; the FLT export (32 threads)
-/// 15.53 → 14.55 GiB at the same check time; a CFSG run's certificates gave back 1.2 G values in
-/// four declarations; a `C2013N` certificate of `Fin` values over proofs its regions made (which
-/// they keep) 8% to 13% slower. The Mathlib export at -j 8: 417.0–418.3 G instructions:u without,
-/// 418.1–418.4 G with.
+/// (`SLEAN_TUNE=nbe-region-from`; none by default). From 2^20 values (on one quiet 88-core
+/// box): the RH export (`--cold-proofs`, 8 threads) 12.99 → 11.00 GiB and 5:56 → 5:45, the FLT
+/// export 15.53 → 14.55 GiB at the same check time, a CFSG run's certificates gave back 1.2 G
+/// values in four declarations; but two other CFSG declarations (`M12Std.Yosh.gen_normalizes`,
+/// `ExcE6CWCard.SMC_Lc._proof_1_1`) took more than 1,800 s for 0.25 s and 2.1 s without,
+/// computing again what their rollbacks forgot (the evaluation caches' entries for what they
+/// made), so regions stay off by default.
 pub(super) fn region_from() -> usize {
     static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *S.get_or_init(|| slean_config::tune::<usize>("nbe-region-from").unwrap_or(1 << 20))
+    *S.get_or_init(|| slean_config::tune::<usize>("nbe-region-from").unwrap_or(usize::MAX))
 }
 
 /// A region's marks: the lengths it rolls back to. (Not the level substitutions: see the module's documentation.)

@@ -3031,6 +3031,14 @@ mod buffers_tests {
         assert_eq!(w.big_bytes, before + (big.bits() as usize).div_ceil(8) + 16);
     }
 
+    /// spec 014 FR30: regions are off by default (`nbe-region-from` unset).
+    #[test]
+    fn regions_are_off_by_default() {
+        if slean_config::tune::<usize>("nbe-region-from").is_none() {
+            assert_eq!(super::region::region_from(), usize::MAX);
+        }
+    }
+
     /// spec 014 FR30: regions open in a session of few values holding many big numbers' digits,
     /// and a region that made big numbers of many digits is rolled back, few values as it made.
     #[test]
