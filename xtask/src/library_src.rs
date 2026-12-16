@@ -21,13 +21,13 @@ name = "lean4"
 bootstrap = true
 defaultTargets = ["Init", "Std", "Lean", "LeanExport", "Lake", "LakeMain", "LeanChecker", "LeanIR", "Leanc"]
 buildType = "release"
-buildDir = "{build}"
-srcDir = "{src}"
+buildDir = {build}
+srcDir = {src}
 irDir = "lib/temp"
 leanLibDir = "lib/lean"
 nativeLibDir = "lib/lean"
 moreLeanArgs = ["-Dinterpreter.prefer_native=false", "-Dpp.rawOnError=true"]
-moreLeancArgs = ["-I", "{include}"]
+moreLeancArgs = ["-I", {include}]
 leanOptions.linter.coreInternal = true
 leanOptions.linter.redundantVisibility = true
 
@@ -72,10 +72,24 @@ defaultFacets = ["leanArts"]
 name = "Leanc"
 defaultFacets = ["leanArts"]
 "#,
-        build = build.display(),
-        src = src.display(),
-        include = include.display(),
+        build = toml_string(build),
+        src = toml_string(src),
+        include = toml_string(include),
     )
+}
+
+/// `p` as a TOML basic string: quoted, with its backslashes (Windows' separators) and quotes escaped.
+fn toml_string(p: &Path) -> String {
+    let mut out = String::from("\"");
+    for c in p.display().to_string().chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// spec 004 FR31: the sources Lean's build configures before compiling them (`configure_file(...
@@ -150,7 +164,9 @@ pub(crate) struct LibraryBuild {
 /// The key of a library build: the toolchain's `lean` (its content: a binary that elaborates
 /// differently builds again; Lake's traces only know the version line, which slean keeps).
 fn toolchain_key(toolchain: &Path) -> Result<String, String> {
-    let lean = toolchain.join("bin/lean");
+    let lean = toolchain
+        .join("bin")
+        .join(format!("lean{}", std::env::consts::EXE_SUFFIX));
     let lean = std::fs::canonicalize(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
     let bytes = std::fs::read(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
     Ok(format!(
@@ -220,7 +236,7 @@ pub(crate) fn build_and_install(
     .map_err(|e| e.to_string())?;
     // One `lake` run in `out` with the build's environment, its output in `out/<log>`.
     let lake = |args: &[&str], log: &str| -> Result<(), String> {
-        let mut cmd = Command::new(bin.join("lake"));
+        let mut cmd = Command::new(bin.join(format!("lake{}", std::env::consts::EXE_SUFFIX)));
         cmd.args(args).current_dir(out).env_clear();
         for (k, v) in build_env(
             path.clone(),
@@ -228,6 +244,15 @@ pub(crate) fn build_and_install(
             std::env::var_os("SLEAN_LOG"),
         ) {
             cmd.env(k, v);
+        }
+        // Windows: what its processes need of the system's environment (Winsock and the C runtime read
+        // `SystemRoot`; temporary files go to `TEMP`, `TMP`; `USERPROFILE` is the home directory).
+        if cfg!(windows) {
+            for k in ["SystemRoot", "TEMP", "TMP", "USERPROFILE"] {
+                if let Some(v) = std::env::var_os(k) {
+                    cmd.env(k, v);
+                }
+            }
         }
         // The caller's own additions (`xtask bootstrap`'s measuring pass: `SLEAN_B0_IR`, its log).
         for (k, v) in extra_env {
@@ -416,6 +441,19 @@ mod tests {
         );
         assert!(t.contains("bootstrap = true"));
         assert!(t.contains("srcDir = \"/s/src\"") && t.contains("buildDir = \"/b\""));
+        // spec 035 FR11: a Windows path's separators are escaped, so that the TOML holds the path
+        // (`"D:\a"` would read as an invalid escape).
+        let w = super::lakefile(
+            std::path::Path::new(r"D:\a\slean\stdlib\src"),
+            std::path::Path::new(r#"D:\b "x""#),
+            std::path::Path::new(r"D:\t\include"),
+        );
+        assert!(w.contains(r#"srcDir = "D:\\a\\slean\\stdlib\\src""#), "{w}");
+        assert!(w.contains(r#"buildDir = "D:\\b \"x\"""#), "{w}");
+        assert!(
+            w.contains(r#"moreLeancArgs = ["-I", "D:\\t\\include"]"#),
+            "{w}"
+        );
         for lib in [
             "Init",
             "Std",
