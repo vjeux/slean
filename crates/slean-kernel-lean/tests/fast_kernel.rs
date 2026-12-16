@@ -30,6 +30,7 @@ const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
+const DEPTH: &str = "fast_kernel_depth.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -968,5 +969,41 @@ fn numerals_are_bounded_as_lean_bounds_them() {
     let _ = std::fs::remove_file(&log);
     for l in census.lines() {
         assert!(!l.contains("Kernel."), "{census}");
+    }
+}
+
+/// spec 014 FR15, FR31: a declaration nested near Lean's kernel's recursion limit is checked by
+/// slean-kernel's reference port, which counts its recursion depth as Lean's kernel does:
+/// `deepRecursion` past the limit, accepted within it, as the reference does (none left to it).
+#[test]
+fn a_declaration_near_the_recursion_limit_is_the_ports() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-depth-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        DEPTH,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, DEPTH, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("(kernel) deep recursion detected"), "{nbe}");
+    assert!(
+        nbe.contains("'deepEnough' does not depend on any axioms"),
+        "{nbe}"
+    );
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(
+            !l.contains("tooDeep") && !l.contains("deepEnough"),
+            "{census}"
+        );
     }
 }

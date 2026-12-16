@@ -281,6 +281,12 @@ pub struct Checker<'a, C = Kernel> {
     pub max_ticks: u64,
     /// The check stopped past `max_ticks`.
     pub timed_out: bool,
+    /// Lean's kernel's recursion depth ([`Checker::lean_enter`]) and its limit (0: none).
+    pub lean_depth: u32,
+    /// The recursion depth past which the check stops with `deepRecursion` (0: none).
+    pub max_lean_depth: u32,
+    /// The check stopped past `max_lean_depth`.
+    pub deep: bool,
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
@@ -437,6 +443,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ticks: 0,
             max_ticks: 0,
             timed_out: false,
+            lean_depth: 0,
+            max_lean_depth: 0,
+            deep: false,
             unfolds: None,
             eager_reduce: false,
             infer_cache: [FxHashMap::default(), FxHashMap::default()],
@@ -1239,6 +1248,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
+    /// One level of Lean's kernel's recursion depth (`RecDepthGuard`), then one of its heartbeats
+    /// ([`Checker::tick`]), at the entry of `whnf_core`, `infer_type_core` and `is_def_eq_core`:
+    /// past `max_lean_depth`, `deepRecursion`, the check declined ([`Checker::deep`]).
+    #[inline]
+    fn lean_enter(&mut self) -> R<()> {
+        self.lean_depth += 1;
+        if self.max_lean_depth > 0 && self.lean_depth > self.max_lean_depth {
+            self.lean_depth -= 1;
+            self.deep = true;
+            return decline("deep recursion");
+        }
+        if let Err(e) = self.tick() {
+            self.lean_depth -= 1;
+            return Err(e);
+        }
+        Ok(())
+    }
+
     /// One of Lean's kernel's heartbeats (`check_system`): past `max_ticks`, a deterministic
     /// timeout, the check declined ([`Checker::timed_out`]).
     #[inline]
@@ -1372,7 +1399,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 "type checker does not support loose bound variables, replace them with free variables before invoking it",
             );
         }
-        self.tick()?;
+        self.lean_enter()?;
+        let r = self.infer_core_entered(e, node, infer_only);
+        self.lean_depth -= 1;
+        r
+    }
+
+    fn infer_core_entered(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
         let cacheable = self.cacheable(e);
         if cacheable && let Some(&r) = self.infer_cache[infer_only as usize].get(&e.raw()) {
             return Ok(r);
@@ -1713,7 +1746,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
-        self.tick()?;
+        self.lean_enter()?;
+        let r = self.whnf_core_entered(e, cheap_rec, cheap_proj);
+        self.lean_depth -= 1;
+        r
+    }
+
+    fn whnf_core_entered(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
@@ -3164,7 +3203,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_def_eq_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        self.tick()?;
+        self.lean_enter()?;
+        let r = self.is_def_eq_core_entered(t, s);
+        self.lean_depth -= 1;
+        r
+    }
+
+    fn is_def_eq_core_entered(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         if let Some(r) = self.quick_is_def_eq(t, s)? {
             return Ok(r);
         }

@@ -335,7 +335,7 @@ pub(crate) fn add_checked(
                 let why = if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
                     "diagnostics".to_string()
                 } else {
-                    match port_check(env, d, kind, None, true) {
+                    match port_check(env, d, kind, None, PortUse::Decide { unfolds: true }) {
                         Ok(Port::Accepts(counts)) => {
                             let mut diag = env.get_diag();
                             for (n, k) in &counts {
@@ -381,9 +381,7 @@ pub(crate) fn add_checked(
                 match nbe_inductive_caught(env, d) {
                     IndOutcome::Added(e) => Ok(Ok(e)),
                     IndOutcome::Rejected(m) => Err(Some(m)),
-                    IndOutcome::TimedOut => Ok(Err(Box::new(
-                        crate::exception::KernelError::DeterministicTimeout,
-                    ))),
+                    IndOutcome::Stopped(ex) => Ok(Err(ex)),
                     IndOutcome::Unknown => {
                         census(|| (decl_label(d), "inductive (no answer)".into()));
                         Err(None)
@@ -397,6 +395,21 @@ pub(crate) fn add_checked(
                     // [`mutual_unsupported`]): Lean's kernel rejects it.
                     Verdict::Unsupported(why) if MUTUAL_REJECTED.contains(&why) => {
                         Err(Some(why.to_string()))
+                    }
+                    // Near Lean's kernel's recursion limit: slean-kernel's reference port, which counts
+                    // its recursion depth (and heartbeats) as Lean's kernel does (spec 014 FR31).
+                    Verdict::Unsupported(TOO_DEEP) => {
+                        // The port's loads need no margin under the limit either.
+                        DEPTH_LIMIT.with(|c| c.set(None));
+                        let usage = PortUse::Decide { unfolds: false };
+                        match port_check(env, d, decl_kind(d), None, usage) {
+                            Ok(Port::Accepts(_)) => Ok(env.add(d, false)),
+                            Ok(Port::Rejects(ex)) => Ok(Err(ex)),
+                            Err(why) => {
+                                census(|| (decl_label(d), format!("{TOO_DEEP}: {why}")));
+                                Err(None)
+                            }
+                        }
                     }
                     v => {
                         census(|| (decl_label(d), v.label()));
@@ -1554,7 +1567,7 @@ fn check_with(
                     if kind == DeclKind::Inductive || quot {
                         let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
                         tc.set_stack_room(room);
-                        heartbeats_from_here(&mut tc);
+                        lean_limits(&mut tc);
                         let r = if quot {
                             tc.add_quot()
                         } else {
@@ -1565,7 +1578,7 @@ fn check_with(
                             })
                         };
                         // Past the limit, the reference stops at once (the count is past it).
-                        let _ = heartbeats_back(&tc);
+                        let _ = lean_limits_back(&tc);
                         // A block with a type of the anonymous name: its generated constants are
                         // named after the fast kernel's name for it (FR20), the reference's after
                         // the anonymous name, the same once given back; not compared.
@@ -1646,7 +1659,7 @@ fn check_with(
     // A term nested near the reference's recursion limit: the check is the reference's, which
     // reports `deepRecursion` where the fast kernel would not.
     if too_deep_for_the_reference(depth.get()) {
-        return Verdict::Unsupported("a term nested near the reference's depth limit");
+        return Verdict::Unsupported(TOO_DEEP);
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -1907,8 +1920,12 @@ fn names_any(e: &Obj, names: &[&Obj]) -> bool {
     false
 }
 
-/// Whether a term nested `depth` deep is near the reference's recursion limit, which reports
-/// `deepRecursion` where the fast kernel would not: such a check is the reference's.
+/// Why the fast kernel leaves a declaration to slean-kernel's reference port ([`too_deep_for_the_reference`]).
+const TOO_DEEP: &str = "a term nested near the reference's depth limit";
+
+/// Whether a term nested `depth` deep is near Lean's kernel's recursion limit, which reports
+/// `deepRecursion` where the fast kernel would not: such a check is slean-kernel's reference
+/// port's, which counts its recursion depth as Lean's kernel does.
 fn too_deep_for_the_reference(depth: usize) -> bool {
     DEPTH_LIMIT
         .with(|c| c.get())
@@ -2657,8 +2674,9 @@ enum IndOutcome {
     Added(Environment),
     /// Rejected, with slean-kernel's message.
     Rejected(String),
-    /// Stopped past the heartbeat limit: a deterministic timeout, as Lean's kernel's.
-    TimedOut,
+    /// Stopped at one of Lean's kernel's limits, with its exception (a deterministic timeout,
+    /// `deepRecursion`).
+    Stopped(Box<crate::exception::KernelError>),
     /// Left to the reference kernel.
     Unknown,
 }
@@ -2701,7 +2719,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
             // This thread's own stack: a check that needs more declines.
             tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
-            heartbeats_from_here(&mut tc);
+            lean_limits(&mut tc);
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
@@ -2721,17 +2739,16 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                     ind.expect("an inductive block")
                 })
             };
-            // Past the heartbeat limit, a deterministic timeout (spec 014 FR31).
-            let timed_out = heartbeats_back(&tc).is_some();
-            let r = if too_deep_for_the_reference(depth.get()) {
-                slean_kernel::tc::decline("a term nested near the reference's depth limit")
-            } else if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
+            // Past one of Lean's kernel's limits, its exception (spec 014 FR31); the port counts its
+            // recursion depth as Lean's kernel does.
+            let stopped = lean_limits_back(&tc);
+            let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
                 r
             };
             match r {
-                _ if timed_out => IndOutcome::TimedOut,
+                _ if stopped.is_some() => IndOutcome::Stopped(stopped.expect("stopped")),
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
                     enc.mdatas = std::mem::take(&mut kvs);
@@ -2804,11 +2821,7 @@ pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
         if mode() == Mode::Nbe && !env.get_diag().is_enabled() {
             match nbe_inductive_caught(env, d) {
                 IndOutcome::Added(e) => return Ok(e),
-                IndOutcome::TimedOut => {
-                    return Err(Box::new(
-                        crate::exception::KernelError::DeterministicTimeout,
-                    ));
-                }
+                IndOutcome::Stopped(ex) => return Err(ex),
                 IndOutcome::Rejected(m) => {
                     // spec 014 FR31: Lean's exception, as the reference raises it.
                     if let Some(ex) = lean_rejection(env, d) {
@@ -2893,7 +2906,7 @@ pub(crate) fn kernel_query(
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
-            heartbeats_from_here(&mut tc);
+            lean_limits(&mut tc);
             tc.begin_declaration(None, td::DefinitionSafety::Safe);
             // The reference's terms: its order of reduction where the fast kernel's differs.
             tc.v4_36_rec_order = true;
@@ -2953,7 +2966,7 @@ pub(crate) fn kernel_query(
                 Query::Check => tc.check_ignore_undefined_universes(ids[0]).map(Ok),
                 Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).map(Err),
             };
-            if let Some(timeout) = heartbeats_back(&tc) {
+            if let Some(timeout) = lean_limits_back(&tc) {
                 return Ok(Err(timeout));
             }
             match answer {
@@ -3209,20 +3222,29 @@ fn lean_rejection_or_why(
     port_reject(env, d, kind, None)
 }
 
-/// Lean's kernel's heartbeats for slean-kernel's reference port (spec 014 FR31): counted from
-/// where this thread's are, to the scope's limit, past which the port stops with a deterministic
-/// timeout ([`heartbeats_back`]).
-fn heartbeats_from_here(tc: &mut slean_kernel::Checker<'_>) {
+/// Lean's kernel's limits for slean-kernel's reference port (spec 014 FR31): its heartbeats, counted
+/// from where this thread's are, to the scope's limit, past which the port stops with a
+/// deterministic timeout, and its recursion depth, to the scope's limit, past which it stops with
+/// `deepRecursion` ([`lean_limits_back`]).
+fn lean_limits(tc: &mut slean_kernel::Checker<'_>) {
     tc.ticks = crate::interrupt::ticks() as u64;
     tc.max_ticks = crate::interrupt::heartbeat_budget().unwrap_or(0) as u64;
+    tc.max_lean_depth =
+        crate::interrupt::rec_depth_budget().map_or(0, |d| u32::try_from(d).unwrap_or(u32::MAX));
 }
 
 /// The port's heartbeats back to this thread's count, as Lean's kernel leaves it after the check;
-/// with a deterministic timeout if the port stopped there.
-fn heartbeats_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::exception::KernelError>> {
+/// with Lean's exception if the port stopped at a limit (a deterministic timeout, `deepRecursion`).
+fn lean_limits_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::exception::KernelError>> {
+    use crate::exception::KernelError as K;
     crate::interrupt::set_ticks(tc.ticks as usize);
-    tc.timed_out
-        .then(|| Box::new(crate::exception::KernelError::DeterministicTimeout))
+    if tc.timed_out {
+        Some(Box::new(K::DeterministicTimeout))
+    } else if tc.deep {
+        Some(Box::new(K::DeepRecursion))
+    } else {
+        None
+    }
 }
 
 /// Why [`port_reject`] has no report: the port accepts the declaration.
@@ -3237,10 +3259,21 @@ fn port_reject(
     kind: DeclKind,
     header: Option<(usize, bool)>,
 ) -> Result<Box<crate::exception::KernelError>, String> {
-    match port_check(env, d, kind, header, false)? {
+    match port_check(env, d, kind, header, PortUse::Report)? {
         Port::Rejects(ex) => Ok(ex),
         Port::Accepts(_) => Err(PORT_ACCEPTS.into()),
     }
+}
+
+/// What [`port_check`] is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PortUse {
+    /// Lean's report of a rejection: the declaration's own checks left to the port, made in
+    /// Lean's order ([`LAX_DECODE`]).
+    Report,
+    /// The verdict: the declaration's own checks made by decoding, as the fast kernel's are; with
+    /// `unfolds`, its unfoldings counted as Lean's kernel counts them under `diagnostics`.
+    Decide { unfolds: bool },
 }
 
 /// What slean-kernel's reference port made of a declaration ([`port_check`]).
@@ -3252,18 +3285,18 @@ enum Port {
     Rejects(Box<crate::exception::KernelError>),
 }
 
-/// slean-kernel's reference port's check of `d` ([`port_reject`]), counting its unfoldings with
-/// `unfolds` (then its own checks made by decoding, as the fast kernel's are, and the reductions
-/// in v4.36's order, as the counts are).
+/// slean-kernel's reference port's check of `d`, for `usage` (with unfoldings counted, its
+/// reductions in v4.36's order, as the counts are).
 fn port_check(
     env: &Environment,
     d: &Obj,
     kind: DeclKind,
     header: Option<(usize, bool)>,
-    unfolds: bool,
+    usage: PortUse,
 ) -> Result<Port, String> {
+    let unfolds = matches!(usage, PortUse::Decide { unfolds: true });
     with_known(|known| {
-        LAX_DECODE.with(|c| c.set(!unfolds));
+        LAX_DECODE.with(|c| c.set(usage == PortUse::Report));
         let (decoded, _) = prepare(known, env, d, kind, None);
         LAX_DECODE.with(|c| c.set(false));
         let skip = decoded.map_err(|v| format!("decoding: {}", v.label()))?;
@@ -3289,7 +3322,7 @@ fn port_check(
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
-            heartbeats_from_here(&mut tc);
+            lean_limits(&mut tc);
             if unfolds {
                 tc.unfolds = Some(FxHashMap::default());
                 tc.v4_36_rec_order = true;
@@ -3334,7 +3367,7 @@ fn port_check(
             if let Some(why) = unsupported {
                 return Err(format!("unsupported ({why})"));
             }
-            if let Some(timeout) = heartbeats_back(&tc) {
+            if let Some(timeout) = lean_limits_back(&tc) {
                 return Ok(Port::Rejects(timeout));
             }
             let e = match r {
