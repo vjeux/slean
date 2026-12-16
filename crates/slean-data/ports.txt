@@ -3128,7 +3128,7 @@ _private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
 
 # Specializations compiled code downstream calls (spec 016 FR53's downstream targets), hand-ported from
 # their generic declarations' sources (spec 006 DEC-7).
-Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg = specializations::persistent_hash_map_insert_name
+Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg = specializations::persistent_hash_map_insert_mvar_id
 Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0 = vocab::syntax::replace_m_update_leading
 Lean.instExceptToTraceResultBool._redArg._lam_0 = specializations::except_to_trace_result_bool
 Lean.instExceptToTraceResultExpr._redArg._lam_0 = specializations::except_to_trace_result_expr
