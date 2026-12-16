@@ -44,7 +44,7 @@ const KNOWN: &[&str] = &[
 /// The request's `slean` object: `None` when it has none (or `null`); an error for anything
 /// but an object of known fields.
 pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
-    let s = slean_data::data::json::get_obj_val_d(j.clone(), &LString::new("slean"));
+    let s = slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new("slean"));
     let kvs = match s.view() {
         JsonView::Null => return Ok(None),
         JsonView::Obj { .. } => object_fields(&s),
@@ -73,7 +73,7 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
                 ext.commands = Some(elems.iter().cloned().collect());
             }
             "timeoutMs" => {
-                let n = slean_data::data::json::get_nat_q(v.clone());
+                let n = slean_lean::data::data::json::get_nat_q(v.clone());
                 let ms = match n.view() {
                     ExceptView::Ok { a0 } => a0.to_u64(),
                     _ => None,
@@ -89,7 +89,7 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
                 _ => return Err("slean: `isolate` must be a boolean".into()),
             },
             "memoryLimitMb" => {
-                let n = slean_data::data::json::get_nat_q(v.clone());
+                let n = slean_lean::data::data::json::get_nat_q(v.clone());
                 if !matches!(n.view(), ExceptView::Ok { .. }) {
                     return Err("slean: `memoryLimitMb` must be a natural number".into());
                 }
@@ -111,11 +111,11 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
 
 /// The fields of a JSON object, by name.
 fn object_fields(j: &Json) -> Vec<(String, Json)> {
-    let compressed = slean_data::data::json::compress(j.clone());
+    let compressed = slean_lean::data::data::json::compress(j.clone());
     // The keys through Lean's own accessors: each key of the compressed object's top level.
     let mut out = vec![];
     for k in top_level_keys(compressed.as_str()) {
-        let v = slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(&k));
+        let v = slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(&k));
         out.push((k, v));
     }
     out
@@ -494,12 +494,12 @@ fn cancel_processor(t: ProcessorTask) {
     let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
         let snap = t.get().get().clone();
         let tree = lean_types::lean::language::basic::SnapshotTree::from_obj(
-            slean_elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot_go(
+            slean_lean::elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot_go(
                 snap,
-                &slean_elab::language::basic::default_transform(),
+                &slean_lean::elab::language::basic::default_transform(),
             ),
         );
-        let inst = slean_elab::language::basic::inst_to_snapshot_tree_snapshot_tree();
+        let inst = slean_lean::elab::language::basic::inst_to_snapshot_tree_snapshot_tree();
         use lean_types::lean::language::basic::SnapshotTreeApi as _;
         for c in tree.children().iter() {
             lean_calls::lean::language::basic::cancel_rec::<

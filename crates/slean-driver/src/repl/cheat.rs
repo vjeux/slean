@@ -30,8 +30,8 @@ pub fn report(
     errors: usize,
     warned_sorry: bool,
 ) -> Json {
-    let kbefore = slean_env::environment::to_kernel_env(before.clone());
-    let kafter = slean_env::environment::to_kernel_env(after.clone());
+    let kbefore = slean_lean::env::environment::to_kernel_env(before.clone());
+    let kafter = slean_lean::env::environment::to_kernel_env(after.clone());
     // The constants `after` holds beyond the imports that `before` does not.
     let mut added: Vec<(Name, ConstantInfo)> = lean_containers::phash_map::raw::foldl(
         lean_containers::const_map::ConstMapExt::local(kafter.constants()).as_obj(),
@@ -41,15 +41,15 @@ pub fn report(
             v
         },
     );
-    added.retain(|(n, _)| !slean_env::environment::contains(before.clone(), n.clone(), true));
+    added.retain(|(n, _)| !slean_lean::env::environment::contains(before.clone(), n.clone(), true));
     added.sort_by_key(|(n, _)| name_string(n));
     // `pure` for `collectAxioms`' continuation: the axioms themselves.
     let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
     let mut axioms = std::collections::BTreeSet::new();
     let mut sorry_ax = false;
     for (n, _) in &added {
-        let r = slean_env::collect_axioms::generic::collect_lam_0(
-            slean_env::collect_axioms::generic::INST_INHABITED_STATE
+        let r = slean_lean::env::collect_axioms::generic::collect_lam_0(
+            slean_lean::env::collect_axioms::generic::INST_INHABITED_STATE
                 .get()
                 .clone(),
             n.clone().into_obj(),
@@ -69,7 +69,7 @@ pub fn report(
         lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::empty(),
         |m, (n, c)| m.insert(n.clone(), c.clone()),
     );
-    let kernel = match slean_env::replay::kernel_replay(&new_constants, kbefore) {
+    let kernel = match slean_lean::env::replay::kernel_replay(&new_constants, kbefore) {
         Ok(_) => Json::null(),
         Err(e) => jstr(slean_init::system::init::system::io_error::to_string(e).as_str()),
     };

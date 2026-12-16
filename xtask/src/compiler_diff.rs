@@ -15,7 +15,7 @@ pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [
       names a module of the reference toolchain's sources (src/lean) and --file a Lean file
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
       sample of N (default 40) modules spread over Init, Std and Lean, some of the compiler's own
-      modules, and the regression inputs in crates/slean-compiler/tests/diff. Fails on any
+      modules, and the regression inputs in crates/slean-lean/tests/compiler/diff. Fails on any
       difference or failed compile.
 ";
 
@@ -28,7 +28,7 @@ const ALWAYS: &[&str] = &[
 ];
 
 /// Regression inputs, compiled on every default run: each holds a case a port once got wrong.
-const CORPUS: &str = "crates/slean-compiler/tests/diff";
+const CORPUS: &str = "crates/slean-lean/tests/compiler/diff";
 
 /// The `.lean` files of `dir`, sorted.
 fn corpus_files(dir: &Path) -> Result<Vec<PathBuf>, String> {

@@ -16,20 +16,12 @@ pub const USAGE: &str = "  fast-gate [--write-costs [REPORT]]
 /// Crates whose changes stay inside one subsystem: with the lean-tests they are likely to break
 /// (directory prefixes or name fragments of the test ids).
 pub const LOCAL: &[(&str, &[&str])] = &[
-    ("slean-grind", &["grind"]),
-    ("slean-pp", &["pp", "delab", "format", "unexpander"]),
     ("slean-lake", &["tests/lake/", "tests/pkg/"]),
     ("slean-sat", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-sat-lean", &["bv_decide", "bv", "sat", "lrat"]),
     ("slean-cadical", &["bv_decide", "sat"]),
     ("slean-kernel", &["kernel", "defeq", "tests/elab_bench/"]),
     ("slean-ndjson", &["export", "ndjson"]),
-    (
-        "slean-compiler",
-        &["tests/compile/", "tests/compile_bench/", "compiler", "lcnf"],
-    ),
-    ("slean-compiler-ir", &["tests/compile/", "compiler", "ir_"]),
-    ("slean-doc", &["tests/docparse/", "doc"]),
     ("slean-snapshot-client", &["snapshot"]),
     ("slean-oracle", &[]),
     ("slean-coverage", &[]),
@@ -46,13 +38,9 @@ pub const CORE: &[&str] = &[
     "lean-obj-macros",
     "slean-olean-abi",
     "slean-olean",
-    "slean-env",
-    "slean-meta",
-    "slean-elab",
+    "slean-lean",
     "lean-abi-gen",
     "slean-ir",
-    "slean-data",
-    "slean-core",
     "slean-cli",
     "lean-glue",
     "lean-types",
@@ -512,7 +500,7 @@ mod tests {
                 v(&["test", "-p", "slean-kcheck", "--test", "soundness"])
             ]
         );
-        assert!(soundness_runs(&v(&["slean-grind"])).is_empty());
+        assert!(soundness_runs(&v(&["slean-lean"])).is_empty());
     }
 
     /// spec 004 FR2: a touched crate without a library target (a binary's, like slean-cli) runs no
@@ -571,11 +559,11 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-grind/src/gen/exports.rs"])),
+            tier(&v(&["crates/slean-lean/src/grind/gen/exports.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-grind/src/core.rs"])),
+            tier(&v(&["crates/slean-sat/src/core.rs"])),
             Tier::Local { .. }
         ));
     }
@@ -590,22 +578,22 @@ mod tests {
             Tier::Docs
         );
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);
-        match tier(&v(&["crates/slean-grind/src/a.rs", "specs/x.md"])) {
+        match tier(&v(&["crates/slean-sat/src/a.rs", "specs/x.md"])) {
             Tier::Local { crates, keywords } => {
-                assert_eq!(crates, v(&["slean-grind"]));
-                assert_eq!(keywords, v(&["grind"]));
+                assert_eq!(crates, v(&["slean-sat"]));
+                assert_eq!(keywords, v(&["bv_decide", "bv", "sat", "lrat"]));
             }
             t => panic!("{t:?}"),
         }
         assert!(matches!(
             tier(&v(&[
-                "crates/slean-grind/src/a.rs",
-                "crates/slean-env/src/b.rs"
+                "crates/slean-sat/src/a.rs",
+                "crates/slean-lean/src/env/b.rs"
             ])),
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-tactic/src/a.rs"])),
+            tier(&v(&["crates/slean-lean/src/tactic/a.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(tier(&v(&["Cargo.lock"])), Tier::Core { .. }));

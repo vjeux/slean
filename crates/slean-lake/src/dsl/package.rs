@@ -19,7 +19,7 @@ use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
-use slean_elab::syntax::throw_error_at_cmd;
+use slean_lean::elab::syntax::throw_error_at_cmd;
 
 lean_obj::global! {
     pub static NAME_EXT: Obj = "l_Lake_nameExt";
@@ -41,7 +41,7 @@ pub(crate) fn command_quot(m: &mut CommandM<'_>) -> Quot {
     let scope = m.ctx().curr_macro_scope().clone();
     let main = match m.ctx().quot_context_q().get() {
         Some(n) => n.clone(),
-        None => m.with_state(|s| slean_env::environment::main_module(s.env())),
+        None => m.with_state(|s| slean_lean::env::environment::main_module(s.env())),
     };
     Quot::new(&r, main, scope)
 }
@@ -65,7 +65,7 @@ pub(crate) fn name_ext_state_of(
         0,
     )
     .finish();
-    let st: Obj = slean_env::environment::get_state_unsafe(
+    let st: Obj = slean_lean::env::environment::get_state_unsafe(
         lean_types::init::prelude::Inhabited::cast_ref(&default),
         lean_types::lean::environment::EnvExtension::cast_ref(&ext),
         env,
@@ -80,13 +80,19 @@ pub(crate) fn name_ext_state_of(
 /// `quote n` of a natural number: a numeric literal with no info.
 pub(crate) fn quote_nat(n: &Obj) -> Syntax {
     let s = Nat::cast_ref(n).to_string();
-    let lit = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(LString::new(&s), quote::none_info());
+    let lit = slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
+        LString::new(&s),
+        quote::none_info(),
+    );
     Syntax::from_obj(lit.into_obj())
 }
 
 /// `Syntax.mkCApp f args`.
 pub(crate) fn mk_c_app(f: &str, args: Vec<Syntax>) -> Syntax {
-    let app = slean_init::core_data::init::meta::defs::syntax_mk_c_app(name(f), LArray::from_vec(args).into_obj());
+    let app = slean_init::core_data::init::meta::defs::syntax_mk_c_app(
+        name(f),
+        LArray::from_vec(args).into_obj(),
+    );
     Syntax::from_obj(app.into_obj())
 }
 
@@ -97,7 +103,9 @@ pub(crate) fn quote_from(r: &Syntax, n: Name) -> Syntax {
 
 /// `mkIdentFrom src val` (not canonical).
 fn mk_ident_from(src: &Syntax, val: Name) -> Syntax {
-    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident_from(src, val, false).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident_from(src, val, false).into_obj(),
+    )
 }
 
 /// `{f₁ := v₁, …}`: a structure instance of the fields.
@@ -274,7 +282,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             ],
         );
         let elab = elab_command_pap(cmd.clone());
-        slean_elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj())?;
+        slean_lean::elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj())?;
         let name_id = mk_ident_from(&id, Name::str(package_decl_name(), LString::new("name")));
         // `(@[deprecated "Use `__name__` instead." (since := "2025-09-18")]
         //   abbrev $nameId := __name__)`
@@ -313,7 +321,7 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 abbrev(&q, name_id, None, name_const),
             ],
         );
-        slean_elab::command::elab_command(m, cmd).map(drop)
+        slean_lean::elab::command::elab_command(m, cmd).map(drop)
     })
 }
 

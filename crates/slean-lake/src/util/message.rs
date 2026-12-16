@@ -23,8 +23,8 @@ type Message = BaseMessage<MessageData>;
 /// `Lake.mkParserErrorMessage ictx s e`: the parser error at the state's position, its full
 /// range kept.
 pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserError) -> Message {
-    let pos = slean_data::data::position::to_position(ictx.file_map().clone(), s.pos());
-    let text = slean_parser::safe::entries::error_to_string(e);
+    let pos = slean_lean::data::data::position::to_position(ictx.file_map().clone(), s.pos());
+    let text = slean_lean::parser::safe::entries::error_to_string(e);
     Message::mk(
         ictx.file_name().clone(),
         pos,
@@ -33,23 +33,23 @@ pub fn mk_parser_error_message(ictx: InputContext, s: &ParserState, e: ParserErr
         MessageSeverity::Error,
         false,
         LString::new(""),
-        slean_core::rt::message::of_format(Format::text(text)),
+        slean_lean::core::rt::message::of_format(Format::text(text)),
     )
 }
 
 /// `Lake.mkExceptionMessage ictx e`: the exception's message at its reference's range (the
 /// start of the input without a position).
 pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
-    let r = slean_env::exception::get_ref(&e);
+    let r = slean_lean::env::exception::get_ref(&e);
     let fmap = ictx.file_map();
     let start = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
         Some(p) => p.clone(),
         None => PosRaw::mk(lean_obj::Nat::from_u64(0)),
     };
-    let pos = slean_data::data::position::to_position(fmap.clone(), &start);
+    let pos = slean_lean::data::data::position::to_position(fmap.clone(), &start);
     let end_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false)
         .get()
-        .map(|p| slean_data::data::position::to_position(fmap.clone(), p));
+        .map(|p| slean_lean::data::data::position::to_position(fmap.clone(), p));
     Message::mk(
         ictx.file_name().clone(),
         pos,
@@ -58,7 +58,7 @@ pub fn mk_exception_message(ictx: InputContext, e: Exception) -> Message {
         MessageSeverity::Error,
         false,
         LString::new(""),
-        slean_env::exception::to_message_data(e),
+        slean_lean::env::exception::to_message_data(e),
     )
 }
 
@@ -69,7 +69,7 @@ pub fn mk_message_no_pos(
     severity: MessageSeverity,
 ) -> Message {
     let start = PosRaw::mk(lean_obj::Nat::from_u64(0));
-    let pos = slean_data::data::position::to_position(ictx.file_map().clone(), &start);
+    let pos = slean_lean::data::data::position::to_position(ictx.file_map().clone(), &start);
     Message::mk(
         ictx.file_name().clone(),
         pos,
@@ -104,7 +104,7 @@ pub fn mk_message_string_core(
         MessageSeverity::Error => Some("error: "),
     };
     if let Some(kind) = kind {
-        let head = slean_data::vocab::message_format::mk_error_string_with_pos(
+        let head = slean_lean::data::vocab::message_format::mk_error_string_with_pos(
             file_name,
             pos,
             &LString::new(kind),
@@ -128,7 +128,7 @@ pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: boo
     } else {
         LOption::none()
     };
-    let s = slean_data::vocab::message_format::message_to_string(msg.data().clone());
+    let s = slean_lean::data::vocab::message_format::message_to_string(msg.data().clone());
     mk_message_string_core(
         msg.severity(),
         msg.file_name().clone(),
@@ -145,7 +145,7 @@ pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: boo
 pub fn mk_message_log_string(log: &MessageLog) -> LString {
     use lean_types::containers::ListApi;
     let mut out = String::new();
-    for m in slean_data::vocab::message::to_list(log).iter() {
+    for m in slean_lean::data::vocab::message::to_list(log).iter() {
         out.push_str(mk_message_string(m.clone(), false, true).as_str());
     }
     LString::new(&out)

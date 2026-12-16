@@ -358,12 +358,12 @@ fn last_string(n: &Name) -> Option<String> {
 pub fn is_decl_meta_prime(env: &LeanEnvironment, decl: &Name) -> bool {
     let infer_for = match last_string(decl) {
         Some(s) if s.starts_with("match_") || s == "_unsafe_rec" => {
-            slean_data::data::name::get_prefix(decl)
+            slean_lean::data::data::name::get_prefix(decl)
         }
         _ => decl.clone(),
     };
-    slean_compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), infer_for.clone())
-        || slean_compiler_ir::compiler::meta_attr::is_decl_meta(env.clone(), &infer_for)
+    slean_lean::compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), infer_for.clone())
+        || slean_lean::compiler_ir::compiler::meta_attr::is_decl_meta(env.clone(), &infer_for)
 }
 
 // ----- The checker's state
@@ -417,7 +417,7 @@ pub struct State {
 impl State {
     /// `{ env }`: the state's defaults over an environment.
     pub fn new(env: LeanEnvironment, indirect_mod_uses: Obj) -> State {
-        let header = slean_env::environment::header(&env);
+        let header = slean_lean::env::environment::header(&env);
         let mod_names = lean_types::compat::env_header_module_names(&header)
             .iter()
             .cloned()
@@ -437,7 +437,7 @@ impl State {
     /// `State.mods`: the environment's module data.
     pub fn mods(&self) -> LArray<Obj> {
         LArray::from_obj(
-            slean_env::environment::header(&self.env)
+            slean_lean::env::environment::header(&self.env)
                 .module_data()
                 .clone()
                 .into_obj(),
@@ -450,8 +450,8 @@ impl State {
         if let Some(b) = self.reserved.borrow().get(&key) {
             return *b;
         }
-        let b = slean_env::environment::contains(self.env.clone(), c.clone(), false)
-            && slean_env::resolve_name::is_reserved_name(self.env.clone(), c.clone());
+        let b = slean_lean::env::environment::contains(self.env.clone(), c.clone(), false)
+            && slean_lean::env::resolve_name::is_reserved_name(self.env.clone(), c.clone());
         self.reserved.borrow_mut().insert(key, b);
         b
     }
@@ -474,7 +474,7 @@ impl State {
 
     /// `env.getModuleIdx? m |>.get!`.
     fn module_idx(&self, m: &Name) -> usize {
-        slean_env::environment::get_module_idx_q(&self.env, m)
+        slean_lean::env::environment::get_module_idx_q(&self.env, m)
             .get()
             .and_then(|n| n.to_u64())
             .expect("an imported module") as usize
@@ -482,7 +482,7 @@ impl State {
 
     /// `env.getModuleIdxFor? c`.
     fn module_idx_for(&self, c: &Name) -> Option<usize> {
-        slean_env::environment::get_module_idx_for_q(&self.env, c)
+        slean_lean::env::environment::get_module_idx_for_q(&self.env, c)
             .get()
             .and_then(|n| n.to_u64())
             .map(|n| n as usize)
@@ -507,7 +507,7 @@ pub fn get_dep_const_name_q(s: &State, r: &Name) -> Option<Name> {
         return None;
     }
     match last_string(r) {
-        Some(st) if st.starts_with("_simp_") => Some(slean_data::data::name::get_prefix(r)),
+        Some(st) if st.starts_with("_simp_") => Some(slean_lean::data::data::name::get_prefix(r)),
         _ => Some(r.clone()),
     }
 }
@@ -524,17 +524,17 @@ fn module_constants(
     Option<(NeedsKind, lean_types::lean::expr::Expr)>,
 )> {
     let env = &s.env;
-    let exporting = slean_env::environment::set_exporting(env.clone(), true);
+    let exporting = slean_lean::env::environment::set_exporting(env.clone(), true);
     let mods = s.mods();
     let m = mods.get(i).expect("a module");
     let mut out = Vec::new();
     for ci in LArray::<lean_types::lean::declaration::ConstantInfo>::cast_ref(field(m, 2)).iter() {
-        let name = slean_data::vocab::declaration::ci_name(ci);
+        let name = slean_lean::data::vocab::declaration::ci_name(ci);
         // `structure`s are exported even when private: hence the guard.
-        let pub_ci = if slean_core::private_name::is_private_name(&name) {
+        let pub_ci = if slean_lean::core::private_name::is_private_name(&name) {
             None
         } else {
-            slean_env::environment::find_q(exporting.clone(), name.clone(), false)
+            slean_lean::env::environment::find_q(exporting.clone(), name.clone(), false)
                 .get()
                 .cloned()
         };
@@ -542,8 +542,8 @@ fn module_constants(
             is_exported: pub_ci.is_some(),
             is_meta: is_decl_meta_prime(env, &name),
         };
-        let ty = slean_data::vocab::declaration::ci_type(ci);
-        let value = slean_data::vocab::declaration::value_q(ci.clone(), true)
+        let ty = slean_lean::data::vocab::declaration::ci_type(ci);
+        let value = slean_lean::data::vocab::declaration::value_q(ci.clone(), true)
             .get()
             .cloned()
             .map(|e| {
@@ -552,7 +552,7 @@ fn module_constants(
                     k
                 } else if pub_ci
                     .as_ref()
-                    .is_some_and(|c| slean_data::vocab::declaration::has_value(c, true))
+                    .is_some_and(|c| slean_lean::data::vocab::declaration::has_value(c, true))
                 {
                     NeedsKind::PUB
                 } else {
@@ -567,7 +567,7 @@ fn module_constants(
 
 /// The extra uses recorded for module `i`: `(module index, kind)`.
 fn extra_uses(s: &State, i: usize) -> Vec<(usize, NeedsKind)> {
-    slean_env::extra_mod_uses::get_extra_mod_uses(&s.env, &Nat::from_u64(i as u64))
+    slean_lean::env::extra_mod_uses::get_extra_mod_uses(&s.env, &Nat::from_u64(i as u64))
         .iter()
         .map(|u| {
             let o = u.as_obj();
@@ -610,7 +610,7 @@ fn calc_needs_visit_expr(
     deps: Needs,
 ) -> Needs {
     let mut deps = deps;
-    for c in slean_data::util::fold_consts::get_used_constants(e).iter() {
+    for c in slean_lean::data::util::fold_consts::get_used_constants(e).iter() {
         let Some(c) = get_dep_const_name_q(s, c) else {
             continue;
         };
@@ -658,7 +658,7 @@ fn explanations_visit_expr(
     e: lean_types::lean::expr::Expr,
     deps: &mut Explanations,
 ) {
-    for c in slean_data::util::fold_consts::get_used_constants(e).iter() {
+    for c in slean_lean::data::util::fold_consts::get_used_constants(e).iter() {
         let Some(c) = get_dep_const_name_q(s, c) else {
             continue;
         };
@@ -794,21 +794,21 @@ fn user_error<T>(msg: &str) -> Result<T, IoError> {
 /// where to insert imports; a file with parse errors prints them and fails.
 pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHeader, IoError> {
     let len = text.as_str().len();
-    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         text,
         path.clone(),
         true,
         lean_types::init::prelude::PosRaw::from_obj(Nat::from_u64(len as u64).into_obj()),
     );
-    let r = slean_parser::safe::module::parse_header(input_ctx.clone())?;
+    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())?;
     let header = r.fst().as_obj().clone();
     let parser_state = r.snd().fst().as_obj().clone();
     let msgs = r.snd().snd().clone();
-    let list = slean_data::vocab::message::to_list(&msgs);
+    let list = slean_lean::data::vocab::message::to_list(&msgs);
     if !list.is_nil() {
         for m in list.iter() {
             println(
-                slean_data::vocab::message_format::message_to_string_full(m.clone(), false)
+                slean_lean::data::vocab::message_format::message_to_string_full(m.clone(), false)
                     .as_str(),
             )?;
         }
@@ -841,7 +841,7 @@ pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHe
 
 /// `Lake.Shake.parseHeader srcSearchPath mod` (private): the header of a module's source file.
 pub fn parse_header(src_search_path: &Obj, m: &Name) -> Result<ParsedHeader, IoError> {
-    let found = slean_data::util::path::find_module_with_ext(
+    let found = slean_lean::data::util::path::find_module_with_ext(
         lean_types::List::from_obj(src_search_path.clone()),
         &LString::new("lean"),
         m.clone(),
@@ -877,7 +877,10 @@ fn is_of_kind(o: &Obj, k: &str) -> bool {
 fn optional(o: &Obj) -> Option<Option<Obj>> {
     if slean_init::core_data::init::meta::defs::syntax_is_none(syntax(o)) {
         Some(None)
-    } else if slean_init::core_data::init::prelude::syntax_matches_null(syntax(o).clone(), &Nat::from_u64(1)) {
+    } else if slean_init::core_data::init::prelude::syntax_matches_null(
+        syntax(o).clone(),
+        &Nat::from_u64(1),
+    ) {
         Some(Some(arg(o, 0)))
     } else {
         None
@@ -983,8 +986,10 @@ pub fn decode_import(stx: &Obj) -> Import {
         {
             return None;
         }
-        if !slean_init::core_data::init::prelude::syntax_matches_null(syntax(&arg(stx, 5)).clone(), &Nat::from_u64(0))
-        {
+        if !slean_init::core_data::init::prelude::syntax_matches_null(
+            syntax(&arg(stx, 5)).clone(),
+            &Nat::from_u64(0),
+        ) {
             return None;
         }
         let id = slean_init::core_data::init::prelude::syntax_get_id(syntax(&arg(stx, 4)));
@@ -1091,7 +1096,7 @@ pub fn visit_module(
     use NeedsKind as K;
     let mod_name = s.mod_names[i].clone();
     let preserve_kind = if args.add_public { K::PUB } else { K::PRIV };
-    if slean_env::extra_mod_uses::is_extra_rev_mod_use(&s.env, &Nat::from_u64(i as u64)) {
+    if slean_lean::env::extra_mod_uses::is_extra_rev_mod_use(&s.env, &Nat::from_u64(i as u64)) {
         s.preserve = std::mem::take(&mut s.preserve).union(preserve_kind, &Bitset::single(i));
         if args.trace {
             eprintln(&format!(
@@ -1103,7 +1108,7 @@ pub fn visit_module(
     // Only modules in the selected packages are processed.
     if !pkgs
         .iter()
-        .any(|p| slean_data::data::name::is_prefix_of(p, &mod_name))
+        .any(|p| slean_lean::data::data::name::is_prefix_of(p, &mod_name))
     {
         return Ok(());
     }
@@ -1136,7 +1141,7 @@ pub fn visit_module(
             Some("`shake: keep`".to_string())
         } else if args.keep_public
             && imp.is_exported
-            && !slean_data::data::name::is_prefix_of(&init_name, &mod_name)
+            && !slean_lean::data::data::name::is_prefix_of(&init_name, &mod_name)
         {
             Some("`--keep-public`".to_string())
         } else if add_only {
@@ -1241,7 +1246,7 @@ pub fn visit_module(
             if !was_in_deps && imp.import_all {
                 reasons.insert((j, k), "`import all` always being preserved".to_string());
             }
-        } else if slean_data::data::name::is_prefix_of(&mod_name, &imp.module) {
+        } else if slean_lean::data::data::name::is_prefix_of(&mod_name, &imp.module) {
             // Folder-nested `public (meta)? import`s are kept, without `meta`.
             let imp2 = Import {
                 is_meta: false,
@@ -1425,7 +1430,7 @@ pub fn visit_module(
         edits_remove(&mut s.edits, &mod_name, imp.clone());
     }
     if !to_add.is_empty() || !to_remove.is_empty() || args.explain {
-        match slean_data::util::path::find_module_with_ext(
+        match slean_lean::data::util::path::find_module_with_ext(
             lean_types::List::from_obj(src_search_path.clone()),
             &LString::new("lean"),
             s.mod_names[i].clone(),
@@ -1477,7 +1482,7 @@ pub fn visit_module(
                 let st = Obj::new_ctor(
                     0,
                     [
-                        slean_data::lean_globals::lean::data::options::EMPTY
+                        slean_lean::lean_globals::lean::data::options::EMPTY
                             .get()
                             .clone()
                             .into_obj(),
@@ -1487,7 +1492,7 @@ pub fn visit_module(
                     0,
                 )
                 .finish();
-                let r = slean_env::hygiene::sanitize_name(
+                let r = slean_lean::env::hygiene::sanitize_name(
                     n.clone(),
                     lean_types::lean::hygiene::NameSanitizerState::from_obj(st),
                 );
@@ -1548,7 +1553,7 @@ fn try_prefix(s: &State, i: usize, k: NeedsKind, j: usize, m: &Name) -> Option<u
     if let Some(r) = try_prefix(s, i, k, j, &p) {
         return Some(r);
     }
-    let j2 = slean_env::environment::get_module_idx_q(&s.env, &p)
+    let j2 = slean_lean::env::environment::get_module_idx_q(&s.env, &p)
         .get()
         .and_then(|n| n.to_u64())? as usize;
     // `j'` must be reachable from `i` (downgrading from `meta` allowed)
@@ -1603,7 +1608,7 @@ fn github_warnings(
                 .get()
                 .cloned()
                 .expect("a position");
-            let pos = slean_data::data::position::to_position(h.file_map(), &p);
+            let pos = slean_lean::data::data::position::to_position(h.file_map(), &p);
             let (line, col) = position_parts(pos.as_obj());
             println(&format!(
                 "{}:{line}:{}: warning: unused import (use `lake shake --fix` to fix this, or `lake shake --update` to ignore)",
@@ -1617,7 +1622,7 @@ fn github_warnings(
         let p = lean_types::init::prelude::PosRaw::from_obj(
             Nat::from_u64(h.insertion as u64).into_obj(),
         );
-        let pos = slean_data::data::position::to_position(h.file_map(), &p);
+        let pos = slean_lean::data::data::position::to_position(h.file_map(), &p);
         let (line, _) = position_parts(pos.as_obj());
         println(&format!(
             "{}:{}:1: warning: add {} instead",
@@ -1667,13 +1672,13 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         Obj,
         lean_types::lean::environment::ImportState,
     >(lean_types::lean::environment::ImportState::from_obj(
-        slean_env::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE
+        slean_lean::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE
             .get()
             .as_obj()
             .clone(),
     ));
     // `OLeanLevel.private` (2), no artifacts, exported, no IR signatures
-    slean_env::module_data::import_modules_core(
+    slean_lean::env::module_data::import_modules_core(
         &imps,
         lean_types::lean::environment::OLeanLevel::from_repr(2),
         Obj::boxed(1),
@@ -1682,11 +1687,11 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         &st,
     )?;
     let s = lean_types::lean::environment::ImportState::from_obj(ref_get(st.as_obj()));
-    let s = slean_env::module_data::mark_all_exported(s);
-    let env = slean_env::module_data::finalize_import(
+    let s = slean_lean::env::module_data::mark_all_exported(s);
+    let env = slean_lean::env::module_data::finalize_import(
         &s,
         imps,
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
         0,
@@ -1696,7 +1701,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         true,
         false,
     )?;
-    let header = slean_env::environment::header(&env);
+    let header = slean_lean::env::environment::header(&env);
     if header
         .module_data()
         .iter()
@@ -1705,7 +1710,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
         return user_error("`lake shake` only works with `module`s currently");
     }
     if let Some(imp) = &args.add_downstream {
-        if slean_env::environment::get_module_idx_q(&env, &imp.module)
+        if slean_lean::env::environment::get_module_idx_q(&env, &imp.module)
             .get()
             .is_none()
         {
@@ -1726,7 +1731,7 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     for i in 0..n {
         if !pkgs
             .iter()
-            .any(|p| slean_data::data::name::is_prefix_of(p, &s.mod_names[i]))
+            .any(|p| slean_lean::data::data::name::is_prefix_of(p, &s.mod_names[i]))
         {
             headers.push(Ok(None));
         } else {
@@ -1765,7 +1770,9 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
                     false,
                 )?;
             }
-            Err(e) => println(slean_init::system::init::system::io_error::to_string(e.clone()).as_str())?,
+            Err(e) => {
+                println(slean_init::system::init::system::io_error::to_string(e.clone()).as_str())?
+            }
         }
     }
     if !args.fix {
@@ -1843,7 +1850,7 @@ fn syntax_pos(stx: &Obj, tail: bool) -> usize {
 /// initializes); the environment and the extension's `Std.HashMap Name (Array ModuleIdx)`.
 fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj), IoError> {
     use lean_containers::hash_map::HashMapExt;
-    let ext = slean_env::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
+    let ext = slean_lean::lean_globals::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
         .get()
         .clone();
     let env_ext =
@@ -1852,16 +1859,17 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let async_mode =
         lean_types::lean::environment::AsyncMode::from_obj(field(env_ext.as_obj(), 2).clone());
     // `EnvExtension.logWrites`: a scalar byte from v4.36 (v4.35's extension has no scalars).
-    let unlogged = slean_version::if_else_ge_4_36!({ byte(env_ext.as_obj(), 0) != 0 } else { false });
+    let unlogged =
+        slean_version::if_else_ge_4_36!({ byte(env_ext.as_obj(), 0) != 0 } else { false });
     // `default`: `([], {})`, the state of a simple persistent extension
     let empty_map =
         lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj();
     let default_state =
         Obj::new_ctor(0, [lean_types::List::<Obj>::nil().into_obj(), empty_map], 0).finish();
-    let inst = slean_env::environment::inst_inhabited_persistent_env_extension_state(
+    let inst = slean_lean::env::environment::inst_inhabited_persistent_env_extension_state(
         lean_types::init::prelude::Inhabited::from_obj(default_state),
     );
-    let is: Obj = slean_env::environment::get_state_unsafe(
+    let is: Obj = slean_lean::env::environment::get_state_unsafe(
         &lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &env_ext,
         env.clone(),
@@ -1875,7 +1883,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         0,
         [
             env.clone().into_obj(),
-            slean_data::lean_globals::lean::data::options::EMPTY
+            slean_lean::lean_globals::lean::data::options::EMPTY
                 .get()
                 .clone()
                 .into_obj(),
@@ -1897,7 +1905,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
     let env = slean_version::if_else_ge_4_36!({
         if unlogged {
-            slean_env::environment::panic_unlogged_write(env_ext.clone(), &env)
+            slean_lean::env::environment::panic_unlogged_write(env_ext.clone(), &env)
         } else {
             env
         }
@@ -1909,7 +1917,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     });
     // `AsyncMode.sync`
     let sync = lean_types::lean::environment::AsyncMode::from_obj(Obj::boxed(0));
-    let env = slean_env::environment::modify_state_core(
+    let env = slean_lean::env::environment::modify_state_core(
         env_ext,
         env,
         f.into_obj(),

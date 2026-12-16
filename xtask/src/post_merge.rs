@@ -2115,7 +2115,7 @@ mod tests {
         };
         assert_eq!(
             duplicate_exports(&files(&[
-                ("slean-data", b),
+                ("slean-lean", b),
                 ("slean-init", a),
                 ("slean-x", c)
             ])),

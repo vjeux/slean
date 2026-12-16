@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset.decEq`.
 pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq(a: &lean_obj::Obj,

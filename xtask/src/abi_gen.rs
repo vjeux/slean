@@ -2128,13 +2128,6 @@ fn write_exports(
                 v36_lam_by_module.remove(skip);
                 module_only.remove(skip);
             }
-            // In <= v4.35, `Lean.LocalDeclKind.ofBinderName` lived in `Lean.Elab.BindersUtil`
-            // (owned by `slean-elab`) before moving to `Lean.LocalContext` (`slean-data`) in v4.36.
-            if krate == "slean-data" {
-                by_module.remove("Lean.Elab.BindersUtil");
-                v36_lam_by_module.remove("Lean.Elab.BindersUtil");
-                module_only.remove("Lean.Elab.BindersUtil");
-            }
             // `Lean.Elab.Tactic.VCGen.*` + `Lean.Elab.Tactic.Do.*` (`slean-tactic-do`) underwent
             // a wholesale lemma/WP rewrite between v4.35 and v4.36 (`Std.WP` / `Lean.Order`).
             let vcgen_do: Vec<String> = by_module
@@ -2165,13 +2158,13 @@ fn write_exports(
                     m.starts_with("Lean.Meta.Tactic.BVDecide")
                         || m.as_str() == "Lean.Compiler.LCNF.ToLCNF"
                         || m.as_str() == "Lean.Linter.CodeQuality.Frontend"
-                        || (krate == "slean-elab"
+                        || (krate == "slean-lean"
                             && matches!(
                                 m.as_str(),
                                 "Lean.Server.InfoUtils" | "Lean.Server.Requests"
                             ))
                         || krate == "slean-lake"
-                        || (krate == "slean-elab-decl" && is_do_elaborator_module(m))
+                        || (krate == "slean-lean" && is_do_elaborator_module(m))
                 })
                 .cloned()
                 .collect();
@@ -2191,9 +2184,10 @@ fn write_exports(
                 .keys()
                 .filter(|m| {
                     (krate == "slean-lake" && m.as_str() != "Lake.Build.Actions")
-                        || krate == "slean-tactic-do"
-                        || (krate == "slean-tactic-meta"
-                            && is_module_tree(m, "Lean.Elab.Tactic.Grind"))
+                        || (krate == "slean-lean"
+                            && (is_module_tree(m, "Lean.Elab.Tactic.Do")
+                                || is_module_tree(m, "Lean.Elab.Tactic.VCGen")
+                                || is_module_tree(m, "Lean.Elab.Tactic.Grind")))
                         || m.as_str() == "Lean.Server.FileWorker.SemanticHighlighting"
                         || m.as_str()
                             == "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
@@ -3826,7 +3820,7 @@ fn write_calls(
         if let Some(t) = items.get(p) {
             text.push_str(t);
         }
-        // `crates/slean-grammar/src/command.rs` is generated for v4.36 by `grammar-gen` and
+        // `crates/slean-lean/src/grammar/command.rs` is generated for v4.36 by `grammar-gen` and
         // checked verbatim by `gen-check`; `contractDeclVal` (v4.36+) references `ENSURES_CLAUSE`
         // and `THROWS_CLAUSE`, which are absent (and unreachable) on <= v4.35 (spec 036 FR2, FR4).
         if !is_default
@@ -3987,7 +3981,7 @@ fn write_calls(
             crate::globals_gen::render_file(&tree)
         } else {
             let mut extra: BTreeMap<Vec<String>, Vec<String>> = BTreeMap::new();
-            if krate == "slean-grammar" && minor.minor() <= 35 {
+            if krate == "slean-lean" && minor.minor() <= 35 {
                 let cmd_path: Vec<String> = ["lean", "parser", "command"]
                     .into_iter()
                     .map(String::from)
@@ -5667,9 +5661,7 @@ fn derived_exports(
             }
         }
     }
-    // slean-data's exports also hold the modules it swaps only for derived instances, so its
-    // own modules come from its hand-written entries (above) and the share rule (below).
-    for (c, m) in exported.into_iter().filter(|(c, _)| c != "slean-data") {
+    for (c, m) in exported {
         owners.entry(m).or_insert(c);
     }
     // Each derived instance's crate (or why it is left out), then a `derived` module in every
@@ -5726,7 +5718,7 @@ fn derived_exports(
             // from slean-data. Such a module waits for its owner's crate.
             match owners.get(&module) {
                 Some(c) => Ok(c.clone()),
-                None if in_share(&module) => Ok("slean-data".to_string()),
+                None if in_share(&module) => Ok("slean-lean".to_string()),
                 None => Err(format!("{decl} (no crate defines {module} yet)")),
             }
         };
@@ -5752,10 +5744,12 @@ fn derived_exports(
     for c in derived_crates.iter().map(|s| s.as_str()) {
         // slean-init's derived code runs on its own runtime (spec 002 FR29: it depends on no crate
         // that calls Init or Std, slean-data included).
-        let rt = if c == "slean-data" || c == "slean-init" {
+        let rt = if c == "slean-init" {
             "crate"
+        } else if c == "slean-lean" {
+            "crate::data"
         } else {
-            "slean_data"
+            "slean_lean::data"
         };
         code.insert(c, Default::default());
         runtime.insert(c, rt);
@@ -6032,7 +6026,7 @@ fn derived_exports(
         } else if *class == "Repr" {
             // `reprPrec x prec`: the precedence is a `Nat`.
             if let Some(vs) = tdb.repr_via.lock().expect("repr_via").get(path.as_str()) {
-                if runtime.get(c).copied() != Some("crate") {
+                if !matches!(runtime.get(c).copied(), Some("crate" | "crate::data")) {
                     return Err(format!(
                         "{decl}: its fields' instance objects ({}) need a crate with its own derive runtime",
                         vs.iter()
@@ -6153,7 +6147,7 @@ fn derived_exports(
         let module = tdb.module_of(decl).unwrap_or_default();
         let owner = match owners.get(&module) {
             Some(c) => c.clone(),
-            None if in_share(&module) => "slean-data".to_string(),
+            None if in_share(&module) => "slean-lean".to_string(),
             None => {
                 skipped.push(format!("{decl} (no crate defines {module} yet)"));
                 continue;
@@ -6391,7 +6385,7 @@ fn derived_exports(
         let Some(c) = owners
             .get(&module)
             .cloned()
-            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            .or_else(|| in_share(&module).then(|| "slean-lean".to_string()))
         else {
             continue;
         };
@@ -6508,7 +6502,7 @@ fn derived_exports(
         let Some(owner) = owners
             .get(&module)
             .cloned()
-            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            .or_else(|| in_share(&module).then(|| "slean-lean".to_string()))
         else {
             skipped.push(format!("{eval} (no crate defines {module} yet)"));
             continue;
@@ -6521,14 +6515,14 @@ fn derived_exports(
             skipped.push(format!("{eval} ({owner})"));
             continue;
         };
-        let elab = if c == "slean-elab" {
-            "crate"
+        let elab = if c == "slean-lean" {
+            "crate::elab"
         } else if std::fs::read_to_string(format!("crates/{c}/Cargo.toml"))
-            .is_ok_and(|t| t.lines().any(|l| l.starts_with("slean-elab ")))
+            .is_ok_and(|t| t.lines().any(|l| l.starts_with("slean-lean ")))
         {
-            "slean_elab"
+            "slean_lean::elab"
         } else {
-            skipped.push(format!("{eval} ({c} does not depend on slean-elab)"));
+            skipped.push(format!("{eval} ({c} does not depend on slean-lean)"));
             continue;
         };
         let Some(path) = tdb.view_path(&ty) else {
@@ -6843,7 +6837,7 @@ fn derived_exports(
         let Some(c) = owners
             .get(&module)
             .cloned()
-            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            .or_else(|| in_share(&module).then(|| "slean-lean".to_string()))
         else {
             continue;
         };
@@ -7125,7 +7119,7 @@ fn derived_exports(
             let c = owners
                 .get(&module)
                 .cloned()
-                .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+                .or_else(|| in_share(&module).then(|| "slean-lean".to_string()))
                 .unwrap_or(caller);
             let Some(c) = derived_crates.iter().find(|d| **d == c).cloned() else {
                 continue;
@@ -7335,10 +7329,10 @@ fn derived_exports(
             skipped.push(format!("{} (no crate defines {module} yet)", fns.enc));
             continue;
         };
-        let rt = if c == "slean-server" {
-            "crate::derive_rpc_rt::Rt"
+        let rt = if c == "slean-lean" {
+            "crate::server::derive_rpc_rt::Rt"
         } else {
-            "slean_server::derive_rpc_rt::Rt"
+            "slean_lean::server::derive_rpc_rt::Rt"
         };
         let ty = format!("lean_types::{path}");
         let store = "lean_types::lean::server::rpc::basic::RpcObjectStore";
@@ -7407,7 +7401,7 @@ fn derived_exports(
     // globals of the instance objects its derived `Repr`s take for fields: the Rust value of each
     // one's entry in its ports.txt (a generated constant's or a derived object's, pending or not).
     for (c, rt) in &runtime {
-        if *rt != "crate" {
+        if !matches!(*rt, "crate" | "crate::data") {
             continue;
         }
         let ports = std::fs::read_to_string(format!("crates/{c}/ports.txt")).unwrap_or_default();
@@ -8674,7 +8668,7 @@ mod tests {
             (String::new(), "static K: u8 = 0;\n".to_string()),
         ]
         .into();
-        super::write_derived(&root, "c", "slean_data", &files).unwrap();
+        super::write_derived(&root, "c", "slean_lean::data", &files).unwrap();
         assert!(!gdir.join("derived.rs").exists());
         assert!(!gdir.join("derived/stale.rs").exists());
         let m = std::fs::read_to_string(gdir.join("derived/mod.rs")).unwrap();
@@ -8695,7 +8689,7 @@ mod tests {
             ("Lean.a".to_string(), String::new()),
         ]
         .into();
-        assert!(super::write_derived(&root, "c", "slean_data", &clash).is_err());
+        assert!(super::write_derived(&root, "c", "slean_lean::data", &clash).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -8894,7 +8888,7 @@ mod tests {
             ]
             .into_iter(),
         );
-        let hand = |d: &str| ("slean-env".to_string(), d.to_string());
+        let hand = |d: &str| ("slean-lean".to_string(), d.to_string());
         // Positive controls: the function, the instance object and the default.
         for d in [
             "Lean.instBEqInternalExceptionId.beq",
@@ -9147,13 +9141,13 @@ fn add_derived_module(c: &str) -> Result<(), String> {
     std::fs::write(&lib, text).map_err(|e| format!("{}: {e}", lib.display()))?;
     let gen_dir = PathBuf::from(format!("crates/{c}/src/gen"));
     std::fs::create_dir_all(&gen_dir).map_err(|e| format!("{}: {e}", gen_dir.display()))?;
-    if c != "slean-data" && c != "slean-init" {
+    if c != "slean-lean" && c != "slean-init" {
         let toml = PathBuf::from(format!("crates/{c}/Cargo.toml"));
         let t = std::fs::read_to_string(&toml).map_err(|e| format!("{}: {e}", toml.display()))?;
-        if !t.lines().any(|l| l.starts_with("slean-data ")) {
+        if !t.lines().any(|l| l.starts_with("slean-lean ")) {
             let t = t.replacen(
                 "[dependencies]\n",
-                "[dependencies]\nslean-data = { path = \"../slean-data\" }\n",
+                "[dependencies]\nslean-lean = { path = \"../slean-lean\" }\n",
                 1,
             );
             std::fs::write(&toml, t).map_err(|e| format!("{}: {e}", toml.display()))?;

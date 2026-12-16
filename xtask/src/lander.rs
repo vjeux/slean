@@ -1626,11 +1626,11 @@ mod tests {
     /// generated ones as regenerated (positive control: a generated-only output is kept as is).
     #[test]
     fn conflict_bounces_lead_with_the_hand_written_files() {
-        let out = "CONFLICT (content): Merge conflict in crates/slean-data/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-data/ports.txt\nerror: could not apply 544bd48";
+        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/data/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/ports.txt\nerror: could not apply 544bd48";
         let n = super::conflict_note(out);
         assert!(
             n.starts_with(
-                "hand-written conflict(s), the reason for the bounce: crates/slean-data/ports.txt\n(generated, the lander would have regenerated them: crates/slean-data/src/gen/exports.rs)"
+                "hand-written conflict(s), the reason for the bounce: crates/slean-lean/ports.txt\n(generated, the lander would have regenerated them: crates/slean-lean/src/data/gen/exports.rs)"
             ),
             "{n}"
         );
@@ -2082,7 +2082,7 @@ mod fr19_tests {
             "PLAN.md",
             "porting/owner-splits.md",
             "perf/OPPORTUNITIES.md",
-            "crates/slean-elab/README.md",
+            "crates/slean-lean/README.md",
         ] {
             assert!(super::is_doc_path(p), "{p}");
         }

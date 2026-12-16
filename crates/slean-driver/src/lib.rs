@@ -128,8 +128,8 @@ pub fn library_setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         slean_cdn::core::ensure_own();
-        slean_env::native_slean::install_store_hook();
-        slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+        slean_lean::env::native_slean::install_store_hook();
+        slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_panic::install_hook();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     });
@@ -182,8 +182,8 @@ pub fn main(ported: &'static str) {
     // spec 038 FR1: modules found in a search-path directory's `.store.slean`; FR3: `findAllWithExt`
     // lists them too. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools find
     // modules held natively as `lean` does.
-    slean_env::native_slean::install_store_hook();
-    slean_data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    slean_lean::env::native_slean::install_store_hook();
+    slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
     // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
     slean_leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
@@ -276,7 +276,7 @@ pub fn main(ported: &'static str) {
             let status: std::collections::HashMap<&str, (usize, usize)> =
                 slean_olean_abi::lean::port_status()
                     .into_iter()
-                    .chain(slean_grind::port_status())
+                    .chain(slean_lean::grind::port_status())
                     .map(|(m, real, required)| (m, (real, required)))
                     .collect();
             for line in ported_txt().lines() {
@@ -367,7 +367,7 @@ pub fn main(ported: &'static str) {
     // spec 038 DEC-3: `--no-proof-cache` turns the proof-term cache off (slean-elab's
     // `proof_cache`, on by default); Lean's own option parsing never sees it.
     let args: Vec<std::ffi::OsString> = if args.iter().skip(1).any(|a| a == "--no-proof-cache") {
-        slean_elab::proof_cache::disable();
+        slean_lean::elab::proof_cache::disable();
         let mut it = args.into_iter();
         it.next()
             .into_iter()

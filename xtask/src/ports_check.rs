@@ -604,30 +604,30 @@ mod move_tests {
     fn a_compat_rule_left_behind_is_reported() {
         let ports = map(&[
             (
-                "slean-meta",
+                "slean-lean",
                 "Lean.Meta.throwApplyError = meta_tactic::apply::exports::throw_apply_error\n",
             ),
             (
-                "slean-tactic",
+                "slean-lake",
                 "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
             ),
         ]);
         let compat = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "# rules\n<=4.35 Lean.Meta.throwApplyError = compat_entries::throw_apply_error\n<=4.35 Lean.MVarId.applyRfl = hold\n>=4.37 Lean.Meta.newIn437 = meta::x\n",
         )]);
         let out = compat_rules_left_behind(&ports, &compat, None);
         assert_eq!(out.len(), 1, "{out:?}");
-        assert!(out[0].starts_with("crates/slean-tactic/ports-compat.txt:2: the rule for Lean.Meta.throwApplyError, whose port is crates/slean-meta's"));
-        // Against a base where slean-tactic already did not port it, the mismatch predates the
+        assert!(out[0].starts_with("crates/slean-lake/ports-compat.txt:2: the rule for Lean.Meta.throwApplyError, whose port is crates/slean-lean's"));
+        // Against a base where slean-lake already did not port it, the mismatch predates the
         // push and is not this push's to fix.
         let base = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
         )]);
         assert!(compat_rules_left_behind(&ports, &compat, Some(&base)).is_empty());
         let base = map(&[(
-            "slean-tactic",
+            "slean-lake",
             "Lean.Meta.throwApplyError = meta::tactic::apply::exports::throw_apply_error\n",
         )]);
         assert_eq!(
@@ -647,13 +647,13 @@ mod move_tests {
             )
         };
         let base = map(&[(
-            "slean-data",
+            "slean-init",
             &section(
                 "Lean.Html.Syntax.instBEqInterpView = derived::a\nLean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
             ),
         )]);
         let head = map(&[(
-            "slean-elab",
+            "slean-lean",
             &section(
                 "# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instBEqInterpView = derived::a\n# pending (perf: +2%): Lean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
             ),

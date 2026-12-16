@@ -65,7 +65,8 @@ pub fn run_for_used_consts<E>(
     }
     f(Name::cast_ref(field(cv, 0)))?;
     if let Some(v) =
-        slean_data::vocab::declaration::value_q(ConstantInfo::cast_ref(info).clone(), true).get()
+        slean_lean::data::vocab::declaration::value_q(ConstantInfo::cast_ref(info).clone(), true)
+            .get()
     {
         for n in used_constants(v.as_obj()) {
             f(&n)?;
@@ -247,8 +248,8 @@ pub fn check_axioms(
 pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
     let cv = |o: &Obj| lean_types::lean::declaration::ConstantVal::cast_ref(field(o, 0)).clone();
     let safety = |o: &Obj| o.ctor().expect("a DefinitionVal").u8(0);
-    slean_data::derived::lean_inst_beq_constant_val_beq(&cv(challenge), &cv(solution))
-        && slean_data::derived::lean_inst_beq_definition_safety_beq(
+    slean_lean::derived::lean_inst_beq_constant_val_beq(&cv(challenge), &cv(solution))
+        && slean_lean::derived::lean_inst_beq_definition_safety_beq(
             lean_types::lean::declaration::DefinitionSafety::from_repr(safety(challenge)),
             lean_types::lean::declaration::DefinitionSafety::from_repr(safety(solution)),
         )
@@ -296,7 +297,7 @@ pub fn compare_at(
                 ));
             }
             let (cc, sc) = (const_val(c), const_val(s));
-            if !slean_data::derived::lean_inst_beq_constant_val_beq(
+            if !slean_lean::derived::lean_inst_beq_constant_val_beq(
                 lean_types::lean::declaration::ConstantVal::cast_ref(cc),
                 lean_types::lean::declaration::ConstantVal::cast_ref(sc),
             ) {
@@ -369,7 +370,7 @@ fn compare_loop(
                 }
             }
         } else {
-            if !slean_data::derived::lean_inst_beq_constant_info_beq(
+            if !slean_lean::derived::lean_inst_beq_constant_info_beq(
                 ConstantInfo::cast_ref(c),
                 ConstantInfo::cast_ref(s),
             ) {

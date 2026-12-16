@@ -338,7 +338,7 @@ fn crate_texts(root: &Path) -> BTreeMap<std::path::PathBuf, Vec<String>> {
 }
 
 /// spec 016 FR59: the globals readers the workspace reaches through the crates' own `lean_globals`
-/// modules (`slean_parser::lean_globals::lean::parser::types::MAX_PREC`, `crate::lean_globals::..` inside
+/// modules (`slean_lean::lean_globals::lean::parser::types::MAX_PREC`, `crate::lean_globals::..` inside
 /// the crate, through `use`s too), as item paths below `lean_globals` (`lean::parser::types::MAX_PREC`).
 /// A crate's own generated `lean_globals` file is not a reader of itself.
 pub fn globals_workspace(root: &Path) -> BTreeSet<String> {
@@ -394,7 +394,7 @@ mod tests {
         let roots: Vec<String> = ["slean_parser", "slean_meta", "crate"]
             .map(String::from)
             .into();
-        let text = "use slean_parser::lean_globals::lean::parser as gp;\nfn f() {\n    let a = slean_parser::lean_globals::lean::parser::types::MAX_PREC.get();\n    let b = gp::basic::SKIP.get();\n    let c = crate::lean_globals::lean::x::Y.get();\n    let d = slean_meta::other::Z.get();\n}\n";
+        let text = "use slean_lean::lean_globals::lean::parser as gp;\nfn f() {\n    let a = slean_lean::lean_globals::lean::parser::types::MAX_PREC.get();\n    let b = gp::basic::SKIP.get();\n    let c = crate::lean_globals::lean::x::Y.get();\n    let d = slean_lean::meta::other::Z.get();\n}\n";
         let mut u = Usage::default();
         crate_usage(&[text.to_string()], &mut u, &roots);
         let got = globals_items(&u);

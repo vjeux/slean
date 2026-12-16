@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedRegistryPkg.default`.
 pub fn lake_inst_inhabited_registry_pkg_default() -> lean_types::lake::reservoir::RegistryPkg {

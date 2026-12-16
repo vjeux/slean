@@ -59,17 +59,8 @@ pub const PORT_CRATES: &[&str] = &[
     "lean-calls",
     "lean-glue",
     "lean-types",
-    "slean-compiler",
-    "slean-compiler-ir",
-    "slean-core",
-    "slean-data",
-    "slean-doc",
-    "slean-elab",
-    "slean-elab-decl",
-    "slean-env",
+    "slean-lean",
     "slean-frontend",
-    "slean-grammar",
-    "slean-grind",
     "slean-init",
     "slean-kernel-lean",
     "slean-lake",
@@ -77,19 +68,8 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-leanexport",
     "slean-leanir",
     "slean-leanobj",
-    "slean-meta",
-    "slean-meta-match",
     "slean-olean-abi",
-    "slean-parser",
-    "slean-pp",
-    "slean-reuse",
     "slean-sat-lean",
-    "slean-server",
-    "slean-simp",
-    "slean-sym",
-    "slean-tactic",
-    "slean-tactic-do",
-    "slean-tactic-meta",
 ];
 
 /// Non-compiler workspace tooling / oracle / fuzz / installer crates.
@@ -415,9 +395,9 @@ mod tests {
             }
         );
         assert_eq!(
-            classify_paths(&["crates/slean-elab/src/term/main.rs"]).unwrap(),
+            classify_paths(&["crates/slean-lean/src/elab/term/main.rs"]).unwrap(),
             CommitKind::PortOnly {
-                port_crates: vec!["slean-elab".into()],
+                port_crates: vec!["slean-lean".into()],
             }
         );
         assert_eq!(
@@ -427,12 +407,12 @@ mod tests {
         assert_eq!(
             classify_paths(&[
                 "crates/slean-kernel/src/whnf.rs",
-                "crates/slean-elab/src/command.rs"
+                "crates/slean-lean/src/elab/command.rs"
             ])
             .unwrap(),
             CommitKind::Mixed {
                 engine_crates: vec!["slean-kernel".into()],
-                port_crates: vec!["slean-elab".into()],
+                port_crates: vec!["slean-lean".into()],
             }
         );
         assert_eq!(
@@ -488,7 +468,10 @@ mod tests {
             "crates/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 1 }\n",
         );
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 1 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 1 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "base"]);
         git(&["branch", "lean-4.36"]);
@@ -501,7 +484,10 @@ mod tests {
         git(&["add", "."]);
         git(&["commit", "-m", "engine: speedup k"]);
 
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 2 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 2 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "port: v4.37 elab change"]);
 
@@ -518,7 +504,7 @@ mod tests {
             "pub fn k() -> u32 { 2 }\n"
         );
         assert_eq!(
-            std::fs::read_to_string(dir.join("crates/slean-elab/src/lib.rs")).unwrap(),
+            std::fs::read_to_string(dir.join("crates/slean-lean/src/elab/lib.rs")).unwrap(),
             "pub fn e() -> u32 { 1 }\n"
         );
 
@@ -537,14 +523,17 @@ mod tests {
             "crates/slean-kernel/src/lib.rs",
             "pub fn k() -> u32 { 3 }\n",
         );
-        write("crates/slean-elab/src/lib.rs", "pub fn e() -> u32 { 3 }\n");
+        write(
+            "crates/slean-lean/src/elab/lib.rs",
+            "pub fn e() -> u32 { 3 }\n",
+        );
         git(&["add", "."]);
         git(&["commit", "-m", "mixed: touches kernel and elab"]);
 
         let err = sync_repo(&dir, "main", "lean-4.36", true).unwrap_err();
         assert!(err.contains("mix engine and port crates"), "{err}");
         assert!(err.contains("slean-kernel"), "{err}");
-        assert!(err.contains("slean-elab"), "{err}");
+        assert!(err.contains("slean-lean"), "{err}");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

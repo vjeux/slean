@@ -461,7 +461,7 @@ fn base_vars_of(env: &Obj) -> Vec<Prod<LString, LOption<LString>>> {
         Some(p) => p.to_string().as_str().to_string(),
         None => String::new(),
     };
-    let urls = slean_data::data::json::compress(name_map_json(c.field(5)));
+    let urls = slean_lean::data::data::json::compress(name_map_json(c.field(5)));
     vec![
         var(
             "ELAN",
@@ -549,7 +549,7 @@ fn name_map_of_strings(j: &lean_types::lean::data::json::basic::Json) -> Result<
     type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj>;
     type JsonMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
     let Some(c) = j.as_obj().ctor().filter(|c| c.tag() == 5) else {
-        let p = slean_data::data::json::pretty(j.clone(), &lean_obj::Nat::from_u64(80));
+        let p = slean_lean::data::data::json::pretty(j.clone(), &lean_obj::Nat::from_u64(80));
         return Err(format!("expected a `NameMap`, got '{}'", p.as_str()));
     };
     let r = JsonMap::cast_ref(c.field(0)).foldl(Ok(NameMap::empty()), |m, k, v| {

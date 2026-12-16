@@ -10,27 +10,9 @@ use std::path::{Path, PathBuf};
 
 /// The porting crates (PORT-DESIGN.md section 6).
 const PORTING_CRATES: &[&str] = &[
-    "slean-core",
-    "slean-meta",
-    "slean-meta-match",
-    "slean-simp",
-    "slean-elab",
-    "slean-tactic",
-    "slean-tactic-meta",
-    "slean-tactic-do",
-    "slean-grind",
-    "slean-sym",
-    "slean-doc",
-    "slean-elab-decl",
-    "slean-parser",
-    "slean-pp",
-    "slean-compiler",
-    "slean-compiler-ir",
+    "slean-lean",
     "slean-lake",
-    "slean-server",
     "slean-oracle",
-    "slean-env",
-    "slean-data",
     "lean-containers",
 ];
 
@@ -448,28 +430,11 @@ pub(crate) const FORBID: &[&str] = &[
     // perf-db: the CDN fetcher and the bootstrapper (spec 037).
     "slean-cdn",
     "slean-install",
-    "slean-elab",
-    "slean-doc",
+    "slean-lean",
     "lean-types",
-    "slean-grammar",
-    "slean-parser",
     "slean-rt-std",
-    "slean-compiler",
-    "slean-compiler-ir",
-    "slean-tactic",
-    "slean-tactic-meta",
-    "slean-tactic-do",
-    "slean-simp",
-    "slean-pp",
-    "slean-server",
-    "slean-reuse",
     "slean-oracle",
-    "slean-env",
-    "slean-data",
     "lean-containers",
-    "slean-sym",
-    "slean-meta-match",
-    "slean-elab-decl",
     "slean-sat",
     "slean-sat-lean",
     "slean-driver",
@@ -478,11 +443,8 @@ pub(crate) const FORBID: &[&str] = &[
     // heartbeat-reset hook a registered function instead of an exported symbol.
     "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
-    "slean-core",
-    "slean-grind",
     "slean-lake",
     // spec 031 FR25: Lake's exported functions through lean_obj::import! only.
-    "slean-meta",
     "slean-version",
     // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
@@ -896,7 +858,7 @@ mod tests {
     /// check.
     #[test]
     fn every_crate_is_on_one_list() {
-        assert!(unlisted(&["lean-obj", "slean-elab", "lean-calls", "slean-olean-abi"]).is_empty());
+        assert!(unlisted(&["lean-obj", "slean-lean", "lean-calls", "slean-olean-abi"]).is_empty());
         assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
     }
 

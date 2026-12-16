@@ -214,10 +214,10 @@ pub fn image_sealed(bytes: &[u8]) -> Outcome {
 pub fn json(bytes: &[u8]) -> Outcome {
     use lean_types::init::prelude::ExceptView;
     let text = String::from_utf8_lossy(bytes);
-    let r = slean_data::data::json_parse::parse(lean_obj::LString::new(&text));
+    let r = slean_lean::data::data::json_parse::parse(lean_obj::LString::new(&text));
     match r.view() {
         ExceptView::Ok { a0 } => {
-            let _ = slean_data::data::json::compress(a0.clone());
+            let _ = slean_lean::data::data::json::compress(a0.clone());
             Outcome::Accepted
         }
         _ => Outcome::Refused,
@@ -251,7 +251,7 @@ pub fn lsp(bytes: &[u8]) -> Outcome {
     let stream = byte_stream(bytes);
     let mut any = false;
     for _ in 0..64 {
-        match slean_data::data::stream_io::read_lsp_message_as_string(stream.clone()) {
+        match slean_lean::data::data::stream_io::read_lsp_message_as_string(stream.clone()) {
             Ok(text) => any |= json(text.as_str().as_bytes()) == Outcome::Accepted,
             Err(_) => break,
         }

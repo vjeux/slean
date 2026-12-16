@@ -231,7 +231,7 @@ pub fn setup_file_entry(
         let shared =
             lean_types::init::system::file_path::FilePath::cast_ref(field(field(lake, 4), 0))
                 .clone();
-        let plugin = slean_env::setup::plugin_of_file_path(shared).into_obj();
+        let plugin = slean_lean::env::setup::plugin_of_file_path(shared).into_obj();
         let setup = Obj::new_ctor(
             0,
             [
@@ -248,8 +248,8 @@ pub fn setup_file_entry(
         .u8(0, 0)
         .finish();
         let json =
-            slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
-        return setup_file_print(slean_data::data::json::compress(json));
+            slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
+        return setup_file_print(slean_lean::data::data::json::compress(json));
     }
     if let Some(err_log) =
         lean_calls::init::system::io::get_env(&LString::new(INVALID_CONFIG_ENV_VAR)).get()
@@ -286,8 +286,8 @@ pub fn setup_file_entry(
     match crate::build::run::workspace_run_build(ws, build.into_obj(), build_config) {
         Ok(setup) => {
             let json =
-                slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
-            setup_file_print(slean_data::data::json::compress(json))
+                slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
+            setup_file_print(slean_lean::data::data::json::compress(json))
         }
         Err(_) => {
             setup_file_eprint(LString::new("Failed to build module dependencies.\n"));

@@ -1088,7 +1088,7 @@ fn mk_load_config_in(opts: &Obj) -> R<Obj> {
 
 /// `Lean.Options.empty` (a `KVMap`, the structure of its `NameMap`).
 fn empty_options() -> Obj {
-    slean_data::lean_globals::lean::data::options::EMPTY
+    slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone()
         .into_obj()
@@ -2127,9 +2127,14 @@ lean_obj::global! {
 fn pretty(f: Obj) -> String {
     let f = lean_types::init::data::format::basic::Format::from_obj(f);
     let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
-    slean_init::core_data::init::data::format::basic::pretty(f, w, Nat::from_u64(0), Nat::from_u64(0))
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        w,
+        Nat::from_u64(0),
+        Nat::from_u64(0),
+    )
+    .as_str()
+    .to_string()
 }
 
 /// `Lake.verifyLeanVersion leanInstall` (private): the installation's githash is Lake's.
@@ -2366,7 +2371,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
         .u8(0, byte(config, crate::cli::main::pcb::RESERVOIR))
         .finish();
         let json = reservoir_config_to_json(rc);
-        let s = slean_data::data::json::pretty(json, &Nat::from_u64(80));
+        let s = slean_lean::data::data::json::pretty(json, &Nat::from_u64(80));
         println(s.as_str())
     })
 }
@@ -2490,7 +2495,7 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
         .collect();
     let env = io(import_modules_raw(
         LArray::from_vec(imports).into_obj(),
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone()
             .into_obj(),

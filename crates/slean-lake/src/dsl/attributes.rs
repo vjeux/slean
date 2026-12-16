@@ -42,7 +42,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
     let erase = field(attr, 2).clone();
     let descr = field(core, 2).clone();
     let application_time = core.ctor().expect("an AttributeImplCore").u8(0);
-    let r = slean_core::rt::names::hygienic_private_name(
+    let r = slean_lean::core::rt::names::hygienic_private_name(
         &["Lake", "DSL", "Attributes"],
         &["Lake", "initFn"],
         945171751,
@@ -64,7 +64,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
     .finish();
     // The attribute table keeps it for the process: shared, as the original's persistent terms.
     let impl_ = lean_obj::Shared::new(impl_).into_inner();
-    slean_env::attributes::register_builtin_attribute(
+    slean_lean::env::attributes::register_builtin_attribute(
         lean_types::lean::attributes::AttributeImpl::from_obj(impl_),
     )
 }
@@ -79,10 +79,10 @@ pub fn test_runner_add_lam(
     stx: Obj,
     attr_kind: u8,
 ) -> Result<Obj, Exception> {
-    slean_core::rt::log::log_warning_at(
+    slean_lean::core::rt::log::log_warning_at(
         m,
         Syntax::cast_ref(&stx),
-        slean_core::rt::message::of_text(
+        slean_lean::core::rt::message::of_text(
             "@[test_runner] has been deprecated, use @[test_driver] instead",
         ),
     )?;

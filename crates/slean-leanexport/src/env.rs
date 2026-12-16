@@ -54,7 +54,7 @@ fn init_state_go(
     cli_options: &lean_types::List<LString>,
     s: State,
 ) -> State {
-    let consts = slean_env::environment::constants(env.clone());
+    let consts = slean_lean::env::environment::constants(env.clone());
     let recursor_map: RecursorMap = lean_containers::const_map::ConstMapExt::fold(
         &consts,
         TreeMapExt::empty(),
@@ -119,7 +119,7 @@ pub fn dump_env(
         Some(cs) => cs.iter().cloned().collect(),
         None => {
             // `env.constants.toList`: consed while folding, so the fold order reversed.
-            let consts = slean_env::environment::constants(env.clone());
+            let consts = slean_lean::env::environment::constants(env.clone());
             let mut all: Vec<Name> = lean_containers::const_map::ConstMapExt::fold(
                 &consts,
                 Vec::new(),
@@ -129,7 +129,7 @@ pub fn dump_env(
                 },
             );
             all.reverse();
-            all.retain(|n| !slean_data::data::name::is_internal(n));
+            all.retain(|n| !slean_lean::data::data::name::is_internal(n));
             all
         }
     };

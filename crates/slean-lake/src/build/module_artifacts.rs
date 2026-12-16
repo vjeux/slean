@@ -129,8 +129,10 @@ pub fn module_output_descrs_from_json_q(
                         .map(|x| descr(Json::from_obj(x.clone())))
                         .collect::<Result<Vec<Obj>, LString>>(),
                     _ => {
-                        let s =
-                            slean_data::data::json::pretty(j.clone(), &lean_obj::Nat::from_u64(80));
+                        let s = slean_lean::data::data::json::pretty(
+                            j.clone(),
+                            &lean_obj::Nat::from_u64(80),
+                        );
                         Err(LString::new(&format!(
                             "expected JSON array, got '{}'",
                             s.as_str()

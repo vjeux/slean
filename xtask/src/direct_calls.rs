@@ -403,7 +403,7 @@ pub fn all_port_paths(root: &Path) -> BTreeMap<String, (String, String)> {
             .to_string_lossy()
             .to_string();
         for (decl, path) in port_paths(&text) {
-            // An absolute path (`::slean_pp::formatter::f`) names another crate's function: its
+            // An absolute path (`::slean_lean::pp::formatter::f`) names another crate's function: its
             // crate is that one, the path relative to it.
             let (name, path) = match path.strip_prefix("::").and_then(|p| p.split_once("::")) {
                 Some((ident, rest)) if d.with_file_name(ident.replace('_', "-")).is_dir() => {
@@ -2904,30 +2904,30 @@ mod tests {
     /// spec 016 FR54: a port with the port check's notes (`(unchecked)`, `(value-only)`) or a
     /// `(via M)` note is as callable as any.
     /// spec 016 FR54: a port line naming another crate's function by an absolute path
-    /// (`::slean_pp::formatter::f`) is that crate's port, called as `slean_pp::formatter::f`.
+    /// (`::slean_lean::pp::formatter::f`) is that crate's port, called as `slean_lean::pp::formatter::f`.
     #[test]
     fn absolute_port_paths_name_their_crate() {
         let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for c in ["slean-grammar", "slean-pp"] {
+        for c in ["slean-lean", "slean-lean"] {
             std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
         }
         std::fs::write(
-            root.join("crates/slean-grammar/ports.txt"),
-            "Lean.ppDedent.formatter = ::slean_pp::formatter::pp_dedent_formatter\nLean.Parser.x = a::x\n",
+            root.join("crates/slean-lean/ports.txt"),
+            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLean.Parser.x = a::x\n",
         )
         .unwrap();
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.ppDedent.formatter"),
             Some(&(
-                "slean-pp".to_string(),
+                "slean-lean".to_string(),
                 "formatter::pp_dedent_formatter".to_string()
             ))
         );
         assert_eq!(
             all.get("Lean.Parser.x"),
-            Some(&("slean-grammar".to_string(), "a::x".to_string()))
+            Some(&("slean-lean".to_string(), "a::x".to_string()))
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -2958,13 +2958,13 @@ mod tests {
         assert_eq!(rs.len(), 3, "{rs:?}");
         assert_eq!(
             rs[0].to,
-            "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+            "slean_lean::lean_globals::lean::parser::types::MAX_PREC"
         );
         assert_eq!(
             (rs[1].from.as_str(), rs[1].to.as_str()),
             (
                 "MAX_PREC",
-                "slean_parser::lean_globals::lean::parser::types::MAX_PREC"
+                "slean_lean::lean_globals::lean::parser::types::MAX_PREC"
             )
         );
         assert_eq!(rs[2].to, "crate::lean_globals::lean::meta::r#match::EXT");
@@ -3019,7 +3019,7 @@ mod tests {
         .into();
         let ports: BTreeMap<String, String> = [(
             "Lean.getState".to_string(),
-            "slean_env::environment::persistent_get_state".to_string(),
+            "slean_lean::env::environment::persistent_get_state".to_string(),
         )]
         .into();
         let src = "let s = lean_calls::lean::environment::get_state::<Obj>(ext, env);\n";
@@ -3028,11 +3028,14 @@ mod tests {
             plain[0].from,
             "lean_calls::lean::environment::get_state::<Obj>"
         );
-        assert_eq!(plain[0].to, "slean_env::environment::persistent_get_state");
+        assert_eq!(
+            plain[0].to,
+            "slean_lean::env::environment::persistent_get_state"
+        );
         let generic = rewrites_of(Path::new("a.rs"), src, &calls, &ports, &|_| true);
         assert_eq!(
             generic[0].to,
-            "slean_env::environment::persistent_get_state::<Obj>"
+            "slean_lean::env::environment::persistent_get_state::<Obj>"
         );
         assert_eq!(
             retype_of(
@@ -3094,8 +3097,8 @@ mod tests {
         .map(|(a, b)| (a.to_string(), b.to_string()))
         .collect();
         let ports: BTreeMap<String, String> = [
-            ("Lean.Meta.getLCtx", "slean_meta::basic::get_lctx"),
-            ("Lean.Meta.whnf", "slean_meta::whnf::whnf"),
+            ("Lean.Meta.getLCtx", "slean_lean::meta::basic::get_lctx"),
+            ("Lean.Meta.whnf", "slean_lean::meta::whnf::whnf"),
         ]
         .into_iter()
         .map(|(a, b)| (a.to_string(), b.to_string()))
@@ -3109,11 +3112,11 @@ mod tests {
         assert_eq!(
             got,
             [
-                (4, "cm::get_lctx", "slean_meta::basic::get_lctx"),
-                (5, "whnf", "slean_meta::whnf::whnf"),
+                (4, "cm::get_lctx", "slean_lean::meta::basic::get_lctx"),
+                (5, "whnf", "slean_lean::meta::whnf::whnf"),
             ]
         );
-        let after = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = slean_meta::basic::get_lctx(m)?;\n    let c = slean_meta::whnf::whnf(m, e)?;\n    let k = cm::other(m);\n}\n";
+        let after = "use lean_calls::lean::meta::basic as cm;\nuse lean_calls::lean::meta::whnf::whnf;\nfn f() {\n    let a = slean_lean::meta::basic::get_lctx(m)?;\n    let c = slean_lean::meta::whnf::whnf(m, e)?;\n    let k = cm::other(m);\n}\n";
         let (out, n) = without_unused_uses(after);
         assert_eq!(n, 1, "{out}");
         assert!(
@@ -3358,12 +3361,12 @@ mod tests {
         let src = "let a = lean_calls::lean::expr::app(f, x);\n// lean_calls::lean::expr::app\nlet b = lean_calls::init::prelude::hash(s) + lean_calls::lake::a::b(c);\nlet c = lean_calls::lean_export::x::y();\nlet d = lean_calls::lean::e::f(x); // lean-calls: untyped entry\n";
         assert_eq!(crossings_in(src), 3);
         assert_eq!(
-            counted("crates/slean-elab/src/a/b.rs").as_deref(),
-            Some("slean-elab")
+            counted("crates/slean-lean/src/elab/a/b.rs").as_deref(),
+            Some("slean-lean")
         );
-        assert_eq!(counted("crates/slean-elab/src/gen/constants.rs"), None);
+        assert_eq!(counted("crates/slean-lean/src/elab/gen/constants.rs"), None);
         assert_eq!(counted("crates/lean-calls/src/lean/expr.rs"), None);
-        assert_eq!(counted("crates/slean-elab/tests/t.rs"), None);
+        assert_eq!(counted("crates/slean-lean/tests/elab/t.rs"), None);
         let base: BTreeMap<String, usize> = [("a".to_string(), 3), ("b".to_string(), 4)]
             .into_iter()
             .collect();

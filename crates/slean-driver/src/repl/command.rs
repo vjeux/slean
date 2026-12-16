@@ -53,7 +53,7 @@ fn process_commands_with_info_trees(
     let command_state = command_state.with_info_state(info);
     // `IO.processCommands`: the language processor's first command, published (for a time
     // limit, spec 034 FR9), then every command waited for.
-    let task = slean_elab::language::lean::main::process_commands(
+    let task = slean_lean::elab::language::lean::main::process_commands(
         &input_ctx,
         parser_state,
         command_state,
@@ -63,7 +63,7 @@ fn process_commands_with_info_trees(
         p(&task);
     }
     let initial = task.get().clone();
-    let st = slean_elab::frontend::io_process_commands_incrementally_go(
+    let st = slean_lean::elab::frontend::io_process_commands_incrementally_go(
         input_ctx,
         initial,
         task,
@@ -71,11 +71,11 @@ fn process_commands_with_info_trees(
     );
     use lean_types::lean::elab::frontend::{IncrementalStateApi as _, StateApi as _};
     let s = st.to_state().command_state().clone();
-    let messages = slean_data::vocab::message::to_array(s.messages())
+    let messages = slean_lean::data::vocab::message::to_array(s.messages())
         .iter()
         .cloned()
         .collect();
-    let trees = slean_data::data::persistent_array::to_list(s.info_state().trees())
+    let trees = slean_lean::data::data::persistent_array::to_list(s.info_state().trees())
         .iter()
         .cloned()
         .collect();
@@ -111,19 +111,19 @@ pub fn process_input_with(
     publish: Option<&Publish<'_>>,
     hits: bool,
 ) -> Result<Processed, IoError> {
-    let off = slean_elab::proof_cache::hits_option();
+    let off = slean_lean::elab::proof_cache::hits_option();
     let hits_off = |s: CommandState| {
         if hits {
             s
         } else {
             with_scope_opts(s, |o| {
-                slean_data::data::options::set_bool(o, off.clone(), false)
+                slean_lean::data::data::options::set_bool(o, off.clone(), false)
             })
         }
     };
     let restore = |mut p: Processed| {
         if !hits {
-            p.after = with_scope_opts(p.after, |o| slean_data::data::options::erase(o, &off));
+            p.after = with_scope_opts(p.after, |o| slean_lean::data::data::options::erase(o, &off));
         }
         p
     };
@@ -180,15 +180,15 @@ fn process_input_as(
     let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
     let sysroot = super::sysroot()
         .map_err(|e| slean_init::system::init::system::io_error::user_error(LString::new(&e)))?;
-    slean_data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
-    slean_data::util::importing_flag::enable_initializers_execution();
-    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(input),
         LString::new("<input>"),
         true,
         PosRaw::mk(Nat::small(input.len())),
     );
-    let opts = slean_data::lean_globals::lean::data::options::EMPTY
+    let opts = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
     match cmd_state {
@@ -200,7 +200,7 @@ fn process_input_as(
                         PosRaw::mk(Nat::small(0)),
                     )
                 } else {
-                    slean_parser::safe::module::parse_header(input_ctx.clone()).map(
+                    slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
                 lean_obj::retype::<
                     _,
                     lean_types::Prod<
@@ -227,14 +227,14 @@ fn process_input_as(
                 .to_u64()
                 .map_or(input.len(), |n| n as usize);
             let header_text = input.get(..end).unwrap_or(input).to_string();
-            let cached = slean_data::vocab::message::to_array(&messages)
+            let cached = slean_lean::data::vocab::message::to_array(&messages)
                 .is_empty()
                 .then(|| header_cache_get(&header_text))
                 .flatten();
             let (env, messages) = match cached {
                 Some(env) => (env, messages),
                 None => {
-                    let r = slean_elab::import::process_header(
+                    let r = slean_lean::elab::import::process_header(
                         header,
                         opts.clone(),
                         messages.clone(),
@@ -250,12 +250,12 @@ fn process_input_as(
                         HeaderUse::Preload => {
                             // Computed now, on this thread (a forking server runs no other), and
                             // frozen: every forked session then reads them where they are.
-                            slean_env::lazy_import::force_all(&env, 0, 1);
+                            slean_lean::env::lazy_import::force_all(&env, 0, 1);
                             lean_obj::Value::as_obj(&env).freeze_persistent();
                         }
                     }
-                    if slean_data::vocab::message::to_array(&messages).is_empty()
-                        && slean_data::vocab::message::to_array(&out).is_empty()
+                    if slean_lean::data::vocab::message::to_array(&messages).is_empty()
+                        && slean_lean::data::vocab::message::to_array(&out).is_empty()
                     {
                         header_cache_put(header_text, &env);
                     }
@@ -266,7 +266,7 @@ fn process_input_as(
             if header_use == HeaderUse::Preload {
                 return Ok(None);
             }
-            let header_only = slean_elab::command::mk_state(env, messages, opts);
+            let header_only = slean_lean::elab::command::mk_state(env, messages, opts);
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
                 parser_state,
@@ -308,7 +308,7 @@ pub fn message_json(m: &LMessage) -> Json {
         MessageSeverity::Warning => "warning",
         MessageSeverity::Error => "error",
     };
-    let data = slean_data::vocab::message_format::message_to_string(m.data().clone());
+    let data = slean_lean::data::vocab::message_format::message_to_string(m.data().clone());
     let end_pos = match m.end_pos().get() {
         Some(p) => pos_json(p),
         None => Json::null(),
@@ -404,7 +404,7 @@ fn command_data(
             .filter(|m| m.severity() == MessageSeverity::Error)
             .count();
         let warned = processed.messages.iter().any(|m| {
-            let t = slean_data::vocab::message_format::message_to_string(m.data().clone());
+            let t = slean_lean::data::vocab::message_format::message_to_string(m.data().clone());
             t.as_str().contains("declaration uses `sorry`")
                 || t.as_str().contains("declaration uses 'sorry'")
         });
@@ -578,17 +578,18 @@ pub fn compute_sorries(
                 SorryType::Term(_, None) => continue,
                 SorryType::Tactic(g) => {
                     let cci = s.ctx.to_command_context_info();
-                    let lctx = match slean_data::vocab::metavar_context::find_decl_q(cci.mctx(), &g)
-                        .get()
-                    {
-                        Some(decl) => decl.lctx().clone(),
-                        None => {
-                            return Err(Uncaught(format!(
-                                "unknown metavariable '{}'",
-                                super::infotree::mvar_string(&g)
-                            )));
-                        }
-                    };
+                    let lctx =
+                        match slean_lean::data::vocab::metavar_context::find_decl_q(cci.mctx(), &g)
+                            .get()
+                        {
+                            Some(decl) => decl.lctx().clone(),
+                            None => {
+                                return Err(Uncaught(format!(
+                                    "unknown metavariable '{}'",
+                                    super::infotree::mvar_string(&g)
+                                )));
+                            }
+                        };
                     super::snapshots::ProofSnapshot::create(
                         &s.ctx,
                         Some(lctx),
@@ -738,7 +739,7 @@ fn prefetch_lazy_states(env: &lean_types::lean::environment::LeanEnvironment) {
         let _ = std::thread::Builder::new()
             .name("slean-repl-prefetch".into())
             .stack_size(256 << 20)
-            .spawn(move || slean_env::lazy_import::force_all(env.get(), part, parts));
+            .spawn(move || slean_lean::env::lazy_import::force_all(env.get(), part, parts));
     }
 }
 

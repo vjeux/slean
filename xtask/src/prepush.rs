@@ -818,7 +818,7 @@ mod tests {
             ("crates/b", vec!["crates/c"]),
             ("crates/c", vec![]),
             ("crates/d", vec![]),
-            ("crates/slean-meta", vec![]),
+            ("crates/slean-lean", vec![]),
             ("crates/slean-lake", vec![]),
             ("crates/lean-abi-gen", vec![]),
             ("xtask", vec!["crates/lean-abi-gen"]),
@@ -854,8 +854,8 @@ mod tests {
         assert_eq!(
             why(
                 &[
-                    "crates/slean-meta/ports.txt",
-                    "crates/slean-meta/src/gen/exports.rs"
+                    "crates/slean-lean/ports.txt",
+                    "crates/slean-lean/src/meta/gen/exports.rs"
                 ],
                 &[
                     "crates/slean-lake/ports.txt",

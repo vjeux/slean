@@ -374,7 +374,7 @@ pub fn unsafe_eval_const_check(
     use lean_types::init::prelude::ExceptApi;
     use lean_types::lean::expr::ExprView;
     let ty_name = Name::cast_ref(inst.as_obj()).clone();
-    let Some(info) = slean_env::environment::find_q(env.clone(), name.clone(), false)
+    let Some(info) = slean_lean::env::environment::find_q(env.clone(), name.clone(), false)
         .get()
         .cloned()
     else {
@@ -384,10 +384,10 @@ pub fn unsafe_eval_const_check(
             n.as_str()
         )));
     };
-    let ty = slean_data::vocab::declaration::ci_type(&info);
+    let ty = slean_lean::data::vocab::declaration::ci_type(&info);
     match ty.view() {
         ExprView::Const { decl_name, .. } if name_beq(decl_name, &ty_name) != 0 => {
-            slean_env::environment::eval_const(&env, opts, &name, true)
+            slean_lean::env::environment::eval_const(&env, opts, &name, true)
         }
         _ => throw_unexpected_type(inst, name),
     }

@@ -8,20 +8,18 @@ repository.workspace = true
 
 [dependencies]
 slean-version = { path = "../slean-version" }
-slean-data = { path = "../slean-data" }
+slean-lean = { path = "../slean-lean" }
 slean-rt = { path = "../slean-rt" }
 slean-leanobj = { path = "../slean-leanobj" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
-slean-core = { path = "../slean-core" }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-panic = { path = "../slean-panic" }
 # `init!`'s constant evaluator, registered at startup (spec 016 FR22), as for `lake`.
 slean-ir = { path = "../slean-ir" }
 slean-coverage = { path = "../slean-coverage", optional = true }
-slean-env = { path = "../slean-env" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `slean-lake`.

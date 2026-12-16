@@ -701,8 +701,8 @@ fn expression_data_recomputes_exactly() {
     use lean_types::lean::environment::{ModuleData, ModuleDataApi};
     use lean_types::lean::expr::{Expr, ExprApi, ExprView};
     use lean_types::prelude::*;
-    use slean_data::vocab::declaration::{ci_type, value_q};
-    use slean_data::vocab::expr as x;
+    use slean_lean::data::vocab::declaration::{ci_type, value_q};
+    use slean_lean::data::vocab::expr as x;
     init();
     let lib = lib_lean();
     let mut seen = std::collections::HashSet::new();
@@ -814,7 +814,7 @@ fn expression_data_recomputes_exactly() {
                     rebuilt.data(),
                     e.data(),
                     "{m}: {} rebuilt with another Expr.data",
-                    slean_data::vocab::expr::ctor_name(&e).as_str()
+                    slean_lean::data::vocab::expr::ctor_name(&e).as_str()
                 );
                 checked += 1;
             }

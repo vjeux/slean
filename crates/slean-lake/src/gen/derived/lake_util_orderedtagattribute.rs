@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedOrderedTagAttribute.default._lam_3`: a derived default's closure (its IR, straight-line).
 pub fn lake_inst_inhabited_ordered_tag_attribute_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {

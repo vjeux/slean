@@ -109,7 +109,7 @@ slean_version::if_ge_4_37! {
                 .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
                 .collect();
             let mut next_other: Option<Name> = None;
-            let read = slean_env::module_data::read_module_data_parts(&LArray::from_vec(names))
+            let read = slean_lean::env::module_data::read_module_data_parts(&LArray::from_vec(names))
                 .unwrap_or_else(|e| panic!("{}: {:?}", f.display(), e.as_obj()));
             for part in read.iter() {
                 let md = part.fst();

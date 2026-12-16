@@ -67,7 +67,7 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     let code = unsafe { lean_main(argc, argv) };
     // spec 027 FR7: the library-search indexes the run saves in the background are written before
     // the process exits (the caller exits without finalizing the task manager).
-    slean_meta::exact_index::finish_saves();
+    slean_lean::meta::exact_index::finish_saves();
     Some(code)
 }
 
@@ -99,7 +99,7 @@ pub fn import_image_entry_points() -> [*const (); 2] {
 /// The elaborator core's ports (slean-meta): function hooks of lean-patches/0050-meta-* and
 /// ported `Lean.Meta` modules. A reference from code the binary runs keeps them in the link.
 pub fn meta_entry_points() -> Vec<*const ()> {
-    slean_meta::entry_points()
+    slean_lean::meta::entry_points()
 }
 
 /// The runtime track's ports of the parser and pretty printer (slean-parser: `Lean.Parser.*`;
@@ -108,12 +108,12 @@ pub fn meta_entry_points() -> Vec<*const ()> {
 /// `Lean.DocString.*`), which `lake` links too. A reference from code the binary runs keeps
 /// them in the link.
 pub fn parser_entry_points() -> Vec<*const ()> {
-    let mut v = slean_parser::entry_points();
-    v.extend(slean_grammar::exports::entry_points());
-    v.extend(slean_pp::exports::entry_points());
-    v.extend(slean_pp::selftest::probes());
-    v.extend(slean_elab::exports::entry_points());
-    v.extend(slean_doc::exports::entry_points());
+    let mut v = slean_lean::parser::entry_points();
+    v.extend(slean_lean::exports::entry_points());
+    v.extend(slean_lean::exports::entry_points());
+    v.extend(slean_lean::pp::selftest::probes());
+    v.extend(slean_lean::exports::entry_points());
+    v.extend(slean_lean::exports::entry_points());
     v
 }
 
@@ -122,9 +122,9 @@ pub fn parser_entry_points() -> Vec<*const ()> {
 /// `Lean.Elab.Tactic.Do.*`, `Lean.Elab.Tactic.VCGen.*`), which `lake` links too. A reference from
 /// code the binary runs keeps them in the link.
 pub fn tactic_entry_points() -> Vec<*const ()> {
-    let mut v = slean_tactic::entry_points();
-    v.extend(slean_tactic_meta::entry_points());
-    v.extend(slean_tactic_do::entry_points());
+    let mut v = slean_lean::tactic::entry_points();
+    v.extend(slean_lean::tactic_meta::entry_points());
+    v.extend(slean_lean::tactic_do::entry_points());
     v
 }
 
@@ -132,13 +132,13 @@ pub fn tactic_entry_points() -> Vec<*const ()> {
 /// `Lean.Meta.IndPredBelow`, `Lean.Meta.SizeOf`), which `lake` links too. A reference from code
 /// the binary runs keeps them in the link.
 pub fn meta_match_entry_points() -> Vec<*const ()> {
-    slean_meta_match::entry_points()
+    slean_lean::meta_match::entry_points()
 }
 
 /// The elaborator core's port of `simp` (slean-simp: `Lean.Meta.Tactic.Simp.*`), which `lake`
 /// links too. A reference from code the binary runs keeps it in the link.
 pub fn simp_entry_points() -> Vec<*const ()> {
-    slean_simp::entry_points()
+    slean_lean::simp::entry_points()
 }
 
 /// The ports of the compiler, generated from each crate's `ports.txt`: the IR track's LCNF passes
@@ -146,22 +146,22 @@ pub fn simp_entry_points() -> Vec<*const ()> {
 /// the impure-phase passes, C emission, the compiler's attributes), which `lake` links too. A
 /// reference from code the binary runs keeps them in the link.
 pub fn compiler_entry_points() -> Vec<*const ()> {
-    let mut v = slean_compiler::exports::entry_points();
-    v.extend(slean_compiler_ir::exports::entry_points());
+    let mut v = slean_lean::exports::entry_points();
+    v.extend(slean_lean::exports::entry_points());
     v
 }
 
 /// The server track's ports of the language server (slean-server: `Lean.Server.*`, `Lean.Widget.*`,
 /// generated from its `ports.txt`). A reference from code the binary runs keeps them in the link.
 pub fn server_entry_points() -> Vec<*const ()> {
-    slean_server::entry_points()
+    slean_lean::server::entry_points()
 }
 
 /// slean-elab-decl's ports: the declaration elaborators (`Lean.Elab.Structure`, `Inductive`,
 /// `MutualInductive`, `ComputedFields`, `PatternVar`), which `lake` links too, and the `do` elaborator
 /// (`Lean.Elab.Do.*`, `Lean.Elab.BuiltinDo.*`). A reference from code the binary runs keeps them in the link.
 pub fn elab_decl_entry_points() -> Vec<*const ()> {
-    slean_elab_decl::entry_points()
+    slean_lean::elab_decl::entry_points()
 }
 
 /// The kernel track's ports: the kernel the elaborator calls (slean-kernel-lean: `lean_add_decl`,
@@ -171,8 +171,8 @@ pub fn elab_decl_entry_points() -> Vec<*const ()> {
 /// the binary runs keeps them in the link.
 pub fn kernel_entry_points() -> Vec<*const ()> {
     let mut v = slean_kernel_lean::entry_points();
-    v.extend(slean_grind::entry_points());
-    v.extend(slean_sym::entry_points());
+    v.extend(slean_lean::grind::entry_points());
+    v.extend(slean_lean::sym::entry_points());
     v.extend(slean_sat_lean::entry_points());
     // The ports of `Init` and `Std` (slean-init, spec 002 FR29).
     v.extend(slean_init::entry_points());
@@ -182,7 +182,7 @@ pub fn kernel_entry_points() -> Vec<*const ()> {
 /// The first attempt's module ports (slean-elab's `legacy`) and slean-core's, referenced so
 /// the linker keeps them.
 pub fn legacy_entry_points() -> Vec<*const ()> {
-    let mut v = slean_elab::entry_points();
-    v.extend(slean_core::entry_points());
+    let mut v = slean_lean::elab::entry_points();
+    v.extend(slean_lean::core::entry_points());
     v
 }

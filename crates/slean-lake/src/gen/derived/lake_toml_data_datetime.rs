@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Toml.instDecidableEqDateTime.decEq`.
 pub fn lake_toml_inst_decidable_eq_date_time_dec_eq(a: lean_obj::Obj, b: lean_obj::Obj) -> bool {

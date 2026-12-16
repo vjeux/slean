@@ -1244,11 +1244,11 @@ pub fn comparator_op_parse_m_trie() -> Obj {
         ("!=", 5),
         ("≠", 5),
     ];
-    let mut t = slean_data::data::trie::empty();
+    let mut t = slean_lean::data::data::trie::empty();
     for (sym, op) in ops {
         let sym = LString::new(sym);
         let v = Obj::new_ctor(0, [sym.clone().into_obj(), Obj::boxed(op)], 0).finish();
-        t = slean_data::data::trie::insert(t, &sym, v);
+        t = slean_lean::data::data::trie::insert(t, &sym, v);
     }
     t.into_obj()
 }
@@ -1271,8 +1271,9 @@ pub fn is_wild_ver(s: &lean_types::init::data::string::defs::Slice) -> bool {
 
 /// `fromJson? j` at `String` (`Json.getStr?`), then `k` on the string.
 fn from_json_string(j: Obj, k: impl FnOnce(LString) -> Obj) -> Obj {
-    let r =
-        slean_data::data::json::get_str_q(lean_types::lean::data::json::basic::Json::from_obj(j));
+    let r = slean_lean::data::data::json::get_str_q(
+        lean_types::lean::data::json::basic::Json::from_obj(j),
+    );
     let c = r.as_obj().ctor().expect("an Except");
     if c.tag() == 0 {
         r.into_obj()
@@ -1374,7 +1375,7 @@ pub fn inst_decode_version_toolchain_ver_lam_0(s: Obj) -> Obj {
 pub fn comparator_op_parse_m_trie_lam_0(sym: Obj, op: u8, t: Obj) -> Obj {
     let s = LString::from_obj(sym);
     let v = Obj::new_ctor(0, [s.clone().into_obj(), Obj::boxed(op as usize)], 0).finish();
-    slean_data::data::trie::insert(
+    slean_lean::data::data::trie::insert(
         lean_types::lean::data::trie::Trie::<Obj>::from_obj(t),
         &s,
         v,

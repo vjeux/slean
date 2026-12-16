@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig`, from its IR.
 pub fn _private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config() -> lean_obj::Obj {

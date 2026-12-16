@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `_private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace`, from its IR.
 pub fn _private_lake_load_lean_elab_0_lake_inst_from_json_config_trace() -> lean_obj::Obj {

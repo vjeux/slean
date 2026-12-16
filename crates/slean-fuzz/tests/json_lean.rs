@@ -60,12 +60,12 @@ fn sysroot() -> Option<PathBuf> {
 
 /// slean's answer to `s`, as the driver prints stock Lean's.
 fn slean(s: &str) -> String {
-    let r = slean_data::data::json_parse::parse(lean_obj::LString::new(s));
+    let r = slean_lean::data::data::json_parse::parse(lean_obj::LString::new(s));
     match r.view() {
         ExceptView::Ok { a0 } => {
             format!(
                 "ok {}",
-                slean_data::data::json::compress(a0.clone()).as_str()
+                slean_lean::data::data::json::compress(a0.clone()).as_str()
             )
         }
         ExceptView::Error { a0 } => format!("err {}", a0.as_str()),

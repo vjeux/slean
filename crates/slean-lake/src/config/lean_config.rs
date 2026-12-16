@@ -146,7 +146,8 @@ pub fn config_info(fields: Obj, arity: u64) -> Obj {
             f.ctor().expect("a ConfigFieldInfo").field(0),
         )
         .clone();
-        map = slean_data::data::name_map::basic::name_map_insert(map, name, f.clone()).into_obj();
+        map = slean_lean::data::data::name_map::basic::name_map_insert(map, name, f.clone())
+            .into_obj();
     }
     Obj::new_ctor(
         0,

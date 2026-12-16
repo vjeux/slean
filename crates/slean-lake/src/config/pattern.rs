@@ -201,12 +201,12 @@ pub fn default_version_tags() -> Obj {
 
 /// `Lake.versionTagPresets`: `verLike` and `default` by name.
 pub fn version_tag_presets() -> Obj {
-    let m = slean_data::data::name_map::basic::name_map_insert(
+    let m = slean_lean::data::data::name_map::basic::name_map_insert(
         Obj::boxed(1),
         crate::util::insts::dotted("verLike"),
         str_pat_ver_like(),
     );
-    slean_data::data::name_map::basic::name_map_insert(
+    slean_lean::data::data::name_map::basic::name_map_insert(
         m.into_obj(),
         crate::util::insts::dotted("default"),
         default_version_tags(),

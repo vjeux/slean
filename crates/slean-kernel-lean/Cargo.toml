@@ -14,7 +14,6 @@ slean-rt = { path = "../slean-rt" }
 # The speculative checks (spec 013 FR9): `addDecl`'s kernel check hook and the handles it passes.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
-slean-env = { path = "../slean-env" }
 # slean-kernel on `addDecl` and the kernel queries (spec 014 FR15), its logs (`SLEAN_LOG`).
 slean-config = { path = "../slean-config" }
 slean-kernel = { path = "../slean-kernel" }

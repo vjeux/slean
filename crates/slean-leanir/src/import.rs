@@ -15,7 +15,7 @@ use lean_types::lean::environment::{LeanEnvironment as Environment, OLeanLevel};
 use lean_types::lean::setup::{Import, ModuleSetup};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use slean_core::rt::core_m::CoreOps as _;
+use slean_lean::core::rt::core_m::CoreOps as _;
 
 type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
@@ -69,7 +69,7 @@ fn profileit_io<T: Value>(
         lean_obj::closure::est_out(f().map(Value::into_obj).map_err(Value::into_obj))
     });
     ::lean_obj::retype_result(
-        slean_data::util::profile::profileit_io_unsafe(
+        slean_lean::data::util::profile::profileit_io_unsafe(
             &LString::new(category),
             opts,
             c.into_obj(),
@@ -108,13 +108,13 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
     use lean_types::lean::setup::ModuleSetupApi as _;
     let imports = LArray::from_vec(vec![Import::mk(mod_name.clone(), true, true, false)]);
     let st = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(
-        slean_env::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
+        slean_lean::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
             .get()
             .clone()
             .into_obj(),
     );
     let st = lean_types::init::system::st::Ref::<Obj, lean_types::lean::environment::ImportState>::from_obj(st.into_obj());
-    slean_env::module_data::import_modules_core(
+    slean_lean::env::module_data::import_modules_core(
         &imports,
         OLeanLevel::Exported,
         setup.import_arts().clone().into_obj(),
@@ -125,7 +125,7 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
     let s = lean_calls::init::system::st::r_ref_get_(&st);
     let s = crate::exts::set_ir_phases_runtime(s, mod_name);
     // `isModule := level != .private`, so true at the exported level.
-    slean_env::module_data::finalize_import(
+    slean_lean::env::module_data::finalize_import(
         &s,
         imports,
         opts.clone(),
@@ -147,7 +147,7 @@ pub(crate) fn run(
     use lean_types::lean::setup::ModuleSetupApi as _;
     let mod_name = setup.name().clone();
     let mut print_stats = false;
-    let mut opts = slean_data::util::lean_options::to_options(setup.options().clone());
+    let mut opts = slean_lean::data::util::lean_options::to_options(setup.options().clone());
     for arg in opt_args {
         if arg == "--stat" {
             print_stats = true;
@@ -157,19 +157,19 @@ pub(crate) fn run(
     }
     opts = set_bool(
         opts,
-        slean_compiler_ir::lean_globals::lean::compiler::options::IN_LEAN_IR
+        slean_lean::lean_globals::lean::compiler::options::IN_LEAN_IR
             .get()
             .as_obj(),
         true,
     );
     opts = set_nat(
         opts,
-        slean_env::lean_globals::lean::core_m::MAX_HEARTBEATS
+        slean_lean::lean_globals::lean::core_m::MAX_HEARTBEATS
             .get()
             .as_obj(),
         0,
     );
-    slean_data::util::path::init_search_path_internal()?;
+    slean_lean::data::util::path::init_search_path_internal()?;
     let env = {
         let (setup, mod_name, opts2) = (
             Shared::new(setup.clone()),
@@ -180,13 +180,13 @@ pub(crate) fn run(
             with_importing(move || import_env(setup.get(), mod_name.get(), opts2.get()))
         })?
     };
-    let env = slean_env::environment::set_main_module(env, mod_name.clone());
-    let env = slean_compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
+    let env = slean_lean::env::environment::set_main_module(env, mod_name.clone());
+    let env = slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
         setup.package_q().clone(),
         env,
     );
     let env = crate::exts::init_extensions(env)?;
-    let Some(mod_idx) = slean_env::environment::get_module_idx_q(&env, &mod_name)
+    let Some(mod_idx) = slean_lean::env::environment::get_module_idx_q(&env, &mod_name)
         .get()
         .cloned()
     else {
@@ -212,14 +212,14 @@ pub(crate) fn run(
         &LString::new("sig"),
     );
     let main_ir = slean_init::core_data::init::prelude::name_append(
-        slean_env::environment::main_module(&env),
+        slean_lean::env::environment::main_module(&env),
         Name::str(Name::anonymous(), LString::new("ir")),
     );
     let parts = LArray::from_vec(vec![
         Prod::new(ir_sig_file, mk_ir_sig_data(&env)?),
         Prod::new(FilePath::mk(LString::new(ir_file)), mk_ir_data(&env)?),
     ]);
-    slean_env::module_data::save_module_data_parts(&main_ir, &parts)?;
+    slean_lean::env::module_data::save_module_data_parts(&main_ir, &parts)?;
     let out = match lean_calls::init::system::io::mk(
         &FilePath::mk(LString::new(c_file)),
         IO_MODE_WRITE,
@@ -248,7 +248,7 @@ pub(crate) fn run(
     }
     lc::util::profile::display_cumulative_profiling_times();
     if print_stats {
-        slean_env::environment::display_stats(env)?;
+        slean_lean::env::environment::display_stats(env)?;
     }
     Ok(0)
 }
@@ -268,7 +268,7 @@ pub(crate) fn core_run<R>(
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
     let cold = lean_types::compat::core_cold_mk(
         LString::new(file_name),
-        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         opts.clone(),
@@ -276,7 +276,7 @@ pub(crate) fn core_run<R>(
         Name::anonymous(),
         lean_types::List::from_vec(Vec::new()),
         init_heartbeats,
-        slean_env::core_m::get_max_heartbeats(opts),
+        slean_lean::env::core_m::get_max_heartbeats(opts),
         Name::anonymous(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -285,14 +285,14 @@ pub(crate) fn core_run<R>(
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(
             lean_calls::init::system::st::r_ref_get_(
                 &lean_types::init::system::st::Ref::<Obj, Obj>::from_obj(
-                    slean_data::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
+                    slean_lean::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS
                         .get()
                         .clone(),
                 ),
             ),
         ),
     );
-    let flags = slean_env::core_m::option_flags_of_options(opts);
+    let flags = slean_lean::env::core_m::option_flags_of_options(opts);
     let ctx: Context = lean_types::compat::core_ctx_mk(
         cold,
         Nat::from_u64(0),

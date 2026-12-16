@@ -9,7 +9,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::{LeanEnvironment as Environment, PersistentEnvExtension};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
-use slean_core::rt::core_m::CoreOps as _;
+use slean_lean::core::rt::core_m::CoreOps as _;
 
 type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
@@ -22,8 +22,8 @@ lean_obj::import! {
 /// `addTraceAsMessages` in `CoreM` (slean-data's port at `CoreM`'s instances, as slean-env's
 /// `wrapAsyncAsSnapshot` runs it).
 fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> {
-    use slean_env::lean_globals::lean::core_m as c;
-    let act = slean_data::util::trace::add_trace_as_messages(
+    use slean_lean::lean_globals::lean::core_m as c;
+    let act = slean_lean::data::util::trace::add_trace_as_messages(
         c::INST_MONAD_OPTIONS_CORE_M.get().clone(),
         c::INST_MONAD_CORE_M.get().clone(),
         c::INST_MONAD_REF_CORE_M.get().clone(),
@@ -37,7 +37,7 @@ fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> {
 
 /// `logError msg` in `CoreM` (Lean/Log.lean: `log msg .error`).
 fn log_error(m: &mut CoreM<'_>, msg: Obj) -> Result<Obj, Exception> {
-    slean_core::rt::log::log_error(m, lean_types::lean::message::MessageData::from_obj(msg))?;
+    slean_lean::core::rt::log::log_error(m, lean_types::lean::message::MessageData::from_obj(msg))?;
     Ok(Obj::boxed(0))
 }
 
@@ -47,7 +47,8 @@ fn eprint_messages(msgs: &lean_types::lean::message::MessageLog) -> IoResult<()>
     let mut err = Ok(());
     msgs.unreported().foldl((), |(), msg| {
         if err.is_ok() {
-            let s = slean_data::vocab::message_format::message_to_string_full(msg.clone(), false);
+            let s =
+                slean_lean::data::vocab::message_format::message_to_string_full(msg.clone(), false);
             err = crate::leanir::eprintln(s.as_str());
         }
     });
@@ -65,10 +66,10 @@ pub(crate) fn compile_postponed(
     mod_idx: &Nat,
 ) -> IoResult<(Environment, bool)> {
     use lean_types::lean::core_m::StateApi as _;
-    let ext = slean_compiler::lean_globals::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
+    let ext = slean_lean::lean_globals::lean::compiler::lcnf::main::POSTPONED_COMPILE_DECLS_EXT
         .get()
         .clone();
-    let decls = slean_env::environment::get_module_entries(
+    let decls = slean_lean::env::environment::get_module_entries(
         lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
         &PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone()),
         &env,
@@ -97,15 +98,16 @@ pub(crate) fn compile_postponed(
             for e in &decls {
                 for n in decl_names(e).iter() {
                     let opts = m.options().clone();
-                    let r = slean_compiler::lcnf::main_decls::driver_entries::resume_compilation(
-                        m,
-                        n.clone(),
-                        opts,
-                    );
+                    let r =
+                        slean_lean::compiler::lcnf::main_decls::driver_entries::resume_compilation(
+                            m,
+                            n.clone(),
+                            opts,
+                        );
                     add_trace_as_messages(m)?;
                     r?;
                 }
-                let log = slean_env::core_m_ops::get_and_empty_message_log(m)?;
+                let log = slean_lean::env::core_m_ops::get_and_empty_message_log(m)?;
                 if let Err(e) = eprint_messages(&log) {
                     return Ok(Err(e));
                 }
@@ -115,8 +117,8 @@ pub(crate) fn compile_postponed(
         match body(m) {
             Ok(r) => r,
             Err(e) => {
-                if !slean_env::exception::is_interrupt(&e) {
-                    let msg = slean_env::exception::to_message_data(e.clone());
+                if !slean_lean::env::exception::is_interrupt(&e) {
+                    let msg = slean_lean::env::exception::to_message_data(e.clone());
                     // `logError` in `CoreM` does not throw.
                     let _ = log_error(m, msg.into_obj());
                 }
@@ -126,7 +128,7 @@ pub(crate) fn compile_postponed(
     });
     r?;
     eprint_messages(s.messages())?;
-    let failed = slean_data::vocab::message::has_errors(s.messages());
+    let failed = slean_lean::data::vocab::message::has_errors(s.messages());
     Ok((s.env().clone(), failed))
 }
 
@@ -140,16 +142,16 @@ fn decl_names(e: &Obj) -> LArray<Name> {
 
 /// `Compiler.LCNF.emitC modName |>.toIO' { fileName := irFile, fileMap := default } { env }`.
 pub(crate) fn emit_c(env: Environment, mod_name: Name, ir_file: &str) -> IoResult<LString> {
-    let opts = slean_data::lean_globals::lean::data::options::EMPTY
+    let opts = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
     let init = lean_calls::init::system::io::get_num_heartbeats();
     let (r, _) = core_run(env, ir_file, &opts, init, |m| {
-        slean_compiler::lcnf::impure::emit_c::emit_c(m, mod_name)
+        slean_lean::compiler::lcnf::impure::emit_c::emit_c(m, mod_name)
     });
     r.map_err(|e| {
-        let msg = slean_data::vocab::message_format::message_to_string(
-            slean_env::exception::to_message_data(e.clone()),
+        let msg = slean_lean::data::vocab::message_format::message_to_string(
+            slean_lean::env::exception::to_message_data(e.clone()),
         );
         slean_init::system::init::system::io_error::user_error(msg)
     })

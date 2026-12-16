@@ -1390,14 +1390,14 @@ mod tests {
     #[test]
     fn forwarded_declarations_are_not_internal() {
         let root = std::env::temp_dir().join(format!("slean-rem-fwd-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("crates/slean-sym/src/gen")).unwrap();
+        std::fs::create_dir_all(root.join("crates/slean-lean/src/sym/gen")).unwrap();
         std::fs::write(
-            root.join("crates/slean-sym/src/gen/exports.rs"),
+            root.join("crates/slean-lean/src/sym/gen/exports.rs"),
             "lean_obj::export! {\n    module sym_m = \"Lean.Meta.Sym.SymM\";\n    forward [\n        l_Lean_Meta_Sym_SymM_run(O) -> O; // Lean.Meta.Sym.SymM.run def (@& TObject) : TObject\n        l_Lean_Meta_Sym_SymM_run___redArg(O) -> O; // Lean.Meta.Sym.SymM.run._redArg def (@& TObject) : TObject\n    ];\n}\n",
         )
         .unwrap();
         std::fs::write(
-            root.join("crates/slean-sym/src/sym_m.rs"),
+            root.join("crates/slean-lean/src/sym/sym_m.rs"),
             "//! Port of `src/Lean/Meta/Sym/SymM.lean`.\n/// `SymM.run` stays Lean's (forwarded).\nfn share() {}\n",
         )
         .unwrap();

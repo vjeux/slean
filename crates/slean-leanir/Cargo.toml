@@ -16,12 +16,8 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
-slean-core = { path = "../slean-core" }
-slean-data = { path = "../slean-data" }
-slean-env = { path = "../slean-env" }
-slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-lean = { path = "../slean-lean" }
 # The C emitter (`Lean.Compiler.LCNF.EmitC`, compiler-ir's port in slean-compiler).
-slean-compiler = { path = "../slean-compiler" }
 slean-frontend = { path = "../slean-frontend" }
 slean-rt = { path = "../slean-rt" }
 slean-ir = { path = "../slean-ir" }
@@ -29,8 +25,6 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-panic = { path = "../slean-panic" }
 slean-version = { path = "../slean-version" }
 slean-coverage = { path = "../slean-coverage", optional = true }
-slean-elab = { path = "../slean-elab" }
-slean-meta = { path = "../slean-meta" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `lake`.

@@ -408,7 +408,7 @@ pub fn compile_lean_module(
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
         let json = module_setup_to_json(setup.as_obj().clone());
-        let text = slean_data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+        let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
         log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
@@ -514,11 +514,11 @@ fn with_file_name(
 /// `Json.parse ln >>= fromJson?` of a `SerialMessage`.
 fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialMessage> {
     use lean_types::init::prelude::ExceptView;
-    let j = match slean_data::data::json_parse::parse(LString::new(ln)).view() {
+    let j = match slean_lean::data::data::json_parse::parse(LString::new(ln)).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { .. } => return None,
     };
-    match lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<slean_data::derive_rt::Rt>(j).view() {
+    match lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<slean_lean::data::derive_rt::Rt>(j).view() {
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }

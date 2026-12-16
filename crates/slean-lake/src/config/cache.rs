@@ -187,7 +187,7 @@ fn get_str_opt(obj: &Obj, prop: &str) -> Decoded<Option<LString>> {
         return Ok(None);
     }
     use lean_types::init::prelude::ExceptView;
-    let r = slean_data::data::json::get_str_q(Json::from_obj(v.clone()));
+    let r = slean_lean::data::data::json::get_str_q(Json::from_obj(v.clone()));
     match r.view() {
         ExceptView::Ok { a0: s } => Ok(Some(s.clone())),
         ExceptView::Error { a0: e } => Err(format!("{prop}: {}", e.as_str())),
@@ -324,7 +324,7 @@ pub fn write_outputs_core(
     )
     .finish();
     let j = cache_output_to_json(output);
-    let contents = slean_data::data::json::pretty(j, &Nat::from_u64(80));
+    let contents = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
     if overwrite {
         slean_init::system::init::system::io::write_file(&file, &contents).map(|_| ())
     } else {
@@ -339,7 +339,7 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
     let ps = file.to_string().as_str().to_string();
     let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {
-            let parsed = match slean_data::data::json_parse::parse(contents).view() {
+            let parsed = match slean_lean::data::data::json_parse::parse(contents).view() {
                 lean_types::init::prelude::ExceptView::Ok { a0 } => decode_output(a0.obj()),
                 lean_types::init::prelude::ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
             };
@@ -738,7 +738,7 @@ fn date_key(d: &Obj) -> (Nat, Nat, Nat) {
 
 /// `Json.parse s`.
 pub(crate) fn json_parse(s: &str) -> Result<Json, String> {
-    match slean_data::data::json_parse::parse(LString::new(s)).view() {
+    match slean_lean::data::data::json_parse::parse(LString::new(s)).view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
     }
@@ -801,7 +801,7 @@ fn parse_entry(line: &str) -> Result<(u64, Json), String> {
     let a = match json.as_obj().ctor() {
         Some(c) if c.tag() == 4 => LArray::<Json>::cast_ref(c.field(0)).clone(),
         _ => {
-            let j = slean_data::data::json::pretty(json, &Nat::from_u64(80));
+            let j = slean_lean::data::data::json::pretty(json, &Nat::from_u64(80));
             return Err(format!("expected JSON array, got '{}'", j.as_str()));
         }
     };
@@ -1098,7 +1098,7 @@ pub fn cache_map_load_q(file: FilePath, platform_independent: bool, log: Obj) ->
 fn entry_line(k: u64, v: &Json) -> LString {
     let arr = LArray::from_vec(vec![crate::build::trace::to_json(k), v.clone()]);
     let j = Json::from_obj(Obj::new_ctor(4, [arr.into_obj()], 0).finish());
-    slean_data::data::json::compress(j)
+    slean_lean::data::data::json::compress(j)
 }
 
 /// `writeCacheEntries` within a running `LogIO` port.
@@ -1183,7 +1183,7 @@ pub fn cache_map_write_file(
         };
         log.io(lean_calls::init::system::io::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
-        let line = slean_data::data::json::compress(version);
+        let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(
             &h, line,
         ))?;
@@ -1212,7 +1212,7 @@ fn collect_go(log: &mut ELog, mut acc: LArray<Obj>, o: &Obj) -> LArray<Obj> {
             match crate::build::trace::of_json_number_q(n).view() {
                 ExceptView::Ok { a0 } => acc.push(artifact_descr(a0.get())),
                 ExceptView::Error { a0 } => {
-                    let n = slean_data::data::json::to_string(n.clone());
+                    let n = slean_lean::data::data::json::to_string(n.clone());
                     log.push(
                         crate::util::elog::ERROR,
                         &format!("unsupported output; {}: {}", a0.as_str(), n.as_str()),
@@ -2098,7 +2098,7 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
             .collect::<Vec<_>>();
         let body =
             Json::from_obj(Obj::new_ctor(4, [LArray::from_vec(hashes).into_obj()], 0).finish());
-        let body = slean_data::data::json::compress(body);
+        let body = slean_lean::data::data::json::compress(body);
         lg.io(lean_calls::init::system::io::put_str(h, &body))?;
         lg.io(lean_calls::init::system::io::flush(h))?;
         let mut args: Vec<String> = [

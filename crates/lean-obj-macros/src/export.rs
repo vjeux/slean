@@ -1990,7 +1990,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                             #ord,
                         ) {
                             Some(e) => {
-                                if let Err(err) = ::slean_core::rt::builtin::run(e) {
+                                if let Err(err) = ::slean_lean::core::rt::builtin::run(e) {
                                     return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
                                 }
                             }

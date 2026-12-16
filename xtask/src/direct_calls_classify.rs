@@ -742,7 +742,7 @@ mod tests {
     #[test]
     fn dependencies_are_added_at_the_end_of_the_table() {
         let toml = "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n";
-        let deps: BTreeSet<String> = ["slean-pp".to_string()].into();
+        let deps: BTreeSet<String> = ["slean-lean".to_string()].into();
         assert_eq!(
             with_deps(toml, &deps),
             "[package]\nname = \"x\"\n\n[dependencies]\na = { path = \"../a\" }\nb = { path = \"../b\" }\nslean-pp = { path = \"../slean-pp\" }\n\n[dev-dependencies]\nc = { path = \"../c\" }\n"

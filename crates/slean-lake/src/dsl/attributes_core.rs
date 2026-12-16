@@ -14,7 +14,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use slean_core::rt::core_m::CoreOps as _;
+use slean_lean::core::rt::core_m::CoreOps as _;
 
 /// `Lake.<s>`: an attribute's `decl_name%`.
 fn lake_name(s: &str) -> Name {
@@ -245,7 +245,7 @@ fn validate(
     if valid(name, env) != 0 {
         return Ok(Obj::boxed(0));
     }
-    slean_elab::throw::throw_error(m, slean_core::rt::message::of_text(msg))
+    slean_lean::elab::throw::throw_error(m, slean_lean::core::rt::message::of_text(msg))
 }
 
 /// `default_script`'s `validate`: only on a `script`.

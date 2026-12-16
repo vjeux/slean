@@ -21,8 +21,8 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use slean_core::rt::core_m::CoreOps;
-use slean_core::rt::message as msg;
+use slean_lean::core::rt::core_m::CoreOps;
+use slean_lean::core::rt::message as msg;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -126,12 +126,12 @@ fn text(s: &str) -> MessageData {
 
 /// `throwErrorAt ref msg`, of any result type.
 fn throw_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> CoreResult<T> {
-    slean_elab::throw::throw_error_at(m, r, msg)
+    slean_lean::elab::throw::throw_error_at(m, r, msg)
 }
 
 /// `throwError msg`, of any result type.
 fn throw<T>(m: &mut CoreM<'_>, msg: MessageData) -> CoreResult<T> {
-    slean_elab::throw::throw_error(m, msg)
+    slean_lean::elab::throw::throw_error(m, msg)
 }
 
 /// `m!"cannot redefine {ty} key `{k}`"`.
@@ -314,7 +314,11 @@ fn elab_array_table(m: &mut CoreM<'_>, st: &mut ElabState, x: &Syntax) -> CoreRe
                 let s = format!(
                     "cannot redefine {} key `{}`",
                     key_ty_str(ty),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true).as_str()
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        k.clone(),
+                        true
+                    )
+                    .as_str()
                 );
                 throw_at(m, &tail_key, msg::of_str(&s))
             }
@@ -508,7 +512,7 @@ pub fn mk_simple_table(items: &LArray<Obj>) -> Obj {
 
 /// `logErrorAt ref msg` in `CoreM`.
 fn log_error_at(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResult<()> {
-    slean_core::rt::log::log_error_at(m, &r, msg)
+    slean_lean::core::rt::log::log_error_at(m, &r, msg)
 }
 
 /// `Lake.Toml.elabToml x`: the table of a TOML document. After an error the expressions up to the
@@ -547,8 +551,8 @@ pub fn elab_toml(m: &mut CoreM<'_>, x: TSyntax) -> CoreResult<Obj> {
                 // `StateT`'s `tryCatch`: the handler runs from the state before the `try`.
                 *st.borrow_mut() = saved;
                 recovering.set(true);
-                let r = slean_env::exception::get_ref(&e);
-                log_error_at(m, r, slean_env::exception::to_message_data(e))
+                let r = slean_lean::env::exception::get_ref(&e);
+                log_error_at(m, r, slean_lean::env::exception::to_message_data(e))
             },
         )?;
     }

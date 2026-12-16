@@ -1023,7 +1023,7 @@ mod helper_tests {
             std::env::temp_dir().join(format!("slean-port-drift-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let init_dir = tmp.join("crates/slean-init");
-        let meta_dir = tmp.join("crates/slean-meta");
+        let meta_dir = tmp.join("crates/slean-lean");
         std::fs::create_dir_all(&init_dir).unwrap();
         std::fs::create_dir_all(&meta_dir).unwrap();
 

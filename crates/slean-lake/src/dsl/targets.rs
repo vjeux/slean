@@ -19,7 +19,7 @@ use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
-use slean_elab::syntax::throw_error_at_cmd;
+use slean_lean::elab::syntax::throw_error_at_cmd;
 
 lean_obj::global! {
     pub static LEAN_LIB_KEYWORD: Obj = "l_Lake_LeanLib_keyword";
@@ -59,7 +59,9 @@ pub(crate) fn decl_ns(n: &str) -> List<Preresolved> {
 /// `mkIdentFromRef n` (not canonical).
 fn mk_ident_from_ref(m: &mut CommandM<'_>, n: Name) -> Syntax {
     let r = m.ctx().r#ref().clone();
-    Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident_from(&r, n, false).into_obj())
+    Syntax::from_obj(
+        slean_init::core_data::init::meta::defs::mk_ident_from(&r, n, false).into_obj(),
+    )
 }
 
 /// `` `(Term.attrInstance| $attrId:ident) ``.
@@ -262,8 +264,10 @@ fn mk_config_decl_def_s(
 
 /// `Syntax.mkCApp` of a name.
 fn mk_c_app_name(f: Name, args: Vec<Syntax>) -> Syntax {
-    let app =
-        slean_init::core_data::init::meta::defs::syntax_mk_c_app(f, lean_obj::LArray::from_vec(args).into_obj());
+    let app = slean_init::core_data::init::meta::defs::syntax_mk_c_app(
+        f,
+        lean_obj::LArray::from_vec(args).into_obj(),
+    );
     Syntax::from_obj(app.into_obj())
 }
 
@@ -314,7 +318,8 @@ fn elab_target_command(
             cfg,
         )?;
         let elab = elab_command_pap(cmd.clone());
-        slean_elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj()).map(drop)
+        slean_lean::elab::command::with_macro_expansion(m, stx.clone(), cmd, elab.into_obj())
+            .map(drop)
     })
 }
 

@@ -185,7 +185,7 @@ fn m_pkg(m: &Obj) -> &Obj {
 }
 
 fn mod_path(dir: &FilePath, name: Name, ext: &str) -> FilePath {
-    slean_data::util::path::mod_to_file_path(dir, name, &LString::new(ext))
+    slean_lean::data::util::path::mod_to_file_path(dir, name, &LString::new(ext))
 }
 
 /// `Lake.Module.pkg`: its library's package.
@@ -206,13 +206,13 @@ pub fn module_file_name(ext: &LString, m: &Obj) -> LString {
 
 /// `Lake.Module.filePath dir ext`: `Lean.modToFilePath dir name ext`.
 pub fn module_file_path(dir: &FilePath, ext: &LString, m: Obj) -> FilePath {
-    slean_data::util::path::mod_to_file_path(dir, m_name(&m).clone(), ext)
+    slean_lean::data::util::path::mod_to_file_path(dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.srcPath ext`: in its library's source directory.
 pub fn module_src_path(ext: &LString, m: Obj) -> FilePath {
     let dir = lib_cfg::src_dir(m_lib(&m).clone());
-    slean_data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+    slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.relLeanFile`: its `.lean` source relative to the package directory.
@@ -225,7 +225,7 @@ pub fn module_rel_lean_file(m: Obj) -> FilePath {
 /// `Lake.Module.leanLibPath ext`: in its package's Lean library directory.
 pub fn module_lean_lib_path(ext: &LString, m: Obj) -> FilePath {
     let dir = pkg_cfg::lean_lib_dir(m_pkg(&m).clone());
-    slean_data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+    slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.leanLibDir`: its prefix's directory in the Lean library directory.
@@ -237,7 +237,7 @@ pub fn module_lean_lib_dir(m: Obj) -> FilePath {
 /// `Lake.Module.irPath ext`: in its package's IR directory.
 pub fn module_ir_path(ext: &LString, m: Obj) -> FilePath {
     let dir = pkg_cfg::ir_dir(m_pkg(&m).clone());
-    slean_data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
+    slean_lean::data::util::path::mod_to_file_path(&dir, m_name(&m).clone(), ext)
 }
 
 /// `Lake.Module.irDir`: its prefix's directory in the IR directory.
@@ -299,16 +299,16 @@ lean_obj::import! {
 pub fn module_postpone_compile(m: &Obj) -> bool {
     use lean_types::containers::BoxedApi;
     let opts = lean_options_to_options(lib_cfg::lean_options(m_lib(m)));
-    let inst = slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
+    let inst = slean_lean::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
         .get()
         .clone();
-    slean_data::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
+    slean_lean::data::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
 }
 
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.
 pub fn module_dynlib_name(m: Obj) -> LString {
     let id = pkg_cfg::id_q(m_pkg(&m).clone());
-    slean_compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
+    slean_lean::compiler_ir::compiler::name_mangling::mk_module_initialization_stem(
         m_name(&m).clone(),
         &id,
     )
@@ -486,7 +486,8 @@ pub fn lean_lib_get_module_array(
             mods.push(module_of(&lib, n.clone()));
         }
         if c.tag() != 0 {
-            let dir = slean_data::util::path::mod_to_file_path(&src, n.clone(), &LString::new(""));
+            let dir =
+                slean_lean::data::util::path::mod_to_file_path(&src, n.clone(), &LString::new(""));
             let mut names = Vec::new();
             modules_in_dir(&dir, n, &mut names)?;
             mods.extend(names.into_iter().map(|m| module_of(&lib, m)));

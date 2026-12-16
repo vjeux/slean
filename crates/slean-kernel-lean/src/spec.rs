@@ -90,14 +90,28 @@ fn freeze_declarations() -> bool {
     slean_rt::init::batch_elaboration() && !*OFF.get_or_init(|| slean_config::off("spec-freeze"))
 }
 
+/// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: the speculative checks):
+/// called with the declaration, the kernel environment its check task waits for when already
+/// computed, the check's cancellation token and its limits (`maxHeartbeats` thousands,
+/// `maxRecDepth`), once the task exists (its closure made them multi-threaded). slean-lean's
+/// `env::add_decl` calls it.
+pub type KernelCheckHook = fn(&lean_obj::Obj, Option<&lean_obj::Obj>, &lean_obj::Obj, usize, usize);
+
+static KERNEL_CHECK_HOOK: OnceLock<KernelCheckHook> = OnceLock::new();
+
+/// The registered [`KernelCheckHook`], if speculation is on.
+pub fn kernel_check_hook() -> Option<KernelCheckHook> {
+    KERNEL_CHECK_HOOK.get().copied()
+}
+
 /// Registers [`hook`] with `addDecl` when speculation is on.
 pub fn install() {
     if enabled() {
-        slean_env::add_decl::set_kernel_check_hook(hook);
+        let _ = KERNEL_CHECK_HOOK.set(hook);
     }
 }
 
-/// slean-env's kernel check hook (`slean_env::add_decl::KernelCheckHook`).
+/// The kernel check hook ([`KernelCheckHook`]).
 fn hook(
     decl: &lean_obj::Obj,
     checked: Option<&lean_obj::Obj>,

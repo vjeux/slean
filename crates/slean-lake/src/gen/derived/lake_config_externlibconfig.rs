@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.instInhabitedExternLibConfig`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_inst_inhabited_extern_lib_config<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: &A1,

@@ -359,7 +359,9 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
 pub fn entry_of_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Obj {
-    entry_of_serial_message(slean_data::vocab::message_format::message_serialize(msg))
+    entry_of_serial_message(slean_lean::data::vocab::message_format::message_serialize(
+        msg,
+    ))
 }
 
 #[cfg(test)]
@@ -681,7 +683,7 @@ pub fn inst_coe_stream_out_stream_lam_0(s: Obj) -> Obj {
 
 /// `Lake.instFromJsonLog._lam_0`: `Log.mk <$> fromJson? j` (the entries' instance first).
 pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
-    slean_data::data::json_from_to::array_from_json_q(
+    slean_lean::data::data::json_from_to::array_from_json_q(
         lean_types::lean::data::json::from_to_json::basic::FromJson::from_obj(inst),
         lean_types::lean::data::json::basic::Json::from_obj(j),
     )
@@ -690,7 +692,7 @@ pub fn inst_from_json_log_lam_0(inst: Obj, j: Obj) -> Obj {
 
 /// `Lake.instToJsonLog._lam_0`: `toJson log.entries` (the entries' instance first).
 pub fn inst_to_json_log_lam_0(inst: Obj, log: Obj) -> Obj {
-    slean_data::data::json_from_to::array_to_json(
+    slean_lean::data::data::json_from_to::array_to_json(
         lean_types::lean::data::json::from_to_json::basic::ToJson::from_obj(inst),
         LArray::from_obj(log),
     )

@@ -23,8 +23,8 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::monad::{FormatterM, ParenthesizerM};
 use lean_types::prelude::*;
-use slean_parser::safe::basic as b;
-use slean_parser::safe::types as t;
+use slean_lean::parser::safe::basic as b;
+use slean_lean::parser::safe::types as t;
 
 lean_obj::import! {
     /// `atomFn p trailingFn` as a `ParserFn`.
@@ -425,7 +425,7 @@ pub fn atom(p: Obj, trailing_fn: Obj) -> Parser {
 }
 
 fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    slean_core::rt::message::of_format(lean_types::init::data::format::basic::Format::text(
+    slean_lean::core::rt::message::of_format(lean_types::init::data::format::basic::Format::text(
         LString::new(s),
     ))
 }
@@ -433,12 +433,12 @@ fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
 /// `Lake.Toml.atom.formatter`: the current atom as a token, else a backtrack.
 pub fn atom_formatter(m: &mut FormatterM<'_>, _p: &Obj, _trailing_fn: &Obj) -> FResult<Obj> {
     use lean_types::lean::message::MessageDataApi;
-    let stx = slean_pp::formatter::get_cur(m);
+    let stx = slean_lean::pp::formatter::get_cur(m);
     let (info, val) = match stx.view() {
         SyntaxView::Atom { info, val } => (info.clone(), val.clone()),
         _ => {
             let cls = b::name(&["PrettyPrinter", "format", "backtrack"]);
-            slean_core::rt::trace::trace(m.inner_mut(), &cls, || {
+            slean_lean::core::rt::trace::trace(m.inner_mut(), &cls, || {
                 let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     stx.clone(),
                     lean_types::Option::none(),
@@ -446,18 +446,18 @@ pub fn atom_formatter(m: &mut FormatterM<'_>, _p: &Obj, _trailing_fn: &Obj) -> F
                 );
                 let m1 = lean_types::lean::message::MessageData::compose(
                     msg_text("unexpected syntax '"),
-                    slean_core::rt::message::of_format(f),
+                    slean_lean::core::rt::message::of_format(f),
                 );
                 lean_types::lean::message::MessageData::compose(m1, msg_text("', expected atom"))
             })?;
-            return slean_pp::formatter::throw_backtrack();
+            return slean_lean::pp::formatter::throw_backtrack();
         }
     };
-    let pos = slean_pp::formatter::get_expr_pos(&stx);
-    slean_pp::formatter::with_maybe_tag_with(m, pos, |m| {
-        slean_pp::formatter::push_token(m, info, val, false)
+    let pos = slean_lean::pp::formatter::get_expr_pos(&stx);
+    slean_lean::pp::formatter::with_maybe_tag_with(m, pos, |m| {
+        slean_lean::pp::formatter::push_token(m, info, val, false)
     })?;
-    slean_pp::formatter::go_left(m);
+    slean_lean::pp::formatter::go_left(m);
     Ok(Obj::boxed(0))
 }
 
@@ -467,7 +467,7 @@ pub fn atom_parenthesizer(
     _p: &Obj,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::parenthesizer::visit_token(m)
+    slean_lean::pp::parenthesizer::visit_token(m)
 }
 
 /// `Lake.Toml.chAtom c expected trailingFn`: the character `c` as an atom.
@@ -485,7 +485,7 @@ pub fn ch_atom_formatter(
     _expected: &List<LString>,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::formatter::raw_ch_formatter(m, c, false)
+    slean_lean::pp::formatter::raw_ch_formatter(m, c, false)
 }
 
 /// `Lake.Toml.chAtom.parenthesizer`: `visitToken`.
@@ -495,7 +495,7 @@ pub fn ch_atom_parenthesizer(
     _expected: &List<LString>,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::parenthesizer::visit_token(m)
+    slean_lean::pp::parenthesizer::visit_token(m)
 }
 
 /// `Lake.Toml.strAtom s expected trailingFn`: the trimmed `s` as an atom.
@@ -514,7 +514,7 @@ pub fn str_atom_formatter(
     _expected: &List<LString>,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::formatter::symbol_no_antiquot_formatter(m, s)
+    slean_lean::pp::formatter::symbol_no_antiquot_formatter(m, s)
 }
 
 /// `Lake.Toml.strAtom.parenthesizer`: `visitToken`.
@@ -524,7 +524,7 @@ pub fn str_atom_parenthesizer(
     _expected: &List<LString>,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::parenthesizer::visit_token(m)
+    slean_lean::pp::parenthesizer::visit_token(m)
 }
 
 /// `Lake.Toml.pushLit kind startPos trailingFn`: the input from `startPos` as a literal of `kind`,
@@ -580,7 +580,7 @@ pub fn lit_formatter(
     _p: &Obj,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::formatter::visit_atom(m, kind)
+    slean_lean::pp::formatter::visit_atom(m, kind)
 }
 
 /// `Lake.Toml.lit.parenthesizer`: `visitToken`.
@@ -590,7 +590,7 @@ pub fn lit_parenthesizer(
     _p: &Obj,
     _trailing_fn: &Obj,
 ) -> FResult<Obj> {
-    slean_pp::parenthesizer::visit_token(m)
+    slean_lean::pp::parenthesizer::visit_token(m)
 }
 
 /// `Lake.Toml.litWithAntiquot name kind p trailingFn anonymous`.
@@ -601,8 +601,8 @@ pub fn lit_with_antiquot(
     trailing_fn: Obj,
     anonymous: bool,
 ) -> Parser {
-    slean_parser::safe::entries::with_antiquot(
-        slean_parser::safe::entries::mk_antiquot(name, kind.clone(), anonymous, false),
+    slean_lean::parser::safe::entries::with_antiquot(
+        slean_lean::parser::safe::entries::mk_antiquot(name, kind.clone(), anonymous, false),
         lit(kind, p, trailing_fn),
     )
 }
@@ -693,14 +693,20 @@ pub fn dynamic_node(p: Obj) -> Parser {
 
 /// `Lake.Toml.dynamicNode.formatter`: the formatter of the current syntax's kind.
 pub fn dynamic_node_formatter(m: &mut FormatterM<'_>, _p: &Obj) -> FResult<Obj> {
-    let kind = slean_init::core_data::init::prelude::syntax_get_kind(slean_pp::formatter::get_cur(m));
-    slean_pp::for_kind::entries::formatter_for_kind_unsafe(m, kind).map(|()| lean_obj::Obj::boxed(0))
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(
+        slean_lean::pp::formatter::get_cur(m),
+    );
+    slean_lean::pp::for_kind::entries::formatter_for_kind_unsafe(m, kind)
+        .map(|()| lean_obj::Obj::boxed(0))
 }
 
 /// `Lake.Toml.dynamicNode.parenthesizer`: the parenthesizer of the current syntax's kind.
 pub fn dynamic_node_parenthesizer(m: &mut ParenthesizerM<'_>, _p: &Obj) -> FResult<Obj> {
-    let kind = slean_init::core_data::init::prelude::syntax_get_kind(slean_pp::parenthesizer::get_cur(m));
-    slean_pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind).map(|()| lean_obj::Obj::boxed(0))
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(
+        slean_lean::pp::parenthesizer::get_cur(m),
+    );
+    slean_lean::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind)
+        .map(|()| lean_obj::Obj::boxed(0))
 }
 
 /// `recNodeFn f` (private): `f` applied to the recursive node, run.
@@ -717,10 +723,10 @@ pub fn rec_node(f: Obj) -> Parser {
 
 /// `withCache kind $ withAntiquot (mkAntiquot name kind anonymous true) p`.
 fn cached_with_antiquot(name: LString, kind: Name, anonymous: bool, p: Parser) -> Parser {
-    slean_parser::safe::entries::with_cache(
+    slean_lean::parser::safe::entries::with_cache(
         kind.clone(),
-        slean_parser::safe::entries::with_antiquot(
-            slean_parser::safe::entries::mk_antiquot(name, kind, anonymous, true),
+        slean_lean::parser::safe::entries::with_antiquot(
+            slean_lean::parser::safe::entries::mk_antiquot(name, kind, anonymous, true),
             p,
         ),
     )
@@ -751,18 +757,18 @@ pub fn rec_node_with_antiquot_go(
 
 /// `withAntiquotSpliceAndSuffix `sepBy p (symbol "*")`.
 fn sep_by_splice(p: Parser) -> Parser {
-    slean_parser::safe::entries::with_antiquot_splice_and_suffix(
+    slean_lean::parser::safe::entries::with_antiquot_splice_and_suffix(
         b::name(&["sepBy"]),
         p,
-        slean_parser::safe::entries::symbol(LString::new("*")),
+        slean_lean::parser::safe::entries::symbol(LString::new("*")),
     )
 }
 
 /// `checkLinebreakBefore >> pushNone`.
 fn linebreak_sep() -> Parser {
-    slean_parser::safe::entries::andthen(
-        slean_parser::safe::entries::check_linebreak_before(LString::new("line break")),
-        slean_parser::lean_globals::lean::parser::basic::PUSH_NONE
+    slean_lean::parser::safe::entries::andthen(
+        slean_lean::parser::safe::entries::check_linebreak_before(LString::new("line break")),
+        slean_lean::lean_globals::lean::parser::basic::PUSH_NONE
             .get()
             .clone(),
     )
@@ -770,7 +776,7 @@ fn linebreak_sep() -> Parser {
 
 /// `Lake.Toml.sepByLinebreak p allowTrailingLinebreak`: `p`s separated by line breaks.
 pub fn sep_by_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
-    slean_parser::safe::entries::sep_by_no_antiquot(
+    slean_lean::parser::safe::entries::sep_by_no_antiquot(
         sep_by_splice(p),
         linebreak_sep(),
         allow_trailing_linebreak,
@@ -780,7 +786,7 @@ pub fn sep_by_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
 /// `Lake.Toml.sepBy1Linebreak p allowTrailingLinebreak`: one or more `p`s separated by line
 /// breaks.
 pub fn sep_by1_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
-    slean_parser::safe::entries::sep_by1_no_antiquot(
+    slean_lean::parser::safe::entries::sep_by1_no_antiquot(
         sep_by_splice(p),
         linebreak_sep(),
         allow_trailing_linebreak,
@@ -832,7 +838,7 @@ pub fn sep_by_linebreak_formatter_red_arg(m: &mut FormatterM<'_>, p: Obj) -> FRe
         check_linebreak_before_formatter_pap().into_obj(),
         push_none_formatter_pap().into_obj(),
     );
-    slean_pp::formatter::sep_by_no_antiquot_formatter(m, item.into_obj(), sep.into_obj())
+    slean_lean::pp::formatter::sep_by_no_antiquot_formatter(m, item.into_obj(), sep.into_obj())
 }
 
 /// `Lake.Toml.sepByLinebreak.parenthesizer p allowTrailingLinebreak`: as the formatter.
@@ -855,7 +861,11 @@ pub fn sep_by_linebreak_parenthesizer_red_arg(m: &mut ParenthesizerM<'_>, p: Obj
         check_linebreak_before_parenthesizer_pap().into_obj(),
         push_none_parenthesizer_pap().into_obj(),
     );
-    slean_pp::parenthesizer::sep_by_no_antiquot_parenthesizer(m, item.into_obj(), sep.into_obj())
+    slean_lean::pp::parenthesizer::sep_by_no_antiquot_parenthesizer(
+        m,
+        item.into_obj(),
+        sep.into_obj(),
+    )
 }
 
 /// `Lake.Toml.skipInsideQuotFn p`: `p`, except inside a quotation.

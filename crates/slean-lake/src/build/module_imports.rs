@@ -410,13 +410,17 @@ fn lib_name(m: &Obj) -> Name {
 /// and [`compute_module_deps`] leaves it out of the `lean` run's libraries ([`archived_lib`]).
 /// `None` when no hash was recorded: the import contributes nothing (its importers' traces then
 /// differ from Lake's, and they are built again).
-fn archived_lib_job(kind: Obj, name: LString, file: lean_types::init::system::file_path::FilePath, plugin: bool) -> Option<Obj> {
+fn archived_lib_job(
+    kind: Obj,
+    name: LString,
+    file: lean_types::init::system::file_path::FilePath,
+    plugin: bool,
+) -> Option<Obj> {
     let path = file.to_string().as_str().to_string();
     let text = std::fs::read_to_string(format!("{path}.hash")).ok()?;
     let hash = u64::from_str_radix(text.trim(), 16).ok()?;
-    let trace_file = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
-        "{path}.trace"
-    )));
+    let trace_file =
+        lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
     let mtime = crate::build::trace::get_file_m_time(&trace_file)
         .map(Value::into_obj)
         .unwrap_or_else(|_| crate::build::trace::mtime_zero());
@@ -486,9 +490,8 @@ fn archived_lib(lib: &Obj) -> bool {
 /// spec 031 FR18: whether one of `imps` belongs to a package whose build directory came from a
 /// downloaded archive.
 pub(crate) fn imports_archived(imps: &LArray<Obj>) -> bool {
-    imps.iter().any(|imp| {
-        crate::build::package::from_archive(&crate::config::module::module_pkg(imp))
-    })
+    imps.iter()
+        .any(|imp| crate::build::package::from_archive(&crate::config::module::module_pkg(imp)))
 }
 
 /// `Module.fetchImportLibs`: the import libraries of `this`'s imports. With `trace_archived`, an
@@ -911,8 +914,10 @@ pub fn fetch_import_info(
                         &format!("{file}: missing `module` header as required by the `requiresModuleSystem` option"),
                     );
                 } else {
-                    let im =
-                        slean_init::core_data::init::data::to_string::name::name_to_string(imp_mod.clone(), true);
+                    let im = slean_init::core_data::init::data::to_string::name::name_to_string(
+                        imp_mod.clone(),
+                        true,
+                    );
                     log.push(
                         2,
                         &format!(
@@ -1047,9 +1052,12 @@ pub fn fetch_import_info(
 // ----- Export information.
 
 fn mod_name_str(m: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(field(m, 1)).clone(), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(field(m, 1)).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 fn art_path(a: &Obj) -> Obj {
@@ -1382,7 +1390,10 @@ fn string_hash(s: &str) -> u64 {
 /// string and mixed, in name order, into `.nil caption`.
 fn trace_options(opts: &Obj, caption: &str) -> Obj {
     lean_containers::tree_map::raw::foldl(opts, nil_t(caption), |t, n, v| {
-        let n = slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+            Name::cast_ref(n).clone(),
+            true,
+        );
         let opt = format!(
             "-D{}={}",
             n.as_str(),
@@ -1447,15 +1458,17 @@ pub fn module_rec_fetch_pre_setup(
                         spi || crate::config::lean_lib::should_precompile(lib_of(imp))
                     };
                     wanted
-                        && !crate::build::package::from_archive(
-                            &crate::config::module::module_pkg(imp),
-                        )
+                        && !crate::build::package::from_archive(&crate::config::module::module_pkg(
+                            imp,
+                        ))
                         && crate::build::native_precompile::native_lib(lib_of(imp))
                 })
                 .map(|imp| crate::build::native_precompile::dotted(Name::cast_ref(field(imp, 1))))
                 .collect();
             crate::build::native_precompile::set_native_imports(
-                crate::config::module::setup_file(m.clone()).to_string().as_str(),
+                crate::config::module::setup_file(m.clone())
+                    .to_string()
+                    .as_str(),
                 natives,
             );
             let r = module_fetch_import_libs_traced(
@@ -2284,7 +2297,7 @@ fn ill_formed(
     data: &Obj,
     e: &LString,
 ) -> crate::util::elog::Failed {
-    let fmt = slean_data::data::json::render(
+    let fmt = slean_lean::data::data::json::render(
         lean_types::lean::data::json::basic::Json::cast_ref(data).clone(),
     );
     let text = slean_init::core_data::init::data::format::basic::pretty(
@@ -2674,10 +2687,10 @@ pub fn presetup_postpone_compile(p: Obj) -> bool {
     slean_version::if_else_ge_4_36!({
         {
             let opts =
-                slean_data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
+                slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
             let opt = crate::config::module::POSTPONE_COMPILE.get().as_obj();
             let o = opt.ctor().expect("a Lean.Option");
-            slean_data::data::options::get_bool(
+            slean_lean::data::data::options::get_bool(
                 &opts,
                 Name::cast_ref(o.field(0)),
                 o.field(1).unbox() == Some(1),
@@ -2994,10 +3007,11 @@ fn unpack_ltar_in(
     input_hash: u64,
 ) -> Result<(), crate::util::elog::Failed> {
     use crate::config::module as md;
-    let file =
-        slean_data::data::json::compress(lean_types::lean::data::json::basic::Json::from_obj(
+    let file = slean_lean::data::data::json::compress(
+        lean_types::lean::data::json::basic::Json::from_obj(
             Obj::new_ctor(3, [LString::new(&path_s(ltar)).into_obj()], 0).finish(),
-        ));
+        ),
+    );
     let hash = crate::build::trace::to_string_port(input_hash);
     // `Json.arr #[Json.mkObj [("file", _), ("hash", _)]]` compressed: keys in order.
     let input = format!(
@@ -3134,10 +3148,9 @@ fn cache_native_artifacts_in(
             .and_then(|_| std::fs::rename(&tmp, &cached));
         if let Err(e) = r {
             let _ = std::fs::remove_file(&tmp);
-            return Err(jm.log.error(&format!(
-                "failed to cache artifact {}: {e}",
-                own.display()
-            )));
+            return Err(jm
+                .log
+                .error(&format!("failed to cache artifact {}: {e}", own.display())));
         }
     }
     let save = |jm: &mut crate::build::job_m::JobM<'_>,
@@ -3219,13 +3232,14 @@ fn restore_native_in(
             else {
                 return Ok(None);
             };
-            match slean_data::data::json_parse::parse(LString::new(&data.to_string())).view() {
+            match slean_lean::data::data::json_parse::parse(LString::new(&data.to_string())).view()
+            {
                 lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
                 lean_types::init::prelude::ExceptView::Error { .. } => return Ok(None),
             }
         }
     };
-    let text = slean_data::data::json::compress(out.clone());
+    let text = slean_lean::data::data::json::compress(out.clone());
     let Some(v) = serde_json::from_str::<serde_json::Value>(text.as_str())
         .ok()
         .filter(serde_json::Value::is_object)
@@ -3254,10 +3268,7 @@ fn restore_native_in(
         return Ok(None);
     }
     let olean = md::olean_file(m.clone());
-    let mut copies = vec![(
-        cached,
-        fp(crate::build::native_slean::output_file(&olean)),
-    )];
+    let mut copies = vec![(cached, fp(crate::build::native_slean::output_file(&olean)))];
     for (key, val) in v.as_object().into_iter().flatten() {
         if key == "o" || key == "m" {
             continue;
@@ -3981,10 +3992,12 @@ pub fn module_rec_build_ir_arts(
                         Store::cast_ref(&sto),
                     )?;
                     let j = module_setup_to_json_m(setup);
-                    let text = slean_data::data::json::pretty(j, &Nat::from_u64(80));
-                    jm.log
-                        .io(slean_init::system::init::system::io::write_file(&setup_file, &text)
-                            .map(|_| ()))?;
+                    let text = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
+                    jm.log.io(slean_init::system::init::system::io::write_file(
+                        &setup_file,
+                        &text,
+                    )
+                    .map(|_| ()))?;
                     jm.log
                         .io(crate::build::module_misc::clear_ir_output_artifacts(
                             m.clone(),
@@ -4644,7 +4657,7 @@ pub fn module_rec_fetch_input(
             jm.set_trace(trace.clone());
             let header = jm
                 .log
-                .io(slean_elab::parse_imports_fast::parse_imports_prime(
+                .io(slean_lean::elab::parse_imports_fast::parse_imports_prime(
                     contents,
                     path.to_string().clone(),
                 ))?;
@@ -5244,7 +5257,7 @@ pub fn setup_server_module(
                 let r = l
                     .io(crate::util::io::read_file(&path))
                     .and_then(|contents| {
-                        l.io(slean_elab::parse_imports_fast::parse_imports_prime(
+                        l.io(slean_lean::elab::parse_imports_fast::parse_imports_prime(
                             contents,
                             file_name.clone(),
                         ))
@@ -5314,7 +5327,7 @@ fn lean_spawn_args(
         field(tmp.as_obj(), 0).clone(),
         lean_types::init::system::file_path::FilePath::cast_ref(field(tmp.as_obj(), 1)).clone(),
     );
-    let contents = slean_data::data::json::compress(module_setup_to_json_m(setup));
+    let contents = slean_lean::data::data::json::compress(module_setup_to_json_m(setup));
     jm.log
         .push(0, &format!("module setup: {}", contents.as_str()));
     jm.log
@@ -5404,7 +5417,7 @@ pub fn prepare_lean_command(
                     let r = l
                         .io(crate::util::io::read_file(&path))
                         .and_then(|contents| {
-                            l.io(slean_elab::parse_imports_fast::parse_imports_prime(
+                            l.io(slean_lean::elab::parse_imports_fast::parse_imports_prime(
                                 contents,
                                 file_s.clone(),
                             ))

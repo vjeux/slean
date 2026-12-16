@@ -31,10 +31,12 @@ pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
         ReducibilityHintsView::Opaque => str_json("opaque"),
         ReducibilityHintsView::Abbrev => str_json("abbrev"),
         ReducibilityHintsView::Regular { a0 } => {
-            let n = Json::num(slean_data::data::json::from_nat(Nat::from_u64(a0 as u64)));
+            let n = Json::num(slean_lean::data::data::json::from_nat(Nat::from_u64(
+                a0 as u64,
+            )));
             let field = lean_types::Prod::new(LString::new("regular"), n);
             let fields = lean_types::List::cons(field, lean_types::List::nil());
-            slean_data::data::json::mk_obj(&fields)
+            slean_lean::data::data::json::mk_obj(&fields)
         }
         ReducibilityHintsView::_Phantom(..) => unreachable!(),
     }
@@ -134,7 +136,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
                 "PANIC at _private.LeanExport.Basic.0.LeanExport.removeMData LeanExport.Basic:152:26: unreachable code has been reached",
             );
             (
-                slean_data::lean_globals::lean::expr::INST_INHABITED_EXPR
+                slean_lean::lean_globals::lean::expr::INST_INHABITED_EXPR
                     .get()
                     .default()
                     .clone(),
@@ -149,7 +151,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
             let (f, s) = remove_m_data_go(r#fn, s);
             let (a, s) = remove_m_data_go(arg, s);
             (
-                slean_data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(e, f, a),
+                slean_lean::data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(e, f, a),
                 s,
             )
         }
@@ -159,7 +161,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
             let (d, s) = remove_m_data_go(binder_type, s);
             let (b, s) = remove_m_data_go(body, s);
             (
-                slean_data::vocab::expr3::update_lambda_e_bang(e.clone(), d, b),
+                slean_lean::data::vocab::expr3::update_lambda_e_bang(e.clone(), d, b),
                 s,
             )
         }
@@ -173,7 +175,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
             let (v, s) = remove_m_data_go(value, s);
             let (b, s) = remove_m_data_go(body, s);
             (
-                slean_data::vocab::expr_odb::update_let_bang_impl(e.clone(), d, v, b, false),
+                slean_lean::data::vocab::expr_odb::update_let_bang_impl(e.clone(), d, v, b, false),
                 s,
             )
         }
@@ -183,14 +185,17 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
             let (d, s) = remove_m_data_go(binder_type, s);
             let (b, s) = remove_m_data_go(body, s);
             (
-                slean_data::vocab::expr3::update_forall_e_bang(e.clone(), d, b),
+                slean_lean::data::vocab::expr3::update_forall_e_bang(e.clone(), d, b),
                 s,
             )
         }
         ExprView::Proj { r#struct, .. } => {
             let (x, s) = remove_m_data_go(r#struct, s);
             (
-                slean_data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), x),
+                slean_lean::data::vocab::expr_odb::more_entries::update_proj_bang_impl(
+                    e.clone(),
+                    x,
+                ),
                 s,
             )
         }
@@ -225,7 +230,7 @@ lean_obj::global! {
 }
 
 pub(crate) fn nat_json(n: Nat) -> Json {
-    Json::num(slean_data::data::json::from_nat(n))
+    Json::num(slean_lean::data::data::json::from_nat(n))
 }
 
 /// `Json.mkObj fields`.
@@ -236,17 +241,17 @@ pub(crate) fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
         .fold(lean_types::List::nil(), |l, (k, v)| {
             lean_types::List::cons(lean_types::Prod::new(LString::new(k), v), l)
         });
-    slean_data::data::json::mk_obj(&list)
+    slean_lean::data::data::json::mk_obj(&list)
 }
 
 /// `IO.println (j.setObjVal! namespaced idx).compress`.
 fn print_entry(j: Json, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
-    let j = slean_data::data::json::set_obj_val_bang(
+    let j = slean_lean::data::data::json::set_obj_val_bang(
         j,
         LString::new(namespaced),
         nat_json(idx.clone()),
     );
-    let line = slean_data::data::json::compress(j);
+    let line = slean_lean::data::data::json::compress(j);
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
         INST_TO_STRING_STRING.get().clone(),
     );
@@ -351,7 +356,7 @@ fn print_line(line: Line, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
         Line::NatLit(v) => print_with(|o| with_num(&v, |v| w::expr_nat(o, id, v))),
         Line::StrLit(s) => print_with(|o| w::expr_str(o, id, s.as_str())),
         Line::MData(d, e) => {
-            let d = slean_data::data::json::compress(d);
+            let d = slean_lean::data::data::json::compress(d);
             print_with(|o| w::expr_mdata(o, id, d.as_str().as_bytes(), e))
         }
     }
@@ -503,7 +508,7 @@ fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
     if s.visited_constants().contains(&n) {
         return Ok(s);
     }
-    if slean_env::environment::find_q(ctx.env().clone(), n.clone(), false)
+    if slean_lean::env::environment::find_q(ctx.env().clone(), n.clone(), false)
         .get()
         .is_none()
     {
@@ -708,7 +713,7 @@ pub(crate) fn dump_expr_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat, St
 
 /// `IO.println (Json.mkObj fields).compress` (`dumpConstant.dumpObj`).
 pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
-    let line = slean_data::data::json::compress(j);
+    let line = slean_lean::data::data::json::compress(j);
     let inst = lean_types::init::data::to_string::basic::ToString::from_obj(
         INST_TO_STRING_STRING.get().clone(),
     );
@@ -750,7 +755,7 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
         .iter()
         .map(|p| {
             let k = lean_calls::init::data::to_string::name::to_string(p.fst().clone(), true);
-            let f = slean_data::derived::lean_inst_repr_data_value_repr(p.snd().clone(), &zero);
+            let f = slean_lean::derived::lean_inst_repr_data_value_repr(p.snd().clone(), &zero);
             let v = lean_calls::init::data::format::basic::pretty(
                 f,
                 &width,
@@ -766,7 +771,7 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
         .fold(lean_types::List::nil(), |l, (k, v)| {
             lean_types::List::cons(lean_types::Prod::new(k, v), l)
         });
-    slean_data::data::json::mk_obj(&list)
+    slean_lean::data::data::json::mk_obj(&list)
 }
 
 /// `exportMetadata`: the `meta` line (exporter `lean4export` 3.1.0, format 3.1.0, and Lean's

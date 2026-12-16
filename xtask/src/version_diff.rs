@@ -45,9 +45,7 @@ const ALL_PAIRS: [(LeanMinor, LeanMinor); 4] = [
 /// Tier 2 = Init/Std/compiler/lake/parser/pp/server/data/linter.
 fn crate_tier(krate: &str) -> u8 {
     match krate {
-        "slean-meta" | "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-elab"
-        | "slean-elab-decl" | "slean-kernel" | "slean-kernel-lean" | "slean-env"
-        | "slean-grind" | "slean-sym" => 1,
+        "slean-lean" | "slean-kernel" | "slean-kernel-lean" => 1,
         _ => 2,
     }
 }
@@ -55,15 +53,10 @@ fn crate_tier(krate: &str) -> u8 {
 fn lane_owner(krate: &str) -> &'static str {
     match krate {
         "slean-kernel" | "slean-kernel-lean" => "kernel",
-        "slean-meta" | "slean-meta-match" => "elaborator-core / perf-meta",
-        "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-tactic-do" => "tactics",
-        "slean-grind" | "slean-sym" => "kernel / grind",
-        "slean-elab" | "slean-elab-decl" | "slean-server" | "slean-doc" => "frontend",
-        "slean-env" => "olean/db",
-        "slean-compiler" | "slean-compiler-ir" => "IR / compiler",
+        // spec 002 FR32: one crate for every Lean.* area (its module names the area's lane).
+        "slean-lean" => "the Lean.* area's lane (slean-lean)",
         "slean-lake" | "slean-build" => "build / lake",
-        "slean-parser" | "slean-pp" | "slean-grammar" => "runtime / parser",
-        "slean-init" | "slean-data" | "slean-core" | "slean-sat-lean" => "init / runtime",
+        "slean-init" | "slean-sat-lean" => "init / runtime",
         _ => "other",
     }
 }

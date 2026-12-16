@@ -148,16 +148,13 @@ fn root_of(dir: &Path) -> PathBuf {
 }
 
 /// The derived-instance runtime crate `dir`'s ports instantiate a derive's functions with
-/// (`R: JsonRt + ReprRt`): its own for slean-data and slean-init (which cannot name slean-data),
-/// slean-data's for the others, as their generated derived functions use.
+/// (`R: JsonRt + ReprRt`): its own for slean-init (which cannot name slean-lean), slean-lean's
+/// (`data::derive_rt`) for slean-lean and the others, as their generated derived functions use.
 fn runtime_of(dir: &Path) -> &'static str {
-    if dir
-        .file_name()
-        .is_some_and(|n| n == "slean-data" || n == "slean-init")
-    {
-        "crate::derive_rt::Rt"
-    } else {
-        "::slean_data::derive_rt::Rt"
+    match dir.file_name().and_then(|n| n.to_str()) {
+        Some("slean-init") => "crate::derive_rt::Rt",
+        Some("slean-lean") => "crate::data::derive_rt::Rt",
+        _ => "::slean_lean::data::derive_rt::Rt",
     }
 }
 
@@ -404,7 +401,7 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
     syn::parse::Parser::parse2(parser, tokens).map_err(|e| e.to_string())
 }
 
-/// The function an `export` entry names in another crate (`::slean_data::a::b::f`), with its
+/// The function an `export` entry names in another crate (`::slean_lean::data::a::b::f`), with its
 /// `#[lean_export]`: read from that crate's file for module `a::b` (`src/a/b.rs`, `src/a/b/mod.rs`,
 /// or an inline module of a parent's file); its path stays absolute.
 fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
@@ -841,7 +838,7 @@ fn crate_macros(dir: &Path, overlay: &HashMap<PathBuf, String>) -> std::rc::Rc<M
 }
 
 /// The macro an invocation names: the file's own, its crate's (`name!`, `crate::name!`), or a
-/// workspace crate's (`slean_data::builtin_options!`).
+/// workspace crate's (`slean_lean::builtin_options!`).
 fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
     let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
     // The crate the file is in: the directory above its `src`.

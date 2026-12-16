@@ -20,9 +20,7 @@ slean-version = { path = "../slean-version", optional = true }
 # Only with `capi`: the ports its entry points call directly (spec 016 FR54, no lean-calls crossing):
 # the environment's module index (slean-env), the IR declarations (slean-compiler-ir), options
 # (slean-data).
-slean-env = { path = "../slean-env", optional = true }
-slean-compiler-ir = { path = "../slean-compiler-ir", optional = true }
-slean-data = { path = "../slean-data", optional = true }
+slean-lean = { path = "../slean-lean", optional = true }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }
 cranelift-module = { workspace = true }
@@ -57,9 +55,7 @@ capi = [
     "dep:lean-types",
     "dep:lean-calls",
     "dep:slean-version",
-    "dep:slean-env",
-    "dep:slean-compiler-ir",
-    "dep:slean-data",
+    "dep:slean-lean",
 ]
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
 # count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).

@@ -270,7 +270,7 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
     // spec 042 FR2: an import the worker makes itself (not one the zygote froze) is sent to the
     // zygote, which makes it too for the workers it forks afterwards.
     let zygote = zygote.to_path_buf();
-    slean_elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
+    slean_lean::elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
     slean_rt::startup::run_shell(args)
 }
 
@@ -474,7 +474,7 @@ fn send_preload(zygote: &Path, args: lean_obj::Obj) {
     ));
     // The region writer takes any object graph without closures: `ModuleData` names its type only.
     let data = lean_types::lean::environment::ModuleData::from_obj(args);
-    if slean_env::module_data::save_module_data(
+    if slean_lean::env::module_data::save_module_data(
         &fname,
         &lean_types::init::prelude::Name::anonymous(),
         &data,
@@ -497,13 +497,13 @@ fn preload(file: &Path) {
     let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
         &file.to_string_lossy(),
     ));
-    let read = slean_env::module_data::read_module_data(&fname);
+    let read = slean_lean::env::module_data::read_module_data(&fname);
     let _ = std::fs::remove_file(file);
     let Ok(read) = read else {
         return;
     };
     let args = lean_types::ProdApi::fst(&read).clone().into_obj();
-    if let Err(e) = slean_elab::import::preload_import(args) {
+    if let Err(e) = slean_lean::elab::import::preload_import(args) {
         eprintln!(
             "slean worker zygote: importing a worker's header: {}",
             lean_calls::init::system::io_error::to_string(e).as_str()
@@ -511,5 +511,5 @@ fn preload(file: &Path) {
     }
     // An import ends with initializers' execution off (`withImporting`): the workers forked
     // afterwards import with it on, as `lean` sets it up.
-    slean_data::util::importing_flag::enable_initializers_execution();
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
 }

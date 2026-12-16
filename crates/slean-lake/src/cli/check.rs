@@ -43,7 +43,11 @@ fn println(s: &str) -> Result<(), IoError> {
 }
 
 fn eprint(s: LString) -> Result<(), IoError> {
-    slean_init::system::init::system::io::eprint(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(s)).map(|_| ())
+    slean_init::system::init::system::io::eprint(
+        ::lean_obj::retype(INST_TO_STRING_STRING.get().clone()),
+        ::lean_obj::retype(s),
+    )
+    .map(|_| ())
 }
 
 fn user_error(msg: &str) -> IoError {
@@ -281,7 +285,8 @@ pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
 /// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed through),
 /// a non-zero exit an error.
 pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
-    let out = slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
+    let out =
+        slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
     eprint(out.stderr().clone())?;
     if out.exit_code() != 0 {
         return Err(user_error(&format!(
@@ -538,8 +543,11 @@ fn string_to_name(s: &LString) -> Name {
 }
 
 fn eprintln(s: &str) -> Result<(), IoError> {
-    slean_init::system::init::system::io::eprintln(::lean_obj::retype(INST_TO_STRING_STRING.get().clone()), ::lean_obj::retype(LString::new(s)))
-        .map(|_| ())
+    slean_init::system::init::system::io::eprintln(
+        ::lean_obj::retype(INST_TO_STRING_STRING.get().clone()),
+        ::lean_obj::retype(LString::new(s)),
+    )
+    .map(|_| ())
 }
 
 fn io_error_str(e: IoError) -> String {
@@ -924,9 +932,9 @@ pub fn run_external_kernel(
         ];
         let obj = {
             use lean_types::containers::ListApi;
-            slean_data::data::json::mk_obj(&lean_types::List::from_vec(fields))
+            slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(fields))
         };
-        let text = slean_data::data::json::compress(obj);
+        let text = slean_lean::data::data::json::compress(obj);
         lean_calls::init::system::io::put_str(config_handle, &text)?;
         lean_calls::init::system::io::flush(config_handle)?;
         let cmd: Vec<String> = kernel_command
@@ -1165,7 +1173,8 @@ fn cannot_run_str(msg: &str) -> Result<u32, IoError> {
 /// `Lake.Check.checkManifest cmd projectDir`: why sandboxed resolution cannot run without the
 /// project's `lake-manifest.json` (the sandbox cannot write it).
 pub fn check_manifest(cmd: &LString, project_dir: FilePath) -> Result<LOption<Obj>, IoError> {
-    if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json")) {
+    if slean_init::system::init::system::io::path_exists(&join(&project_dir, "lake-manifest.json"))
+    {
         return Ok(LOption::none());
     }
     let rc = cannot_run_str(&format!(

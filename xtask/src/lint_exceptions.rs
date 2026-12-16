@@ -21,19 +21,7 @@ pub const USAGE: &str = "  lint-exceptions [--report] [CRATE...]
 ";
 
 /// The crates whose code runs in Lean's monads.
-const CRATES: &[&str] = &[
-    "slean-core",
-    "slean-meta",
-    "slean-meta-match",
-    "slean-simp",
-    "slean-elab",
-    "slean-tactic",
-    "slean-tactic-do",
-    "slean-grind",
-    "slean-sym",
-    "slean-doc",
-    "slean-elab-decl",
-];
+const CRATES: &[&str] = &["slean-lean"];
 
 const MARK: &str = "not a Lean exception";
 

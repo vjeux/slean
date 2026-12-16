@@ -83,7 +83,7 @@ fn jarr(v: Vec<Json>) -> Json {
 }
 
 fn pretty(j: &Json) -> String {
-    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
+    slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -379,7 +379,7 @@ fn parse_metadata(contents: LString) -> Decoded<Obj> {
     if let Some(m) = parse_metadata_fast(contents.as_str()) {
         return Ok(m);
     }
-    match slean_data::data::json_parse::parse(contents).view() {
+    match slean_lean::data::data::json_parse::parse(contents).view() {
         ExceptView::Ok { a0 } => from_json(a0.obj()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
     }
@@ -611,7 +611,7 @@ impl<'a> TraceText<'a> {
 
 /// A JSON value's text read by Lean's parser.
 fn parse_json(s: &str) -> Option<Json> {
-    match slean_data::data::json_parse::parse(LString::new(s)).view() {
+    match slean_lean::data::data::json_parse::parse(LString::new(s)).view() {
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }
@@ -1633,7 +1633,7 @@ pub fn resolve_artifact_output(
             resolve_artifact_in(&mut m, a0.clone(), &service, &scope, exe)
         }
         ExceptView::Error { a0 } => {
-            let fmt = slean_data::data::json::render(data);
+            let fmt = slean_lean::data::data::json::render(data);
             let text = slean_init::core_data::init::data::format::basic::pretty(
                 fmt,
                 &Nat::from_u64(80),

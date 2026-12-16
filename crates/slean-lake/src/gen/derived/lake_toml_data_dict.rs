@@ -6,7 +6,7 @@ use super::*;
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
-use slean_data::derive_rt::{Rt, except};
+use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
 /// `Lake.Toml.instInhabitedRBDict`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_toml_inst_inhabited_rbdict<A3: lean_obj::Value>(_x_3: &A3) -> lean_obj::Obj {

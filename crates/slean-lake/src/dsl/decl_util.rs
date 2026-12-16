@@ -15,7 +15,7 @@ use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
-use slean_elab::syntax::throw_error_at_cmd;
+use slean_lean::elab::syntax::throw_error_at_cmd;
 
 type R<T> = Result<T, Exception>;
 
@@ -223,7 +223,7 @@ pub(crate) fn mk_config_fields_s(
                     use lean_types::containers::OptionApi;
                     lean_types::Option::some(field_name.clone()).into_obj()
                 },
-                slean_data::lean_globals::lean::local_context::EMPTY
+                slean_lean::lean_globals::lean::local_context::EMPTY
                     .get()
                     .clone()
                     .into_obj(),
@@ -419,7 +419,7 @@ pub(crate) fn elab_config_s(
         vec![modifiers, def],
     );
     let elab = elab_command_pap(cmd.clone());
-    slean_elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
+    slean_lean::elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
 }
 
 lean_obj::import! {
@@ -634,13 +634,13 @@ fn add_completion_info(m: &mut CommandM<'_>, info: Obj) -> Result<Obj, Exception
         <lean_types::lean::elab::info_tree::types::CompletionInfo as lean_obj::Value>::from_obj(
             info,
         );
-    slean_elab::info_tree::main::add_completion_info(m, info);
+    slean_lean::elab::info_tree::main::add_completion_info(m, info);
     Ok(Obj::boxed(0))
 }
 
 /// `logWarningAt ref msg` in `CommandElabM`.
 fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<Obj, Exception> {
-    slean_core::rt::log::log_warning_at(m, r, msg).map(|()| Obj::boxed(0))
+    slean_lean::core::rt::log::log_warning_at(m, r, msg).map(|()| Obj::boxed(0))
 }
 
 /// `Elab.Term.mkFreshIdent ref canonical` in `CommandElabM`: the generic declaration over
@@ -648,11 +648,11 @@ fn log_warning_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Result<
 fn mk_fresh_ident(m: &mut CommandM<'_>, r: &Syntax, canonical: bool) -> Result<Syntax, Exception> {
     use lean_obj::Value as _;
     let act = mk_fresh_ident_generic(
-        slean_elab::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
+        slean_lean::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
             .get()
             .clone()
             .into_obj(),
-        slean_elab::lean_globals::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
+        slean_lean::lean_globals::lean::elab::command::INST_MONAD_QUOTATION_COMMAND_ELAB_M
             .get()
             .clone()
             .into_obj(),

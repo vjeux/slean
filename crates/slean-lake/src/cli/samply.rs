@@ -47,7 +47,7 @@ fn except<T: Value + Clone>(e: Except<LString, T>) -> Result<T, String> {
 
 /// `toString j` (`Json.pretty` at width 80).
 fn json_string(j: &Json) -> String {
-    slean_data::data::json::pretty(j.clone(), &Nat::from_u64(80))
+    slean_lean::data::data::json::pretty(j.clone(), &Nat::from_u64(80))
         .as_str()
         .to_string()
 }
@@ -68,7 +68,7 @@ fn array_from_json<T>(j: Json, f: impl Fn(Json) -> Result<T, String>) -> Result<
 /// `j.getObjValAs? (Array Json) k`.
 fn get_arr(j: &Json, k: &str) -> Result<Vec<Json>, String> {
     array_from_json(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
         Ok,
     )
 }
@@ -76,21 +76,21 @@ fn get_arr(j: &Json, k: &str) -> Result<Vec<Json>, String> {
 /// `j.getObjValAs? (Array Nat) k`.
 fn get_nat_arr(j: &Json, k: &str) -> Result<Vec<Nat>, String> {
     array_from_json(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
-        |e| except(slean_data::data::json::get_nat_q(e)),
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+        |e| except(slean_lean::data::data::json::get_nat_q(e)),
     )
 }
 
 /// `j.getObjValAs? String k`.
 fn get_str(j: &Json, k: &str) -> Result<LString, String> {
-    except(slean_data::data::json::get_str_q(
-        slean_data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
+    except(slean_lean::data::data::json::get_str_q(
+        slean_lean::data::data::json::get_obj_val_d(j.clone(), &LString::new(k)),
     ))
 }
 
 /// `j.getObjVal? k`.
 fn get_val(j: &Json, k: &str) -> Result<Json, String> {
-    except(slean_data::data::json::get_obj_val_q(
+    except(slean_lean::data::data::json::get_obj_val_q(
         j.clone(),
         &LString::new(k),
     ))
@@ -98,7 +98,7 @@ fn get_val(j: &Json, k: &str) -> Result<Json, String> {
 
 /// `j.getNat?.toOption`.
 fn nat_opt(j: &Json) -> Option<Nat> {
-    except(slean_data::data::json::get_nat_q(j.clone())).ok()
+    except(slean_lean::data::data::json::get_nat_q(j.clone())).ok()
 }
 
 /// `Json.arr`.
@@ -108,7 +108,7 @@ fn arr(v: Vec<Json>) -> Json {
 
 /// `toJson n` of a natural number.
 fn nat_json(n: Nat) -> Json {
-    Json::num(slean_data::data::json::from_nat(n))
+    Json::num(slean_lean::data::data::json::from_nat(n))
 }
 
 /// `Lake.Samply.requireCmd cmd installHint` (private): whether a command is on `PATH`.
@@ -251,7 +251,7 @@ pub fn build_symbolication_request(
         stacks.push(arr(frames));
         func_maps.push(LArray::from_vec(func_map));
     }
-    let req = slean_data::data::json::mk_obj(&lean_types::List::from_vec(vec![
+    let req = slean_lean::data::data::json::mk_obj(&lean_types::List::from_vec(vec![
         Prod::new(LString::new("memoryMap"), arr(memory_map)),
         Prod::new(LString::new("stacks"), arr(stacks)),
     ]));
@@ -270,7 +270,7 @@ pub fn apply_symbols(
         return user_error("symbolication returned no results");
     };
     let stacks = of_except(array_from_json(
-        slean_data::data::json::get_obj_val_d(result.clone(), &LString::new("stacks")),
+        slean_lean::data::data::json::get_obj_val_d(result.clone(), &LString::new("stacks")),
         |s| array_from_json(s, Ok),
     ))?;
     let threads = of_except(get_arr(&profile, "threads"))?;
@@ -289,12 +289,15 @@ pub fn apply_symbols(
         let func_t = of_except(get_val(thread, "funcTable"))?;
         let mut names = of_except(get_nat_arr(&func_t, "name"))?;
         let mut strings = of_except(array_from_json(
-            slean_data::data::json::get_obj_val_d(thread.clone(), &LString::new("stringArray")),
-            |e| except(slean_data::data::json::get_str_q(e)),
+            slean_lean::data::data::json::get_obj_val_d(
+                thread.clone(),
+                &LString::new("stringArray"),
+            ),
+            |e| except(slean_lean::data::data::json::get_str_q(e)),
         ))?;
         for (func_idx, frame) in func_map.iter().zip(frames.iter()) {
             // `frame.getStr? <|> frame.getObjValAs? String "function"`
-            let name = match except(slean_data::data::json::get_str_q(frame.clone())) {
+            let name = match except(slean_lean::data::data::json::get_str_q(frame.clone())) {
                 Ok(n) => n,
                 Err(_) => match get_str(frame, "function") {
                     Ok(n) => n,
@@ -314,13 +317,14 @@ pub fn apply_symbols(
         }
         let names = arr(names.into_iter().map(nat_json).collect());
         let strings = arr(strings.into_iter().map(Json::str).collect());
-        let func_t = slean_data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
-        let t = slean_data::data::json::set_obj_val_bang(
+        let func_t =
+            slean_lean::data::data::json::set_obj_val_bang(func_t, LString::new("name"), names);
+        let t = slean_lean::data::data::json::set_obj_val_bang(
             thread.clone(),
             LString::new("funcTable"),
             func_t,
         );
-        new_threads.push(slean_data::data::json::set_obj_val_bang(
+        new_threads.push(slean_lean::data::data::json::set_obj_val_bang(
             t,
             LString::new("stringArray"),
             strings,
@@ -328,17 +332,17 @@ pub fn apply_symbols(
     }
     // Firefox Profiler otherwise tries to symbolicate again, overwriting demangled names.
     let metadata = of_except(get_val(&profile, "meta"))?;
-    let p = slean_data::data::json::set_obj_val_bang(
+    let p = slean_lean::data::data::json::set_obj_val_bang(
         profile,
         LString::new("threads"),
         arr(new_threads),
     );
-    let meta = slean_data::data::json::set_obj_val_bang(
+    let meta = slean_lean::data::data::json::set_obj_val_bang(
         metadata,
         LString::new("symbolicated"),
         Json::bool(true),
     );
-    Ok(slean_data::data::json::set_obj_val_bang(
+    Ok(slean_lean::data::data::json::set_obj_val_bang(
         p,
         LString::new("meta"),
         meta,
@@ -455,7 +459,10 @@ fn run_in(
 ) -> Result<LString, IoError> {
     // `tmpDir / p` (`System.FilePath.join`)
     let join = |p: &str| {
-        slean_init::system::init::system::file_path::join(tmp_dir.clone(), FilePath::mk(LString::new(p)))
+        slean_init::system::init::system::file_path::join(
+            tmp_dir.clone(),
+            FilePath::mk(LString::new(p)),
+        )
     };
     let raw_profile = join("profile.json.gz").to_string().clone();
     let out = output_path.get().cloned().unwrap_or_else(|| {
@@ -522,7 +529,7 @@ fn run_in(
             vec!["-dc".to_string(), raw_profile.as_str().to_string()],
             None,
         )?;
-        let profile = of_except(except(slean_data::data::json_parse::parse(raw_json)))?;
+        let profile = of_except(except(slean_lean::data::data::json_parse::parse(raw_json)))?;
         let req = build_symbolication_request(profile.clone())?;
         let (symb_req, func_maps) = (req.fst(), req.snd());
         let symb_resp = run_proc(
@@ -538,12 +545,12 @@ fn run_in(
                 "--data-binary".to_string(),
                 "@-".to_string(),
             ],
-            Some(slean_data::data::json::compress(symb_req.clone())),
+            Some(slean_lean::data::data::json::compress(symb_req.clone())),
         )?;
-        let response = of_except(except(slean_data::data::json_parse::parse(symb_resp)))?;
+        let response = of_except(except(slean_lean::data::data::json_parse::parse(symb_resp)))?;
         let result = apply_symbols(profile, response, func_maps)?;
         let tmp_json = join("demangled.json");
-        sio::write_file(&tmp_json, &slean_data::data::json::compress(result))?;
+        sio::write_file(&tmp_json, &slean_lean::data::data::json::compress(result))?;
         run_proc(
             "gzip",
             vec![tmp_json.to_string().as_str().to_string()],

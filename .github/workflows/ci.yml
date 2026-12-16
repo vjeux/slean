@@ -142,7 +142,7 @@ jobs:
       - run: >-
           cargo clippy --no-deps --all-targets
           -p lean-glue -p lean-obj-macros -p slean-cdn -p slean-frontend -p slean-install
-          -p slean-leanc -p slean-ndjson -p slean-panic -p slean-reuse -p slean-rt
+          -p slean-leanc -p slean-ndjson -p slean-panic -p slean-rt
           -p slean-rt-macros -p slean-rt-static -p slean-sat -p slean-sat-lean
           -p slean-snapshot-client -p slean-test-stubs -p slean-version
           -- -D warnings

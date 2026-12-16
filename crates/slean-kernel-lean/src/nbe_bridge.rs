@@ -1297,9 +1297,15 @@ struct Known {
     kvt: std::cell::RefCell<KvTable>,
 }
 
-/// [`slean_env::free_regions::REGIONS_FREED`] now.
+/// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
+/// counts them): a cache that holds objects across declarations (the fast kernel's decoder on
+/// `addDecl`, spec 014 FR15) must not touch them again once this moves (it forgets them instead
+/// of releasing them).
+pub static REGIONS_FREED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// [`REGIONS_FREED`] now.
 fn regions_epoch() -> u64 {
-    slean_env::free_regions::REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+    REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 impl Drop for Known {

@@ -82,7 +82,7 @@ fn lean_config_string(
     )]);
     let env = log.io(crate::load::lean::elab::import_modules_using_cache(
         imports,
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
         1024,
@@ -97,14 +97,14 @@ fn lean_config_string(
         vec![stx.into_obj()],
         0,
         |m, caps, _| {
-            slean_pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].clone()))
+            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].clone()))
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },
     );
     let ctx = crate::toml::load::core_context(
         LString::new("").into_obj(),
-        slean_data::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+        slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone()
             .into_obj(),

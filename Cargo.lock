@@ -1160,52 +1160,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-compiler"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-record",
- "slean-rt",
- "slean-rt-core",
- "slean-rt-std",
- "slean-version",
-]
-
-[[package]]
-name = "slean-compiler-ir"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-record",
- "slean-rt",
- "slean-rt-core",
- "slean-version",
-]
-
-[[package]]
 name = "slean-config"
 version = "0.0.0"
 dependencies = [
@@ -1214,40 +1168,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-core"
-version = "0.1.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-data",
- "slean-leanobj",
- "slean-record",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
 name = "slean-coverage"
 version = "0.0.0"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "slean-data"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-leanobj",
- "slean-rt",
- "slean-rt-core",
- "slean-version",
 ]
 
 [[package]]
@@ -1266,30 +1190,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-doc"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-grammar",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-rt-std",
- "slean-version",
-]
-
-[[package]]
 name = "slean-driver"
 version = "0.0.0"
 dependencies = [
@@ -1305,107 +1205,28 @@ dependencies = [
  "slean-cdn",
  "slean-config",
  "slean-coverage",
- "slean-data",
  "slean-db",
- "slean-elab",
- "slean-env",
  "slean-frontend",
- "slean-grind",
  "slean-image",
  "slean-init",
  "slean-ir",
  "slean-kcheck",
  "slean-kernel",
  "slean-lake",
+ "slean-lean",
  "slean-leanc",
  "slean-leanchecker",
  "slean-leanexport",
  "slean-leanir",
  "slean-leanobj",
  "slean-leantar",
- "slean-meta",
  "slean-ndjson",
  "slean-olean",
  "slean-olean-abi",
  "slean-panic",
- "slean-parser",
- "slean-pp",
  "slean-rt",
  "slean-snapshot-client",
- "slean-tactic",
  "slean-term",
- "slean-version",
-]
-
-[[package]]
-name = "slean-elab"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-parser",
- "slean-pp",
- "slean-record",
- "slean-rt",
- "slean-rt-std",
- "slean-version",
-]
-
-[[package]]
-name = "slean-elab-decl"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-doc",
- "slean-elab",
- "slean-env",
- "slean-grammar",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-parser",
- "slean-rt",
- "slean-sym",
- "slean-tactic",
- "slean-version",
-]
-
-[[package]]
-name = "slean-env"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-db",
- "slean-leanobj",
- "slean-olean",
- "slean-record",
- "slean-rt",
  "slean-version",
 ]
 
@@ -1417,33 +1238,16 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-compiler",
- "slean-compiler-ir",
- "slean-core",
- "slean-doc",
- "slean-elab",
- "slean-elab-decl",
- "slean-grammar",
- "slean-grind",
  "slean-image",
  "slean-init",
  "slean-ir",
  "slean-kernel-lean",
+ "slean-lean",
  "slean-leanc",
  "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
  "slean-olean-abi",
- "slean-parser",
- "slean-pp",
  "slean-rt",
  "slean-sat-lean",
- "slean-server",
- "slean-simp",
- "slean-sym",
- "slean-tactic",
- "slean-tactic-do",
- "slean-tactic-meta",
  "slean-version",
 ]
 
@@ -1453,57 +1257,14 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-data",
  "slean-db",
  "slean-driver",
  "slean-image",
+ "slean-lean",
  "slean-olean",
  "slean-olean-abi",
  "slean-rt",
  "slean-term",
-]
-
-[[package]]
-name = "slean-grammar"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-obj",
- "lean-types",
- "slean-core",
- "slean-leanobj",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
-name = "slean-grind"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-glue",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-grammar",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-simp",
- "slean-sym",
- "slean-version",
 ]
 
 [[package]]
@@ -1569,11 +1330,9 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "object",
- "slean-compiler-ir",
  "slean-config",
- "slean-data",
  "slean-db",
- "slean-env",
+ "slean-lean",
  "slean-olean",
  "slean-panic",
  "slean-version",
@@ -1625,7 +1384,6 @@ dependencies = [
  "num-bigint",
  "rustc-hash",
  "slean-config",
- "slean-env",
  "slean-kernel",
  "slean-leanobj",
  "slean-rt",
@@ -1645,28 +1403,54 @@ dependencies = [
  "lean-types",
  "serde_json",
  "slean-build",
- "slean-compiler-ir",
  "slean-config",
- "slean-core",
  "slean-coverage",
- "slean-data",
  "slean-db",
- "slean-doc",
- "slean-elab",
- "slean-env",
  "slean-init",
  "slean-ir",
+ "slean-lean",
  "slean-leanexport",
  "slean-leanobj",
- "slean-meta",
  "slean-olean-abi",
  "slean-panic",
- "slean-parser",
- "slean-pp",
  "slean-rt",
  "slean-rt-core",
  "slean-rt-std",
  "slean-version",
+]
+
+[[package]]
+name = "slean-lean"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "lean-calls",
+ "lean-containers",
+ "lean-glue",
+ "lean-obj",
+ "lean-types",
+ "nix",
+ "rustc-hash",
+ "serde_json",
+ "slean-cadical",
+ "slean-config",
+ "slean-db",
+ "slean-hash",
+ "slean-init",
+ "slean-kernel",
+ "slean-kernel-lean",
+ "slean-leanobj",
+ "slean-olean",
+ "slean-omega",
+ "slean-record",
+ "slean-rt",
+ "slean-rt-core",
+ "slean-rt-std",
+ "slean-sat",
+ "slean-sat-lean",
+ "slean-term",
+ "slean-version",
+ "smallvec",
 ]
 
 [[package]]
@@ -1687,16 +1471,14 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "slean-config",
- "slean-core",
  "slean-coverage",
- "slean-data",
  "slean-db",
- "slean-env",
  "slean-frontend",
  "slean-ir",
  "slean-kcheck",
  "slean-kernel",
  "slean-lake",
+ "slean-lean",
  "slean-leanexport",
  "slean-leanobj",
  "slean-olean",
@@ -1715,11 +1497,9 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-core",
  "slean-coverage",
- "slean-data",
- "slean-env",
  "slean-ir",
+ "slean-lean",
  "slean-leanobj",
  "slean-ndjson",
  "slean-panic",
@@ -1735,18 +1515,12 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
- "slean-compiler",
- "slean-compiler-ir",
- "slean-core",
  "slean-coverage",
- "slean-data",
- "slean-elab",
- "slean-env",
  "slean-frontend",
  "slean-init",
  "slean-ir",
+ "slean-lean",
  "slean-leanobj",
- "slean-meta",
  "slean-panic",
  "slean-rt",
  "slean-version",
@@ -1778,50 +1552,6 @@ dependencies = [
  "serde",
  "serde_json",
  "zstd",
-]
-
-[[package]]
-name = "slean-meta"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "nix",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-kernel",
- "slean-kernel-lean",
- "slean-leanobj",
- "slean-record",
- "slean-rt",
- "slean-term",
- "slean-version",
- "smallvec",
-]
-
-[[package]]
-name = "slean-meta-match"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-rt",
- "slean-version",
 ]
 
 [[package]]
@@ -1863,9 +1593,7 @@ dependencies = [
  "libc",
  "rustc-hash",
  "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
+ "slean-lean",
  "slean-leanobj",
  "slean-olean",
  "slean-record",
@@ -1904,45 +1632,6 @@ name = "slean-panic"
 version = "0.0.0"
 
 [[package]]
-name = "slean-parser"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-leanobj",
- "slean-record",
- "slean-rt",
- "slean-rt-std",
- "slean-version",
-]
-
-[[package]]
-name = "slean-pp"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
 name = "slean-record"
 version = "0.0.0"
 dependencies = [
@@ -1954,22 +1643,6 @@ dependencies = [
  "slean-db",
  "slean-rt",
  "xxhash-rust",
-]
-
-[[package]]
-name = "slean-reuse"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-config",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-record",
- "slean-version",
 ]
 
 [[package]]
@@ -2041,176 +1714,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-server"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "serde_json",
- "slean-compiler",
- "slean-compiler-ir",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-doc",
- "slean-elab",
- "slean-env",
- "slean-grammar",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-pp",
- "slean-record",
- "slean-reuse",
- "slean-rt",
- "slean-tactic",
- "slean-version",
-]
-
-[[package]]
-name = "slean-simp"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-version",
-]
-
-[[package]]
 name = "slean-snapshot-client"
 version = "0.0.0"
 dependencies = [
  "serde_json",
-]
-
-[[package]]
-name = "slean-sym"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-cadical",
- "slean-compiler-ir",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-pp",
- "slean-rt",
- "slean-sat",
- "slean-sat-lean",
- "slean-simp",
- "slean-version",
-]
-
-[[package]]
-name = "slean-tactic"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "rustc-hash",
- "slean-compiler-ir",
- "slean-config",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-grammar",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-omega",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-simp",
- "slean-sym",
- "slean-version",
-]
-
-[[package]]
-name = "slean-tactic-do"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-elab-decl",
- "slean-env",
- "slean-grind",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-pp",
- "slean-rt",
- "slean-simp",
- "slean-sym",
- "slean-tactic",
- "slean-tactic-meta",
- "slean-version",
-]
-
-[[package]]
-name = "slean-tactic-meta"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-grind",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-meta-match",
- "slean-parser",
- "slean-pp",
- "slean-record",
- "slean-rt",
- "slean-simp",
- "slean-sym",
- "slean-tactic",
- "slean-version",
 ]
 
 [[package]]

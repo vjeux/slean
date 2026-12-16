@@ -271,7 +271,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
                 // spec 038: kept in memory by a `.slean` writer (slean-env's `capture_saves`).
-                let Some(bytes) = slean_env::native_slean::capture_save(&path, bytes) else {
+                let Some(bytes) = slean_lean::env::native_slean::capture_save(&path, bytes) else {
                     return Ok(());
                 };
                 write_atomically(&path, &bytes)?;
@@ -334,7 +334,7 @@ fn held_part(path: &str) -> Option<std::sync::Arc<[u8]>> {
     if std::fs::symlink_metadata(path).is_ok() {
         return None;
     }
-    slean_env::native_slean::held_part_bytes(path)
+    slean_lean::env::native_slean::held_part_bytes(path)
 }
 
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.

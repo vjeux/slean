@@ -22,13 +22,12 @@ slean-panic = { path = "../slean-panic" }
 # spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.
 slean-cdn = { path = "../slean-cdn" }
 slean-frontend = { path = "../slean-frontend" }
-slean-grind = { path = "../slean-grind" }
+slean-lean = { path = "../slean-lean" }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }
 # Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
-slean-data = { path = "../slean-data" }
 slean-olean = { path = "../slean-olean" }
 # spec 038 FR3: `slean export` finds modules held in `.slean` files and stores.
 slean-db = { path = "../slean-db" }
@@ -50,11 +49,8 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
-slean-elab = { path = "../slean-elab" }
 # `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
-slean-env = { path = "../slean-env" }
 # `slean repl`: the proof status of a proof state (`MetaOps`).
-slean-meta = { path = "../slean-meta" }
 # Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.
 serde_json = { workspace = true, features = ["preserve_order"] }
 # `slean snapshot` (spec 032 FR11).
@@ -69,9 +65,6 @@ slean-leanchecker = { path = "../slean-leanchecker" }
 rayon = { workspace = true }
 slean-leanir = { path = "../slean-leanir" }
 slean-leanc = { path = "../slean-leanc" }
-slean-parser = { path = "../slean-parser" }
-slean-pp = { path = "../slean-pp" }
-slean-tactic = { path = "../slean-tactic" }
 
 [target.'cfg(unix)'.dependencies]
 # `slean verify-batch`: its workers write no core files when a checked file crashes them;

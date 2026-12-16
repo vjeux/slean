@@ -2035,7 +2035,7 @@ mod tests {
         ));
         assert!(!reserves(
             exports,
-            &["crates/slean-elab/ports.txt".to_string()]
+            &["crates/slean-lean/ports.txt".to_string()]
         ));
         assert!(!reserves(
             "crates/lean-calls (incoming) and xtask (pushed) are related",

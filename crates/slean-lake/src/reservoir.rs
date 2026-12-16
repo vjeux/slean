@@ -119,7 +119,7 @@ fn decode_resp(
             );
         })
     };
-    let json = slean_data::data::json_parse::parse(LString::new(out)).into_obj();
+    let json = slean_lean::data::data::json_parse::parse(LString::new(out)).into_obj();
     let jc = json.ctor().expect("an Except");
     if jc.tag() == 0 {
         return fail(log, "invalid JSON", LString::cast_ref(jc.field(0)).as_str());
@@ -213,7 +213,7 @@ fn reservoir_resp_from_json_q_pkg(json: Obj) -> Obj {
 fn reservoir_resp_from_json_q_vers(json: Obj) -> Obj {
     use lean_types::lean::data::json::basic::Json;
     let vers = Closure::from_fn_with(vec![], 1, |_, mut args| {
-        slean_data::data::json_from_to::array_from_json_q(
+        slean_lean::data::data::json_from_to::array_from_json_q(
             lean_obj::Value::from_obj(inst_from_json_registry_ver()),
             Json::from_obj(args.remove(0)),
         )
@@ -283,9 +283,9 @@ pub fn registry_src_from_json_q(val: Json) -> Except<LString, Obj> {
 
 /// `fromJson? j` at `Array Json` (`Array.fromJson?`, whose error renders `j`).
 fn json_array(j: &Obj) -> Result<Obj, String> {
-    match slean_data::data::json_from_to::array_from_json_q(
+    match slean_lean::data::data::json_from_to::array_from_json_q(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            slean_data::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
+            slean_lean::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_JSON
                 .get()
                 .clone(),
         )),

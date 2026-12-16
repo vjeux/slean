@@ -354,7 +354,7 @@ fn import_modules_using_cache_obj(
     // spec 031 FR61: the environment stays in the cache until the process exits, so it is imported
     // persistent (`leakEnv`), through slean's import images (spec 011): a configuration's imports
     // (`import Lake`, `lakefile.olean`'s) are mapped back from the image an earlier `lake` saved.
-    let env = slean_elab::import::import_modules_persistent(
+    let env = slean_lean::elab::import::import_modules_persistent(
         LArray::from_obj(imports.clone().into_obj()),
         lean_types::lean::data::options::Options::from_obj(opts),
         trust_level,

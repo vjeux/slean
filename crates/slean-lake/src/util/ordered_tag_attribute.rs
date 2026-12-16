@@ -147,7 +147,7 @@ pub fn register_ordered_tag_attribute(
         false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, rota_lam_0_pap().into_obj());
-    let ext = slean_env::environment::register_persistent_env_extension_unsafe(
+    let ext = slean_lean::env::environment::register_persistent_env_extension_unsafe(
         &Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
@@ -164,7 +164,7 @@ pub fn register_ordered_tag_attribute(
         add.into_obj(),
         rota_lam_4_pap(name.into_obj()).into_obj(),
     );
-    slean_env::attributes::register_builtin_attribute(attr.clone())?;
+    slean_lean::env::attributes::register_builtin_attribute(attr.clone())?;
     Ok(Obj::new_ctor(0, [attr.into_obj(), ext], 0).finish())
 }
 
@@ -207,7 +207,7 @@ pub fn rota_lam_4(
     name: Obj,
     _decl: &Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_env::attributes::throw_cannot_be_erased(
+    slean_lean::env::attributes::throw_cannot_be_erased(
         m,
         &lean_types::init::prelude::Name::from_obj(name),
     )
@@ -246,18 +246,21 @@ pub fn rota_lam_8(
     use lean_types::init::prelude::Name;
     use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
     use lean_types::prelude::*;
-    use slean_core::rt::CoreOps as _;
+    use slean_lean::core::rt::CoreOps as _;
     let (name, decl_n) = (Name::from_obj(name), Name::from_obj(decl.clone()));
-    slean_env::attributes::ensure_no_args(m, lean_types::init::prelude::Syntax::from_obj(stx))?;
+    slean_lean::env::attributes::ensure_no_args(
+        m,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
     if kind != 0 {
-        return slean_env::attributes::throw_attr_must_be_global(m, &name, kind);
+        return slean_lean::env::attributes::throw_attr_must_be_global(m, &name, kind);
     }
     let env = m.env();
-    if slean_env::environment::get_module_idx_for_q(&env, &decl_n)
+    if slean_lean::env::environment::get_module_idx_for_q(&env, &decl_n)
         .get()
         .is_some()
     {
-        return slean_env::attributes::throw_attr_decl_in_imported_module(m, &name, &decl_n);
+        return slean_lean::env::attributes::throw_attr_decl_in_imported_module(m, &name, &decl_n);
     }
     lean_obj::closure::Closure::cast_ref(&validate)
         .call(m, vec![decl.clone()])
@@ -267,14 +270,14 @@ pub fn rota_lam_8(
     m.modify_env(|env| {
         let env = slean_version::if_else_ge_4_36!({
             if ee.log_writes() {
-                slean_env::environment::panic_unlogged_write(ee.clone(), &env)
+                slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)
             } else {
                 env
             }
         } else {
             env
         });
-        slean_env::environment::modify_state_core(
+        slean_lean::env::environment::modify_state_core(
             ee.clone(),
             env,
             f,

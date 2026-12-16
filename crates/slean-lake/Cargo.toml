@@ -14,29 +14,21 @@ path = "src/lib.rs"
 slean-init = { path = "../slean-init" }
 # spec 016 FR56: crates whose ports slean-lake calls directly (all already reached through
 # slean-frontend, so the build order is unchanged).
-slean-compiler-ir = { path = "../slean-compiler-ir" }
-slean-doc = { path = "../slean-doc" }
-slean-meta = { path = "../slean-meta" }
+slean-lean = { path = "../slean-lean" }
 slean-version = { path = "../slean-version" }
-slean-data = { path = "../slean-data" }
 slean-panic = { path = "../slean-panic" }
 slean-build = { path = "../slean-build" }
 serde_json = { workspace = true }
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).
-slean-elab = { path = "../slean-elab" }
-slean-env = { path = "../slean-env" }
 # spec 038 FR3: `SLEAN_OLEAN=1` (`slean_db::native::olean_only`) for the builtin linters' header read.
 slean-db = { path = "../slean-db" }
 # spec 017 FR22: a module whose region files do not validate is rebuilt from its source.
 slean-olean-abi = { path = "../slean-olean-abi" }
 # `CoreM`'s runtime operations (`withRef`), for the TOML elaborator.
-slean-core = { path = "../slean-core" }
 # Lean's parser state and combinators (`Lean.Parser.Types`, `Lean.Parser.Basic`), for the TOML
 # grammar's parser functions (`Lake.Toml.ParserUtil`, `Lake.Toml.Grammar`).
-slean-parser = { path = "../slean-parser" }
 # The formatter and parenthesizer runtime, for the TOML grammar's formatters.
-slean-pp = { path = "../slean-pp" }
 # Lean's maps and sets, updated into the structure Lean's own operations build.
 lean-containers = { path = "../lean-containers" }
 slean-leanobj = { path = "../slean-leanobj" }

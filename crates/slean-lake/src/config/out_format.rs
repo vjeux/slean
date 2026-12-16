@@ -282,7 +282,7 @@ pub fn format_query(inst: Obj, fmt: u8, a: Obj) -> LString {
         LString::from_obj(Closure::cast_ref(c.field(0)).apply1(a))
     } else {
         let j = Closure::cast_ref(c.field(1)).apply1(a);
-        slean_data::data::json::compress(Value::from_obj(j))
+        slean_lean::data::data::json::compress(Value::from_obj(j))
     }
 }
 

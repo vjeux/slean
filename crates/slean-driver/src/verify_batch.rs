@@ -92,7 +92,7 @@ fn replay_file(
     use lean_containers::hash_map::HashMapExt as _;
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::KernelEnvironmentApi as _;
-    let kenv = slean_env::environment::to_kernel_env(after.clone());
+    let kenv = slean_lean::env::environment::to_kernel_env(after.clone());
     let constants = kenv.constants();
     let new_constants = lean_containers::phash_map::raw::foldl(
         constants.map2(),
@@ -107,9 +107,9 @@ fn replay_file(
             )
         },
     );
-    slean_env::replay::kernel_replay(
+    slean_lean::env::replay::kernel_replay(
         &new_constants,
-        slean_env::environment::to_kernel_env(imported.clone()),
+        slean_lean::env::environment::to_kernel_env(imported.clone()),
     )
     .map(|_| ())
     .map_err(|e| {
@@ -641,10 +641,10 @@ pub(crate) fn link_ports() {
 /// packages, the search path from `LEAN_PATH`, initializers enabled.
 pub(crate) fn init(_builtin: u8) -> Obj {
     lean_obj::lean_main::lean_initialize(false);
-    if let Err(e) = slean_data::util::path::init_search_path_internal() {
+    if let Err(e) = slean_lean::data::util::path::init_search_path_internal() {
         return lean_obj::closure::est_out(Err(e.into_obj()));
     }
-    slean_data::util::importing_flag::enable_initializers_execution();
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
@@ -658,7 +658,7 @@ struct Split {
 }
 
 fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
-    let input_ctx = slean_parser::safe::extension::ext_entries3::mk_input_context(
+    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(code),
         LString::new(file_name),
         true,
@@ -668,7 +668,7 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
     let r = slean_version::if_else_ge_4_37!({
         lean_calls::lean::parser::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: spec 036 FR4 (v4.37 arity)
     } else {
-        slean_parser::safe::module::parse_header(input_ctx.clone()).map(
+        slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
             lean_obj::retype::<
                 _,
                 lean_types::Prod<
@@ -712,24 +712,26 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     // The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
     // asynchronous elaboration of proofs.
     let bool_value = || {
-        slean_data::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
+        slean_lean::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
             .clone()
     };
-    let opts = slean_data::data::options::option_set_if_not_set(
+    let opts = slean_lean::data::data::options::option_set_if_not_set(
         bool_value(),
-        slean_data::lean_globals::lean::data::options::EMPTY
+        slean_lean::lean_globals::lean::data::options::EMPTY
             .get()
             .clone(),
-        slean_env::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
+        slean_lean::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
             .get()
             .clone(),
         lean_types::Boxed::new(true),
     );
-    let opts = slean_data::data::options::option_set_if_not_set(
+    let opts = slean_lean::data::data::options::option_set_if_not_set(
         bool_value(),
         opts,
-        slean_env::lean_globals::lean::core_m::R_ASYNC.get().clone(),
+        slean_lean::lean_globals::lean::core_m::R_ASYNC
+            .get()
+            .clone(),
         lean_types::Boxed::new(true),
     );
     let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
@@ -786,10 +788,10 @@ fn import_header(
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
     let split = split_header(code, "<batch>")?;
-    let imports = slean_elab::import::header_to_imports(split.header.clone(), true);
+    let imports = slean_lean::elab::import::header_to_imports(split.header.clone(), true);
     let is_module = header_key(code).starts_with("module");
-    let r = slean_elab::import::process_header_core(
-        slean_elab::import::header_start_pos(&split.header),
+    let r = slean_lean::elab::import::process_header_core(
+        slean_lean::elab::import::header_start_pos(&split.header),
         imports,
         is_module,
         opts.clone(),
@@ -819,7 +821,7 @@ fn import_header(
         return Err(format!("header: {}", errors.join("; ")));
     }
     // Each import clears the flag a cold process sets once at start.
-    slean_data::util::importing_flag::enable_initializers_execution();
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
     Ok(env)
 }
 
@@ -857,7 +859,7 @@ impl Work {
         };
         let line_offset = s.code[..split.body_start].matches('\n').count();
         let body = &s.code[split.body_start..];
-        let r = slean_elab::frontend::process(
+        let r = slean_lean::elab::frontend::process(
             LString::new(body),
             self.env.get().clone(),
             self.opts.get().clone(),
@@ -922,7 +924,7 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<Str
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     const STANDARD: [&str; 4] = ["propext", "Classical.choice", "Quot.sound", "sorryAx"];
-    let kenv = slean_env::environment::to_kernel_env(env.clone());
+    let kenv = slean_lean::env::environment::to_kernel_env(env.clone());
     let constants = kenv.constants();
     let names: Vec<Name> =
         lean_containers::phash_map::raw::foldl(constants.map2(), Vec::new(), |mut v, n, _| {
@@ -934,8 +936,8 @@ fn file_axioms(env: &lean_types::lean::environment::LeanEnvironment) -> (Vec<Str
     let mut out = std::collections::BTreeSet::new();
     let mut sorry_ax = false;
     for c in names {
-        let r = slean_env::collect_axioms::generic::collect_lam_0(
-            slean_env::collect_axioms::generic::INST_INHABITED_STATE
+        let r = slean_lean::env::collect_axioms::generic::collect_lam_0(
+            slean_lean::env::collect_axioms::generic::INST_INHABITED_STATE
                 .get()
                 .clone(),
             c.into_obj(),
@@ -976,7 +978,7 @@ fn ms(started: Instant) -> f64 {
 fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) -> Vec<Json> {
     use lean_types::lean::data::position::PositionApi as _;
     use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
-    slean_data::vocab::message::to_array(log)
+    slean_lean::data::vocab::message::to_array(log)
         .iter()
         .map(|msg| {
             let severity = match msg.severity() {
@@ -988,7 +990,7 @@ fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) 
                 "severity": severity,
                 "line": msg.pos().line().to_small().unwrap_or(0) + line_offset,
                 "column": msg.pos().column().to_small().unwrap_or(0),
-                "text": slean_data::vocab::message_format::message_to_string(msg.data().clone()).as_str(),
+                "text": slean_lean::data::vocab::message_format::message_to_string(msg.data().clone()).as_str(),
             })
         })
         .collect()

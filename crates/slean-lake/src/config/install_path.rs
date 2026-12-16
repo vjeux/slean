@@ -379,12 +379,12 @@ fn strings(a: LArray<LString>) -> Obj {
 /// and Lean's C and linker flags).
 fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [Obj; 21] {
     let sub = |p: &str| join_fp(sysroot, p).into_obj();
-    let c_flags = slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
+    let c_flags = slean_lean::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
         .get()
         .clone()
         .push(LString::new("-Wno-unused-command-line-argument"));
-    let link_static = slean_compiler_ir::compiler::ffi::get_linker_flags_prime(true);
-    let link_shared = slean_compiler_ir::compiler::ffi::get_linker_flags_prime(false);
+    let link_static = slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(true);
+    let link_shared = slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(false);
     [
         sysroot.clone().into_obj(),
         githash.into_obj(),
@@ -451,11 +451,12 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     }
     let bundled = lean_cc_exe(sysroot.clone());
     if path_exists(&bundled) {
-        let link = slean_compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
+        let link =
+            slean_lean::compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
         f[14] = bundled.into_obj();
         f[18] = concat(
             &f[15],
-            &slean_compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
+            &slean_lean::compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
         );
         f[19] = concat(&link, &f[16]);
         f[20] = concat(&link, &f[17]);
@@ -709,11 +710,12 @@ pub fn with_custom_cc(i: Obj, cc: LString) -> Obj {
 /// and linker flags.
 pub fn with_internal_cc(sysroot: &FilePath, i: Obj, cc: FilePath) -> Obj {
     let (mut f, _) = install_fields(&i);
-    let link = slean_compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
+    let link =
+        slean_lean::compiler_ir::compiler::ffi::get_internal_linker_flags(sysroot).into_obj();
     f[14] = cc.into_obj();
     f[18] = concat(
         &f[15],
-        &slean_compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
+        &slean_lean::compiler_ir::compiler::ffi::get_internal_c_flags(sysroot).into_obj(),
     );
     f[19] = concat(&link, &f[16]);
     f[20] = concat(&link, &f[17]);
@@ -795,12 +797,12 @@ pub fn inst_inhabited_elan_install() -> Obj {
 pub fn inst_inhabited_lean_install() -> Obj {
     let sysroot = empty_path;
     let c_flags = || {
-        slean_compiler_ir::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
+        slean_lean::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
             .get()
             .clone()
             .push(LString::new("-Wno-unused-command-line-argument"))
     };
-    let link_flags = |s: bool| slean_compiler_ir::compiler::ffi::get_linker_flags_prime(s);
+    let link_flags = |s: bool| slean_lean::compiler_ir::compiler::ffi::get_linker_flags_prime(s);
     let fields = [
         sysroot().into_obj(),
         LString::new("").into_obj(),

@@ -20,7 +20,7 @@ fn closure(f: fn(u8, Obj) -> LString) -> Closure {
 }
 
 fn compress(j: Obj) -> LString {
-    slean_data::data::json::compress(Json::from_obj(j))
+    slean_lean::data::data::json::compress(Json::from_obj(j))
 }
 
 /// `Json.str s`.
@@ -39,7 +39,10 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 /// `Name.toString n escape`.
 fn name_str(n: &Obj, escape: bool) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), escape)
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        escape,
+    )
 }
 
 /// `arrayToLines as f`: each line and a newline, the last newline dropped.
@@ -152,7 +155,7 @@ pub(crate) fn header() -> Closure {
             LString::new("")
         } else {
             compress(
-                slean_env::derived::lean_inst_to_json_module_header_to_json(Value::from_obj(a))
+                slean_lean::derived::lean_inst_to_json_module_header_to_json(Value::from_obj(a))
                     .into_obj(),
             )
         }
@@ -166,7 +169,7 @@ pub(crate) fn setup() -> Closure {
             LString::new("")
         } else {
             compress(
-                slean_env::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(a))
+                slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(a))
                     .into_obj(),
             )
         }
