@@ -293,7 +293,8 @@ fn get_slot(
         return None;
     }
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
-    let at = |exts: &LArray<Obj>| exts.get(idx).cloned();
+    // spec 011 FR30: an extension registered since the states were made has its initial state
+    let at = |exts: &LArray<Obj>| exts.get(idx).cloned().or_else(|| initial_state(ext));
     let local = env.base().private().extensions();
     let branch = match async_mode.view() {
         AsyncModeView::Sync => return at(env.checked().get().extensions()),
@@ -463,6 +464,13 @@ fn modify_state_core_slow(
     slean_version::if_ge_4_36! {
         if bump_gen {
             if let Some(g) = ext.gen_idx_q().get() {
+                // spec 011 FR30: the generations of the extensions registered since the
+                // environment was made, added first
+                if g.to_u64().is_some_and(|g| g as usize >= env.base().private().ext_gens().len()) {
+                    env = env.update_base(|base| {
+                        base.update_private(|k| k.update_ext_gens(ensure_gens_array_size_port))
+                    });
+                }
                 let size = env.base().private().ext_gens().len();
                 match g.to_u64().map(|g| g as usize).filter(|&g| g < size) {
                     Some(g) => {
@@ -2208,6 +2216,9 @@ pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
             let gens = base_get(env).ext_gens();
             match gen_idx.to_small().and_then(|i| gens.get(i)) {
                 Some(g) => g.clone(),
+                // spec 011 FR30: an extension registered since the environment was made is at
+                // its first generation
+                None if gen_idx.to_small().is_some_and(|i| i < num_tracked_exts()) => Nat::small(0),
                 None => lean_calls::init::prelude::panic_core(
                     &Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new("Error: index out of bounds"),
@@ -2562,6 +2573,13 @@ slean_version::if_ge_4_36! {
         )
         .expect("numTrackedExtsRef: an IO.Ref")
     }
+
+    /// The number of generation-tracked extensions registered.
+    fn num_tracked_exts() -> usize {
+        Nat::from_obj(num_tracked_exts_ref().get())
+            .to_small()
+            .unwrap_or(usize::MAX)
+    }
 }
 
 fn ext_io_user_error(msg: &str) -> ExtIoError {
@@ -2636,11 +2654,33 @@ pub fn register_env_extension(
             "generation-tracked environment extensions must use `AsyncMode.local` or `.mainOnly`; generations are branch-local (see `PersistentEnvExtensionDescrCore.trackGen`)",
         ));
     }
+    // a new slot: plain extensions' names are not unique (`decl_name%` of a helper that registers
+    // several, such as the compiler's cache extensions)
+    register_env_extension_at(
+        None, mk_initial, replay_q, async_mode, name, track_gen, log_writes,
+    )
+}
+
+/// [`register_env_extension`] in the slot `slot` when a persistent extension is registered again
+/// under its name (spec 011 FR30: its index, the index every environment holds its state at, and
+/// its generation index stay; its entry in the registry is the new one), else in a new slot.
+fn register_env_extension_at(
+    slot: Option<usize>,
+    mk_initial: Obj,
+    replay_q: lean_types::Option<Obj>,
+    async_mode: lean_types::lean::environment::AsyncMode,
+    name: Name,
+    track_gen: bool,
+    log_writes: bool,
+) -> Result<EnvExtension<Obj>, ExtIoError> {
     let exts = LArray::<Obj>::from_obj(env_extensions_ref().get());
-    let idx = Nat::small(exts.len());
+    let again = slot.and_then(|i| exts.get(i).map(|e| (i, EnvExtension::<Obj>::cast_ref(e))));
+    let idx = Nat::small(again.as_ref().map_or(exts.len(), |(i, _)| *i));
     let _ = track_gen;
     let gen_idx_q = slean_version::if_else_ge_4_36!({
-        if track_gen {
+        if let Some((_, old)) = &again {
+            old.gen_idx_q().clone()
+        } else if track_gen {
             // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
             let r = num_tracked_exts_ref();
             let n = Nat::from_obj(r.get());
@@ -2652,14 +2692,74 @@ pub fn register_env_extension(
     } else {
         lean_types::Option::none()
     });
+    let again = again.map(|(i, _)| i);
     let ext = lean_types::compat::env_ext_mk(
         idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
     );
     // safety: `EnvExtensionState` is opaque, so we can upcast to it
     let r = env_extensions_ref();
     let exts = LArray::<Obj>::from_obj(r.get());
-    r.set(exts.push(ext.clone().into_obj()).into_obj());
+    r.set(
+        match again {
+            Some(i) => exts.set(i, ext.clone().into_obj()),
+            None => exts.push(ext.clone().into_obj()),
+        }
+        .into_obj(),
+    );
     Ok(ext)
+}
+
+// ---- spec 011 FR30: the module whose initializers registered each persistent extension ----
+
+thread_local! {
+    /// The hash of the name of the module whose `[init]` declarations this thread runs
+    /// ([`running_inits_of`]).
+    static INIT_MODULE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// By position among the persistent extensions, the hash of the name of the module whose
+/// initializers registered each one; `None` for one registered outside a module's initializers
+/// (while the binary initialized: a builtin, part of every import closure).
+static DEFINED_BY: std::sync::Mutex<Vec<Option<u64>>> = std::sync::Mutex::new(Vec::new());
+
+/// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name hashes to 1723).
+fn name_hash(n: &Name) -> u64 {
+    n.as_obj().ctor().map_or(1723, |c| c.u64(0))
+}
+
+/// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
+/// extensions they register are that module's ([`defined_outside`]).
+pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
+    let prev = INIT_MODULE.with(|m| m.replace(Some(name_hash(module))));
+    let r = f();
+    INIT_MODULE.with(|m| m.set(prev));
+    r
+}
+
+/// spec 011 FR30: a function telling, by position among the persistent extensions, those an
+/// initializer of a module outside `modules` (an import closure's) registered: another closure's,
+/// which this closure's import leaves at their initial state.
+pub fn defined_outside(
+    modules: &LArray<lean_types::lean::environment::EffectiveImport>,
+) -> impl Fn(usize) -> bool + use<> {
+    use lean_types::lean::environment::EffectiveImportApi as _;
+    use lean_types::lean::setup::ImportApi as _;
+    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
+        modules
+            .iter()
+            .map(|m| name_hash(m.to_import().module()))
+            .collect()
+    } else {
+        Default::default()
+    };
+    move |i| {
+        defined
+            .get(i)
+            .copied()
+            .flatten()
+            .is_some_and(|h| !closure.contains(&h))
+    }
 }
 
 /// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
@@ -2681,16 +2781,21 @@ pub fn register_persistent_env_extension_unsafe(
     )
     .expect("persistentEnvExtensionsRef: an IO.Ref");
     let p_exts = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(p_exts_ref.get());
-    if p_exts
+    // spec 011 FR30: an extension registered again under its name (stock Lean: "invalid
+    // environment extension, '…' has already been used") keeps its place and its environment
+    // extension's slot, its entries the new ones
+    let again = p_exts
         .iter()
-        .any(|ext| lean_calls::init::prelude::name_beq(ext.name(), core.name()))
-    {
-        let n = lean_calls::init::data::to_string::name::to_string(core.name().clone(), true);
-        return Err(ext_io_user_error(&format!(
-            "invalid environment extension, '{}' has already been used",
-            n.as_str()
-        )));
-    }
+        .position(|ext| lean_calls::init::prelude::name_beq(ext.name(), core.name()));
+    let slot = again.and_then(|i| {
+        use lean_types::lean::environment::EnvExtensionApi;
+        p_exts
+            .get(i)?
+            .to_env_extension()
+            .idx()
+            .to_u64()
+            .map(|x| x as usize)
+    });
     // `descr.replay?.map fun replay => fun oldState newState newConsts s =>
     //   { s with state := replay oldState.state newState.state newConsts s.state }`
     let replay_q = match core.replay_q().get() {
@@ -2711,7 +2816,8 @@ pub fn register_persistent_env_extension_unsafe(
     } else {
         (false, false)
     });
-    let ext = register_env_extension(
+    let ext = register_env_extension_at(
+        slot,
         mk_initial.into_obj(),
         replay_q,
         core.async_mode().clone(),
@@ -2728,7 +2834,24 @@ pub fn register_persistent_env_extension_unsafe(
         core.stats_fn().clone(),
     );
     let p_exts = LArray::<Obj>::from_obj(p_exts_ref.get());
-    p_exts_ref.set(p_exts.push(p_ext.clone().into_obj()).into_obj());
+    let pos = again.unwrap_or(p_exts.len());
+    p_exts_ref.set(
+        match again {
+            Some(i) => p_exts.set(i, p_ext.clone().into_obj()),
+            None => p_exts.push(p_ext.clone().into_obj()),
+        }
+        .into_obj(),
+    );
+    // spec 011 FR30: the module whose initializers registered it (kept when registered again
+    // outside a module's)
+    let module = INIT_MODULE.with(std::cell::Cell::get);
+    let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
+    if defined.len() <= pos {
+        defined.resize(pos + 1, None);
+    }
+    if module.is_some() || again.is_none() {
+        defined[pos] = module;
+    }
     Ok(p_ext)
 }
 
@@ -5031,7 +5154,38 @@ fn ext_index<S: Value>(ext: &EnvExtension<S>, exts: &LArray<Obj>) -> Option<usiz
         .filter(|&i| i < exts.len())
 }
 
-/// `ext.getStateImpl exts`: the state at the extension's index (out of range, the default after
+/// spec 011 FR30: the state of an extension registered after an environment's extension states
+/// were made (by another import closure's initializers): its initial state, `ext.mkInitial` run
+/// (stock Lean: `panic! invalidExtMsg`); `None` for an index past the registry, or when it fails.
+fn initial_state<S: Value>(ext: &EnvExtension<S>) -> Option<Obj> {
+    use lean_types::lean::environment::EnvExtensionApi;
+    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
+    let registered = LArray::<Obj>::from_obj(env_extensions_ref().get()).len();
+    if idx >= registered {
+        return None;
+    }
+    run_io_closure(ext.mk_initial()).ok()
+}
+
+/// spec 011 FR30: `exts` grown to hold the state of the extension `ext`: the initial states of the
+/// extensions registered since it was made, up to `ext`'s (stock Lean: `panic! invalidExtMsg`);
+/// `None` for an index past the registry, or when an initial state fails.
+fn grown<S: Value>(ext: &EnvExtension<S>, exts: LArray<Obj>) -> Option<(usize, LArray<Obj>)> {
+    use lean_types::lean::environment::EnvExtensionApi;
+    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
+    let registry = registered_extensions();
+    if idx >= registry.len() {
+        return None;
+    }
+    let mut exts = exts;
+    for e in &registry[exts.len()..=idx] {
+        exts = exts.push(run_io_closure(e.mk_initial()).ok()?);
+    }
+    Some((idx, exts))
+}
+
+/// `ext.getStateImpl exts`: the state at the extension's index (out of range, the initial state
+/// of an extension registered since, spec 011 FR30; past the registry, the default after
 /// `panic! invalidExtMsg`).
 pub fn get_state_impl_port<S: Value>(
     inh: &lean_types::init::prelude::Inhabited<Obj>,
@@ -5039,16 +5193,16 @@ pub fn get_state_impl_port<S: Value>(
     exts: &LArray<Obj>,
 ) -> Obj {
     match ext_index(ext, exts) {
-        Some(i) => crate::env::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
-        None => {
+        Some(i) => crate::lazy_import::force(i, exts.get(i).expect("index checked").clone()),
+        None => initial_state(ext).unwrap_or_else(|| {
             use lean_types::init::prelude::InhabitedApi;
             invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
-        }
+        }),
     }
 }
 
-/// `ext.setStateImpl exts s`: `s` at the extension's index (out of range, `exts` after
-/// `panic! invalidExtMsg`).
+/// `ext.setStateImpl exts s`: `s` at the extension's index (out of range, `exts` grown first,
+/// spec 011 FR30; past the registry, `exts` after `panic! invalidExtMsg`).
 pub fn set_state_impl_port<S: Value>(
     ext: &EnvExtension<S>,
     exts: LArray<Obj>,
@@ -5056,29 +5210,34 @@ pub fn set_state_impl_port<S: Value>(
 ) -> LArray<Obj> {
     match ext_index(ext, &exts) {
         Some(i) => exts.set(i, s),
-        None => invalid_ext_panic(exts, "setStateImpl", 1594),
+        None => match grown(ext, exts.clone()) {
+            Some((i, exts)) => exts.set(i, s),
+            None => invalid_ext_panic(exts, "setStateImpl", 1594),
+        },
     }
 }
 
 /// `ext.modifyStateImpl exts f`: the state at the extension's index replaced by `f` of it, taken
-/// out first so `f` may update it in place (out of range, `exts` after `panic! invalidExtMsg`).
+/// out first so `f` may update it in place (out of range, `exts` grown first, spec 011 FR30; past
+/// the registry, `exts` after `panic! invalidExtMsg`).
 pub fn modify_state_impl_port<S: Value>(
     ext: &EnvExtension<S>,
     exts: LArray<Obj>,
     f: impl FnOnce(Obj) -> Obj,
 ) -> LArray<Obj> {
-    match ext_index(ext, &exts) {
-        Some(i) => {
-            let mut exts = exts;
-            {
-                let mut m = exts.make_mut();
-                let s = crate::env::lazy_import::force(i, m.take(i));
-                m.set(i, f(s));
-            }
-            exts
-        }
-        None => invalid_ext_panic(exts, "modifyStateImpl", 1605),
+    let (i, mut exts) = match ext_index(ext, &exts) {
+        Some(i) => (i, exts),
+        None => match grown(ext, exts.clone()) {
+            Some(g) => g,
+            None => return invalid_ext_panic(exts, "modifyStateImpl", 1605),
+        },
+    };
+    {
+        let mut m = exts.make_mut();
+        let s = crate::lazy_import::force(i, m.take(i));
+        m.set(i, f(s));
     }
+    exts
 }
 
 /// `ext.modifyStateImpl exts f` (src/Lean/Environment.lean; its erased state type dropped), as
