@@ -2027,6 +2027,14 @@ const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
     rss_mib: 4608,
 };
+/// spec 038 DEC-2 (olean/db, Dec 16): the cold import's bar on Intel macOS (x86_64-apple-darwin), whose
+/// runners (the release workflow's macos-15-intel, a release-profile build without PGO) took 56-74 s
+/// user for the same fill on Dec 16 (the other platforms 22-40 s), so that 70 s failed there on a
+/// slower runner, not a regression; memory is barred as everywhere.
+const COLD_IMPORT_BAR_INTEL_MAC: Bar = Bar {
+    user_s: 100.0,
+    rss_mib: 4608,
+};
 const SAVE_IMPORT_BAR: Bar = Bar {
     user_s: 8.0,
     rss_mib: 3072,
@@ -2036,18 +2044,23 @@ const WARM_IMPORT_BAR: Bar = Bar {
     rss_mib: 2048,
 };
 
-/// The bars of the three `import Lean` runs of the toolchain `tc` (cold, image save, image load):
-/// those of a release's Lean core held as a value store (spec 038 DEC-2). A toolchain without one
+/// The bars of the three `import Lean` runs of the toolchain `tc` (cold, image save, image load) on
+/// `platform` (the machine verifying it): those of a release's Lean core held as a value store (spec
+/// 038 DEC-2). A toolchain without one
 /// (a gate build smoked by hand) decodes the core's .olean files on every import, warm or not, and
 /// is not barred.
-fn import_bars(tc: &Path) -> [Option<Bar>; 3] {
+fn import_bars(tc: &Path, platform: Option<Platform>) -> [Option<Bar>; 3] {
     if tc
         .join("lib/lean")
         .join(slean_db::native::STORE_FILE)
         .is_file()
     {
         [
-            Some(COLD_IMPORT_BAR),
+            Some(if platform == Some(Platform::Darwin) {
+                COLD_IMPORT_BAR_INTEL_MAC
+            } else {
+                COLD_IMPORT_BAR
+            }),
             Some(SAVE_IMPORT_BAR),
             Some(WARM_IMPORT_BAR),
         ]
@@ -2058,17 +2071,58 @@ fn import_bars(tc: &Path) -> [Option<Bar>; 3] {
 
 /// spec 038 DEC-2: a barred smoke step's report line, or the release's failure when the step took
 /// more user time or memory than its bar.
-fn under_bar(label: &str, secs: f64, user: f64, mib: u64, bar: Bar) -> Result<String, String> {
+fn under_bar(
+    label: &str,
+    secs: f64,
+    user: f64,
+    mib: u64,
+    bar: Bar,
+    machine: &str,
+) -> Result<String, String> {
     if user > bar.user_s || mib > bar.rss_mib {
         return Err(format!(
-            "smoke `{label}`: {user:.1} s user and {mib} MiB at its peak, over its bar of {:.1} s and {} MiB (spec 038 DEC-2)",
+            "smoke `{label}`: {user:.1} s user and {mib} MiB at its peak, over its bar of {:.1} s and {} MiB, on {machine} (spec 038 DEC-2)",
             bar.user_s, bar.rss_mib
         ));
     }
     Ok(format!(
-        "ok: {label} ({secs:.1} s; {user:.1} s user, {mib} MiB peak, under {:.1} s and {} MiB)",
+        "ok: {label} ({secs:.1} s; {user:.1} s user, {mib} MiB peak, under {:.1} s and {} MiB, on {machine})",
         bar.user_s, bar.rss_mib
     ))
+}
+
+/// The machine a release is verified on, for its barred steps' lines (olean/db, Dec 16: so that a
+/// slower runner is told apart from a regression): its CPU model and how many threads it runs.
+fn machine() -> String {
+    let threads = std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(0);
+    let model = if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| {
+            let field = |name: &str| {
+                s.lines().find_map(|l| {
+                    let (k, v) = l.split_once(':')?;
+                    (k.trim() == name).then(|| v.trim().to_string())
+                })
+            };
+            // An Arm CPU names its part, not a model.
+            field("model name")
+                .or_else(|| field("CPU part").map(|p| format!("an Arm CPU, part {p}")))
+        })
+    } else if cfg!(target_os = "macos") {
+        Command::new("sysctl")
+            .args(["-n", "machdep.cpu.brand_string"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    } else {
+        std::env::var("PROCESSOR_IDENTIFIER").ok()
+    };
+    let model = model
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| "an unknown CPU".to_string());
+    format!("{model}, {threads} threads")
 }
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
@@ -2154,7 +2208,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin_tool("lean").display().to_string(),
         home256.display().to_string(),
     );
-    let [cold_bar, save_bar, warm_bar] = import_bars(tc);
+    let [cold_bar, save_bar, warm_bar] = import_bars(tc, Platform::host());
+    let machine = machine();
     let mut steps: Vec<SmokeStep> = vec![(
         "lean --version",
         bin_tool("lean"),
@@ -2457,7 +2512,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let secs = t0.elapsed().as_secs_f64();
         out.push(match bar {
             None => format!("ok: {label} ({secs:.1} s)"),
-            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar)?,
+            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
         });
     }
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
@@ -3763,10 +3818,19 @@ mod tests {
         let tc = std::env::temp_dir().join(format!("slean-bars-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tc);
         std::fs::create_dir_all(tc.join("lib/lean")).unwrap();
-        assert!(import_bars(&tc).iter().all(Option::is_none));
+        assert!(
+            import_bars(&tc, Some(Platform::Linux))
+                .iter()
+                .all(Option::is_none)
+        );
         std::fs::write(tc.join("lib/lean").join(slean_db::native::STORE_FILE), b"").unwrap();
-        let [cold, save, warm] = import_bars(&tc);
+        let [cold, save, warm] = import_bars(&tc, Some(Platform::Linux));
         assert_eq!(cold.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
+        // Intel macOS runners fill the core slower (56-74 s, Dec 16): their own cold bar.
+        let [intel, _, _] = import_bars(&tc, Some(Platform::Darwin));
+        assert_eq!(intel.map(|b| b.user_s), Some(100.0));
+        let [arm, _, _] = import_bars(&tc, Some(Platform::DarwinAarch64));
+        assert_eq!(arm.map(|b| b.user_s), Some(COLD_IMPORT_BAR.user_s));
         assert_eq!(save.map(|b| b.user_s), Some(SAVE_IMPORT_BAR.user_s));
         assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
         let _ = std::fs::remove_dir_all(&tc);
@@ -3782,14 +3846,19 @@ mod tests {
             user_s: 1.0,
             rss_mib: 2048,
         };
-        let ok = under_bar("lean X.lean", 2.5, 0.2, 985, bar).unwrap();
+        let m = "a test CPU, 4 threads";
+        let ok = under_bar("lean X.lean", 2.5, 0.2, 985, bar, m).unwrap();
         assert!(ok.contains("0.2 s user, 985 MiB peak"), "{ok}");
-        let slow = under_bar("lean X.lean", 9.0, 1.5, 985, bar).unwrap_err();
         assert!(
-            slow.contains("1.5 s user") && slow.contains("over its bar"),
+            ok.contains("on a test CPU, 4 threads"),
+            "the machine is named: {ok}"
+        );
+        let slow = under_bar("lean X.lean", 9.0, 1.5, 985, bar, m).unwrap_err();
+        assert!(
+            slow.contains("1.5 s user") && slow.contains("over its bar") && slow.contains(m),
             "{slow}"
         );
-        let big = under_bar("lean X.lean", 2.5, 0.2, 4096, bar).unwrap_err();
+        let big = under_bar("lean X.lean", 2.5, 0.2, 4096, bar, m).unwrap_err();
         assert!(
             big.contains("4096 MiB") && big.contains("over its bar"),
             "{big}"
