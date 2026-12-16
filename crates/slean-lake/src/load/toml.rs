@@ -1836,3 +1836,25 @@ pub fn inst_decode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
 pub fn inst_decode_field_lean_lib_config_roots(n: Name) -> Obj {
     decode_roots_pap(n.into_obj()).into_obj()
 }
+
+/// `instance [DecodeToml α] : DecodeToml (Option α) := ⟨(some <$> decodeToml ·)⟩`'s method
+/// (Lake/Load/Toml.lean; `instDecodeTomlOption._redArg._lam_0`): `α`'s decoder (the instance is
+/// its one method) run on the value, a success's value under `some` (`EStateM.Result.ok` is
+/// constructor 0: the value, then the errors).
+pub fn inst_decode_toml_option_lam_0(decode: Obj, v: Obj, es: Obj) -> Obj {
+    let r = lean_obj::closure::Closure::from_obj(decode).apply2(v, es);
+    let c = r.ctor().expect("an EStateM result");
+    if c.tag() != 0 {
+        return r;
+    }
+    let (a, s) = (c.field(0).clone(), c.field(1).clone());
+    let some = Obj::new_ctor(1, [a], 0).finish();
+    Obj::new_ctor(0, [some, s], 0).finish()
+}
+
+/// `instance : DecodeToml (Target α) := ⟨(Target.mk <$> PartialBuildKey.decodeToml ·)⟩`'s method
+/// (Lake/Load/Toml.lean; `instDecodeTomlTarget._redArg._lam_0`): the key decoded; a `Target` has
+/// one field, so it is represented as its key.
+pub fn inst_decode_toml_target_lam_0(v: Obj, es: Obj) -> Obj {
+    partial_build_key_decode_toml_o(v, es)
+}

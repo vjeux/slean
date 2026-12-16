@@ -526,3 +526,22 @@ pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(1)).clone();
     slean_init::core_data::init::data::to_string::name::name_to_string(n, false).into_obj()
 }
+
+/// `Array.foldl` over `targetDecls[i:stop]` in `Package`'s derived `default` (Package.lean:
+/// `targetDeclMap := targetDecls.foldl (fun m d => m.insert d.name (.mk d rfl)) {}`), specialized
+/// (`Array.foldlMUnsafe.fold` at `instInhabitedPackage.default`): each declaration under its name
+/// (`ConfigDecl.name`, its second field); an `NConfigDecl` is represented as its declaration.
+pub fn target_decl_map_fold(decls: &Obj, i: usize, stop: usize, init: Obj) -> Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let decls = lean_obj::LArray::<Obj>::cast_ref(decls);
+    let mut map = init;
+    for j in i..stop {
+        let Some(d) = decls.get(j) else { break };
+        let name = Name::from_obj(field(d, 1).clone());
+        map = TreeMap::<Name, Obj>::from_obj(map)
+            .insert(lean_containers::name::quick_cmp, name, d.clone())
+            .into_obj();
+    }
+    map
+}

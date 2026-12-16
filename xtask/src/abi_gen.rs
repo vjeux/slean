@@ -1761,33 +1761,18 @@ fn write_exports(
     > = Default::default();
     // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
     let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
-    // spec 016 FR53: compiler-made functions an all-Rust run or a test reaches that no automatic
-    // target covers.
-    let translate = downstream_refs(std::path::Path::new("porting/translate.tsv"))?;
-    // Compiler-made symbols only (spec 002 DEC-1, the coordinator's freeze of Dec 12): a source
-    // declaration is hand-ported, never translated.
-    if let Some(s) = translate
-        .values()
-        .flatten()
-        .find(|s| !lean_abi_gen::calls::constants::compiler_made(s))
-    {
-        return Err(format!(
-            "porting/translate.tsv: {s} is a source declaration, not a compiler-made function: hand-port it (spec 002 DEC-1)"
-        ));
-    }
     // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
     let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
     // spec 016 FR62: internal symbols (private / `_lam_` / `spec_` / `_hyg`) that MUST remain
     // C-ABI exported in `exports.rs` (referenced by Rust crates, generated constants/derived/
     // encoders/decoders/lean-calls, `#[lean_obj::builtin_*]` attributes, `downstream-refs.tsv`,
-    // `translate.tsv`, or cross-module `.ir` calls).
+    // or cross-module `.ir` calls).
     let (live_internal_syms, live_internal_decls) = if is_default && !constants {
         collect_live_internal_symbols(
             std::path::Path::new("crates"),
             &search[0],
             &env,
             &downstream,
-            &translate,
         )?
     } else {
         Default::default()
@@ -2577,11 +2562,6 @@ fn write_exports(
                 // for.
                 let mut syms: Vec<String> =
                     downstream.get(module.as_str()).cloned().unwrap_or_default();
-                // ... and the source declarations their owners chose to translate
-                // (`porting/translate.tsv`).
-                let chosen: Vec<String> =
-                    translate.get(module.as_str()).cloned().unwrap_or_default();
-                syms.extend(chosen.iter().cloned());
                 {
                     use lean_abi_gen::calls::constants::Callees as _;
                     for d in &ir.decls {
@@ -2627,9 +2607,7 @@ fn write_exports(
                         }
                         // The compiler-made functions (specializations, lambdas, `_redArg` forms);
                         // a declaration of the source is its owner's port.
-                        if !lean_abi_gen::calls::constants::compiler_made(base)
-                            && !chosen.iter().any(|c| c == base)
-                        {
+                        if !lean_abi_gen::calls::constants::compiler_made(base) {
                             continue;
                         }
                         if !fn_targets.iter().any(|t| t == base) {
@@ -8799,7 +8777,7 @@ fn is_internal_export_decl(decl: &str) -> bool {
 /// spec 016 FR62: whether a `ports.txt` entry should emit a C-ABI `port`/`global` export in
 /// `exports.rs`. Public declarations, explicit `@[export]`/`@[extern]`/pending entries, `initFn`,
 /// `._auto*`, `init_schedule` steps, and any internal symbol referenced by Rust crates,
-/// `#[lean_obj::builtin_*]`, `downstream-refs.tsv`, `translate.tsv`, or cross-module `.ir` stay.
+/// `#[lean_obj::builtin_*]`, `downstream-refs.tsv`, or cross-module `.ir` stay.
 fn should_keep_export(
     decl: &str,
     always_keep: bool,
@@ -8828,14 +8806,13 @@ fn should_keep_export(
 
 /// spec 016 FR62: collect every base C symbol (`___boxed` and `___redArg` stripped) and dotted
 /// Lean declaration name that internal C-ABI exports must preserve across `crates/` (excluding
-/// `src/gen/exports.rs`), `downstream-refs.tsv`, `translate.tsv`, and cross-module `.ir` calls in
+/// `src/gen/exports.rs`), `downstream-refs.tsv` and cross-module `.ir` calls in
 /// `lib_dir`.
 fn collect_live_internal_symbols(
     crates: &std::path::Path,
     lib_dir: &std::path::Path,
     env: &slean_ir::fileenv::FileEnv,
     downstream: &std::collections::BTreeMap<String, Vec<String>>,
-    translate: &std::collections::BTreeMap<String, Vec<String>>,
 ) -> Result<
     (
         std::collections::HashSet<String>,
@@ -8854,12 +8831,8 @@ fn collect_live_internal_symbols(
         }
     };
 
-    // 1. Downstream (Mathlib + packages) and explicit translate.tsv symbols.
-    for s in downstream
-        .values()
-        .flatten()
-        .chain(translate.values().flatten())
-    {
+    // 1. Downstream (Mathlib + packages) symbols.
+    for s in downstream.values().flatten() {
         add_sym(s);
     }
 
