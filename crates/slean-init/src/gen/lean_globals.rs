@@ -67,14 +67,6 @@ pub mod init {
                 pub static INST_INHABITED_EXPR: lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Expr> = crate::exports::init_grind_ac::l_Lean_Grind_AC_instInhabitedExpr;
             }
         }
-        pub mod config {
-            lean_obj::own_global! {
-                /// `Lean.Grind.instInhabitedConfig.default`
-                pub static DEFAULT: lean_types::init::grind::config::Config = crate::exports::init_grind_config::l_Lean_Grind_instInhabitedConfig_default;
-                /// `Lean.Grind.instInhabitedConfig`
-                pub static INST_INHABITED_CONFIG: lean_types::init::prelude::Inhabited<lean_types::init::grind::config::Config> = crate::exports::init_grind_config::l_Lean_Grind_instInhabitedConfig;
-            }
-        }
         pub mod ring {
             pub mod comm_solver {
                 lean_obj::own_global! {
@@ -211,24 +203,6 @@ pub mod init {
             lean_obj::own_global! {
                 /// `System.Platform.target`
                 pub static TARGET: lean_obj::LString = crate::exports::init_system_platform::l_System_Platform_target;
-            }
-        }
-    }
-}
-pub mod lean_std {
-    pub mod tactic {
-        pub mod bv_decide {
-            pub mod bitblast {
-                pub mod bv_expr {
-                    pub mod basic {
-                        lean_obj::own_global! {
-                            /// `Std.Tactic.BVDecide.BVExpr.instInhabitedPackedBitVec`
-                            pub static INST_INHABITED_PACKED_BIT_VEC: lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> = crate::exports::std_tactic_bvdecide_bitblast_bvexpr_basic::l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec;
-                            /// `Std.Tactic.BVDecide.instToStringBVBit`
-                            pub static INST_TO_STRING_BV_BIT: lean_types::init::data::to_string::basic::ToString<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> = crate::exports::std_tactic_bvdecide_bitblast_bvexpr_basic::l_Std_Tactic_BVDecide_instToStringBVBit;
-                        }
-                    }
-                }
             }
         }
     }

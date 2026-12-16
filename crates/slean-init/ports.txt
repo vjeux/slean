@@ -2567,7 +2567,6 @@ Std.Time.instInhabitedGenericFormat = derived::std_time_inst_inhabited_generic_f
 Std.Time.instInhabitedGenericFormat.default = derived::std_time_inst_inhabited_generic_format_default
 # ---- end of derived instances ----
 
-
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Parser.Category.binderPred = gen_constants::c_l_lean_parser_category_binderpred
 Lean.binderPred.quot = gen_constants::c_l_lean_binderpred_quot
@@ -2601,6 +2600,11 @@ Id.finally = gen_constants::c_l_id_finally
 Id.hasBind = gen_constants::c_l_id_hasbind
 Id.instMonad = gen_constants::c_l_id_instmonad
 Id.instMonadAttach = gen_constants::c_l_id_instmonadattach
+LawfulMonad.mk'._auto_1 = gen_constants::c_l_lawfulmonad_mk_x27_auto_1
+LawfulMonad.mk'._auto_3 = gen_constants::c_l_lawfulmonad_mk_x27_auto_3
+LawfulMonad.mk'._auto_5 = gen_constants::c_l_lawfulmonad_mk_x27_auto_5
+LawfulMonad.mk'._auto_7 = gen_constants::c_l_lawfulmonad_mk_x27_auto_7
+LawfulMonad.mk'._auto_9 = gen_constants::c_l_lawfulmonad_mk_x27_auto_9
 Lean.Parser.Category.conv = gen_constants::c_l_lean_parser_category_conv
 Lean.Parser.Tactic.Conv.allGoals = gen_constants::c_l_lean_parser_tactic_conv_allgoals
 Lean.Parser.Tactic.Conv.anyGoals = gen_constants::c_l_lean_parser_tactic_conv_anygoals
@@ -2668,11 +2672,6 @@ Lean.Parser.Tactic.Conv.convErw__ = gen_constants::c_l_lean_parser_tactic_conv_c
 Lean.Parser.Tactic.Conv.convIntro___ = gen_constants::c_l_lean_parser_tactic_conv_convintro
 Lean.Parser.Tactic.Conv.convNext__=>_ = gen_constants::c_l_lean_parser_tactic_conv_convnext_x3d_x3e
 Lean.Parser.Tactic.Conv.convRw__ = gen_constants::c_l_lean_parser_tactic_conv_convrw
-LawfulMonad.mk'._auto_1 = gen_constants::c_l_lawfulmonad_mk_x27_auto_1
-LawfulMonad.mk'._auto_3 = gen_constants::c_l_lawfulmonad_mk_x27_auto_3
-LawfulMonad.mk'._auto_5 = gen_constants::c_l_lawfulmonad_mk_x27_auto_5
-LawfulMonad.mk'._auto_7 = gen_constants::c_l_lawfulmonad_mk_x27_auto_7
-LawfulMonad.mk'._auto_9 = gen_constants::c_l_lawfulmonad_mk_x27_auto_9
 # pending (generated constants, off until their landing gate): Task.Priority.dedicated = gen_constants::c_l_task_priority_dedicated
 # pending (generated constants, off until their landing gate): Task.Priority.default = gen_constants::c_l_task_priority_default
 # pending (generated constants, off until their landing gate): Task.Priority.max = gen_constants::c_l_task_priority_max
