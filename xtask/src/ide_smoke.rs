@@ -846,8 +846,18 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         std::fs::write(dir.join("Base.lean"), BASE_IMPORT).map_err(|e| e.to_string())?;
         std::fs::write(dir.join("Extended.lean"), EXTENDED_IMPORT).map_err(|e| e.to_string())?;
         let log = dir.join("image.log");
+        let xdg = dir.join("xdg").display().to_string();
+        // the cold import first (images off), in the same cache home: its record of validated files
+        // serves the runs after it
+        let cold = lean_with(
+            "Extended.lean",
+            &[
+                ("XDG_CACHE_HOME", xdg.clone()),
+                ("SLEAN_IMAGES", "0".to_string()),
+            ],
+        )?;
         let images = [
-            ("XDG_CACHE_HOME", dir.join("xdg").display().to_string()),
+            ("XDG_CACHE_HOME", xdg),
             ("SLEAN_LOG", format!("image={}", log.display())),
             ("SLEAN_DEBUG", "image-sync".to_string()),
         ];
@@ -856,13 +866,6 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             lean_with("Base.lean", &images)?;
         }
         let extended = lean_with("Extended.lean", &images)?;
-        let cold = lean_with(
-            "Extended.lean",
-            &[
-                ("XDG_CACHE_HOME", dir.join("xdg-cold").display().to_string()),
-                ("SLEAN_IMAGES", "0".to_string()),
-            ],
-        )?;
         let lines = std::fs::read_to_string(&log).unwrap_or_default();
         if !lines.lines().any(|l| l.starts_with("base-hit ")) {
             return Err(format!("no base image loaded:\n{lines}"));
@@ -870,7 +873,19 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         if extended != cold || !extended.contains("depends on axioms: [propext]") {
             return Err(format!("extended:\n{extended}\ncold:\n{cold}"));
         }
-        Ok("the base image extended by 43 modules, the environment a cold import makes".into())
+        // again without the walk, as the extended import's manifest says (images only read, so
+        // that the key's recurrence does not save its own image instead)
+        let mut again = images.to_vec();
+        again.push(("SLEAN_IMAGES", "load".to_string()));
+        let fast = lean_with("Extended.lean", &again)?;
+        let lines = std::fs::read_to_string(&log).unwrap_or_default();
+        if !lines.lines().any(|l| l.starts_with("fast-extend ")) {
+            return Err(format!("no extension without the walk:\n{lines}"));
+        }
+        if fast != cold {
+            return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
+        }
+        Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes".into())
     });
     steps
 }

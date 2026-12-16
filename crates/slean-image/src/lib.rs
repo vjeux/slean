@@ -1747,6 +1747,13 @@ pub fn expire_markers(dir: &Path, days: u64) {
                 manifest::key_of(dir, stem).is_none_or(|k| !dir.join(format!("{k}.img")).exists())
                     && age(&p).is_some_and(|a| a.as_secs() > 600)
             }
+            // spec 011 FR31: an extended import's manifest whose base image is gone
+            "extend" => {
+                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                manifest::extend_key_of(dir, stem)
+                    .is_none_or(|k| !dir.join(format!("{k}.img")).exists())
+                    && age(&p).is_some_and(|a| a.as_secs() > 600)
+            }
             _ => false,
         };
         if old {
@@ -1839,7 +1846,8 @@ pub unsafe extern "C" fn slean_import_image_load(
                 SAVE_FOLLOWS.store(follows, std::sync::atomic::Ordering::Relaxed);
                 // spec 011 FR31: the base the import extends, unless its save writes an image
                 // (the cold import records what its initializers change, FR19)
-                *EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()) = base.filter(|_| !follows);
+                *EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()) =
+                    base.filter(|_| !follows).map(|b| (fp.clone(), b));
                 return None;
             }
             // spec 011 FR18: the files whose change time moved since the save still hold its bytes
@@ -3157,9 +3165,14 @@ mod region_identity_tests {
 /// ([`save_follows`]), which the recording of the initializers' state is for.
 static SAVE_FOLLOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 011 FR31: the best base the last miss found, when no save follows it: the image the import
-/// extends.
-static EXTEND_BASE: std::sync::Mutex<Option<bases::BaseMatch>> = std::sync::Mutex::new(None);
+/// spec 011 FR31: the key of the last miss and the best base it found, when no save follows it: the
+/// image the import extends.
+static EXTEND_BASE: std::sync::Mutex<Option<(String, bases::BaseMatch)>> =
+    std::sync::Mutex::new(None);
+
+/// spec 011 FR31: the key of the import the last [`slean_import_image_extend_base`] handed a base
+/// for (its extended import's manifest names it).
+static EXTENDED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// spec 011 FR31: `slean_import_image_extend_base : Option (String × Nat)` (no world argument; the
 /// importer calls it right after a miss): the image the import extends, its key and its module
@@ -3167,7 +3180,14 @@ static EXTEND_BASE: std::sync::Mutex<Option<bases::BaseMatch>> = std::sync::Mute
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_import_image_extend_base() -> lean_obj::Obj {
     use lean_obj::Value as _;
-    let base = EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let base = EXTEND_BASE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .map(|(fp, b)| {
+            *EXTENDED.lock().unwrap_or_else(|e| e.into_inner()) = Some(fp);
+            b
+        });
     match base {
         // `some (key, modules)`
         Some(b) => {
@@ -3577,6 +3597,270 @@ pub unsafe extern "C" fn slean_import_image_fast(
             Some(env) => {
                 let some = lean_alloc_ctor(1, 1, 0);
                 lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
+
+// ----- spec 011 FR31: an extended import without the walk -----
+
+/// spec 011 FR31: `slean_import_image_note_extend (baseKey : @& String) (baseModules : UInt32)
+/// (moduleNames : @& Array Name) (regions : @& Array CompactedRegion) (shape : @& ByteArray) :
+/// UInt8` (no world argument; the importer calls it after an import extended the base image
+/// `baseKey`): writes the extended import's manifest under the pre-key [`slean_import_image_fast`]
+/// computed, so that the next run of the import maps its regions and extends the base without the
+/// walk ([`slean_import_image_fast_extend`]). Whether it wrote one.
+///
+/// # Safety
+/// Called with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_note_extend(
+    base_key: b_lean_obj_arg,
+    base_modules: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    shape: b_lean_obj_arg,
+) -> u8 {
+    // SAFETY: the arguments have the declared types, borrowed for the call: a `CompactedRegion`'s
+    // field 0 is its file name and field 1 its root, its third scalar its root's offset in its
+    // buffer and the byte at 40 whether it is mapped (slean-olean-abi's `mk_compacted_region`).
+    unsafe {
+        let made = (|| -> Option<String> {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
+                return None;
+            }
+            let dir = image_dir()?;
+            let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+            let key = verify::load_key()?;
+            let fp = CStr::from_ptr(lean_string_cstr(base_key) as *const std::ffi::c_char)
+                .to_str()
+                .ok()?
+                .to_owned();
+            let views = dep_regions(regions);
+            let names = lean_obj::ffi::borrow(&module_names);
+            let shape_r = import_shape(names, lean_obj::ffi::borrow(&regions), &views)?;
+            // the files of the regions (a region cache entry's is its path, not a file of these)
+            let n = lean_array_size(regions);
+            let mut files: Vec<key_files::KeyFile> = Vec::new();
+            let mut seen: std::collections::HashSet<Vec<u8>> = Default::default();
+            for (path, _) in &shape_r.regions {
+                let p = std::str::from_utf8(path).ok()?;
+                if !slean_olean_abi::archive::content_addressed(p) && seen.insert(path.clone()) {
+                    files.push(key_files::KeyFile {
+                        path: path.clone(),
+                        id: slean_olean_abi::reader::read_identity(p),
+                        mapped: None,
+                        vouched: false,
+                    });
+                }
+            }
+            let m = manifest_of(&fp, &files, &shape_r, &search).ok()?;
+            // the identity of each file when the walk read it validated (`map_vouched`'s contract)
+            let ids: Vec<Option<slean_olean_abi::archive::FileId>> = m
+                .files
+                .iter()
+                .map(|p| {
+                    std::str::from_utf8(p)
+                        .ok()
+                        .and_then(slean_olean_abi::reader::read_identity)
+                })
+                .collect();
+            if ids.iter().any(Option::is_none) {
+                return None;
+            }
+            let roots = (0..n)
+                .map(|i| {
+                    let r = lean_array_get_core(regions, i);
+                    (
+                        lean_ctor_get(r, 1) as u64,
+                        lean_ctor_get_usize(r, 4) as u64,
+                        lean_ctor_get_uint8(r, 8 * 5) != 0,
+                    )
+                })
+                .collect();
+            let bytes =
+                std::slice::from_raw_parts(lean_sarray_cptr(shape), lean_sarray_size(shape))
+                    .to_vec();
+            let import_key = EXTENDED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+            let e = manifest::Extend {
+                m,
+                import_key,
+                base_modules,
+                roots,
+                ids,
+                shape: bytes,
+            };
+            manifest::write_extend(&dir, &pk, &e, &key);
+            Some(fp)
+        })();
+        match made {
+            Some(fp) => {
+                log_event("extend-manifest", &fp);
+                1
+            }
+            None => 0,
+        }
+    }
+}
+
+/// spec 011 FR31: `slean_import_image_fast_extend : IO (Option (Environment × Nat × ByteArray ×
+/// Array CompactedRegion))` (right after [`slean_import_image_fast`] missed, its pre-key known):
+/// the extended import's manifest under that pre-key, when it authenticates, its base's image is
+/// there, its roots, inputs and every file are as they were (each file's identity the one its walk
+/// read validated), and no region's range is held by a mapping of the process: every region mapped
+/// at its base address as the manifest says, the base image loaded, its module count, the
+/// importer's shape of the import and the regions (data parts, then IR parts, as the walk made them);
+/// none otherwise (nothing mapped).
+///
+/// # Safety
+/// Called with the declared types. Each region is mapped unread under `map_vouched`'s contract: the
+/// manifest, sealed under the image key, records the identity of the file the process that wrote it
+/// read validated, checked just before; a region's root is the address that process validated it
+/// at, the region mapped there.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_fast_extend() -> lean_obj_res {
+    // SAFETY: see the function's contract; the regions mapped are released before any of their
+    // objects is handed out when the import cannot finish.
+    unsafe {
+        let found = (|| {
+            if skipped_under_lake() {
+                return None;
+            }
+            let dir = image_dir()?;
+            let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+            let key = verify::load_key()?;
+            let e = manifest::read_extend(&dir, &pk, &key)?;
+            let m = &e.m;
+            let img = dir.join(format!("{}.img", m.key));
+            let reject = |why: &str| log_event_why("fast-extend-reject", &m.key, why);
+            if !img.exists() {
+                return None;
+            }
+            // the import's key recurs: its walk saves its own image (FR12), which a fast hit then maps
+            let own = dir.join(format!("{}.img", e.import_key));
+            if save_follows(
+                &own,
+                std::env::var_os("SLEAN_IMAGES").as_deref(),
+                first_import(),
+                &build_epoch().unwrap_or_default(),
+            ) {
+                log_event("fast-extend-declined", &e.import_key);
+                return None;
+            }
+            if !manifest::roots_hold(m, &search) {
+                reject("a root package is found elsewhere");
+                return None;
+            }
+            if !manifest::inputs_hold(m) {
+                reject("a `.slean`, a store or a region cache entry changed");
+                return None;
+            }
+            if manifest::mapped_ranges()
+                .and_then(|ranges| manifest::first_collision(m, &ranges))
+                .is_some()
+            {
+                reject("a region's range is mapped");
+                return None;
+            }
+            let ids = manifest::identities(m);
+            if ids != e.ids {
+                reject("a file changed since the import's walk");
+                return None;
+            }
+            let release = |done: &[&manifest::Region]| {
+                for r in done {
+                    let p = std::str::from_utf8(m.region_path(r)).unwrap_or_default();
+                    slean_olean_abi::reader::forget_vouched(p, r.base);
+                    slean_olean_abi::reader::release(r.base as *mut u8, r.size as usize, true);
+                }
+            };
+            slean_olean_abi::reader::reserve_vouched(m.regions.len());
+            let mut mapped: Vec<&manifest::Region> = Vec::with_capacity(m.regions.len());
+            for r in &m.regions {
+                let id = match r.file {
+                    Some(i) => ids.get(i as usize).copied().flatten(),
+                    None => slean_olean_abi::archive::FileId::of_path(&r.path),
+                };
+                let ok = std::str::from_utf8(m.region_path(r)).ok().zip(id);
+                let mapped_one = ok.and_then(|(p, id)| {
+                    slean_olean_abi::reader::map_vouched(
+                        p,
+                        id,
+                        r.base,
+                        r.size,
+                        r.data_off,
+                        r.data_size,
+                    )
+                });
+                if mapped_one.is_none() {
+                    release(&mapped);
+                    reject(&format!(
+                        "{} could not be mapped at its base address",
+                        String::from_utf8_lossy(m.region_path(r))
+                    ));
+                    return None;
+                }
+                mapped.push(r);
+            }
+            let views: Vec<RegionView> = m
+                .regions
+                .iter()
+                .map(|r| RegionView {
+                    begin: r.base as usize,
+                    size: r.size as usize,
+                    base_addr: r.base as usize,
+                })
+                .collect();
+            let (env, state) = match load_image_why(&img, &m.key, views) {
+                Ok(loaded) => loaded,
+                Err(why) => {
+                    release(&mapped);
+                    reject(&why);
+                    return None;
+                }
+            };
+            init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+            note_import();
+            slean_olean::archive::note_inputs_as(&m.inputs);
+            log_event("fast-extend", &m.key);
+            touch(&marker_path(&img));
+            // the regions as the walk made them (`mk_compacted_region`'s layout)
+            let regions = lean_alloc_array(m.regions.len(), m.regions.len());
+            for (i, (r, &(root, offset, is_mmap))) in m.regions.iter().zip(&e.roots).enumerate() {
+                let path = lean_mk_string_from_bytes(
+                    m.region_path(r).as_ptr() as *const std::ffi::c_char,
+                    m.region_path(r).len(),
+                );
+                let o = lean_alloc_ctor(0, 2, 8 * 3 + 1);
+                lean_ctor_set(o, 0, path);
+                lean_ctor_set(o, 1, root as usize as *mut lean_object);
+                lean_ctor_set_usize(o, 2, r.size as usize);
+                lean_ctor_set_usize(o, 3, r.base as usize);
+                lean_ctor_set_usize(o, 4, offset as usize);
+                lean_ctor_set_uint8(o, 8 * 5, u8::from(is_mmap));
+                lean_array_set_core(regions, i, o);
+            }
+            let shape = lean_alloc_sarray(1, e.shape.len(), e.shape.len());
+            std::ptr::copy_nonoverlapping(e.shape.as_ptr(), lean_sarray_cptr(shape), e.shape.len());
+            Some((env, e.base_modules, shape, regions))
+        })();
+        let r = match found {
+            // `some (env, modules, shape, regions)`
+            Some((env, modules, shape, regions)) => {
+                let inner = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(inner, 0, shape);
+                lean_ctor_set(inner, 1, regions);
+                let mid = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(mid, 0, lean_usize_to_nat(modules as usize));
+                lean_ctor_set(mid, 1, inner);
+                let outer = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(outer, 0, env);
+                lean_ctor_set(outer, 1, mid);
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, outer);
                 some
             }
             None => lean_box(0),

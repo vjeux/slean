@@ -60,6 +60,14 @@ lean_obj::import! {
     /// and regions, as its key named them), its references into `all_regions` (the importer's)
     /// checked; none when it does not hold.
     fn import_image_load_base(key: &LString, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, all_regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_load_base";
+    /// spec 011 FR31: after an import extended the base image `base_key` (its first `base_modules`
+    /// modules), writes its manifest for a run without the walk: its regions and the walk's shape
+    /// of the import (`shape`, [`import_shape_bytes`]).
+    fn import_image_note_extend(base_key: &LString, base_modules: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, shape: &lean_obj::LByteArray) -> u8 = "slean_import_image_note_extend";
+    /// spec 011 FR31: right after [`import_image_fast`] missed, the base environment, its module
+    /// count, the shape and the regions of the import its extended import's manifest records, every
+    /// region mapped as its walk mapped it; none when the manifest does not hold (nothing mapped).
+    fn import_image_fast_extend() -> core::result::Result<LOption<Prod<LeanEnvironment, Prod<Nat, Prod<lean_obj::LByteArray, LArray<lean_types::lean::compacted_region::CompactedRegion>>>>>, IoError> = "slean_import_image_fast_extend";
     /// spec 011 FR26: the environment of an import image found before the walk, through the manifest its
     /// save wrote under the import's pre-key (the imports, options, trust level, flags, the search
     /// path `search` and Lake's artifacts `arts`), when it still holds; none otherwise (nothing mapped).
@@ -263,10 +271,8 @@ fn import_modules_with_image(
                         };
                         crate::compiler_ir::compiler::init_attr::run_init_decl(env, &opts, &decl)
                             .map_err(|e| {
-                                slean_init::system::init::system::io_error::user_error(
-                                    LString::new(&e),
-                                )
-                            })?;
+                            slean_init::system::init::system::io_error::user_error(LString::new(&e))
+                        })?;
                     }
                 }
                 Ok(())
@@ -292,6 +298,53 @@ fn import_modules_with_image(
             {
                 return on_hit(env);
             }
+            // spec 011 FR31: an extended import without the walk: its regions and base image mapped
+            // as its extended import's manifest says, the import's state rebuilt from them
+            if let Some(fx) = import_image_fast_extend()?.get().cloned() {
+                use lean_types::ProdApi as _;
+                let (base_env, rest) = (fx.fst().clone(), fx.snd().clone());
+                let (shape, regions) = (rest.snd().fst().clone(), rest.snd().snd().clone());
+                if let Some(s) = import_state_of(shape.as_slice(), &regions) {
+                    hit_inits(&base_env)?;
+                    crate::env::keyed_decls_attribute::flush_all_pending();
+                    let level_ = lean_types::lean::environment::OLeanLevel::from_repr(level);
+                    let extended = crate::env::module_data::extend_import(
+                        &base_env,
+                        &s,
+                        imports.clone(),
+                        opts.clone(),
+                        trust_level,
+                        true,
+                        true,
+                        level_,
+                        level != 2,
+                        false,
+                    )?;
+                    // the import's state is the walk's: the cold finalization's when the base
+                    // cannot be extended
+                    let env = match extended {
+                        Some(env) => env,
+                        None => crate::env::module_data::finalize_import(
+                            &s,
+                            imports.clone(),
+                            opts.clone(),
+                            trust_level,
+                            true,
+                            true,
+                            level_,
+                            level != 2,
+                            false,
+                        )?,
+                    };
+                    crate::env::keyed_decls_attribute::flush_all_pending();
+                    std::mem::forget(s);
+                    if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                        hook(args);
+                    }
+                    return Ok(env);
+                }
+            }
+
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
             let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
                 lean_types::lean::environment::ImportState::mk(
@@ -355,6 +408,20 @@ fn import_modules_with_image(
                     )?;
                     crate::env::keyed_decls_attribute::flush_all_pending();
                     if let Some(env) = extended {
+                        // the key's sighting (FR12: its marker, so that its recurrence saves its
+                        // own image), then the manifest of a run without the walk
+                        import_image_save(
+                            &imports,
+                            &opts,
+                            trust_level,
+                            flags,
+                            &module_names,
+                            &regions,
+                            &env,
+                        )?;
+                        let shape = lean_obj::LByteArray::from_slice(&import_shape_bytes(&s));
+                        import_image_note_extend(&key, n as u32, &module_names, &regions, &shape);
+
                         std::mem::forget(s);
                         std::mem::forget(st);
                         if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
@@ -436,6 +503,159 @@ fn import_modules_with_image(
     );
     IMPORT_BODY.with(|b| b.borrow_mut().take());
     r
+}
+
+/// spec 011 FR31: the walk's shape of the import `s`, for its extended import's manifest: the
+/// number of modules, then for each module in order its name's components (`1`, a string's length
+/// and bytes; `2`, a number), its import's flags (`importAll`, `isExported`, `isMeta`, `hasData`,
+/// `needsIRTrans`), its IR phases, and its data parts' and IR parts' counts, little-endian.
+fn import_shape_bytes(s: &lean_types::lean::environment::ImportState) -> Vec<u8> {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::environment::{
+        EffectiveImportApi as _, ImportStateApi as _, ImportedModuleApi as _,
+    };
+    use lean_types::lean::setup::ImportApi as _;
+    let mut out = Vec::new();
+    out.extend_from_slice(&(s.module_names().len() as u32).to_le_bytes());
+    for n in s.module_names().iter() {
+        let Some(m) = s.module_name_map().get(n) else {
+            return Vec::new();
+        };
+        let mut comps = Vec::new();
+        let mut c = n.clone();
+        loop {
+            match c.view() {
+                NameView::Str { pre, str } => {
+                    comps.push(Err(str.as_str().as_bytes().to_vec()));
+                    c = pre.clone();
+                }
+                NameView::Num { pre, i } => {
+                    comps.push(Ok(i.to_u64().unwrap_or(u64::MAX)));
+                    c = pre.clone();
+                }
+                NameView::Anonymous => break,
+            }
+        }
+        out.extend_from_slice(&(comps.len() as u32).to_le_bytes());
+        for comp in comps.iter().rev() {
+            match comp {
+                Err(bytes) => {
+                    out.push(1);
+                    out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+                    out.extend_from_slice(bytes);
+                }
+                Ok(i) => {
+                    out.push(2);
+                    out.extend_from_slice(&i.to_le_bytes());
+                }
+            }
+        }
+        let e = m.to_effective_import();
+        let i = e.to_import();
+        let flags = u8::from(i.import_all())
+            | u8::from(i.is_exported()) << 1
+            | u8::from(i.is_meta()) << 2
+            | u8::from(e.has_data()) << 3
+            | u8::from(m.needs_ir_trans()) << 4;
+        out.push(flags);
+        out.push(e.ir_phases() as u8);
+        out.extend_from_slice(&(m.parts().len() as u32).to_le_bytes());
+        out.extend_from_slice(&(m.ir_parts().len() as u32).to_le_bytes());
+    }
+    out
+}
+
+/// spec 011 FR31: the import state [`import_shape_bytes`] gave `shape` of, its modules' parts the
+/// regions `regions` (data parts, then IR parts, in its order, each a part's region with its root
+/// the part's data); `None` when they do not match.
+fn import_state_of(
+    shape: &[u8],
+    regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) -> Option<lean_types::lean::environment::ImportState> {
+    use lean_containers::HashMapExt as _;
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::{
+        EffectiveImport, EffectiveImportApi as _, ImportState, ImportStateApi as _, ImportedModule,
+        ImportedModuleApi as _, ModuleData,
+    };
+    use lean_types::lean::setup::{IRPhases, ImportApi as _};
+    let mut b = shape;
+    let mut take = |n: usize| -> Option<&[u8]> {
+        let (h, t) = b.split_at_checked(n)?;
+        b = t;
+        Some(h)
+    };
+    let u32_of = |x: &[u8]| u32::from_le_bytes(x.try_into().unwrap_or_default());
+    let count = u32_of(take(4)?) as usize;
+    // each module's name, flags, phases and part counts
+    let mut mods = Vec::with_capacity(count);
+    let (mut data_parts, mut ir_parts) = (0usize, 0usize);
+    for _ in 0..count {
+        let comps = u32_of(take(4)?);
+        let mut name = Name::anonymous();
+        for _ in 0..comps {
+            name = match take(1)?[0] {
+                1 => {
+                    let len = u32_of(take(4)?) as usize;
+                    let s = std::str::from_utf8(take(len)?).ok()?;
+                    Name::str(name, LString::new(s))
+                }
+                2 => {
+                    let i = u64::from_le_bytes(take(8)?.try_into().ok()?);
+                    slean_init::core_data::init::prelude::name_mk_num(name, Nat::from_u64(i))
+                }
+                _ => return None,
+            };
+        }
+        let flags = take(1)?[0];
+        let phases = match take(1)?[0] {
+            0 => IRPhases::Runtime,
+            1 => IRPhases::Comptime,
+            2 => IRPhases::All,
+            _ => return None,
+        };
+        let (dp, ip) = (u32_of(take(4)?) as usize, u32_of(take(4)?) as usize);
+        data_parts += dp;
+        ir_parts += ip;
+        mods.push((name, flags, phases, dp, ip));
+    }
+    if !b.is_empty() || data_parts + ir_parts != regions.len() {
+        return None;
+    }
+    let part = |r: &lean_types::lean::compacted_region::CompactedRegion| {
+        Prod::new(ModuleData::from_obj(r.root().clone().into_obj()), r.clone())
+    };
+    let (mut d, mut i) = (0usize, data_parts);
+    let mut map =
+        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ImportedModule>::empty();
+    let mut names = Vec::with_capacity(count);
+    for (name, flags, phases, dp, ip) in mods {
+        let parts: Vec<_> = (d..d + dp)
+            .filter_map(|k| regions.get(k))
+            .map(part)
+            .collect();
+        let irs: Vec<_> = (i..i + ip)
+            .filter_map(|k| regions.get(k))
+            .map(part)
+            .collect();
+        d += dp;
+        i += ip;
+        let import = lean_types::lean::setup::Import::mk(
+            name.clone(),
+            flags & 1 != 0,
+            flags & 2 != 0,
+            flags & 4 != 0,
+        );
+        let m = ImportedModule::mk(
+            EffectiveImport::mk(import, phases, flags & 8 != 0),
+            LArray::from_vec(parts),
+            LArray::from_vec(irs),
+            flags & 16 != 0,
+        );
+        map = map.insert(name.clone(), m);
+        names.push(name);
+    }
+    Some(ImportState::mk(map, LArray::from_vec(names)))
 }
 
 type ImportBody = Box<dyn FnOnce() -> Result<LeanEnvironment, IoError>>;
