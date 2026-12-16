@@ -294,6 +294,12 @@ mod tests {
         assert_eq!(display_profiling_time(1.5), "1.5s");
         assert_eq!(display_profiling_time(0.0), "0ms");
     }
+}
+
+// Tests that allocate objects: the allocator's C entries link only with the `abi` feature.
+#[cfg(all(test, feature = "abi"))]
+mod allocating_tests {
+    use super::*;
 
     /// spec 003 FR19: a profiled declaration's name prints as Lean's C++ prints a `Name`, read through
     /// the frame's checked accessors: string and number components, an empty string as `«»`, the
