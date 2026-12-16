@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4f56cd336a12b93c
+//! ports.txt fingerprint: 748271273923c1c7
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -1189,6 +1189,89 @@ lean_obj::export! {
     port "StateRefT'.instMonadExceptOf._redArg._lam_2" = crate::core_data::init::control::state_ref::state_ref_except_lam_2 {
         fn l_StateRefT_x27_instMonadExceptOf___redArg___lam__2(x0: lean_obj::Obj, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
     }
+}
+
+lean_obj::export! {
+    module init_conv = "Init.Conv";
+    initializers runtime_initialize_Init_Conv, meta_initialize_Init_Conv, initialize_Init_Conv;
+    imports [
+        Init_Tactics: runtime_initialize_Init_Tactics, initialize_Init_Tactics;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+    ];
+    phases runtime [runtime_initialize_Init_Tactics] meta [runtime_initialize_Init_Meta];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Parser_Category_conv "Lean.Parser.Category.conv", constant l_Lean_Parser_Tactic_Conv_ext "Lean.Parser.Tactic.Conv.ext", constant l_Lean_Parser_Tactic_Conv_rewrite "Lean.Parser.Tactic.Conv.rewrite", constant l_Lean_Parser_Tactic_Conv_simp "Lean.Parser.Tactic.Conv.simp", constant l_Lean_Parser_Tactic_Conv_simpTrace "Lean.Parser.Tactic.Conv.simpTrace", constant l_Lean_Parser_Tactic_Conv_dsimp "Lean.Parser.Tactic.Conv.dsimp", constant l_Lean_Parser_Tactic_Conv_dsimpTrace "Lean.Parser.Tactic.Conv.dsimpTrace", constant l_Lean_Parser_Tactic_Conv_case "Lean.Parser.Tactic.Conv.case", constant l_Lean_Parser_Tactic_Conv_case_x27 "Lean.Parser.Tactic.Conv.case'", constant l_Lean_Parser_Tactic_Conv_convNext_____x3d_x3e__ "Lean.Parser.Tactic.Conv.«convNext__=>_»", constant l_Lean_Parser_Tactic_Conv_convRw____ "Lean.Parser.Tactic.Conv.convRw__", constant l_Lean_Parser_Tactic_Conv_convErw____ "Lean.Parser.Tactic.Conv.convErw__", constant l_Lean_Parser_Tactic_Conv_convIntro______ "Lean.Parser.Tactic.Conv.convIntro___", constant l_Lean_Parser_Tactic_Conv_enterArg "Lean.Parser.Tactic.Conv.enterArg", constant l_Lean_Parser_Tactic_Conv_enter "Lean.Parser.Tactic.Conv.enter", constant l_Lean_Parser_Tactic_Conv_extractLets "Lean.Parser.Tactic.Conv.extractLets", constant l_Lean_Parser_Tactic_Conv_liftLets "Lean.Parser.Tactic.Conv.liftLets"];
+    global l_Lean_Parser_Category_conv = crate::gen_constants::c_l_lean_parser_category_conv;
+    global l_Lean_Parser_Tactic_Conv_allGoals = crate::gen_constants::c_l_lean_parser_tactic_conv_allgoals;
+    global l_Lean_Parser_Tactic_Conv_anyGoals = crate::gen_constants::c_l_lean_parser_tactic_conv_anygoals;
+    global l_Lean_Parser_Tactic_Conv_arg = crate::gen_constants::c_l_lean_parser_tactic_conv_arg;
+    global l_Lean_Parser_Tactic_Conv_argArg = crate::gen_constants::c_l_lean_parser_tactic_conv_argarg;
+    global l_Lean_Parser_Tactic_Conv_case = crate::gen_constants::c_l_lean_parser_tactic_conv_case;
+    global l_Lean_Parser_Tactic_Conv_case_x27 = crate::gen_constants::c_l_lean_parser_tactic_conv_case_x27;
+    global l_Lean_Parser_Tactic_Conv_cbv = crate::gen_constants::c_l_lean_parser_tactic_conv_cbv;
+    global l_Lean_Parser_Tactic_Conv_change = crate::gen_constants::c_l_lean_parser_tactic_conv_change;
+    global l_Lean_Parser_Tactic_Conv_clear = crate::gen_constants::c_l_lean_parser_tactic_conv_clear;
+    global l_Lean_Parser_Tactic_Conv_congr = crate::gen_constants::c_l_lean_parser_tactic_conv_congr;
+    global l_Lean_Parser_Tactic_Conv_conv = crate::gen_constants::c_l_lean_parser_tactic_conv_conv;
+    global l_Lean_Parser_Tactic_Conv_convApply__ = crate::gen_constants::c_l_lean_parser_tactic_conv_convapply;
+    global l_Lean_Parser_Tactic_Conv_convArgs = crate::gen_constants::c_l_lean_parser_tactic_conv_convargs;
+    global l_Lean_Parser_Tactic_Conv_convConvSeq = crate::gen_constants::c_l_lean_parser_tactic_conv_convconvseq;
+    global l_Lean_Parser_Tactic_Conv_convDone = crate::gen_constants::c_l_lean_parser_tactic_conv_convdone;
+    global l_Lean_Parser_Tactic_Conv_convLeft = crate::gen_constants::c_l_lean_parser_tactic_conv_convleft;
+    global l_Lean_Parser_Tactic_Conv_convRepeat__ = crate::gen_constants::c_l_lean_parser_tactic_conv_convrepeat;
+    global l_Lean_Parser_Tactic_Conv_convRfl = crate::gen_constants::c_l_lean_parser_tactic_conv_convrfl;
+    global l_Lean_Parser_Tactic_Conv_convRight = crate::gen_constants::c_l_lean_parser_tactic_conv_convright;
+    global l_Lean_Parser_Tactic_Conv_convSeq = crate::gen_constants::c_l_lean_parser_tactic_conv_convseq;
+    global l_Lean_Parser_Tactic_Conv_convSeq1Indented = crate::gen_constants::c_l_lean_parser_tactic_conv_convseq1indented;
+    global l_Lean_Parser_Tactic_Conv_convSeqBracketed = crate::gen_constants::c_l_lean_parser_tactic_conv_convseqbracketed;
+    global l_Lean_Parser_Tactic_Conv_convTactic = crate::gen_constants::c_l_lean_parser_tactic_conv_convtactic;
+    global l_Lean_Parser_Tactic_Conv_convTrace__state = crate::gen_constants::c_l_lean_parser_tactic_conv_convtrace_state;
+    global l_Lean_Parser_Tactic_Conv_convTry__ = crate::gen_constants::c_l_lean_parser_tactic_conv_convtry;
+    global l_Lean_Parser_Tactic_Conv_conv_quot = crate::gen_constants::c_l_lean_parser_tactic_conv_conv_quot;
+    global l_Lean_Parser_Tactic_Conv_conv_xb7__ = crate::gen_constants::c_l_lean_parser_tactic_conv_conv_xb7;
+    global l_Lean_Parser_Tactic_Conv_delta = crate::gen_constants::c_l_lean_parser_tactic_conv_delta;
+    global l_Lean_Parser_Tactic_Conv_dsimp = crate::gen_constants::c_l_lean_parser_tactic_conv_dsimp;
+    global l_Lean_Parser_Tactic_Conv_dsimpTrace = crate::gen_constants::c_l_lean_parser_tactic_conv_dsimptrace;
+    global l_Lean_Parser_Tactic_Conv_enter = crate::gen_constants::c_l_lean_parser_tactic_conv_enter;
+    global l_Lean_Parser_Tactic_Conv_enterArg = crate::gen_constants::c_l_lean_parser_tactic_conv_enterarg;
+    global l_Lean_Parser_Tactic_Conv_enterPattern = crate::gen_constants::c_l_lean_parser_tactic_conv_enterpattern;
+    global l_Lean_Parser_Tactic_Conv_ext = crate::gen_constants::c_l_lean_parser_tactic_conv_ext;
+    global l_Lean_Parser_Tactic_Conv_extractLets = crate::gen_constants::c_l_lean_parser_tactic_conv_extractlets;
+    global l_Lean_Parser_Tactic_Conv_failIfSuccess = crate::gen_constants::c_l_lean_parser_tactic_conv_failifsuccess;
+    global l_Lean_Parser_Tactic_Conv_first = crate::gen_constants::c_l_lean_parser_tactic_conv_first;
+    global l_Lean_Parser_Tactic_Conv_focus = crate::gen_constants::c_l_lean_parser_tactic_conv_focus;
+    global l_Lean_Parser_Tactic_Conv_fun = crate::gen_constants::c_l_lean_parser_tactic_conv_fun;
+    global l_Lean_Parser_Tactic_Conv_letToHave = crate::gen_constants::c_l_lean_parser_tactic_conv_lettohave;
+    global l_Lean_Parser_Tactic_Conv_lhs = crate::gen_constants::c_l_lean_parser_tactic_conv_lhs;
+    global l_Lean_Parser_Tactic_Conv_liftLets = crate::gen_constants::c_l_lean_parser_tactic_conv_liftlets;
+    global l_Lean_Parser_Tactic_Conv_nestedConv = crate::gen_constants::c_l_lean_parser_tactic_conv_nestedconv;
+    global l_Lean_Parser_Tactic_Conv_nestedTactic = crate::gen_constants::c_l_lean_parser_tactic_conv_nestedtactic;
+    global l_Lean_Parser_Tactic_Conv_nestedTacticCore = crate::gen_constants::c_l_lean_parser_tactic_conv_nestedtacticcore;
+    global l_Lean_Parser_Tactic_Conv_normCast = crate::gen_constants::c_l_lean_parser_tactic_conv_normcast;
+    global l_Lean_Parser_Tactic_Conv_occs = crate::gen_constants::c_l_lean_parser_tactic_conv_occs;
+    global l_Lean_Parser_Tactic_Conv_occsIndexed = crate::gen_constants::c_l_lean_parser_tactic_conv_occsindexed;
+    global l_Lean_Parser_Tactic_Conv_occsWildcard = crate::gen_constants::c_l_lean_parser_tactic_conv_occswildcard;
+    global l_Lean_Parser_Tactic_Conv_paren = crate::gen_constants::c_l_lean_parser_tactic_conv_paren;
+    global l_Lean_Parser_Tactic_Conv_pattern = crate::gen_constants::c_l_lean_parser_tactic_conv_pattern;
+    global l_Lean_Parser_Tactic_Conv_reduce = crate::gen_constants::c_l_lean_parser_tactic_conv_reduce;
+    global l_Lean_Parser_Tactic_Conv_rewrite = crate::gen_constants::c_l_lean_parser_tactic_conv_rewrite;
+    global l_Lean_Parser_Tactic_Conv_rhs = crate::gen_constants::c_l_lean_parser_tactic_conv_rhs;
+    global l_Lean_Parser_Tactic_Conv_simp = crate::gen_constants::c_l_lean_parser_tactic_conv_simp;
+    global l_Lean_Parser_Tactic_Conv_simpMatch = crate::gen_constants::c_l_lean_parser_tactic_conv_simpmatch;
+    global l_Lean_Parser_Tactic_Conv_simpTrace = crate::gen_constants::c_l_lean_parser_tactic_conv_simptrace;
+    global l_Lean_Parser_Tactic_Conv_skip = crate::gen_constants::c_l_lean_parser_tactic_conv_skip;
+    global l_Lean_Parser_Tactic_Conv_unfold = crate::gen_constants::c_l_lean_parser_tactic_conv_unfold;
+    global l_Lean_Parser_Tactic_Conv_whnf = crate::gen_constants::c_l_lean_parser_tactic_conv_whnf;
+    global l_Lean_Parser_Tactic_Conv_withAnnotateState = crate::gen_constants::c_l_lean_parser_tactic_conv_withannotatestate;
+    global l_Lean_Parser_Tactic_Conv_zeta = crate::gen_constants::c_l_lean_parser_tactic_conv_zeta;
+    global l_Lean_Parser_Tactic_Conv_convErw____ = crate::gen_constants::c_l_lean_parser_tactic_conv_converw;
+    global l_Lean_Parser_Tactic_Conv_convIntro______ = crate::gen_constants::c_l_lean_parser_tactic_conv_convintro;
+    global l_Lean_Parser_Tactic_Conv_convNext_____x3d_x3e__ = crate::gen_constants::c_l_lean_parser_tactic_conv_convnext_x3d_x3e;
+    global l_Lean_Parser_Tactic_Conv_convRw____ = crate::gen_constants::c_l_lean_parser_tactic_conv_convrw;
 }
 
 lean_obj::export! {
@@ -11725,6 +11808,26 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_grindinstances_ring_int = "Init.GrindInstances.Ring.Int";
+    initializers runtime_initialize_Init_GrindInstances_Ring_Int, meta_initialize_Init_GrindInstances_Ring_Int, initialize_Init_GrindInstances_Ring_Int;
+    imports [
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Grind_instCommRingInt "Lean.Grind.instCommRingInt"] meta [];
+    port "Lean.Grind.instCommRingInt._lam_0" = crate::core_data::init::grind_instances::ring::int::inst_comm_ring_int_lam {
+        fn l_Lean_Grind_instCommRingInt___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Grind_instCommRingInt___lam__0___boxed;
+    }
+    global l_Lean_Grind_instCommRingInt = crate::gen_constants::c_l_lean_grind_instcommringint;
+}
+
+lean_obj::export! {
     module init_meta_defs = "Init.Meta.Defs";
     initializers runtime_initialize_Init_Meta_Defs, meta_initialize_Init_Meta_Defs, initialize_Init_Meta_Defs;
     imports [
@@ -12518,10 +12621,18 @@ lean_obj::export! {
         l_Lean_instCoeOutTSyntaxSyntax___redArg() -> O; // Lean.instCoeOutTSyntaxSyntax._redArg def (Void) : Object
         l_Lean_instCoeOutTSyntaxSyntax___redArg___boxed(O) -> O; // Lean.instCoeOutTSyntaxSyntax._redArg (boxed)
     ];
-    aliases [l_Lean_Attr_coe, l_Lean_Parser_Syntax_addPrec, l_Lean_Parser_Syntax_addPrio, l_Lean_Parser_Syntax_subPrec, l_Lean_Parser_Syntax_subPrio, l_Lean_Parser_Tactic_caseArg, l_Lean_Parser_checkSimp, l_Lean_Parser_checkSimpFailure, l_Lean_Parser_checkTactic, l_Lean_Parser_checkTacticFailure, l_Lean_Parser_discrTreeKeyCmd, l_Lean_Parser_discrTreeSimpKeyCmd, l_Lean_Parser_timeCmd, l_Lean_binderIdent, l_Lean_builtin__command__code__action, l_Lean_byElab, l_Lean_command__code__action, l_Lean_deprecated, l_Lean_deprecatedTypeChanged, l_Lean_deprecated__arg, l_Lean_guardMsgsCmd, l_Lean_guardMsgsFilter, l_Lean_guardMsgsFilterAction, l_Lean_guardMsgsFilterSeverity, l_Lean_guardMsgsOrdering, l_Lean_guardMsgsOrderingArg, l_Lean_guardMsgsPositions, l_Lean_guardMsgsPositionsArg, l_Lean_guardMsgsSpec, l_Lean_guardMsgsSpecElt, l_Lean_guardMsgsSubstring, l_Lean_guardMsgsWhitespace, l_Lean_guardMsgsWhitespaceArg, l_Lean_guardPanicCmd, l_Lean_includeStr, l_Lean_infoTreesCmd, l_Lean_instCoeSyntaxNodeKindSyntaxNodeKinds, l_Lean_instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil, l_Lean_modCast, l_Lean_rawStx_quot, l_Lean_reduceCmd, l_Lean_reduceConfig, l_Lean_runCmd, l_Lean_runElab, l_Lean_runMeta, l_Lean_setLibrarySuggestionsCmd, l_Lean_suggest__for, l_Lean_univ__out__params, l_Lean_withAnnotateTerm, l_boolIfThenElse, l_precArg, l_precLead, l_precMax, l_precMin, l_precMin1, l_prioDefault, l_prioHigh, l_prioLow, l_prioMid, l_rawNatLit, l_stx_x21__, l_termDepIfThenElse, l_termIfLet, l_termIfThenElse, l_termMax__prec, l_termWithout__expected__type__, l_term_x21__, l_term_x2d__, l_term_x7e_x7e_x7e__, l_term_xac__];
+    aliases [l_Lean_builtin__command__code__action, l_Lean_command__code__action, l_Lean_deprecated__arg, l_Lean_suggest__for, l_Lean_univ__out__params, l_stx_x21__, l_termMax__prec, l_termWithout__expected__type__, l_term_x21__, l_term_x2d__, l_term_x7e_x7e_x7e__, l_term_xac__];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lean_Parser_Category_command "Lean.Parser.Category.command", constant l_Lean_Parser_Category_term "Lean.Parser.Category.term", constant l_Lean_Parser_Category_tactic "Lean.Parser.Category.tactic", constant l_Lean_Parser_Category_doElem "Lean.Parser.Category.doElem", constant l_Lean_Parser_Category_structInstFieldDecl "Lean.Parser.Category.structInstFieldDecl", constant l_Lean_Parser_Category_level "Lean.Parser.Category.level", constant l_Lean_Parser_Category_attr "Lean.Parser.Category.attr", constant l_Lean_Parser_Category_stx "Lean.Parser.Category.stx", constant l_Lean_Parser_Category_prio "Lean.Parser.Category.prio", constant l_Lean_Parser_Category_prec "Lean.Parser.Category.prec", constant l_Lean_Parser_Category_rawStx "Lean.Parser.Category.rawStx"];
+    port "Lean.instCoeOutTSyntaxSyntax._redArg._lam_0" = crate::core_data::init::notation::inst_coe_out_tsyntax_syntax_lam {
+        fn l_Lean_instCoeOutTSyntaxSyntax___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instCoeOutTSyntaxSyntax___redArg___lam__0___boxed;
+    }
+    port "Lean.instCoeSyntaxNodeKindSyntaxNodeKinds._lam_0" = crate::core_data::init::notation::inst_coe_syntax_node_kind_syntax_node_kinds_lam {
+        fn l_Lean_instCoeSyntaxNodeKindSyntaxNodeKinds___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lean_Attr_coe = crate::gen_constants::c_l_lean_attr_coe;
     global l_Lean_Parser_Category_attr = crate::gen_constants::c_l_lean_parser_category_attr;
     global l_Lean_Parser_Category_command = crate::gen_constants::c_l_lean_parser_category_command;
     global l_Lean_Parser_Category_doElem = crate::gen_constants::c_l_lean_parser_category_doelem;
@@ -12533,6 +12644,63 @@ lean_obj::export! {
     global l_Lean_Parser_Category_stx = crate::gen_constants::c_l_lean_parser_category_stx;
     global l_Lean_Parser_Category_tactic = crate::gen_constants::c_l_lean_parser_category_tactic;
     global l_Lean_Parser_Category_term = crate::gen_constants::c_l_lean_parser_category_term;
+    global l_Lean_Parser_Syntax_addPrec = crate::gen_constants::c_l_lean_parser_syntax_addprec;
+    global l_Lean_Parser_Syntax_addPrio = crate::gen_constants::c_l_lean_parser_syntax_addprio;
+    global l_Lean_Parser_Syntax_subPrec = crate::gen_constants::c_l_lean_parser_syntax_subprec;
+    global l_Lean_Parser_Syntax_subPrio = crate::gen_constants::c_l_lean_parser_syntax_subprio;
+    global l_Lean_Parser_Tactic_caseArg = crate::gen_constants::c_l_lean_parser_tactic_casearg;
+    global l_Lean_Parser_checkSimp = crate::gen_constants::c_l_lean_parser_checksimp;
+    global l_Lean_Parser_checkSimpFailure = crate::gen_constants::c_l_lean_parser_checksimpfailure;
+    global l_Lean_Parser_checkTactic = crate::gen_constants::c_l_lean_parser_checktactic;
+    global l_Lean_Parser_checkTacticFailure = crate::gen_constants::c_l_lean_parser_checktacticfailure;
+    global l_Lean_Parser_discrTreeKeyCmd = crate::gen_constants::c_l_lean_parser_discrtreekeycmd;
+    global l_Lean_Parser_discrTreeSimpKeyCmd = crate::gen_constants::c_l_lean_parser_discrtreesimpkeycmd;
+    global l_Lean_Parser_timeCmd = crate::gen_constants::c_l_lean_parser_timecmd;
+    global l_Lean_binderIdent = crate::gen_constants::c_l_lean_binderident;
+    global l_Lean_byElab = crate::gen_constants::c_l_lean_byelab;
+    global l_Lean_deprecated = crate::gen_constants::c_l_lean_deprecated;
+    global l_Lean_deprecatedTypeChanged = crate::gen_constants::c_l_lean_deprecatedtypechanged;
+    global l_Lean_guardMsgsCmd = crate::gen_constants::c_l_lean_guardmsgscmd;
+    global l_Lean_guardMsgsFilter = crate::gen_constants::c_l_lean_guardmsgsfilter;
+    global l_Lean_guardMsgsFilterAction = crate::gen_constants::c_l_lean_guardmsgsfilteraction;
+    global l_Lean_guardMsgsFilterSeverity = crate::gen_constants::c_l_lean_guardmsgsfilterseverity;
+    global l_Lean_guardMsgsOrdering = crate::gen_constants::c_l_lean_guardmsgsordering;
+    global l_Lean_guardMsgsOrderingArg = crate::gen_constants::c_l_lean_guardmsgsorderingarg;
+    global l_Lean_guardMsgsPositions = crate::gen_constants::c_l_lean_guardmsgspositions;
+    global l_Lean_guardMsgsPositionsArg = crate::gen_constants::c_l_lean_guardmsgspositionsarg;
+    global l_Lean_guardMsgsSpec = crate::gen_constants::c_l_lean_guardmsgsspec;
+    global l_Lean_guardMsgsSpecElt = crate::gen_constants::c_l_lean_guardmsgsspecelt;
+    global l_Lean_guardMsgsSubstring = crate::gen_constants::c_l_lean_guardmsgssubstring;
+    global l_Lean_guardMsgsWhitespace = crate::gen_constants::c_l_lean_guardmsgswhitespace;
+    global l_Lean_guardMsgsWhitespaceArg = crate::gen_constants::c_l_lean_guardmsgswhitespacearg;
+    global l_Lean_guardPanicCmd = crate::gen_constants::c_l_lean_guardpaniccmd;
+    global l_Lean_includeStr = crate::gen_constants::c_l_lean_includestr;
+    global l_Lean_infoTreesCmd = crate::gen_constants::c_l_lean_infotreescmd;
+    global l_Lean_instCoeSyntaxNodeKindSyntaxNodeKinds = crate::gen_constants::c_l_lean_instcoesyntaxnodekindsyntaxnodekinds;
+    global l_Lean_instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil = crate::gen_constants::c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil;
+    global l_Lean_modCast = crate::gen_constants::c_l_lean_modcast;
+    global l_Lean_rawStx_quot = crate::gen_constants::c_l_lean_rawstx_quot;
+    global l_Lean_reduceCmd = crate::gen_constants::c_l_lean_reducecmd;
+    global l_Lean_reduceConfig = crate::gen_constants::c_l_lean_reduceconfig;
+    global l_Lean_runCmd = crate::gen_constants::c_l_lean_runcmd;
+    global l_Lean_runElab = crate::gen_constants::c_l_lean_runelab;
+    global l_Lean_runMeta = crate::gen_constants::c_l_lean_runmeta;
+    global l_Lean_setLibrarySuggestionsCmd = crate::gen_constants::c_l_lean_setlibrarysuggestionscmd;
+    global l_Lean_withAnnotateTerm = crate::gen_constants::c_l_lean_withannotateterm;
+    global l_boolIfThenElse = crate::gen_constants::c_l_boolifthenelse;
+    global l_precArg = crate::gen_constants::c_l_precarg;
+    global l_precLead = crate::gen_constants::c_l_preclead;
+    global l_precMax = crate::gen_constants::c_l_precmax;
+    global l_precMin = crate::gen_constants::c_l_precmin;
+    global l_precMin1 = crate::gen_constants::c_l_precmin1;
+    global l_prioDefault = crate::gen_constants::c_l_priodefault;
+    global l_prioHigh = crate::gen_constants::c_l_priohigh;
+    global l_prioLow = crate::gen_constants::c_l_priolow;
+    global l_prioMid = crate::gen_constants::c_l_priomid;
+    global l_rawNatLit = crate::gen_constants::c_l_rawnatlit;
+    global l_termDepIfThenElse = crate::gen_constants::c_l_termdepifthenelse;
+    global l_termIfLet = crate::gen_constants::c_l_termiflet;
+    global l_termIfThenElse = crate::gen_constants::c_l_termifthenelse;
 }
 
 lean_obj::export! {
@@ -12620,13 +12788,24 @@ lean_obj::export! {
         l_unexpandUnit___redArg(O, O) -> O; // unexpandUnit._redArg def (@& TObject, Tagged) : Object
         l_unexpandUnit___redArg___boxed(O, O) -> O; // unexpandUnit._redArg (boxed)
     ];
-    aliases [l_Lean_Parser_Command_classAbbrev, l_Lean_calc, l_Lean_calcFirstStep, l_Lean_calcStep, l_Lean_calcSteps, l_Lean_calcTactic, l_Lean_cdot, l_Lean_cdotTk, l_Lean_convCalc__, l_Lean_solveTactic, l_Lean_unifConstraint, l_Lean_unifConstraintElem];
+    aliases [l_Lean_convCalc__];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lean_unbracketedExplicitBinders "Lean.unbracketedExplicitBinders", constant l_Lean_bracketedExplicitBinders "Lean.bracketedExplicitBinders", constant l_Lean_explicitBinders "Lean.explicitBinders", constant l_term_u2203___x2c__ "«term∃_,_»", constant l_termExists___x2c__ "«termExists_,_»", constant l_term_u03a3___x2c__ "«termΣ_,_»", constant l_term_u03a3_x27___x2c__ "«termΣ'_,_»", constant l_term___xd7____1 "«term_×__1»", constant l_term___xd7_x27____1 "«term_×'__1»"];
+    global l_Lean_Parser_Command_classAbbrev = crate::gen_constants::c_l_lean_parser_command_classabbrev;
     global l_Lean_bracketedExplicitBinders = crate::gen_constants::c_l_lean_bracketedexplicitbinders;
+    global l_Lean_calc = crate::gen_constants::c_l_lean_calc;
+    global l_Lean_calcFirstStep = crate::gen_constants::c_l_lean_calcfirststep;
+    global l_Lean_calcStep = crate::gen_constants::c_l_lean_calcstep;
+    global l_Lean_calcSteps = crate::gen_constants::c_l_lean_calcsteps;
+    global l_Lean_calcTactic = crate::gen_constants::c_l_lean_calctactic;
+    global l_Lean_cdot = crate::gen_constants::c_l_lean_cdot;
+    global l_Lean_cdotTk = crate::gen_constants::c_l_lean_cdottk;
     global l_Lean_explicitBinders = crate::gen_constants::c_l_lean_explicitbinders;
+    global l_Lean_solveTactic = crate::gen_constants::c_l_lean_solvetactic;
     global l_Lean_unbracketedExplicitBinders = crate::gen_constants::c_l_lean_unbracketedexplicitbinders;
+    global l_Lean_unifConstraint = crate::gen_constants::c_l_lean_unifconstraint;
+    global l_Lean_unifConstraintElem = crate::gen_constants::c_l_lean_unifconstraintelem;
     global l_termExists___x2c__ = crate::gen_constants::c_l_termexists_x2c;
     global l_term___xd7____1 = crate::gen_constants::c_l_term_xd7_1;
     global l_term___xd7_x27____1 = crate::gen_constants::c_l_term_xd7_x27_1;
@@ -13453,7 +13632,6 @@ lean_obj::export! {
         l_instDecidableNot___redArg___boxed(O) -> O; // instDecidableNot._redArg (boxed)
         l_instHAdd(O, O) -> O; // instHAdd def (Erased, TObject) : TObject
         l_instHAdd___redArg(O) -> O; // instHAdd._redArg def (TObject) : TObject
-        l_instHAdd___redArg___lam__0(O, O, O) -> O; // instHAdd._redArg._lam_0 def (TObject, TObject, TObject) : TObject
         l_instHAndOfAndOp(O, O) -> O; // instHAndOfAndOp def (Erased, TObject) : TObject
         l_instHAndOfAndOp___redArg(O) -> O; // instHAndOfAndOp._redArg def (TObject) : TObject
         l_instHAndThenOfAndThen(O, O) -> O; // instHAndThenOfAndThen def (Erased, TObject) : TObject
@@ -13555,12 +13733,10 @@ lean_obj::export! {
         l_instOfNatNat___boxed(O) -> O; // instOfNatNat (boxed)
         l_instPowNat(O, O) -> O; // instPowNat def (Erased, TObject) : TObject
         l_instPowNat___redArg(O) -> O; // instPowNat._redArg def (TObject) : TObject
-        l_instPowNat___redArg___lam__0(O, O, O) -> O; // instPowNat._redArg._lam_0 def (TObject, TObject, TObject) : TObject
         l_instPowOfHomogeneousPow(O, O) -> O; // instPowOfHomogeneousPow def (Erased, TObject) : TObject
         l_instPowOfHomogeneousPow___redArg(O) -> O; // instPowOfHomogeneousPow._redArg def (TObject) : TObject
         l_instSMulOfMul(O, O) -> O; // instSMulOfMul def (Erased, TObject) : TObject
         l_instSMulOfMul___redArg(O) -> O; // instSMulOfMul._redArg def (TObject) : TObject
-        l_instSMulOfMul___redArg___lam__0(O, O, O) -> O; // instSMulOfMul._redArg._lam_0 def (TObject, TObject, TObject) : TObject
         l_instTransEq(O, O, O) -> O; // instTransEq def (Erased, Erased, Erased) : TObject
         l_instTransEq__1(O, O, O) -> O; // instTransEq_1 def (Erased, Erased, Erased) : TObject
         l_instTransEq__1___redArg() -> O; // instTransEq_1._redArg def (Void) : TObject
@@ -14160,6 +14336,15 @@ lean_obj::export! {
     port "Array.mkArray0._redArg" = crate::core_data::init::prelude::array_mk_array0_red_arg {
         fn l_Array_mkArray0___redArg(x0: void) -> lean_obj::Obj;
         boxed l_Array_mkArray0___redArg___boxed;
+    }
+    port "instHAdd._redArg._lam_0" = crate::core_data::init::prelude::inst_hadd_lam {
+        fn l_instHAdd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instPowNat._redArg._lam_0" = crate::core_data::init::prelude::inst_pow_nat_lam {
+        fn l_instPowNat___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "instSMulOfMul._redArg._lam_0" = crate::core_data::init::prelude::inst_smul_of_mul_lam {
+        fn l_instSMulOfMul___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "EStateM.instMonad._redArg._lam_0" = crate::core_data::init::prelude::estate_monad_lam_0 {
         fn l_EStateM_instMonad___redArg___lam__0(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -15906,6 +16091,24 @@ lean_obj::export! {
     global l_tacticGet__elem__tactic__extensible = crate::gen_constants::c_l_tacticget_elem_tactic_extensible;
     global l_tacticGet__elem__tactic__trivial = crate::gen_constants::c_l_tacticget_elem_tactic_trivial;
     global l_Lean_Parser_Tactic_tacticNext___x3d_x3e__ = crate::gen_constants::c_l_lean_parser_tactic_tacticnext_x3d_x3e;
+}
+
+lean_obj::export! {
+    module init_tacticsextra = "Init.TacticsExtra";
+    initializers runtime_initialize_Init_TacticsExtra, meta_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    imports [
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+    ];
+    phases runtime [runtime_initialize_Init_Tactics, runtime_initialize_Init_Data_Array_Basic] meta [runtime_initialize_Init_Meta];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Parser_Tactic_tacticRw__mod__cast______ "Lean.Parser.Tactic.tacticRw_mod_cast___"];
+    global l_Lean_Parser_Tactic_tacticApply__mod__cast__ = crate::gen_constants::c_l_lean_parser_tactic_tacticapply_mod_cast;
+    global l_Lean_Parser_Tactic_tacticExact__mod__cast__ = crate::gen_constants::c_l_lean_parser_tactic_tacticexact_mod_cast;
+    global l_Lean_Parser_Tactic_tacticRw__mod__cast______ = crate::gen_constants::c_l_lean_parser_tactic_tacticrw_mod_cast;
 }
 
 lean_obj::export! {
@@ -24038,6 +24241,34 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_wp_tactic = "Std.WP.Tactic";
+    initializers runtime_initialize_Std_WP_Tactic, meta_initialize_Std_WP_Tactic, initialize_Std_WP_Tactic;
+    imports [
+        Init_Grind_Interactive: runtime_initialize_Init_Grind_Interactive, initialize_Init_Grind_Interactive;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Interactive, runtime_initialize_Init_NotationExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Parser_Tactic_invariantDotAlt "Lean.Parser.Tactic.invariantDotAlt", constant l_Lean_Parser_Tactic_invariantCaseAlt "Lean.Parser.Tactic.invariantCaseAlt", constant l_Lean_Parser_Tactic_invariantAlts "Lean.Parser.Tactic.invariantAlts", constant l_Lean_Parser_Tactic_frameAlt "Lean.Parser.Tactic.frameAlt", constant l_Lean_Parser_Category_vcgenDischarge "Lean.Parser.Category.vcgenDischarge", constant l_Lean_Parser_Tactic_vcgen "Lean.Parser.Tactic.vcgen", constant l_Lean_Parser_Tactic_Grind_vcgen "Lean.Parser.Tactic.Grind.vcgen"];
+    global l_Lean_Parser_Attr_spec = crate::gen_constants::c_l_lean_parser_attr_spec;
+    global l_Lean_Parser_Category_vcgenDischarge = crate::gen_constants::c_l_lean_parser_category_vcgendischarge;
+    global l_Lean_Parser_Tactic_Grind_vcgen = crate::gen_constants::c_l_lean_parser_tactic_grind_vcgen;
+    global l_Lean_Parser_Tactic_frameAlt = crate::gen_constants::c_l_lean_parser_tactic_framealt;
+    global l_Lean_Parser_Tactic_invariantAlts = crate::gen_constants::c_l_lean_parser_tactic_invariantalts;
+    global l_Lean_Parser_Tactic_invariantCaseAlt = crate::gen_constants::c_l_lean_parser_tactic_invariantcasealt;
+    global l_Lean_Parser_Tactic_invariantDotAlt = crate::gen_constants::c_l_lean_parser_tactic_invariantdotalt;
+    global l_Lean_Parser_Tactic_invariantsKW = crate::gen_constants::c_l_lean_parser_tactic_invariantskw;
+    global l_Lean_Parser_Tactic_vcgen = crate::gen_constants::c_l_lean_parser_tactic_vcgen;
+    global l_Lean_Parser_Tactic_vcgenDischargeGrind = crate::gen_constants::c_l_lean_parser_tactic_vcgendischargegrind;
+    global l_Lean_Parser_Tactic_vcgenDischargeTactic = crate::gen_constants::c_l_lean_parser_tactic_vcgendischargetactic;
+    global l_Lean_Parser_Tactic_vcgenDischarge_quot = crate::gen_constants::c_l_lean_parser_tactic_vcgendischarge_quot;
+}
+
+lean_obj::export! {
     pending init_core_pending;
     global l_instInhabitedNonScalar = crate::derived::inst_inhabited_non_scalar;
     global l_instInhabitedNonScalar_default = crate::derived::inst_inhabited_non_scalar_default;
@@ -24082,70 +24313,12 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_notation_pending;
-    global l_Lean_Attr_coe = crate::gen_constants::c_l_lean_attr_coe;
-    global l_Lean_Parser_Syntax_addPrec = crate::gen_constants::c_l_lean_parser_syntax_addprec;
-    global l_Lean_Parser_Syntax_addPrio = crate::gen_constants::c_l_lean_parser_syntax_addprio;
-    global l_Lean_Parser_Syntax_subPrec = crate::gen_constants::c_l_lean_parser_syntax_subprec;
-    global l_Lean_Parser_Syntax_subPrio = crate::gen_constants::c_l_lean_parser_syntax_subprio;
-    global l_Lean_Parser_Tactic_caseArg = crate::gen_constants::c_l_lean_parser_tactic_casearg;
-    global l_Lean_Parser_checkSimp = crate::gen_constants::c_l_lean_parser_checksimp;
-    global l_Lean_Parser_checkSimpFailure = crate::gen_constants::c_l_lean_parser_checksimpfailure;
-    global l_Lean_Parser_checkTactic = crate::gen_constants::c_l_lean_parser_checktactic;
-    global l_Lean_Parser_checkTacticFailure = crate::gen_constants::c_l_lean_parser_checktacticfailure;
-    global l_Lean_Parser_discrTreeKeyCmd = crate::gen_constants::c_l_lean_parser_discrtreekeycmd;
-    global l_Lean_Parser_discrTreeSimpKeyCmd = crate::gen_constants::c_l_lean_parser_discrtreesimpkeycmd;
-    global l_Lean_Parser_timeCmd = crate::gen_constants::c_l_lean_parser_timecmd;
-    global l_Lean_binderIdent = crate::gen_constants::c_l_lean_binderident;
     global l_Lean_builtin__command__code__action = crate::gen_constants::c_l_lean_builtin_command_code_action;
-    global l_Lean_byElab = crate::gen_constants::c_l_lean_byelab;
     global l_Lean_command__code__action = crate::gen_constants::c_l_lean_command_code_action;
-    global l_Lean_deprecated = crate::gen_constants::c_l_lean_deprecated;
-    global l_Lean_deprecatedTypeChanged = crate::gen_constants::c_l_lean_deprecatedtypechanged;
     global l_Lean_deprecated__arg = crate::gen_constants::c_l_lean_deprecated_arg;
-    global l_Lean_guardMsgsCmd = crate::gen_constants::c_l_lean_guardmsgscmd;
-    global l_Lean_guardMsgsFilter = crate::gen_constants::c_l_lean_guardmsgsfilter;
-    global l_Lean_guardMsgsFilterAction = crate::gen_constants::c_l_lean_guardmsgsfilteraction;
-    global l_Lean_guardMsgsFilterSeverity = crate::gen_constants::c_l_lean_guardmsgsfilterseverity;
-    global l_Lean_guardMsgsOrdering = crate::gen_constants::c_l_lean_guardmsgsordering;
-    global l_Lean_guardMsgsOrderingArg = crate::gen_constants::c_l_lean_guardmsgsorderingarg;
-    global l_Lean_guardMsgsPositions = crate::gen_constants::c_l_lean_guardmsgspositions;
-    global l_Lean_guardMsgsPositionsArg = crate::gen_constants::c_l_lean_guardmsgspositionsarg;
-    global l_Lean_guardMsgsSpec = crate::gen_constants::c_l_lean_guardmsgsspec;
-    global l_Lean_guardMsgsSpecElt = crate::gen_constants::c_l_lean_guardmsgsspecelt;
-    global l_Lean_guardMsgsSubstring = crate::gen_constants::c_l_lean_guardmsgssubstring;
-    global l_Lean_guardMsgsWhitespace = crate::gen_constants::c_l_lean_guardmsgswhitespace;
-    global l_Lean_guardMsgsWhitespaceArg = crate::gen_constants::c_l_lean_guardmsgswhitespacearg;
-    global l_Lean_guardPanicCmd = crate::gen_constants::c_l_lean_guardpaniccmd;
-    global l_Lean_includeStr = crate::gen_constants::c_l_lean_includestr;
-    global l_Lean_infoTreesCmd = crate::gen_constants::c_l_lean_infotreescmd;
-    global l_Lean_instCoeSyntaxNodeKindSyntaxNodeKinds = crate::gen_constants::c_l_lean_instcoesyntaxnodekindsyntaxnodekinds;
-    global l_Lean_instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil = crate::gen_constants::c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil;
-    global l_Lean_modCast = crate::gen_constants::c_l_lean_modcast;
-    global l_Lean_rawStx_quot = crate::gen_constants::c_l_lean_rawstx_quot;
-    global l_Lean_reduceCmd = crate::gen_constants::c_l_lean_reducecmd;
-    global l_Lean_reduceConfig = crate::gen_constants::c_l_lean_reduceconfig;
-    global l_Lean_runCmd = crate::gen_constants::c_l_lean_runcmd;
-    global l_Lean_runElab = crate::gen_constants::c_l_lean_runelab;
-    global l_Lean_runMeta = crate::gen_constants::c_l_lean_runmeta;
-    global l_Lean_setLibrarySuggestionsCmd = crate::gen_constants::c_l_lean_setlibrarysuggestionscmd;
     global l_Lean_suggest__for = crate::gen_constants::c_l_lean_suggest_for;
     global l_Lean_univ__out__params = crate::gen_constants::c_l_lean_univ_out_params;
-    global l_Lean_withAnnotateTerm = crate::gen_constants::c_l_lean_withannotateterm;
-    global l_boolIfThenElse = crate::gen_constants::c_l_boolifthenelse;
-    global l_precArg = crate::gen_constants::c_l_precarg;
-    global l_precLead = crate::gen_constants::c_l_preclead;
-    global l_precMax = crate::gen_constants::c_l_precmax;
-    global l_precMin = crate::gen_constants::c_l_precmin;
-    global l_precMin1 = crate::gen_constants::c_l_precmin1;
-    global l_prioDefault = crate::gen_constants::c_l_priodefault;
-    global l_prioHigh = crate::gen_constants::c_l_priohigh;
-    global l_prioLow = crate::gen_constants::c_l_priolow;
-    global l_prioMid = crate::gen_constants::c_l_priomid;
-    global l_rawNatLit = crate::gen_constants::c_l_rawnatlit;
     global l_stx_x21__ = crate::gen_constants::c_l_stx_x21;
-    global l_termDepIfThenElse = crate::gen_constants::c_l_termdepifthenelse;
-    global l_termIfLet = crate::gen_constants::c_l_termiflet;
-    global l_termIfThenElse = crate::gen_constants::c_l_termifthenelse;
     global l_termMax__prec = crate::gen_constants::c_l_termmax_prec;
     global l_termWithout__expected__type__ = crate::gen_constants::c_l_termwithout_expected_type;
     global l_term_x21__ = crate::gen_constants::c_l_term_x21;
@@ -24156,18 +24329,7 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending init_notationextra_pending;
-    global l_Lean_Parser_Command_classAbbrev = crate::gen_constants::c_l_lean_parser_command_classabbrev;
-    global l_Lean_calc = crate::gen_constants::c_l_lean_calc;
-    global l_Lean_calcFirstStep = crate::gen_constants::c_l_lean_calcfirststep;
-    global l_Lean_calcStep = crate::gen_constants::c_l_lean_calcstep;
-    global l_Lean_calcSteps = crate::gen_constants::c_l_lean_calcsteps;
-    global l_Lean_calcTactic = crate::gen_constants::c_l_lean_calctactic;
-    global l_Lean_cdot = crate::gen_constants::c_l_lean_cdot;
-    global l_Lean_cdotTk = crate::gen_constants::c_l_lean_cdottk;
     global l_Lean_convCalc__ = crate::gen_constants::c_l_lean_convcalc;
-    global l_Lean_solveTactic = crate::gen_constants::c_l_lean_solvetactic;
-    global l_Lean_unifConstraint = crate::gen_constants::c_l_lean_unifconstraint;
-    global l_Lean_unifConstraintElem = crate::gen_constants::c_l_lean_unifconstraintelem;
 }
 
 lean_obj::export! {
@@ -24329,5 +24491,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_reader, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_array_basicaux, init_data_array_qsort_basic, init_data_array_subarray, init_data_array_subarray_split, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_basic, init_data_bytearray_extra, init_data_char_basic, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_pow, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_list_impl, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_ofscientific, init_data_option_basic, init_data_ord_array, init_data_ord_basic, init_data_random, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_length, init_data_string_modify, init_data_string_pattern_pred, init_data_string_pattern_string, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_subslice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_meta_defs, init_metatypes, init_notation, init_notationextra, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_sharecommon, init_simproc, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_task, init_util, init_wfextrinsicfix, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_dtreemap_internal_operations, std_data_dtreemap_internal_queries, std_data_hashmap_basic, std_data_hashset_basic, std_data_treemap_basic, std_data_treeset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_cancellationcontext, std_sync_cancellationtoken, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_reader, init_control_state, init_control_stateref, init_conv, init_core, init_data_ac, init_data_array_basic, init_data_array_basicaux, init_data_array_qsort_basic, init_data_array_subarray, init_data_array_subarray_split, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_basic, init_data_bytearray_extra, init_data_char_basic, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_pow, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_list_impl, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_ofscientific, init_data_option_basic, init_data_ord_array, init_data_ord_basic, init_data_random, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_length, init_data_string_modify, init_data_string_pattern_pred, init_data_string_pattern_string, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_subslice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_grindinstances_ring_int, init_meta_defs, init_metatypes, init_notation, init_notationextra, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_sharecommon, init_simproc, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_tacticsextra, init_task, init_util, init_wfextrinsicfix, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_dtreemap_internal_operations, std_data_dtreemap_internal_queries, std_data_hashmap_basic, std_data_hashset_basic, std_data_treemap_basic, std_data_treeset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_cancellationcontext, std_sync_cancellationtoken, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules, std_wp_tactic];
 }
