@@ -1256,6 +1256,17 @@ Substring.Raw.Internal.toStringImpl = core_data::init::data::string::substring::
 Substring.Raw.nextn = core_data::init::data::string::substring::substring_nextn
 Substring.Raw.repair = core_data::init::data::string::substring::substring_repair
 
+# Std.Data.DTreeMap.Internal.Operations and .Queries (Std/Data/DTreeMap/Internal/{Operations,Queries}.lean):
+# `Impl`'s generic operations, ordered by the `Ord` instance they receive (perf-meta, for frontend)
+Std.DTreeMap.Internal.Impl.insert = core_data::lean_std::data::d_tree_map::internal::operations::impl_insert
+Std.DTreeMap.Internal.Impl.minView! = core_data::lean_std::data::d_tree_map::internal::operations::impl_min_view_bang
+Std.DTreeMap.Internal.Impl.maxView! = core_data::lean_std::data::d_tree_map::internal::operations::impl_max_view_bang
+Std.DTreeMap.Internal.Impl.contains = core_data::lean_std::data::d_tree_map::internal::queries::impl_contains
+Std.DTreeMap.Internal.Impl.get? = core_data::lean_std::data::d_tree_map::internal::queries::impl_get_q
+Std.DTreeMap.Internal.Impl.Const.get? = core_data::lean_std::data::d_tree_map::internal::queries::impl_const_get_q
+Std.DTreeMap.Internal.Impl.forInStep = core_data::lean_std::data::d_tree_map::internal::queries::impl_for_in_step
+# Std.Data.DHashMap.Internal.AssocList.Basic's `getD` (perf-meta, for frontend)
+Std.DHashMap.Internal.AssocList.getD = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_get_d
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
 BitVec.abs = arith::init::data::bit_vec::basic::abs
@@ -2134,6 +2145,7 @@ IO.FS.instInhabitedStream.default._lam_5 = derived::io_fs_inst_inhabited_stream_
 Std.Time.instInhabitedGenericFormat = derived::std_time_inst_inhabited_generic_format
 Std.Time.instInhabitedGenericFormat.default = derived::std_time_inst_inhabited_generic_format_default
 # ---- end of derived instances ----
+
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 boolToProp = gen_constants::c_l_booltoprop
@@ -3209,6 +3221,13 @@ tacticGet_elem_tactic_extensible = gen_constants::c_l_tacticget_elem_tactic_exte
 tacticGet_elem_tactic_trivial = gen_constants::c_l_tacticget_elem_tactic_trivial
 Lean.Parser.Tactic.tacticNext_=>_ = gen_constants::c_l_lean_parser_tactic_tacticnext_x3d_x3e
 Std.DHashMap.Internal.Raw₀.Const.getD._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg
+Std.DTreeMap.Internal.Impl.filter._redArg = gen_constants::d_l_std_dtreemap_internal_impl_filter_redarg
+Std.DTreeMap.Internal.Impl.link._redArg = gen_constants::d_l_std_dtreemap_internal_impl_link_redarg
+Std.DTreeMap.Internal.Impl.insertMin._redArg = gen_constants::d_l_std_dtreemap_internal_impl_insertmin_redarg
+Std.DTreeMap.Internal.Impl.insertMax._redArg = gen_constants::d_l_std_dtreemap_internal_impl_insertmax_redarg
+Std.DTreeMap.Internal.Impl.link2._redArg = gen_constants::d_l_std_dtreemap_internal_impl_link2_redarg
+Std.DTreeMap.Internal.Impl.minView._redArg = gen_constants::d_l_std_dtreemap_internal_impl_minview_redarg
+Std.DTreeMap.Internal.Impl.maxView._redArg = gen_constants::d_l_std_dtreemap_internal_impl_maxview_redarg
 # pending (generated constants, off until their landing gate): Lean.Order.term⊤ = gen_constants::c_l_lean_order_term_u22a4
 Std.Internal.Order.instCompleteLatticeProp = gen_constants::c_l_std_internal_order_instcompletelatticeprop
 Std.Internal.Order.instPartialOrderProp = gen_constants::c_l_std_internal_order_instpartialorderprop
