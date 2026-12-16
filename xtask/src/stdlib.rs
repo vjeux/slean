@@ -462,13 +462,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // SLEAN_INTERNAL_LINK_ARGS is set, which the symbol scan sets alike (`LIBRARIES`, which it builds).
     // (Five binaries linked one after the other used to make a toolchain build link five times.)
     const PACKAGES: [&str; 1] = ["slean-cli"];
-    const LIBRARIES: [&str; 5] = [
-        "slean-cli",
-        "slean-lake",
-        "slean-leanexport",
-        "slean-leanir",
-        "slean-leanchecker",
-    ];
+    const LIBRARIES: [&str; 5] = TOOLCHAIN_LIBRARIES;
     let cargo_args = toolchain_cargo_args_for(profile, &features, &PACKAGES, minor);
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
@@ -4399,6 +4393,16 @@ fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> 
 /// `cargo build --profile <profile>` of the toolchain's `packages`, with `features` (the
 /// `cargo xtask slean` flags' cargo arguments): each `--features` list qualified by every package,
 /// the other arguments as they are.
+/// The packages whose libraries a toolchain links (their version features select the Lean
+/// version), which post-merge's versions check type-checks too (spec 004 FR6).
+pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 5] = [
+    "slean-cli",
+    "slean-lake",
+    "slean-leanexport",
+    "slean-leanir",
+    "slean-leanchecker",
+];
+
 fn toolchain_cargo_args_for(
     profile: &str,
     features: &[&str],

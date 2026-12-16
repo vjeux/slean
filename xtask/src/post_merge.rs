@@ -904,19 +904,33 @@ fn version_generate(root: &Path, version: &str) -> Option<String> {
 fn version_compile(root: &Path, feature: &str) -> Option<String> {
     let run = |c: &mut Command| run_for_version(root, c);
     let target = root.join(format!("target/version-check-{feature}"));
-    let features = format!("slean-version/{feature}");
     run(Command::new("cargo")
-        .args([
-            "check",
-            "-p",
-            "slean-init",
-            "-p",
-            "slean-cli",
-            "--no-default-features",
-        ])
-        .args(["--features", &features])
+        .args(version_check_args(feature))
         .env("CARGO_TARGET_DIR", &target))
     .err()
+}
+
+/// The `cargo check` of one version: slean-init and every library a toolchain links
+/// (`TOOLCHAIN_LIBRARIES`), with the version's feature on each, as `xtask slean --lean-version`
+/// builds them (Dec 15: a check of slean-init and slean-cli with only slean-version's feature
+/// passed 4.34 while its toolchain failed in slean-elab's linters).
+pub fn version_check_args(feature: &str) -> Vec<String> {
+    let libs = crate::stdlib::TOOLCHAIN_LIBRARIES;
+    let mut a: Vec<String> = ["check", "--lib", "-p", "slean-version", "-p", "slean-init"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for p in libs {
+        a.push("-p".into());
+        a.push(p.to_string());
+    }
+    a.push("--no-default-features".into());
+    let features: Vec<String> = std::iter::once(format!("slean-version/{feature}"))
+        .chain(libs.iter().map(|p| format!("{p}/{feature}")))
+        .collect();
+    a.push("--features".into());
+    a.push(features.join(","));
+    a
 }
 
 /// The first `n` errors of a cargo or generator output, each with its location line.
@@ -2049,6 +2063,35 @@ mod tests {
             .map(|r| OTHER_VERSIONS[r % OTHER_VERSIONS.len()].0)
             .collect();
         assert_eq!(order, ["4.33.1", "4.34.1", "4.35.0", "4.37.0", "4.33.1"]);
+    }
+
+    /// spec 004 FR6, spec 036 FR5: a version's check covers every library a toolchain links, each
+    /// with the version's feature, as `xtask slean --lean-version` builds them (positive control:
+    /// slean-version's own feature and slean-init stay in).
+    #[test]
+    fn the_versions_check_compiles_what_the_toolchain_builds() {
+        let a = version_check_args("lean_4_34");
+        let packages: Vec<&str> = a
+            .windows(2)
+            .filter(|w| w[0] == "-p")
+            .map(|w| w[1].as_str())
+            .collect();
+        for p in crate::stdlib::TOOLCHAIN_LIBRARIES {
+            assert!(packages.contains(&p), "{a:?}");
+        }
+        assert!(packages.contains(&"slean-init") && packages.contains(&"slean-version"));
+        let f = a
+            .iter()
+            .position(|x| x == "--features")
+            .map(|i| a[i + 1].clone())
+            .unwrap();
+        assert!(
+            f.contains("slean-version/lean_4_34") && f.contains("slean-cli/lean_4_34"),
+            "{f}"
+        );
+        assert!(
+            a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
+        );
     }
 
     /// spec 004 FR6: the bisection finds the first failing commit in log2 steps, for any
