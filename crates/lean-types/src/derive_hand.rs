@@ -1397,3 +1397,58 @@ pub fn option_beq_by_inst(
         _ => false,
     }
 }
+
+/// spec 002 FR17: Lean's derived `Hashable` of `Std.Sat.AIG.Decl α` (Std/Sat/AIG/Basic.lean's
+/// `deriving Hashable`; Lean/Elab/Deriving/Hashable.lean: the constructor's index, each field's
+/// hash mixed in, in order), an atom's index hashed through `inst`, the `Hashable α` instance its
+/// compiled method takes (a one-field class: its `hash` closure), a gate's inputs by `Fanin`'s
+/// derived hash (`mixHash 0 (hash val)`). lean-derive's `Hashable` of `Decl<T>` needs
+/// `T: Hashable`; this one takes the instance object, as `instHashableDecl.hash` does.
+pub fn aig_decl_hash_by_inst(
+    inst: &crate::init::prelude::Hashable<lean_obj::Obj>,
+    d: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
+) -> u64 {
+    use crate::hash_eq::mix_hash;
+    use crate::init::prelude::HashableApi as _;
+    use crate::lean_std::sat::aig::basic::{DeclView, Fanin};
+    use lean_obj::Value as _;
+    use lean_obj::ffi::FromBoxed as _;
+    let fanin = |f: &Fanin| mix_hash(0, <Nat as Hashable>::hash(f.view()));
+    match d.view() {
+        DeclView::False => 0,
+        DeclView::Atom { idx } => mix_hash(
+            1,
+            u64::from_boxed(lean_obj::closure::Closure::cast_ref(inst.hash()).apply1(idx.clone())),
+        ),
+        DeclView::Gate { l, r } => mix_hash(mix_hash(2, fanin(l)), fanin(r)),
+        DeclView::_Phantom(never, _) => match never {},
+    }
+}
+
+/// spec 002 FR17: Lean's derived `DecidableEq` of `Std.Sat.AIG.Decl α` (Std/Sat/AIG/Basic.lean's
+/// `deriving DecidableEq`; Lean/Elab/Deriving/DecEq.lean: the same constructor and equal fields),
+/// two atoms' indices decided through `inst`, the `DecidableEq α` instance its compiled method
+/// takes (a closure of two arguments), two gates' inputs equal as numbers (`Fanin`'s derived
+/// equality of `val`).
+pub fn aig_decl_dec_eq_by_inst(
+    inst: &lean_obj::Obj,
+    a: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
+    b: &crate::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
+) -> bool {
+    use crate::lean_std::sat::aig::basic::DeclView;
+    use lean_obj::Value as _;
+    let same = |x: &Nat, y: &Nat| x.cmp(y) == std::cmp::Ordering::Equal;
+    match (a.view(), b.view()) {
+        (DeclView::False, DeclView::False) => true,
+        (DeclView::Atom { idx: x }, DeclView::Atom { idx: y }) => {
+            lean_obj::closure::Closure::cast_ref(inst)
+                .apply2(x.clone(), y.clone())
+                .unbox()
+                == Some(1)
+        }
+        (DeclView::Gate { l: l1, r: r1 }, DeclView::Gate { l: l2, r: r2 }) => {
+            same(l1.view(), l2.view()) && same(r1.view(), r2.view())
+        }
+        _ => false,
+    }
+}
