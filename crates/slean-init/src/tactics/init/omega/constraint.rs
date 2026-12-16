@@ -175,3 +175,53 @@ pub fn bmod_coeffs(m: Nat, i: &Nat, x: List<Int>) -> List<Int> {
     let mi = m.to_int();
     int_list::set(int_list::bmod(x, m), i, mi)
 }
+
+/// `instToString`'s `toString` (`Lean.Omega.Constraint.instToString._private_1`,
+/// src/Init/Omega/Constraint.lean): `(-∞, ∞)`, `(-∞, y]`, `[x, ∞)`, `∅` when `y < x`, `{x}` when
+/// `x = y`, else `[x, y]`; the bounds as the file's private `ToString Int` writes them (decimal,
+/// `-` first when negative).
+pub fn inst_to_string_private_1(c: &Constraint) -> lean_obj::LString {
+    let lower: Option<Int> = c.lower_bound().get().cloned();
+    let upper: Option<Int> = c.upper_bound().get().cloned();
+    let s = match (lower, upper) {
+        (None, None) => "(-∞, ∞)".to_string(),
+        (None, Some(y)) => format!("(-∞, {y}]"),
+        (Some(x), None) => format!("[{x}, ∞)"),
+        (Some(x), Some(y)) => {
+            if y < x {
+                "∅".to_string()
+            } else if x == y {
+                format!("{{{x}}}")
+            } else {
+                format!("[{x}, {y}]")
+            }
+        }
+    };
+    lean_obj::LString::new(&s)
+}
+
+#[cfg(test)]
+mod to_string_tests {
+    use super::*;
+
+    fn c(lo: Option<i64>, hi: Option<i64>) -> Constraint {
+        Constraint::mk(
+            LOption::from_option(lo.map(Int::from_i64)),
+            LOption::from_option(hi.map(Int::from_i64)),
+        )
+    }
+
+    /// spec 002 FR29: `Constraint`'s `toString` (`instToString._private_1`, which the generated
+    /// instance closes over) writes each of its six shapes as Init/Omega/Constraint.lean does,
+    /// negative bounds with their `-`.
+    #[test]
+    fn constraints_print_their_six_shapes() {
+        let s = |lo, hi| inst_to_string_private_1(&c(lo, hi)).as_str().to_string();
+        assert_eq!(s(None, None), "(-∞, ∞)");
+        assert_eq!(s(None, Some(-2)), "(-∞, -2]");
+        assert_eq!(s(Some(3), None), "[3, ∞)");
+        assert_eq!(s(Some(3), Some(1)), "∅");
+        assert_eq!(s(Some(-4), Some(-4)), "{-4}");
+        assert_eq!(s(Some(-1), Some(5)), "[-1, 5]");
+    }
+}

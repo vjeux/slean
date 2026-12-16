@@ -66,3 +66,29 @@ pub fn inst_to_string_prod_lam(inst_a: Obj, inst_b: Obj, p: Obj) -> Obj {
     let b = to_string_with(&inst_b, p.snd().clone());
     LString::new(&format!("({}, {})", a.as_str(), b.as_str())).into_obj()
 }
+
+/// `instToStringUInt16`'s `toString` (`instToStringUInt16._lam_0`): `n.toNat`'s decimal digits.
+pub fn inst_to_string_uint16_lam_0(n: u16) -> LString {
+    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(usize::from(n)))
+}
+
+/// `instToStringUInt32`'s `toString` (`instToStringUInt32._lam_0`): `n.toNat`'s decimal digits.
+pub fn inst_to_string_uint32_lam_0(n: u32) -> LString {
+    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 002 FR29: `instToStringUInt16`'s and `instToStringUInt32`'s `toString` (their
+    /// `_lam_0`, which the generated instances close over) write the number's decimal digits,
+    /// extremes included.
+    #[test]
+    fn uint16_and_uint32_to_string_write_decimal_digits() {
+        assert_eq!(inst_to_string_uint16_lam_0(0).as_str(), "0");
+        assert_eq!(inst_to_string_uint16_lam_0(u16::MAX).as_str(), "65535");
+        assert_eq!(inst_to_string_uint32_lam_0(7).as_str(), "7");
+        assert_eq!(inst_to_string_uint32_lam_0(u32::MAX).as_str(), "4294967295");
+    }
+}

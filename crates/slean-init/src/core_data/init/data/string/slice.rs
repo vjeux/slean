@@ -153,3 +153,15 @@ pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
     }
     SlicePos::from_obj(pos(i))
 }
+
+/// `String.Slice.instOrd`'s `compare` (`String.Slice.instOrd._lam_0`, src/Init/Data/String/Slice.lean):
+/// `.lt` when `x < y` (`lean_slice_dec_lt`: their bytes, lexicographically), else `.eq` when
+/// `x == y` (`String.Slice.beq`: the same bytes), else `.gt`; as `Ordering`'s index.
+pub fn slice_inst_ord_lam_0(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
+    use lean_obj::Value as _;
+    match bytes(Slice::cast_ref(x)).cmp(bytes(Slice::cast_ref(y))) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}

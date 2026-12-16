@@ -749,3 +749,77 @@ pub fn inst_monad_eio_bind(x: Obj, f: Obj) -> Result<Obj, Obj> {
     let a = run_eio(&x)?;
     decode_est_out(Closure::cast_ref(&f).apply2(a, Obj::boxed(0)))
 }
+
+/// Runs a BaseIO action: its value comes back as it is (`BaseIO` has no error to carry).
+fn run_base_io(x: &Obj) -> Obj {
+    Closure::cast_ref(x).apply1(Obj::boxed(0))
+}
+
+/// Runs a BaseIO action of the unit argument (`Seq`'s second argument, `fun _ => mx`).
+fn run_base_io_thunk(x: &Obj) -> Obj {
+    Closure::cast_ref(x).apply2(Obj::boxed(0), Obj::boxed(0))
+}
+
+/// `instMonadBaseIO`'s `map` (`instMonadBaseIO._aux_1`): `f` on `x`'s value.
+pub fn inst_monad_base_io_map(f: Obj, x: Obj) -> Obj {
+    let a = run_base_io(&x);
+    Closure::cast_ref(&f).apply1(a)
+}
+
+/// `instMonadBaseIO`'s `mapConst` (`instMonadBaseIO._aux_3`): runs `x`, then `b`.
+pub fn inst_monad_base_io_map_const(b: &Obj, x: Obj) -> Obj {
+    drop(run_base_io(&x));
+    b.clone()
+}
+
+/// `instMonadBaseIO`'s `seq` (`instMonadBaseIO._aux_7`): `mf`'s function on `mx ()`'s value.
+pub fn inst_monad_base_io_seq(mf: Obj, mx: Obj) -> Obj {
+    let f = run_base_io(&mf);
+    let a = run_base_io_thunk(&mx);
+    Closure::cast_ref(&f).apply1(a)
+}
+
+/// `instMonadBaseIO`'s `seqLeft` (`instMonadBaseIO._aux_9`): `ma`'s value, after `mb ()`.
+pub fn inst_monad_base_io_seq_left(ma: Obj, mb: Obj) -> Obj {
+    let a = run_base_io(&ma);
+    drop(run_base_io_thunk(&mb));
+    a
+}
+
+/// `instMonadBaseIO`'s `seqRight` (`instMonadBaseIO._aux_11`): `mb ()`'s value, after `ma`.
+pub fn inst_monad_base_io_seq_right(ma: Obj, mb: Obj) -> Obj {
+    drop(run_base_io(&ma));
+    run_base_io_thunk(&mb)
+}
+
+/// `instMonadBaseIO`'s `bind` (`instMonadBaseIO._aux_13`): runs `x`, then `f` on its value.
+pub fn inst_monad_base_io_bind(x: Obj, f: Obj) -> Obj {
+    let a = run_base_io(&x);
+    Closure::cast_ref(&f).apply2(a, Obj::boxed(0))
+}
+
+/// `instMonadAttachBaseIO`'s `attach` (`instMonadAttachBaseIO._aux_3`): `x`'s value (its proof
+/// erased).
+pub fn inst_monad_attach_base_io_attach(x: Obj) -> lean_types::init::prelude::Subtype<Obj, Obj> {
+    Value::from_obj(run_base_io(&x))
+}
+
+/// `instMonadFinallyBaseIO`'s `tryFinally'` (`instMonadFinallyBaseIO._aux_1`): `x`'s value `a`,
+/// then `f (some a)`'s, as the pair `(a, b)` (`BaseIO` cannot fail, so `f` always sees `some`).
+pub fn inst_monad_finally_base_io_try_finally(x: Obj, f: Obj) -> Prod<Obj, Obj> {
+    let a = run_base_io(&x);
+    let b = Closure::cast_ref(&f).apply2(Option::<Obj>::some(a.clone()).into_obj(), Obj::boxed(0));
+    Prod::new(a, b)
+}
+
+/// `IO.eprintAux s` (private, `@[export lean_io_eprint]`): `IO.eprint s`.
+pub fn eprint_aux(s: LString) -> IoResult<()> {
+    let err = lean_calls::init::system::io::get_stderr();
+    stream_put_str(&err, s)
+}
+
+/// `IO.eprintlnAux s` (private, `@[export lean_io_eprintln]`): `IO.eprintln s`.
+pub fn eprintln_aux(s: LString) -> IoResult<()> {
+    let err = lean_calls::init::system::io::get_stderr();
+    stream_put_str(&err, with_newline(s))
+}
