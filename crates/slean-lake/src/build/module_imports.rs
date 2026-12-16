@@ -473,6 +473,7 @@ fn archived_lib(lib: &Obj) -> bool {
     let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
     let path = path.to_string().as_str().to_string();
     crate::build::archive::in_archive(std::path::Path::new(&path))
+        || crate::build::native_precompile::never_loaded(&path)
         || NEEDS_ARCHIVED
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -551,7 +552,20 @@ pub fn module_fetch_import_libs_traced(
             continue;
         }
         if lean_calls::init::prelude::name_beq(&own, &n) {
-            if precompile_modules {
+            // spec 015 FR21: a pure-Lean library's modules run on slean's JIT/AOT, their dynlibs
+            // never built or loaded (their recorded traces when Lake built them).
+            if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
+                let file = crate::config::module::module_dynlib_file(imp.clone());
+                crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
+                if trace_archived {
+                    jobs.extend(archived_lib_job(
+                        DATA_KIND_DYNLIB_M.get().clone(),
+                        crate::config::module::module_dynlib_name(imp.clone()),
+                        file,
+                        true,
+                    ));
+                }
+            } else if precompile_modules {
                 match parts(build_info_fetch(
                     infos::module_dynlib(imp.clone()),
                     fetch.clone(),
@@ -569,6 +583,22 @@ pub fn module_fetch_import_libs_traced(
                 }
             }
         } else if precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)) {
+            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+                // spec 015 FR21: the library's shared library is never built or loaded.
+                let lib = lib_of(imp).clone();
+                let file = crate::config::lean_lib::shared_lib_file(lib.clone());
+                crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
+                if trace_archived {
+                    jobs.extend(archived_lib_job(
+                        DATA_KIND_DYNLIB_M.get().clone(),
+                        crate::config::lean_lib::lib_name(lib.clone()),
+                        file,
+                        crate::config::lean_lib::is_plugin(lib),
+                    ));
+                }
+                libs.insert(ModKey(n));
+                continue;
+            }
             match parts(build_info_fetch(
                 infos::lean_lib_shared(lib_of(imp).clone()),
                 fetch.clone(),
@@ -656,6 +686,20 @@ pub fn fetch_import_libs(
             continue;
         }
         if crate::config::lean_lib::should_precompile(lib_of(imp)) {
+            if crate::build::native_precompile::native_lib(lib_of(imp)) {
+                // spec 015 FR21: the library's shared library is never built or loaded.
+                let lib = lib_of(imp).clone();
+                let file = crate::config::lean_lib::shared_lib_file(lib.clone());
+                crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
+                jobs.extend(archived_lib_job(
+                    DATA_KIND_DYNLIB_M.get().clone(),
+                    crate::config::lean_lib::lib_name(lib.clone()),
+                    file,
+                    crate::config::lean_lib::is_plugin(lib),
+                ));
+                libs.insert(ModKey(n));
+                continue;
+            }
             match parts(build_info_fetch(
                 infos::lean_lib_shared(lib_of(imp).clone()),
                 fetch.clone(),
@@ -1391,6 +1435,29 @@ pub fn module_rec_fetch_pre_setup(
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
             let sp = crate::config::module::module_should_precompile(&m);
+            // spec 015 FR21: the imports whose native initializers Lake would load from their
+            // libraries' shared libraries, for the libraries that run natively: `lean` runs them.
+            let own = lib_name(&m);
+            let natives: Vec<String> = LArray::<Obj>::cast_ref(&pre_imps)
+                .iter()
+                .filter(|imp| {
+                    let wanted = if lean_calls::init::prelude::name_beq(&own, &lib_name(imp)) {
+                        sp
+                    } else {
+                        spi || crate::config::lean_lib::should_precompile(lib_of(imp))
+                    };
+                    wanted
+                        && !crate::build::package::from_archive(
+                            &crate::config::module::module_pkg(imp),
+                        )
+                        && crate::build::native_precompile::native_lib(lib_of(imp))
+                })
+                .map(|imp| crate::build::native_precompile::dotted(Name::cast_ref(field(imp, 1))))
+                .collect();
+            crate::build::native_precompile::set_native_imports(
+                crate::config::module::setup_file(m.clone()).to_string().as_str(),
+                natives,
+            );
             let r = module_fetch_import_libs_traced(
                 &m,
                 LArray::<Obj>::cast_ref(&pre_imps),

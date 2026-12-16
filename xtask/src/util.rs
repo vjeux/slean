@@ -299,18 +299,6 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
         .collect()
 }
 
-/// spec 007's list variable `var` (`SLEAN_TUNE`, `SLEAN_LOG`, …) for a child process: this
-/// process's items, then `items`, which win (the last value of a key or area does).
-pub fn list_env(var: &str, items: &[String]) -> String {
-    let mut all: Vec<String> = std::env::var(var)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .into_iter()
-        .collect();
-    all.extend(items.iter().cloned());
-    all.join(",")
-}
-
 /// Leaves `SLEAN_LOG`'s `area` out of the environment `cmd` runs with (spec 007 FR4), the caller's
 /// other areas kept: a check that reads what a run logs there keeps the user's own setting out.
 pub fn without_log_area(cmd: &mut std::process::Command, area: &str) {

@@ -103,6 +103,21 @@ fn lib_pkg(lib: &Obj) -> &Obj {
     field(lib, 0)
 }
 
+/// `Lake.LeanLib.pkg`.
+pub(crate) fn lib_package(lib: &Obj) -> Obj {
+    lib_pkg(lib).clone()
+}
+
+/// spec 015 FR21: whether the library or its package links native code into its shared libraries:
+/// a `moreLinkObjs`, `moreLinkLibs` or `moreLinkArgs` of its `LeanConfig` (6, 7, 8) or of its
+/// package's.
+pub(crate) fn links_native_code(lib: &Obj) -> bool {
+    let pkg_lean = field(field(lib_pkg(lib), 6), 1);
+    [lib_lean_cfg(lib), pkg_lean].into_iter().any(|cfg| {
+        (6..=8).any(|i| !LArray::<Obj>::cast_ref(field(cfg, i)).is_empty())
+    })
+}
+
 fn lib_cfg(lib: &Obj) -> &Obj {
     field(lib, 2)
 }

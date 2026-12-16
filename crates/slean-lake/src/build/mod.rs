@@ -22,6 +22,7 @@ slean_version::if_lt_4_37! {
     pub mod module_artifacts;
     pub mod module_imports;
     pub mod module_misc;
+    pub mod native_precompile;
     pub mod native_slean;
     pub mod package;
     pub mod red_aliases;

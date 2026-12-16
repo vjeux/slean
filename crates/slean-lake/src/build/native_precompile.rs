@@ -1,0 +1,194 @@
+//! spec 015 FR21, DEC-3 (in slean-lake, the one Lake: spec 031 FR84): a pure-Lean library Lake
+//! precompiles (`precompileModules`, `precompileLibrary`, an importer's `precompileImports`) runs
+//! on slean's Cranelift JIT/AOT, with no `clang` and no shared library. Lake's import libraries of
+//! such a library are never built or loaded ([`never_loaded`]); when Lake built them before (Lake's
+//! own build, Lean's Lake), their recorded traces are mixed into importers' traces, as a downloaded
+//! archive's are (spec 031 FR18). An importer's `lean` gets the modules whose native initializers
+//! Lake would have loaded in `SLEAN_INTERNAL_NATIVE_IMPORTS` (perf-jit's contract: slean-compiler-ir
+//! runs their `[builtin_init]` initializers). `SLEAN_TUNE=precompile=clang` keeps Lake's
+//! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec
+//! 040 FR50).
+
+use lean_obj::Obj;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::system::file_path::FilePathApi;
+use std::collections::{HashMap, HashSet};
+use std::sync::{LazyLock, Mutex};
+
+/// Whether `SLEAN_TUNE=precompile=clang` asks for Lake's precompilation with clang.
+pub fn clang_wanted() -> bool {
+    clang_wanted_by(slean_config::tune::<String>("precompile").as_deref())
+}
+
+/// [`clang_wanted`] for `SLEAN_TUNE`'s `precompile` value: `clang` asks.
+fn clang_wanted_by(value: Option<&str>) -> bool {
+    value == Some("clang")
+}
+
+/// [`native_lib`]'s answers, by the library's shared library's path.
+static NATIVE: LazyLock<Mutex<HashMap<String, bool>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The import libraries never built or loaded, by path ([`note_never_loaded`]).
+static NEVER_LOADED: LazyLock<Mutex<HashSet<String>>> =
+    LazyLock::new(|| Mutex::new(HashSet::new()));
+
+/// The modules whose native initializers each module's `lean` runs, by the module's setup file
+/// ([`set_native_imports`]).
+static IMPORTS: LazyLock<Mutex<HashMap<String, Vec<String>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Whether the `LeanLib` `lib`, which Lake precompiles, runs natively: unless clang is asked
+/// ([`clang_wanted`]), its package declares no `extern_lib` (Lake links that native code into its
+/// shared libraries), neither it nor its package links native code (`moreLinkObjs`,
+/// `moreLinkLibs`, `moreLinkArgs`), and none of its modules has an extern symbol slean cannot call
+/// (perf-jit's detector, over the modules' sources and the IR of those built).
+pub fn native_lib(lib: &Obj) -> bool {
+    if clang_wanted() {
+        return false;
+    }
+    let key = crate::config::lean_lib::shared_lib_file(lib.clone())
+        .to_string()
+        .as_str()
+        .to_string();
+    if let Some(&v) = NATIVE.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return v;
+    }
+    let v = pure_lean(lib);
+    NATIVE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, v);
+    v
+}
+
+fn pure_lean(lib: &Obj) -> bool {
+    let pkg = crate::config::lean_lib::lib_package(lib);
+    if !crate::config::config_target::extern_libs(pkg).is_empty()
+        || crate::config::lean_lib::links_native_code(lib)
+    {
+        return false;
+    }
+    let Ok(mods) = crate::config::module::lean_lib_get_module_array(lib.clone()) else {
+        return false;
+    };
+    let path = |f: lean_types::init::system::file_path::FilePath| {
+        std::path::PathBuf::from(f.to_string().as_str())
+    };
+    let mut sources = Vec::new();
+    let mut built = Vec::new();
+    for m in mods.iter() {
+        sources.push(path(crate::config::module::lean_file(m.clone())));
+        let ir = path(crate::config::module::ir_file(m.clone()));
+        let olean = path(crate::config::module::olean_file(m.clone()));
+        built.extend([ir, olean].into_iter().find(|f| f.is_file()));
+    }
+    let externs = slean_ir::custom_externs_in_sources(&sources)
+        .and_then(|mut e| {
+            e.extend(slean_ir::custom_externs(&built)?);
+            Ok(e)
+        })
+        .unwrap_or_else(|e| vec![e]);
+    externs.is_empty()
+}
+
+/// Notes that the import library at `path` is never built or loaded: its library runs natively.
+pub fn note_never_loaded(path: &str) {
+    NEVER_LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(path.to_string());
+}
+
+/// Whether the import library at `path` is never loaded ([`note_never_loaded`]).
+pub fn never_loaded(path: &str) -> bool {
+    NEVER_LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(path)
+}
+
+/// `n`'s components joined by `.`, unescaped: a module name as slean-compiler-ir reads it from
+/// `SLEAN_INTERNAL_NATIVE_IMPORTS`.
+pub fn dotted(n: &Name) -> String {
+    let mut comps = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Str { pre, str } => {
+                comps.push(str.as_str().to_string());
+                pre.clone()
+            }
+            NameView::Num { pre, i } => {
+                comps.push(i.to_string());
+                pre.clone()
+            }
+            NameView::Anonymous => break,
+        };
+        cur = next;
+    }
+    comps.reverse();
+    comps.join(".")
+}
+
+/// Records the modules (`names`, dotted) whose native initializers Lake would load for the module
+/// whose setup file is `setup_file`.
+pub fn set_native_imports(setup_file: &str, names: Vec<String>) {
+    let mut m = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+    if names.is_empty() {
+        m.remove(setup_file);
+    } else {
+        m.insert(setup_file.to_string(), names);
+    }
+}
+
+/// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`.
+pub fn native_imports(setup_file: &str) -> Vec<String> {
+    IMPORTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(setup_file)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// The file `SLEAN_INTERNAL_NATIVE_IMPORTS` names for a `lean` run: `names`, one per line, outside
+/// the build directory (which keeps Lake's files only); the caller removes it once `lean` exits.
+pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
+    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let file = std::env::temp_dir().join(format!(
+        "slean-native-imports-{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let text: String = names.iter().map(|n| format!("{n}\n")).collect();
+    std::fs::write(&file, text)?;
+    Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 015 FR21: `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation with clang; unset
+    /// or any other value, a pure-Lean precompiled library runs on slean's JIT/AOT.
+    #[test]
+    fn precompilation_goes_to_clang_only_when_asked() {
+        assert!(super::clang_wanted_by(Some("clang")));
+        assert!(!super::clang_wanted_by(Some("1")));
+        assert!(!super::clang_wanted_by(None));
+        assert!(!super::clang_wanted_by(Some("")));
+    }
+
+    /// spec 015 FR21: the modules a module's `lean` runs the initializers of are kept by its setup
+    /// file, and written one per line for `SLEAN_INTERNAL_NATIVE_IMPORTS`.
+    #[test]
+    fn native_imports_are_kept_per_module_and_written_one_per_line() {
+        super::set_native_imports("/w/A.setup.json", vec!["Foo.Bar".into(), "Lib".into()]);
+        assert_eq!(super::native_imports("/w/A.setup.json"), ["Foo.Bar", "Lib"]);
+        assert!(super::native_imports("/w/B.setup.json").is_empty());
+        let f = super::write_native_imports(&super::native_imports("/w/A.setup.json")).unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
+        let _ = std::fs::remove_file(f);
+        super::set_native_imports("/w/A.setup.json", vec![]);
+        assert!(super::native_imports("/w/A.setup.json").is_empty());
+    }
+}

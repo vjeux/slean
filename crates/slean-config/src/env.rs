@@ -426,6 +426,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The failures `slean check --olean` lists (default 50).",
     ),
     e(
+        "precompile",
+        "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 015 FR21).",
+    ),
+    e(
         "record-trace-ext",
         "An extension name: where each recorded whole read of it comes from (with `record-names`).",
     ),
