@@ -3384,11 +3384,35 @@ fn encode_rejection<T: Terms>(
     enc.exprs = by_id;
     enc.mdatas = kvs;
     enc.kvt = Some(kvt);
-    let ex_env = if rej.in_value {
+    let mut ex_env = if rej.in_value {
         env.add(d?, false).ok()?
     } else {
         env.clone()
     };
+    // An inductive block's types and constructors declared by then (the overlay holds a checked
+    // definition's own constants too): Lean's kernel's environment at the rejection, where the
+    // names its exception prints are resolved, in the order it declares them.
+    let mut declared: Vec<&ConstantInfo> = rej
+        .declared
+        .iter()
+        .filter(|c| matches!(c, ConstantInfo::Induct(_) | ConstantInfo::Ctor(_)))
+        .collect();
+    let types: Vec<NameId> = declared
+        .iter()
+        .find_map(|c| match c {
+            ConstantInfo::Induct(v) => Some(v.all.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    let place = |n: NameId| types.iter().position(|&t| t == n).unwrap_or(usize::MAX);
+    declared.sort_by_key(|c| match c {
+        ConstantInfo::Induct(v) => (0, place(v.cval.name), 0),
+        ConstantInfo::Ctor(v) => (1, place(v.induct), v.cidx),
+        _ => (2, usize::MAX, 0),
+    });
+    for c in declared {
+        ex_env.add_core(&enc.constant(c)?);
+    }
     // A query's local context holds the variables of the binders it opened after its own (spec 014
     // FR29), a declaration's only those.
     let mut lctx = match &base {

@@ -71,6 +71,10 @@ pub struct Rejection {
     /// Raised while a value was checked with its own declaration visible (an unsafe definition,
     /// a mutual block): Lean's exception then holds the environment with the declaration.
     pub in_value: bool,
+    /// The constants an inductive block had declared by then (its types, those of its auxiliary
+    /// block for nested occurrences, its constructors): Lean's exception holds the environment
+    /// with them, where the names it prints are resolved.
+    pub declared: Vec<ConstantInfo>,
 }
 
 /// A kernel error.
@@ -113,6 +117,7 @@ pub fn reject_other<T>(msg: impl Into<String>) -> R<T> {
             detail: Detail::Other,
             lctx: Vec::new(),
             in_value: false,
+            declared: Vec::new(),
         })),
     }))
 }
@@ -1151,6 +1156,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     .map(|&i| (i, self.lctx[i as usize]))
                     .collect(),
                 in_value: self.in_value,
+                declared: self.overlay.values().map(|c| (**c).clone()).collect(),
             })),
         }))
     }

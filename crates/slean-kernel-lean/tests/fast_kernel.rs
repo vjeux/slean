@@ -28,6 +28,7 @@ const UNSAFE_BLOCKS: &str = "fast_kernel_unsafe_blocks.lean";
 const UNCHECKED_INDUCTIVES: &str = "fast_kernel_unchecked_inductives.lean";
 const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
+const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -886,4 +887,35 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
         "{census}"
     );
     assert_eq!(left.len(), 3, "{census}");
+}
+
+/// spec 014 FR31: an inductive block's rejection holds Lean's kernel's environment at the
+/// rejection, with the block's types (and its auxiliary types for a nested occurrence) declared,
+/// so the names it prints resolve there: `E2` and `E3` print shortened inside their namespace, as
+/// with the reference (Aeneas' Data/ListN.lean printed the full name).
+#[test]
+fn an_inductive_blocks_rejection_holds_its_declared_types() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let log = std::env::temp_dir().join(format!(
+        "slean-fast-kernel-exception-env-{}.log",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&log);
+    let nbe = run(
+        &lean,
+        EXCEPTION_ENV,
+        &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
+    );
+    let reference = run(&lean, EXCEPTION_ENV, &[("SLEAN_KERNEL", "ref".into())]);
+    assert_eq!(nbe, reference);
+    assert!(nbe.contains("Nat.succ (E2 → Nat)"), "{nbe}");
+    assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
+    let census = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_file(&log);
+    for l in census.lines() {
+        assert!(!l.contains("reject"), "{census}");
+    }
 }
