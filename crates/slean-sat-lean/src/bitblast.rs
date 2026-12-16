@@ -73,12 +73,16 @@ fn limbs(n: &LNat) -> Vec<u64> {
     }
 }
 
-/// Reads a `BVLogicalExpr` into arenas, each Lean object once.
+/// Reads a `BVLogicalExpr` into arenas, each Lean object once; also a predicate at a time, for
+/// slean-init's `BVPred.bitblast`, which keeps the first object of each expression to look it
+/// up in Lean's `BVExpr.Cache`.
 #[derive(Default)]
-struct Reader {
+pub struct Reader {
     p: Problem,
     bv_memo: FxHashMap<usize, BvId>,
     bool_memo: FxHashMap<usize, BoolId>,
+    /// The first object read of each expression, by id.
+    objs: Vec<BVExpr>,
 }
 
 impl Reader {
@@ -97,7 +101,8 @@ impl Reader {
         }
     }
 
-    fn bv(&mut self, root: &BVExpr) -> Option<BvId> {
+    /// The id of `root` (and of every subexpression), `None` for a number beyond the arenas.
+    pub fn bv(&mut self, root: &BVExpr) -> Option<BvId> {
         let mut stack: Vec<(&BVExpr, bool)> = vec![(root, false)];
         while let Some((e, expanded)) = stack.pop() {
             let addr = e.as_obj().addr();
@@ -208,12 +213,16 @@ impl Reader {
                 BVExprView::_Phantom(..) => unreachable!(),
             };
             let id = self.p.bv(node);
+            if id as usize == self.objs.len() {
+                self.objs.push(e.clone());
+            }
             self.bv_memo.insert(addr, id);
         }
         Some(self.bv_memo[&root.as_obj().addr()])
     }
 
-    fn pred(&mut self, p: &BVPred) -> Option<Pred> {
+    /// `p` with its operands read, `None` for a number beyond the arenas.
+    pub fn pred(&mut self, p: &BVPred) -> Option<Pred> {
         Some(match p.view() {
             BVPredView::Bin { lhs, op, rhs, .. } => Pred::Bin {
                 lhs: self.bv(lhs)?,
@@ -282,6 +291,18 @@ impl Reader {
             self.bool_memo.insert(addr, id);
         }
         Some(self.bool_memo[&root.as_obj().addr()])
+    }
+}
+
+impl Reader {
+    /// The arenas read so far.
+    pub fn problem(&self) -> &Problem {
+        &self.p
+    }
+
+    /// The first object read of the expression `id`.
+    pub fn bv_obj(&self, id: BvId) -> &BVExpr {
+        &self.objs[id as usize]
     }
 }
 
