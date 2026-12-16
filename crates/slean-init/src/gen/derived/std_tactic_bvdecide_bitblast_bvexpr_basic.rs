@@ -65,4 +65,26 @@ pub fn std_tactic_bvdecide_inst_hashable_bvun_op() -> lean_types::init::prelude:
     <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVUnOp>>::mk(
         lean_obj::Value::into_obj(std_tactic_bvdecide_inst_hashable_bvun_op_closure()))
 }
+/// `Std.Tactic.BVDecide.instHashableBVBit.hash`: lean-types' `derive_hand::bv_bit_hash`.
+pub fn std_tactic_bvdecide_inst_hashable_bvbit_hash(
+        x: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> u64 {
+    lean_types::derive_hand::bv_bit_hash(&x)
+}
+/// `Std.Tactic.BVDecide.instDecidableEqBVBit.decEq`: lean-types' `derive_hand::bv_bit_dec_eq`.
+pub fn std_tactic_bvdecide_inst_decidable_eq_bvbit_dec_eq(
+        a: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+        b: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool {
+    lean_types::derive_hand::bv_bit_dec_eq(&a, &b)
+}
+/// `Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash`: lean-types' `derive_hand::packed_bit_vec_hash`.
+pub fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_hash(
+        x: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> u64 {
+    lean_types::derive_hand::packed_bit_vec_hash(&x)
+}
+/// `Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq`: lean-types' `derive_hand::packed_bit_vec_dec_eq`.
+pub fn std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec_dec_eq(
+        a: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
+        b: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool {
+    lean_types::derive_hand::packed_bit_vec_dec_eq(&a, &b)
+}
 }
