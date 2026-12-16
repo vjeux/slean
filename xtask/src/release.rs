@@ -151,6 +151,18 @@ fn drop_c_toolchain(stage: &Path) -> Result<usize, String> {
     Ok(removed)
 }
 
+/// spec 035 FR4, DEC-9: whether a release takes Lean's core from the library slean built from Lean's
+/// sources (the toolchain's, `xtask slean --library-from-source`) rather than the stock copy's. The
+/// CDN's Mathlib objects are deltas over the core store, so a release whose from-source core is not
+/// the stock release's byte for byte needs a CDN channel built over it; this switch keeps the
+/// stock-built core until then.
+pub const CORE_FROM_SOURCE: bool = true;
+
+/// [`CORE_FROM_SOURCE`], unless `--stock-core` is given.
+fn core_from_source_wanted(args: &Args) -> bool {
+    CORE_FROM_SOURCE && !args.has("stock-core")
+}
+
 pub const MANIFEST: &str = "slean-release.json";
 pub const SUMS: &str = "SHA256SUMS";
 /// The largest zstd window elan's decoder accepts: the zstd crate's default limit
@@ -691,6 +703,7 @@ fn build(args: &Args) -> Result<(), String> {
             &tag.lean,
             args.value("stock"),
             args.value("jobs"),
+            core_from_source_wanted(args),
         )?,
     };
     let stamp = check_toolchain(&toolchain)?;
@@ -698,9 +711,12 @@ fn build(args: &Args) -> Result<(), String> {
     // built from Lean's sources, takes nothing from a stock toolchain: it is assembled from
     // slean's build, Lean's source tarball and the pinned releases of leantar and mimalloc alone.
     // `--stock` then only names a release its core is compared with byte for byte.
-    let from_source = toolchain
-        .join("lib/lean/.slean-library-from-source")
-        .is_file();
+    // `--stock-core` (or [`CORE_FROM_SOURCE`] off): the core is the stock copy's, as before, even from a
+    // toolchain whose library was built from source.
+    let from_source = core_from_source_wanted(args)
+        && toolchain
+            .join("lib/lean/.slean-library-from-source")
+            .is_file();
     let stock_free = from_source && !bundles_c_compiler(&tag.lean, platform);
     let stock: Option<PathBuf> = match args.value("stock") {
         Some(d) => Some(PathBuf::from(d)),
@@ -987,6 +1003,7 @@ fn build_toolchain(
     lean: &str,
     stock: Option<&str>,
     jobs: Option<&str>,
+    core_from_source: bool,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
@@ -1009,10 +1026,12 @@ fn build_toolchain(
     }
     // spec 035 FR4, DEC-9: the default Lean version's Linux and macOS releases carry the library
     // slean builds from Lean's sources, and so take nothing from a stock toolchain.
-    if !bundles_c_compiler(
-        lean,
-        Platform::host().ok_or("release build: this machine has no elan target")?,
-    ) {
+    if core_from_source
+        && !bundles_c_compiler(
+            lean,
+            Platform::host().ok_or("release build: this machine has no elan target")?,
+        )
+    {
         cmd.arg("--library-from-source");
     }
     if let Some(s) = stock {
@@ -2328,12 +2347,22 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             vec![],
             None,
         ),
+        // The bundled clang's version, or with none bundled (spec 035 FR4, DEC-9: the default Lean
+        // version's Linux and macOS releases) the host compiler's: `cc --version` succeeds.
         (
             "leanc --version",
             bin_tool("leanc"),
             vec!["--version"],
             work,
-            vec!["clang version".into()],
+            if tc
+                .join("bin")
+                .join(format!("clang{}", std::env::consts::EXE_SUFFIX))
+                .exists()
+            {
+                vec!["clang version".into()]
+            } else {
+                vec![]
+            },
             vec![],
             None,
         ),
@@ -3578,7 +3607,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
     match sub.as_str() {
-        "build" => known(&["core-store"]).and_then(|_| build(&args)),
+        "build" => known(&["core-store", "stock-core"]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
