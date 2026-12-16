@@ -203,84 +203,6 @@ impl<A: Eq + Hash + Clone> Aig<A> {
         }
     }
 
-    /// `mkAndCached`.
-    #[inline]
-    pub fn mk_and(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        self.mk_gate(lhs, rhs)
-    }
-
-    /// `mkOrCached`: `¬(¬lhs ∧ ¬rhs)`.
-    pub fn mk_or(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        self.mk_gate(lhs.not(), rhs.not()).not()
-    }
-
-    /// `mkXorCached`: `¬(lhs ∧ rhs) ∧ ¬(¬lhs ∧ ¬rhs)`.
-    pub fn mk_xor(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        let aux1 = self.mk_gate(lhs, rhs);
-        let aux2 = self.mk_gate(lhs.not(), rhs.not());
-        self.mk_gate(aux1.not(), aux2.not())
-    }
-
-    /// `mkBEqCached`: `¬(lhs ∧ ¬rhs) ∧ ¬(¬lhs ∧ rhs)`.
-    pub fn mk_beq(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        let aux1 = self.mk_gate(lhs, rhs.not());
-        let aux2 = self.mk_gate(lhs.not(), rhs);
-        self.mk_gate(aux1.not(), aux2.not())
-    }
-
-    /// `mkImpCached`: `¬(lhs ∧ ¬rhs)`.
-    pub fn mk_imp(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
-        self.mk_gate(lhs, rhs.not()).not()
-    }
-
-    /// `mkIfCached aig ⟨discr, lhs, rhs⟩`: `(discr ∧ lhs) ∨ (¬discr ∧ rhs)`.
-    pub fn mk_if(&mut self, discr: Fanin, lhs: Fanin, rhs: Fanin) -> Fanin {
-        let l = self.mk_and(discr, lhs);
-        let r = self.mk_and(discr.not(), rhs);
-        self.mk_or(l, r)
-    }
-
-    /// `RefVec.countKnown`: how many of `vec` refer to the `false` node.
-    pub fn count_known(&self, vec: &[Fanin]) -> usize {
-        vec.iter()
-            .filter(|r| matches!(self.decls[r.gate() as usize], Decl::False))
-            .count()
-    }
-
-    /// `RefVec.zip aig ⟨lhs, rhs⟩ f`.
-    pub fn zip(
-        &mut self,
-        lhs: &[Fanin],
-        rhs: &[Fanin],
-        f: impl Fn(&mut Self, Fanin, Fanin) -> Fanin,
-    ) -> Vec<Fanin> {
-        debug_assert_eq!(lhs.len(), rhs.len());
-        let mut out = Vec::with_capacity(lhs.len());
-        for i in 0..lhs.len() {
-            out.push(f(self, lhs[i], rhs[i]));
-        }
-        out
-    }
-
-    /// `RefVec.fold aig vec f`: from `true`, each element folded in order.
-    pub fn fold(&mut self, vec: &[Fanin], f: impl Fn(&mut Self, Fanin, Fanin) -> Fanin) -> Fanin {
-        let mut acc = Fanin::constant(true);
-        for &r in vec {
-            acc = f(self, acc, r);
-        }
-        acc
-    }
-
-    /// `RefVec.ite aig ⟨discr, lhs, rhs⟩`: `mkIfCached` bit by bit.
-    pub fn ite_vec(&mut self, discr: Fanin, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
-        debug_assert_eq!(lhs.len(), rhs.len());
-        let mut out = Vec::with_capacity(lhs.len());
-        for i in 0..lhs.len() {
-            out.push(self.mk_if(discr, lhs[i], rhs[i]));
-        }
-        out
-    }
-
     /// `AIG.toCNF ⟨aig, root⟩` (CNF.lean): the Tseitin clauses of the nodes reachable from `root`,
     /// variable `i` for node `i`, in `toCNF'.go`'s order (a node's inputs first, an
     /// if-then-else pattern `detectIte` finds as one 4-clause node over its three inputs), then
@@ -387,6 +309,128 @@ impl<A: Eq + Hash + Clone> Aig<A> {
         } else {
             None
         }
+    }
+}
+
+/// The AIG operations [`crate::bitblast`]'s circuits build with: Lean's `mkAtomCached`,
+/// `mkGateCached` and `getConstant`, and the composites CachedGates.lean, If.lean and RefVec's
+/// helpers make of them, gate by gate in their order. [`Aig`] is slean-sat's flat AIG; slean-init
+/// implements it over Lean's own `Std.Sat.AIG` objects, so that the same circuits extend an AIG
+/// compiled code holds (CEGAR's `bitblastWithCache`, through `BVPred.bitblast`).
+pub trait AigOps: Sized {
+    /// The atoms' type (`α`).
+    type Atom;
+
+    /// `mkAtomCached aig a`.
+    fn mk_atom(&mut self, a: Self::Atom) -> Fanin;
+
+    /// `mkGateCached aig ⟨lhs, rhs⟩`.
+    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin;
+
+    /// `getConstant aig ref`: the value of a reference to the `false` node.
+    fn get_constant(&self, r: Fanin) -> Option<bool>;
+
+    /// `isConstant aig ref b`.
+    #[inline]
+    fn is_constant(&self, r: Fanin, b: bool) -> bool {
+        self.get_constant(r) == Some(b)
+    }
+
+    /// `mkAndCached`.
+    #[inline]
+    fn mk_and(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        self.mk_gate(lhs, rhs)
+    }
+
+    /// `mkOrCached`: `¬(¬lhs ∧ ¬rhs)`.
+    fn mk_or(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        self.mk_gate(lhs.not(), rhs.not()).not()
+    }
+
+    /// `mkXorCached`: `¬(lhs ∧ rhs) ∧ ¬(¬lhs ∧ ¬rhs)`.
+    fn mk_xor(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        let aux1 = self.mk_gate(lhs, rhs);
+        let aux2 = self.mk_gate(lhs.not(), rhs.not());
+        self.mk_gate(aux1.not(), aux2.not())
+    }
+
+    /// `mkBEqCached`: `¬(lhs ∧ ¬rhs) ∧ ¬(¬lhs ∧ rhs)`.
+    fn mk_beq(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        let aux1 = self.mk_gate(lhs, rhs.not());
+        let aux2 = self.mk_gate(lhs.not(), rhs);
+        self.mk_gate(aux1.not(), aux2.not())
+    }
+
+    /// `mkImpCached`: `¬(lhs ∧ ¬rhs)`.
+    fn mk_imp(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        self.mk_gate(lhs, rhs.not()).not()
+    }
+
+    /// `mkIfCached aig ⟨discr, lhs, rhs⟩`: `(discr ∧ lhs) ∨ (¬discr ∧ rhs)`.
+    fn mk_if(&mut self, discr: Fanin, lhs: Fanin, rhs: Fanin) -> Fanin {
+        let l = self.mk_and(discr, lhs);
+        let r = self.mk_and(discr.not(), rhs);
+        self.mk_or(l, r)
+    }
+
+    /// `RefVec.countKnown`: how many of `vec` refer to the `false` node.
+    fn count_known(&self, vec: &[Fanin]) -> usize {
+        vec.iter()
+            .filter(|&&r| self.get_constant(r).is_some())
+            .count()
+    }
+
+    /// `RefVec.zip aig ⟨lhs, rhs⟩ f`.
+    fn zip(
+        &mut self,
+        lhs: &[Fanin],
+        rhs: &[Fanin],
+        f: impl Fn(&mut Self, Fanin, Fanin) -> Fanin,
+    ) -> Vec<Fanin> {
+        debug_assert_eq!(lhs.len(), rhs.len());
+        let mut out = Vec::with_capacity(lhs.len());
+        for i in 0..lhs.len() {
+            out.push(f(self, lhs[i], rhs[i]));
+        }
+        out
+    }
+
+    /// `RefVec.fold aig vec f`: from `true`, each element folded in order.
+    fn fold(&mut self, vec: &[Fanin], f: impl Fn(&mut Self, Fanin, Fanin) -> Fanin) -> Fanin {
+        let mut acc = Fanin::constant(true);
+        for &r in vec {
+            acc = f(self, acc, r);
+        }
+        acc
+    }
+
+    /// `RefVec.ite aig ⟨discr, lhs, rhs⟩`: `mkIfCached` bit by bit.
+    fn ite_vec(&mut self, discr: Fanin, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
+        debug_assert_eq!(lhs.len(), rhs.len());
+        let mut out = Vec::with_capacity(lhs.len());
+        for i in 0..lhs.len() {
+            out.push(self.mk_if(discr, lhs[i], rhs[i]));
+        }
+        out
+    }
+}
+
+impl<A: Eq + Hash + Clone> AigOps for Aig<A> {
+    type Atom = A;
+
+    #[inline]
+    fn mk_atom(&mut self, a: A) -> Fanin {
+        Aig::mk_atom(self, a)
+    }
+
+    #[inline]
+    fn mk_gate(&mut self, lhs: Fanin, rhs: Fanin) -> Fanin {
+        Aig::mk_gate(self, lhs, rhs)
+    }
+
+    #[inline]
+    fn get_constant(&self, r: Fanin) -> Option<bool> {
+        Aig::get_constant(self, r)
     }
 }
 
