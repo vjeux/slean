@@ -454,6 +454,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The size the import-image directory is kept under (default 20 GiB).",
     ),
     e(
+        "image-build-savers",
+        "How many import images one Lake build saves at once (default a quarter of the machine's threads, from 1 to 4; spec 011 FR24).",
+    ),
+    e(
         "image-evicted-days",
         "How long, in days, a key whose import image was evicted before any load is not saved again (spec 011 FR20; default 7, 0 saves again at once).",
     ),

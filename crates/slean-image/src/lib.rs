@@ -1873,23 +1873,21 @@ pub unsafe extern "C" fn slean_import_image_save(
             // spec 011 FR10: one process saves a key at a time; the others skip without waiting.
             // (The directory may not exist yet: `SLEAN_IMAGES=always` writes no marker first.)
             std::fs::create_dir_all(path.parent()?).ok()?;
-            // spec 011 FR24: a Lake build saves one image at a time (the others skip), and stops
-            // once its images add up to half the budget
+            // spec 011 FR24: a Lake build saves at most `build_savers()` images at a time (the
+            // others skip), and stops once its images add up to half the budget
             let build_slot = match build_epoch() {
                 Some(epoch) if !always => {
                     let tag = dir.join(format!("build-{}", build_tag(&epoch)));
-                    let Some(slot) = SaveLock::acquire(&tag.with_extension("img")) else {
+                    let Some((slot, bytes)) = take_build_slot(&tag, build_savers()) else {
                         log_event("build-busy", &fp);
                         return None;
                     };
-                    if build_budget_spent(
-                        build_saved_bytes(&tag.with_extension("bytes")),
-                        max_bytes(),
-                    ) {
+                    if build_budget_spent(build_saved_bytes_all(&tag, build_savers()), max_bytes())
+                    {
                         log_event("build-budget", &fp);
                         return None;
                     }
-                    Some((slot, tag.with_extension("bytes")))
+                    Some((slot, bytes))
                 }
                 _ => None,
             };
@@ -2263,7 +2261,41 @@ pub fn build_tag(epoch: &str) -> String {
     format!("{h:016x}")
 }
 
-/// spec 011 FR24: the bytes of the images a Lake build saved so far (its `build-<tag>.bytes`).
+/// spec 011 FR24: how many images a Lake build saves at once (`SLEAN_TUNE=image-build-savers`,
+/// default a quarter of the machine's threads, from one to four). One at a time stretched a
+/// rebuild's saves over ten builds where a few at a time make them in one (perf-daemon, aeneas: 18
+/// saves a round against 50); at most four by default, as each saver's compaction takes memory of
+/// its own (about 4.8 GB for an `import Mathlib` key, olean/db's measurement) that a 192-thread
+/// box's 48 would not have.
+pub fn build_savers() -> usize {
+    slean_config::tune::<usize>("image-build-savers")
+        .filter(|&n| n > 0)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map_or(1, |n| n.get() / 4)
+                .clamp(1, 4)
+        })
+}
+
+/// spec 011 FR24: one of a Lake build's `savers` slots (`<tag>-<i>.saving`, `tag` the build's
+/// `build-<tag>` path), the first free one, with the file of the bytes its holder saved; `None`
+/// when all are held.
+pub fn take_build_slot(tag: &Path, savers: usize) -> Option<(SaveLock, PathBuf)> {
+    (0..savers).find_map(|i| {
+        let slot = PathBuf::from(format!("{}-{i}", tag.display()));
+        SaveLock::acquire(&slot.with_extension("img")).map(|l| (l, slot.with_extension("bytes")))
+    })
+}
+
+/// spec 011 FR24: the bytes of the images a Lake build saved so far, summed over its slots (each
+/// slot's holder writes only its own `build-<tag>-<i>.bytes`).
+pub fn build_saved_bytes_all(tag: &Path, savers: usize) -> u64 {
+    (0..savers)
+        .map(|i| build_saved_bytes(&PathBuf::from(format!("{}-{i}.bytes", tag.display()))))
+        .sum()
+}
+
+/// spec 011 FR24: the bytes of the images a Lake build's slot saved so far (its `.bytes` file).
 pub fn build_saved_bytes(bytes: &Path) -> u64 {
     std::fs::read_to_string(bytes)
         .ok()
@@ -2646,28 +2678,31 @@ mod save_policy_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// spec 011 FR24: one save at a time per Lake build, and no more once its images reach half
-    /// the budget; a build's files are tagged by its epoch.
+    /// spec 011 FR24: at most a build's slots' worth of saves at once per Lake build (here two),
+    /// and no more once its images, summed over the slots, reach half the budget; a build's files
+    /// are tagged by its epoch.
     #[test]
-    fn a_build_saves_one_image_at_a_time_and_half_the_budget() {
+    fn a_build_saves_a_few_images_at_a_time_and_half_the_budget() {
         let dir = temp_dir("policy-build");
         let tag = dir.join(format!("build-{}", build_tag("lake 12 345 boot")));
         assert_ne!(build_tag("lake 12 345 boot"), build_tag("lake 13 345 boot"));
-        let slot = SaveLock::acquire(&tag.with_extension("img")).expect("free");
-        assert!(
-            SaveLock::acquire(&tag.with_extension("img")).is_none(),
-            "one at a time"
-        );
-        let bytes = tag.with_extension("bytes");
-        assert_eq!(build_saved_bytes(&bytes), 0);
-        add_build_saved_bytes(&bytes, 300);
-        add_build_saved_bytes(&bytes, 199);
-        assert_eq!(build_saved_bytes(&bytes), 499);
+        // two slots: two savers at once, a third skips
+        let (s0, b0) = take_build_slot(&tag, 2).expect("free");
+        let (s1, b1) = take_build_slot(&tag, 2).expect("the second slot");
+        assert!(take_build_slot(&tag, 2).is_none(), "both slots held");
+        assert_ne!(b0, b1);
+        assert_eq!(build_saved_bytes_all(&tag, 2), 0);
+        add_build_saved_bytes(&b0, 300);
+        add_build_saved_bytes(&b1, 199);
+        assert_eq!(build_saved_bytes_all(&tag, 2), 499);
         assert!(!build_budget_spent(499, 1000));
         assert!(build_budget_spent(500, 1000));
-        slot.release();
-        drop(slot);
-        assert!(SaveLock::acquire(&tag.with_extension("img")).is_some());
+        s0.release();
+        drop(s0);
+        let (s2, b2) = take_build_slot(&tag, 2).expect("the first slot again");
+        assert_eq!(b2, b0);
+        drop((s1, s2));
+        assert!((1..=4).contains(&build_savers()) || std::env::var_os("SLEAN_TUNE").is_some());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
