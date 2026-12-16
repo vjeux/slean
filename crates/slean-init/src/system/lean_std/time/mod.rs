@@ -4,6 +4,7 @@ pub mod calendar;
 pub mod date_time;
 pub mod duration;
 pub mod format;
+pub mod instances;
 pub mod parse;
 pub mod units;
 pub mod zone_db;

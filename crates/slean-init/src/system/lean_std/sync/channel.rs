@@ -625,3 +625,27 @@ pub fn for_async(
         .into_obj()
     }))
 }
+
+// ----- `Std.CloseableChannel`'s instances: the functions Lean's compiler makes of them (spec 002 FR7)
+
+/// `instance : ToString Error`'s `toString` (`CloseableChannel.instToStringError._lam_0`), of the
+/// error's index (`closed`, `alreadyClosed`).
+pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
+    lean_obj::LString::new(match e {
+        0 => "trying to send on an already closed channel",
+        _ => "trying to close an already closed channel",
+    })
+    .into_obj()
+}
+
+/// `instance : MonadLift (EIO Error) IO`'s `monadLift x`
+/// (`CloseableChannel.instMonadLiftEIOErrorIO._lam_0`): `EIO.toIO (.userError <| toString ·) x`,
+/// run: `x`'s value, or its error as `IO.userError` of its message.
+pub fn inst_monad_lift_eioerror_io_lam_0(x: Obj) -> Obj {
+    let r = lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
+    lean_obj::closure::est_out(r.map_err(|e| {
+        let index = e.unbox().expect("a CloseableChannel.Error") as u8;
+        let msg = lean_obj::LString::from_obj(inst_to_string_error_lam_0(index));
+        crate::system::init::system::io_error::user_error(msg).into_obj()
+    }))
+}

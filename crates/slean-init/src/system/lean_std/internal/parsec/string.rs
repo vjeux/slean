@@ -70,3 +70,86 @@ pub fn pstring(
         ParseResult::error(it, Error::other(LString::new(&msg)))
     }
 }
+
+// `instance : Input (Sigma String.Pos) Char String.Pos.Raw` (String.lean): its fields, in order
+// (the compiler's `_lam_0` .. `_lam_5`). An iterator is the string and a valid position on it (its
+// byte offset); `next!` and `get!` are String.Slice.Pos's (Init/Data/String/Basic.lean), which
+// panic at the end position.
+
+/// The iterator's string and byte offset.
+fn iterator(it: &Obj) -> (&LString, usize) {
+    let c = it.ctor().expect("a Sigma String.Pos");
+    (LString::cast_ref(c.field(0)), offset(c.field(1)))
+}
+
+/// The character at a valid position before the end.
+fn char_at(s: &LString, i: usize) -> Option<char> {
+    s.as_str().get(i..).and_then(|t| t.chars().next())
+}
+
+/// `⟨s, p⟩`.
+fn with_position(s: &LString, p: usize) -> Obj {
+    Obj::new_ctor(0, [s.clone().into_obj(), position(p).into_obj()], 0).finish()
+}
+
+/// `pos it := it.2.offset`.
+pub fn inst_input_sigma_string_pos_char_raw_lam_0(it: &Obj) -> Obj {
+    it.ctor().expect("a Sigma String.Pos").field(1).clone()
+}
+
+/// `next it := ⟨it.1, it.2.next!⟩`: past the character; at the end, `Slice.Pos.next!`'s panic and
+/// the default position (the start).
+pub fn inst_input_sigma_string_pos_char_raw_lam_1(it: Obj) -> Obj {
+    let (s, i) = iterator(&it);
+    match char_at(s, i) {
+        Some(c) => with_position(s, i + c.len_utf8()),
+        None => {
+            lean_obj::lean_h::panic_fn_borrowed(
+                position(0).as_obj(),
+                LString::new(
+                    "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:1498:29: Cannot \
+                     advance the end position",
+                ),
+            );
+            with_position(s, 0)
+        }
+    }
+}
+
+/// `curr it := it.2.get!`: the character; at the end, `Slice.Pos.get!`'s panic and `default`
+/// (`'A'`).
+pub fn inst_input_sigma_string_pos_char_raw_lam_2(it: &Obj) -> u32 {
+    let (s, i) = iterator(it);
+    match char_at(s, i) {
+        Some(c) => u32::from(c),
+        None => {
+            lean_obj::lean_h::panic_fn_borrowed(
+                &Obj::boxed(65),
+                LString::new(
+                    "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1111:29: Cannot \
+                     retrieve character at end position",
+                ),
+            );
+            65
+        }
+    }
+}
+
+/// `hasNext it := ¬it.2.IsAtEnd`: the position is before the end.
+pub fn inst_input_sigma_string_pos_char_raw_lam_3(it: &Obj) -> u8 {
+    let (s, i) = iterator(it);
+    u8::from(i < s.as_str().len())
+}
+
+/// `next' it h := ⟨it.1, it.2.next h⟩`: past the character (not at the end, by `h`).
+pub fn inst_input_sigma_string_pos_char_raw_lam_4(it: Obj) -> Obj {
+    let (s, i) = iterator(&it);
+    let len = char_at(s, i).map_or(0, char::len_utf8);
+    with_position(s, i + len)
+}
+
+/// `curr' it h := it.2.get h`: the character (not at the end, by `h`).
+pub fn inst_input_sigma_string_pos_char_raw_lam_5(it: &Obj) -> u32 {
+    let (s, i) = iterator(it);
+    char_at(s, i).map_or(65, u32::from)
+}
