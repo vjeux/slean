@@ -80,6 +80,73 @@ pub const HELPER_TOOLS: [&str; 5] = [
     "leantar",
     "leanmake",
 ];
+/// spec 035 FR4, DEC-9: the helper tools of an archive that bundles no C compiler: slean's Linux and
+/// macOS releases of the default Lean version, whose `leanc` and Lake run the host's (`cc`).
+pub const UNBUNDLED_HELPER_TOOLS: [&str; 2] = ["leantar", "leanmake"];
+
+/// spec 035 FR4, DEC-9: whether a release of Lean `lean` on `platform` bundles a C compiler. Not
+/// the default version's Linux and macOS ones: those link users' programs with the host's compiler
+/// and C library, as Lean's own builds without a bundled LLVM do (Lake's `LeanInstall.get`). Windows
+/// bundles LLVM-MinGW (FR11); the other Lean versions still link against the stock release's
+/// libraries (FR10).
+pub fn bundles_c_compiler(lean: &str, platform: Platform) -> bool {
+    platform == Platform::Windows || lean != LEAN_VERSION
+}
+
+/// spec 035 FR4, DEC-9: what an archive that bundles no C compiler leaves out of a stock copy: the
+/// compiler, linker and archiver, their libraries and the C runtime they link with (every file
+/// of `lib` itself: LLVM, libc++, libunwind, OpenSSL, zlib, the crt objects), the glibc or libc
+/// stubs, clang's headers and runtime, and the third-party tools stock Lean bundles
+/// (DIFFERENCES.md). Returns how many paths were removed.
+fn drop_c_toolchain(stage: &Path) -> Result<usize, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let mut removed = 0;
+    let mut remove = |p: PathBuf| -> Result<(), String> {
+        if p.is_dir() && !p.is_symlink() {
+            std::fs::remove_dir_all(&p).map_err(|e| io(&p, e))?;
+            removed += 1;
+        } else if p.symlink_metadata().is_ok() {
+            std::fs::remove_file(&p).map_err(|e| io(&p, e))?;
+            removed += 1;
+        }
+        Ok(())
+    };
+    for b in [
+        "clang",
+        "clang++",
+        "ld.lld",
+        "ld64.lld",
+        "llvm-ar",
+        "lean4lean",
+        "nanoda_bin",
+        "lean-beam",
+        "lean-beam-mcp",
+        "beam-daemon",
+        "con-leche",
+        "con-ron",
+        "leanchecker-paranoid",
+    ] {
+        remove(stage.join("bin").join(b))?;
+    }
+    for d in [
+        "lib/glibc",
+        "lib/libc",
+        "lib/clang",
+        "lib/lean-beam",
+        "include/clang",
+    ] {
+        remove(stage.join(d))?;
+    }
+    let lib = stage.join("lib");
+    for e in sorted_entries(&lib)? {
+        let p = e.path();
+        if !(p.is_dir() && !p.is_symlink()) {
+            remove(p)?;
+        }
+    }
+    Ok(removed)
+}
+
 pub const MANIFEST: &str = "slean-release.json";
 pub const SUMS: &str = "SHA256SUMS";
 /// The largest zstd window elan's decoder accepts: the zstd crate's default limit
@@ -700,6 +767,15 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
     }
+    // spec 035 FR4, DEC-9: the default Lean version's Linux and macOS releases bundle no C
+    // compiler: `leanc` and Lake run the host's.
+    let bundled_cc = bundles_c_compiler(&tag.lean, platform);
+    if !bundled_cc {
+        let n = drop_c_toolchain(&stage)?;
+        eprintln!(
+            "release: no bundled C compiler: {n} paths of the stock copy left out (leanc and Lake run the host's cc)"
+        );
+    }
     // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from Lean's own
     // source tarball, pinned and verified, not from the stock copy.
     let minor = slean_version::LeanMinor::parse(&tag.lean)?;
@@ -788,10 +864,11 @@ fn build(args: &Args) -> Result<(), String> {
         "stock": stock_version,
         "lean_source": minor.source_tarball_sha256(),
         "core_from_source": from_source,
+        "bundled_cc": bundled_cc,
         "core_store": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
-    check_tree(&stage)?;
+    check_tree(&stage, bundles_c_compiler(&tag.lean, platform))?;
     let archive = out.join(tag.archive(platform));
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
@@ -1047,7 +1124,12 @@ fn slean_tools(toolchain: &Path, stock: &Path) -> Result<Vec<String>, String> {
     for e in sorted_entries(&toolchain.join("bin"))? {
         let name = e.file_name().to_string_lossy().to_string();
         let in_stock = std::fs::symlink_metadata(stock.join("bin").join(&name)).is_ok();
-        if !in_stock && !name.ends_with(".tmp") {
+        // spec 028 DEC-3, spec 035 FR4: the multi-call binary's tools are slean's even where the
+        // stock release has one of the same name (`cadical`).
+        let multicall = crate::stdlib::MULTICALL_TOOLS
+            .iter()
+            .any(|t| format!("{t}{}", std::env::consts::EXE_SUFFIX) == name);
+        if (multicall || !in_stock) && !name.ends_with(".tmp") {
             tools.insert(name);
         }
     }
@@ -1173,7 +1255,7 @@ fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String
 }
 
 /// spec 035 FR3, FR4: a toolchain directory as an archive carries it.
-fn check_tree(dir: &Path) -> Result<(), String> {
+fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
     let mut all = Vec::new();
     walk_all(dir, Path::new(""), &mut all)?;
     for rel in &all {
@@ -1201,7 +1283,12 @@ fn check_tree(dir: &Path) -> Result<(), String> {
             m.is_file()
         }
     };
-    for b in SLEAN_BINARIES.iter().chain(HELPER_TOOLS.iter()) {
+    let helpers: &[&str] = if bundled_cc {
+        &HELPER_TOOLS
+    } else {
+        &UNBUNDLED_HELPER_TOOLS
+    };
+    for b in SLEAN_BINARIES.iter().chain(helpers.iter()) {
         // `leanmake` is a shell script without `.exe` in stock Windows Lean releases.
         let bin_name = if cfg!(windows) && *b != "leanmake" {
             format!("{b}.exe")
@@ -1694,7 +1781,7 @@ fn check_unpacked_with(
     platform: Platform,
     stock: Option<&Path>,
 ) -> Result<(serde_json::Value, Vec<String>), String> {
-    check_tree(dir)?;
+    check_tree(dir, bundles_c_compiler(&tag.lean, platform))?;
     let text = std::fs::read_to_string(dir.join(MANIFEST)).map_err(|e| e.to_string())?;
     let m: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("{MANIFEST}: {e}"))?;
@@ -4036,23 +4123,29 @@ mod tests {
         ] {
             std::fs::write(stage.join(f), "x").unwrap();
         }
-        check_tree(&stage).unwrap();
+        check_tree(&stage, true).unwrap();
+        // spec 035 FR4, DEC-9: a release that bundles no C compiler needs only leantar and leanmake.
+        check_tree(&stage, false).unwrap();
+        std::fs::remove_file(stage.join("bin/clang")).unwrap();
+        check_tree(&stage, false).unwrap();
+        assert!(check_tree(&stage, true).is_err(), "no bundled clang");
+        exec(stage.join("bin/clang"));
         let relink = |to: &str| {
             std::fs::remove_file(stage.join("bin/lake")).unwrap();
             std::os::unix::fs::symlink(to, stage.join("bin/lake")).unwrap();
         };
         relink("../lean");
-        assert!(check_tree(&stage).is_err(), "a link leaving bin");
+        assert!(check_tree(&stage, true).is_err(), "a link leaving bin");
         relink("missing");
-        assert!(check_tree(&stage).is_err(), "a dangling link");
+        assert!(check_tree(&stage, true).is_err(), "a dangling link");
         std::fs::write(stage.join("bin/plain"), "x").unwrap();
         relink("plain");
         assert!(
-            check_tree(&stage).is_err(),
+            check_tree(&stage, true).is_err(),
             "a link to a file that is not executable"
         );
         relink("lean");
-        check_tree(&stage).unwrap();
+        check_tree(&stage, true).unwrap();
         let _ = std::fs::remove_dir_all(d);
     }
 

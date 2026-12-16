@@ -194,9 +194,28 @@ enum Plan {
 }
 
 /// `main`'s decisions for the arguments `args`, the toolchain directory `root` and the
-/// environment `getenv` (`LEAN_CC`, `MACOSX_DEPLOYMENT_TARGET`).
+/// environment `getenv` (`LEAN_CC`, `CC`, `MACOSX_DEPLOYMENT_TARGET`), with the toolchain's C
+/// compiler when it has one ([`plan_with`]).
 fn plan(args: &[String], root: &str, getenv: &dyn Fn(&str) -> Option<String>) -> Plan {
-    let mut cc = LEANC_CC.replace("ROOT", root);
+    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", root)).exists();
+    plan_with(args, root, getenv, bundled)
+}
+
+/// [`plan`] for a toolchain with its own C compiler (`bundled`, `ROOT/bin/clang`), or without:
+/// spec 035 FR4, DEC-9, slean's Linux and macOS releases bundle none, as Lean's own builds do not;
+/// then `leanc` runs the host's, `CC` or else `cc` on the path, without the bundled compiler's
+/// internal flags, as Lake's `LeanInstall.get` does (`setCc`).
+fn plan_with(
+    args: &[String],
+    root: &str,
+    getenv: &dyn Fn(&str) -> Option<String>,
+    bundled: bool,
+) -> Plan {
+    let mut cc = if bundled {
+        LEANC_CC.replace("ROOT", root)
+    } else {
+        getenv("CC").unwrap_or_else(|| "cc".to_string())
+    };
     if args.is_empty() {
         return Plan::Print {
             stdout: format!(
@@ -237,8 +256,14 @@ Interesting options:
             .map(|f| f.replace("ROOT", root))
             .collect()
     };
-    let mut cflags_internal = rooted(LEANC_INTERNAL_FLAGS);
-    let mut ldflags_internal = rooted(LEANC_INTERNAL_LINKER_FLAGS);
+    let (mut cflags_internal, mut ldflags_internal) = if bundled {
+        (
+            rooted(LEANC_INTERNAL_FLAGS),
+            rooted(LEANC_INTERNAL_LINKER_FLAGS),
+        )
+    } else {
+        (vec![], vec![])
+    };
     let mut ldflags: Vec<String> = ["-L".to_string(), join(&join(root, "lib"), "lean")]
         .into_iter()
         .chain(flags(if link_static {
@@ -386,7 +411,17 @@ fn run() -> u8 {
                     |c| c as u32,
                 ),
                 Err(e) => {
-                    eprintln!("uncaught exception: could not execute external process '{cc}': {e}");
+                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root())).exists();
+                    if !bundled && e.kind() == std::io::ErrorKind::NotFound {
+                        // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
+                        eprintln!(
+                            "leanc: no C compiler `{cc}` on the path: this toolchain bundles none and uses the host's; install one (clang or gcc, as `cc`) or name it with LEAN_CC"
+                        );
+                    } else {
+                        eprintln!(
+                            "uncaught exception: could not execute external process '{cc}': {e}"
+                        );
+                    }
                     1
                 }
             }
@@ -415,7 +450,7 @@ mod tests {
             args,
             env,
             verbose,
-        } = plan(&s(&["-c", "a.c", "-o", "a.o"]), "/t", &none)
+        } = plan_with(&s(&["-c", "a.c", "-o", "a.o"]), "/t", &none, true)
         else {
             panic!("a run");
         };
@@ -439,7 +474,12 @@ mod tests {
         let lean_cc = |v: &str| (v == "LEAN_CC").then(|| "gcc".to_string());
         let Plan::Run {
             cc, args, verbose, ..
-        } = plan(&s(&["-leanshared", "-v", "-leanshared"]), "/t", &lean_cc)
+        } = plan_with(
+            &s(&["-leanshared", "-v", "-leanshared"]),
+            "/t",
+            &lean_cc,
+            true,
+        )
         else {
             panic!("a run");
         };
@@ -482,11 +522,47 @@ mod tests {
         }
     }
 
+    /// spec 035 FR4, DEC-9: a toolchain without its C compiler (slean's Linux and macOS releases)
+    /// runs the host's, `CC` or else `cc`, with Lean's include and library flags but none of the
+    /// bundled compiler's (no sysroot, no bundled linker), as Lake's `LeanInstall.get` does;
+    /// `LEAN_CC` still names another, and the usage names the compiler it runs.
+    #[test]
+    fn a_toolchain_without_its_compiler_runs_the_hosts() {
+        let none = |_: &str| None;
+        let Plan::Run { cc, args, .. } = plan_with(&s(&["-c", "a.c"]), "/t", &none, false) else {
+            panic!("a run");
+        };
+        assert_eq!(cc, "cc");
+        assert_eq!(args[..2], s(&["-I", &join("/t", "include")]));
+        assert!(args.contains(&join(&join("/t", "lib"), "lean")));
+        for bundled_only in ["--sysroot", "-nostdinc", "-fuse-ld=lld"] {
+            assert!(!args.contains(&bundled_only.to_string()), "{bundled_only}");
+        }
+        let cc_env = |v: &str| (v == "CC").then(|| "clang-17".to_string());
+        let Plan::Run { cc, .. } = plan_with(&s(&["-c", "a.c"]), "/t", &cc_env, false) else {
+            panic!("a run");
+        };
+        assert_eq!(cc, "clang-17");
+        let both = |v: &str| match v {
+            "CC" => Some("clang-17".to_string()),
+            "LEAN_CC" => Some("gcc".to_string()),
+            _ => None,
+        };
+        let Plan::Run { cc, .. } = plan_with(&s(&["-c", "a.c"]), "/t", &both, false) else {
+            panic!("a run");
+        };
+        assert_eq!(cc, "gcc");
+        let Plan::Print { stdout, .. } = plan_with(&[], "/t", &none, false) else {
+            panic!("a print");
+        };
+        assert!(stdout.contains("Defaults to `cc`,"), "{stdout}");
+    }
+
     /// Without arguments it prints its usage and exits 1; the print options print and exit 0.
     #[test]
     fn usage_and_print_options() {
         let none = |_: &str| None;
-        let Plan::Print { stdout, code } = plan(&[], "/t", &none) else {
+        let Plan::Print { stdout, code } = plan_with(&[], "/t", &none, true) else {
             panic!("a print");
         };
         assert_eq!(code, 1);
