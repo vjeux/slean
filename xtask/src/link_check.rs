@@ -234,16 +234,42 @@ fn symbols_named_in(text: &str, glue: bool, out: &mut BTreeSet<String>) {
 }
 
 /// The (module, symbol) pairs an export glue file reaches in compiled originals (see
-/// [`forwarded_symbols`]).
+/// [`forwarded_symbols`]). A `globals [...]` name that one of the module's `init_steps` stores from
+/// a ported function (`init X -> G`, `X` a `fn` of the glue's ports: the Rust initFn of a
+/// `register_builtin_option` or other `builtin_initialize`) is computed in Rust, not by the
+/// original's initializer, so it is not one of them.
 fn glue_forwarded(text: &str) -> Vec<(String, String)> {
+    // The functions the glue exports from Rust (`fn <symbol>(` lines of its `port` blocks).
+    let ported: BTreeSet<&str> = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("fn "))
+        .filter_map(|r| r.split_once('(').map(|(s, _)| s.trim()))
+        .filter(|s| s.starts_with("l_"))
+        .collect();
     let mut out = vec![];
     let mut module = String::new();
     let mut in_forward = false;
+    // The module's `globals [...]` names, emitted at the module's end (its `init_steps` line
+    // comes after them).
+    let mut globals: Vec<String> = vec![];
+    let mut rust_computed: BTreeSet<String> = BTreeSet::new();
+    let flush = |out: &mut Vec<(String, String)>,
+                 module: &str,
+                 globals: &mut Vec<String>,
+                 rust_computed: &mut BTreeSet<String>| {
+        for g in globals.drain(..) {
+            if !rust_computed.contains(&g) {
+                out.push((module.to_string(), g));
+            }
+        }
+        rust_computed.clear();
+    };
     for line in text.lines() {
         let t = line.trim();
         if let Some(rest) = t.strip_prefix("module ")
             && let Some((_, m)) = rest.split_once(" = \"")
         {
+            flush(&mut out, &module, &mut globals, &mut rust_computed);
             module = m.trim_end_matches(';').trim_end_matches('"').to_string();
             in_forward = false;
             continue;
@@ -262,15 +288,37 @@ fn glue_forwarded(text: &str) -> Vec<(String, String)> {
             }
             continue;
         }
-        for list in ["aliases [", "globals ["] {
-            if let Some(rest) = t.strip_prefix(list) {
-                let names = rest.trim_end_matches(';').trim_end_matches(']');
-                for n in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-                    out.push((module.clone(), n.to_string()));
+        if let Some(rest) = t.strip_prefix("aliases [") {
+            let names = rest.trim_end_matches(';').trim_end_matches(']');
+            for n in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                out.push((module.clone(), n.to_string()));
+            }
+        }
+        if let Some(rest) = t.strip_prefix("globals [") {
+            let names = rest.trim_end_matches(';').trim_end_matches(']');
+            globals.extend(
+                names
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map(String::from),
+            );
+        }
+        if t.starts_with("init_steps ") {
+            for step in t.split("init ").skip(1) {
+                if let Some((sym, rest)) = step.split_once(" -> ")
+                    && ported.contains(sym.trim())
+                {
+                    let g = rest
+                        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                        .next()
+                        .unwrap_or_default();
+                    rust_computed.insert(g.to_string());
                 }
             }
         }
     }
+    flush(&mut out, &module, &mut globals, &mut rust_computed);
     out
 }
 
@@ -2196,6 +2244,27 @@ mod tests {
                 ("Init.Core".to_string(), "l_And_elim".to_string()),
                 ("Init.Core".to_string(), "l_a".to_string()),
                 ("Init.Core".to_string(), "l_b".to_string()),
+            ]
+        );
+    }
+
+    /// spec 002 FR28/FR29: a global that the module's init steps store from a ported initFn is
+    /// computed in Rust: only the globals the original's initializer computes (no step, or a step
+    /// whose function is a forwarder to the original) are reached in it.
+    #[test]
+    fn globals_a_ported_init_step_stores_are_rust_s() {
+        let text = "lean_obj::export! {\n    module m = \"Lean.M\";\n    forward [\n        \
+                    l_initFn_b() -> O;\n    ];\n    aliases [];\n    \
+                    globals [l_a, l_b, l_c];\n    \
+                    init_steps runtime [init l_initFn_a -> l_a, init l_initFn_b -> l_b, constant l_c];\n    \
+                    port \"M.initFn_a\" = crate::m::init_fn_a {\n        \
+                    fn l_initFn_a(x0: void) -> eio O;\n    }\n}\n";
+        assert_eq!(
+            super::glue_forwarded(text),
+            vec![
+                ("Lean.M".to_string(), "l_initFn_b".to_string()),
+                ("Lean.M".to_string(), "l_b".to_string()),
+                ("Lean.M".to_string(), "l_c".to_string()),
             ]
         );
     }
