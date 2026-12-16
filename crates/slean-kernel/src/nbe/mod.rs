@@ -689,6 +689,11 @@ pub(crate) struct Vk<
     undo: Vec<region::Undo>,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
+    /// The big numbers' digits past which the next region sweep comes (spec 014 FR30).
+    sweep_next: usize,
+    /// The region sweeps of the session, and the bytes of digits they freed.
+    pub(crate) region_sweeps: u64,
+    pub(crate) region_swept: u64,
 }
 
 /// Values the checker refers to.
@@ -1030,6 +1035,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             undo: Vec::new(),
             region_rollbacks: 0,
             region_freed: 0,
+            sweep_next: 0,
+            region_sweeps: 0,
+            region_swept: 0,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1072,6 +1080,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.spine.clear();
         self.big_nats.clear();
         self.big_bytes = 0;
+        self.sweep_next = 0;
         self.big_hashes.clear();
         self.big_index.clear();
         self.envs.clear();

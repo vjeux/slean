@@ -93,6 +93,11 @@ pub(crate) struct Noted {
 }
 
 impl Noted {
+    /// The noted weak head normal form (what a region sweep keeps, spec 014 FR30).
+    pub(crate) fn noted_whnf(&self) -> V {
+        self.whnf
+    }
+
     /// The noted weak head normal form (spec 014 FR30's check after a rollback).
     #[cfg(debug_assertions)]
     pub(crate) fn whnf(&self) -> V {

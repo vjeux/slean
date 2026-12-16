@@ -48,6 +48,15 @@ const REGION_BIG_FROM: usize = 64 << 20;
 /// values ([`region_min`]).
 const REGION_BIG_MIN: usize = 64 << 10;
 
+/// The bytes of big numbers' digits a region makes before a sweep, and between two
+/// (`SLEAN_TUNE=nbe-sweep-from-mib`, 256 MiB by default).
+fn sweep_from() -> usize {
+    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *S.get_or_init(|| {
+        slean_config::tune::<usize>("nbe-sweep-from-mib").map_or(256 << 20, |m| m << 20)
+    })
+}
+
 /// The memo fields of older values a rollback carries, at most.
 const MAX_CARRIED_MEMOS: usize = 64;
 
@@ -81,6 +90,8 @@ pub(super) struct RegionMark {
     big_bytes: usize,
     /// The mark of the region around it ([`Vk::region_vals`] while it is open).
     outer_vals: u32,
+    /// The regions open with it, it included.
+    depth: u32,
 }
 
 /// A write a region's rollback undoes.
@@ -159,6 +170,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Some(self.region_mark())
     }
 
+    /// Whether a weak head normal form loop of `v` (closed) may open its own region (regions on).
+    pub(super) fn loop_region_ok(&self, v: V) -> bool {
+        self.region_from != usize::MAX
+            && self.regions < MAX_REGIONS
+            && !self.debug
+            && !self.derived.exploring
+            && !self.open(v)
+    }
+
     #[cold]
     #[inline(never)]
     pub(super) fn region_mark(&mut self) -> RegionMark {
@@ -176,6 +196,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             undo: self.undo.len() as u32,
             big_bytes: self.big_bytes,
             outer_vals: self.region_vals,
+            depth: self.regions + 1,
         };
         self.regions += 1;
         self.region_vals = m.vals;
@@ -324,6 +345,172 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Sweeps the innermost open region `m`, owned by the weak head normal form whose loop is at
+    /// `t` (spec 014 FR30), once the big numbers' digits made since the last sweep pass a
+    /// threshold: a computation threading big numbers through a loop (a structural recursion's
+    /// `brecOn`, each step a big number made from the last: a CFSG certificate's worker 12.9 GiB in
+    /// 4.3 M values) stays in one weak head normal form, so in one region, whose rollback comes
+    /// only at the end. `chain` (the values the loop passed through) keeps only older values.
+    pub(super) fn region_sweep_if_due(
+        &mut self,
+        m: &RegionMark,
+        t: V,
+        chain: &mut smallvec::SmallVec<[V; 8]>,
+    ) {
+        if self.big_bytes < self.sweep_next.max(sweep_from())
+            || self.regions != m.depth
+            || self.region_kept >= m.depth
+            || self.big_bytes.saturating_sub(m.big_bytes) < sweep_from()
+        {
+            return;
+        }
+        chain.retain(|x| x.0 < m.vals);
+        self.region_sweep(m, t);
+        // The next once as many digits again as live now are made (or [`sweep_from`]).
+        self.sweep_next = self.big_bytes.saturating_mul(2).max(sweep_from());
+    }
+
+    /// Frees the digits of the big numbers region `m` made that nothing alive names: its loop's
+    /// value `t`, the memo fields of older values it wrote (logged), the local declarations,
+    /// free variables in scope and closed values noted since its mark, and what they name
+    /// (children, environments, memo fields). The dead values and environments leave the
+    /// indexes (their ids stay, never to be reused before the region's rollback), and the
+    /// caches' entries since the mark that name them go, as a rollback's would.
+    fn region_sweep(&mut self, m: &RegionMark, t: V) {
+        let (bv, be, bb) = (m.vals, m.envs, m.bigs);
+        let (nv, ne, nb) = (
+            self.vals.len() as u32,
+            self.envs.len() as u32,
+            self.big_nats.len() as u32,
+        );
+        let mut live_v = vec![false; (nv - bv) as usize];
+        let mut live_e = vec![false; (ne - be) as usize];
+        let mut live_b = vec![false; (nb - bb) as usize];
+        let mut stack_v: Vec<u32> = Vec::new();
+        let mut stack_e: Vec<u32> = Vec::new();
+        let push_v = |x: V, live_v: &mut Vec<bool>, stack_v: &mut Vec<u32>| {
+            if x != V::NONE && x != NO_UNFOLD && x.0 >= bv && x.0 < nv {
+                let i = (x.0 - bv) as usize;
+                if !live_v[i] {
+                    live_v[i] = true;
+                    stack_v.push(x.0);
+                }
+            }
+        };
+        let push_e = |e: u32, live_e: &mut Vec<bool>, stack_e: &mut Vec<u32>| {
+            if e >= be && e < ne {
+                let i = (e - be) as usize;
+                if !live_e[i] {
+                    live_e[i] = true;
+                    stack_e.push(e);
+                }
+            }
+        };
+        push_v(t, &mut live_v, &mut stack_v);
+        for u in &self.undo[m.undo as usize..] {
+            if let Undo::Memo(x, _) = *u {
+                let mm = self.memo[x as usize];
+                for f in [mm.whnf_core, mm.whnf, mm.ty, mm.unfold] {
+                    push_v(f, &mut live_v, &mut stack_v);
+                }
+            }
+        }
+        for d in &self.lctx[m.lctx as usize..] {
+            push_v(d.ty, &mut live_v, &mut stack_v);
+            push_v(d.val, &mut live_v, &mut stack_v);
+        }
+        for &x in &self.scope {
+            push_v(x, &mut live_v, &mut stack_v);
+        }
+        for n in &self.closed_noted[m.closed_noted as usize..] {
+            push_v(n.noted_whnf(), &mut live_v, &mut stack_v);
+        }
+        loop {
+            if let Some(x) = stack_v.pop() {
+                let n = self.vals[x as usize];
+                match n.tag {
+                    Tag::App => {
+                        push_v(V(n.a), &mut live_v, &mut stack_v);
+                        for &a in &self.spine[n.b as usize..(n.b + n.c) as usize] {
+                            push_v(a, &mut live_v, &mut stack_v);
+                        }
+                    }
+                    Tag::Lam => push_e(n.b, &mut live_e, &mut stack_e),
+                    Tag::Pi | Tag::PiTyped => {
+                        push_e(n.b, &mut live_e, &mut stack_e);
+                        push_v(V(n.d), &mut live_v, &mut stack_v);
+                    }
+                    Tag::Proj => push_v(V(n.c), &mut live_v, &mut stack_v),
+                    Tag::NatBig if n.a >= bb => live_b[(n.a - bb) as usize] = true,
+                    _ => {}
+                }
+                let mm = self.memo[x as usize];
+                for f in [mm.whnf_core, mm.whnf, mm.ty, mm.unfold] {
+                    push_v(f, &mut live_v, &mut stack_v);
+                }
+            } else if let Some(e) = stack_e.pop() {
+                let en = self.envs[e as usize];
+                if en.frame {
+                    let k = if en.sparse {
+                        u32::from(en.depth)
+                    } else {
+                        en.len
+                    };
+                    for &x in &self.frame_vals[en.head.0 as usize..(en.head.0 + k) as usize] {
+                        push_v(x, &mut live_v, &mut stack_v);
+                    }
+                } else if en.len > 0 {
+                    push_v(en.head, &mut live_v, &mut stack_v);
+                    push_e(en.tail.0, &mut live_e, &mut stack_e);
+                    push_e(en.base.0, &mut live_e, &mut stack_e);
+                }
+            } else {
+                break;
+            }
+        }
+        // The caches first: their entries are found by what they name.
+        let gone_v = |x: u32| x >= bv && x < nv && !live_v[(x - bv) as usize];
+        let gone_e = |e: u32| e >= be && e < ne && !live_e[(e - be) as usize];
+        for i in m.undo as usize..self.undo.len() {
+            let u = self.undo[i];
+            self.undo_gone(u, gone_v, gone_e, true);
+        }
+        let mut freed = 0usize;
+        for i in bb..nb {
+            if !live_b[(i - bb) as usize] && self.big_nats[i as usize].bits() > 0 {
+                let b = std::mem::take(&mut self.big_nats[i as usize]);
+                freed += (b.bits() as usize).div_ceil(8);
+                let h = self.big_hashes[i as usize];
+                if let Ok(e) = self.big_index.find_entry(h, |&j| j == i) {
+                    e.remove();
+                }
+            }
+        }
+        self.big_bytes -= freed;
+        for x in bv..nv {
+            if !live_v[(x - bv) as usize] && !is_dead(&self.vals[x as usize]) {
+                let h = val_hash32(&self.vals[x as usize]);
+                self.val_index.remove(h, x);
+                self.vals[x as usize] = dead_node();
+                self.memo[x as usize] = Memo::EMPTY;
+            }
+        }
+        for e in be..ne {
+            if !live_e[(e - be) as usize] && self.envs[e as usize].len != DEAD_ENV {
+                let h = env_hash32(&self.envs[e as usize], &self.frame_vals);
+                self.env_index.remove(h, e);
+                let en = &mut self.envs[e as usize];
+                en.len = DEAD_ENV;
+                en.frame = false;
+                en.sparse = false;
+            }
+        }
+        self.region_sweeps += 1;
+        self.region_swept += freed as u64;
+        #[cfg(debug_assertions)]
+        self.verify_after_sweep(bv, be);
+    }
+
     /// Rolls back to `m`: undoes the log newest first, removes the index entries of what was
     /// made since, and truncates the arenas.
     fn rollback(&mut self, m: &RegionMark) {
@@ -340,12 +527,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.undo.extend(relog.into_iter().rev());
         for id in (m.vals..self.vals.len() as u32).rev() {
-            let h = val_hash32(&self.vals[id as usize]);
-            self.val_index.remove(h, id);
+            // A value a sweep found dead left the index then.
+            if !is_dead(&self.vals[id as usize]) {
+                let h = val_hash32(&self.vals[id as usize]);
+                self.val_index.remove(h, id);
+            }
         }
         for id in (m.envs..self.envs.len() as u32).rev() {
-            let h = env_hash32(&self.envs[id as usize], &self.frame_vals);
-            self.env_index.remove(h, id);
+            if self.envs[id as usize].len != DEAD_ENV {
+                let h = env_hash32(&self.envs[id as usize], &self.frame_vals);
+                self.env_index.remove(h, id);
+            }
         }
         for i in (m.bigs..self.big_nats.len() as u32).rev() {
             self.big_bytes -= (self.big_nats[i as usize].bits() as usize).div_ceil(8) + 16;
@@ -432,7 +624,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// still true, and computing it again is what made checks that roll back many regions
     /// slow); one that names what the region made goes.
     fn undo_one(&mut self, u: Undo, nv: u32, ne: u32) {
-        let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= nv;
+        self.undo_gone(u, |v| v >= nv, |e| e >= ne, false);
+    }
+
+    /// [`Vk::undo_one`] for what `gv` and `ge` say is gone (values and environments): made since a
+    /// rollback's mark, or found dead by a sweep (`sweep`: the local context stays).
+    fn undo_gone(
+        &mut self,
+        u: Undo,
+        gv: impl Fn(u32) -> bool,
+        ge: impl Fn(u32) -> bool,
+        sweep: bool,
+    ) {
+        let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && gv(v.0);
         match u {
             Undo::Memo(v, old) => {
                 if let Some(m) = self.memo.get_mut(v as usize) {
@@ -451,33 +655,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             Undo::EvalMemo(k) => {
-                if self
-                    .eval_memo
-                    .get(&k)
-                    .is_some_and(|&v| k.1 >= ne || fresh(v))
-                {
+                if self.eval_memo.get(&k).is_some_and(|&v| ge(k.1) || fresh(v)) {
                     self.eval_memo.remove(&k);
                 }
             }
             Undo::InferMemo(i, k) => {
                 let m = &mut self.infer_memo[usize::from(i)];
-                if m.get(&k).is_some_and(|&(t, _)| k.1 >= ne || fresh(t)) {
+                if m.get(&k).is_some_and(|&(t, _)| ge(k.1) || fresh(t)) {
                     m.remove(&k);
                 }
             }
             Undo::DeqMemo(k) => {
-                if k.0 >= nv || k.1 >= nv {
+                if gv(k.0) || gv(k.1) {
                     self.deq_memo.remove(&k);
                 }
             }
             Undo::DeqFail(k) => {
-                if k.0 >= nv || k.1 >= nv {
+                if gv(k.0) || gv(k.1) {
                     self.deq_fail.remove(&k);
                 }
             }
             Undo::EvalOpen(s) => {
                 let c = &mut self.eval_open[s as usize];
-                if c.0 != u32::MAX && (c.1 >= ne || fresh(V(c.3))) {
+                if c.0 != u32::MAX && (ge(c.1) || fresh(V(c.3))) {
                     c.0 = u32::MAX;
                 }
             }
@@ -489,30 +689,30 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             Undo::Inst(s) => {
                 let c = &mut self.inst_cache[s as usize];
-                if c.0 != u32::MAX && (c.0 >= nv || c.1 >= nv || fresh(V(c.2))) {
+                if c.0 != u32::MAX && (gv(c.0) || gv(c.1) || fresh(V(c.2))) {
                     c.0 = u32::MAX;
                 }
             }
             Undo::Infer(s) => {
                 let c = &mut self.infer_cache[s as usize];
-                if c.e != u32::MAX && (c.env >= ne || fresh(c.t)) {
+                if c.e != u32::MAX && (ge(c.env) || fresh(c.t)) {
                     c.e = u32::MAX;
                 }
             }
             Undo::InferProj(s) => {
                 let c = &mut self.infer_proj[s as usize];
-                if c.e != u32::MAX && (c.env >= ne || fresh(c.t)) {
+                if c.e != u32::MAX && (ge(c.env) || fresh(c.t)) {
                     c.e = u32::MAX;
                 }
             }
             Undo::Trim(s) => {
                 let c = &mut self.trim_cache[s as usize];
-                if c.0 != u32::MAX && (c.0 >= ne || c.2 >= ne) {
+                if c.0 != u32::MAX && (ge(c.0) || ge(c.2)) {
                     c.0 = u32::MAX;
                 }
             }
             Undo::PiTyped(k) => {
-                if k >= nv || self.pi_typed_ty.get(&k).is_some_and(|&t| fresh(t)) {
+                if gv(k) || self.pi_typed_ty.get(&k).is_some_and(|&t| fresh(t)) {
                     self.pi_typed_ty.remove(&k);
                 }
             }
@@ -532,11 +732,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             Undo::Collapsed(v, e) => {
-                if v >= nv || e >= ne || self.collapsed.get(&(v, e)).is_some_and(|r| r.0 >= ne) {
+                if gv(v) || ge(e) || self.collapsed.get(&(v, e)).is_some_and(|r| ge(r.0)) {
                     self.collapsed.remove(&(v, e));
                 }
             }
             Undo::Canon(ty, val) => {
+                // A sweep keeps the local context (its declarations are its roots).
+                if sweep {
+                    return;
+                }
                 // The local declaration pushed is the region's: the local context goes back.
                 if let Some(list) = self.canon.get_mut(&(ty, val)) {
                     list.pop();
@@ -545,6 +749,154 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     }
                 }
             }
+        }
+    }
+
+    /// spec 014 FR30: after a sweep, nothing alive names a value or environment it found dead,
+    /// and every big number alive has its digits.
+    #[cfg(debug_assertions)]
+    fn verify_after_sweep(&self, bv: u32, be: u32) {
+        let dead_v =
+            |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= bv && is_dead(&self.vals[v.0 as usize]);
+        let dead_e = |e: u32| e >= be && self.envs[e as usize].len == DEAD_ENV;
+        let val = |v: V, what: &str| assert!(!dead_v(v), "{what} names dead value {}", v.0);
+        let env = |e: u32, what: &str| assert!(!dead_e(e), "{what} names dead environment {e}");
+        for (i, n) in self.vals.iter().enumerate() {
+            if is_dead(n) {
+                continue;
+            }
+            match n.tag {
+                Tag::App => {
+                    val(V(n.a), "an application's head");
+                    for &a in &self.spine[n.b as usize..(n.b + n.c) as usize] {
+                        val(a, "an application's argument");
+                    }
+                }
+                Tag::Lam | Tag::Pi | Tag::PiTyped => {
+                    env(n.b, "a closure");
+                    if n.tag != Tag::Lam {
+                        val(V(n.d), "a Pi's domain");
+                    }
+                }
+                Tag::Proj => val(V(n.c), "a projection"),
+                Tag::NatBig => assert!(
+                    self.big_nats[n.a as usize].bits() > 64,
+                    "value {i}'s big number has no digits"
+                ),
+                _ => {}
+            }
+            let m = &self.memo[i];
+            for f in [m.whnf_core, m.whnf, m.ty, m.unfold] {
+                val(f, "a memo");
+            }
+        }
+        for (i, e) in self.envs.iter().enumerate() {
+            if e.len == DEAD_ENV {
+                continue;
+            }
+            if e.frame {
+                let k = if e.sparse { u32::from(e.depth) } else { e.len };
+                for &x in &self.frame_vals[e.head.0 as usize..(e.head.0 + k) as usize] {
+                    val(x, "a frame");
+                }
+            } else if e.len > 0 {
+                val(e.head, "an environment");
+                env(e.tail.0, "an environment's tail");
+                env(e.base.0, "an environment's base");
+            }
+            let _ = i;
+        }
+        for d in &self.lctx {
+            val(d.ty, "a local declaration");
+            val(d.val, "a local declaration");
+        }
+        for &v in &self.scope {
+            val(v, "the scope");
+        }
+        for (&(_, en, _), &v) in self.eval_memo.entries() {
+            env(en, "the evaluation memo");
+            val(v, "the evaluation memo");
+        }
+        for m in &self.infer_memo {
+            for (&(_, e, _), &(t, _)) in m.entries() {
+                env(e, "the inference memo");
+                val(t, "the inference memo");
+            }
+        }
+        let keys = self
+            .deq_memo
+            .entries()
+            .map(|(k, _)| *k)
+            .chain(self.deq_fail.entries().map(|(k, _)| *k));
+        for (a, b) in keys {
+            val(V(a), "the definitional-equality memos");
+            val(V(b), "the definitional-equality memos");
+        }
+        for &(e, en, _, v) in self.eval_open.iter() {
+            if e != u32::MAX {
+                env(en, "the open evaluation cache");
+                val(V(v), "the open evaluation cache");
+            }
+        }
+        for &(e, _, v) in self.eval_closed.iter() {
+            if e != u32::MAX {
+                val(V(v), "the closed evaluation cache");
+            }
+        }
+        for &(c, x, r) in self.inst_cache.iter() {
+            if c != u32::MAX {
+                val(V(c), "the instantiation cache");
+                val(V(x), "the instantiation cache");
+                val(V(r), "the instantiation cache");
+            }
+        }
+        for c in self.infer_cache.iter().chain(self.infer_proj.iter()) {
+            if c.e != u32::MAX {
+                env(c.env, "the inference cache");
+                val(c.t, "the inference cache");
+            }
+        }
+        for &(e, _, out) in self.trim_cache.iter() {
+            if e != u32::MAX {
+                env(e, "the trim cache");
+                env(out, "the trim cache");
+            }
+        }
+        for (&k, &v) in &self.pi_typed_ty {
+            val(V(k), "the lambda types");
+            val(v, "the lambda types");
+        }
+        for v in self
+            .const_ty
+            .values()
+            .chain(self.delta.values())
+            .chain(self.rules.values())
+        {
+            val(*v, "a constant's value");
+        }
+        for (&(v, e), &r) in &self.collapsed {
+            val(V(v), "the collapsed environments");
+            env(e, "the collapsed environments");
+            env(r.0, "the collapsed environments");
+        }
+        for &(ty, v) in self.canon.keys() {
+            val(ty, "the local declarations by value");
+            val(v, "the local declarations by value");
+        }
+        for id in self.val_index.ids() {
+            val(V(id), "the value index");
+        }
+        for id in self.env_index.ids() {
+            env(id, "the environment index");
+        }
+        for &i in self.big_index.iter() {
+            assert!(
+                self.big_nats[i as usize].bits() > 64,
+                "the big-number index names a big number without digits"
+            );
+        }
+        for n in &self.closed_noted {
+            val(n.whnf(), "a noted closed value");
         }
     }
 
@@ -733,3 +1085,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 }
+
+/// The node of a value a sweep found dead: no value's (no level is `u32::MAX`).
+fn dead_node() -> Node {
+    Node::new(Tag::Sort, false, u32::MAX, u32::MAX, 0, 0)
+}
+
+/// Whether `n` is [`dead_node`].
+fn is_dead(n: &Node) -> bool {
+    n.tag == Tag::Sort && n.a == u32::MAX && n.b == u32::MAX
+}
+
+/// The length of an environment a sweep found dead.
+const DEAD_ENV: u32 = u32::MAX;

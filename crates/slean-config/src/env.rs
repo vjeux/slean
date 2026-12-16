@@ -502,6 +502,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),
     e(
+        "nbe-sweep-from-mib",
+        "The MiB of big numbers' digits a fast-kernel region makes before its loop sweeps the dead ones, and between two sweeps (spec 014 FR30; default 256).",
+    ),
+    e(
         "nbe-region-min",
         "The values a fast-kernel region must have made to be rolled back when it ends (spec 014 FR30; default 8).",
     ),

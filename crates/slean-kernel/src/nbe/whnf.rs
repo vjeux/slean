@@ -106,9 +106,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // In a session past [`Vk::region_from`] values, a closed value's normal form is computed in
         // a region, whose values go when it ends (spec 014 FR30).
         match self.region_open(v) {
-            None => self.whnf_miss(v, n),
+            None => self.whnf_miss(v, n, None),
             Some(m) => {
-                let r = self.whnf_miss(v, n);
+                let r = self.whnf_miss(v, n, Some(&m));
                 let r = self.region_close(m, r)?;
                 self.memo_mut(v).whnf = r;
                 Ok(r)
@@ -116,8 +116,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// A miss of [`Vk::whnf`]: `n` is the node of `v`.
-    fn whnf_miss(&mut self, v: V, n: Node) -> R<V> {
+    /// A miss of [`Vk::whnf`]: `n` is the node of `v`; `region`, the region it computes in. A
+    /// closed value's loop of many steps outside one computes the rest in its own (opened
+    /// between two steps, closed at its end), which its sweeps free (spec 014 FR30): a session
+    /// under 2^20 values when the loop began opens none, and a `decide` certificate's loop is
+    /// the whole check.
+    fn whnf_miss(&mut self, v: V, n: Node, region: Option<&super::region::RegionMark>) -> R<V> {
+        let mut own = None;
+        let r = self.whnf_steps(v, n, region, &mut own);
+        match own {
+            None => r,
+            Some(m) => {
+                let r = self.region_close(m, r)?;
+                self.memo_mut(v).whnf = r;
+                Ok(r)
+            }
+        }
+    }
+
+    fn whnf_steps(
+        &mut self,
+        v: V,
+        n: Node,
+        region: Option<&super::region::RegionMark>,
+        own: &mut Option<super::region::RegionMark>,
+    ) -> R<V> {
         // A constant applied to nothing whose normal form takes many steps: its value may be kept
         // for later checks (spec 014 FR23).
         let closed_start = (self.closed.enabled && n.tag == Tag::Const).then(|| self.step_count());
@@ -127,7 +150,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut t = v;
         // The values the loop passes through: they all have the same normal form.
         let mut chain: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let mut steps = 0u32;
         let r = loop {
+            // Between two steps, the loop's value is all of its own it holds (spec 014 FR30).
+            steps += 1;
+            if region.is_none()
+                && own.is_none()
+                && steps >= LOOP_REGION_AFTER
+                && self.loop_region_ok(v)
+            {
+                *own = Some(self.region_mark());
+            }
+            if let Some(m) = region.or(own.as_ref()) {
+                self.region_sweep_if_due(m, t, &mut chain);
+            }
             let t1 = match self.whnf_core(t) {
                 Ok(x) => x,
                 Err(e) => {
@@ -912,3 +948,7 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
     }
     a
 }
+
+/// The steps of a closed value's weak head normal form loop after which it opens its own
+/// region, outside one (spec 014 FR30).
+const LOOP_REGION_AFTER: u32 = 256;
