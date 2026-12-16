@@ -435,14 +435,16 @@ impl Compiler<'_> {
 }
 
 /// The slot value of literal `v` of type `t`: scalars as their bits, objects persistent. Needs the
-/// runtime. Lean's C++ interpreter uses the IR's own literal objects, so these allocations are not
-/// heartbeats.
+/// runtime, which it binds to this process's when nothing has yet (spec 015 FR32: `leanc`'s shim
+/// objects compile a program's modules without an interpreter having started). Lean's C++
+/// interpreter uses the IR's own literal objects, so these allocations are not heartbeats.
 pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
+    abi::load_process()?;
     abi::without_heartbeats(|| literal_bits_core(v, t))
 }
 
 fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
-    // SAFETY: the runtime is loaded whenever code is compiled.
+    // SAFETY: the runtime is bound ([`literal_bits`]).
     unsafe {
         match v {
             LitVal::Str(s) => {
@@ -762,5 +764,25 @@ mod intern_tests {
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
+    }
+}
+
+#[cfg(test)]
+mod runtime_binding_tests {
+    /// spec 015 FR32: a literal's bits are computed by the runtime, which `literal_bits` binds to
+    /// this process's first: `leanc`'s shim objects compile a program's modules (Std.Async.Timer's
+    /// big literals) without an interpreter having bound it (elaborator core's zero-`.a` run, Dec
+    /// 16: "the Lean runtime is not loaded"). Checked in the source, as the stub entry's binding
+    /// is (test binaries do not link the runtime).
+    #[test]
+    fn literal_bits_binds_the_runtime_first() {
+        let src = include_str!("code.rs");
+        let body = &src[src.find("pub fn literal_bits(").expect("literal_bits")..];
+        let bind = body.find("abi::load_process()?").expect("the binding");
+        assert!(
+            bind < body
+                .find("literal_bits_core(v, t)")
+                .expect("the computation")
+        );
     }
 }
