@@ -37,6 +37,7 @@ pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
 
 /// `simpCore e`: the legacy or the `Sym` normalizer.
 pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
+    slean_version::if_4_35! { if true { return held_4_35_simp_core(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     slean_version::if_else_ge_4_36!({
         {
             let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
@@ -53,6 +54,7 @@ pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 
 /// `dsimpCore e`.
 pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_dsimp_core(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     slean_version::if_else_ge_4_36!({
         {
             let legacy = is_legacy_normalizer(m.inner_mut().inner_mut().inner_mut().inner_mut())?;
@@ -99,6 +101,7 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
 /// `pushNewFact' prop proof generation`: the fact preprocessed (its proof cast along the
 /// rewrite) and queued.
 pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_push_new_fact_prime(g, prop, proof, generation).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let r = crate::simp::preprocess_impl(g, prop.clone())?;
     let prop2 = r.expr().clone();
     let proof = match r.proof_q().get() {
@@ -414,3 +417,16 @@ pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 }
 }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.dsimpCore` on v4.35: its compiled original.
+        fn held_4_35_dsimp_core(m: & mut GrindM < '_ >, e: Expr) -> Res < Expr > = "l_Lean_Meta_Grind_dsimpCore"(e, m..9);
+        /// `Lean.Meta.Grind.pushNewFact'` on v4.35: its compiled original.
+        fn held_4_35_push_new_fact_prime(g: & mut GoalM < '_ >, prop: Expr, proof: Expr, generation: Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_pushNewFact_x27"(prop, proof, generation, g..10);
+        /// `Lean.Meta.Grind.simpCore` on v4.35: its compiled original.
+        fn held_4_35_simp_core(m: & mut GrindM < '_ >, e: Expr) -> Res < SimpResult > = "l_Lean_Meta_Grind_simpCore"(e, m..9);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

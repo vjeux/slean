@@ -829,6 +829,7 @@ fn mk_pow_eq_proof(
 
 /// `EqCnstr.toExprProof c'` (`lean_cutsat_eq_cnstr_to_proof`, private `toExprProofImpl`).
 pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_eq_to_expr_proof(m, c2); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let key = c2.as_obj().clone();
     caching(m, &key, |m| {
         let c3 = c2.clone();
@@ -2312,6 +2313,7 @@ pub fn with_proof_context(
 
 /// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.
 pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_unsat_proof_to_expr_proof_safe(g, h); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     with_proof_context(g, |pm| unsat_to_expr_proof_core(pm, h))
 }
 
@@ -2428,3 +2430,14 @@ pub fn entry_unsat_proof_collect_dec_vars(
 pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
     Ok(m.ctx().ring_ctx().clone())
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof` on v4.35: its compiled original.
+        fn held_4_35_unsat_proof_to_expr_proof_safe(g: & mut GoalM < '_ >, h: UnsatProof) -> Res < Expr > = "l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_toExprProof"(h, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl` on v4.35: its compiled original.
+        fn held_4_35_eq_to_expr_proof(m: & mut PM < '_ >, c2: EqCnstr) -> Res < Expr > = "lean_cutsat_eq_cnstr_to_proof"(c2, m..12);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

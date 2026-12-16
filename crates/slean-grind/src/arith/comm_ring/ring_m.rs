@@ -104,6 +104,7 @@ pub fn get_ring_id(m: &mut RingM<'_>) -> Res<Nat> {
 
 /// `RingM.getCommRing`: the ring's record in the arithmetic state.
 pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
+    slean_version::if_4_35! { if true { return held_4_35_get_comm_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     slean_version::if_lt_4_36! {
         crate::main_result::set_last_rings_v435(s.rings().clone());
@@ -335,3 +336,12 @@ pub fn nonzero_char_q(
 ) -> lean_obj::Obj {
     nonzero_char_q_red_arg(monad.into_obj(), monad_ring.into_obj())
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.RingM.getCommRing` on v4.35: its compiled original.
+        fn held_4_35_get_comm_ring(m: & mut RingM < '_ >) -> Res < CommRing > = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRing"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

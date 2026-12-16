@@ -385,6 +385,7 @@ pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
 
 /// `isAlreadyTrue e` (through the term map's original term).
 pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_already_true(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let t = match find_term_map_inv(m.inner_mut(), &e)? {
         Some((e2, _)) => e2,
         None => e,
@@ -395,6 +396,7 @@ pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
 
 /// `isAlreadyFalse e`.
 pub fn is_already_false(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_already_false(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let t = match find_term_map_inv(m.inner_mut(), &e)? {
         Some((e2, _)) => e2,
         None => e,
@@ -906,3 +908,14 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_ineq(g, e)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isAlreadyFalse` on v4.35: its compiled original.
+        fn held_4_35_is_already_false(m: & mut OrderM < '_ >, e: Expr) -> Res < bool > = "l___private_Lean_Meta_Tactic_Grind_Order_Assert_0__Lean_Meta_Grind_Order_isAlreadyFalse"(e, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isAlreadyTrue` on v4.35: its compiled original.
+        fn held_4_35_is_already_true(m: & mut OrderM < '_ >, e: Expr) -> Res < bool > = "l___private_Lean_Meta_Tactic_Grind_Order_Assert_0__Lean_Meta_Grind_Order_isAlreadyTrue"(e, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

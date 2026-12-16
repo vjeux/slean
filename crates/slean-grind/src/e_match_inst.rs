@@ -693,6 +693,7 @@ fn with_fresh_ngen<R>(m: &mut EMatchM<'_>, x: impl FnOnce(&mut EMatchM<'_>) -> R
 
 /// `instantiateTheorem c` (private): the theorem's instance for a complete match.
 pub fn instantiate_theorem(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_instantiate_theorem(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // `withDefault do withNewMCtxDepth do withFreshNGen do …`
     let ctx2 = meta_m(m).with_transparency(
         lean_types::init::meta_types::TransparencyMode::Default,
@@ -915,3 +916,12 @@ pub fn collect_consts_with_level_mvars(
     });
     Ok(LArray::from_vec(out))
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem` on v4.35: its compiled original.
+        fn held_4_35_instantiate_theorem(m: & mut EMatchM < '_ >, c: Choice) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_instantiateTheorem"(c, m..12);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

@@ -726,6 +726,7 @@ fn int_pow(a: &Int, n: &Nat) -> Int {
 /// `lean_cutsat_propagate_nonlinear`): `x`'s nonlinear term linearized now that `y` is a
 /// constant.
 pub fn propagate_nonlinear_term(g: &mut GoalM<'_>, y: Nat, x: Nat) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_propagate_nonlinear_term(g, y, x); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if is_var_eq_const(g, &y)?.is_none() {
         return Ok(false);
     }
@@ -1490,6 +1491,7 @@ fn is_const_named(e: &Expr, n: &Name) -> bool {
 /// `internalize e parent?`: `Int` and `Nat` terms, and the embedding markers of other supported
 /// types' terms.
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_internalize(g, e, parent).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !config(g).lia() {
         return Ok(());
     }
@@ -1628,3 +1630,14 @@ pub fn entry_propagate_nat_abs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 pub fn entry_propagate_to_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_to_nat(g, &e)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Cutsat.internalize` on v4.35: its compiled original.
+        fn held_4_35_internalize(g: & mut GoalM < '_ >, e: Expr, parent: & LOption < Expr >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_internalize"(e, parent, g..10);
+        /// `Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearTermImpl` on v4.35: its compiled original.
+        fn held_4_35_propagate_nonlinear_term(g: & mut GoalM < '_ >, y: Nat, x: Nat) -> Res < bool > = "lean_cutsat_propagate_nonlinear"(y, x, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

@@ -164,6 +164,7 @@ pub fn ematch_prime(
     g: &mut GoalM<'_>,
     extra: LArray<EMatchTheorem>,
 ) -> Res<Prod<Boxed<bool>, InstanceMap>> {
+    slean_version::if_4_35! { if true { return held_4_35_ematch_prime(g, extra); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (num_instances, num_delayed) = g.with_state(|s| {
         let em = s.to_goal_state().ematch();
         (
@@ -316,3 +317,12 @@ fn profileit_goal<T: Value>(
 pub fn entry_ematch_core(g: &mut GoalM<'_>, extra: LArray<EMatchTheorem>) -> Res<InstanceMap> {
     ematch_core(g, &extra)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.ematch'` on v4.35: its compiled original.
+        fn held_4_35_ematch_prime(g: & mut GoalM < '_ >, extra: LArray < EMatchTheorem >) -> Res < Prod < Boxed < bool > , InstanceMap > > = "l_Lean_Meta_Grind_ematch_x27"(extra, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

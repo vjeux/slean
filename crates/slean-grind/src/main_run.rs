@@ -325,6 +325,7 @@ pub fn mk_result(
     params: &Params,
     failure_q: LOption<Goal>,
 ) -> Res<GrindResult> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_result(m, params, failure_q); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     use lean_types::lean::meta::sym::arith::types::StateApi as ArithStateApi;
     use lean_types::lean::meta::tactic::simp::types::{StateApi as SimpStateApi, Stats};
     use slean_core::rt::core_m::CoreOps;
@@ -386,6 +387,7 @@ slean_version::if_lt_4_37! {
 /// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
 /// `Ordering.eq` internalized.
 pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_goal_core(m, mvar_id); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     use lean_containers::{PersistentArrayExt, PersistentHashSetExt};
     use lean_types::List;
     use lean_types::init::data::queue::{Queue, QueueApi};
@@ -731,3 +733,14 @@ pub fn entry_grind_m_run(
     })
 }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.mkGoalCore` on v4.35: its compiled original.
+        fn held_4_35_mk_goal_core(m: & mut GrindM < '_ >, mvar_id: MVarId) -> Res < Goal > = "l_Lean_Meta_Grind_mkGoalCore"(mvar_id, m..9);
+        /// `Lean.Meta.Grind.mkResult` on v4.35: its compiled original.
+        fn held_4_35_mk_result(m: & mut GrindM < '_ >, params: & Params, failure_q: LOption < Goal >) -> Res < GrindResult > = "l_Lean_Meta_Grind_mkResult"(params, failure_q, m..9);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

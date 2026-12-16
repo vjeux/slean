@@ -543,6 +543,7 @@ pub fn resolve_lower_diseq_conflict(
 
 /// `processVar x`: `x`'s value under its bounds and disequalities, or the bounds' conflict.
 pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_process_var(m, x).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let x = x.clone();
     let lower = get_best_lower_q(m.inner_mut(), &x)?.get().cloned();
     let upper = get_best_upper_q(m.inner_mut(), &x)?.get().cloned();
@@ -942,3 +943,12 @@ pub fn entry_diseq_throw_unexpected(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<
 pub fn entry_eq_throw_unexpected(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<lean_obj::Obj> {
     throw_unexpected_eq(m, c)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.processVar` on v4.35: its compiled original.
+        fn held_4_35_process_var(m: & mut LinearSearchM < '_ >, x: & Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_processVar"(x, m..12);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

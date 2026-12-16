@@ -895,6 +895,7 @@ pub fn mk_grind_attr(
     ext: lean_obj::Obj,
     r#ref: Name,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_grind_attr(attr_name, min_indexable, show_info, ext, r#ref).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
     slean_version::if_ge_4_37! {
         return crate::v437::mk_grind_attr(attr_name, min_indexable, show_info, ext, r#ref);
@@ -999,3 +1000,12 @@ pub fn register_attr(
     r.modify(|map| map.insert(attr_name, ext.clone()));
     Ok(ext)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr` on v4.35: its compiled original.
+        fn held_4_35_mk_grind_attr(attr_name: Name, min_indexable: bool, show_info: bool, ext: lean_obj :: Obj, r#ref: Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr"(attr_name, min_indexable, show_info, ext, r#ref);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

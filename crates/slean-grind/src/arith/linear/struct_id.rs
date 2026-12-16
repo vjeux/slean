@@ -907,6 +907,7 @@ fn forbid(g: &mut GoalM<'_>, ty: &Expr) {
 
 /// `getStructId?.goCore? type`: the structure of a type with an `IntModule`.
 pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+    slean_version::if_4_35! { if true { return held_4_35_go_core_q(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let Some(u) = slean_meta::dec_level::exports::get_dec_level_q(meta(g), ty.clone())?
         .get()
         .cloned()
@@ -1209,6 +1210,7 @@ pub fn get_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 
 /// `getStructId? type`: `type`'s structure, created (or found absent) once and cached.
 pub fn get_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
+    slean_version::if_4_35! { if true { return held_4_35_get_struct_id_q(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !config(g).linarith() {
         return Ok(LOption::none());
     }
@@ -1378,3 +1380,14 @@ pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 fn _unused(_: TreeSet<Nat>) -> bool {
     TreeSetExt::is_empty(&TreeSet::<Nat>::empty())
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.getStructId?` on v4.35: its compiled original.
+        fn held_4_35_get_struct_id_q(g: & mut GoalM < '_ >, ty: Expr) -> Res < LOption < Nat > > = "l_Lean_Meta_Grind_Arith_Linear_getStructId_x3f"(ty, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.getStructId?.goCore?` on v4.35: its compiled original.
+        fn held_4_35_go_core_q(g: & mut GoalM < '_ >, ty: Expr) -> Res < LOption < Nat > > = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_StructId_0__Lean_Meta_Grind_Arith_Linear_getStructId_x3f_goCore_x3f"(ty, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

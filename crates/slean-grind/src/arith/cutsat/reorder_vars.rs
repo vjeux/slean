@@ -304,6 +304,7 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
 /// `reorderVars`: the variables renamed by `cmp`'s order when a variable is out of place (any
 /// on the first reordering, one with `cost₁ > 1` afterwards).
 pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_reorder_vars(g).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get(g)?;
     let n = PersistentArrayExt::size(vars(&s));
     if n == 0 {
@@ -509,3 +510,12 @@ pub fn entry_reorder_diseq_splits(m: &Obj, old2new: LArray<Nat>) -> Obj {
         })
         .into_obj()
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Cutsat.reorderVars` on v4.35: its compiled original.
+        fn held_4_35_reorder_vars(g: & mut GoalM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Cutsat_reorderVars"(g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

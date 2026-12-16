@@ -180,6 +180,7 @@ fn struct_template() -> Struct {
 
 /// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
 pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
+    slean_version::if_4_35! { if true { return held_4_35_get_struct(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let i = struct_idx(m);
     let id = m.ctx().struct_id().clone();
     let s = get_prime(m.inner_mut())?;
@@ -207,6 +208,7 @@ pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) 
 
 /// `modifyStruct f` with a Lean closure `f`.
 pub fn modify_struct(m: &mut OrderM<'_>, f: Obj) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_modify_struct(m, f).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let f = Closure::from_obj(f);
     modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
     Ok(())
@@ -315,26 +317,31 @@ pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
 
 /// `isRing`.
 pub fn is_ring(m: &mut OrderM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     Ok(get_order(m)?.ring_id_q().get().is_some())
 }
 
 /// `isPartialOrder`.
 pub fn is_partial_order(m: &mut OrderM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_partial_order(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     Ok(get_order(m)?.is_partial_inst_q().get().is_some())
 }
 
 /// `isLinearPreorder`.
 pub fn is_linear_preorder(m: &mut OrderM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_linear_preorder(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     Ok(get_order(m)?.is_linear_pre_inst_q().get().is_some())
 }
 
 /// `hasLt`.
 pub fn has_lt(m: &mut OrderM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_has_lt(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     Ok(get_order(m)?.lawful_order_lt_inst_q().get().is_some())
 }
 
 /// `isInt`: the structure's type is (pointer-equal to) `Int`.
 pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_is_int(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let o = get_order(m)?;
     let int = slean_sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
     Ok(o.r#type().ptr_eq(&int))
@@ -612,3 +619,24 @@ pub fn inst_to_string_weight() -> Obj {
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(weight_to_string_closure()));
     V.get().clone()
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Order.getStruct` on v4.35: its compiled original.
+        fn held_4_35_get_struct(m: & mut OrderM < '_ >) -> Res < Struct > = "l_Lean_Meta_Grind_Order_getStruct"(m..11);
+        /// `Lean.Meta.Grind.Order.hasLt` on v4.35: its compiled original.
+        fn held_4_35_has_lt(m: & mut OrderM < '_ >) -> Res < bool > = "l_Lean_Meta_Grind_Order_hasLt"(m..11);
+        /// `Lean.Meta.Grind.Order.isInt` on v4.35: its compiled original.
+        fn held_4_35_is_int(m: & mut OrderM < '_ >) -> Res < bool > = "l_Lean_Meta_Grind_Order_isInt"(m..11);
+        /// `Lean.Meta.Grind.Order.isLinearPreorder` on v4.35: its compiled original.
+        fn held_4_35_is_linear_preorder(m: & mut OrderM < '_ >) -> Res < bool > = "l_Lean_Meta_Grind_Order_isLinearPreorder"(m..11);
+        /// `Lean.Meta.Grind.Order.isPartialOrder` on v4.35: its compiled original.
+        fn held_4_35_is_partial_order(m: & mut OrderM < '_ >) -> Res < bool > = "l_Lean_Meta_Grind_Order_isPartialOrder"(m..11);
+        /// `Lean.Meta.Grind.Order.isRing` on v4.35: its compiled original.
+        fn held_4_35_is_ring(m: & mut OrderM < '_ >) -> Res < bool > = "l_Lean_Meta_Grind_Order_isRing"(m..11);
+        /// `Lean.Meta.Grind.Order.modifyStruct` on v4.35: its compiled original.
+        fn held_4_35_modify_struct(m: & mut OrderM < '_ >, f: Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Order_modifyStruct"(f, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

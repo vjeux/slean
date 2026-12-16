@@ -17,6 +17,7 @@ use lean_types::prelude::*;
 slean_version::if_lt_4_37! {
 /// `normalizeImp e config`: `e` normalized for E-matching patterns.
 pub fn normalize_imp(m: &mut MetaM<'_>, e: Expr, config: Config) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_normalize_imp(m, e, config); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let use_legacy = slean_version::if_else_ge_4_36!({
         crate::simp::is_legacy_normalizer(m.inner_mut())?
     } else {
@@ -70,3 +71,12 @@ slean_version::if_ge_4_37! {
         normalize_imp_c(m, e, config)
     }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.normalizeImp` on v4.35: its compiled original.
+        fn held_4_35_normalize_imp(m: & mut MetaM < '_ >, e: Expr, config: Config) -> Res < Expr > = "lean_grind_normalize"(e, config, m..4);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

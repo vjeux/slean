@@ -1640,6 +1640,7 @@ pub fn set_inconsistent(m: &mut LinearM<'_>, h: UnsatProof) -> Res<()> {
 
 /// `propagateImpEq c`: `x - y = 0` turned into the equality `a = b` of the variables' terms.
 pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_propagate_imp_eq(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     use lean_types::init::grind::ordered::linarith::PolyView;
     let p = c.p().clone();
     let (x, y) = match p.view() {
@@ -1964,3 +1965,12 @@ pub fn entry_mk_let_of_map(
         Expr::from_obj(f.apply(vec![p.clone()]))
     })
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.propagateImpEq` on v4.35: its compiled original.
+        fn held_4_35_propagate_imp_eq(m: & mut LinearM < '_ >, c: EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_propagateImpEq"(c, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

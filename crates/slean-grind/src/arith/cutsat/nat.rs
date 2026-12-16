@@ -88,6 +88,7 @@ fn nat_to_int_map(
 /// `mkNatVar e`: `(↑e, rfl)`, recorded, with `↑e` internalized before `e` is marked as a solver
 /// term.
 pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_nat_var(g, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let key = ExprPtr::mk(e.clone());
     if let Some(p) = nat_to_int_map(&get(g)?).find(&key) {
         return Ok(p.clone());
@@ -208,6 +209,7 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
 
 /// `natToInt a`: `(a', h)` with `a' : Int` maximally shared and `h : ↑a = a'`.
 pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
+    slean_version::if_4_35! { if true { return held_4_35_nat_to_int(g, a); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (b, h) = nat_to_int_aux(g, &a)?;
     let b = slean_sym::sym_m::share_common(sym(g), b)?;
     Ok(Prod::new(b, h))
@@ -362,3 +364,14 @@ static INT_ITE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
 pub fn int_ite() -> Expr {
     INT_ITE.get().clone()
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Cutsat.mkNatVar` on v4.35: its compiled original.
+        fn held_4_35_mk_nat_var(g: & mut GoalM < '_ >, e: Expr) -> Res < Prod < Expr , Expr > > = "l_Lean_Meta_Grind_Arith_Cutsat_mkNatVar"(e, g..10);
+        /// `Lean.Meta.Grind.Arith.Cutsat.natToInt` on v4.35: its compiled original.
+        fn held_4_35_nat_to_int(g: & mut GoalM < '_ >, a: Expr) -> Res < Prod < Expr , Expr > > = "l_Lean_Meta_Grind_Arith_Cutsat_natToInt"(a, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

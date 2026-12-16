@@ -231,6 +231,7 @@ pub fn mk_cnstr_q(
     lhs: Expr,
     rhs: Expr,
 ) -> Res<LOption<Cnstr<Expr>>> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_cnstr_q(m, e, kind as u8, lhs, rhs); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     if let Some(ring_id) = s.ring_id_q().get().cloned() {
         let g = m.inner_mut();
@@ -531,6 +532,7 @@ pub fn internalize_cnstr(
 
 /// `toOffsetTerm? e`: `e = a + k` through the order's ring (partial orders only).
 pub fn to_offset_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<OffsetTermResult>> {
+    slean_version::if_4_35! { if true { return held_4_35_to_offset_term_q(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     if s.is_partial_inst_q().get().is_none() {
         return Ok(LOption::none());
@@ -707,6 +709,7 @@ pub fn mk_cnstr_norm0(
     lhs: Expr,
     rhs: Expr,
 ) -> Expr {
+    slean_version::if_4_35! { if true { return held_4_35_mk_cnstr_norm0(s, ring_inst, kind as u8, lhs, rhs); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
     match kind {
         CnstrKind::Le => mk_le_norm0(&s, ring_inst, lhs, rhs),
@@ -1004,3 +1007,16 @@ pub fn to_offset_term_non_comm_ring_q(
     )?;
     Ok(LOption::some(OffsetTermResult::mk(a, k, h)))
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstr?` on v4.35: its compiled original.
+        fn held_4_35_mk_cnstr_q(m: & mut OrderM < '_ >, e: Expr, kind: u8, lhs: Expr, rhs: Expr) -> Res < LOption < Cnstr < Expr > > > = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstr_x3f"(e, kind, lhs, rhs, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstrNorm0` on v4.35: its compiled original.
+        fn held_4_35_mk_cnstr_norm0(s: Order, ring_inst: Expr, kind: u8, lhs: Expr, rhs: Expr) -> Expr = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_mkCnstrNorm0"(s, ring_inst, kind, lhs, rhs);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.toOffsetTerm?` on v4.35: its compiled original.
+        fn held_4_35_to_offset_term_q(m: & mut OrderM < '_ >, e: Expr) -> Res < LOption < OffsetTermResult > > = "l___private_Lean_Meta_Tactic_Grind_Order_Internalize_0__Lean_Meta_Grind_Order_toOffsetTerm_x3f"(e, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

@@ -18,6 +18,7 @@ use lean_types::prelude::*;
 /// `getStructId? type`: the order structure id of `type` when the `order` option is on
 /// (`Sym.Arith.classifyOrder?` classifies and caches in >= v4.36).
 pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Result<LOption<Nat>, Exception> {
+    slean_version::if_4_35! { if true { return held_4_35_get_struct_id(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !grind_ctx(g).config().order() {
         return Ok(LOption::none());
     }
@@ -36,3 +37,12 @@ pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Result<LOption<Nat>, Except
         }
     })
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Order.getStructId?` on v4.35: its compiled original.
+        fn held_4_35_get_struct_id(g: & mut GoalM < '_ >, ty: Expr) -> Result < LOption < Nat > , Exception > = "l_Lean_Meta_Grind_Order_getStructId_x3f"(ty, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

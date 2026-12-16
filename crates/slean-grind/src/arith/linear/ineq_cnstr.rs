@@ -283,6 +283,7 @@ fn app_args(e: &Expr) -> Vec<Expr> {
 /// `propagateIneq e eqTrue`: a decided `α`-inequality asserted in `α`'s structure (ordered
 /// commutative ring or int module) or `Nat` module.
 pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_propagate_ineq(g, e, eq_true).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !config(g).linarith() {
         return Ok(());
     }
@@ -351,3 +352,12 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     }
     propagate_nat_module_ineq(&mut m, e, lhs, rhs, strict, eq_true)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.propagateIneq` on v4.35: its compiled original.
+        fn held_4_35_propagate_ineq(g: & mut GoalM < '_ >, e: Expr, eq_true: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_Linear_propagateIneq"(e, eq_true, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

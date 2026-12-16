@@ -217,6 +217,7 @@ pub fn add_default_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 
 /// `checkAndAddSplitCandidate e` (private).
 pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_and_add_split_candidate(g, e).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     match e.view() {
         ExprView::App { .. } => {
             let cfg = config(g);
@@ -775,6 +776,7 @@ pub fn internalize_impl(
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_internalize_impl(g, e, generation, parent).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     with_inc_rec_depth(g, |g| {
         if already_internalized(g, &e)? {
             let e2 = e.clone();
@@ -1164,6 +1166,7 @@ name! {
 /// function applied to them internalized and equated to the gadget, then the simple
 /// implication case.
 pub fn internalize_match_cond(g: &mut GoalM<'_>, match_cond: Expr, generation: Nat) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_internalize_match_cond(g, match_cond, generation).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     mk_enode_prime(g, match_cond.clone(), &generation, false)?;
     let r = crate::match_cond::collect_match_cond_lhss_and_abstract(g, match_cond.clone())?;
     let (lhss, e2) = (r.fst().clone(), r.snd().clone());
@@ -1478,3 +1481,16 @@ slean_version::if_ge_4_37! {
         crate::simp::push_new_fact_prime(g, prop, proof, gen_)
     }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.checkAndAddSplitCandidate` on v4.35: its compiled original.
+        fn held_4_35_check_and_add_split_candidate(g: & mut GoalM < '_ >, e: Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_checkAndAddSplitCandidate"(e, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl` on v4.35: its compiled original.
+        fn held_4_35_internalize_impl(g: & mut GoalM < '_ >, e: Expr, generation: Nat, parent: LOption < Expr >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "lean_grind_internalize"(e, generation, parent, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeMatchCond` on v4.35: its compiled original.
+        fn held_4_35_internalize_match_cond(g: & mut GoalM < '_ >, match_cond: Expr, generation: Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Internalize_0__Lean_Meta_Grind_internalizeMatchCond"(match_cond, generation, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

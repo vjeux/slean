@@ -9,22 +9,27 @@ mod paps {
     lean_obj::import! {
         pub pap fn ring_get_comm_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRing___boxed" / 12;
         pub pap fn ring_modify_comm_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRing___boxed" / 13;
-        pub pap fn ring_get_comm_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRingState___boxed" / 12;
-        pub pap fn ring_modify_comm_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState___boxed" / 13;
         pub pap fn semiring_get_comm_semiring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommSemiring___boxed" / 12;
         pub pap fn semiring_modify_comm_semiring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifyCommSemiring___boxed" / 13;
         pub pap fn semiring_get_comm_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommRing___boxed" / 12;
         pub pap fn semiring_modify_comm_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifyCommRing___boxed" / 13;
-        pub pap fn semiring_get_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getSemiringState___boxed" / 12;
-        pub pap fn semiring_modify_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState___boxed" / 13;
         pub pap fn nc_ring_get_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRing___boxed" / 12;
         pub pap fn nc_ring_modify_ring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_modifyRing___boxed" / 13;
-        pub pap fn nc_ring_get_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRingState___boxed" / 12;
-        pub pap fn nc_ring_modify_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_modifyRingState___boxed" / 13;
         pub pap fn nc_semiring_get_semiring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiring___boxed" / 12;
         pub pap fn nc_semiring_modify_semiring() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_modifySemiring___boxed" / 13;
-        pub pap fn nc_semiring_get_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiringState___boxed" / 12;
-        pub pap fn nc_semiring_modify_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_modifySemiringState___boxed" / 13;
+    }
+    // The states split from their structures in v4.36 (spec 036 FR4: v4.35 has no such functions).
+    slean_version::if_ge_4_36! {
+        lean_obj::import! {
+            pub pap fn ring_get_comm_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRingState___boxed" / 12;
+            pub pap fn ring_modify_comm_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_modifyCommRingState___boxed" / 13;
+            pub pap fn semiring_get_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getSemiringState___boxed" / 12;
+            pub pap fn semiring_modify_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_modifySemiringState___boxed" / 13;
+            pub pap fn nc_ring_get_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRingState___boxed" / 12;
+            pub pap fn nc_ring_modify_ring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_modifyRingState___boxed" / 13;
+            pub pap fn nc_semiring_get_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiringState___boxed" / 12;
+            pub pap fn nc_semiring_modify_semiring_state() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_modifySemiringState___boxed" / 13;
+        }
     }
 }
 
@@ -48,22 +53,27 @@ macro_rules! instances {
 instances! {
     /// `instMonadCommRingRingM`: `⟨RingM.getCommRing, RingM.modifyCommRing⟩`.
     inst_monad_comm_ring_ring_m = (ring_get_comm_ring, ring_modify_comm_ring);
-    /// `instMonadCommRingStateRingM`: `⟨RingM.getCommRingState, RingM.modifyCommRingState⟩`.
-    inst_monad_comm_ring_state_ring_m = (ring_get_comm_ring_state, ring_modify_comm_ring_state);
     /// `instMonadCommSemiringSemiringM`.
     inst_monad_comm_semiring_semiring_m = (semiring_get_comm_semiring, semiring_modify_comm_semiring);
     /// `instMonadCommRingSemiringM`.
     inst_monad_comm_ring_semiring_m = (semiring_get_comm_ring, semiring_modify_comm_ring);
-    /// `instMonadSemiringStateSemiringM`.
-    inst_monad_semiring_state_semiring_m = (semiring_get_semiring_state, semiring_modify_semiring_state);
     /// `instMonadRingNonCommRingM`.
     inst_monad_ring_non_comm_ring_m = (nc_ring_get_ring, nc_ring_modify_ring);
-    /// `instMonadRingStateNonCommRingM`.
-    inst_monad_ring_state_non_comm_ring_m = (nc_ring_get_ring_state, nc_ring_modify_ring_state);
     /// `instMonadSemiringNonCommSemiringM`.
     inst_monad_semiring_non_comm_semiring_m = (nc_semiring_get_semiring, nc_semiring_modify_semiring);
-    /// `instMonadSemiringStateNonCommSemiringM`.
-    inst_monad_semiring_state_non_comm_semiring_m = (nc_semiring_get_semiring_state, nc_semiring_modify_semiring_state);
+}
+// The state instances (v4.36: spec 036 FR4).
+slean_version::if_ge_4_36! {
+    instances! {
+        /// `instMonadCommRingStateRingM`: `⟨RingM.getCommRingState, RingM.modifyCommRingState⟩`.
+        inst_monad_comm_ring_state_ring_m = (ring_get_comm_ring_state, ring_modify_comm_ring_state);
+        /// `instMonadSemiringStateSemiringM`.
+        inst_monad_semiring_state_semiring_m = (semiring_get_semiring_state, semiring_modify_semiring_state);
+        /// `instMonadRingStateNonCommRingM`.
+        inst_monad_ring_state_non_comm_ring_m = (nc_ring_get_ring_state, nc_ring_modify_ring_state);
+        /// `instMonadSemiringStateNonCommSemiringM`.
+        inst_monad_semiring_state_non_comm_semiring_m = (nc_semiring_get_semiring_state, nc_semiring_modify_semiring_state);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -341,11 +351,14 @@ pub fn entry_get_var_nc_ring_lam(
     Ok(vars_get_bang(inst, vars, x))
 }
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 mod get_var_paps {
     lean_obj::import! {
         pub pap fn ring_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM___lam__0___boxed" / 14;
         pub pap fn nc_ring_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM___lam__0___boxed" / 14;
     }
+}
 }
 
 fn inst_inhabited_expr() -> Obj {
@@ -355,18 +368,24 @@ fn inst_inhabited_expr() -> Obj {
         .into_obj()
 }
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadGetVarRingM` (a one-field class: the closure), built once.
 pub fn inst_monad_get_var_ring_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_paps::ring_lam(inst_inhabited_expr()).into_obj());
     V.get().clone()
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadGetVarNonCommRingM`, built once.
 pub fn inst_monad_get_var_non_comm_ring_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_paps::nc_ring_lam(inst_inhabited_expr()).into_obj());
     V.get().clone()
+}
 }
 
 /// `Linear.instMonadGetVarLinearM`'s lambda: `getVar x := return (← getRingState).vars[x]!`, where
@@ -387,18 +406,24 @@ pub fn entry_get_var_linear_lam(
     Ok(vars_get_bang(inst, vars, x))
 }
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 mod get_var_linear_paps {
     lean_obj::import! {
         pub pap fn lam(get_ring_state: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1___boxed" / 15;
     }
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `Linear.instMonadGetVarLinearM`, built once (the lambda's unused closure parameter fixed to a
 /// unit placeholder).
 pub fn inst_monad_get_var_linear_m() -> Obj {
     static V: LeanLazy<Obj> =
         LeanLazy::new(|| get_var_linear_paps::lam(Obj::boxed(0), inst_inhabited_expr()).into_obj());
     V.get().clone()
+}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -479,12 +504,17 @@ pub fn entry_mk_var_ring_lam(
     Ok(ring_mk_var_core(m, e)?.into_obj())
 }
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 mod mk_var_paps {
     lean_obj::import! {
         pub pap fn ring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarRingM___lam__0___boxed" / 18;
     }
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadMkVarRingM` (a one-field class: the closure), built once; the lambda's five
 /// dictionary parameters are unit placeholders.
 pub fn inst_monad_mk_var_ring_m() -> Obj {
@@ -493,6 +523,7 @@ pub fn inst_monad_mk_var_ring_m() -> Obj {
         mk_var_paps::ring_lam(u(), u(), u(), u(), u()).into_obj()
     });
     V.get().clone()
+}
 }
 
 /// `mkVarCore`/`mkSVarCore`'s lookup over a state's `vars`/`varMap`: `Ok` with `e`'s known
@@ -676,6 +707,8 @@ pub fn entry_mk_var_nc_semiring_lam(
     Ok(var.into_obj())
 }
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 mod mk_var_paps2 {
     lean_obj::import! {
         pub pap fn semiring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarSemiringM___lam__0___boxed" / 18;
@@ -683,7 +716,10 @@ mod mk_var_paps2 {
         pub pap fn nc_semiring_lam(a: lean_obj::Obj, b: lean_obj::Obj, c: lean_obj::Obj, d: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommSemiringM___lam__0___boxed" / 18;
     }
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadMkVarSemiringM`, built once (dictionary parameters as unit placeholders).
 pub fn inst_monad_mk_var_semiring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
@@ -692,7 +728,10 @@ pub fn inst_monad_mk_var_semiring_m() -> Obj {
     });
     V.get().clone()
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadMkVarNonCommRingM`, built once.
 pub fn inst_monad_mk_var_non_comm_ring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
@@ -701,7 +740,10 @@ pub fn inst_monad_mk_var_non_comm_ring_m() -> Obj {
     });
     V.get().clone()
 }
+}
 
+// v4.36's instance (spec 036 FR4: v4.35 has not its compiled lambda).
+slean_version::if_ge_4_36! {
 /// `instMonadMkVarNonCommSemiringM`, built once.
 pub fn inst_monad_mk_var_non_comm_semiring_m() -> Obj {
     static V: LeanLazy<Obj> = LeanLazy::new(|| {
@@ -709,4 +751,5 @@ pub fn inst_monad_mk_var_non_comm_semiring_m() -> Obj {
         mk_var_paps2::nc_semiring_lam(u(), u(), u(), u(), u()).into_obj()
     });
     V.get().clone()
+}
 }

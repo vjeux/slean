@@ -594,6 +594,7 @@ pub fn get_ring_q(
 pub fn linear_m_get_ring(
     m: &mut LinearM<'_>,
 ) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
+    slean_version::if_4_35! { if true { return held_4_35_linear_m_get_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     match get_ring_q(m)? {
         Some(r) => Ok(r),
         None => {
@@ -667,3 +668,12 @@ pub fn entry_with_ring_m(m: &mut LinearM<'_>, x: Obj) -> Res<Obj> {
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.LinearM.getRing` on v4.35: its compiled original.
+        fn held_4_35_linear_m_get_ring(m: & mut LinearM < '_ >) -> Res < lean_types :: lean :: meta :: sym :: arith :: types :: Ring > = "l_Lean_Meta_Grind_Arith_Linear_LinearM_getRing"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----
