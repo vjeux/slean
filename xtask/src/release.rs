@@ -700,6 +700,23 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
         }
     }
+    // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from Lean's own
+    // source tarball, pinned and verified, not from the stock copy.
+    let minor = slean_version::LeanMinor::parse(&tag.lean)?;
+    if minor.default_version_str() != tag.lean {
+        return Err(format!(
+            "spec 035 FR4: no pinned source tarball of Lean v{} (v{} is pinned)",
+            tag.lean,
+            minor.default_version_str()
+        ));
+    }
+    let lean_source = crate::lean_src::ensure(minor)?;
+    let sources = crate::release_src::install(&lean_source, &stage, &tag.lean, platform)?;
+    eprintln!(
+        "release: Lean v{}'s {sources} source files, headers, licenses and leanmake from its source tarball (sha256 {})",
+        tag.lean,
+        minor.source_tarball_sha256()
+    );
     // spec 035 FR8, spec 038 FR2: Lean core as one value store, `lib/lean/.store.slean`, which `lean`
     // reads in place (its regions mapped from the machine-local cache): no `.olean` in lib/lean.
     let core = if args.has("core-store") {
@@ -745,6 +762,7 @@ fn build(args: &Args) -> Result<(), String> {
         "source": source,
         "clean": clean,
         "stock": stock_version,
+        "lean_source": minor.source_tarball_sha256(),
         "core_store": core,
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;

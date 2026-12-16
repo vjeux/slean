@@ -82,6 +82,7 @@ mod record_added;
 mod record_report;
 mod refscan;
 mod release;
+mod release_src;
 mod remaining;
 mod repl_bench;
 mod repl_diff;

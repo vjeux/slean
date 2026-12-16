@@ -35,7 +35,6 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 /// `src/Init.lean`, `src/Init/`, `src/Std.lean`, `src/Std/`, `src/Lean.lean`, `src/Lean/`,
 /// `src/lake/Lake.lean`, `src/lake/Lake/`). Never hits the network when a verified copy is
 /// already cached.
-#[allow(dead_code)]
 pub fn ensure(minor: LeanMinor) -> Result<PathBuf, String> {
     ensure_in(minor, &default_cache_root()?, false)
 }
@@ -96,7 +95,7 @@ fn ensure_from(
     if !is_verified(&staging, pin.sha256) {
         let _ = std::fs::remove_dir_all(&staging);
         return Err(format!(
-            "lean-src ({}): extracted tree missing LICENSE, src/Init.lean, src/Std.lean, src/Lean.lean, or src/lake/Lake.lean",
+            "lean-src ({}): extracted tree missing LICENSE, src/Init.lean, src/Std.lean, src/Lean.lean, src/lake/Lake.lean, or src/lean.mk.in",
             pin.version
         ));
     }
@@ -135,10 +134,14 @@ pub fn is_verified(dir: &Path, expected_sha256: &str) -> bool {
         && dir.join("src/Std.lean").is_file()
         && dir.join("src/Lean.lean").is_file()
         && dir.join("src/lake/Lake.lean").is_file()
+        // spec 035 FR4: an extraction from before the release files were extracted too is extracted again.
+        && dir.join("src/lean.mk.in").is_file()
 }
 
 /// Whether a relative path inside the Lean repository should be extracted for zero-elan builds
-/// (`LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`).
+/// (`LICENSE`, `src/Init*`, `src/Std*`, `src/Lean*`, and `src/lake/**`), and for a release (spec 035 FR4)
+/// `LICENSES`, `src/include/lean/**`, the `config.h`, `version.h` and `lean.mk` templates, `leanmake`
+/// and every `.md` file of `src/`.
 fn wanted_rel(rel: &Path) -> bool {
     let s = rel.to_string_lossy();
     s == "LICENSE"
@@ -151,6 +154,19 @@ fn wanted_rel(rel: &Path) -> bool {
         || s.starts_with("src/Lean")
         || s == "src/lake"
         || s.starts_with("src/lake/")
+        // spec 035 FR4, DEC-9: what a release takes from Lean's sources rather than a stock
+        // toolchain: the licenses, the hand-written headers, the templates Lean's build fills in,
+        // `leanmake`, and the `.md` files Lean installs beside its sources.
+        || s == "LICENSES"
+        || s == "src/include"
+        || s == "src/include/lean"
+        || s.starts_with("src/include/lean/")
+        || s == "src/config.h.in"
+        || s == "src/version.h.in"
+        || s == "src/lean.mk.in"
+        || s == "src/bin"
+        || s == "src/bin/leanmake"
+        || (s.starts_with("src/") && s.ends_with(".md"))
 }
 
 /// Validate a tar entry path under expected top-level prefix `lean4-<version>/`, returning the
@@ -394,6 +410,26 @@ mod tests {
                     tar::EntryType::Regular,
                     b"// should not be extracted\n",
                 ),
+                (
+                    "lean4-4.36.0/src/lean.mk.in",
+                    tar::EntryType::Regular,
+                    b"LEAN_AR = @CMAKE_AR@\n",
+                ),
+                (
+                    "lean4-4.36.0/src/include/lean/lean.h",
+                    tar::EntryType::Regular,
+                    b"#pragma once\n",
+                ),
+                (
+                    "lean4-4.36.0/src/cmake/Modules/README.md",
+                    tar::EntryType::Regular,
+                    b"modules\n",
+                ),
+                (
+                    "lean4-4.36.0/LICENSES",
+                    tar::EntryType::Regular,
+                    b"third parties\n",
+                ),
             ],
         );
         let sha = sha256_file(&tgz).unwrap();
@@ -420,6 +456,15 @@ mod tests {
         assert!(dir.join("src/lake/Lake/DSL.lean").is_file());
         assert!(!dir.join("src/runtime/ignore.cpp").exists());
         assert!(!dir.join("src/runtime").exists());
+        // spec 035 FR4: and what a release takes from Lean's sources.
+        for f in [
+            "src/lean.mk.in",
+            "src/include/lean/lean.h",
+            "src/cmake/Modules/README.md",
+            "LICENSES",
+        ] {
+            assert!(dir.join(f).is_file(), "{f}");
+        }
 
         // Delete the source tarball AND pass a nonexistent curl binary: a verified cache hit MUST
         // succeed offline without touching curl or the network.
