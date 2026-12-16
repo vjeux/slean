@@ -76,6 +76,55 @@ defaultFacets = ["leanArts"]
     )
 }
 
+/// spec 004 FR31: the sources Lean's build configures before compiling them (`configure_file(...
+/// @ONLY)`): `Leanc.lean`, with `LEANC_CC` the clang beside `leanc` (`ROOT/bin/clang`, as in Lean's
+/// release: its `Leanc.olean` holds that string). The others are compiled as they are.
+const CONFIGURED: &[(&str, &[(&str, &str)])] = &[("Leanc.lean", &[("LEANC_CC", "ROOT/bin/clang")])];
+
+/// `src` as Lean's build compiles it: a directory in `out` whose entries link to `src`'s, but the
+/// files Lean configures ([`CONFIGURED`]), written there configured (a placeholder left over
+/// fails). The configured file is rewritten only when its text changes, so a rebuild finds it as
+/// it was.
+pub(crate) fn configured_src(src: &Path, out: &Path) -> Result<PathBuf, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let dir = out.join("src");
+    std::fs::create_dir_all(&dir).map_err(|e| io(&dir, e))?;
+    let entries = std::fs::read_dir(src).map_err(|e| io(src, e))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| io(src, e))?;
+        let name = entry.file_name();
+        let to = dir.join(&name);
+        match CONFIGURED
+            .iter()
+            .find(|(f, _)| std::ffi::OsStr::new(f) == name)
+        {
+            Some((_, vars)) => {
+                let text =
+                    std::fs::read_to_string(entry.path()).map_err(|e| io(&entry.path(), e))?;
+                let text = crate::release_src::fill(&text, vars)
+                    .map_err(|e| format!("{}: {e}", entry.path().display()))?;
+                if to.is_symlink() {
+                    std::fs::remove_file(&to).map_err(|e| io(&to, e))?;
+                }
+                if std::fs::read_to_string(&to).ok().as_deref() != Some(text.as_str()) {
+                    std::fs::write(&to, &text).map_err(|e| io(&to, e))?;
+                }
+            }
+            None => {
+                if std::fs::read_link(&to).ok().as_deref() != Some(entry.path().as_path()) {
+                    if to.is_dir() && !to.is_symlink() {
+                        std::fs::remove_dir_all(&to).map_err(|e| io(&to, e))?;
+                    } else if to.symlink_metadata().is_ok() {
+                        std::fs::remove_file(&to).map_err(|e| io(&to, e))?;
+                    }
+                    crate::util::symlink_any(&entry.path(), &to).map_err(|e| io(&to, e))?;
+                }
+            }
+        }
+    }
+    Ok(dir)
+}
+
 /// The release's files of a module that its `.slean` replaces.
 const REPLACED: &[&str] = &[
     ".olean",
@@ -139,8 +188,11 @@ pub(crate) fn build_and_install(
         let _ = std::fs::remove_dir_all(&build);
         let _ = std::fs::remove_dir_all(out.join(".lake"));
     }
-    std::fs::write(out.join("lakefile.toml"), lakefile(src, &build))
-        .map_err(|e| io(&out.join("lakefile.toml"), e))?;
+    std::fs::write(
+        out.join("lakefile.toml"),
+        lakefile(&configured_src(src, out)?, &build),
+    )
+    .map_err(|e| io(&out.join("lakefile.toml"), e))?;
     let bin = toolchain.join("bin");
     let path = std::env::join_paths(
         std::iter::once(bin.clone()).chain(["/usr/bin", "/bin"].map(PathBuf::from)),
@@ -257,6 +309,42 @@ mod tests {
             Some("cold-tail-trace=/tmp/trace".into())
         );
         assert_eq!(names(env), ["PATH", "HOME", "SLEAN_LOG"]);
+    }
+
+    /// spec 004 FR31: the library is compiled from Lean's sources as its build configures them:
+    /// `Leanc.lean`'s `@LEANC_CC@` is the clang beside `leanc`, every other entry a link to the
+    /// pinned sources; a placeholder left over fails.
+    #[test]
+    fn leanc_is_configured_as_leans_build_does() {
+        let base = std::env::temp_dir().join(format!("slean-library-src-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (src, out) = (base.join("src"), base.join("out"));
+        std::fs::create_dir_all(src.join("Init")).unwrap();
+        std::fs::write(src.join("Init.lean"), "import Init.Core\n").unwrap();
+        std::fs::write(src.join("Init/Core.lean"), "prelude\n").unwrap();
+        std::fs::write(
+            src.join("Leanc.lean"),
+            "let mut cc := \"@LEANC_CC@\".replace \"ROOT\" root.toString\n",
+        )
+        .unwrap();
+        let dir = super::configured_src(&src, &out).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("Leanc.lean")).unwrap(),
+            "let mut cc := \"ROOT/bin/clang\".replace \"ROOT\" root.toString\n"
+        );
+        assert_eq!(
+            std::fs::read_link(dir.join("Init")).unwrap(),
+            src.join("Init")
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("Init/Core.lean")).unwrap(),
+            "prelude\n"
+        );
+        // Again: nothing to redo.
+        assert_eq!(super::configured_src(&src, &out).unwrap(), dir);
+        std::fs::write(src.join("Leanc.lean"), "\"@LEANC_FLAGS@\"\n").unwrap();
+        assert!(super::configured_src(&src, &out).is_err());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 004 FR31: the bootstrap package names Lean's nine libraries, Lean's options and Lean

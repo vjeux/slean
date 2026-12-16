@@ -30,7 +30,7 @@ const OWNED: [&str; 10] = [
 
 /// `template` with every `@NAME@` of `vars` replaced; a placeholder left over is an error, so a
 /// Lean version whose templates grew one fails the build rather than shipping it unfilled.
-fn fill(template: &str, vars: &[(&str, &str)]) -> Result<String, String> {
+pub(crate) fn fill(template: &str, vars: &[(&str, &str)]) -> Result<String, String> {
     let mut out = template.to_string();
     for (name, value) in vars {
         out = out.replace(&format!("@{name}@"), value);
