@@ -182,6 +182,13 @@ pub struct Report {
 }
 
 /// Seconds as `12.3s` or `4m05s`.
+/// The cores a run kept busy on average: its CPU time (user + system) over its wall time; none for
+/// a run that recorded no CPU time.
+pub fn parallelism(r: &SideRun) -> Option<f64> {
+    let cpu = r.usage.user_s + r.usage.sys_s;
+    (cpu > 0.0 && r.usage.wall_s > 0.0).then(|| cpu / r.usage.wall_s)
+}
+
 pub fn secs(s: f64) -> String {
     if s < 60.0 {
         format!("{s:.1}s")
@@ -223,9 +230,10 @@ impl Report {
         if self.out_of_the_box {
             s.push_str("Out of the box (spec 041 FR18): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
+        let mut pars: Vec<(f64, f64)> = vec![];
         let mut noop_speedups = vec![];
         let mut instr_ratios = vec![];
         for p in &self.packages {
@@ -260,6 +268,10 @@ impl Report {
             let speedup = p.speedup();
             if let Some(x) = speedup {
                 speedups.push(x);
+                // The cores each side kept busy, for the same agreeing packages (FR6).
+                if let (Some(a), Some(b)) = (r.and_then(parallelism), sl.and_then(parallelism)) {
+                    pars.push((a, b));
+                }
             }
             let noop_speedup = p.noop_speedup();
             if let Some(x) = noop_speedup {
@@ -279,7 +291,7 @@ impl Report {
                     .unwrap_or_else(|| "-".into())
             };
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 p.name,
                 p.category,
                 p.verdict.as_str(),
@@ -295,6 +307,12 @@ impl Report {
                     .unwrap_or_else(|| "-".into()),
                 speedup
                     .map(|x| format!("{x:.2}x"))
+                    .unwrap_or_else(|| "-".into()),
+                r.and_then(parallelism)
+                    .map(|x| format!("{x:.1}"))
+                    .unwrap_or_else(|| "-".into()),
+                sl.and_then(parallelism)
+                    .map(|x| format!("{x:.1}"))
                     .unwrap_or_else(|| "-".into()),
                 r.map(|r| gb(r.usage.max_rss_kb))
                     .unwrap_or_else(|| "-".into()),
@@ -323,6 +341,18 @@ impl Report {
             s.push_str(&format!(
                 "\nGeometric mean speedup over the {} agreeing packages (reference wall / slean wall, best run per side): {g:.3}x\n",
                 speedups.len()
+            ));
+        }
+        if !pars.is_empty() {
+            // A wall-time speedup is per machine; when the sides keep different numbers of cores
+            // busy (a scheduler that fans out past the run's job count), it is not per core.
+            let mean =
+                |f: fn(&(f64, f64)) -> f64| pars.iter().map(f).sum::<f64>() / pars.len() as f64;
+            s.push_str(&format!(
+                "\nCores kept busy (CPU ÷ wall, best run per side) over those packages: reference {:.1}, slean {:.1} on average (at most {:.1}); a speedup measured with more cores busy is per machine, not per core: the instruction ratio below is the per-work measure.\n",
+                mean(|p| p.0),
+                mean(|p| p.1),
+                pars.iter().map(|p| p.1).fold(0.0, f64::max)
             ));
         }
         if let Some(g) = geomean(&noop_speedups) {
@@ -790,6 +820,57 @@ mod tests {
         }
         assert_eq!(geomean(&[]), None);
         assert_eq!(secs(125.0), "2m05s");
+    }
+
+    /// spec 041 FR6: the report shows the cores each side kept busy (CPU ÷ wall) next to the
+    /// wall times, and their averages over the agreeing packages, so a speedup earned by keeping
+    /// more cores busy is not read as a per-core one (lean-us-law, Dec 15: 17.5x in wall with
+    /// stock at 8.5 cores and slean at 92).
+    #[test]
+    fn cores_kept_busy_are_shown_next_to_wall_times() {
+        let r = |wall: f64, cpu: f64| {
+            let mut x = run(wall, 0);
+            x.usage.user_s = cpu;
+            x
+        };
+        let p = PackageResult {
+            name: "x/law".into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::LeanMatch,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r(3985.0, 33869.0)],
+            reference_cached: false,
+            slean: vec![r(228.0, 20921.0)],
+            olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
+            notes: vec![],
+        };
+        assert_eq!(parallelism(&run(10.0, 0)), None);
+        let rep = Report {
+            tier: "law".into(),
+            manifest: "m.json".into(),
+            reference: "Lean (version 4.36.0)".into(),
+            slean: Some("abc".into()),
+            jobs: 8,
+            rounds: 1,
+            cpus: None,
+            machine: machine(),
+            started_utc: "2026-12-15T07:00:00Z".into(),
+            out_of_the_box: true,
+            ab_env: vec![],
+            packages: vec![p],
+        };
+        let md = rep.markdown();
+        assert!(md.contains("| 17.48x | 8.5 | 91.8 |"), "{md}");
+        assert!(
+            md.contains("reference 8.5, slean 91.8 on average (at most 91.8)"),
+            "{md}"
+        );
     }
 
     /// spec 041 FR23: the A/B table compares the same round of both modes (the last one both
