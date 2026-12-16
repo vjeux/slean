@@ -120,6 +120,7 @@ fn run() {
     let mut read_only = false;
     let mut digest = false;
     let mut slowest = 0usize;
+    let mut progress: Option<u64> = None;
     let mut only_names: Vec<String> = Vec::new();
     let mut it = args.iter().peekable();
     // `slean check`'s subcommand, so kbench can run this binary as it runs `slean`.
@@ -143,6 +144,13 @@ fn run() {
                     .cloned()
                     .unwrap_or_else(|| usage("--only needs a declaration name")),
             ),
+            "--progress" => {
+                progress = Some(
+                    it.next()
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or_else(|| usage("--progress needs a period in seconds")),
+                );
+            }
             "--slowest" => {
                 slowest = it
                     .next()
@@ -224,7 +232,7 @@ fn run() {
                 .collect()
         }),
         slowest,
-        progress: None,
+        progress,
         keep_going: false,
         theorem_values: cold_values,
         renovation: renovation_of(&export),
@@ -268,7 +276,7 @@ fn run() {
 
 fn usage(msg: &str) -> ! {
     eprintln!(
-        "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]\n{msg}"
+        "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{msg}"
     );
     std::process::exit(2);
 }
