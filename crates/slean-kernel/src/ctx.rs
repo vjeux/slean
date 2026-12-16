@@ -22,6 +22,18 @@ use slean_term::{ExprId, FVarId, Local};
 
 use crate::tc::{Checker, LocalDecl, R};
 
+/// What a context decides about unfolding the head of a term `whnf` reached
+/// ([`ReduceCtx::delta`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delta {
+    /// The kernel's delta: the definition's value (or [`ReduceCtx::unfold`]'s body).
+    Kernel,
+    /// The term unfolds to this one, which `whnf` goes on reducing.
+    To(ExprId),
+    /// The term does not unfold: it is the weak head normal form.
+    Stop,
+}
+
 /// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
 pub const FOREIGN_FVAR: u32 = 1 << 31;
@@ -31,6 +43,11 @@ pub trait ReduceCtx: Sized {
     /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
     /// fact is cached by its terms alone and no question declines on one.
     const MVARS: bool = false;
+
+    /// The kernel's recursor and quotient rules apply to an application whose head
+    /// `whnf_core` left unchanged. Off, the context reduces recursors and quotients itself
+    /// ([`ReduceCtx::reduce_app`], Meta's `reduceRec` and `reduceQuotRec`).
+    const KERNEL_RECURSORS: bool = true;
 
     /// Free variables with [`FOREIGN_FVAR`] are declared by the context
     /// ([`ReduceCtx::foreign_local_decl`]).
@@ -101,6 +118,14 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
         Ok(None)
+    }
+
+    /// How `whnf` unfolds `e`, the weak head normal form of `whnf_core` that no natural number
+    /// operation reduced: Meta's `unfoldDefinition?` (smart unfolding, which unfolds only when
+    /// the marked matches of the `_sunfold` body reduce; a matcher, which delta never unfolds).
+    #[inline(always)]
+    fn delta(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Delta> {
+        Ok(Delta::Kernel)
     }
 
     /// The structure `x` of a projection reduced the context's way before the projection is
