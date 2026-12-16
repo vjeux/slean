@@ -24,39 +24,22 @@ fn fp(o: &Obj) -> FilePath {
 }
 
 /// The path `base` joined with each of `rels`, normalized, in turn (`joinRelative dir (normalize
-/// rel)`), as a string. Each thread keeps the ones it joined, by the strings they come from (spec 031
-/// FR85 step 2.1: every module's files ask for the same few directories, its `oleanFile`,
-/// `traceFile`, ...; `joinRelative` and `normalize` are functions of their strings).
+/// rel)`), as a string: on the paths' strings, no Lean object made (every module's files ask for
+/// the same few directories, its `oleanFile`, `traceFile`, ...).
 pub(crate) fn joined(base: &Obj, rels: &[&Obj]) -> String {
-    type Joined = Vec<(Vec<String>, String)>;
-    thread_local! {
-        static JOINED: std::cell::RefCell<Joined> = const { std::cell::RefCell::new(Vec::new()) };
-    }
-    let key: Vec<&str> = std::iter::once(base)
-        .chain(rels.iter().copied())
-        .map(|o| FilePath::cast_ref(o).to_string().as_str())
-        .collect();
-    let hit = JOINED.with(|j| {
-        j.borrow()
-            .iter()
-            .find(|(k, _)| k.len() == key.len() && k.iter().zip(&key).all(|(a, b)| a == b))
-            .map(|(_, v)| v.clone())
-    });
-    if let Some(hit) = hit {
-        return hit;
-    }
-    let mut dir = fp(base);
+    use crate::util::file_path::{Joined, join_relative_str};
+    let mut dir = FilePath::cast_ref(base).to_string().as_str().to_string();
     for rel in rels {
-        dir = join_relative_port(dir, normalize(fp(rel)));
+        let rel =
+            crate::util::path_ops::normalize_str(FilePath::cast_ref(rel).to_string().as_str())
+                .into_owned();
+        dir = match join_relative_str(&dir, &rel) {
+            Joined::First => dir,
+            Joined::Second => rel,
+            Joined::Both(joined) => joined,
+        };
     }
-    let out = dir.to_string().as_str().to_string();
-    JOINED.with(|j| {
-        let mut j = j.borrow_mut();
-        if j.len() < 64 {
-            j.push((key.iter().map(|s| s.to_string()).collect(), out.clone()));
-        }
-    });
-    out
+    dir
 }
 
 /// `pkg.dir` joined with the configuration's field `i`, normalized.
@@ -611,9 +594,9 @@ mod tests {
         FilePath::mk(LString::new(s)).into_obj()
     }
 
-    /// spec 031 FR85 step 2.1: a package's directories joined once per thread are the joins
-    /// themselves (`joinRelative` of the normalized parts), the same again when asked again,
-    /// distinct for distinct parts.
+    /// spec 031 FR85 step 2.1: a package's directories joined on their strings are the joins of
+    /// the Lean paths themselves (`joinRelative` of the normalized parts): relative parts, an
+    /// absolute part, and `.` on either side.
     #[test]
     fn joined_directories_are_lakes_joins() {
         let (dir, build, lib) = (path("/w/pkg"), path(".lake/build"), path("lib/lean"));
@@ -627,5 +610,7 @@ mod tests {
         assert_eq!(joined(&dir, &[&build]), "/w/pkg/.lake/build");
         assert_ne!(joined(&path("/w/other"), &[&build, &lib]), first);
         assert_eq!(joined(&dir, &[&path("/abs/build")]), "/abs/build");
+        assert_eq!(joined(&dir, &[&path(".")]), "/w/pkg");
+        assert_eq!(joined(&path("."), &[&build]), ".lake/build");
     }
 }

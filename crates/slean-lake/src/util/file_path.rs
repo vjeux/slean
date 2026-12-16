@@ -20,8 +20,7 @@ fn is_sep_char(c: char, windows: bool) -> bool {
 }
 
 fn is_abs_bytes(p: &[u8], windows: bool) -> bool {
-    p.first().is_some_and(|&b| is_sep_byte(b, windows))
-        || (windows && p.len() >= 2 && p[1] == b':')
+    p.first().is_some_and(|&b| is_sep_byte(b, windows)) || (windows && p.len() >= 2 && p[1] == b':')
 }
 
 /// `relPathFrom root path`: `path` without the prefix `root` and the character after it, or
@@ -76,19 +75,33 @@ pub fn join_relative(a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
 
 /// `Lake.joinRelative` (spec 035 FR11: honors Windows drive-letter & backslash absolute paths).
 pub fn join_relative_port(a: FilePath, b: FilePath) -> FilePath {
-    let b_bytes = b.to_string().as_bytes();
-    let b_is_dot = b_bytes == b".";
-    let a_is_dot = a.to_string().as_bytes() == b".";
-    let b_is_absolute = is_abs_bytes(b_bytes, cfg!(windows));
-    if b_is_dot {
-        return a;
+    match join_relative_str(a.to_string().as_str(), b.to_string().as_str()) {
+        Joined::First => a,
+        Joined::Second => b,
+        Joined::Both(joined) => FilePath::mk(LString::new(&joined)),
     }
-    if a_is_dot || b_is_absolute {
-        return b;
+}
+
+/// [`join_relative_port`]'s answer on the paths' strings.
+pub(crate) enum Joined {
+    /// The first path itself (the second is `.`).
+    First,
+    /// The second path itself (the first is `.`, or the second is absolute).
+    Second,
+    /// Both, with the platform's separator between them.
+    Both(String),
+}
+
+/// `Lake.joinRelative a b` on strings ([`join_relative_port`]'s rules).
+pub(crate) fn join_relative_str(a: &str, b: &str) -> Joined {
+    if b == "." {
+        return Joined::First;
+    }
+    if a == "." || is_abs_bytes(b.as_bytes(), cfg!(windows)) {
+        return Joined::Second;
     }
     let sep = if cfg!(windows) { "\\" } else { "/" };
-    let joined = [a.to_string().as_str(), sep, b.to_string().as_str()].concat();
-    FilePath::mk(LString::new(&joined))
+    Joined::Both([a, sep, b].concat())
 }
 
 /// `modOfFilePath`'s `removeExts`: the path up to its last component's first `.` (scanning
