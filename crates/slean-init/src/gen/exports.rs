@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 31067c77729bcd62
+//! ports.txt fingerprint: 270eec1e2b9a0bfb
 
 lean_obj::export! {
     module init = "Init";
@@ -1631,8 +1631,13 @@ lean_obj::export! {
         l_strictOr___boxed = lean_strict_or(u8, u8) -> u8; // strictOr (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Task_Priority_dedicated, l_Task_Priority_default, l_Task_Priority_max, l_instInhabitedNonScalar, l_instInhabitedNonScalar_default, l_instInhabitedPNonScalar, l_instInhabitedPNonScalar_default, l_instInhabitedPUnit, l_instInhabitedProp, l_instInhabitedTrue, l_instTransIff];
-    scalar_globals [l_instDecidableFalse: u8, l_instDecidableTrue: u8];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Task_Priority_default "Task.Priority.default", constant l_Task_Priority_max "Task.Priority.max", constant l_Task_Priority_dedicated "Task.Priority.dedicated", constant l_instTransIff "instTransIff", constant l_instDecidableTrue "instDecidableTrue" u8, constant l_instDecidableFalse "instDecidableFalse" u8, constant l_instInhabitedProp "instInhabitedProp", constant l_instInhabitedNonScalar_default "instInhabitedNonScalar.default", constant l_instInhabitedNonScalar "instInhabitedNonScalar", constant l_instInhabitedPNonScalar_default "instInhabitedPNonScalar.default", constant l_instInhabitedPNonScalar "instInhabitedPNonScalar", constant l_instInhabitedTrue "instInhabitedTrue", constant l_instInhabitedPUnit "instInhabitedPUnit"] meta [];
+    global l_instInhabitedNonScalar = crate::derived::inst_inhabited_non_scalar;
+    global l_instInhabitedNonScalar_default = crate::derived::inst_inhabited_non_scalar_default;
+    global l_instInhabitedPNonScalar = crate::derived::inst_inhabited_pnon_scalar;
+    global l_instInhabitedPNonScalar_default = crate::derived::inst_inhabited_pnon_scalar_default;
     port "instBEqOption.beq" = crate::derived::inst_beq_option_beq {
         fn l_instBEqOption_beq(x0: _ O, x1: lean_types::init::prelude::BEq<lean_obj::Obj>, x2: lean_types::Option<lean_obj::Obj>, x3: lean_types::Option<lean_obj::Obj>) -> bool;
         boxed l_instBEqOption_beq___boxed;
@@ -1646,6 +1651,15 @@ lean_obj::export! {
         fn l_instBEqProd___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> u8;
         boxed l_instBEqProd___redArg___lam__0___boxed;
     }
+    global l_Task_Priority_dedicated = crate::gen_constants::c_l_task_priority_dedicated;
+    global l_Task_Priority_default = crate::gen_constants::c_l_task_priority_default;
+    global l_Task_Priority_max = crate::gen_constants::c_l_task_priority_max;
+    global l_instDecidableFalse: u8 = crate::gen_constants::c_l_instdecidablefalse;
+    global l_instDecidableTrue: u8 = crate::gen_constants::c_l_instdecidabletrue;
+    global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
+    global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
+    global l_instInhabitedTrue = crate::gen_constants::c_l_instinhabitedtrue;
+    global l_instTransIff = crate::gen_constants::c_l_insttransiff;
     global l_term_u2205 = crate::gen_constants::c_l_term_u2205;
     global l_term_x7b_x7d = crate::gen_constants::c_l_term_x7b_x7d;
 }
@@ -4259,8 +4273,6 @@ lean_obj::export! {
         l_FloatArray_forInUnsafe___redArg(O, O, O, O) -> O; // FloatArray.forInUnsafe._redArg def (Object, Object, TObject, TObject) : TObject
         l_FloatArray_get_x3f(O, O) -> O; // FloatArray.get? def (@& Object, @& TObject) : TObject
         l_FloatArray_get_x3f___boxed(O, O) -> O; // FloatArray.get? (boxed)
-        l_FloatArray_instBEq_beq(O, O) -> u8; // FloatArray.instBEq.beq def (Object, Object) : UInt8
-        l_FloatArray_instBEq_beq___boxed(O, O) -> O; // FloatArray.instBEq.beq (boxed)
         l_FloatArray_instForInFloatOfMonad(O, O) -> O; // FloatArray.instForInFloatOfMonad def (Erased, Object) : TObject
         l_FloatArray_instForInFloatOfMonad___redArg(O) -> O; // FloatArray.instForInFloatOfMonad._redArg def (Object) : TObject
         l_FloatArray_isEmpty(O) -> u8; // FloatArray.isEmpty def (@& Object) : UInt8
@@ -4286,10 +4298,15 @@ lean_obj::export! {
         l_FloatArray_uset___boxed = lean_float_array_uset(O, usize, f64, void) -> O; // FloatArray.uset (boxed, over its extern symbol)
         l_FloatArray_usize___boxed = lean_sarray_size(O borrowed) -> usize; // FloatArray.usize (boxed, over its extern symbol)
     ];
-    aliases [l_FloatArray_instBEq];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_FloatArray_empty "FloatArray.empty", constant l_FloatArray_instInhabited "FloatArray.instInhabited", constant l_FloatArray_instEmptyCollection "FloatArray.instEmptyCollection"] meta [constant l_FloatArray_get___auto__1 "FloatArray.get._auto_1", constant l_FloatArray_uset___auto__1 "FloatArray.uset._auto_1", constant l_FloatArray_set___auto__1 "FloatArray.set._auto_1"];
+    port "FloatArray.instBEq.beq" = crate::derived::float_array_inst_beq_beq {
+        fn l_FloatArray_instBEq_beq(x0: lean_types::FloatArray, x1: lean_types::FloatArray) -> bool;
+        boxed l_FloatArray_instBEq_beq___boxed;
+    }
+    global l_FloatArray_instBEq = crate::derived::float_array_inst_beq;
     port "FloatArray.instGetElemNatFloatLtSize._lam_0" = crate::core_data::init::data::float_array::basic::float_array_get_elem_nat_lam {
         fn l_FloatArray_instGetElemNatFloatLtSize___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: _ O) -> f64;
         boxed l_FloatArray_instGetElemNatFloatLtSize___lam__0___boxed;
@@ -21980,15 +21997,17 @@ lean_obj::export! {
         l_Std_Time_instDecidableEqPlainDate___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDate (boxed)
         l_Std_Time_instDecidableEqPlainDate_decEq(O, O) -> u8; // Std.Time.instDecidableEqPlainDate.decEq def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqPlainDate_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDate.decEq (boxed)
-        l_Std_Time_instReprPlainDate_repr(O, O) -> O; // Std.Time.instReprPlainDate.repr def (@& Object, @& TObject) : TObject
-        l_Std_Time_instReprPlainDate_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDate.repr (boxed)
-        l_Std_Time_instReprPlainDate_repr___redArg(O) -> O; // Std.Time.instReprPlainDate.repr._redArg def (@& Object) : TObject
-        l_Std_Time_instReprPlainDate_repr___redArg___boxed(O) -> O; // Std.Time.instReprPlainDate.repr._redArg (boxed)
     ];
-    aliases [l_Std_Time_instReprPlainDate];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedPlainDate "Std.Time.instInhabitedPlainDate", constant l_Std_Time_PlainDate_instInhabited "Std.Time.PlainDate.instInhabited"] meta [];
+    port "Std.Time.instReprPlainDate.repr" = crate::derived::std_time_inst_repr_plain_date_repr {
+        fn l_Std_Time_instReprPlainDate_repr(x0: &lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprPlainDate_repr___boxed;
+        red_arg l_Std_Time_instReprPlainDate_repr___redArg(x0 borrowed) boxed l_Std_Time_instReprPlainDate_repr___redArg___boxed;
+    }
+    global l_Std_Time_instReprPlainDate = crate::derived::std_time_inst_repr_plain_date;
     port "_private.Std.Time.Date.PlainDate.0.Std.Time.PlainDate.localizedDayOfWeek" = crate::system::lean_std::time::units::localized_day_of_week {
         fn l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday) -> lean_obj::Obj;
         boxed l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek___boxed;
@@ -22916,14 +22935,17 @@ lean_obj::export! {
         l_Std_Time_instDecidableEqPlainDateTime___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDateTime (boxed)
         l_Std_Time_instDecidableEqPlainDateTime_decEq(O, O) -> u8; // Std.Time.instDecidableEqPlainDateTime.decEq def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqPlainDateTime_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDateTime.decEq (boxed)
-        l_Std_Time_instReprPlainDateTime_repr(O, O) -> O; // Std.Time.instReprPlainDateTime.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprPlainDateTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDateTime.repr (boxed)
-        l_Std_Time_instReprPlainDateTime_repr___redArg(O) -> O; // Std.Time.instReprPlainDateTime.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_instReprPlainDateTime];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedPlainDateTime_default "Std.Time.instInhabitedPlainDateTime.default", constant l_Std_Time_instInhabitedPlainDateTime "Std.Time.instInhabitedPlainDateTime", constant l_Std_Time_instOrdPlainDateTime "Std.Time.instOrdPlainDateTime"] meta [];
+    port "Std.Time.instReprPlainDateTime.repr" = crate::derived::std_time_inst_repr_plain_date_time_repr {
+        fn l_Std_Time_instReprPlainDateTime_repr(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprPlainDateTime_repr___boxed;
+        red_arg l_Std_Time_instReprPlainDateTime_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprPlainDateTime = crate::derived::std_time_inst_repr_plain_date_time;
     port "Std.Time.PlainDateTime.addNanoseconds" = crate::system::lean_std::time::calendar::plain_date_time_add_nanoseconds {
         fn l_Std_Time_PlainDateTime_addNanoseconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
         boxed l_Std_Time_PlainDateTime_addNanoseconds___boxed;
@@ -23060,17 +23082,20 @@ lean_obj::export! {
         l_Std_Time_instDecidableLeTimestamp___boxed(O, O) -> O; // Std.Time.instDecidableLeTimestamp (boxed)
         l_Std_Time_instDecidableLtTimestamp(O, O) -> u8; // Std.Time.instDecidableLtTimestamp def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableLtTimestamp___boxed(O, O) -> O; // Std.Time.instDecidableLtTimestamp (boxed)
-        l_Std_Time_instReprTimestamp_repr(O, O) -> O; // Std.Time.instReprTimestamp.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprTimestamp_repr___boxed(O, O) -> O; // Std.Time.instReprTimestamp.repr (boxed)
-        l_Std_Time_instReprTimestamp_repr___redArg(O) -> O; // Std.Time.instReprTimestamp.repr._redArg def (Object) : TObject
     ];
     extern_boxed [
         l_Std_Time_Timestamp_now___boxed = lean_get_current_time(void) -> O; // Std.Time.Timestamp.now (boxed, over its extern symbol)
     ];
-    aliases [l_Std_Time_instReprTimestamp];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedTimestamp_default "Std.Time.instInhabitedTimestamp.default", constant l_Std_Time_instInhabitedTimestamp "Std.Time.instInhabitedTimestamp", constant l_Std_Time_instLETimestamp "Std.Time.instLETimestamp", constant l_Std_Time_instLTTimestamp "Std.Time.instLTTimestamp", constant l_Std_Time_instOrdTimestamp "Std.Time.instOrdTimestamp"] meta [];
+    port "Std.Time.instReprTimestamp.repr" = crate::derived::std_time_inst_repr_timestamp_repr {
+        fn l_Std_Time_instReprTimestamp_repr(x0: lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprTimestamp_repr___boxed;
+        red_arg l_Std_Time_instReprTimestamp_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprTimestamp = crate::derived::std_time_inst_repr_timestamp;
     port "Std.Time.instToStringTimestamp._lam_0" = crate::system::lean_std::time::units::timestamp_to_string {
         fn l_Std_Time_instToStringTimestamp___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringTimestamp___lam__0___boxed;
@@ -23214,14 +23239,17 @@ lean_obj::export! {
         l_Std_Time_instDecidableLeWallTime___boxed(O, O) -> O; // Std.Time.instDecidableLeWallTime (boxed)
         l_Std_Time_instDecidableLtWallTime(O, O) -> u8; // Std.Time.instDecidableLtWallTime def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableLtWallTime___boxed(O, O) -> O; // Std.Time.instDecidableLtWallTime (boxed)
-        l_Std_Time_instReprWallTime_repr(O, O) -> O; // Std.Time.instReprWallTime.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprWallTime_repr___boxed(O, O) -> O; // Std.Time.instReprWallTime.repr (boxed)
-        l_Std_Time_instReprWallTime_repr___redArg(O) -> O; // Std.Time.instReprWallTime.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_instReprWallTime];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedWallTime_default "Std.Time.instInhabitedWallTime.default", constant l_Std_Time_instInhabitedWallTime "Std.Time.instInhabitedWallTime", constant l_Std_Time_instLEWallTime "Std.Time.instLEWallTime", constant l_Std_Time_instLTWallTime "Std.Time.instLTWallTime", constant l_Std_Time_instOrdWallTime "Std.Time.instOrdWallTime"] meta [];
+    port "Std.Time.instReprWallTime.repr" = crate::derived::std_time_inst_repr_wall_time_repr {
+        fn l_Std_Time_instReprWallTime_repr(x0: lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprWallTime_repr___boxed;
+        red_arg l_Std_Time_instReprWallTime_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprWallTime = crate::derived::std_time_inst_repr_wall_time;
     port "Std.Time.instToStringWallTime._lam_0" = crate::system::lean_std::time::units::wall_time_to_string {
         fn l_Std_Time_instToStringWallTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringWallTime___lam__0___boxed;
@@ -23364,16 +23392,19 @@ lean_obj::export! {
         l_Std_Time_instDecidableEqDuration_decEq(O, O) -> u8; // Std.Time.instDecidableEqDuration.decEq def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqDuration_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqDuration.decEq (boxed)
         l_Std_Time_instOfNatDuration(O) -> O; // Std.Time.instOfNatDuration def (TObject) : Object
-        l_Std_Time_instReprDuration_repr(O, O) -> O; // Std.Time.instReprDuration.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprDuration_repr___boxed(O, O) -> O; // Std.Time.instReprDuration.repr (boxed)
-        l_Std_Time_instReprDuration_repr___redArg(O) -> O; // Std.Time.instReprDuration.repr._redArg def (Object) : TObject
         l_Std_Time_instToStringDuration_leftPad(O, O) -> O; // Std.Time.instToStringDuration.leftPad def (@& TObject, @& Object) : Object
         l_Std_Time_instToStringDuration_leftPad___boxed(O, O) -> O; // Std.Time.instToStringDuration.leftPad (boxed)
     ];
-    aliases [l_Std_Time_instReprDuration];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedDuration "Std.Time.instInhabitedDuration", constant l_Std_Time_Duration_instLE "Std.Time.Duration.instLE", constant l_Std_Time_Duration_instLT "Std.Time.Duration.instLT"] meta [];
+    port "Std.Time.instReprDuration.repr" = crate::derived::std_time_inst_repr_duration_repr {
+        fn l_Std_Time_instReprDuration_repr(x0: lean_types::lean_std::time::duration::Duration, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprDuration_repr___boxed;
+        red_arg l_Std_Time_instReprDuration_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprDuration = crate::derived::std_time_inst_repr_duration;
     port "Std.Time.Duration.ofNanoseconds" = crate::system::lean_std::time::duration::of_nanoseconds {
         fn l_Std_Time_Duration_ofNanoseconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
         boxed l_Std_Time_Duration_ofNanoseconds___boxed;
@@ -24359,10 +24390,6 @@ lean_obj::export! {
         l_Std_Time_Internal_Bounded_instOrd___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instOrd (boxed)
         l_Std_Time_Internal_Bounded_instOrd___redArg() -> O; // Std.Time.Internal.Bounded.instOrd._redArg def (Void) : Object
         l_Std_Time_Internal_Bounded_instOrd___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instOrd._redArg (boxed)
-        l_Std_Time_Internal_Bounded_instRepr(O, O, O) -> O; // Std.Time.Internal.Bounded.instRepr def (Erased, @& TObject, @& TObject) : Object
-        l_Std_Time_Internal_Bounded_instRepr___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instRepr (boxed)
-        l_Std_Time_Internal_Bounded_instRepr___redArg() -> O; // Std.Time.Internal.Bounded.instRepr._redArg def (Void) : Object
-        l_Std_Time_Internal_Bounded_instRepr___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instRepr._redArg (boxed)
         l_Std_Time_Internal_Bounded_mk(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.mk def (@& TObject, @& TObject, Erased, @& TObject, Erased) : TObject
         l_Std_Time_Internal_Bounded_mk___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.mk (boxed)
         l_Std_Time_Internal_Bounded_mk___redArg(O) -> O; // Std.Time.Internal.Bounded.mk._redArg def (@& TObject) : TObject
@@ -24374,6 +24401,15 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.Internal.Bounded.instRepr._redArg._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
+        fn l_Std_Time_Internal_Bounded_instRepr___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Internal_Bounded_instRepr___redArg___lam__0___boxed;
+    }
+    port "Std.Time.Internal.Bounded.instRepr" = crate::system::lean_std::time::instances::bounded_inst_repr {
+        fn l_Std_Time_Internal_Bounded_instRepr(x0: _ O, x1: &lean_obj::Int, x2: &lean_obj::Int) -> lean_types::init::data::repr::Repr<lean_obj::Obj>;
+        boxed l_Std_Time_Internal_Bounded_instRepr___boxed;
+        red_arg l_Std_Time_Internal_Bounded_instRepr___redArg(void) boxed l_Std_Time_Internal_Bounded_instRepr___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -24643,15 +24679,17 @@ lean_obj::export! {
         l_Std_Time_instDecidableEqPlainTime___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainTime (boxed)
         l_Std_Time_instDecidableEqPlainTime_decEq(O, O) -> u8; // Std.Time.instDecidableEqPlainTime.decEq def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqPlainTime_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainTime.decEq (boxed)
-        l_Std_Time_instReprPlainTime_repr(O, O) -> O; // Std.Time.instReprPlainTime.repr def (@& Object, @& TObject) : TObject
-        l_Std_Time_instReprPlainTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainTime.repr (boxed)
-        l_Std_Time_instReprPlainTime_repr___redArg(O) -> O; // Std.Time.instReprPlainTime.repr._redArg def (@& Object) : TObject
-        l_Std_Time_instReprPlainTime_repr___redArg___boxed(O) -> O; // Std.Time.instReprPlainTime.repr._redArg (boxed)
     ];
-    aliases [l_Std_Time_instReprPlainTime];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedPlainTime "Std.Time.instInhabitedPlainTime", constant l_Std_Time_PlainTime_midnight "Std.Time.PlainTime.midnight"] meta [];
+    port "Std.Time.instReprPlainTime.repr" = crate::derived::std_time_inst_repr_plain_time_repr {
+        fn l_Std_Time_instReprPlainTime_repr(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprPlainTime_repr___boxed;
+        red_arg l_Std_Time_instReprPlainTime_repr___redArg(x0 borrowed) boxed l_Std_Time_instReprPlainTime_repr___redArg___boxed;
+    }
+    global l_Std_Time_instReprPlainTime = crate::derived::std_time_inst_repr_plain_time;
     port "Std.Time.PlainTime.addNanoseconds" = crate::system::lean_std::time::calendar::plain_time_add_nanoseconds {
         fn l_Std_Time_PlainTime_addNanoseconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
         boxed l_Std_Time_PlainTime_addNanoseconds___boxed;
@@ -25202,10 +25240,6 @@ lean_obj::export! {
         l_Std_Time_Second_instOfNatOffset(O) -> O; // Std.Time.Second.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Second_instOrdOrdinal(u8) -> O; // Std.Time.Second.instOrdOrdinal def (UInt8) : Object
         l_Std_Time_Second_instOrdOrdinal___boxed(O) -> O; // Std.Time.Second.instOrdOrdinal (boxed)
-        l_Std_Time_Second_instReprOrdinal(u8) -> O; // Std.Time.Second.instReprOrdinal def (UInt8) : Object
-        l_Std_Time_Second_instReprOrdinal___boxed(O) -> O; // Std.Time.Second.instReprOrdinal (boxed)
-        l_Std_Time_Second_instReprOrdinal___redArg() -> O; // Std.Time.Second.instReprOrdinal._redArg def (Void) : Object
-        l_Std_Time_Second_instReprOrdinal___redArg___boxed(O) -> O; // Std.Time.Second.instReprOrdinal._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -25232,6 +25266,15 @@ lean_obj::export! {
     port "Std.Time.Second.instReprOffset._lam_0" = crate::system::lean_std::time::instances::int_unit_inst_repr_lam_0 {
         fn l_Std_Time_Second_instReprOffset___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_Second_instReprOffset___lam__0___boxed;
+    }
+    port "Std.Time.Second.instReprOrdinal._redArg._lam_0" = crate::system::lean_std::time::instances::second_inst_repr_ordinal_lam_0 {
+        fn l_Std_Time_Second_instReprOrdinal___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Second_instReprOrdinal___redArg___lam__0___boxed;
+    }
+    port "Std.Time.Second.instReprOrdinal" = crate::system::lean_std::time::instances::second_inst_repr_ordinal {
+        fn l_Std_Time_Second_instReprOrdinal(x0: bool) -> lean_types::init::data::repr::Repr<lean_obj::Obj>;
+        boxed l_Std_Time_Second_instReprOrdinal___boxed;
+        red_arg l_Std_Time_Second_instReprOrdinal___redArg(void) boxed l_Std_Time_Second_instReprOrdinal___redArg___boxed;
     }
     global l_Std_Time_Second_instAddOffset = crate::gen_constants::c_l_std_time_second_instaddoffset;
     global l_Std_Time_Second_instInhabitedOffset = crate::gen_constants::c_l_std_time_second_instinhabitedoffset;
@@ -25556,22 +25599,34 @@ lean_obj::export! {
         l_Std_Time_TimeZone_TransitionSpec_toEpochDayJulian___boxed(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayJulian (boxed)
         l_Std_Time_TimeZone_TransitionSpec_toEpochDayMWD(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayMWD def (TObject, TObject, @& TObject, @& TObject) : TObject
         l_Std_Time_TimeZone_TransitionSpec_toEpochDayMWD___boxed(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayMWD (boxed)
-        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr (boxed)
-        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_instReprRecurringRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprRecurringRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr (boxed)
-        l_Std_Time_TimeZone_instReprRecurringRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_instReprTransitionRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr (boxed)
-        l_Std_Time_TimeZone_instReprTransitionRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_instReprTransitionSpec_repr(O, O) -> O; // Std.Time.TimeZone.instReprTransitionSpec.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprTransitionSpec_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionSpec.repr (boxed)
     ];
-    aliases [l_Std_Time_TimeZone_instReprDaylightSavingRule, l_Std_Time_TimeZone_instReprRecurringRule, l_Std_Time_TimeZone_instReprTransitionRule, l_Std_Time_TimeZone_instReprTransitionSpec];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.TimeZone.instReprDaylightSavingRule.repr" = crate::derived::std_time_time_zone_inst_repr_daylight_saving_rule_repr {
+        fn l_Std_Time_TimeZone_instReprDaylightSavingRule_repr(x0: lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRule, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprDaylightSavingRule = crate::derived::std_time_time_zone_inst_repr_daylight_saving_rule;
+    port "Std.Time.TimeZone.instReprRecurringRule.repr" = crate::derived::std_time_time_zone_inst_repr_recurring_rule_repr {
+        fn l_Std_Time_TimeZone_instReprRecurringRule_repr(x0: lean_types::lean_std::time::zoned::recurring_rule::RecurringRule, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprRecurringRule_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprRecurringRule_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprRecurringRule = crate::derived::std_time_time_zone_inst_repr_recurring_rule;
+    port "Std.Time.TimeZone.instReprTransitionRule.repr" = crate::derived::std_time_time_zone_inst_repr_transition_rule_repr {
+        fn l_Std_Time_TimeZone_instReprTransitionRule_repr(x0: lean_types::lean_std::time::zoned::recurring_rule::TransitionRule, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprTransitionRule_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprTransitionRule = crate::derived::std_time_time_zone_inst_repr_transition_rule;
+    port "Std.Time.TimeZone.instReprTransitionSpec.repr" = crate::derived::std_time_time_zone_inst_repr_transition_spec_repr {
+        fn l_Std_Time_TimeZone_instReprTransitionSpec_repr(x0: lean_types::lean_std::time::zoned::recurring_rule::TransitionSpec, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprTransitionSpec_repr___boxed;
+    }
+    global l_Std_Time_TimeZone_instReprTransitionSpec = crate::derived::std_time_time_zone_inst_repr_transition_spec;
     port "Std.Time.TimeZone.TransitionSpec.toEpochDay" = crate::system::lean_std::time::zoned::transition_spec_to_epoch_day {
         fn l_Std_Time_TimeZone_TransitionSpec_toEpochDay(x0: lean_types::lean_std::time::zoned::recurring_rule::TransitionSpec, x1: lean_obj::Int) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
     }
@@ -25592,10 +25647,6 @@ lean_obj::export! {
         l_Std_Time_TimeZone_Offset_ofHours___boxed(O) -> O; // Std.Time.TimeZone.Offset.ofHours (boxed)
         l_Std_Time_TimeZone_instDecidableEqOffset(O, O) -> u8; // Std.Time.TimeZone.instDecidableEqOffset def (@& TObject, @& TObject) : UInt8
         l_Std_Time_TimeZone_instDecidableEqOffset___boxed(O, O) -> O; // Std.Time.TimeZone.instDecidableEqOffset (boxed)
-        l_Std_Time_TimeZone_instReprOffset_repr(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr def (@& TObject, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprOffset_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr (boxed)
-        l_Std_Time_TimeZone_instReprOffset_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprOffset.repr._redArg def (@& TObject) : TObject
-        l_Std_Time_TimeZone_instReprOffset_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.instReprOffset.repr._redArg (boxed)
         l_Std_Time_TimeZone_ofHours(O, O, O, u8) -> O; // Std.Time.TimeZone.ofHours def (Object, Object, @& TObject, UInt8) : Object
         l_Std_Time_TimeZone_ofHours___boxed(O, O, O, O) -> O; // Std.Time.TimeZone.ofHours (boxed)
         l_Std_Time_TimeZone_ofSeconds(O, O, O, u8) -> O; // Std.Time.TimeZone.ofSeconds def (Object, Object, TObject, UInt8) : Object
@@ -25612,11 +25663,8 @@ lean_obj::export! {
         l_Std_Time_WallTime_toTimestamp___boxed(O, O) -> O; // Std.Time.WallTime.toTimestamp (boxed)
         l_Std_Time_instDecidableEqTimeZone(O, O) -> u8; // Std.Time.instDecidableEqTimeZone def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqTimeZone___boxed(O, O) -> O; // Std.Time.instDecidableEqTimeZone (boxed)
-        l_Std_Time_instReprTimeZone_repr(O, O) -> O; // Std.Time.instReprTimeZone.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprTimeZone_repr___boxed(O, O) -> O; // Std.Time.instReprTimeZone.repr (boxed)
-        l_Std_Time_instReprTimeZone_repr___redArg(O) -> O; // Std.Time.instReprTimeZone.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_TimeZone_instReprOffset, l_Std_Time_instReprTimeZone];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_TimeZone_instInhabitedOffset "Std.Time.TimeZone.instInhabitedOffset", constant l_Std_Time_TimeZone_Offset_zero "Std.Time.TimeZone.Offset.zero", constant l_Std_Time_instInhabitedTimeZone_default "Std.Time.instInhabitedTimeZone.default", constant l_Std_Time_instInhabitedTimeZone "Std.Time.instInhabitedTimeZone", constant l_Std_Time_TimeZone_UTC "Std.Time.TimeZone.UTC", constant l_Std_Time_TimeZone_GMT "Std.Time.TimeZone.GMT"] meta [];
@@ -25624,10 +25672,22 @@ lean_obj::export! {
         fn l_Std_Time_instDecidableEqTimeZone_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool;
         boxed l_Std_Time_instDecidableEqTimeZone_decEq___boxed;
     }
+    port "Std.Time.instReprTimeZone.repr" = crate::derived::std_time_inst_repr_time_zone_repr {
+        fn l_Std_Time_instReprTimeZone_repr(x0: lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprTimeZone_repr___boxed;
+        red_arg l_Std_Time_instReprTimeZone_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprTimeZone = crate::derived::std_time_inst_repr_time_zone;
     port "Std.Time.TimeZone.instDecidableEqOffset.decEq" = crate::derived::std_time_time_zone_inst_decidable_eq_offset_dec_eq {
         fn l_Std_Time_TimeZone_instDecidableEqOffset_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::Offset, x1: &lean_types::lean_std::time::zoned::time_zone::Offset) -> bool;
         boxed l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed;
     }
+    port "Std.Time.TimeZone.instReprOffset.repr" = crate::derived::std_time_time_zone_inst_repr_offset_repr {
+        fn l_Std_Time_TimeZone_instReprOffset_repr(x0: &lean_types::lean_std::time::zoned::time_zone::Offset, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprOffset_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprOffset_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_instReprOffset_repr___redArg___boxed;
+    }
+    global l_Std_Time_TimeZone_instReprOffset = crate::derived::std_time_time_zone_inst_repr_offset;
     port "Std.Time.TimeZone.Offset.toIsoString" = crate::system::lean_std::time::zoned::offset_to_iso_string {
         fn l_Std_Time_TimeZone_Offset_toIsoString(x0: lean_types::lean_std::time::zoned::time_zone::Offset, x1: bool) -> lean_obj::LString;
         boxed l_Std_Time_TimeZone_Offset_toIsoString___boxed;
@@ -25699,20 +25759,17 @@ lean_obj::export! {
         l_Std_Time_TimeZone_ZoneRules_ofTimeZone___boxed(O) -> O; // Std.Time.TimeZone.ZoneRules.ofTimeZone (boxed)
         l_Std_Time_TimeZone_ZoneRules_timezoneAt(O, O) -> O; // Std.Time.TimeZone.ZoneRules.timezoneAt def (Object, @& Object) : Object
         l_Std_Time_TimeZone_ZoneRules_timezoneAt___boxed(O, O) -> O; // Std.Time.TimeZone.ZoneRules.timezoneAt (boxed)
-        l_Std_Time_TimeZone_instReprLocalTimeType_repr(O, O) -> O; // Std.Time.TimeZone.instReprLocalTimeType.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprLocalTimeType_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprLocalTimeType.repr (boxed)
-        l_Std_Time_TimeZone_instReprLocalTimeType_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprLocalTimeType.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_instReprTransition_repr(O, O) -> O; // Std.Time.TimeZone.instReprTransition.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprTransition_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransition.repr (boxed)
-        l_Std_Time_TimeZone_instReprTransition_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprTransition.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_instReprZoneRules_repr(O, O) -> O; // Std.Time.TimeZone.instReprZoneRules.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_instReprZoneRules_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprZoneRules.repr (boxed)
-        l_Std_Time_TimeZone_instReprZoneRules_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprZoneRules.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_TimeZone_instReprLocalTimeType, l_Std_Time_TimeZone_instReprTransition, l_Std_Time_TimeZone_instReprZoneRules];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_TimeZone_instInhabitedUTLocal_default "Std.Time.TimeZone.instInhabitedUTLocal.default" u8, constant l_Std_Time_TimeZone_instInhabitedUTLocal "Std.Time.TimeZone.instInhabitedUTLocal" u8, constant l_Std_Time_TimeZone_instInhabitedStdWall_default "Std.Time.TimeZone.instInhabitedStdWall.default" u8, constant l_Std_Time_TimeZone_instInhabitedStdWall "Std.Time.TimeZone.instInhabitedStdWall" u8, constant l_Std_Time_TimeZone_instInhabitedLocalTimeType_default "Std.Time.TimeZone.instInhabitedLocalTimeType.default", constant l_Std_Time_TimeZone_instInhabitedLocalTimeType "Std.Time.TimeZone.instInhabitedLocalTimeType", constant l_Std_Time_TimeZone_instInhabitedTransition_default "Std.Time.TimeZone.instInhabitedTransition.default", constant l_Std_Time_TimeZone_instInhabitedTransition "Std.Time.TimeZone.instInhabitedTransition", constant l_Std_Time_TimeZone_instInhabitedZoneRules_default "Std.Time.TimeZone.instInhabitedZoneRules.default", constant l_Std_Time_TimeZone_instInhabitedZoneRules "Std.Time.TimeZone.instInhabitedZoneRules", constant l_Std_Time_TimeZone_ZoneRules_UTC "Std.Time.TimeZone.ZoneRules.UTC"] meta [];
+    port "Std.Time.TimeZone.instReprLocalTimeType.repr" = crate::derived::std_time_time_zone_inst_repr_local_time_type_repr {
+        fn l_Std_Time_TimeZone_instReprLocalTimeType_repr(x0: lean_types::lean_std::time::zoned::zone_rules::LocalTimeType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprLocalTimeType_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprLocalTimeType_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprLocalTimeType = crate::derived::std_time_time_zone_inst_repr_local_time_type;
     global l_Std_Time_TimeZone_instInhabitedStdWall: u8 = crate::derived::std_time_time_zone_inst_inhabited_std_wall;
     global l_Std_Time_TimeZone_instInhabitedStdWall_default: u8 = crate::derived::std_time_time_zone_inst_inhabited_std_wall_default;
     port "Std.Time.TimeZone.instReprStdWall.repr" = crate::derived::std_time_time_zone_inst_repr_std_wall_repr {
@@ -25720,6 +25777,12 @@ lean_obj::export! {
         boxed l_Std_Time_TimeZone_instReprStdWall_repr___boxed;
     }
     global l_Std_Time_TimeZone_instReprStdWall = crate::derived::std_time_time_zone_inst_repr_std_wall;
+    port "Std.Time.TimeZone.instReprTransition.repr" = crate::derived::std_time_time_zone_inst_repr_transition_repr {
+        fn l_Std_Time_TimeZone_instReprTransition_repr(x0: lean_types::lean_std::time::zoned::zone_rules::Transition, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprTransition_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprTransition_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprTransition = crate::derived::std_time_time_zone_inst_repr_transition;
     global l_Std_Time_TimeZone_instInhabitedUTLocal: u8 = crate::derived::std_time_time_zone_inst_inhabited_utlocal;
     global l_Std_Time_TimeZone_instInhabitedUTLocal_default: u8 = crate::derived::std_time_time_zone_inst_inhabited_utlocal_default;
     port "Std.Time.TimeZone.instReprUTLocal.repr" = crate::derived::std_time_time_zone_inst_repr_utlocal_repr {
@@ -25727,6 +25790,12 @@ lean_obj::export! {
         boxed l_Std_Time_TimeZone_instReprUTLocal_repr___boxed;
     }
     global l_Std_Time_TimeZone_instReprUTLocal = crate::derived::std_time_time_zone_inst_repr_utlocal;
+    port "Std.Time.TimeZone.instReprZoneRules.repr" = crate::derived::std_time_time_zone_inst_repr_zone_rules_repr {
+        fn l_Std_Time_TimeZone_instReprZoneRules_repr(x0: lean_types::lean_std::time::zoned::zone_rules::ZoneRules, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_instReprZoneRules_repr___boxed;
+        red_arg l_Std_Time_TimeZone_instReprZoneRules_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_instReprZoneRules = crate::derived::std_time_time_zone_inst_repr_zone_rules;
     port "_private.Std.Time.Zoned.ZoneRules.0.Std.Time.TimeZone.RecurringRule.transitionUtcSeconds" = crate::system::lean_std::time::zoned::transition_utc_seconds {
         fn l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds(x0: lean_types::lean_std::time::zoned::recurring_rule::TransitionRule, x1: lean_obj::Int, x2: &lean_types::lean_std::time::zoned::time_zone::Offset) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
         boxed l___private_Std_Time_Zoned_ZoneRules_0__Std_Time_TimeZone_RecurringRule_transitionUtcSeconds___boxed;
@@ -25769,22 +25838,6 @@ lean_obj::export! {
     global l_Lean_Parser_Tactic_vcgenDischargeGrind = crate::gen_constants::c_l_lean_parser_tactic_vcgendischargegrind;
     global l_Lean_Parser_Tactic_vcgenDischargeTactic = crate::gen_constants::c_l_lean_parser_tactic_vcgendischargetactic;
     global l_Lean_Parser_Tactic_vcgenDischarge_quot = crate::gen_constants::c_l_lean_parser_tactic_vcgendischarge_quot;
-}
-
-lean_obj::export! {
-    pending init_core_pending;
-    global l_instInhabitedNonScalar = crate::derived::inst_inhabited_non_scalar;
-    global l_instInhabitedNonScalar_default = crate::derived::inst_inhabited_non_scalar_default;
-    global l_instInhabitedPNonScalar = crate::derived::inst_inhabited_pnon_scalar;
-    global l_instInhabitedPNonScalar_default = crate::derived::inst_inhabited_pnon_scalar_default;
-    global l_Task_Priority_dedicated = crate::gen_constants::c_l_task_priority_dedicated;
-    global l_Task_Priority_default = crate::gen_constants::c_l_task_priority_default;
-    global l_Task_Priority_max = crate::gen_constants::c_l_task_priority_max;
-    global l_instDecidableFalse: u8 = crate::gen_constants::c_l_instdecidablefalse;
-    global l_instDecidableTrue: u8 = crate::gen_constants::c_l_instdecidabletrue;
-    global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
-    global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
-    global l_instTransIff = crate::gen_constants::c_l_insttransiff;
 }
 
 lean_obj::export! {
