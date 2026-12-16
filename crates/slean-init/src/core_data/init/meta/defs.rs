@@ -1687,13 +1687,13 @@ pub fn mk_fresh_id(
 
 // ----- Macro expansion and precedence evaluation (`MacroM`, explicit context and state) -----
 
-type MacroResult<T> = EStateResult<MacroException, MacroState, T>;
+pub(crate) type MacroResult<T> = EStateResult<MacroException, MacroState, T>;
 
 static BY_TACTIC: LeanLazy<Name> =
     LeanLazy::new(|| lean_name(&["Lean", "Parser", "Term", "byTactic"]));
 
 /// `expandMacros`' default predicate: every kind but `Lean.Parser.Term.byTactic`.
-fn not_by_tactic(k: &Name) -> bool {
+pub(crate) fn not_by_tactic(k: &Name) -> bool {
     k != BY_TACTIC.get()
 }
 
@@ -1723,7 +1723,7 @@ fn inc_rec_depth(ctx: &MacroContext, r: &Syntax) -> Result<MacroContext, MacroEx
 
 /// `expandMacros stx p`: `stx` with every macro it holds expanded, the nodes whose kind `p`
 /// rejects left as they are (the nested calls use the default predicate, as Lean's do).
-fn expand_macros_with(
+pub(crate) fn expand_macros_with(
     stx: Syntax,
     p: &dyn Fn(&Name) -> bool,
     ctx: &MacroContext,

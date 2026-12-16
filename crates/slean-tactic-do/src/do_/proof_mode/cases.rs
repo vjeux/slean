@@ -419,7 +419,13 @@ pub fn elab_m_cases(
         let mut it = args.into_iter();
         let ctx = it.next().expect("a macro context");
         let st = it.next().expect("a macro state");
-        lean_calls::lean_std::tactic::r#do::syntax::m_cases_pat_parse_raw(caps[0].clone(), &ctx, st)
+        // spec 002 FR29: slean-init's port of `MCasesPat.parse`, called directly.
+        slean_init::tactics::lean_std::tactic::r#do::syntax::m_cases_pat_parse(
+            Value::from_obj(caps[0].clone()),
+            &Value::from_obj(ctx),
+            Value::from_obj(st),
+        )
+        .into_obj()
     });
     let pat = <MCasesPat as Value>::from_obj(
         // `liftMacroM` (TacticM's instances are TermElabM's, lifted).

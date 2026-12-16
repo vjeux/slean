@@ -293,9 +293,7 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 /// and more E-matching rounds and instances.
 pub fn default_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::ConfigApi as _;
-    lean_calls::init::grind::config::DEFAULT
-        .get()
-        .clone()
+    super::main_::default_config()
         .with_splits(Nat::small(0))
         .with_lookahead(false)
         .with_mbtc(false)

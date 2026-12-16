@@ -569,14 +569,10 @@ slean_sym::name! {
     K_NULL = "null",
 }
 
-/// `({} : Grind.Config)` (the derived `Inhabited` instance is the structure's defaults).
+/// `({} : Grind.Config)`: the derived `Inhabited` instance, the structure's declared defaults
+/// (`Init.Grind.Config`), built in Rust (spec 002 FR29: no call into Init's compiled code).
 pub fn default_config() -> lean_types::init::grind::config::Config {
-    lean_types::init::grind::config::Config::from_obj(
-        lean_calls::init::grind::config::INST_INHABITED_CONFIG
-            .get()
-            .clone()
-            .into_obj(),
-    )
+    <lean_types::init::grind::config::Config as lean_types::derive::Inhabited>::default_value()
 }
 
 /// `({} : NoopConfig)`, as the `Config` it is represented by.
