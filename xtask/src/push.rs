@@ -1480,8 +1480,8 @@ mod tests {
             "abi-gen",
             "--exports",
             "--force",
-            "--lean-build",
-            "target/lean4/build/release/stage1",
+            "--obj",
+            "target/slean/obj",
         ]);
         assert_eq!(
             regen_args(
@@ -1494,8 +1494,8 @@ mod tests {
             s(&[
                 "abi-gen",
                 "--exports",
-                "--lean-build",
-                "target/lean4/build/release/stage1",
+                "--obj",
+                "target/slean/obj",
                 "--crate",
                 "slean-lake"
             ])

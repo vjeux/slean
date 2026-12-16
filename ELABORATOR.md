@@ -228,7 +228,7 @@ Each is a switch, measured by the oracle (outputs, verdicts, heartbeat differenc
 
 ## 7. Interfaces with other tracks
 
-- **Frontend:** the patch pipeline (`lean-build --patches`, `xtask slean`), the C++ ports (`replace`, `instantiate`, `abstract`, `Expr` equality and hashing; `instantiateMVars` moves to slean-meta), the cross-check primitives (`slean-leanobj`).
+- **Frontend:** the build pipeline (`xtask slean`), the C++ ports (`replace`, `instantiate`, `abstract`, `Expr` equality and hashing; `instantiateMVars` moves to slean-meta), the cross-check primitives (`slean-leanobj`).
 - **Runtime:** heartbeats identical to Lean's runtime (`lean_alloc_small_object` and `expr_eq_fn`'s counter), a C entry point to add n heartbeats at once, and possibly scoped bulk freeing. Reference counting and freeing are 16–22% of all cycles: the single largest leaf cost.
 - **Build:** recorded reads for caches that outlive a command (section 3.6).
 - **olean/db:** instance and simp tries per environment, exact order (section 3.7).

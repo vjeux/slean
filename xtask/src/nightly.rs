@@ -2,7 +2,7 @@
 //! checkout's commit, every long check in one command, each step timed, the results compared
 //! with the previous night's. Steps (each a subprocess of this binary, so a step's failure is
 //! reported and the next one still runs):
-//! - `lean-build` and `slean` (the toolchain under test), `slean build --aot` in the oracle's
+//! - `slean` (the toolchain under test, from the stock release: spec 004 FR30), `slean build --aot` in the oracle's
 //!   Mathlib (the ahead-of-time library, loaded by default: spec 015 FR4);
 //! - `oracle mathlib` (Mathlib's export: kernel and declarations);
 //! - `oracle mathlib-modules` (every module recompiled, messages and outputs; images on with the
@@ -17,7 +17,7 @@ use crate::util::repo_root;
 use std::time::Instant;
 
 pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-j N]
-      The nightly run: lean-build, slean (the profile-guided toolchain, xtask slean --pgo), the AOT
+      The nightly run: slean (the profile-guided toolchain, xtask slean --pgo), the AOT
       library, oracle mathlib, mathlib-modules
       (default with AOT, interpreter variant, images passes), ASan smoke, the full memcheck suite;
       each step timed,
@@ -28,7 +28,6 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 /// One step: its name and the xtask arguments (`{lean}` is the toolchain's lean, `{jobs}` the
 /// -j bound, `{mathlib}` the oracle's Mathlib checkout).
 const STEPS: &[(&str, &[&str])] = &[
-    ("lean-build", &["lean-build"]),
     // the release and benchmark toolchain (spec 004 FR21): profile-guided
     ("slean", &["slean", "--pgo"]),
     (

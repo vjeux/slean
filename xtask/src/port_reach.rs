@@ -1,4 +1,4 @@
-//! `cargo xtask port-reach <Module> <symbol>... [--lean-build <stage1>]`: the functions of a Lean
+//! `cargo xtask port-reach <Module> <symbol>... [--lean-c <dir>]`: the functions of a Lean
 //! module's compiled C that reach the given functions through the module's own code.
 //! `cargo xtask port-reach --check`: every swapped module's own calls bind to its ports, and the
 //! copies of ported functions Lean's C compiler inlined, which still run the original.
@@ -10,7 +10,7 @@
 //! reaches it inside the module ported. This prints those callers (`LEAN_EXPORT` functions; other
 //! modules and the interpreter call them by name), each with one path to a target.
 //!
-//! The C is Lean's own output (stage1/lib/temp/<Module>.c): a definition is a line starting with
+//! The C is Lean's own output (the stock toolchain's `lean --c`, `target/slean/lean-c/<Module>.c`): a definition is a line starting with
 //! `LEAN_EXPORT ` or `static ` that ends with `){`, its body runs until those braces close, and
 //! a reference is any module-defined identifier in the body. A global initialized by an `_init_`
 //! function (a closed term, a closure) leads to that function's references.
@@ -109,7 +109,7 @@ fn relocation_targets(path: &Path) -> Result<BTreeMap<String, BTreeSet<String>>,
 /// functions that Lean's C compiler inlined into the module's other functions, which still run
 /// the original's code: a function whose C calls a ported function while its object code has
 /// no relocation to it.
-fn check(lean_build: &Path, slean: &Path) -> Result<(), String> {
+fn check(lean_c: &Path, slean: &Path) -> Result<(), String> {
     let list = std::fs::read_to_string(slean.join("ported.txt"))
         .map_err(|e| format!("{}: {e}", slean.join("ported.txt").display()))?;
     let modules: Vec<&str> = list.lines().filter_map(|l| l.strip_suffix("\t1")).collect();
@@ -120,7 +120,7 @@ fn check(lean_build: &Path, slean: &Path) -> Result<(), String> {
         let rel = m.replace('.', "/");
         let orig = slean.join("lib").join("orig").join(format!("{m}.o"));
         let obj = slean.join("obj").join(format!("{rel}.o"));
-        let c = lean_build.join("lib").join("temp").join(format!("{rel}.c"));
+        let c = lean_c.join(format!("{rel}.c"));
         let locations = crate::symbols::object_symbol_locations(&orig)?;
         // The ported functions: those whose original is kept under an alias.
         let ported: BTreeSet<&str> = locations
@@ -181,12 +181,13 @@ fn check(lean_build: &Path, slean: &Path) -> Result<(), String> {
     }
 }
 pub fn run(args: &[String]) -> Result<(), String> {
-    let mut lean_build = PathBuf::from("target/lean4/build/release/stage1");
+    // The C the stock toolchain's `lean --c` generated (spec 004 FR30), as `xtask slean` leaves it.
+    let mut lean_c = PathBuf::from("target/slean/lean-c");
     let mut rest = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--lean-build" {
-            lean_build = PathBuf::from(args.get(i + 1).ok_or("--lean-build needs a directory")?);
+        if args[i] == "--lean-c" {
+            lean_c = PathBuf::from(args.get(i + 1).ok_or("--lean-c needs a directory")?);
             i += 2;
             continue;
         }
@@ -194,15 +195,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if rest.first().is_some_and(|a| a == "--check") {
-        return check(&lean_build, Path::new("target/slean"));
+        return check(&lean_c, Path::new("target/slean"));
     }
-    let (module, targets) = rest.split_first().ok_or(
-        "usage: cargo xtask port-reach <Module> <symbol>... | --check [--lean-build <stage1>]",
-    )?;
-    let path = lean_build
-        .join("lib")
-        .join("temp")
-        .join(format!("{}.c", module.replace('.', "/")));
+    let (module, targets) = rest
+        .split_first()
+        .ok_or("usage: cargo xtask port-reach <Module> <symbol>... | --check [--lean-c <dir>]")?;
+    let path = lean_c.join(format!("{}.c", module.replace('.', "/")));
     let src = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     // Literals and comments blanked, so that braces count only code.
     let defs = definitions(&crate::c_scan::strip_comments(&src));

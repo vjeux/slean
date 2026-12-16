@@ -2,8 +2,8 @@
 //! track (ELABORATOR.md).
 //!
 //! `run` elaborates files with a `lean` binary under Lean's own profiler (`-Dprofiler=true`) and,
-//! unless `--no-perf`, under `perf record` with call graphs (frame pointers by default: build
-//! Lean with `cargo xtask lean-build --cmake-arg ...` as shown in its usage text, or pass
+//! unless `--no-perf`, under `perf record` with call graphs (frame pointers by default, which a
+//! Lean built with them has (Lean's own CMake build with `-fno-omit-frame-pointer`), or pass
 //! `--call-graph dwarf` for a stock build). `report` aggregates the runs: Lean's profiler
 //! categories, and from the perf samples the time per Lean function (self and inclusive), per
 //! elaborator component ("bucket": whnf, isDefEq, type classes, simp, ...), and per runtime leaf

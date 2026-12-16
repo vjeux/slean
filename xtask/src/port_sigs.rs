@@ -148,11 +148,9 @@ pub const PORT_SIGS_USAGE: &str =
 
 /// The undefined symbols of everything `cargo xtask slean` links besides the module objects'
 /// own definitions: every compiled Lean object under `obj` (`LakeMain.o` included) and Lean's
-/// C++ archives in `lean_build`.
-pub(crate) fn referenced_symbols(
-    obj: &Path,
-    lean_build: &Path,
-) -> Result<BTreeSet<String>, String> {
+/// C++ archives in the Lean tree `lean` (the stock toolchain; a Lean build's `libleanshell.a` too
+/// when it has one).
+pub(crate) fn referenced_symbols(obj: &Path, lean: &Path) -> Result<BTreeSet<String>, String> {
     let mut files = Vec::new();
     crate::util::walk(obj, &mut files);
     let mut referenced = BTreeSet::new();
@@ -168,7 +166,11 @@ pub(crate) fn referenced_symbols(
         "lib/lean/libleanrt.a",
         "lib/lean/libcadical.a",
     ] {
-        for m in crate::symbols::Library::read(&lean_build.join(l))?.members {
+        let a = lean.join(l);
+        if !a.is_file() && l.starts_with("lib/temp/") {
+            continue;
+        }
+        for m in crate::symbols::Library::read(&a)?.members {
             referenced.extend(m.undefined);
         }
     }
@@ -928,11 +930,11 @@ pub fn port_sigs(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let lib = lib.ok_or_else(|| format!("--lib is required\n{PORT_SIGS_USAGE}"))?;
     let referenced = if required {
-        let lean_build = lib
+        let lean = lib
             .parent()
             .and_then(Path::parent)
-            .ok_or_else(|| format!("{}: not a Lean build's lib/lean", lib.display()))?;
-        Some(referenced_symbols(&obj, lean_build)?)
+            .ok_or_else(|| format!("{}: not a Lean toolchain's lib/lean", lib.display()))?;
+        Some(referenced_symbols(&obj, lean)?)
     } else {
         None
     };

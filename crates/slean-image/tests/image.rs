@@ -65,7 +65,7 @@ fn init() {
 }
 
 /// A Lean toolchain's `lib/lean`: `LEAN_SYSROOT`, else `lean --print-prefix`, else the Lean build
-/// of this workspace (`target/lean4`, which `cargo xtask lean-build` builds).
+/// of this workspace (`target/lean4`, a Lean checkout and build).
 fn lib_lean() -> PathBuf {
     if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
         return PathBuf::from(p).join("lib").join("lean");
@@ -83,7 +83,7 @@ fn lib_lean() -> PathBuf {
         .join("../../target/lean4/build/release/stage1/lib/lean");
     assert!(
         built.join("Init").join("Prelude.olean").exists(),
-        "Lean toolchain not found: set LEAN_SYSROOT, put `lean` on PATH or build Lean (`cargo xtask lean-build`)"
+        "Lean toolchain not found: set LEAN_SYSROOT, or put `lean` on PATH (`elan toolchain install leanprover/lean4:v4.36.0`)"
     );
     built
 }

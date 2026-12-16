@@ -26,7 +26,7 @@ pub const USAGE: &str = "  tactic-prof DIR... [--top N] [--owner NAME] [--lib DI
       from the perf samples the self and inclusive time of each Lean module's compiled code,
       per owner (PORTING.md), with the modules of --owner (default tactics) listed. Symbols come
       from the IR of the library --lib (default: the reference toolchain's lib/lean); inclusive
-      times need call stacks, i.e. a Lean built with frame pointers (`lean-build --cmake-arg`).
+      times need call stacks, i.e. a Lean built with frame pointers (Lean's own CMake build with `-fno-omit-frame-pointer`).
       --unmapped N lists the N hottest leaf symbols that are not the library's compiled code.
 ";
 
