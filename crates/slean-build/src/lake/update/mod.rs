@@ -4,9 +4,9 @@
 //! (Lake/Load/Workspace.lean) and `Dependency.materialize`/`PackageEntry.materialize`
 //! (Lake/Load/Materialize.lean); Copyright Microsoft Corporation and Mac Malone, Apache 2.0.
 //!
-//! A `lakefile.toml` root is read here; its dependencies' configurations are decoded here
-//! (`lakefile.toml`) or loaded by Lake's loader in this process (`lakefile.lean`, FR35), so the
-//! update runs inside Lean's `main`. A package's `post_update` hooks run through the loader too.
+//! Each package's configuration is decoded here (`lakefile.toml`) or loaded by Lake's loader in this
+//! process (`lakefile.lean`, the root's included, FR35), so the update runs inside Lean's `main`.
+//! The packages' `post_update` hooks run through the loader too.
 
 use super::config::{Dependency, DependencySrc, PackageConfig};
 use super::hash::Name;
@@ -697,6 +697,7 @@ impl Loader for Configs<'_> {
             pkg_idx,
             out_lv: self.out_lv,
             ansi: self.ansi,
+            reconfigure: true,
         };
         let (toml, hooks) = self.lean.load_package(&load).map_err(|()| Failed)?;
         match super::toml::decode::load_toml_config(&toml, rel_config_file) {
@@ -722,14 +723,21 @@ pub(super) fn run(
     if inv.opts.wants_help {
         return Err("option -h".into());
     }
-    let keep_toolchain = inv.opts.other.iter().any(|o| o == "--keep-toolchain");
-    if let Some(o) = inv
-        .opts
-        .other
-        .iter()
-        .find(|o| !matches!(o.as_str(), "--keep-toolchain" | "-R" | "--reconfigure"))
-    {
-        return Err(format!("option {o}").into());
+    // `--keep-toolchain`, `-R` and `-K key[=value]` (the root's `lakeOpts`) are read.
+    let (mut keep_toolchain, mut reconfigure, mut lake_opts) = (false, false, Vec::new());
+    let mut other = inv.opts.other.iter();
+    while let Some(o) = other.next() {
+        match o.as_str() {
+            "--keep-toolchain" => keep_toolchain = true,
+            "-R" | "--reconfigure" => reconfigure = true,
+            "-K" => {
+                let kv = other.next().ok_or("option -K")?;
+                let (k, v) = kv.split_once('=').unwrap_or((kv.as_str(), ""));
+                lake_opts.retain(|(k2, _): &(String, String)| k2 != k);
+                lake_opts.push((k.to_string(), v.to_string()));
+            }
+            o => return Err(format!("option {o}").into()),
+        }
     }
     if inv.opts.config_file.is_some() {
         return Err("option -f".into());
@@ -741,24 +749,66 @@ pub(super) fn run(
     let Ok(dir) = std::fs::canonicalize(&dir) else {
         return Err("root directory".into());
     };
-    // The root's configuration: this port reads a `lakefile.toml` root that requires only Git and
-    // path packages; the manifest must be one it reads exactly as Lake does.
-    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").exists() {
+    // The root's configuration: one of `lakefile.lean` and `lakefile.toml` (both: Lake says which it
+    // uses), requiring only Git and path packages; the manifest one this port reads exactly as Lake
+    // does. A `lakefile.lean` root with `-R` is re-elaborated, which Lake would do again after a
+    // delegation.
+    let lean_root = dir.join("lakefile.lean").exists();
+    let toml_root = dir.join("lakefile.toml").exists();
+    if lean_root == toml_root || (lean_root && reconfigure) {
         return Err("root configuration".into());
     }
-    let text = std::fs::read_to_string(dir.join("lakefile.toml")).map_err(|_| "lakefile.toml")?;
-    let config = super::toml::decode::load_toml_config(&text, "lakefile.toml")
-        .map_err(|_| "lakefile.toml errors")?;
-    if config.requires.iter().any(|d| d.src.is_none()) {
-        return Err("a Reservoir requirement".into());
-    }
+    let toml_config = if toml_root {
+        let text =
+            std::fs::read_to_string(dir.join("lakefile.toml")).map_err(|_| "lakefile.toml")?;
+        let config = super::toml::decode::load_toml_config(&text, "lakefile.toml")
+            .map_err(|_| "lakefile.toml errors")?;
+        if config.requires.iter().any(|d| d.src.is_none()) {
+            return Err("a Reservoir requirement".into());
+        }
+        Some(config)
+    } else {
+        None
+    };
     let manifest = manifest::load(&dir.join("lake-manifest.json"))
         .map_err(|e| Delegated::from(format!("manifest: {}", e.0)))?;
-    // Lake's loader is needed for a `lakefile.lean` dependency, and runs inside Lean's `main`.
+    // Lake's loader is needed for a `lakefile.lean` package, and runs inside Lean's `main`.
     let Some(lean) = super::offer::loader() else {
         return Err(Delegated::in_lean());
     };
     let log = super::init::Logger::new(inv);
+    // `loadWorkspaceRoot`: a `lakefile.lean` root through Lake's loader (its log printed).
+    let (config, root_hooks, rel_config_file) = match toml_config {
+        Some(c) => (c, false, "lakefile.toml"),
+        None => {
+            let load = super::offer::PackageLoad {
+                ws_dir: dir.clone(),
+                pkg_dir: dir.clone(),
+                rel_pkg_dir: ".".into(),
+                rel_config_file: "lakefile.lean".into(),
+                rel_manifest_file: "lake-manifest.json".into(),
+                name: String::new(),
+                scope: String::new(),
+                remote_url: String::new(),
+                opts: lake_opts.clone(),
+                pkg_idx: 0,
+                out_lv: log.out_rank(),
+                ansi: log.ansi_mode(),
+                reconfigure: false,
+            };
+            let Ok((toml, hooks)) = lean.load_package(&load) else {
+                return Ok(1);
+            };
+            let Ok(c) = super::toml::decode::load_toml_config(&toml, "lakefile.lean") else {
+                return Err("the root's description".into());
+            };
+            // (Its load is cached: Lake's own loads it again silently.)
+            if c.requires.iter().any(|d| d.src.is_none()) {
+                return Err("a Reservoir requirement".into());
+            }
+            (c, hooks, "lakefile.lean")
+        }
+    };
     let configs = Configs {
         log: &log,
         lean,
@@ -770,10 +820,10 @@ pub(super) fn run(
         name: config.orig_name.clone(),
         dir: dir.clone(),
         rel_dir: ".".into(),
-        rel_config_file: "lakefile.toml".into(),
+        rel_config_file: rel_config_file.into(),
         rel_manifest_file: "lake-manifest.json".into(),
         config,
-        post_update_hooks: false,
+        post_update_hooks: root_hooks,
     };
     let mut ws = Ws {
         dir: dir.clone(),

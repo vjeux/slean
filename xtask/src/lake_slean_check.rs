@@ -2542,8 +2542,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     // a copy of the same workspace, step by step: a `lakefile.toml` root requiring a Git package
     // (which requires another, inherited), a path package and a Git `lakefile.lean` package with a
     // `post_update` hook (loaded and run in process, FR35); a first update, a no-op one, one after
-    // an upstream commit, a verbose one, a selective one (`lake update b`), an unknown package,
-    // and a dependency asking for a newer toolchain (written, then exit 4: no Elan). Each the same
+    // an upstream commit, a verbose one, a selective one (`lake update b`), an unknown package, a
+    // `lakefile.lean` root with its own hook (with `-K`, and verbose), and a dependency asking for a
+    // newer toolchain (written, then exit 4: no Elan). Each the same
     // exit code, standard output and error (the copies' directory names aside), manifest and
     // `lean-toolchain`. Git looks no higher than the check's directory.
     let upd = scratch.join("update");
@@ -2648,9 +2649,12 @@ pub fn run(args: &Args) -> Result<(), String> {
             err: String::from_utf8_lossy(&o.stderr).into_owned(),
         })
     };
-    let mut upd_case = |label: &str, args: &[&str]| -> Result<(), String> {
-        let rn = run_upd(&wn, args, false)?;
-        let ro = run_upd(&wo, args, true)?;
+    let mut upd_case = |(wn, wo): (&Path, &Path),
+                        label: &str,
+                        args: &[&str]|
+     -> Result<(), String> {
+        let rn = run_upd(wn, args, false)?;
+        let ro = run_upd(wo, args, true)?;
         let own_name = wo.to_string_lossy().to_string();
         let native_name = wn.to_string_lossy().to_string();
         let same = |s: &str| s.replace(&own_name, &native_name);
@@ -2671,21 +2675,34 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         Ok(())
     };
-    upd_case("first update", &["update"])?;
-    upd_case("no-op update", &["update"])?;
+    upd_case((&wn, &wo), "first update", &["update"])?;
+    upd_case((&wn, &wo), "no-op update", &["update"])?;
     self::write(&a.join("A.lean"), "def a := 2\n")?;
     git_env(&a, &["commit", "-qam", "two"])?;
-    upd_case("upstream commit", &["update"])?;
+    upd_case((&wn, &wo), "upstream commit", &["update"])?;
     self::write(&a.join("A.lean"), "def a := 3\n")?;
     git_env(&a, &["commit", "-qam", "three"])?;
-    upd_case("verbose", &["update", "-v"])?;
+    upd_case((&wn, &wo), "verbose", &["update", "-v"])?;
     self::write(&a.join("A.lean"), "def a := 4\n")?;
     git_env(&a, &["commit", "-qam", "four"])?;
-    upd_case("selective", &["update", "b"])?;
-    upd_case("unknown package", &["update", "zzz"])?;
+    upd_case((&wn, &wo), "selective", &["update", "b"])?;
+    upd_case((&wn, &wo), "unknown package", &["update", "zzz"])?;
+    // A `lakefile.lean` root (loaded by Lake's loader, FR35), its own `post_update` hook reading
+    // `-K` through `get_config?`.
+    let (ln, lo) = (upd.join("l"), upd.join("l-own"));
+    let lean_root = format!(
+        "import Lake\nopen Lake DSL\n\npackage l\n\nrequire b from git \"{upd_s}/b\" @ \"main\"\nrequire c from git \"{upd_s}/c\" @ \"main\"\n\npost_update pkg do\n  IO.println s!\"root hook for {{pkg.prettyName}}\"\n  IO.println ((get_config? flag).getD \"none\")\n\nlean_lib L\n"
+    );
+    for l in [&ln, &lo] {
+        self::write(&l.join("lakefile.lean"), &lean_root)?;
+        self::write(&l.join("lean-toolchain"), toolchain_line)?;
+        self::write(&l.join("L.lean"), "def l := 1\n")?;
+    }
+    upd_case((&ln, &lo), "lakefile.lean root", &["update", "-Kflag=on"])?;
+    upd_case((&ln, &lo), "lakefile.lean root, verbose", &["update", "-v"])?;
     self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
     git_env(&b, &["commit", "-qam", "toolchain"])?;
-    upd_case("newer toolchain", &["update"])?;
+    upd_case((&wn, &wo), "newer toolchain", &["update"])?;
     step(
         39,
         "lake update natively, as Lake's own (FR34)",

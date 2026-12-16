@@ -63,6 +63,8 @@ pub struct PackageLoad {
     /// The log's level (`LogLevel`'s rank) and `AnsiMode` (0 auto, 1 on, 2 off).
     pub out_lv: u8,
     pub ansi: u8,
+    /// `reconfigure`: the configuration elaborated again (a dependency's, in an update).
+    pub reconfigure: bool,
 }
 
 /// spec 031 FR35: a workspace [`InProcess`] loaded.

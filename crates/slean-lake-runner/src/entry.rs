@@ -603,9 +603,10 @@ fn replay_log(log: &Obj, out_lv: u8, ansi: u8) {
     }
 }
 
-/// spec 031 FR34: the `LoadConfig` of a dependency's `lakefile.lean` (Lake/Load/Resolve.lean's
-/// `mkDepLoadConfig`, its language known), its `lakeOpts` the requirement's options and, as in an
-/// update, `reconfigure`.
+/// spec 031 FR34: the `LoadConfig` of a package's `lakefile.lean` (Lake/Load/Resolve.lean's
+/// `mkDepLoadConfig` for a dependency, `loadWorkspaceRoot`'s for the root: its name anonymous,
+/// index 0, directory `.`), its language known, its `lakeOpts` the requirement's options (the
+/// root's `-K`).
 fn dep_load_config(load: &slean_build::lake::offer::PackageLoad) -> Option<Obj> {
     let installs = find_install_q();
     let field = |o: &Obj, i: usize| o.ctor().expect("a pair").field(i).clone();
@@ -635,7 +636,7 @@ fn dep_load_config(load: &slean_build::lake::offer::PackageLoad) -> Option<Obj> 
     ];
     Some(
         Obj::new_ctor(0, fields, 3)
-            .u8(0, 1)
+            .u8(0, u8::from(load.reconfigure))
             .u8(1, 0)
             .u8(2, 1)
             .finish(),
