@@ -273,23 +273,16 @@ crate::name! {
 }
 
 lean_obj::import! {
-    /// `instDecidableEqBVBit` as the closure `AIG.toCNF` takes.
-    pap fn dec_eq_bv_bit_pap() -> lean_obj::closure::Closure =
-        "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
     /// `Std.Sat.AIG.toGraphviz` (Std's compiled generic, `_redArg`: the `ToString` instance of
     /// the atoms, then the entrypoint).
     fn to_graphviz_generic(inst: lean_obj::Obj, entry: lean_obj::Obj) -> LString =
         "l_Std_Sat_AIG_toGraphviz___redArg"(inst, entry);
 }
 
-lean_obj::global! {
-    /// `Std.Tactic.BVDecide.instToStringBVBit`.
-    pub static INST_TO_STRING_BV_BIT: lean_obj::Obj = "l_Std_Tactic_BVDecide_instToStringBVBit";
-}
-
 /// `AIG.toGraphviz entry` at `BVBit`, as `lratBitblaster` calls it.
 fn to_graphviz(entry: lean_obj::Obj) -> LString {
-    to_graphviz_generic(INST_TO_STRING_BV_BIT.get().clone(), entry)
+    use lean_obj::Value;
+    to_graphviz_generic(crate::bv_decide::instances::to_string_bv_bit().into_obj(), entry)
 }
 
 type BVLogicalExpr = lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
@@ -320,13 +313,10 @@ fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<
     slean_version::if_else_ge_4_36!({
         {
             use lean_obj::Value;
-            let hashable =
-                lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-                    .get()
-                    .clone();
+            let hashable = crate::bv_decide::instances::hashable_bv_bit();
             slean_init::sat::lean_std::sat::aig::cnf::to_cnf(
                 ::lean_obj::retype_ref(&hashable),
-                &dec_eq_bv_bit_pap().into_obj(),
+                &crate::bv_decide::instances::dec_eq_bv_bit().into_obj(),
                 ::lean_obj::retype(entry.clone()),
             )
         }

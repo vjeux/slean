@@ -237,3 +237,100 @@ fn bv_logical_exprs_print_as_lean_prints_them() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const INSTANCES: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
+open Std.Tactic.BVDecide
+
+def bits : List BVBit := [
+  { var := 0, w := 1, idx := 0 }, { var := 3, w := 8, idx := 7 },
+  { var := 18446744073709551617, w := 70, idx := 69 }, { var := 5, w := 2^64 + 3, idx := ⟨2^64 + 1, by decide⟩ }
+]
+
+def packed : List BVExpr.PackedBitVec := [
+  ⟨0#0⟩, ⟨255#8⟩, ⟨0xffffffffffffffff#64⟩, ⟨BitVec.ofNat 65 (2^64 + 7)⟩,
+  ⟨BitVec.ofNat 128 (2^127 + 2^64 + 9)⟩, ⟨BitVec.ofNat 200 (2^199 + 2^130 + 11)⟩,
+  ⟨BitVec.ofNat 200 (2^64 + 7)⟩
+]
+
+def main : IO Unit := do
+  for b in bits do
+    IO.println s!"{hash b} {toString b} {decide (b = b)} {decide (b = { var := 3, w := 8, idx := 7 })}"
+  for p in packed do
+    IO.println s!"{hash p} {decide (p = p)} {decide (p = ⟨255#8⟩)}"
+"#;
+
+/// spec 002 FR29: `BVBit`'s and `PackedBitVec`'s derived `Hashable` and `DecidableEq`, `BVBit`'s
+/// `ToString` and `BitVec.hash` (values and widths past 64 bits, across several words) answer as
+/// stock Lean's compiled instances do.
+#[test]
+fn bv_bit_and_packed_bit_vec_instances_answer_as_lean_s() {
+    use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi};
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVBit, BVBitApi, PackedBitVec, PackedBitVecApi,
+    };
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        bv_bit_eq, bv_bit_hash, bv_bit_to_string, packed_bit_vec_eq, packed_bit_vec_hash,
+    };
+    let Some(root) = sysroot() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-bv-instances-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Instances.lean"), INSTANCES).unwrap();
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .args(["--run", "Instances.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "lean --run: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lean = String::from_utf8(out.stdout).unwrap();
+    let big = |limbs: &[u64]| Nat::from_limbs(limbs);
+    let bit = |var: Nat, w: Nat, idx: Nat| BVBit::mk(var, w, Fin::mk(idx));
+    let bits = [
+        bit(Nat::from_u64(0), Nat::from_u64(1), Nat::from_u64(0)),
+        bit(Nat::from_u64(3), Nat::from_u64(8), Nat::from_u64(7)),
+        bit(big(&[1, 1]), Nat::from_u64(70), Nat::from_u64(69)),
+        bit(Nat::from_u64(5), big(&[3, 1]), big(&[1, 1])),
+    ];
+    let probe = bit(Nat::from_u64(3), Nat::from_u64(8), Nat::from_u64(7));
+    let pv =
+        |w: u64, limbs: &[u64]| PackedBitVec::mk(Nat::from_u64(w), BitVec::mk(Fin::mk(big(limbs))));
+    let packed = [
+        pv(0, &[0]),
+        pv(8, &[255]),
+        pv(64, &[u64::MAX]),
+        pv(65, &[7, 1]),
+        pv(128, &[9, (1 << 63) | 1]),
+        pv(200, &[11, 0, 1 << 2, 1 << 7]),
+        pv(200, &[7, 1]),
+    ];
+    let probe_p = pv(8, &[255]);
+    let mut ours = Vec::new();
+    for b in &bits {
+        ours.push(format!(
+            "{} {} {} {}",
+            bv_bit_hash(b),
+            bv_bit_to_string(b),
+            bv_bit_eq(b, b),
+            bv_bit_eq(b, &probe)
+        ));
+    }
+    for p in &packed {
+        ours.push(format!(
+            "{} {} {}",
+            packed_bit_vec_hash(p),
+            packed_bit_vec_eq(p, p),
+            packed_bit_vec_eq(p, &probe_p)
+        ));
+    }
+    let lean: Vec<&str> = lean.lines().collect();
+    assert_eq!(lean.len(), ours.len(), "{lean:?}");
+    for (i, (l, o)) in lean.iter().zip(&ours).enumerate() {
+        assert_eq!(l, o, "line {i}: lean {lean:?}, ours {ours:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

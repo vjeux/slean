@@ -24,18 +24,12 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl:
 /// `Std.Tactic.BVDecide.BVLogicalExpr`.
 pub type BVLogicalExpr = BoolExpr<BVPred>;
 
-lean_obj::import! {
-    /// `instDecidableEqBVBit`, the closure compiled code passes as `DecidableEq BVBit` (derived:
-    /// spec 002 FR17 leaves it to lean-derive).
-    pap fn inst_decidable_eq_bv_bit() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
-}
-
 /// `Hashable BVBit` and `DecidableEq BVBit`: the cached builders' instances.
 pub(super) fn instances() -> (Hashable<Obj>, Obj) {
-    use lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT;
+    use crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
     (
-        Hashable::from_obj(INST_HASHABLE_BV_BIT.get().clone().into_obj()),
-        inst_decidable_eq_bv_bit().into_obj(),
+        Hashable::from_obj(bv::inst_hashable_bv_bit()),
+        bv::inst_decidable_eq_bv_bit().into_obj(),
     )
 }
 

@@ -96,7 +96,7 @@ impl KeyOps for ArgsKey {
         LArray::<PackedBitVec>::cast_ref(k).iter().fold(7, |r, a| {
             lean_types::hash_eq::mix_hash(
                 r,
-                lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_hashable_packed_bit_vec_hash(a),
+                crate::bv_decide::instances::packed_bit_vec_hash(a),
             )
         })
     }
@@ -111,7 +111,7 @@ impl KeyOps for ArgsKey {
 
 /// `x == y` on packed bitvectors (the derived `DecidableEq`).
 fn packed_bit_vec_eq(x: &PackedBitVec, y: &PackedBitVec) -> bool {
-    lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_decidable_eq_packed_bit_vec_dec_eq(x, y)
+    crate::bv_decide::instances::packed_bit_vec_eq(x, y)
 }
 
 /// `FunModel.Entry.new args value funExpr`: `{(args, (value, funExpr))}`.
@@ -660,7 +660,7 @@ fn expr_cex_get_bang(m: Obj, key: Expr) -> PackedBitVec {
         &LString::new("key is not present in hash table"),
     );
     lean_calls::init::prelude::panic_core(
-        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_INHABITED_PACKED_BIT_VEC.get(),
+        &crate::bv_decide::instances::inhabited_packed_bit_vec(),
         msg,
     )
 }

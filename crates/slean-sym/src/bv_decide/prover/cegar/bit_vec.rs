@@ -35,8 +35,6 @@ type CexArray = LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>;
 lean_obj::import! {
     /// `AIG.empty` (its instances unused).
     fn aig_empty(hashable: &Obj, dec_eq: &Obj) -> AIG<BVBit> = "l_Std_Sat_AIG_empty"(hashable, dec_eq);
-    /// `instance : DecidableEq BVBit` as an instance object.
-    pap fn dec_eq_bv_bit() -> Closure = "l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed" / 2;
     /// `reconstructCounterExample aig assignment atomsAssignment` (Prover/Basic.lean).
     fn reconstruct_counter_example(aig: AIG<BVBit>, assignment: LArray<Prod<Boxed<bool>, Nat>>, atoms: Obj) -> CexArray =
         "l_Lean_Meta_Tactic_BVDecide_reconstructCounterExample"(aig, assignment, atoms);
@@ -62,11 +60,8 @@ fn bv_expr_cache_empty()
 /// `(fun _ => {})`'s value: the empty bitvector state.
 fn empty_bit_vec_state() -> BitVecState {
     let hashable =
-        lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-            .get()
-            .clone()
-            .into_obj();
-    let dec_eq = dec_eq_bv_bit().into_obj();
+        crate::bv_decide::instances::hashable_bv_bit().into_obj();
+    let dec_eq = crate::bv_decide::instances::dec_eq_bv_bit().into_obj();
     let aig = aig_empty(&hashable, &dec_eq);
     let cache = bv_expr_cache_empty();
     let cnf = lean_calls::lean_std::sat::aig::cnf::empty(
@@ -279,25 +274,21 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     )?;
     if ctx.config().graphviz() {
         let hashable =
-            lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-                .get()
-                .clone();
+            crate::bv_decide::instances::hashable_bv_bit();
         let to_string =
-            lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
-                .get()
-                .clone();
+            crate::bv_decide::instances::to_string_bv_bit();
         // spec 036 FR4: slean-init's port on v4.36, the compiled original where slean-init's
         // ports-compat holds it.
         let gv = slean_version::if_else_ge_4_36!({
             slean_init::sat::lean_std::sat::aig::basic::to_graphviz(
-                &dec_eq_bv_bit().into_obj(),
+                &crate::bv_decide::instances::dec_eq_bv_bit().into_obj(),
                 ::lean_obj::retype(to_string),
                 ::lean_obj::retype_ref(&hashable),
                 ::lean_obj::retype(entry.clone()),
             )
         } else {
             lean_calls::lean_std::sat::aig::basic::to_graphviz( // lean-calls: spec 036 FR4 (v4.35 held)
-                &dec_eq_bv_bit().into_obj(),
+                &crate::bv_decide::instances::dec_eq_bv_bit().into_obj(),
                 to_string,
                 &hashable,
                 entry.clone(),
@@ -326,12 +317,10 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
         },
         |_| {
             let hashable =
-                lean_calls::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-                    .get()
-                    .clone();
+                crate::bv_decide::instances::hashable_bv_bit();
             Ok(lean_calls::lean_std::sat::aig::cnf::to_cnf_prime(
                 &hashable,
-                &dec_eq_bv_bit().into_obj(),
+                &crate::bv_decide::instances::dec_eq_bv_bit().into_obj(),
                 entry.clone(),
                 cnf_cache,
             ))
