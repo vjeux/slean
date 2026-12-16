@@ -1785,9 +1785,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Arith_MonadRing: runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, initialize_Lean_Meta_Sym_Arith_MonadRing;
         Lean_Meta_Sym_Arith_MonadSemiring: runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, initialize_Lean_Meta_Sym_Arith_MonadSemiring;
-        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring_FieldSolver] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring] meta [];
     forward [
     ];
     aliases [];
@@ -1902,9 +1902,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
         Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
-        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Init_Grind_Ring_FieldSolver] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Init_Grind_Ring] meta [];
     forward [
     ];
     aliases [];
@@ -3589,17 +3589,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_LooseBVarsS: runtime_initialize_Lean_Meta_Sym_LooseBVarsS, initialize_Lean_Meta_Sym_LooseBVarsS;
-        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
-        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
-        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
-        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
-        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
-        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
-        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
-        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
-        Init_Data_SInt_Bitwise: runtime_initialize_Init_Data_SInt_Bitwise, initialize_Init_Data_SInt_Bitwise;
+        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Init_Data_SInt_Bitwise] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Init_Grind] meta [];
     forward [
     ];
     aliases [];
@@ -6038,15 +6030,15 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6372,15 +6364,15 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6563,10 +6555,10 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
@@ -6576,7 +6568,7 @@ lean_obj::export! {
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
     forward [
     ];
     aliases [];
@@ -6633,10 +6625,10 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
@@ -6644,7 +6636,7 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];

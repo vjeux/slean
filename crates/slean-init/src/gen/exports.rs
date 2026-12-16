@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 00d07ba82cbb3584
+//! ports.txt fingerprint: b5963cfcadf65337
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -3052,11 +3052,9 @@ lean_obj::export! {
         Init_Data_Float_Model_Format_Basic: runtime_initialize_Init_Data_Float_Model_Format_Basic, initialize_Init_Data_Float_Model_Format_Basic;
         Init_Data_Nat_Bitwise: runtime_initialize_Init_Data_Nat_Bitwise, initialize_Init_Data_Nat_Bitwise;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
     ];
-    phases runtime [runtime_initialize_Init_Data_Float_Model_Unpacked_Sign, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Data_Float_Model_Format_Basic, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Float_Model_Unpacked_Sign, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Data_Float_Model_Format_Basic, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm] meta [];
     forward [
         l_Float_Model_UnpackedFloat_packedInfinity(O, u8) -> O; // Float.Model.UnpackedFloat.packedInfinity def (@& Object, UInt8) : TObject
         l_Float_Model_UnpackedFloat_packedInfinity___boxed(O, O) -> O; // Float.Model.UnpackedFloat.packedInfinity (boxed)
@@ -3790,19 +3788,13 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
         Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
         Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
         Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
     forward [
         l_Int_Internal_Linear_Expr_add_elim(O, O, O, O) -> O; // Int.Internal.Linear.Expr.add.elim def (Erased, Object, Erased, TObject) : TObject
         l_Int_Internal_Linear_Expr_add_elim___redArg(O, O) -> O; // Int.Internal.Linear.Expr.add.elim._redArg def (Object, TObject) : TObject
@@ -3984,15 +3976,9 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
     aliases [];
@@ -4707,16 +4693,10 @@ lean_obj::export! {
         Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Nat_Simproc: runtime_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
     ];
-    phases runtime [runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Nat_Simproc] meta [];
+    phases runtime [runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Nat_Simproc] meta [];
     forward [
     ];
     aliases [];
@@ -4735,8 +4715,10 @@ lean_obj::export! {
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates] meta [];
+    phases runtime [runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util] meta [];
     forward [
         l_Nat_all(O, O) -> u8; // Nat.all def (@& TObject, Object) : UInt8
         l_Nat_allTR(O, O) -> u8; // Nat.allTR def (TObject, Object) : UInt8
@@ -4987,15 +4969,9 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
     extern_boxed [
@@ -5040,15 +5016,9 @@ lean_obj::export! {
         Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Power2_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Power2_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
     aliases [];
@@ -5067,15 +5037,9 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega] meta [];
     forward [
     ];
     aliases [];
@@ -6223,15 +6187,15 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
         Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -6264,13 +6228,11 @@ lean_obj::export! {
         Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
         Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
         Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -8384,13 +8346,13 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Fin_Bitwise: runtime_initialize_Init_Data_Fin_Bitwise, initialize_Init_Data_Fin_Bitwise;
         Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -8426,12 +8388,12 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
     ];
-    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_System_Platform] meta [];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_System_Platform] meta [];
     forward [
     ];
     aliases [];
@@ -8574,26 +8536,26 @@ lean_obj::export! {
     module init_grind = "Init.Grind";
     initializers runtime_initialize_Init_Grind, meta_initialize_Init_Grind, initialize_Init_Grind;
     imports [
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
-        Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
+        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
+        Init_Grind_Cases: runtime_initialize_Init_Grind_Cases, initialize_Init_Grind_Cases;
         Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
-        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
-        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
-        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
-        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_Offset: runtime_initialize_Init_Grind_Offset, initialize_Init_Grind_Offset;
+        Init_Grind_PP: runtime_initialize_Init_Grind_PP, initialize_Init_Grind_PP;
+        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
+        Init_Grind_ToInt: runtime_initialize_Init_Grind_ToInt, initialize_Init_Grind_ToInt;
+        Init_Grind_Module: runtime_initialize_Init_Grind_Module, initialize_Init_Grind_Module;
+        Init_Grind_Ordered: runtime_initialize_Init_Grind_Ordered, initialize_Init_Grind_Ordered;
+        Init_Grind_Ext: runtime_initialize_Init_Grind_Ext, initialize_Init_Grind_Ext;
         Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Injective: runtime_initialize_Init_Grind_Injective, initialize_Init_Grind_Injective;
+        Init_Grind_Order: runtime_initialize_Init_Grind_Order, initialize_Init_Grind_Order;
         Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
-        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
-        Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
-        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
-        Init_Data_SInt_Bitwise: runtime_initialize_Init_Data_SInt_Bitwise, initialize_Init_Data_SInt_Bitwise;
+        Init_Grind_FieldNormNum: runtime_initialize_Init_Grind_FieldNormNum, initialize_Init_Grind_FieldNormNum;
+        Init_Grind_Config: runtime_initialize_Init_Grind_Config, initialize_Init_Grind_Config;
+        Init_Grind_Homo: runtime_initialize_Init_Grind_Homo, initialize_Init_Grind_Homo;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_SInt_Bitwise] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Grind_Lemmas, runtime_initialize_Init_Grind_Cases, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Offset, runtime_initialize_Init_Grind_PP, runtime_initialize_Init_Grind_Ring, runtime_initialize_Init_Grind_ToInt, runtime_initialize_Init_Grind_Module, runtime_initialize_Init_Grind_Ordered, runtime_initialize_Init_Grind_Ext, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Injective, runtime_initialize_Init_Grind_Order, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Grind_FieldNormNum, runtime_initialize_Init_Grind_Config, runtime_initialize_Init_Grind_Homo] meta [];
     forward [
     ];
     aliases [];
@@ -8813,10 +8775,10 @@ lean_obj::export! {
     module init_grind_fieldnormnum = "Init.Grind.FieldNormNum";
     initializers runtime_initialize_Init_Grind_FieldNormNum, meta_initialize_Init_Grind_FieldNormNum, initialize_Init_Grind_FieldNormNum;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
         Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Rat_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Data_Rat_Basic] meta [];
     forward [
         l_Lean_Grind_Field_NormNum_ofRat(O, O, O) -> O; // Lean.Grind.Field.NormNum.ofRat def (Erased, Object, Object) : TObject
         l_Lean_Grind_Field_NormNum_ofRat___redArg(O, O) -> O; // Lean.Grind.Field.NormNum.ofRat._redArg def (Object, Object) : TObject
@@ -8835,11 +8797,21 @@ lean_obj::export! {
         Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
         Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
-        Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
-        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
-        Init_Data_SInt_Bitwise: runtime_initialize_Init_Data_SInt_Bitwise, initialize_Init_Data_SInt_Bitwise;
+        Init_Grind_Homo_BitVec: runtime_initialize_Init_Grind_Homo_BitVec, initialize_Init_Grind_Homo_BitVec;
+        Init_Grind_Homo_Fin: runtime_initialize_Init_Grind_Homo_Fin, initialize_Init_Grind_Homo_Fin;
+        Init_Grind_Homo_Extra: runtime_initialize_Init_Grind_Homo_Extra, initialize_Init_Grind_Homo_Extra;
+        Init_Grind_Homo_UInt8: runtime_initialize_Init_Grind_Homo_UInt8, initialize_Init_Grind_Homo_UInt8;
+        Init_Grind_Homo_UInt16: runtime_initialize_Init_Grind_Homo_UInt16, initialize_Init_Grind_Homo_UInt16;
+        Init_Grind_Homo_UInt32: runtime_initialize_Init_Grind_Homo_UInt32, initialize_Init_Grind_Homo_UInt32;
+        Init_Grind_Homo_UInt64: runtime_initialize_Init_Grind_Homo_UInt64, initialize_Init_Grind_Homo_UInt64;
+        Init_Grind_Homo_USize: runtime_initialize_Init_Grind_Homo_USize, initialize_Init_Grind_Homo_USize;
+        Init_Grind_Homo_Int8: runtime_initialize_Init_Grind_Homo_Int8, initialize_Init_Grind_Homo_Int8;
+        Init_Grind_Homo_Int16: runtime_initialize_Init_Grind_Homo_Int16, initialize_Init_Grind_Homo_Int16;
+        Init_Grind_Homo_Int32: runtime_initialize_Init_Grind_Homo_Int32, initialize_Init_Grind_Homo_Int32;
+        Init_Grind_Homo_Int64: runtime_initialize_Init_Grind_Homo_Int64, initialize_Init_Grind_Homo_Int64;
+        Init_Grind_Homo_ISize: runtime_initialize_Init_Grind_Homo_ISize, initialize_Init_Grind_Homo_ISize;
     ];
-    phases runtime [runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_SInt_Bitwise] meta [];
+    phases runtime [runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Init_Grind_Homo_BitVec, runtime_initialize_Init_Grind_Homo_Fin, runtime_initialize_Init_Grind_Homo_Extra, runtime_initialize_Init_Grind_Homo_UInt8, runtime_initialize_Init_Grind_Homo_UInt16, runtime_initialize_Init_Grind_Homo_UInt32, runtime_initialize_Init_Grind_Homo_UInt64, runtime_initialize_Init_Grind_Homo_USize, runtime_initialize_Init_Grind_Homo_Int8, runtime_initialize_Init_Grind_Homo_Int16, runtime_initialize_Init_Grind_Homo_Int32, runtime_initialize_Init_Grind_Homo_Int64, runtime_initialize_Init_Grind_Homo_ISize] meta [];
     forward [
     ];
     aliases [];
@@ -8857,12 +8829,12 @@ lean_obj::export! {
         Init_Data_Nat_PowMod: runtime_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Int_DivMod: runtime_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Attr, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Int_DivMod] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Attr, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Int_DivMod] meta [];
     forward [
     ];
     aliases [];
@@ -8881,19 +8853,13 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
         Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
         Init_Data_Int_Bitwise_Basic: runtime_initialize_Init_Data_Int_Bitwise_Basic, initialize_Init_Data_Int_Bitwise_Basic;
         Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Attr, runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Data_Int_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Attr, runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Data_Int_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -9281,21 +9247,12 @@ lean_obj::export! {
     module init_grind_module = "Init.Grind.Module";
     initializers runtime_initialize_Init_Grind_Module, meta_initialize_Init_Grind_Module, initialize_Init_Grind_Module;
     imports [
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_Grind_Module_Basic: runtime_initialize_Init_Grind_Module_Basic, initialize_Init_Grind_Module_Basic;
+        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
+        Init_Grind_Module_OfNatModule: runtime_initialize_Init_Grind_Module_OfNatModule, initialize_Init_Grind_Module_OfNatModule;
         Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Grind_Module_NatModuleNorm] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Module_Basic, runtime_initialize_Init_Grind_Module_Envelope, runtime_initialize_Init_Grind_Module_OfNatModule, runtime_initialize_Init_Grind_Module_NatModuleNorm] meta [];
     forward [
     ];
     aliases [];
@@ -9328,20 +9285,10 @@ lean_obj::export! {
     module init_grind_module_envelope = "Init.Grind.Module.Envelope";
     initializers runtime_initialize_Init_Grind_Module_Envelope, meta_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     imports [
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Grind_Ordered_Module: runtime_initialize_Init_Grind_Ordered_Module, initialize_Init_Grind_Ordered_Module;
         Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_AC] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Module, runtime_initialize_Init_Data_AC] meta [];
     forward [
         l_Lean_Grind_IntModule_OfNatModule_Q_liftOn_u2082(O, O, O, O, O, O, O) -> O; // Lean.Grind.IntModule.OfNatModule.Q.liftOn₂ def (Erased, @& Object, Erased, TObject, TObject, TObject, Erased) : TObject
         l_Lean_Grind_IntModule_OfNatModule_Q_liftOn_u2082___boxed(O, O, O, O, O, O, O) -> O; // Lean.Grind.IntModule.OfNatModule.Q.liftOn₂ (boxed)
@@ -9416,20 +9363,9 @@ lean_obj::export! {
     module init_grind_module_ofnatmodule = "Init.Grind.Module.OfNatModule";
     initializers runtime_initialize_Init_Grind_Module_OfNatModule, meta_initialize_Init_Grind_Module_OfNatModule, initialize_Init_Grind_Module_OfNatModule;
     imports [
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_AC] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Module_Envelope] meta [];
     forward [
     ];
     aliases [];
@@ -9445,10 +9381,10 @@ lean_obj::export! {
         Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
         Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
         Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ring_OfScientific: runtime_initialize_Init_Grind_Ring_OfScientific, initialize_Init_Grind_Ring_OfScientific;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_OfScientific, runtime_initialize_Init_Data_BitVec_Bootstrap] meta [];
     forward [
     ];
     aliases [];
@@ -9462,16 +9398,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Grind_Offset, meta_initialize_Init_Grind_Offset, initialize_Init_Grind_Offset;
     imports [
         Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
-        Init_Data_Fin_Basic: runtime_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Fin_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Omega] meta [];
     forward [
         l_Lean_Grind_isLE(O, O) -> u8; // Lean.Grind.isLE def (@& TObject, @& TObject) : UInt8
         l_Lean_Grind_isLE___boxed(O, O) -> O; // Lean.Grind.isLE (boxed)
@@ -9488,9 +9417,9 @@ lean_obj::export! {
     module init_grind_order = "Init.Grind.Order";
     initializers runtime_initialize_Init_Grind_Order, meta_initialize_Init_Grind_Order, initialize_Init_Grind_Order;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring] meta [];
     forward [
     ];
     aliases [];
@@ -9503,27 +9432,15 @@ lean_obj::export! {
     module init_grind_ordered = "Init.Grind.Ordered";
     initializers runtime_initialize_Init_Grind_Ordered, meta_initialize_Init_Grind_Ordered, initialize_Init_Grind_Ordered;
     imports [
-        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
-        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
-        Init_Data_Order_Factories: runtime_initialize_Init_Data_Order_Factories, initialize_Init_Data_Order_Factories;
-        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
-        Init_GrindInstances_Ring_Int: runtime_initialize_Init_GrindInstances_Ring_Int, initialize_Init_GrindInstances_Ring_Int;
-        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ordered_Order: runtime_initialize_Init_Grind_Ordered_Order, initialize_Init_Grind_Ordered_Order;
+        Init_Grind_Ordered_Module: runtime_initialize_Init_Grind_Ordered_Module, initialize_Init_Grind_Ordered_Module;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
+        Init_Grind_Ordered_Field: runtime_initialize_Init_Grind_Ordered_Field, initialize_Init_Grind_Ordered_Field;
+        Init_Grind_Ordered_Int: runtime_initialize_Init_Grind_Ordered_Int, initialize_Init_Grind_Ordered_Int;
+        Init_Grind_Ordered_Rat: runtime_initialize_Init_Grind_Ordered_Rat, initialize_Init_Grind_Ordered_Rat;
         Init_Grind_Ordered_Linarith: runtime_initialize_Init_Grind_Ordered_Linarith, initialize_Init_Grind_Ordered_Linarith;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Order_Factories, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_GrindInstances_Ring_Int, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ordered_Linarith] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Order, runtime_initialize_Init_Grind_Ordered_Module, runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Grind_Ordered_Field, runtime_initialize_Init_Grind_Ordered_Int, runtime_initialize_Init_Grind_Ordered_Rat, runtime_initialize_Init_Grind_Ordered_Linarith] meta [];
     forward [
     ];
     aliases [];
@@ -9536,9 +9453,10 @@ lean_obj::export! {
     module init_grind_ordered_field = "Init.Grind.Ordered.Field";
     initializers runtime_initialize_Init_Grind_Ordered_Field, meta_initialize_Init_Grind_Ordered_Field, initialize_Init_Grind_Ordered_Field;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Grind_Ordered_Ring] meta [];
     forward [
     ];
     aliases [];
@@ -9551,10 +9469,10 @@ lean_obj::export! {
     module init_grind_ordered_int = "Init.Grind.Ordered.Int";
     initializers runtime_initialize_Init_Grind_Ordered_Int, meta_initialize_Init_Grind_Ordered_Int, initialize_Init_Grind_Ordered_Int;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
         Init_GrindInstances_Ring_Int: runtime_initialize_Init_GrindInstances_Ring_Int, initialize_Init_GrindInstances_Ring_Int;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_GrindInstances_Ring_Int] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_GrindInstances_Ring_Int] meta [];
     forward [
     ];
     aliases [];
@@ -9567,12 +9485,13 @@ lean_obj::export! {
     module init_grind_ordered_linarith = "Init.Grind.Ordered.Linarith";
     initializers runtime_initialize_Init_Grind_Ordered_Linarith, meta_initialize_Init_Grind_Ordered_Linarith, initialize_Init_Grind_Ordered_Linarith;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
         Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_Repr] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Data_Int_Repr] meta [];
     forward [
         l_Lean_Grind_Linarith_Expr_add_elim(O, O, O, O) -> O; // Lean.Grind.Linarith.Expr.add.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Grind_Linarith_Expr_add_elim___redArg(O, O) -> O; // Lean.Grind.Linarith.Expr.add.elim._redArg def (TObject, TObject) : TObject
@@ -9725,19 +9644,15 @@ lean_obj::export! {
     module init_grind_ordered_module = "Init.Grind.Ordered.Module";
     initializers runtime_initialize_Init_Grind_Ordered_Module, meta_initialize_Init_Grind_Ordered_Module, initialize_Init_Grind_Ordered_Module;
     imports [
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Grind_Module_Basic: runtime_initialize_Init_Grind_Module_Basic, initialize_Init_Grind_Module_Basic;
         Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Grind_Ordered_Order: runtime_initialize_Init_Grind_Ordered_Order, initialize_Init_Grind_Ordered_Order;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Module_Basic, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Grind_Ordered_Order] meta [];
     forward [
     ];
     aliases [];
@@ -9768,10 +9683,11 @@ lean_obj::export! {
     module init_grind_ordered_rat = "Init.Grind.Ordered.Rat";
     initializers runtime_initialize_Init_Grind_Ordered_Rat, meta_initialize_Init_Grind_Ordered_Rat, initialize_Init_Grind_Ordered_Rat;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
+        Init_Grind_Ring_OfScientific: runtime_initialize_Init_Grind_Ring_OfScientific, initialize_Init_Grind_Ring_OfScientific;
         Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Rat_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Grind_Ring_OfScientific, runtime_initialize_Init_Data_Rat_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -9785,8 +9701,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Grind_Ordered_Ring, meta_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
     imports [
         Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Module: runtime_initialize_Init_Grind_Ordered_Module, initialize_Init_Grind_Ordered_Module;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Ordered_Module] meta [];
     forward [
     ];
     aliases [];
@@ -9843,13 +9760,15 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Grind_Ring, meta_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
     imports [
         Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
-        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
+        Init_Grind_Ring_OfScientific: runtime_initialize_Init_Grind_Ring_OfScientific, initialize_Init_Grind_Ring_OfScientific;
+        Init_Grind_Ring_Envelope: runtime_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
         Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
         Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
-        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Grind_Ring_IntSolver: runtime_initialize_Init_Grind_Ring_IntSolver, initialize_Init_Grind_Ring_IntSolver;
         Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Grind_Ring_OfScientific, runtime_initialize_Init_Grind_Ring_Envelope, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_IntSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter] meta [];
     forward [
     ];
     aliases [];
@@ -9862,14 +9781,13 @@ lean_obj::export! {
     module init_grind_ring_basic = "Init.Grind.Ring.Basic";
     initializers runtime_initialize_Init_Grind_Ring_Basic, meta_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
     imports [
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Grind_Module_Basic: runtime_initialize_Init_Grind_Module_Basic, initialize_Init_Grind_Module_Basic;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
         Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
         Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Module_Basic, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux] meta [];
     forward [
         l_Lean_Grind_CommRing_toCommSemiring(O, O) -> O; // Lean.Grind.CommRing.toCommSemiring def (Erased, @& Object) : Object
         l_Lean_Grind_CommRing_toCommSemiring___boxed(O, O) -> O; // Lean.Grind.CommRing.toCommSemiring (boxed)
@@ -9901,11 +9819,10 @@ lean_obj::export! {
     module init_grind_ring_commsemiringadapter = "Init.Grind.Ring.CommSemiringAdapter";
     initializers runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, meta_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
-        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
+        Init_Grind_Ring_Envelope: runtime_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
         Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_AC, runtime_initialize_Init_Grind_Ring_CommSolver] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Envelope, runtime_initialize_Init_Grind_Ring_CommSolver] meta [];
     forward [
         l_Lean_Grind_CommRing_Expr_denoteS(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteS def (Erased, Object, @& Object, Object) : TObject
         l_Lean_Grind_CommRing_Expr_denoteSAsRing(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.denoteSAsRing def (Erased, Object, @& Object, Object) : TObject
@@ -9943,12 +9860,13 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Grind_Ring_CommSolver, meta_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
     imports [
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
         Init_GrindInstances_Ring_Int: runtime_initialize_Init_GrindInstances_Ring_Int, initialize_Init_GrindInstances_Ring_Int;
         Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
         Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
     ];
-    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_GrindInstances_Ring_Int, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Int_Repr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_GrindInstances_Ring_Int, runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_Int_Repr] meta [];
     forward [
         l_Lean_Grind_CommRing_Expr_add_elim(O, O, O, O) -> O; // Lean.Grind.CommRing.Expr.add.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Grind_CommRing_Expr_add_elim___redArg(O, O) -> O; // Lean.Grind.CommRing.Expr.add.elim._redArg def (Object, TObject) : TObject
@@ -10371,10 +10289,10 @@ lean_obj::export! {
     module init_grind_ring_envelope = "Init.Grind.Ring.Envelope";
     initializers runtime_initialize_Init_Grind_Ring_Envelope, meta_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ordered_Ring: runtime_initialize_Init_Grind_Ordered_Ring, initialize_Init_Grind_Ordered_Ring;
         Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_AC] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ordered_Ring, runtime_initialize_Init_Data_AC] meta [];
     forward [
         l_Lean_Grind_CommRing_OfCommSemiring_instAddQ(O, O, O) -> O; // Lean.Grind.CommRing.OfCommSemiring.instAddQ def (Erased, @& Object, @& Object) : TObject
         l_Lean_Grind_CommRing_OfCommSemiring_instAddQ___boxed(O, O, O) -> O; // Lean.Grind.CommRing.OfCommSemiring.instAddQ (boxed)
@@ -10479,8 +10397,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Grind_Ring_FieldSolver, meta_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
     imports [
         Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ordered_Field: runtime_initialize_Init_Grind_Ordered_Field, initialize_Init_Grind_Ordered_Field;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ordered_Field] meta [];
     forward [
         l_Lean_Grind_CommRing_Expr_cancelInvs__cert(O, O, O) -> u8; // Lean.Grind.CommRing.Expr.cancelInvs_cert def (TObject, Object, Object) : UInt8
         l_Lean_Grind_CommRing_Expr_cancelInvs__cert___boxed(O, O, O) -> O; // Lean.Grind.CommRing.Expr.cancelInvs_cert (boxed)
@@ -10568,9 +10487,9 @@ lean_obj::export! {
     module init_grind_ring_ofscientific = "Init.Grind.Ring.OfScientific";
     initializers runtime_initialize_Init_Grind_Ring_OfScientific, meta_initialize_Init_Grind_Ring_OfScientific, initialize_Init_Grind_Ring_OfScientific;
     imports [
-        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Field] meta [];
     forward [
     ];
     aliases [];
@@ -11444,16 +11363,14 @@ lean_obj::export! {
     module init_omega = "Init.Omega";
     initializers runtime_initialize_Init_Omega, meta_initialize_Init_Omega, initialize_Init_Omega;
     imports [
-        Init_Data_Fin_Basic: runtime_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Omega_Int: runtime_initialize_Init_Omega_Int, initialize_Init_Omega_Int;
         Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
         Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
         Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
+        Init_Omega_Logic: runtime_initialize_Init_Omega_Logic, initialize_Init_Omega_Logic;
         Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
     ];
-    phases runtime [runtime_initialize_Init_Data_Fin_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Int, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Omega_Logic, runtime_initialize_Init_Data_Nat_Order] meta [];
     forward [
     ];
     aliases [];
@@ -11537,8 +11454,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Omega_Constraint, meta_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
     imports [
         Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+        Init_Omega_Int: runtime_initialize_Init_Omega_Int, initialize_Init_Omega_Int;
     ];
-    phases runtime [runtime_initialize_Init_Omega_Coeffs] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Omega_Int] meta [];
     forward [
         l_Lean_Omega_Constraint_add(O, O) -> O; // Lean.Omega.Constraint.add def (Object, Object) : Object
         l_Lean_Omega_Constraint_div(O, O) -> O; // Lean.Omega.Constraint.div def (Object, TObject) : Object
@@ -15912,26 +15830,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_Promise, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Net_Addr] meta [];
     forward [
-        l_Std_Internal_UV_System_instReprCPUInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr def (Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr (boxed)
-        l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr._redArg def (Object) : TObject
-        l_Std_Internal_UV_System_instReprCPUTimes_repr(O, O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr def (@& Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr (boxed)
-        l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr._redArg def (@& Object) : TObject
-        l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed(O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr._redArg (boxed)
-        l_Std_Internal_UV_System_instReprGroupInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr def (Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr (boxed)
-        l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr._redArg def (Object) : TObject
-        l_Std_Internal_UV_System_instReprPasswdInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr def (Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr (boxed)
-        l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr._redArg def (Object) : TObject
-        l_Std_Internal_UV_System_instReprRUsage_repr(O, O) -> O; // Std.Internal.UV.System.instReprRUsage.repr def (@& Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprRUsage_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprRUsage.repr (boxed)
-        l_Std_Internal_UV_System_instReprRUsage_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprRUsage.repr._redArg def (@& Object) : TObject
-        l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed(O) -> O; // Std.Internal.UV.System.instReprRUsage.repr._redArg (boxed)
-        l_Std_Internal_UV_System_instReprUnameInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr def (Object, @& TObject) : TObject
-        l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr (boxed)
-        l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr._redArg def (Object) : TObject
     ];
     extern_boxed [
         l_Std_Internal_UV_System_availableMemory___boxed = lean_uv_get_available_memory(void) -> O; // Std.Internal.UV.System.availableMemory (boxed, over its extern symbol)
@@ -15963,10 +15861,58 @@ lean_obj::export! {
         l_Std_Internal_UV_System_totalMemory___boxed = lean_uv_get_total_memory(void) -> O; // Std.Internal.UV.System.totalMemory (boxed, over its extern symbol)
         l_Std_Internal_UV_System_uptime___boxed = lean_uv_uptime(void) -> O; // Std.Internal.UV.System.uptime (boxed, over its extern symbol)
     ];
-    aliases [l_Std_Internal_UV_System_instInhabitedCPUInfo, l_Std_Internal_UV_System_instInhabitedCPUInfo_default, l_Std_Internal_UV_System_instInhabitedCPUTimes, l_Std_Internal_UV_System_instInhabitedCPUTimes_default, l_Std_Internal_UV_System_instInhabitedGroupInfo, l_Std_Internal_UV_System_instInhabitedGroupInfo_default, l_Std_Internal_UV_System_instInhabitedPasswdInfo, l_Std_Internal_UV_System_instInhabitedPasswdInfo_default, l_Std_Internal_UV_System_instInhabitedRUsage, l_Std_Internal_UV_System_instInhabitedRUsage_default, l_Std_Internal_UV_System_instInhabitedUnameInfo, l_Std_Internal_UV_System_instInhabitedUnameInfo_default, l_Std_Internal_UV_System_instReprCPUInfo, l_Std_Internal_UV_System_instReprCPUTimes, l_Std_Internal_UV_System_instReprGroupInfo, l_Std_Internal_UV_System_instReprPasswdInfo, l_Std_Internal_UV_System_instReprRUsage, l_Std_Internal_UV_System_instReprUnameInfo];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Std_Internal_UV_System_instInhabitedCPUInfo = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo;
+    global l_Std_Internal_UV_System_instInhabitedCPUInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo_default;
+    port "Std.Internal.UV.System.instReprCPUInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_cpuinfo_repr {
+        fn l_Std_Internal_UV_System_instReprCPUInfo_repr(x0: lean_types::lean_std::internal::uv::system::CPUInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprCPUInfo = crate::derived::std_internal_uv_system_inst_repr_cpuinfo;
+    global l_Std_Internal_UV_System_instInhabitedCPUTimes = crate::derived::std_internal_uv_system_inst_inhabited_cputimes;
+    global l_Std_Internal_UV_System_instInhabitedCPUTimes_default = crate::derived::std_internal_uv_system_inst_inhabited_cputimes_default;
+    port "Std.Internal.UV.System.instReprCPUTimes.repr" = crate::derived::std_internal_uv_system_inst_repr_cputimes_repr {
+        fn l_Std_Internal_UV_System_instReprCPUTimes_repr(x0: &lean_types::lean_std::internal::uv::system::CPUTimes, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed;
+    }
+    global l_Std_Internal_UV_System_instReprCPUTimes = crate::derived::std_internal_uv_system_inst_repr_cputimes;
+    global l_Std_Internal_UV_System_instInhabitedGroupInfo = crate::derived::std_internal_uv_system_inst_inhabited_group_info;
+    global l_Std_Internal_UV_System_instInhabitedGroupInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_group_info_default;
+    port "Std.Internal.UV.System.instReprGroupInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_group_info_repr {
+        fn l_Std_Internal_UV_System_instReprGroupInfo_repr(x0: lean_types::lean_std::internal::uv::system::GroupInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprGroupInfo = crate::derived::std_internal_uv_system_inst_repr_group_info;
+    global l_Std_Internal_UV_System_instInhabitedPasswdInfo = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info;
+    global l_Std_Internal_UV_System_instInhabitedPasswdInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info_default;
+    port "Std.Internal.UV.System.instReprPasswdInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_passwd_info_repr {
+        fn l_Std_Internal_UV_System_instReprPasswdInfo_repr(x0: lean_types::lean_std::internal::uv::system::PasswdInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprPasswdInfo = crate::derived::std_internal_uv_system_inst_repr_passwd_info;
+    global l_Std_Internal_UV_System_instInhabitedRUsage = crate::derived::std_internal_uv_system_inst_inhabited_rusage;
+    global l_Std_Internal_UV_System_instInhabitedRUsage_default = crate::derived::std_internal_uv_system_inst_inhabited_rusage_default;
+    port "Std.Internal.UV.System.instReprRUsage.repr" = crate::derived::std_internal_uv_system_inst_repr_rusage_repr {
+        fn l_Std_Internal_UV_System_instReprRUsage_repr(x0: &lean_types::lean_std::internal::uv::system::RUsage, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprRUsage_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprRUsage_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed;
+    }
+    global l_Std_Internal_UV_System_instReprRUsage = crate::derived::std_internal_uv_system_inst_repr_rusage;
+    global l_Std_Internal_UV_System_instInhabitedUnameInfo = crate::derived::std_internal_uv_system_inst_inhabited_uname_info;
+    global l_Std_Internal_UV_System_instInhabitedUnameInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_uname_info_default;
+    port "Std.Internal.UV.System.instReprUnameInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_uname_info_repr {
+        fn l_Std_Internal_UV_System_instReprUnameInfo_repr(x0: lean_types::lean_std::internal::uv::system::UnameInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprUnameInfo = crate::derived::std_internal_uv_system_inst_repr_uname_info;
 }
 
 lean_obj::export! {
@@ -16316,13 +16262,12 @@ lean_obj::export! {
         Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
         Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
         Std_Data_TreeSet_Slice: runtime_initialize_Std_Data_TreeSet_Slice, initialize_Std_Data_TreeSet_Slice;
-        Std_Do_SPred_SVal: runtime_initialize_Std_Do_SPred_SVal, initialize_Std_Do_SPred_SVal;
-        Std_Tactic_Do_Syntax: runtime_initialize_Std_Tactic_Do_Syntax, initialize_Std_Tactic_Do_Syntax;
+        Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
         Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Std_Tactic_Do_Syntax, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
         l_Std_CancellationContext_countAliveTokens(O) -> O; // Std.CancellationContext.countAliveTokens def (Object, Void) : TObject
         l_Std_CancellationContext_countAliveTokens___boxed(O, O) -> O; // Std.CancellationContext.countAliveTokens (boxed)
@@ -16346,6 +16291,74 @@ lean_obj::export! {
         fn l_Std_CancellationContext_cancel(x0: lean_types::lean_std::sync::cancellation_context::CancellationContext, x1: lean_types::lean_std::sync::cancellation_token::CancellationReason, x2: void) -> ();
         boxed l_Std_CancellationContext_cancel___boxed;
     }
+}
+
+lean_obj::export! {
+    module std_sync_cancellationtoken = "Std.Sync.CancellationToken";
+    initializers runtime_initialize_Std_Sync_CancellationToken, meta_initialize_Std_Sync_CancellationToken, initialize_Std_Sync_CancellationToken;
+    imports [
+        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
+        Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
+        Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
+        Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
+        Std_Data_TreeSet_Slice: runtime_initialize_Std_Data_TreeSet_Slice, initialize_Std_Data_TreeSet_Slice;
+        Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
+        Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
+        Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
+        Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
+    ];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    forward [
+        l_Std_CancellationReason_cancel_elim(O, O, O, O) -> O; // Std.CancellationReason.cancel.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_CancellationReason_cancel_elim___redArg(O, O) -> O; // Std.CancellationReason.cancel.elim._redArg def (TObject, TObject) : TObject
+        l_Std_CancellationReason_ctorElim(O, O, O, O, O) -> O; // Std.CancellationReason.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_CancellationReason_ctorElim___boxed(O, O, O, O, O) -> O; // Std.CancellationReason.ctorElim (boxed)
+        l_Std_CancellationReason_ctorElim___redArg(O, O) -> O; // Std.CancellationReason.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_CancellationReason_custom_elim(O, O, O, O) -> O; // Std.CancellationReason.custom.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_CancellationReason_custom_elim___redArg(O, O) -> O; // Std.CancellationReason.custom.elim._redArg def (TObject, TObject) : TObject
+        l_Std_CancellationReason_deadline_elim(O, O, O, O) -> O; // Std.CancellationReason.deadline.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_CancellationReason_deadline_elim___redArg(O, O) -> O; // Std.CancellationReason.deadline.elim._redArg def (TObject, TObject) : TObject
+        l_Std_CancellationReason_shutdown_elim(O, O, O, O) -> O; // Std.CancellationReason.shutdown.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_CancellationReason_shutdown_elim___redArg(O, O) -> O; // Std.CancellationReason.shutdown.elim._redArg def (TObject, TObject) : TObject
+        l_Std_CancellationToken_Consumer_ctorElim(O, O, O, O, O) -> O; // Std.CancellationToken.Consumer.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_CancellationToken_Consumer_ctorElim___boxed(O, O, O, O, O) -> O; // Std.CancellationToken.Consumer.ctorElim (boxed)
+        l_Std_CancellationToken_Consumer_ctorElim___redArg(O, O) -> O; // Std.CancellationToken.Consumer.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_CancellationToken_Consumer_normal_elim(O, O, O, O) -> O; // Std.CancellationToken.Consumer.normal.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_CancellationToken_Consumer_normal_elim___redArg(O, O) -> O; // Std.CancellationToken.Consumer.normal.elim._redArg def (Object, TObject) : TObject
+        l_Std_CancellationToken_Consumer_resolve(O) -> u8; // Std.CancellationToken.Consumer.resolve def (@& Object, Void) : UInt8
+        l_Std_CancellationToken_Consumer_resolve___boxed(O, O) -> O; // Std.CancellationToken.Consumer.resolve (boxed)
+        l_Std_CancellationToken_Consumer_select_elim(O, O, O, O) -> O; // Std.CancellationToken.Consumer.select.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_CancellationToken_Consumer_select_elim___redArg(O, O) -> O; // Std.CancellationToken.Consumer.select.elim._redArg def (Object, TObject) : TObject
+        l_Std_CancellationToken_cancel(O, O) -> O; // Std.CancellationToken.cancel def (Object, TObject, Void) : Tagged
+        l_Std_CancellationToken_cancel___boxed(O, O, O) -> O; // Std.CancellationToken.cancel (boxed)
+        l_Std_CancellationToken_getCancellationReason(O) -> O; // Std.CancellationToken.getCancellationReason def (Object, Void) : TObject
+        l_Std_CancellationToken_getCancellationReason___boxed(O, O) -> O; // Std.CancellationToken.getCancellationReason (boxed)
+        l_Std_CancellationToken_isCancelled(O) -> u8; // Std.CancellationToken.isCancelled def (Object, Void) : UInt8
+        l_Std_CancellationToken_isCancelled___boxed(O, O) -> O; // Std.CancellationToken.isCancelled (boxed)
+        l_Std_CancellationToken_new() -> O; // Std.CancellationToken.new def (Void) : Object
+        l_Std_CancellationToken_new___boxed(O) -> O; // Std.CancellationToken.new (boxed)
+        l_Std_CancellationToken_selector(O) -> O; // Std.CancellationToken.selector def (Object) : Object
+        l_Std_CancellationToken_wait(O) -> O; // Std.CancellationToken.wait def (Object, Void) : Object
+        l_Std_CancellationToken_wait___boxed(O, O) -> O; // Std.CancellationToken.wait (boxed)
+        l_Std_instBEqCancellationReason_beq(O, O) -> u8; // Std.instBEqCancellationReason.beq def (@& TObject, @& TObject) : UInt8
+        l_Std_instBEqCancellationReason_beq___boxed(O, O) -> O; // Std.instBEqCancellationReason.beq (boxed)
+        l_Std_instReprCancellationReason_repr(O, O) -> O; // Std.instReprCancellationReason.repr def (TObject, @& TObject) : TObject
+        l_Std_instReprCancellationReason_repr___boxed(O, O) -> O; // Std.instReprCancellationReason.repr (boxed)
+    ];
+    aliases [l_Std_instBEqCancellationReason, l_Std_instReprCancellationReason, l_Std_instToStringCancellationReason];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -16470,10 +16483,6 @@ lean_obj::export! {
         l_Std_CloseableChannel_instAsyncWriteOfInhabited___redArg___boxed(O) -> O; // Std.CloseableChannel.instAsyncWriteOfInhabited._redArg (boxed)
         l_Std_CloseableChannel_instDecidableEqError(u8, u8) -> u8; // Std.CloseableChannel.instDecidableEqError def (UInt8, UInt8) : UInt8
         l_Std_CloseableChannel_instDecidableEqError___boxed(O, O) -> O; // Std.CloseableChannel.instDecidableEqError (boxed)
-        l_Std_CloseableChannel_instHashableError_hash(u8) -> u64; // Std.CloseableChannel.instHashableError.hash def (UInt8) : UInt64
-        l_Std_CloseableChannel_instHashableError_hash___boxed(O) -> O; // Std.CloseableChannel.instHashableError.hash (boxed)
-        l_Std_CloseableChannel_instReprError_repr(u8, O) -> O; // Std.CloseableChannel.instReprError.repr def (UInt8, @& TObject) : TObject
-        l_Std_CloseableChannel_instReprError_repr___boxed(O, O) -> O; // Std.CloseableChannel.instReprError.repr (boxed)
         l_Std_CloseableChannel_isClosed(O, O) -> u8; // Std.CloseableChannel.isClosed def (Erased, Object, Void) : UInt8
         l_Std_CloseableChannel_isClosed___boxed(O, O, O) -> O; // Std.CloseableChannel.isClosed (boxed)
         l_Std_CloseableChannel_isClosed___redArg(O) -> u8; // Std.CloseableChannel.isClosed._redArg def (Object, Void) : UInt8
@@ -16505,10 +16514,20 @@ lean_obj::export! {
         l_Std_CloseableChannel_trySend___redArg(O, O) -> u8; // Std.CloseableChannel.trySend._redArg def (Object, TObject, Void) : UInt8
         l_Std_CloseableChannel_trySend___redArg___boxed(O, O, O) -> O; // Std.CloseableChannel.trySend._redArg (boxed)
     ];
-    aliases [l_Std_CloseableChannel_instHashableError, l_Std_CloseableChannel_instMonadLiftEIOErrorIO, l_Std_CloseableChannel_instReprError, l_Std_CloseableChannel_instToStringError];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.CloseableChannel.instHashableError.hash" = crate::derived::std_closeable_channel_inst_hashable_error_hash {
+        fn l_Std_CloseableChannel_instHashableError_hash(x0: u8 as lean_types::lean_std::sync::channel::Error) -> u64;
+        boxed l_Std_CloseableChannel_instHashableError_hash___boxed;
+    }
+    global l_Std_CloseableChannel_instHashableError = crate::derived::std_closeable_channel_inst_hashable_error;
+    port "Std.CloseableChannel.instReprError.repr" = crate::derived::std_closeable_channel_inst_repr_error_repr {
+        fn l_Std_CloseableChannel_instReprError_repr(x0: u8 as lean_types::lean_std::sync::channel::Error, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_CloseableChannel_instReprError_repr___boxed;
+    }
+    global l_Std_CloseableChannel_instReprError = crate::derived::std_closeable_channel_inst_repr_error;
     port "Std.Channel.new" = crate::system::lean_std::sync::channel::new {
         fn l_Std_Channel_new(x0: _ O, x1: lean_types::Option<lean_obj::Nat>, x2: void) -> lean_types::lean_std::sync::channel::Channel<lean_obj::Obj>;
         boxed l_Std_Channel_new___boxed;
@@ -16539,6 +16558,8 @@ lean_obj::export! {
         boxed l_Std_Channel_forAsync___boxed;
         red_arg l_Std_Channel_forAsync___redArg(x1, x2, x3, x4, void) boxed l_Std_Channel_forAsync___redArg___boxed;
     }
+    global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
+    global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
     port "panic._at_.Std.Channel.send.spec_0" = crate::gen_constants::d_l_panic_at_00std_channel_send_spec_0 {
         fn l_panic___at___00Std_Channel_send_spec__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_panic___at___00Std_Channel_send_spec__0___boxed;
@@ -17004,12 +17025,10 @@ lean_obj::export! {
     module std_tactic_do = "Std.Tactic.Do";
     initializers runtime_initialize_Std_Tactic_Do, meta_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
     imports [
-        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
-        Std_Do_SPred_SVal: runtime_initialize_Std_Do_SPred_SVal, initialize_Std_Do_SPred_SVal;
-        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Std_Tactic_Do_ProofMode: runtime_initialize_Std_Tactic_Do_ProofMode, initialize_Std_Tactic_Do_ProofMode;
         Std_Tactic_Do_Syntax: runtime_initialize_Std_Tactic_Do_Syntax, initialize_Std_Tactic_Do_Syntax;
     ];
-    phases runtime [runtime_initialize_Init_RCases, runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_NotationExtra, runtime_initialize_Std_Tactic_Do_Syntax] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_Do_ProofMode, runtime_initialize_Std_Tactic_Do_Syntax] meta [];
     forward [
     ];
     aliases [];
@@ -17049,8 +17068,9 @@ lean_obj::export! {
         Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
         Std_Do_Triple_SpecLemmas: runtime_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
         Std_WP_Tactic: runtime_initialize_Std_WP_Tactic, initialize_Std_WP_Tactic;
+        Std_Tactic_Do_ProofMode: runtime_initialize_Std_Tactic_Do_ProofMode, initialize_Std_Tactic_Do_ProofMode;
     ];
-    phases runtime [runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_RCases, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Std_Do_Triple_SpecLemmas, runtime_initialize_Std_WP_Tactic] meta [];
+    phases runtime [runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_RCases, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Std_Do_Triple_SpecLemmas, runtime_initialize_Std_WP_Tactic, runtime_initialize_Std_Tactic_Do_ProofMode] meta [];
     forward [
         l_Lean_Parser_Tactic_MCasesPat_alts_elim(O, O, O, O) -> O; // Lean.Parser.Tactic.MCasesPat.alts.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Lean_Parser_Tactic_MCasesPat_alts_elim___redArg(O, O) -> O; // Lean.Parser.Tactic.MCasesPat.alts.elim._redArg def (TObject, TObject) : TObject
@@ -17520,8 +17540,6 @@ lean_obj::export! {
         l_Std_Time_Day_Offset_toOrdinal___boxed(O, O) -> O; // Std.Time.Day.Offset.toOrdinal (boxed)
         l_Std_Time_Day_Offset_toOrdinal___redArg(O) -> O; // Std.Time.Day.Offset.toOrdinal._redArg def (@& TObject) : TObject
         l_Std_Time_Day_Offset_toOrdinal___redArg___boxed(O) -> O; // Std.Time.Day.Offset.toOrdinal._redArg (boxed)
-        l_Std_Time_Day_Offset_toSeconds(O) -> O; // Std.Time.Day.Offset.toSeconds def (@& TObject) : TObject
-        l_Std_Time_Day_Offset_toSeconds___boxed(O) -> O; // Std.Time.Day.Offset.toSeconds (boxed)
         l_Std_Time_Day_Ordinal_OfYear_ofNat(u8, O, O) -> O; // Std.Time.Day.Ordinal.OfYear.ofNat def (UInt8, TObject, Erased) : TObject
         l_Std_Time_Day_Ordinal_OfYear_ofNat___boxed(O, O, O) -> O; // Std.Time.Day.Ordinal.OfYear.ofNat (boxed)
         l_Std_Time_Day_Ordinal_OfYear_ofNat___redArg(O) -> O; // Std.Time.Day.Ordinal.OfYear.ofNat._redArg def (TObject) : TObject
@@ -17581,6 +17599,10 @@ lean_obj::export! {
     port "Std.Time.Day.instToStringOffset._aux_1" = crate::system::lean_std::time::units::day_offset_to_string {
         fn l_Std_Time_Day_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Day_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Day.Offset.toSeconds" = crate::system::lean_std::time::calendar::day_offset_to_seconds {
+        fn l_Std_Time_Day_Offset_toSeconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Day_Offset_toSeconds___boxed;
     }
     port "Std.Time.Day.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::day_ordinal_compare {
         fn l_Std_Time_Day_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -17718,8 +17740,6 @@ lean_obj::export! {
         l_Std_Time_Week_Offset_ofNat(O) -> O; // Std.Time.Week.Offset.ofNat def (TObject) : TObject
         l_Std_Time_Week_Offset_ofSeconds(O) -> O; // Std.Time.Week.Offset.ofSeconds def (@& TObject) : TObject
         l_Std_Time_Week_Offset_ofSeconds___boxed(O) -> O; // Std.Time.Week.Offset.ofSeconds (boxed)
-        l_Std_Time_Week_Offset_toDays(O) -> O; // Std.Time.Week.Offset.toDays def (@& TObject) : TObject
-        l_Std_Time_Week_Offset_toDays___boxed(O) -> O; // Std.Time.Week.Offset.toDays (boxed)
         l_Std_Time_Week_Offset_toHours(O) -> O; // Std.Time.Week.Offset.toHours def (@& TObject) : TObject
         l_Std_Time_Week_Offset_toHours___boxed(O) -> O; // Std.Time.Week.Offset.toHours (boxed)
         l_Std_Time_Week_Offset_toMilliseconds(O) -> O; // Std.Time.Week.Offset.toMilliseconds def (@& TObject) : TObject
@@ -17749,6 +17769,10 @@ lean_obj::export! {
     port "Std.Time.Week.instToStringOffset._aux_1" = crate::system::lean_std::time::units::week_offset_to_string {
         fn l_Std_Time_Week_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Week_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Week.Offset.toDays" = crate::system::lean_std::time::calendar::week_offset_to_days {
+        fn l_Std_Time_Week_Offset_toDays(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Week_Offset_toDays___boxed;
     }
     global l_Std_Time_Week_Aligned_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_aligned_instordordinal;
     global l_Std_Time_Week_OfYear_instOrdOrdinal = crate::gen_constants::c_l_std_time_week_ofyear_instordordinal;
@@ -17815,8 +17839,6 @@ lean_obj::export! {
         l_Std_Time_Weekday_thursday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.thursday.elim._redArg (boxed)
         l_Std_Time_Weekday_toNat(u8) -> O; // Std.Time.Weekday.toNat def (UInt8) : TObject
         l_Std_Time_Weekday_toNat___boxed(O) -> O; // Std.Time.Weekday.toNat (boxed)
-        l_Std_Time_Weekday_toOrdinal(u8) -> O; // Std.Time.Weekday.toOrdinal def (UInt8) : TObject
-        l_Std_Time_Weekday_toOrdinal___boxed(O) -> O; // Std.Time.Weekday.toOrdinal (boxed)
         l_Std_Time_Weekday_tuesday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.tuesday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Std_Time_Weekday_tuesday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.tuesday.elim (boxed)
         l_Std_Time_Weekday_tuesday_elim___redArg(O) -> O; // Std.Time.Weekday.tuesday.elim._redArg def (@& TObject) : TObject
@@ -17827,12 +17849,31 @@ lean_obj::export! {
         l_Std_Time_Weekday_wednesday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.wednesday.elim._redArg (boxed)
         l_Std_Time_instDecidableEqWeekday(u8, u8) -> u8; // Std.Time.instDecidableEqWeekday def (UInt8, UInt8) : UInt8
         l_Std_Time_instDecidableEqWeekday___boxed(O, O) -> O; // Std.Time.instDecidableEqWeekday (boxed)
-        l_Std_Time_instReprWeekday_repr(u8, O) -> O; // Std.Time.instReprWeekday.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprWeekday_repr___boxed(O, O) -> O; // Std.Time.instReprWeekday.repr (boxed)
     ];
-    aliases [l_Std_Time_Weekday_instOrd, l_Std_Time_Weekday_instOrdOrdinal, l_Std_Time_Weekday_instReprOrdinal, l_Std_Time_instReprWeekday];
-    globals [l_Std_Time_Weekday_instInhabitedOrdinal, l_Std_Time_Weekday_instLEOrdinal, l_Std_Time_Weekday_instLTOrdinal];
-    scalar_globals [l_Std_Time_instInhabitedWeekday: u8, l_Std_Time_instInhabitedWeekday_default: u8];
+    aliases [l_Std_Time_Weekday_instReprOrdinal];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedWeekday_default "Std.Time.instInhabitedWeekday.default" u8, constant l_Std_Time_instInhabitedWeekday "Std.Time.instInhabitedWeekday" u8, constant l_Std_Time_Weekday_instLTOrdinal "Std.Time.Weekday.instLTOrdinal", constant l_Std_Time_Weekday_instLEOrdinal "Std.Time.Weekday.instLEOrdinal", constant l_Std_Time_Weekday_instInhabitedOrdinal "Std.Time.Weekday.instInhabitedOrdinal"] meta [];
+    global l_Std_Time_instInhabitedWeekday: u8 = crate::derived::std_time_inst_inhabited_weekday;
+    global l_Std_Time_instInhabitedWeekday_default: u8 = crate::derived::std_time_inst_inhabited_weekday_default;
+    port "Std.Time.instReprWeekday.repr" = crate::derived::std_time_inst_repr_weekday_repr {
+        fn l_Std_Time_instReprWeekday_repr(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprWeekday_repr___boxed;
+    }
+    global l_Std_Time_instReprWeekday = crate::derived::std_time_inst_repr_weekday;
+    port "Std.Time.Weekday.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::weekday_ordinal_compare {
+        fn l_Std_Time_Weekday_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Weekday_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Weekday.toOrdinal" = crate::system::lean_std::time::calendar::weekday_to_ordinal {
+        fn l_Std_Time_Weekday_toOrdinal(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday) -> lean_obj::Obj;
+        boxed l_Std_Time_Weekday_toOrdinal___boxed;
+    }
+    global l_Std_Time_Weekday_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_weekday_instinhabitedordinal;
+    global l_Std_Time_Weekday_instLEOrdinal = crate::gen_constants::c_l_std_time_weekday_instleordinal;
+    global l_Std_Time_Weekday_instLTOrdinal = crate::gen_constants::c_l_std_time_weekday_instltordinal;
+    global l_Std_Time_Weekday_instOrd = crate::gen_constants::c_l_std_time_weekday_instord;
+    global l_Std_Time_Weekday_instOrdOrdinal = crate::gen_constants::c_l_std_time_weekday_instordordinal;
 }
 
 lean_obj::export! {
@@ -17941,24 +17982,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Zoned_ZoneRules, runtime_initialize_Std_Time_DateTime_PlainDateTime] meta [];
     forward [
-        l_Std_Time_DateTime_addDays(O, O) -> O; // Std.Time.DateTime.addDays def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addDays___boxed(O, O) -> O; // Std.Time.DateTime.addDays (boxed)
-        l_Std_Time_DateTime_addHours(O, O) -> O; // Std.Time.DateTime.addHours def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addHours___boxed(O, O) -> O; // Std.Time.DateTime.addHours (boxed)
-        l_Std_Time_DateTime_addMilliseconds(O, O) -> O; // Std.Time.DateTime.addMilliseconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.DateTime.addMilliseconds (boxed)
-        l_Std_Time_DateTime_addMinutes(O, O) -> O; // Std.Time.DateTime.addMinutes def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addMinutes___boxed(O, O) -> O; // Std.Time.DateTime.addMinutes (boxed)
         l_Std_Time_DateTime_addMonthsClip(O, O) -> O; // Std.Time.DateTime.addMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_DateTime_addMonthsClip___boxed(O, O) -> O; // Std.Time.DateTime.addMonthsClip (boxed)
         l_Std_Time_DateTime_addMonthsRollOver(O, O) -> O; // Std.Time.DateTime.addMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_DateTime_addMonthsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.addMonthsRollOver (boxed)
-        l_Std_Time_DateTime_addNanoseconds(O, O) -> O; // Std.Time.DateTime.addNanoseconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.DateTime.addNanoseconds (boxed)
-        l_Std_Time_DateTime_addSeconds(O, O) -> O; // Std.Time.DateTime.addSeconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addSeconds___boxed(O, O) -> O; // Std.Time.DateTime.addSeconds (boxed)
-        l_Std_Time_DateTime_addWeeks(O, O) -> O; // Std.Time.DateTime.addWeeks def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_addWeeks___boxed(O, O) -> O; // Std.Time.DateTime.addWeeks (boxed)
         l_Std_Time_DateTime_addYearsClip(O, O) -> O; // Std.Time.DateTime.addYearsClip def (Object, @& TObject) : Object
         l_Std_Time_DateTime_addYearsClip___boxed(O, O) -> O; // Std.Time.DateTime.addYearsClip (boxed)
         l_Std_Time_DateTime_addYearsRollOver(O, O) -> O; // Std.Time.DateTime.addYearsRollOver def (Object, @& TObject) : Object
@@ -17997,24 +18024,10 @@ lean_obj::export! {
         l_Std_Time_DateTime_quarter___boxed(O) -> O; // Std.Time.DateTime.quarter (boxed)
         l_Std_Time_DateTime_second(O) -> O; // Std.Time.DateTime.second def (@& Object) : TObject
         l_Std_Time_DateTime_second___boxed(O) -> O; // Std.Time.DateTime.second (boxed)
-        l_Std_Time_DateTime_subDays(O, O) -> O; // Std.Time.DateTime.subDays def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subDays___boxed(O, O) -> O; // Std.Time.DateTime.subDays (boxed)
-        l_Std_Time_DateTime_subHours(O, O) -> O; // Std.Time.DateTime.subHours def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subHours___boxed(O, O) -> O; // Std.Time.DateTime.subHours (boxed)
-        l_Std_Time_DateTime_subMilliseconds(O, O) -> O; // Std.Time.DateTime.subMilliseconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.DateTime.subMilliseconds (boxed)
-        l_Std_Time_DateTime_subMinutes(O, O) -> O; // Std.Time.DateTime.subMinutes def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subMinutes___boxed(O, O) -> O; // Std.Time.DateTime.subMinutes (boxed)
         l_Std_Time_DateTime_subMonthsClip(O, O) -> O; // Std.Time.DateTime.subMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_DateTime_subMonthsClip___boxed(O, O) -> O; // Std.Time.DateTime.subMonthsClip (boxed)
         l_Std_Time_DateTime_subMonthsRollOver(O, O) -> O; // Std.Time.DateTime.subMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_DateTime_subMonthsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.subMonthsRollOver (boxed)
-        l_Std_Time_DateTime_subNanoseconds(O, O) -> O; // Std.Time.DateTime.subNanoseconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.DateTime.subNanoseconds (boxed)
-        l_Std_Time_DateTime_subSeconds(O, O) -> O; // Std.Time.DateTime.subSeconds def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subSeconds___boxed(O, O) -> O; // Std.Time.DateTime.subSeconds (boxed)
-        l_Std_Time_DateTime_subWeeks(O, O) -> O; // Std.Time.DateTime.subWeeks def (Object, @& TObject) : Object
-        l_Std_Time_DateTime_subWeeks___boxed(O, O) -> O; // Std.Time.DateTime.subWeeks (boxed)
         l_Std_Time_DateTime_subYearsClip(O, O) -> O; // Std.Time.DateTime.subYearsClip def (Object, @& TObject) : Object
         l_Std_Time_DateTime_subYearsClip___boxed(O, O) -> O; // Std.Time.DateTime.subYearsClip (boxed)
         l_Std_Time_DateTime_subYearsRollOver(O, O) -> O; // Std.Time.DateTime.subYearsRollOver def (Object, @& TObject) : Object
@@ -18053,13 +18066,86 @@ lean_obj::export! {
         l_Std_Time_DateTime_year(O) -> O; // Std.Time.DateTime.year def (@& Object) : TObject
         l_Std_Time_DateTime_year___boxed(O) -> O; // Std.Time.DateTime.year (boxed)
     ];
-    aliases [l_Std_Time_DateTime_instHAddDuration, l_Std_Time_DateTime_instHAddOffset, l_Std_Time_DateTime_instHAddOffset__1, l_Std_Time_DateTime_instHAddOffset__2, l_Std_Time_DateTime_instHAddOffset__3, l_Std_Time_DateTime_instHAddOffset__4, l_Std_Time_DateTime_instHAddOffset__5, l_Std_Time_DateTime_instHAddOffset__6, l_Std_Time_DateTime_instHSubDuration, l_Std_Time_DateTime_instHSubDuration__1, l_Std_Time_DateTime_instHSubOffset, l_Std_Time_DateTime_instHSubOffset__1, l_Std_Time_DateTime_instHSubOffset__2, l_Std_Time_DateTime_instHSubOffset__3, l_Std_Time_DateTime_instHSubOffset__4, l_Std_Time_DateTime_instHSubOffset__5, l_Std_Time_DateTime_instHSubOffset__6];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedDateTime___private__1 "Std.Time.instInhabitedDateTime._private_1", constant l_Std_Time_instInhabitedDateTime "Std.Time.instInhabitedDateTime"] meta [];
     port "Std.Time.DateTime.ofTimestamp" = crate::system::lean_std::time::date_time::of_timestamp {
         fn l_Std_Time_DateTime_ofTimestamp(x0: lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: lean_types::lean_std::time::zoned::zone_rules::ZoneRules) -> lean_types::lean_std::time::date_time::DateTime;
     }
+    port "Std.Time.DateTime.addNanoseconds" = crate::system::lean_std::time::calendar::date_time_add_nanoseconds {
+        fn l_Std_Time_DateTime_addNanoseconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addNanoseconds___boxed;
+    }
+    port "Std.Time.DateTime.subNanoseconds" = crate::system::lean_std::time::calendar::date_time_sub_nanoseconds {
+        fn l_Std_Time_DateTime_subNanoseconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subNanoseconds___boxed;
+    }
+    port "Std.Time.DateTime.addMilliseconds" = crate::system::lean_std::time::calendar::date_time_add_milliseconds {
+        fn l_Std_Time_DateTime_addMilliseconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addMilliseconds___boxed;
+    }
+    port "Std.Time.DateTime.subMilliseconds" = crate::system::lean_std::time::calendar::date_time_sub_milliseconds {
+        fn l_Std_Time_DateTime_subMilliseconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subMilliseconds___boxed;
+    }
+    port "Std.Time.DateTime.addSeconds" = crate::system::lean_std::time::calendar::date_time_add_seconds {
+        fn l_Std_Time_DateTime_addSeconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addSeconds___boxed;
+    }
+    port "Std.Time.DateTime.subSeconds" = crate::system::lean_std::time::calendar::date_time_sub_seconds {
+        fn l_Std_Time_DateTime_subSeconds(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subSeconds___boxed;
+    }
+    port "Std.Time.DateTime.addMinutes" = crate::system::lean_std::time::calendar::date_time_add_minutes {
+        fn l_Std_Time_DateTime_addMinutes(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addMinutes___boxed;
+    }
+    port "Std.Time.DateTime.subMinutes" = crate::system::lean_std::time::calendar::date_time_sub_minutes {
+        fn l_Std_Time_DateTime_subMinutes(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subMinutes___boxed;
+    }
+    port "Std.Time.DateTime.addHours" = crate::system::lean_std::time::calendar::date_time_add_hours {
+        fn l_Std_Time_DateTime_addHours(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addHours___boxed;
+    }
+    port "Std.Time.DateTime.subHours" = crate::system::lean_std::time::calendar::date_time_sub_hours {
+        fn l_Std_Time_DateTime_subHours(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subHours___boxed;
+    }
+    port "Std.Time.DateTime.addDays" = crate::system::lean_std::time::calendar::date_time_add_days {
+        fn l_Std_Time_DateTime_addDays(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addDays___boxed;
+    }
+    port "Std.Time.DateTime.subDays" = crate::system::lean_std::time::calendar::date_time_sub_days {
+        fn l_Std_Time_DateTime_subDays(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subDays___boxed;
+    }
+    port "Std.Time.DateTime.addWeeks" = crate::system::lean_std::time::calendar::date_time_add_weeks {
+        fn l_Std_Time_DateTime_addWeeks(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_addWeeks___boxed;
+    }
+    port "Std.Time.DateTime.subWeeks" = crate::system::lean_std::time::calendar::date_time_sub_weeks {
+        fn l_Std_Time_DateTime_subWeeks(x0: lean_types::lean_std::time::date_time::DateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::DateTime;
+        boxed l_Std_Time_DateTime_subWeeks___boxed;
+    }
+    global l_Std_Time_DateTime_instHAddDuration = crate::gen_constants::c_l_std_time_datetime_insthaddduration;
+    global l_Std_Time_DateTime_instHAddOffset = crate::gen_constants::c_l_std_time_datetime_insthaddoffset;
+    global l_Std_Time_DateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_1;
+    global l_Std_Time_DateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_2;
+    global l_Std_Time_DateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_3;
+    global l_Std_Time_DateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_4;
+    global l_Std_Time_DateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_5;
+    global l_Std_Time_DateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_6;
+    global l_Std_Time_DateTime_instHSubDuration = crate::gen_constants::c_l_std_time_datetime_insthsubduration;
+    global l_Std_Time_DateTime_instHSubDuration__1 = crate::gen_constants::c_l_std_time_datetime_insthsubduration_1;
+    global l_Std_Time_DateTime_instHSubOffset = crate::gen_constants::c_l_std_time_datetime_insthsuboffset;
+    global l_Std_Time_DateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_1;
+    global l_Std_Time_DateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_2;
+    global l_Std_Time_DateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_3;
+    global l_Std_Time_DateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_4;
+    global l_Std_Time_DateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_5;
+    global l_Std_Time_DateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_6;
     global l_Std_Time_instInhabitedDateTime = crate::gen_constants::c_l_std_time_instinhabiteddatetime;
     global l_Std_Time_instInhabitedDateTime___private__1 = crate::gen_constants::c_l_std_time_instinhabiteddatetime_private_1;
     port "Std.Time.instInhabitedDateTime._private_1._lam_0" = crate::gen_constants::d_l_std_time_instinhabiteddatetime_private_1_lam_0 {
@@ -18075,24 +18161,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_DateTime_WallTime] meta [];
     forward [
-        l_Std_Time_PlainDateTime_addDays(O, O) -> O; // Std.Time.PlainDateTime.addDays def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addDays___boxed(O, O) -> O; // Std.Time.PlainDateTime.addDays (boxed)
-        l_Std_Time_PlainDateTime_addHours(O, O) -> O; // Std.Time.PlainDateTime.addHours def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addHours___boxed(O, O) -> O; // Std.Time.PlainDateTime.addHours (boxed)
-        l_Std_Time_PlainDateTime_addMilliseconds(O, O) -> O; // Std.Time.PlainDateTime.addMilliseconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMilliseconds (boxed)
-        l_Std_Time_PlainDateTime_addMinutes(O, O) -> O; // Std.Time.PlainDateTime.addMinutes def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addMinutes___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMinutes (boxed)
         l_Std_Time_PlainDateTime_addMonthsClip(O, O) -> O; // Std.Time.PlainDateTime.addMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_addMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMonthsClip (boxed)
         l_Std_Time_PlainDateTime_addMonthsRollOver(O, O) -> O; // Std.Time.PlainDateTime.addMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_addMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMonthsRollOver (boxed)
-        l_Std_Time_PlainDateTime_addNanoseconds(O, O) -> O; // Std.Time.PlainDateTime.addNanoseconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addNanoseconds (boxed)
-        l_Std_Time_PlainDateTime_addSeconds(O, O) -> O; // Std.Time.PlainDateTime.addSeconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addSeconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addSeconds (boxed)
-        l_Std_Time_PlainDateTime_addWeeks(O, O) -> O; // Std.Time.PlainDateTime.addWeeks def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_addWeeks___boxed(O, O) -> O; // Std.Time.PlainDateTime.addWeeks (boxed)
         l_Std_Time_PlainDateTime_addYearsClip(O, O) -> O; // Std.Time.PlainDateTime.addYearsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_addYearsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.addYearsClip (boxed)
         l_Std_Time_PlainDateTime_addYearsRollOver(O, O) -> O; // Std.Time.PlainDateTime.addYearsRollOver def (Object, @& TObject) : Object
@@ -18126,24 +18198,10 @@ lean_obj::export! {
         l_Std_Time_PlainDateTime_quarter___boxed(O) -> O; // Std.Time.PlainDateTime.quarter (boxed)
         l_Std_Time_PlainDateTime_second(O) -> O; // Std.Time.PlainDateTime.second def (@& Object) : TObject
         l_Std_Time_PlainDateTime_second___boxed(O) -> O; // Std.Time.PlainDateTime.second (boxed)
-        l_Std_Time_PlainDateTime_subDays(O, O) -> O; // Std.Time.PlainDateTime.subDays def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subDays___boxed(O, O) -> O; // Std.Time.PlainDateTime.subDays (boxed)
-        l_Std_Time_PlainDateTime_subHours(O, O) -> O; // Std.Time.PlainDateTime.subHours def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subHours___boxed(O, O) -> O; // Std.Time.PlainDateTime.subHours (boxed)
-        l_Std_Time_PlainDateTime_subMilliseconds(O, O) -> O; // Std.Time.PlainDateTime.subMilliseconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMilliseconds (boxed)
-        l_Std_Time_PlainDateTime_subMinutes(O, O) -> O; // Std.Time.PlainDateTime.subMinutes def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subMinutes___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMinutes (boxed)
         l_Std_Time_PlainDateTime_subMonthsClip(O, O) -> O; // Std.Time.PlainDateTime.subMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_subMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMonthsClip (boxed)
         l_Std_Time_PlainDateTime_subMonthsRollOver(O, O) -> O; // Std.Time.PlainDateTime.subMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_subMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMonthsRollOver (boxed)
-        l_Std_Time_PlainDateTime_subNanoseconds(O, O) -> O; // Std.Time.PlainDateTime.subNanoseconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subNanoseconds (boxed)
-        l_Std_Time_PlainDateTime_subSeconds(O, O) -> O; // Std.Time.PlainDateTime.subSeconds def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subSeconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subSeconds (boxed)
-        l_Std_Time_PlainDateTime_subWeeks(O, O) -> O; // Std.Time.PlainDateTime.subWeeks def (Object, @& TObject) : Object
-        l_Std_Time_PlainDateTime_subWeeks___boxed(O, O) -> O; // Std.Time.PlainDateTime.subWeeks (boxed)
         l_Std_Time_PlainDateTime_subYearsClip(O, O) -> O; // Std.Time.PlainDateTime.subYearsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDateTime_subYearsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.subYearsClip (boxed)
         l_Std_Time_PlainDateTime_subYearsRollOver(O, O) -> O; // Std.Time.PlainDateTime.subYearsRollOver def (Object, @& TObject) : Object
@@ -18196,10 +18254,83 @@ lean_obj::export! {
         l_Std_Time_instReprPlainDateTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDateTime.repr (boxed)
         l_Std_Time_instReprPlainDateTime_repr___redArg(O) -> O; // Std.Time.instReprPlainDateTime.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_PlainDateTime_instHAddDuration, l_Std_Time_PlainDateTime_instHAddOffset, l_Std_Time_PlainDateTime_instHAddOffset__1, l_Std_Time_PlainDateTime_instHAddOffset__2, l_Std_Time_PlainDateTime_instHAddOffset__3, l_Std_Time_PlainDateTime_instHAddOffset__4, l_Std_Time_PlainDateTime_instHAddOffset__5, l_Std_Time_PlainDateTime_instHAddOffset__6, l_Std_Time_PlainDateTime_instHSubDuration, l_Std_Time_PlainDateTime_instHSubOffset, l_Std_Time_PlainDateTime_instHSubOffset__1, l_Std_Time_PlainDateTime_instHSubOffset__2, l_Std_Time_PlainDateTime_instHSubOffset__3, l_Std_Time_PlainDateTime_instHSubOffset__4, l_Std_Time_PlainDateTime_instHSubOffset__5, l_Std_Time_PlainDateTime_instHSubOffset__6, l_Std_Time_PlainDate_instHSubDuration, l_Std_Time_instReprPlainDateTime];
+    aliases [l_Std_Time_instReprPlainDateTime];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedPlainDateTime_default "Std.Time.instInhabitedPlainDateTime.default", constant l_Std_Time_instInhabitedPlainDateTime "Std.Time.instInhabitedPlainDateTime", constant l_Std_Time_instOrdPlainDateTime "Std.Time.instOrdPlainDateTime"] meta [];
+    port "Std.Time.PlainDateTime.addNanoseconds" = crate::system::lean_std::time::calendar::plain_date_time_add_nanoseconds {
+        fn l_Std_Time_PlainDateTime_addNanoseconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addNanoseconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.subNanoseconds" = crate::system::lean_std::time::calendar::plain_date_time_sub_nanoseconds {
+        fn l_Std_Time_PlainDateTime_subNanoseconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subNanoseconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.addMilliseconds" = crate::system::lean_std::time::calendar::plain_date_time_add_milliseconds {
+        fn l_Std_Time_PlainDateTime_addMilliseconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addMilliseconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.subMilliseconds" = crate::system::lean_std::time::calendar::plain_date_time_sub_milliseconds {
+        fn l_Std_Time_PlainDateTime_subMilliseconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subMilliseconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.addSeconds" = crate::system::lean_std::time::calendar::plain_date_time_add_seconds {
+        fn l_Std_Time_PlainDateTime_addSeconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addSeconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.subSeconds" = crate::system::lean_std::time::calendar::plain_date_time_sub_seconds {
+        fn l_Std_Time_PlainDateTime_subSeconds(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subSeconds___boxed;
+    }
+    port "Std.Time.PlainDateTime.addMinutes" = crate::system::lean_std::time::calendar::plain_date_time_add_minutes {
+        fn l_Std_Time_PlainDateTime_addMinutes(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addMinutes___boxed;
+    }
+    port "Std.Time.PlainDateTime.subMinutes" = crate::system::lean_std::time::calendar::plain_date_time_sub_minutes {
+        fn l_Std_Time_PlainDateTime_subMinutes(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subMinutes___boxed;
+    }
+    port "Std.Time.PlainDateTime.addHours" = crate::system::lean_std::time::calendar::plain_date_time_add_hours {
+        fn l_Std_Time_PlainDateTime_addHours(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addHours___boxed;
+    }
+    port "Std.Time.PlainDateTime.subHours" = crate::system::lean_std::time::calendar::plain_date_time_sub_hours {
+        fn l_Std_Time_PlainDateTime_subHours(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subHours___boxed;
+    }
+    port "Std.Time.PlainDateTime.addDays" = crate::system::lean_std::time::calendar::plain_date_time_add_days {
+        fn l_Std_Time_PlainDateTime_addDays(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addDays___boxed;
+    }
+    port "Std.Time.PlainDateTime.subDays" = crate::system::lean_std::time::calendar::plain_date_time_sub_days {
+        fn l_Std_Time_PlainDateTime_subDays(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subDays___boxed;
+    }
+    port "Std.Time.PlainDateTime.addWeeks" = crate::system::lean_std::time::calendar::plain_date_time_add_weeks {
+        fn l_Std_Time_PlainDateTime_addWeeks(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_addWeeks___boxed;
+    }
+    port "Std.Time.PlainDateTime.subWeeks" = crate::system::lean_std::time::calendar::plain_date_time_sub_weeks {
+        fn l_Std_Time_PlainDateTime_subWeeks(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+        boxed l_Std_Time_PlainDateTime_subWeeks___boxed;
+    }
+    global l_Std_Time_PlainDateTime_instHAddDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthaddduration;
+    global l_Std_Time_PlainDateTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset;
+    global l_Std_Time_PlainDateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_1;
+    global l_Std_Time_PlainDateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_2;
+    global l_Std_Time_PlainDateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_3;
+    global l_Std_Time_PlainDateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_4;
+    global l_Std_Time_PlainDateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_5;
+    global l_Std_Time_PlainDateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_6;
+    global l_Std_Time_PlainDateTime_instHSubDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthsubduration;
+    global l_Std_Time_PlainDateTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset;
+    global l_Std_Time_PlainDateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_1;
+    global l_Std_Time_PlainDateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_2;
+    global l_Std_Time_PlainDateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_3;
+    global l_Std_Time_PlainDateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_4;
+    global l_Std_Time_PlainDateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_5;
+    global l_Std_Time_PlainDateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_6;
+    global l_Std_Time_PlainDate_instHSubDuration = crate::gen_constants::c_l_std_time_plaindate_insthsubduration;
     global l_Std_Time_instInhabitedPlainDateTime = crate::gen_constants::c_l_std_time_instinhabitedplaindatetime;
     global l_Std_Time_instInhabitedPlainDateTime_default = crate::gen_constants::c_l_std_time_instinhabitedplaindatetime_default;
     global l_Std_Time_instOrdPlainDateTime = crate::gen_constants::c_l_std_time_instordplaindatetime;
@@ -18498,22 +18629,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date, runtime_initialize_Init_Data_String_Basic] meta [];
     forward [
-        l_Std_Time_Duration_add(O, O) -> O; // Std.Time.Duration.add def (@& Object, @& Object) : Object
-        l_Std_Time_Duration_addDays(O, O) -> O; // Std.Time.Duration.addDays def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addDays___boxed(O, O) -> O; // Std.Time.Duration.addDays (boxed)
-        l_Std_Time_Duration_addHours(O, O) -> O; // Std.Time.Duration.addHours def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addHours___boxed(O, O) -> O; // Std.Time.Duration.addHours (boxed)
-        l_Std_Time_Duration_addMilliseconds(O, O) -> O; // Std.Time.Duration.addMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addMilliseconds___boxed(O, O) -> O; // Std.Time.Duration.addMilliseconds (boxed)
-        l_Std_Time_Duration_addMinutes(O, O) -> O; // Std.Time.Duration.addMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addMinutes___boxed(O, O) -> O; // Std.Time.Duration.addMinutes (boxed)
-        l_Std_Time_Duration_addNanoseconds(O, O) -> O; // Std.Time.Duration.addNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addNanoseconds___boxed(O, O) -> O; // Std.Time.Duration.addNanoseconds (boxed)
-        l_Std_Time_Duration_addSeconds(O, O) -> O; // Std.Time.Duration.addSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addSeconds___boxed(O, O) -> O; // Std.Time.Duration.addSeconds (boxed)
-        l_Std_Time_Duration_addWeeks(O, O) -> O; // Std.Time.Duration.addWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_addWeeks___boxed(O, O) -> O; // Std.Time.Duration.addWeeks (boxed)
-        l_Std_Time_Duration_add___boxed(O, O) -> O; // Std.Time.Duration.add (boxed)
         l_Std_Time_Duration_fromComponents(O, O) -> O; // Std.Time.Duration.fromComponents def (@& TObject, @& TObject) : Object
         l_Std_Time_Duration_fromComponents___boxed(O, O) -> O; // Std.Time.Duration.fromComponents (boxed)
         l_Std_Time_Duration_instDecidableLe(O, O) -> u8; // Std.Time.Duration.instDecidableLe def (@& Object, @& Object) : UInt8
@@ -18525,23 +18640,6 @@ lean_obj::export! {
         l_Std_Time_Duration_neg(O) -> O; // Std.Time.Duration.neg def (Object) : Object
         l_Std_Time_Duration_ofMillisecond(O) -> O; // Std.Time.Duration.ofMillisecond def (@& TObject) : Object
         l_Std_Time_Duration_ofMillisecond___boxed(O) -> O; // Std.Time.Duration.ofMillisecond (boxed)
-        l_Std_Time_Duration_ofSeconds(O) -> O; // Std.Time.Duration.ofSeconds def (TObject) : Object
-        l_Std_Time_Duration_sub(O, O) -> O; // Std.Time.Duration.sub def (@& Object, @& Object) : Object
-        l_Std_Time_Duration_subDays(O, O) -> O; // Std.Time.Duration.subDays def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subDays___boxed(O, O) -> O; // Std.Time.Duration.subDays (boxed)
-        l_Std_Time_Duration_subHours(O, O) -> O; // Std.Time.Duration.subHours def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subHours___boxed(O, O) -> O; // Std.Time.Duration.subHours (boxed)
-        l_Std_Time_Duration_subMilliseconds(O, O) -> O; // Std.Time.Duration.subMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subMilliseconds___boxed(O, O) -> O; // Std.Time.Duration.subMilliseconds (boxed)
-        l_Std_Time_Duration_subMinutes(O, O) -> O; // Std.Time.Duration.subMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subMinutes___boxed(O, O) -> O; // Std.Time.Duration.subMinutes (boxed)
-        l_Std_Time_Duration_subNanoseconds(O, O) -> O; // Std.Time.Duration.subNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subNanoseconds___boxed(O, O) -> O; // Std.Time.Duration.subNanoseconds (boxed)
-        l_Std_Time_Duration_subSeconds(O, O) -> O; // Std.Time.Duration.subSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subSeconds___boxed(O, O) -> O; // Std.Time.Duration.subSeconds (boxed)
-        l_Std_Time_Duration_subWeeks(O, O) -> O; // Std.Time.Duration.subWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_Duration_subWeeks___boxed(O, O) -> O; // Std.Time.Duration.subWeeks (boxed)
-        l_Std_Time_Duration_sub___boxed(O, O) -> O; // Std.Time.Duration.sub (boxed)
         l_Std_Time_Duration_toDays(O) -> O; // Std.Time.Duration.toDays def (@& Object) : TObject
         l_Std_Time_Duration_toDays___boxed(O) -> O; // Std.Time.Duration.toDays (boxed)
         l_Std_Time_Duration_toMilliseconds(O) -> O; // Std.Time.Duration.toMilliseconds def (@& Object) : TObject
@@ -18563,7 +18661,7 @@ lean_obj::export! {
         l_Std_Time_instToStringDuration_leftPad(O, O) -> O; // Std.Time.instToStringDuration.leftPad def (@& TObject, @& Object) : Object
         l_Std_Time_instToStringDuration_leftPad___boxed(O, O) -> O; // Std.Time.instToStringDuration.leftPad (boxed)
     ];
-    aliases [l_Std_Time_Duration_instCoeOffset, l_Std_Time_Duration_instCoeOffset__1, l_Std_Time_Duration_instCoeOffset__2, l_Std_Time_Duration_instCoeOffset__3, l_Std_Time_Duration_instCoeOffset__4, l_Std_Time_Duration_instCoeOffset__5, l_Std_Time_Duration_instHAdd, l_Std_Time_Duration_instHAddOffset, l_Std_Time_Duration_instHAddOffset__1, l_Std_Time_Duration_instHAddOffset__2, l_Std_Time_Duration_instHAddOffset__3, l_Std_Time_Duration_instHAddOffset__4, l_Std_Time_Duration_instHAddOffset__5, l_Std_Time_Duration_instHAddOffset__6, l_Std_Time_Duration_instHAddPlainTime, l_Std_Time_Duration_instHMulInt, l_Std_Time_Duration_instHMulInt__1, l_Std_Time_Duration_instHSub, l_Std_Time_Duration_instHSubOffset, l_Std_Time_Duration_instHSubOffset__1, l_Std_Time_Duration_instHSubOffset__2, l_Std_Time_Duration_instHSubOffset__3, l_Std_Time_Duration_instHSubOffset__4, l_Std_Time_Duration_instHSubOffset__5, l_Std_Time_Duration_instHSubOffset__6, l_Std_Time_Duration_instHSubPlainTime, l_Std_Time_instOrdDuration, l_Std_Time_instReprDuration, l_Std_Time_instReprDuration__1, l_Std_Time_instToStringDuration];
+    aliases [l_Std_Time_instReprDuration];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedDuration "Std.Time.instInhabitedDuration", constant l_Std_Time_Duration_instLE "Std.Time.Duration.instLE", constant l_Std_Time_Duration_instLT "Std.Time.Duration.instLT"] meta [];
@@ -18571,9 +18669,105 @@ lean_obj::export! {
         fn l_Std_Time_Duration_ofNanoseconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
         boxed l_Std_Time_Duration_ofNanoseconds___boxed;
     }
+    port "Std.Time.Duration.addNanoseconds" = crate::system::lean_std::time::calendar::duration_add_nanoseconds {
+        fn l_Std_Time_Duration_addNanoseconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addNanoseconds___boxed;
+    }
+    port "Std.Time.Duration.subNanoseconds" = crate::system::lean_std::time::calendar::duration_sub_nanoseconds {
+        fn l_Std_Time_Duration_subNanoseconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subNanoseconds___boxed;
+    }
+    port "Std.Time.Duration.addMilliseconds" = crate::system::lean_std::time::calendar::duration_add_milliseconds {
+        fn l_Std_Time_Duration_addMilliseconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addMilliseconds___boxed;
+    }
+    port "Std.Time.Duration.subMilliseconds" = crate::system::lean_std::time::calendar::duration_sub_milliseconds {
+        fn l_Std_Time_Duration_subMilliseconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subMilliseconds___boxed;
+    }
+    port "Std.Time.Duration.addSeconds" = crate::system::lean_std::time::calendar::duration_add_seconds {
+        fn l_Std_Time_Duration_addSeconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addSeconds___boxed;
+    }
+    port "Std.Time.Duration.subSeconds" = crate::system::lean_std::time::calendar::duration_sub_seconds {
+        fn l_Std_Time_Duration_subSeconds(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subSeconds___boxed;
+    }
+    port "Std.Time.Duration.addMinutes" = crate::system::lean_std::time::calendar::duration_add_minutes {
+        fn l_Std_Time_Duration_addMinutes(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addMinutes___boxed;
+    }
+    port "Std.Time.Duration.subMinutes" = crate::system::lean_std::time::calendar::duration_sub_minutes {
+        fn l_Std_Time_Duration_subMinutes(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subMinutes___boxed;
+    }
+    port "Std.Time.Duration.addHours" = crate::system::lean_std::time::calendar::duration_add_hours {
+        fn l_Std_Time_Duration_addHours(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addHours___boxed;
+    }
+    port "Std.Time.Duration.subHours" = crate::system::lean_std::time::calendar::duration_sub_hours {
+        fn l_Std_Time_Duration_subHours(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subHours___boxed;
+    }
+    port "Std.Time.Duration.addDays" = crate::system::lean_std::time::calendar::duration_add_days {
+        fn l_Std_Time_Duration_addDays(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addDays___boxed;
+    }
+    port "Std.Time.Duration.subDays" = crate::system::lean_std::time::calendar::duration_sub_days {
+        fn l_Std_Time_Duration_subDays(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subDays___boxed;
+    }
+    port "Std.Time.Duration.addWeeks" = crate::system::lean_std::time::calendar::duration_add_weeks {
+        fn l_Std_Time_Duration_addWeeks(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_addWeeks___boxed;
+    }
+    port "Std.Time.Duration.subWeeks" = crate::system::lean_std::time::calendar::duration_sub_weeks {
+        fn l_Std_Time_Duration_subWeeks(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_subWeeks___boxed;
+    }
+    port "Std.Time.Duration.add" = crate::system::lean_std::time::calendar::duration_add {
+        fn l_Std_Time_Duration_add(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_add___boxed;
+    }
+    port "Std.Time.Duration.sub" = crate::system::lean_std::time::calendar::duration_sub {
+        fn l_Std_Time_Duration_sub(x0: &lean_types::lean_std::time::duration::Duration, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_sub___boxed;
+    }
+    port "Std.Time.Duration.ofSeconds" = crate::system::lean_std::time::calendar::duration_of_seconds {
+        fn l_Std_Time_Duration_ofSeconds(x0: lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+    }
+    global l_Std_Time_Duration_instCoeOffset = crate::gen_constants::c_l_std_time_duration_instcoeoffset;
+    global l_Std_Time_Duration_instCoeOffset__1 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_1;
+    global l_Std_Time_Duration_instCoeOffset__2 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_2;
+    global l_Std_Time_Duration_instCoeOffset__3 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_3;
+    global l_Std_Time_Duration_instCoeOffset__4 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_4;
+    global l_Std_Time_Duration_instCoeOffset__5 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_5;
+    global l_Std_Time_Duration_instHAdd = crate::gen_constants::c_l_std_time_duration_insthadd;
+    global l_Std_Time_Duration_instHAddOffset = crate::gen_constants::c_l_std_time_duration_insthaddoffset;
+    global l_Std_Time_Duration_instHAddOffset__1 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_1;
+    global l_Std_Time_Duration_instHAddOffset__2 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_2;
+    global l_Std_Time_Duration_instHAddOffset__3 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_3;
+    global l_Std_Time_Duration_instHAddOffset__4 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_4;
+    global l_Std_Time_Duration_instHAddOffset__5 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_5;
+    global l_Std_Time_Duration_instHAddOffset__6 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_6;
+    global l_Std_Time_Duration_instHAddPlainTime = crate::gen_constants::c_l_std_time_duration_insthaddplaintime;
+    global l_Std_Time_Duration_instHMulInt = crate::gen_constants::c_l_std_time_duration_insthmulint;
+    global l_Std_Time_Duration_instHMulInt__1 = crate::gen_constants::c_l_std_time_duration_insthmulint_1;
+    global l_Std_Time_Duration_instHSub = crate::gen_constants::c_l_std_time_duration_insthsub;
+    global l_Std_Time_Duration_instHSubOffset = crate::gen_constants::c_l_std_time_duration_insthsuboffset;
+    global l_Std_Time_Duration_instHSubOffset__1 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_1;
+    global l_Std_Time_Duration_instHSubOffset__2 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_2;
+    global l_Std_Time_Duration_instHSubOffset__3 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_3;
+    global l_Std_Time_Duration_instHSubOffset__4 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_4;
+    global l_Std_Time_Duration_instHSubOffset__5 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_5;
+    global l_Std_Time_Duration_instHSubOffset__6 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_6;
+    global l_Std_Time_Duration_instHSubPlainTime = crate::gen_constants::c_l_std_time_duration_insthsubplaintime;
     global l_Std_Time_Duration_instLE = crate::gen_constants::c_l_std_time_duration_instle;
     global l_Std_Time_Duration_instLT = crate::gen_constants::c_l_std_time_duration_instlt;
     global l_Std_Time_instInhabitedDuration = crate::gen_constants::c_l_std_time_instinhabitedduration;
+    global l_Std_Time_instOrdDuration = crate::gen_constants::c_l_std_time_instordduration;
+    global l_Std_Time_instReprDuration__1 = crate::gen_constants::c_l_std_time_instreprduration_1;
+    global l_Std_Time_instToStringDuration = crate::gen_constants::c_l_std_time_insttostringduration;
     port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Std.Time.instToStringDuration.leftPad.spec_0" = crate::gen_constants::d_l_private_init_data_nat_basic_0_nat_repeattr_loop_at_00std_time_insttostringduration_leftpad_spec_0 {
         fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___at___00Std_Time_instToStringDuration_leftPad_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
@@ -18825,14 +19019,20 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
     forward [
-        l_Std_Time_instReprDayPeriodSymbols_repr(O, O) -> O; // Std.Time.instReprDayPeriodSymbols.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprDayPeriodSymbols_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriodSymbols.repr (boxed)
-        l_Std_Time_instReprDayPeriodSymbols_repr___redArg(O) -> O; // Std.Time.instReprDayPeriodSymbols.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_DateFormatSymbols_enUS, l_Std_Time_instInhabitedDayPeriodSymbols, l_Std_Time_instInhabitedDayPeriodSymbols_default, l_Std_Time_instReprDayPeriodSymbols];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_DateFormat_enUS "Std.Time.DateFormat.enUS"] meta [];
+    global l_Std_Time_instInhabitedDayPeriodSymbols = crate::derived::std_time_inst_inhabited_day_period_symbols;
+    global l_Std_Time_instInhabitedDayPeriodSymbols_default = crate::derived::std_time_inst_inhabited_day_period_symbols_default;
+    port "Std.Time.instReprDayPeriodSymbols.repr" = crate::derived::std_time_inst_repr_day_period_symbols_repr {
+        fn l_Std_Time_instReprDayPeriodSymbols_repr(x0: lean_types::lean_std::time::format::date_format::DayPeriodSymbols, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprDayPeriodSymbols_repr___boxed;
+        red_arg l_Std_Time_instReprDayPeriodSymbols_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprDayPeriodSymbols = crate::derived::std_time_inst_repr_day_period_symbols;
+    global l_Std_Time_DateFormatSymbols_enUS = crate::gen_constants::c_l_std_time_dateformatsymbols_enus;
     global l_Std_Time_DateFormat_enUS = crate::gen_constants::c_l_std_time_dateformat_enus;
 }
 
@@ -19100,36 +19300,97 @@ lean_obj::export! {
         l_Std_Time_ZoneName_short_elim___redArg(O) -> O; // Std.Time.ZoneName.short.elim._redArg def (@& TObject) : TObject
         l_Std_Time_ZoneName_short_elim___redArg___boxed(O) -> O; // Std.Time.ZoneName.short.elim._redArg (boxed)
         l_Std_Time_classifyNumberText(O) -> O; // Std.Time.classifyNumberText def (TObject) : TObject
-        l_Std_Time_instReprDayPeriod_repr(u8, O) -> O; // Std.Time.instReprDayPeriod.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriod.repr (boxed)
-        l_Std_Time_instReprExtendedDayPeriod_repr(u8, O) -> O; // Std.Time.instReprExtendedDayPeriod.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprExtendedDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprExtendedDayPeriod.repr (boxed)
-        l_Std_Time_instReprFraction_repr(O, O) -> O; // Std.Time.instReprFraction.repr def (TObject, @& TObject) : TObject
-        l_Std_Time_instReprFraction_repr___boxed(O, O) -> O; // Std.Time.instReprFraction.repr (boxed)
-        l_Std_Time_instReprModifier_repr(O, O) -> O; // Std.Time.instReprModifier.repr def (Object, @& TObject) : TObject
-        l_Std_Time_instReprModifier_repr___boxed(O, O) -> O; // Std.Time.instReprModifier.repr (boxed)
-        l_Std_Time_instReprNumber_repr(O, O) -> O; // Std.Time.instReprNumber.repr def (TObject, @& TObject) : TObject
-        l_Std_Time_instReprNumber_repr___boxed(O, O) -> O; // Std.Time.instReprNumber.repr (boxed)
-        l_Std_Time_instReprNumber_repr___redArg(O) -> O; // Std.Time.instReprNumber.repr._redArg def (TObject) : TObject
-        l_Std_Time_instReprOffsetO_repr(u8, O) -> O; // Std.Time.instReprOffsetO.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprOffsetO_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetO.repr (boxed)
-        l_Std_Time_instReprOffsetX_repr(u8, O) -> O; // Std.Time.instReprOffsetX.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprOffsetX_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetX.repr (boxed)
-        l_Std_Time_instReprOffsetZ_repr(u8, O) -> O; // Std.Time.instReprOffsetZ.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprOffsetZ_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetZ.repr (boxed)
-        l_Std_Time_instReprText_repr(u8, O) -> O; // Std.Time.instReprText.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprText_repr___boxed(O, O) -> O; // Std.Time.instReprText.repr (boxed)
-        l_Std_Time_instReprYear_repr(O, O) -> O; // Std.Time.instReprYear.repr def (TObject, @& TObject) : TObject
-        l_Std_Time_instReprYear_repr___boxed(O, O) -> O; // Std.Time.instReprYear.repr (boxed)
-        l_Std_Time_instReprZoneId_repr(u8, O) -> O; // Std.Time.instReprZoneId.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprZoneId_repr___boxed(O, O) -> O; // Std.Time.instReprZoneId.repr (boxed)
-        l_Std_Time_instReprZoneName_repr(u8, O) -> O; // Std.Time.instReprZoneName.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprZoneName_repr___boxed(O, O) -> O; // Std.Time.instReprZoneName.repr (boxed)
         l_Std_Time_parseModifier(O) -> O; // Std.Time.parseModifier def (Object) : Object
     ];
-    aliases [l_Std_Time_instInhabitedModifier, l_Std_Time_instInhabitedModifier_default, l_Std_Time_instReprDayPeriod, l_Std_Time_instReprExtendedDayPeriod, l_Std_Time_instReprFraction, l_Std_Time_instReprModifier, l_Std_Time_instReprNumber, l_Std_Time_instReprOffsetO, l_Std_Time_instReprOffsetX, l_Std_Time_instReprOffsetZ, l_Std_Time_instReprText, l_Std_Time_instReprYear, l_Std_Time_instReprZoneId, l_Std_Time_instReprZoneName];
-    globals [l_Std_Time_instInhabitedFraction, l_Std_Time_instInhabitedFraction_default, l_Std_Time_instInhabitedNumber, l_Std_Time_instInhabitedNumber_default, l_Std_Time_instInhabitedYear, l_Std_Time_instInhabitedYear_default];
-    scalar_globals [l_Std_Time_instInhabitedDayPeriod: u8, l_Std_Time_instInhabitedDayPeriod_default: u8, l_Std_Time_instInhabitedExtendedDayPeriod: u8, l_Std_Time_instInhabitedExtendedDayPeriod_default: u8, l_Std_Time_instInhabitedOffsetO: u8, l_Std_Time_instInhabitedOffsetO_default: u8, l_Std_Time_instInhabitedOffsetX: u8, l_Std_Time_instInhabitedOffsetX_default: u8, l_Std_Time_instInhabitedOffsetZ: u8, l_Std_Time_instInhabitedOffsetZ_default: u8, l_Std_Time_instInhabitedText: u8, l_Std_Time_instInhabitedText_default: u8, l_Std_Time_instInhabitedZoneId: u8, l_Std_Time_instInhabitedZoneId_default: u8, l_Std_Time_instInhabitedZoneName: u8, l_Std_Time_instInhabitedZoneName_default: u8];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedText_default "Std.Time.instInhabitedText.default" u8, constant l_Std_Time_instInhabitedText "Std.Time.instInhabitedText" u8, constant l_Std_Time_instInhabitedNumber_default "Std.Time.instInhabitedNumber.default", constant l_Std_Time_instInhabitedNumber "Std.Time.instInhabitedNumber", constant l_Std_Time_instInhabitedFraction_default "Std.Time.instInhabitedFraction.default", constant l_Std_Time_instInhabitedFraction "Std.Time.instInhabitedFraction", constant l_Std_Time_instInhabitedYear_default "Std.Time.instInhabitedYear.default", constant l_Std_Time_instInhabitedYear "Std.Time.instInhabitedYear", constant l_Std_Time_instInhabitedZoneId_default "Std.Time.instInhabitedZoneId.default" u8, constant l_Std_Time_instInhabitedZoneId "Std.Time.instInhabitedZoneId" u8, constant l_Std_Time_instInhabitedZoneName_default "Std.Time.instInhabitedZoneName.default" u8, constant l_Std_Time_instInhabitedZoneName "Std.Time.instInhabitedZoneName" u8, constant l_Std_Time_instInhabitedOffsetX_default "Std.Time.instInhabitedOffsetX.default" u8, constant l_Std_Time_instInhabitedOffsetX "Std.Time.instInhabitedOffsetX" u8, constant l_Std_Time_instInhabitedOffsetO_default "Std.Time.instInhabitedOffsetO.default" u8, constant l_Std_Time_instInhabitedOffsetO "Std.Time.instInhabitedOffsetO" u8, constant l_Std_Time_instInhabitedOffsetZ_default "Std.Time.instInhabitedOffsetZ.default" u8, constant l_Std_Time_instInhabitedOffsetZ "Std.Time.instInhabitedOffsetZ" u8, constant l_Std_Time_instInhabitedDayPeriod_default "Std.Time.instInhabitedDayPeriod.default" u8, constant l_Std_Time_instInhabitedDayPeriod "Std.Time.instInhabitedDayPeriod" u8, constant l_Std_Time_instInhabitedExtendedDayPeriod_default "Std.Time.instInhabitedExtendedDayPeriod.default" u8, constant l_Std_Time_instInhabitedExtendedDayPeriod "Std.Time.instInhabitedExtendedDayPeriod" u8] meta [];
+    global l_Std_Time_instInhabitedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_day_period;
+    global l_Std_Time_instInhabitedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_day_period_default;
+    port "Std.Time.instReprDayPeriod.repr" = crate::derived::std_time_inst_repr_day_period_repr {
+        fn l_Std_Time_instReprDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::DayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprDayPeriod_repr___boxed;
+    }
+    global l_Std_Time_instReprDayPeriod = crate::derived::std_time_inst_repr_day_period;
+    global l_Std_Time_instInhabitedExtendedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_extended_day_period;
+    global l_Std_Time_instInhabitedExtendedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_extended_day_period_default;
+    port "Std.Time.instReprExtendedDayPeriod.repr" = crate::derived::std_time_inst_repr_extended_day_period_repr {
+        fn l_Std_Time_instReprExtendedDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ExtendedDayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprExtendedDayPeriod_repr___boxed;
+    }
+    global l_Std_Time_instReprExtendedDayPeriod = crate::derived::std_time_inst_repr_extended_day_period;
+    global l_Std_Time_instInhabitedFraction = crate::derived::std_time_inst_inhabited_fraction;
+    global l_Std_Time_instInhabitedFraction_default = crate::derived::std_time_inst_inhabited_fraction_default;
+    port "Std.Time.instReprFraction.repr" = crate::derived::std_time_inst_repr_fraction_repr {
+        fn l_Std_Time_instReprFraction_repr(x0: lean_types::lean_std::time::format::modifier::Fraction, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprFraction_repr___boxed;
+    }
+    global l_Std_Time_instReprFraction = crate::derived::std_time_inst_repr_fraction;
+    global l_Std_Time_instInhabitedModifier = crate::derived::std_time_inst_inhabited_modifier;
+    global l_Std_Time_instInhabitedModifier_default = crate::derived::std_time_inst_inhabited_modifier_default;
+    port "Std.Time.instReprModifier.repr" = crate::derived::std_time_inst_repr_modifier_repr {
+        fn l_Std_Time_instReprModifier_repr(x0: lean_types::lean_std::time::format::modifier::Modifier, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprModifier_repr___boxed;
+    }
+    global l_Std_Time_instReprModifier = crate::derived::std_time_inst_repr_modifier;
+    global l_Std_Time_instInhabitedNumber = crate::derived::std_time_inst_inhabited_number;
+    global l_Std_Time_instInhabitedNumber_default = crate::derived::std_time_inst_inhabited_number_default;
+    port "Std.Time.instReprNumber.repr" = crate::derived::std_time_inst_repr_number_repr {
+        fn l_Std_Time_instReprNumber_repr(x0: lean_types::lean_std::time::format::modifier::Number, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprNumber_repr___boxed;
+        red_arg l_Std_Time_instReprNumber_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprNumber = crate::derived::std_time_inst_repr_number;
+    global l_Std_Time_instInhabitedOffsetO: u8 = crate::derived::std_time_inst_inhabited_offset_o;
+    global l_Std_Time_instInhabitedOffsetO_default: u8 = crate::derived::std_time_inst_inhabited_offset_o_default;
+    port "Std.Time.instReprOffsetO.repr" = crate::derived::std_time_inst_repr_offset_o_repr {
+        fn l_Std_Time_instReprOffsetO_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetO, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetO_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetO = crate::derived::std_time_inst_repr_offset_o;
+    global l_Std_Time_instInhabitedOffsetX: u8 = crate::derived::std_time_inst_inhabited_offset_x;
+    global l_Std_Time_instInhabitedOffsetX_default: u8 = crate::derived::std_time_inst_inhabited_offset_x_default;
+    port "Std.Time.instReprOffsetX.repr" = crate::derived::std_time_inst_repr_offset_x_repr {
+        fn l_Std_Time_instReprOffsetX_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetX, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetX_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetX = crate::derived::std_time_inst_repr_offset_x;
+    global l_Std_Time_instInhabitedOffsetZ: u8 = crate::derived::std_time_inst_inhabited_offset_z;
+    global l_Std_Time_instInhabitedOffsetZ_default: u8 = crate::derived::std_time_inst_inhabited_offset_z_default;
+    port "Std.Time.instReprOffsetZ.repr" = crate::derived::std_time_inst_repr_offset_z_repr {
+        fn l_Std_Time_instReprOffsetZ_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetZ, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetZ_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetZ = crate::derived::std_time_inst_repr_offset_z;
+    global l_Std_Time_instInhabitedText: u8 = crate::derived::std_time_inst_inhabited_text;
+    global l_Std_Time_instInhabitedText_default: u8 = crate::derived::std_time_inst_inhabited_text_default;
+    port "Std.Time.instReprText.repr" = crate::derived::std_time_inst_repr_text_repr {
+        fn l_Std_Time_instReprText_repr(x0: u8 as lean_types::lean_std::time::format::modifier::Text, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprText_repr___boxed;
+    }
+    global l_Std_Time_instReprText = crate::derived::std_time_inst_repr_text;
+    global l_Std_Time_instInhabitedYear = crate::derived::std_time_inst_inhabited_year;
+    global l_Std_Time_instInhabitedYear_default = crate::derived::std_time_inst_inhabited_year_default;
+    port "Std.Time.instReprYear.repr" = crate::derived::std_time_inst_repr_year_repr {
+        fn l_Std_Time_instReprYear_repr(x0: lean_types::lean_std::time::format::modifier::Year, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprYear_repr___boxed;
+    }
+    global l_Std_Time_instReprYear = crate::derived::std_time_inst_repr_year;
+    global l_Std_Time_instInhabitedZoneId: u8 = crate::derived::std_time_inst_inhabited_zone_id;
+    global l_Std_Time_instInhabitedZoneId_default: u8 = crate::derived::std_time_inst_inhabited_zone_id_default;
+    port "Std.Time.instReprZoneId.repr" = crate::derived::std_time_inst_repr_zone_id_repr {
+        fn l_Std_Time_instReprZoneId_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprZoneId_repr___boxed;
+    }
+    global l_Std_Time_instReprZoneId = crate::derived::std_time_inst_repr_zone_id;
+    global l_Std_Time_instInhabitedZoneName: u8 = crate::derived::std_time_inst_inhabited_zone_name;
+    global l_Std_Time_instInhabitedZoneName_default: u8 = crate::derived::std_time_inst_inhabited_zone_name_default;
+    port "Std.Time.instReprZoneName.repr" = crate::derived::std_time_inst_repr_zone_name_repr {
+        fn l_Std_Time_instReprZoneName_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneName, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprZoneName_repr___boxed;
+    }
+    global l_Std_Time_instReprZoneName = crate::derived::std_time_inst_repr_zone_name;
 }
 
 lean_obj::export! {
@@ -19160,11 +19421,12 @@ lean_obj::export! {
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
     ];
-    phases runtime [runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Int_Repr] meta [];
+    phases runtime [runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Int_Repr] meta [];
     forward [
         l_Std_Time_Internal_Bounded_LE_abs(O, O) -> O; // Std.Time.Internal.Bounded.LE.abs def (@& TObject, @& TObject) : TObject
         l_Std_Time_Internal_Bounded_LE_abs___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.abs (boxed)
@@ -19361,21 +19623,16 @@ lean_obj::export! {
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
-        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
-        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
-        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
-        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Rat_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Rat_Basic] meta [];
     forward [
         l_Std_Time_Internal_UnitVal_abs(O, O) -> O; // Std.Time.Internal.UnitVal.abs def (@& Object, @& TObject) : TObject
         l_Std_Time_Internal_UnitVal_abs___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.abs (boxed)
@@ -19443,10 +19700,6 @@ lean_obj::export! {
         l_Std_Time_Internal_instDecidableEqUnitVal___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal (boxed)
         l_Std_Time_Internal_instDecidableEqUnitVal___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal._redArg def (@& TObject, @& TObject) : UInt8
         l_Std_Time_Internal_instDecidableEqUnitVal___redArg___boxed(O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal._redArg (boxed)
-        l_Std_Time_Internal_instDecidableEqUnitVal_decEq(O, O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal.decEq def (@& Object, @& TObject, @& TObject) : UInt8
-        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal.decEq (boxed)
-        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal.decEq._redArg def (@& TObject, @& TObject) : UInt8
-        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg___boxed(O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal.decEq._redArg (boxed)
         l_Std_Time_Internal_instDecidableLeUnitVal(O, O, O) -> u8; // Std.Time.Internal.instDecidableLeUnitVal def (@& Object, @& TObject, @& TObject) : UInt8
         l_Std_Time_Internal_instDecidableLeUnitVal___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableLeUnitVal (boxed)
         l_Std_Time_Internal_instDecidableLeUnitVal___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableLeUnitVal._redArg def (@& TObject, @& TObject) : UInt8
@@ -19455,10 +19708,6 @@ lean_obj::export! {
         l_Std_Time_Internal_instInhabitedUnitVal___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal (boxed)
         l_Std_Time_Internal_instInhabitedUnitVal___redArg() -> O; // Std.Time.Internal.instInhabitedUnitVal._redArg def (Void) : TObject
         l_Std_Time_Internal_instInhabitedUnitVal___redArg___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal._redArg (boxed)
-        l_Std_Time_Internal_instInhabitedUnitVal_default(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default def (@& Object) : TObject
-        l_Std_Time_Internal_instInhabitedUnitVal_default___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default (boxed)
-        l_Std_Time_Internal_instInhabitedUnitVal_default___redArg() -> O; // Std.Time.Internal.instInhabitedUnitVal.default._redArg def (Void) : TObject
-        l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default._redArg (boxed)
         l_Std_Time_Internal_instLEUnitVal(O) -> O; // Std.Time.Internal.instLEUnitVal def (@& Object) : Tagged
         l_Std_Time_Internal_instLEUnitVal___boxed(O) -> O; // Std.Time.Internal.instLEUnitVal (boxed)
         l_Std_Time_Internal_instLEUnitVal___redArg() -> O; // Std.Time.Internal.instLEUnitVal._redArg def (Void) : Tagged
@@ -19472,6 +19721,16 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.Internal.instDecidableEqUnitVal.decEq" = crate::derived::std_time_internal_inst_decidable_eq_unit_val_dec_eq {
+        fn l_Std_Time_Internal_instDecidableEqUnitVal_decEq(x0: &lean_types::init::data::rat::basic::Rat, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal, x2: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> bool;
+        boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___boxed;
+        red_arg l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg(x1 borrowed, x2 borrowed) boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg___boxed;
+    }
+    port "Std.Time.Internal.instInhabitedUnitVal.default" = crate::derived::std_time_internal_inst_inhabited_unit_val_default {
+        fn l_Std_Time_Internal_instInhabitedUnitVal_default(x0: &lean_types::init::data::rat::basic::Rat) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Internal_instInhabitedUnitVal_default___boxed;
+        red_arg l_Std_Time_Internal_instInhabitedUnitVal_default___redArg(void) boxed l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed;
+    }
     port "Std.Time.Internal.instOrdUnitVal._redArg._lam_0" = crate::gen_constants::d_l_std_time_internal_instordunitval_redarg_lam_0 {
         fn l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0___boxed;
@@ -19569,13 +19828,17 @@ lean_obj::export! {
         l_Std_Time_HourMarker_toRelative(O) -> O; // Std.Time.HourMarker.toRelative def (TObject) : Object
         l_Std_Time_instDecidableEqHourMarker(u8, u8) -> u8; // Std.Time.instDecidableEqHourMarker def (UInt8, UInt8) : UInt8
         l_Std_Time_instDecidableEqHourMarker___boxed(O, O) -> O; // Std.Time.instDecidableEqHourMarker (boxed)
-        l_Std_Time_instReprHourMarker_repr(u8, O) -> O; // Std.Time.instReprHourMarker.repr def (UInt8, @& TObject) : TObject
-        l_Std_Time_instReprHourMarker_repr___boxed(O, O) -> O; // Std.Time.instReprHourMarker.repr (boxed)
     ];
-    aliases [l_Std_Time_instOrdHourMarker, l_Std_Time_instReprHourMarker];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.instReprHourMarker.repr" = crate::derived::std_time_inst_repr_hour_marker_repr {
+        fn l_Std_Time_instReprHourMarker_repr(x0: u8 as lean_types::lean_std::time::time::hour_marker::HourMarker, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprHourMarker_repr___boxed;
+    }
+    global l_Std_Time_instReprHourMarker = crate::derived::std_time_inst_repr_hour_marker;
+    global l_Std_Time_instOrdHourMarker = crate::gen_constants::c_l_std_time_instordhourmarker;
 }
 
 lean_obj::export! {
@@ -19586,16 +19849,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Time_Basic] meta [];
     forward [
-        l_Std_Time_PlainTime_addHours(O, O) -> O; // Std.Time.PlainTime.addHours def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_addHours___boxed(O, O) -> O; // Std.Time.PlainTime.addHours (boxed)
-        l_Std_Time_PlainTime_addMilliseconds(O, O) -> O; // Std.Time.PlainTime.addMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.PlainTime.addMilliseconds (boxed)
-        l_Std_Time_PlainTime_addMinutes(O, O) -> O; // Std.Time.PlainTime.addMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_addMinutes___boxed(O, O) -> O; // Std.Time.PlainTime.addMinutes (boxed)
-        l_Std_Time_PlainTime_addNanoseconds(O, O) -> O; // Std.Time.PlainTime.addNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.PlainTime.addNanoseconds (boxed)
-        l_Std_Time_PlainTime_addSeconds(O, O) -> O; // Std.Time.PlainTime.addSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_addSeconds___boxed(O, O) -> O; // Std.Time.PlainTime.addSeconds (boxed)
         l_Std_Time_PlainTime_millisecond(O) -> O; // Std.Time.PlainTime.millisecond def (@& Object) : TObject
         l_Std_Time_PlainTime_millisecond___boxed(O) -> O; // Std.Time.PlainTime.millisecond (boxed)
         l_Std_Time_PlainTime_ofHourMinuteSeconds(O, O, O) -> O; // Std.Time.PlainTime.ofHourMinuteSeconds def (TObject, TObject, TObject) : Object
@@ -19610,16 +19863,6 @@ lean_obj::export! {
         l_Std_Time_PlainTime_ofNanoseconds___boxed(O) -> O; // Std.Time.PlainTime.ofNanoseconds (boxed)
         l_Std_Time_PlainTime_ofSeconds(O) -> O; // Std.Time.PlainTime.ofSeconds def (@& TObject) : Object
         l_Std_Time_PlainTime_ofSeconds___boxed(O) -> O; // Std.Time.PlainTime.ofSeconds (boxed)
-        l_Std_Time_PlainTime_subHours(O, O) -> O; // Std.Time.PlainTime.subHours def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_subHours___boxed(O, O) -> O; // Std.Time.PlainTime.subHours (boxed)
-        l_Std_Time_PlainTime_subMilliseconds(O, O) -> O; // Std.Time.PlainTime.subMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.PlainTime.subMilliseconds (boxed)
-        l_Std_Time_PlainTime_subMinutes(O, O) -> O; // Std.Time.PlainTime.subMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_subMinutes___boxed(O, O) -> O; // Std.Time.PlainTime.subMinutes (boxed)
-        l_Std_Time_PlainTime_subNanoseconds(O, O) -> O; // Std.Time.PlainTime.subNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.PlainTime.subNanoseconds (boxed)
-        l_Std_Time_PlainTime_subSeconds(O, O) -> O; // Std.Time.PlainTime.subSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_PlainTime_subSeconds___boxed(O, O) -> O; // Std.Time.PlainTime.subSeconds (boxed)
         l_Std_Time_PlainTime_toHours(O) -> O; // Std.Time.PlainTime.toHours def (@& Object) : TObject
         l_Std_Time_PlainTime_toHours___boxed(O) -> O; // Std.Time.PlainTime.toHours (boxed)
         l_Std_Time_PlainTime_toMilliseconds(O) -> O; // Std.Time.PlainTime.toMilliseconds def (@& Object) : TObject
@@ -19645,12 +19888,63 @@ lean_obj::export! {
         l_Std_Time_instReprPlainTime_repr___redArg(O) -> O; // Std.Time.instReprPlainTime.repr._redArg def (@& Object) : TObject
         l_Std_Time_instReprPlainTime_repr___redArg___boxed(O) -> O; // Std.Time.instReprPlainTime.repr._redArg (boxed)
     ];
-    aliases [l_Std_Time_PlainTime_instHAddOffset, l_Std_Time_PlainTime_instHAddOffset__1, l_Std_Time_PlainTime_instHAddOffset__2, l_Std_Time_PlainTime_instHAddOffset__3, l_Std_Time_PlainTime_instHAddOffset__4, l_Std_Time_PlainTime_instHSubOffset, l_Std_Time_PlainTime_instHSubOffset__1, l_Std_Time_PlainTime_instHSubOffset__2, l_Std_Time_PlainTime_instHSubOffset__3, l_Std_Time_PlainTime_instHSubOffset__4, l_Std_Time_instOrdPlainTime, l_Std_Time_instReprPlainTime];
+    aliases [l_Std_Time_instReprPlainTime];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_instInhabitedPlainTime "Std.Time.instInhabitedPlainTime", constant l_Std_Time_PlainTime_midnight "Std.Time.PlainTime.midnight"] meta [];
+    port "Std.Time.PlainTime.addNanoseconds" = crate::system::lean_std::time::calendar::plain_time_add_nanoseconds {
+        fn l_Std_Time_PlainTime_addNanoseconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_addNanoseconds___boxed;
+    }
+    port "Std.Time.PlainTime.subNanoseconds" = crate::system::lean_std::time::calendar::plain_time_sub_nanoseconds {
+        fn l_Std_Time_PlainTime_subNanoseconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_subNanoseconds___boxed;
+    }
+    port "Std.Time.PlainTime.addMilliseconds" = crate::system::lean_std::time::calendar::plain_time_add_milliseconds {
+        fn l_Std_Time_PlainTime_addMilliseconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_addMilliseconds___boxed;
+    }
+    port "Std.Time.PlainTime.subMilliseconds" = crate::system::lean_std::time::calendar::plain_time_sub_milliseconds {
+        fn l_Std_Time_PlainTime_subMilliseconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_subMilliseconds___boxed;
+    }
+    port "Std.Time.PlainTime.addSeconds" = crate::system::lean_std::time::calendar::plain_time_add_seconds {
+        fn l_Std_Time_PlainTime_addSeconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_addSeconds___boxed;
+    }
+    port "Std.Time.PlainTime.subSeconds" = crate::system::lean_std::time::calendar::plain_time_sub_seconds {
+        fn l_Std_Time_PlainTime_subSeconds(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_subSeconds___boxed;
+    }
+    port "Std.Time.PlainTime.addMinutes" = crate::system::lean_std::time::calendar::plain_time_add_minutes {
+        fn l_Std_Time_PlainTime_addMinutes(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_addMinutes___boxed;
+    }
+    port "Std.Time.PlainTime.subMinutes" = crate::system::lean_std::time::calendar::plain_time_sub_minutes {
+        fn l_Std_Time_PlainTime_subMinutes(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_subMinutes___boxed;
+    }
+    port "Std.Time.PlainTime.addHours" = crate::system::lean_std::time::calendar::plain_time_add_hours {
+        fn l_Std_Time_PlainTime_addHours(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_addHours___boxed;
+    }
+    port "Std.Time.PlainTime.subHours" = crate::system::lean_std::time::calendar::plain_time_sub_hours {
+        fn l_Std_Time_PlainTime_subHours(x0: &lean_types::lean_std::time::time::plain_time::PlainTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::time::plain_time::PlainTime;
+        boxed l_Std_Time_PlainTime_subHours___boxed;
+    }
+    global l_Std_Time_PlainTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset;
+    global l_Std_Time_PlainTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_1;
+    global l_Std_Time_PlainTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_2;
+    global l_Std_Time_PlainTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_3;
+    global l_Std_Time_PlainTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_4;
+    global l_Std_Time_PlainTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset;
+    global l_Std_Time_PlainTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_1;
+    global l_Std_Time_PlainTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_2;
+    global l_Std_Time_PlainTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_3;
+    global l_Std_Time_PlainTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_4;
     global l_Std_Time_PlainTime_midnight = crate::gen_constants::c_l_std_time_plaintime_midnight;
     global l_Std_Time_instInhabitedPlainTime = crate::gen_constants::c_l_std_time_instinhabitedplaintime;
+    global l_Std_Time_instOrdPlainTime = crate::gen_constants::c_l_std_time_instordplaintime;
 }
 
 lean_obj::export! {
@@ -19676,8 +19970,6 @@ lean_obj::export! {
         l_Std_Time_Hour_Offset_toMinutes___boxed(O) -> O; // Std.Time.Hour.Offset.toMinutes (boxed)
         l_Std_Time_Hour_Offset_toNanoseconds(O) -> O; // Std.Time.Hour.Offset.toNanoseconds def (@& TObject) : TObject
         l_Std_Time_Hour_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Hour.Offset.toNanoseconds (boxed)
-        l_Std_Time_Hour_Offset_toSeconds(O) -> O; // Std.Time.Hour.Offset.toSeconds def (@& TObject) : TObject
-        l_Std_Time_Hour_Offset_toSeconds___boxed(O) -> O; // Std.Time.Hour.Offset.toSeconds (boxed)
         l_Std_Time_Millisecond_Offset_ofHours(O) -> O; // Std.Time.Millisecond.Offset.ofHours def (@& TObject) : TObject
         l_Std_Time_Millisecond_Offset_ofHours___boxed(O) -> O; // Std.Time.Millisecond.Offset.ofHours (boxed)
         l_Std_Time_Millisecond_Offset_ofMinutes(O) -> O; // Std.Time.Millisecond.Offset.ofMinutes def (@& TObject) : TObject
@@ -19708,8 +20000,6 @@ lean_obj::export! {
         l_Std_Time_Minute_Offset_toMilliseconds___boxed(O) -> O; // Std.Time.Minute.Offset.toMilliseconds (boxed)
         l_Std_Time_Minute_Offset_toNanoseconds(O) -> O; // Std.Time.Minute.Offset.toNanoseconds def (@& TObject) : TObject
         l_Std_Time_Minute_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Minute.Offset.toNanoseconds (boxed)
-        l_Std_Time_Minute_Offset_toSeconds(O) -> O; // Std.Time.Minute.Offset.toSeconds def (@& TObject) : TObject
-        l_Std_Time_Minute_Offset_toSeconds___boxed(O) -> O; // Std.Time.Minute.Offset.toSeconds (boxed)
         l_Std_Time_Nanosecond_Offset_ofHours(O) -> O; // Std.Time.Nanosecond.Offset.ofHours def (@& TObject) : TObject
         l_Std_Time_Nanosecond_Offset_ofHours___boxed(O) -> O; // Std.Time.Nanosecond.Offset.ofHours (boxed)
         l_Std_Time_Nanosecond_Offset_ofMilliseconds(O) -> O; // Std.Time.Nanosecond.Offset.ofMilliseconds def (@& TObject) : TObject
@@ -19747,6 +20037,14 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.Hour.Offset.toSeconds" = crate::system::lean_std::time::calendar::hour_offset_to_seconds {
+        fn l_Std_Time_Hour_Offset_toSeconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Hour_Offset_toSeconds___boxed;
+    }
+    port "Std.Time.Minute.Offset.toSeconds" = crate::system::lean_std::time::calendar::minute_offset_to_seconds {
+        fn l_Std_Time_Minute_Offset_toSeconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Minute_Offset_toSeconds___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -20047,7 +20345,6 @@ lean_obj::export! {
         l_Std_Time_Second_instLTOrdinal___redArg___boxed(O) -> O; // Std.Time.Second.instLTOrdinal._redArg (boxed)
         l_Std_Time_Second_instOfNatOffset(O) -> O; // Std.Time.Second.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Second_instOrdOrdinal(u8) -> O; // Std.Time.Second.instOrdOrdinal def (UInt8) : Object
-        l_Std_Time_Second_instOrdOrdinal___aux__1___boxed(O, O, O) -> O; // Std.Time.Second.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Second_instOrdOrdinal___boxed(O) -> O; // Std.Time.Second.instOrdOrdinal (boxed)
         l_Std_Time_Second_instReprOffset___lam__0(O, O) -> O; // Std.Time.Second.instReprOffset._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Second_instReprOffset___lam__0___boxed(O, O) -> O; // Std.Time.Second.instReprOffset._lam_0 (boxed)
@@ -20067,6 +20364,11 @@ lean_obj::export! {
         fn l_Std_Time_Second_instToStringOrdinal(x0: bool) -> lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>;
         boxed l_Std_Time_Second_instToStringOrdinal___boxed;
         red_arg l_Std_Time_Second_instToStringOrdinal___redArg(void) boxed l_Std_Time_Second_instToStringOrdinal___redArg___boxed;
+    }
+    port "Std.Time.Second.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::second_ordinal_compare {
+        fn l_Std_Time_Second_instOrdOrdinal___aux__1(x0: bool, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Second_instOrdOrdinal___aux__1___boxed;
+        red_arg l_Std_Time_Second_instOrdOrdinal___aux__1___redArg(x1 borrowed, x2 borrowed) boxed l_Std_Time_Second_instOrdOrdinal___aux__1___redArg___boxed;
     }
     port "Std.Time.Second.instOrdOffset._aux_1" = crate::system::lean_std::time::calendar::second_offset_compare {
         fn l_Std_Time_Second_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
@@ -20218,15 +20520,7 @@ lean_obj::export! {
         l_Std_Time_Database_TZdb_TZSpec_zoneId_elim___redArg(O, O) -> O; // Std.Time.Database.TZdb.TZSpec.zoneId.elim._redArg def (Object, TObject) : TObject
         l_Std_Time_Database_TZdb_findInPaths(O, O) -> O; // Std.Time.Database.TZdb.findInPaths def (@& Object, Object, Void) : Object
         l_Std_Time_Database_TZdb_findInPaths___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.findInPaths (boxed)
-        l_Std_Time_Database_TZdb_getLocalZoneRules(O) -> O; // Std.Time.Database.TZdb.getLocalZoneRules def (Object, Void) : Object
-        l_Std_Time_Database_TZdb_getLocalZoneRules___boxed(O, O) -> O; // Std.Time.Database.TZdb.getLocalZoneRules (boxed)
-        l_Std_Time_Database_TZdb_getZoneRules(O, O) -> O; // Std.Time.Database.TZdb.getZoneRules def (Object, Object, Void) : Object
-        l_Std_Time_Database_TZdb_getZoneRules___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.getZoneRules (boxed)
         l_Std_Time_Database_TZdb_idFromPath(O) -> O; // Std.Time.Database.TZdb.idFromPath def (Object) : TObject
-        l_Std_Time_Database_TZdb_instBEqTZSpec_beq(O, O) -> u8; // Std.Time.Database.TZdb.instBEqTZSpec.beq def (@& Object, @& Object) : UInt8
-        l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed(O, O) -> O; // Std.Time.Database.TZdb.instBEqTZSpec.beq (boxed)
-        l_Std_Time_Database_TZdb_instReprTZSpec_repr(O, O) -> O; // Std.Time.Database.TZdb.instReprTZSpec.repr def (Object, @& TObject) : TObject
-        l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed(O, O) -> O; // Std.Time.Database.TZdb.instReprTZSpec.repr (boxed)
         l_Std_Time_Database_TZdb_localRules(O) -> O; // Std.Time.Database.TZdb.localRules def (Object, Void) : Object
         l_Std_Time_Database_TZdb_localRules___boxed(O, O) -> O; // Std.Time.Database.TZdb.localRules (boxed)
         l_Std_Time_Database_TZdb_parseTZIfFromDisk(O, O) -> O; // Std.Time.Database.TZdb.parseTZIfFromDisk def (@& Object, Object, Void) : Object
@@ -20240,10 +20534,30 @@ lean_obj::export! {
         l_Std_Time_Database_TZdb_resolveZonesPaths(O) -> O; // Std.Time.Database.TZdb.resolveZonesPaths def (Object, Void) : Object
         l_Std_Time_Database_TZdb_resolveZonesPaths___boxed(O, O) -> O; // Std.Time.Database.TZdb.resolveZonesPaths (boxed)
     ];
-    aliases [l_Std_Time_Database_TZdb_default, l_Std_Time_Database_TZdb_inst, l_Std_Time_Database_TZdb_instBEqTZSpec, l_Std_Time_Database_TZdb_instReprTZSpec];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Std.Time.Database.TZdb.instBEqTZSpec.beq" = crate::derived::std_time_database_tzdb_inst_beq_tzspec_beq {
+        fn l_Std_Time_Database_TZdb_instBEqTZSpec_beq(x0: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec) -> bool;
+        boxed l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed;
+    }
+    global l_Std_Time_Database_TZdb_instBEqTZSpec = crate::derived::std_time_database_tzdb_inst_beq_tzspec;
+    port "Std.Time.Database.TZdb.instReprTZSpec.repr" = crate::derived::std_time_database_tzdb_inst_repr_tzspec_repr {
+        fn l_Std_Time_Database_TZdb_instReprTZSpec_repr(x0: lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed;
+    }
+    global l_Std_Time_Database_TZdb_instReprTZSpec = crate::derived::std_time_database_tzdb_inst_repr_tzspec;
+    port "Std.Time.Database.TZdb.getLocalZoneRules" = crate::system::lean_std::time::zone_db::tzdb_get_local_zone_rules {
+        fn l_Std_Time_Database_TZdb_getLocalZoneRules(x0: lean_types::lean_std::time::zoned::database::t_zdb::TZdb, x1: void) -> eio lean_types::lean_std::time::zoned::zone_rules::ZoneRules;
+        boxed l_Std_Time_Database_TZdb_getLocalZoneRules___boxed;
+    }
+    port "Std.Time.Database.TZdb.getZoneRules" = crate::system::lean_std::time::zone_db::tzdb_get_zone_rules {
+        fn l_Std_Time_Database_TZdb_getZoneRules(x0: lean_types::lean_std::time::zoned::database::t_zdb::TZdb, x1: lean_obj::LString, x2: void) -> eio lean_types::lean_std::time::zoned::zone_rules::ZoneRules;
+        boxed l_Std_Time_Database_TZdb_getZoneRules___boxed;
+    }
+    global l_Std_Time_Database_TZdb_default = crate::gen_constants::c_l_std_time_database_tzdb_default;
+    global l_Std_Time_Database_TZdb_inst = crate::gen_constants::c_l_std_time_database_tzdb_inst;
 }
 
 lean_obj::export! {
@@ -20261,31 +20575,61 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
     forward [
-        l_Std_Time_TimeZone_TZif_instReprHeader_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr def (@& Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr._redArg def (@& Object) : TObject
-        l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr._redArg (boxed)
-        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr def (@& Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr._redArg def (@& Object) : TObject
-        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr._redArg (boxed)
-        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr._redArg def (Object) : TObject
-        l_Std_Time_TimeZone_TZif_instReprTZif_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr def (Object, @& TObject) : TObject
-        l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr (boxed)
-        l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr._redArg def (Object) : TObject
         l_Std_Time_TimeZone_TZif_parse(O) -> O; // Std.Time.TimeZone.TZif.parse def (Object) : Object
     ];
-    aliases [l_Std_Time_TimeZone_TZif_instInhabitedHeader, l_Std_Time_TimeZone_TZif_instInhabitedHeader_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif_default, l_Std_Time_TimeZone_TZif_instReprHeader, l_Std_Time_TimeZone_TZif_instReprLeapSecond, l_Std_Time_TimeZone_TZif_instReprLocalTimeType, l_Std_Time_TimeZone_TZif_instReprTZif, l_Std_Time_TimeZone_TZif_instReprTZifV1, l_Std_Time_TimeZone_TZif_instReprTZifV2];
-    globals [l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond, l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default "Std.Time.TimeZone.TZif.instInhabitedLocalTimeType.default", constant l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType "Std.Time.TimeZone.TZif.instInhabitedLocalTimeType", constant l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default "Std.Time.TimeZone.TZif.instInhabitedLeapSecond.default", constant l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond "Std.Time.TimeZone.TZif.instInhabitedLeapSecond", constant l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0._boxed_const_1" box u32 0] meta [];
+    global l_Std_Time_TimeZone_TZif_instInhabitedHeader = crate::derived::std_time_time_zone_tzif_inst_inhabited_header;
+    global l_Std_Time_TimeZone_TZif_instInhabitedHeader_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_header_default;
+    port "Std.Time.TimeZone.TZif.instReprHeader.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_header_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprHeader_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::Header, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed;
+    }
+    global l_Std_Time_TimeZone_TZif_instReprHeader = crate::derived::std_time_time_zone_tzif_inst_repr_header;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second_default;
+    port "Std.Time.TimeZone.TZif.instReprLeapSecond.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::LeapSecond, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprLeapSecond = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type_default;
+    port "Std.Time.TimeZone.TZif.instReprLocalTimeType.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed;
+    }
+    global l_Std_Time_TimeZone_TZif_instReprLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZif = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZif_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_default;
+    port "Std.Time.TimeZone.TZif.instReprTZif.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZif_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZif, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZif = crate::derived::std_time_time_zone_tzif_inst_repr_tzif;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1_default;
+    port "Std.Time.TimeZone.TZif.instReprTZifV1.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZifV1_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV1, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZifV1 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2_default;
+    port "Std.Time.TimeZone.TZif.instReprTZifV2.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZifV2_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV2, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZifV2 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2;
+    global l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1;
     port "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0" = crate::gen_constants::d_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0 {
         fn l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0(x0: lean_obj::Obj) -> u32;
         boxed l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed;
@@ -20383,8 +20727,6 @@ lean_obj::export! {
         l_Std_Time_TimeZone_Offset_ofHours___boxed(O) -> O; // Std.Time.TimeZone.Offset.ofHours (boxed)
         l_Std_Time_TimeZone_instDecidableEqOffset(O, O) -> u8; // Std.Time.TimeZone.instDecidableEqOffset def (@& TObject, @& TObject) : UInt8
         l_Std_Time_TimeZone_instDecidableEqOffset___boxed(O, O) -> O; // Std.Time.TimeZone.instDecidableEqOffset (boxed)
-        l_Std_Time_TimeZone_instDecidableEqOffset_decEq(O, O) -> u8; // Std.Time.TimeZone.instDecidableEqOffset.decEq def (@& TObject, @& TObject) : UInt8
-        l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed(O, O) -> O; // Std.Time.TimeZone.instDecidableEqOffset.decEq (boxed)
         l_Std_Time_TimeZone_instReprOffset_repr(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr def (@& TObject, @& TObject) : TObject
         l_Std_Time_TimeZone_instReprOffset_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr (boxed)
         l_Std_Time_TimeZone_instReprOffset_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprOffset.repr._redArg def (@& TObject) : TObject
@@ -20405,16 +20747,22 @@ lean_obj::export! {
         l_Std_Time_WallTime_toTimestamp___boxed(O, O) -> O; // Std.Time.WallTime.toTimestamp (boxed)
         l_Std_Time_instDecidableEqTimeZone(O, O) -> u8; // Std.Time.instDecidableEqTimeZone def (@& Object, @& Object) : UInt8
         l_Std_Time_instDecidableEqTimeZone___boxed(O, O) -> O; // Std.Time.instDecidableEqTimeZone (boxed)
-        l_Std_Time_instDecidableEqTimeZone_decEq(O, O) -> u8; // Std.Time.instDecidableEqTimeZone.decEq def (@& Object, @& Object) : UInt8
-        l_Std_Time_instDecidableEqTimeZone_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqTimeZone.decEq (boxed)
         l_Std_Time_instReprTimeZone_repr(O, O) -> O; // Std.Time.instReprTimeZone.repr def (Object, @& TObject) : TObject
         l_Std_Time_instReprTimeZone_repr___boxed(O, O) -> O; // Std.Time.instReprTimeZone.repr (boxed)
         l_Std_Time_instReprTimeZone_repr___redArg(O) -> O; // Std.Time.instReprTimeZone.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Time_TimeZone_instOrdOffset, l_Std_Time_TimeZone_instReprOffset, l_Std_Time_instReprTimeZone];
+    aliases [l_Std_Time_TimeZone_instReprOffset, l_Std_Time_instReprTimeZone];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Std_Time_TimeZone_instInhabitedOffset "Std.Time.TimeZone.instInhabitedOffset", constant l_Std_Time_TimeZone_Offset_zero "Std.Time.TimeZone.Offset.zero", constant l_Std_Time_instInhabitedTimeZone_default "Std.Time.instInhabitedTimeZone.default", constant l_Std_Time_instInhabitedTimeZone "Std.Time.instInhabitedTimeZone", constant l_Std_Time_TimeZone_UTC "Std.Time.TimeZone.UTC", constant l_Std_Time_TimeZone_GMT "Std.Time.TimeZone.GMT"] meta [];
+    port "Std.Time.instDecidableEqTimeZone.decEq" = crate::derived::std_time_inst_decidable_eq_time_zone_dec_eq {
+        fn l_Std_Time_instDecidableEqTimeZone_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool;
+        boxed l_Std_Time_instDecidableEqTimeZone_decEq___boxed;
+    }
+    port "Std.Time.TimeZone.instDecidableEqOffset.decEq" = crate::derived::std_time_time_zone_inst_decidable_eq_offset_dec_eq {
+        fn l_Std_Time_TimeZone_instDecidableEqOffset_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::Offset, x1: &lean_types::lean_std::time::zoned::time_zone::Offset) -> bool;
+        boxed l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed;
+    }
     port "Std.Time.TimeZone.Offset.toIsoString" = crate::system::lean_std::time::zoned::offset_to_iso_string {
         fn l_Std_Time_TimeZone_Offset_toIsoString(x0: lean_types::lean_std::time::zoned::time_zone::Offset, x1: bool) -> lean_obj::LString;
         boxed l_Std_Time_TimeZone_Offset_toIsoString___boxed;
@@ -20423,6 +20771,7 @@ lean_obj::export! {
     global l_Std_Time_TimeZone_Offset_zero = crate::gen_constants::c_l_std_time_timezone_offset_zero;
     global l_Std_Time_TimeZone_UTC = crate::gen_constants::c_l_std_time_timezone_utc;
     global l_Std_Time_TimeZone_instInhabitedOffset = crate::gen_constants::c_l_std_time_timezone_instinhabitedoffset;
+    global l_Std_Time_TimeZone_instOrdOffset = crate::gen_constants::c_l_std_time_timezone_instordoffset;
     global l_Std_Time_instInhabitedTimeZone = crate::gen_constants::c_l_std_time_instinhabitedtimezone;
     global l_Std_Time_instInhabitedTimeZone_default = crate::gen_constants::c_l_std_time_instinhabitedtimezone_default;
 }
@@ -20542,76 +20891,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending init_grind_config_pending;
+    port "Lean.Grind.instBEqConfig.beq" = crate::derived::lean_grind_inst_beq_config_beq {
+        fn l_Lean_Grind_instBEqConfig_beq(x0: &lean_types::init::grind::config::Config, x1: &lean_types::init::grind::config::Config) -> bool;
+        boxed l_Lean_Grind_instBEqConfig_beq___boxed;
+    }
+    global l_Lean_Grind_instBEqConfig = crate::derived::lean_grind_inst_beq_config;
+    global l_Lean_Grind_instInhabitedConfig = crate::derived::lean_grind_inst_inhabited_config;
+    global l_Lean_Grind_instInhabitedConfig_default = crate::derived::lean_grind_inst_inhabited_config_default;
+}
+
+lean_obj::export! {
     pending std_internal_order_basic_pending;
     global l_Lean_Order_term_u22a4 = crate::gen_constants::c_l_lean_order_term_u22a4;
 }
 
 lean_obj::export! {
-    pending std_internal_uv_system_pending;
-    global l_Std_Internal_UV_System_instInhabitedCPUInfo = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo;
-    global l_Std_Internal_UV_System_instInhabitedCPUInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo_default;
-    port "Std.Internal.UV.System.instReprCPUInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_cpuinfo_repr {
-        fn l_Std_Internal_UV_System_instReprCPUInfo_repr(x0: lean_types::lean_std::internal::uv::system::CPUInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg(x0);
-    }
-    global l_Std_Internal_UV_System_instReprCPUInfo = crate::derived::std_internal_uv_system_inst_repr_cpuinfo;
-    global l_Std_Internal_UV_System_instInhabitedCPUTimes = crate::derived::std_internal_uv_system_inst_inhabited_cputimes;
-    global l_Std_Internal_UV_System_instInhabitedCPUTimes_default = crate::derived::std_internal_uv_system_inst_inhabited_cputimes_default;
-    port "Std.Internal.UV.System.instReprCPUTimes.repr" = crate::derived::std_internal_uv_system_inst_repr_cputimes_repr {
-        fn l_Std_Internal_UV_System_instReprCPUTimes_repr(x0: &lean_types::lean_std::internal::uv::system::CPUTimes, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed;
-    }
-    global l_Std_Internal_UV_System_instReprCPUTimes = crate::derived::std_internal_uv_system_inst_repr_cputimes;
-    global l_Std_Internal_UV_System_instInhabitedGroupInfo = crate::derived::std_internal_uv_system_inst_inhabited_group_info;
-    global l_Std_Internal_UV_System_instInhabitedGroupInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_group_info_default;
-    port "Std.Internal.UV.System.instReprGroupInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_group_info_repr {
-        fn l_Std_Internal_UV_System_instReprGroupInfo_repr(x0: lean_types::lean_std::internal::uv::system::GroupInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg(x0);
-    }
-    global l_Std_Internal_UV_System_instReprGroupInfo = crate::derived::std_internal_uv_system_inst_repr_group_info;
-    global l_Std_Internal_UV_System_instInhabitedPasswdInfo = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info;
-    global l_Std_Internal_UV_System_instInhabitedPasswdInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info_default;
-    port "Std.Internal.UV.System.instReprPasswdInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_passwd_info_repr {
-        fn l_Std_Internal_UV_System_instReprPasswdInfo_repr(x0: lean_types::lean_std::internal::uv::system::PasswdInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg(x0);
-    }
-    global l_Std_Internal_UV_System_instReprPasswdInfo = crate::derived::std_internal_uv_system_inst_repr_passwd_info;
-    global l_Std_Internal_UV_System_instInhabitedRUsage = crate::derived::std_internal_uv_system_inst_inhabited_rusage;
-    global l_Std_Internal_UV_System_instInhabitedRUsage_default = crate::derived::std_internal_uv_system_inst_inhabited_rusage_default;
-    port "Std.Internal.UV.System.instReprRUsage.repr" = crate::derived::std_internal_uv_system_inst_repr_rusage_repr {
-        fn l_Std_Internal_UV_System_instReprRUsage_repr(x0: &lean_types::lean_std::internal::uv::system::RUsage, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprRUsage_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprRUsage_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed;
-    }
-    global l_Std_Internal_UV_System_instReprRUsage = crate::derived::std_internal_uv_system_inst_repr_rusage;
-    global l_Std_Internal_UV_System_instInhabitedUnameInfo = crate::derived::std_internal_uv_system_inst_inhabited_uname_info;
-    global l_Std_Internal_UV_System_instInhabitedUnameInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_uname_info_default;
-    port "Std.Internal.UV.System.instReprUnameInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_uname_info_repr {
-        fn l_Std_Internal_UV_System_instReprUnameInfo_repr(x0: lean_types::lean_std::internal::uv::system::UnameInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed;
-        red_arg l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg(x0);
-    }
-    global l_Std_Internal_UV_System_instReprUnameInfo = crate::derived::std_internal_uv_system_inst_repr_uname_info;
-}
-
-lean_obj::export! {
-    pending std_sync_channel_pending;
-    port "Std.CloseableChannel.instHashableError.hash" = crate::derived::std_closeable_channel_inst_hashable_error_hash {
-        fn l_Std_CloseableChannel_instHashableError_hash(x0: u8 as lean_types::lean_std::sync::channel::Error) -> u64;
-        boxed l_Std_CloseableChannel_instHashableError_hash___boxed;
-    }
-    global l_Std_CloseableChannel_instHashableError = crate::derived::std_closeable_channel_inst_hashable_error;
-    port "Std.CloseableChannel.instReprError.repr" = crate::derived::std_closeable_channel_inst_repr_error_repr {
-        fn l_Std_CloseableChannel_instReprError_repr(x0: u8 as lean_types::lean_std::sync::channel::Error, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_CloseableChannel_instReprError_repr___boxed;
-    }
-    global l_Std_CloseableChannel_instReprError = crate::derived::std_closeable_channel_inst_repr_error;
-    global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
-    global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
+    pending std_sync_cancellationtoken_pending;
+    global l_Std_instToStringCancellationReason = crate::gen_constants::c_l_std_insttostringcancellationreason;
 }
 
 lean_obj::export! {
@@ -20696,244 +20993,12 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending std_time_date_unit_weekday_pending;
-    global l_Std_Time_instInhabitedWeekday: u8 = crate::derived::std_time_inst_inhabited_weekday;
-    global l_Std_Time_instInhabitedWeekday_default: u8 = crate::derived::std_time_inst_inhabited_weekday_default;
-    port "Std.Time.instReprWeekday.repr" = crate::derived::std_time_inst_repr_weekday_repr {
-        fn l_Std_Time_instReprWeekday_repr(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprWeekday_repr___boxed;
-    }
-    global l_Std_Time_instReprWeekday = crate::derived::std_time_inst_repr_weekday;
-    global l_Std_Time_Weekday_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_weekday_instinhabitedordinal;
-    global l_Std_Time_Weekday_instLEOrdinal = crate::gen_constants::c_l_std_time_weekday_instleordinal;
-    global l_Std_Time_Weekday_instLTOrdinal = crate::gen_constants::c_l_std_time_weekday_instltordinal;
-    global l_Std_Time_Weekday_instOrd = crate::gen_constants::c_l_std_time_weekday_instord;
-    global l_Std_Time_Weekday_instOrdOrdinal = crate::gen_constants::c_l_std_time_weekday_instordordinal;
-}
-
-lean_obj::export! {
     pending std_time_date_unit_year_pending;
     global l_Std_Time_Year_instInhabitedEra: u8 = crate::derived::std_time_year_inst_inhabited_era;
     global l_Std_Time_Year_instInhabitedEra_default: u8 = crate::derived::std_time_year_inst_inhabited_era_default;
     global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
     global l_Std_Time_Year_instLEOffset = crate::gen_constants::c_l_std_time_year_instleoffset;
     global l_Std_Time_Year_instLTOffset = crate::gen_constants::c_l_std_time_year_instltoffset;
-}
-
-lean_obj::export! {
-    pending std_time_datetime_pending;
-    global l_Std_Time_DateTime_instHAddDuration = crate::gen_constants::c_l_std_time_datetime_insthaddduration;
-    global l_Std_Time_DateTime_instHAddOffset = crate::gen_constants::c_l_std_time_datetime_insthaddoffset;
-    global l_Std_Time_DateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_1;
-    global l_Std_Time_DateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_2;
-    global l_Std_Time_DateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_3;
-    global l_Std_Time_DateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_4;
-    global l_Std_Time_DateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_5;
-    global l_Std_Time_DateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_6;
-    global l_Std_Time_DateTime_instHSubDuration = crate::gen_constants::c_l_std_time_datetime_insthsubduration;
-    global l_Std_Time_DateTime_instHSubDuration__1 = crate::gen_constants::c_l_std_time_datetime_insthsubduration_1;
-    global l_Std_Time_DateTime_instHSubOffset = crate::gen_constants::c_l_std_time_datetime_insthsuboffset;
-    global l_Std_Time_DateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_1;
-    global l_Std_Time_DateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_2;
-    global l_Std_Time_DateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_3;
-    global l_Std_Time_DateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_4;
-    global l_Std_Time_DateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_5;
-    global l_Std_Time_DateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_6;
-}
-
-lean_obj::export! {
-    pending std_time_datetime_plaindatetime_pending;
-    global l_Std_Time_PlainDateTime_instHAddDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthaddduration;
-    global l_Std_Time_PlainDateTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset;
-    global l_Std_Time_PlainDateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_1;
-    global l_Std_Time_PlainDateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_2;
-    global l_Std_Time_PlainDateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_3;
-    global l_Std_Time_PlainDateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_4;
-    global l_Std_Time_PlainDateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_5;
-    global l_Std_Time_PlainDateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_6;
-    global l_Std_Time_PlainDateTime_instHSubDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthsubduration;
-    global l_Std_Time_PlainDateTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset;
-    global l_Std_Time_PlainDateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_1;
-    global l_Std_Time_PlainDateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_2;
-    global l_Std_Time_PlainDateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_3;
-    global l_Std_Time_PlainDateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_4;
-    global l_Std_Time_PlainDateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_5;
-    global l_Std_Time_PlainDateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_6;
-    global l_Std_Time_PlainDate_instHSubDuration = crate::gen_constants::c_l_std_time_plaindate_insthsubduration;
-}
-
-lean_obj::export! {
-    pending std_time_duration_pending;
-    global l_Std_Time_Duration_instCoeOffset = crate::gen_constants::c_l_std_time_duration_instcoeoffset;
-    global l_Std_Time_Duration_instCoeOffset__1 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_1;
-    global l_Std_Time_Duration_instCoeOffset__2 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_2;
-    global l_Std_Time_Duration_instCoeOffset__3 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_3;
-    global l_Std_Time_Duration_instCoeOffset__4 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_4;
-    global l_Std_Time_Duration_instCoeOffset__5 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_5;
-    global l_Std_Time_Duration_instHAdd = crate::gen_constants::c_l_std_time_duration_insthadd;
-    global l_Std_Time_Duration_instHAddOffset = crate::gen_constants::c_l_std_time_duration_insthaddoffset;
-    global l_Std_Time_Duration_instHAddOffset__1 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_1;
-    global l_Std_Time_Duration_instHAddOffset__2 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_2;
-    global l_Std_Time_Duration_instHAddOffset__3 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_3;
-    global l_Std_Time_Duration_instHAddOffset__4 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_4;
-    global l_Std_Time_Duration_instHAddOffset__5 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_5;
-    global l_Std_Time_Duration_instHAddOffset__6 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_6;
-    global l_Std_Time_Duration_instHAddPlainTime = crate::gen_constants::c_l_std_time_duration_insthaddplaintime;
-    global l_Std_Time_Duration_instHMulInt = crate::gen_constants::c_l_std_time_duration_insthmulint;
-    global l_Std_Time_Duration_instHMulInt__1 = crate::gen_constants::c_l_std_time_duration_insthmulint_1;
-    global l_Std_Time_Duration_instHSub = crate::gen_constants::c_l_std_time_duration_insthsub;
-    global l_Std_Time_Duration_instHSubOffset = crate::gen_constants::c_l_std_time_duration_insthsuboffset;
-    global l_Std_Time_Duration_instHSubOffset__1 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_1;
-    global l_Std_Time_Duration_instHSubOffset__2 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_2;
-    global l_Std_Time_Duration_instHSubOffset__3 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_3;
-    global l_Std_Time_Duration_instHSubOffset__4 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_4;
-    global l_Std_Time_Duration_instHSubOffset__5 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_5;
-    global l_Std_Time_Duration_instHSubOffset__6 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_6;
-    global l_Std_Time_Duration_instHSubPlainTime = crate::gen_constants::c_l_std_time_duration_insthsubplaintime;
-    global l_Std_Time_instOrdDuration = crate::gen_constants::c_l_std_time_instordduration;
-    global l_Std_Time_instReprDuration__1 = crate::gen_constants::c_l_std_time_instreprduration_1;
-    global l_Std_Time_instToStringDuration = crate::gen_constants::c_l_std_time_insttostringduration;
-}
-
-lean_obj::export! {
-    pending std_time_format_dateformat_pending;
-    global l_Std_Time_instInhabitedDayPeriodSymbols = crate::derived::std_time_inst_inhabited_day_period_symbols;
-    global l_Std_Time_instInhabitedDayPeriodSymbols_default = crate::derived::std_time_inst_inhabited_day_period_symbols_default;
-    port "Std.Time.instReprDayPeriodSymbols.repr" = crate::derived::std_time_inst_repr_day_period_symbols_repr {
-        fn l_Std_Time_instReprDayPeriodSymbols_repr(x0: lean_types::lean_std::time::format::date_format::DayPeriodSymbols, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprDayPeriodSymbols_repr___boxed;
-        red_arg l_Std_Time_instReprDayPeriodSymbols_repr___redArg(x0);
-    }
-    global l_Std_Time_instReprDayPeriodSymbols = crate::derived::std_time_inst_repr_day_period_symbols;
-    global l_Std_Time_DateFormatSymbols_enUS = crate::gen_constants::c_l_std_time_dateformatsymbols_enus;
-}
-
-lean_obj::export! {
-    pending std_time_format_modifier_pending;
-    global l_Std_Time_instInhabitedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_day_period;
-    global l_Std_Time_instInhabitedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_day_period_default;
-    port "Std.Time.instReprDayPeriod.repr" = crate::derived::std_time_inst_repr_day_period_repr {
-        fn l_Std_Time_instReprDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::DayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprDayPeriod_repr___boxed;
-    }
-    global l_Std_Time_instReprDayPeriod = crate::derived::std_time_inst_repr_day_period;
-    global l_Std_Time_instInhabitedExtendedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_extended_day_period;
-    global l_Std_Time_instInhabitedExtendedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_extended_day_period_default;
-    port "Std.Time.instReprExtendedDayPeriod.repr" = crate::derived::std_time_inst_repr_extended_day_period_repr {
-        fn l_Std_Time_instReprExtendedDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ExtendedDayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprExtendedDayPeriod_repr___boxed;
-    }
-    global l_Std_Time_instReprExtendedDayPeriod = crate::derived::std_time_inst_repr_extended_day_period;
-    global l_Std_Time_instInhabitedFraction = crate::derived::std_time_inst_inhabited_fraction;
-    global l_Std_Time_instInhabitedFraction_default = crate::derived::std_time_inst_inhabited_fraction_default;
-    port "Std.Time.instReprFraction.repr" = crate::derived::std_time_inst_repr_fraction_repr {
-        fn l_Std_Time_instReprFraction_repr(x0: lean_types::lean_std::time::format::modifier::Fraction, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprFraction_repr___boxed;
-    }
-    global l_Std_Time_instReprFraction = crate::derived::std_time_inst_repr_fraction;
-    global l_Std_Time_instInhabitedModifier = crate::derived::std_time_inst_inhabited_modifier;
-    global l_Std_Time_instInhabitedModifier_default = crate::derived::std_time_inst_inhabited_modifier_default;
-    port "Std.Time.instReprModifier.repr" = crate::derived::std_time_inst_repr_modifier_repr {
-        fn l_Std_Time_instReprModifier_repr(x0: lean_types::lean_std::time::format::modifier::Modifier, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprModifier_repr___boxed;
-    }
-    global l_Std_Time_instReprModifier = crate::derived::std_time_inst_repr_modifier;
-    global l_Std_Time_instInhabitedNumber = crate::derived::std_time_inst_inhabited_number;
-    global l_Std_Time_instInhabitedNumber_default = crate::derived::std_time_inst_inhabited_number_default;
-    port "Std.Time.instReprNumber.repr" = crate::derived::std_time_inst_repr_number_repr {
-        fn l_Std_Time_instReprNumber_repr(x0: lean_types::lean_std::time::format::modifier::Number, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprNumber_repr___boxed;
-        red_arg l_Std_Time_instReprNumber_repr___redArg(x0);
-    }
-    global l_Std_Time_instReprNumber = crate::derived::std_time_inst_repr_number;
-    global l_Std_Time_instInhabitedOffsetO: u8 = crate::derived::std_time_inst_inhabited_offset_o;
-    global l_Std_Time_instInhabitedOffsetO_default: u8 = crate::derived::std_time_inst_inhabited_offset_o_default;
-    port "Std.Time.instReprOffsetO.repr" = crate::derived::std_time_inst_repr_offset_o_repr {
-        fn l_Std_Time_instReprOffsetO_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetO, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprOffsetO_repr___boxed;
-    }
-    global l_Std_Time_instReprOffsetO = crate::derived::std_time_inst_repr_offset_o;
-    global l_Std_Time_instInhabitedOffsetX: u8 = crate::derived::std_time_inst_inhabited_offset_x;
-    global l_Std_Time_instInhabitedOffsetX_default: u8 = crate::derived::std_time_inst_inhabited_offset_x_default;
-    port "Std.Time.instReprOffsetX.repr" = crate::derived::std_time_inst_repr_offset_x_repr {
-        fn l_Std_Time_instReprOffsetX_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetX, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprOffsetX_repr___boxed;
-    }
-    global l_Std_Time_instReprOffsetX = crate::derived::std_time_inst_repr_offset_x;
-    global l_Std_Time_instInhabitedOffsetZ: u8 = crate::derived::std_time_inst_inhabited_offset_z;
-    global l_Std_Time_instInhabitedOffsetZ_default: u8 = crate::derived::std_time_inst_inhabited_offset_z_default;
-    port "Std.Time.instReprOffsetZ.repr" = crate::derived::std_time_inst_repr_offset_z_repr {
-        fn l_Std_Time_instReprOffsetZ_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetZ, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprOffsetZ_repr___boxed;
-    }
-    global l_Std_Time_instReprOffsetZ = crate::derived::std_time_inst_repr_offset_z;
-    global l_Std_Time_instInhabitedText: u8 = crate::derived::std_time_inst_inhabited_text;
-    global l_Std_Time_instInhabitedText_default: u8 = crate::derived::std_time_inst_inhabited_text_default;
-    port "Std.Time.instReprText.repr" = crate::derived::std_time_inst_repr_text_repr {
-        fn l_Std_Time_instReprText_repr(x0: u8 as lean_types::lean_std::time::format::modifier::Text, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprText_repr___boxed;
-    }
-    global l_Std_Time_instReprText = crate::derived::std_time_inst_repr_text;
-    global l_Std_Time_instInhabitedYear = crate::derived::std_time_inst_inhabited_year;
-    global l_Std_Time_instInhabitedYear_default = crate::derived::std_time_inst_inhabited_year_default;
-    port "Std.Time.instReprYear.repr" = crate::derived::std_time_inst_repr_year_repr {
-        fn l_Std_Time_instReprYear_repr(x0: lean_types::lean_std::time::format::modifier::Year, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprYear_repr___boxed;
-    }
-    global l_Std_Time_instReprYear = crate::derived::std_time_inst_repr_year;
-    global l_Std_Time_instInhabitedZoneId: u8 = crate::derived::std_time_inst_inhabited_zone_id;
-    global l_Std_Time_instInhabitedZoneId_default: u8 = crate::derived::std_time_inst_inhabited_zone_id_default;
-    port "Std.Time.instReprZoneId.repr" = crate::derived::std_time_inst_repr_zone_id_repr {
-        fn l_Std_Time_instReprZoneId_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprZoneId_repr___boxed;
-    }
-    global l_Std_Time_instReprZoneId = crate::derived::std_time_inst_repr_zone_id;
-    global l_Std_Time_instInhabitedZoneName: u8 = crate::derived::std_time_inst_inhabited_zone_name;
-    global l_Std_Time_instInhabitedZoneName_default: u8 = crate::derived::std_time_inst_inhabited_zone_name_default;
-    port "Std.Time.instReprZoneName.repr" = crate::derived::std_time_inst_repr_zone_name_repr {
-        fn l_Std_Time_instReprZoneName_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneName, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprZoneName_repr___boxed;
-    }
-    global l_Std_Time_instReprZoneName = crate::derived::std_time_inst_repr_zone_name;
-}
-
-lean_obj::export! {
-    pending std_time_internal_unitval_pending;
-    port "Std.Time.Internal.instDecidableEqUnitVal.decEq" = crate::derived::std_time_internal_inst_decidable_eq_unit_val_dec_eq {
-        fn l_Std_Time_Internal_instDecidableEqUnitVal_decEq(x0: &lean_types::init::data::rat::basic::Rat, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal, x2: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> bool;
-        boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___boxed;
-        red_arg l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg(x1 borrowed, x2 borrowed) boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg___boxed;
-    }
-    port "Std.Time.Internal.instInhabitedUnitVal.default" = crate::derived::std_time_internal_inst_inhabited_unit_val_default {
-        fn l_Std_Time_Internal_instInhabitedUnitVal_default(x0: &lean_types::init::data::rat::basic::Rat) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
-        boxed l_Std_Time_Internal_instInhabitedUnitVal_default___boxed;
-        red_arg l_Std_Time_Internal_instInhabitedUnitVal_default___redArg(void) boxed l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending std_time_time_hourmarker_pending;
-    port "Std.Time.instReprHourMarker.repr" = crate::derived::std_time_inst_repr_hour_marker_repr {
-        fn l_Std_Time_instReprHourMarker_repr(x0: u8 as lean_types::lean_std::time::time::hour_marker::HourMarker, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_instReprHourMarker_repr___boxed;
-    }
-    global l_Std_Time_instReprHourMarker = crate::derived::std_time_inst_repr_hour_marker;
-    global l_Std_Time_instOrdHourMarker = crate::gen_constants::c_l_std_time_instordhourmarker;
-}
-
-lean_obj::export! {
-    pending std_time_time_plaintime_pending;
-    global l_Std_Time_PlainTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset;
-    global l_Std_Time_PlainTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_1;
-    global l_Std_Time_PlainTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_2;
-    global l_Std_Time_PlainTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_3;
-    global l_Std_Time_PlainTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_4;
-    global l_Std_Time_PlainTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset;
-    global l_Std_Time_PlainTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_1;
-    global l_Std_Time_PlainTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_2;
-    global l_Std_Time_PlainTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_3;
-    global l_Std_Time_PlainTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_4;
-    global l_Std_Time_instOrdPlainTime = crate::gen_constants::c_l_std_time_instordplaintime;
 }
 
 lean_obj::export! {
@@ -20985,87 +21050,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending std_time_zoned_database_tzdb_pending;
-    port "Std.Time.Database.TZdb.instBEqTZSpec.beq" = crate::derived::std_time_database_tzdb_inst_beq_tzspec_beq {
-        fn l_Std_Time_Database_TZdb_instBEqTZSpec_beq(x0: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec) -> bool;
-        boxed l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed;
-    }
-    global l_Std_Time_Database_TZdb_instBEqTZSpec = crate::derived::std_time_database_tzdb_inst_beq_tzspec;
-    port "Std.Time.Database.TZdb.instReprTZSpec.repr" = crate::derived::std_time_database_tzdb_inst_repr_tzspec_repr {
-        fn l_Std_Time_Database_TZdb_instReprTZSpec_repr(x0: lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed;
-    }
-    global l_Std_Time_Database_TZdb_instReprTZSpec = crate::derived::std_time_database_tzdb_inst_repr_tzspec;
-    global l_Std_Time_Database_TZdb_default = crate::gen_constants::c_l_std_time_database_tzdb_default;
-    global l_Std_Time_Database_TZdb_inst = crate::gen_constants::c_l_std_time_database_tzdb_inst;
-}
-
-lean_obj::export! {
-    pending std_time_zoned_database_tzif_pending;
-    global l_Std_Time_TimeZone_TZif_instInhabitedHeader = crate::derived::std_time_time_zone_tzif_inst_inhabited_header;
-    global l_Std_Time_TimeZone_TZif_instInhabitedHeader_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_header_default;
-    port "Std.Time.TimeZone.TZif.instReprHeader.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_header_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprHeader_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::Header, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed;
-    }
-    global l_Std_Time_TimeZone_TZif_instReprHeader = crate::derived::std_time_time_zone_tzif_inst_repr_header;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second_default;
-    port "Std.Time.TimeZone.TZif.instReprLeapSecond.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::LeapSecond, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg(x0);
-    }
-    global l_Std_Time_TimeZone_TZif_instReprLeapSecond = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type;
-    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type_default;
-    port "Std.Time.TimeZone.TZif.instReprLocalTimeType.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed;
-    }
-    global l_Std_Time_TimeZone_TZif_instReprLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZif = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZif_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_default;
-    port "Std.Time.TimeZone.TZif.instReprTZif.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprTZif_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZif, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg(x0);
-    }
-    global l_Std_Time_TimeZone_TZif_instReprTZif = crate::derived::std_time_time_zone_tzif_inst_repr_tzif;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1_default;
-    port "Std.Time.TimeZone.TZif.instReprTZifV1.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprTZifV1_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV1, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg(x0);
-    }
-    global l_Std_Time_TimeZone_TZif_instReprTZifV1 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2;
-    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2_default;
-    port "Std.Time.TimeZone.TZif.instReprTZifV2.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2_repr {
-        fn l_Std_Time_TimeZone_TZif_instReprTZifV2_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV2, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed;
-        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg(x0);
-    }
-    global l_Std_Time_TimeZone_TZif_instReprTZifV2 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2;
-    global l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1;
-}
-
-lean_obj::export! {
-    pending std_time_zoned_timezone_pending;
-    port "Std.Time.instDecidableEqTimeZone.decEq" = crate::derived::std_time_inst_decidable_eq_time_zone_dec_eq {
-        fn l_Std_Time_instDecidableEqTimeZone_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool;
-        boxed l_Std_Time_instDecidableEqTimeZone_decEq___boxed;
-    }
-    port "Std.Time.TimeZone.instDecidableEqOffset.decEq" = crate::derived::std_time_time_zone_inst_decidable_eq_offset_dec_eq {
-        fn l_Std_Time_TimeZone_instDecidableEqOffset_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::Offset, x1: &lean_types::lean_std::time::zoned::time_zone::Offset) -> bool;
-        boxed l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed;
-    }
-    global l_Std_Time_TimeZone_instOrdOffset = crate::gen_constants::c_l_std_time_timezone_instordoffset;
-}
-
-lean_obj::export! {
-    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_pow, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_meta_defs, init_metatypes, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_sharecommon, init_simproc, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_cancellationcontext, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_pow, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_meta_defs, init_metatypes, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_sharecommon, init_simproc, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_cancellationcontext, std_sync_cancellationtoken, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
 }

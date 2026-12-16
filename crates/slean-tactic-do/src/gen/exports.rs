@@ -1028,9 +1028,10 @@ lean_obj::export! {
         Std_Do_SPred_SVal: runtime_initialize_Std_Do_SPred_SVal, initialize_Std_Do_SPred_SVal;
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Std_Tactic_Do_ProofMode: runtime_initialize_Std_Tactic_Do_ProofMode, initialize_Std_Tactic_Do_ProofMode;
         Lean_Elab_Tactic_Basic: runtime_initialize_Lean_Elab_Tactic_Basic, initialize_Lean_Elab_Tactic_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_RCases, runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_TacticsExtra, runtime_initialize_Lean_Elab_Tactic_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_RCases, runtime_initialize_Std_Do_SPred_SVal, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_TacticsExtra, runtime_initialize_Std_Tactic_Do_ProofMode, runtime_initialize_Lean_Elab_Tactic_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -1601,9 +1602,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
         Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
         Lean_Elab_Tactic_Do_ProofMode_MGoal: runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal;
-        Std_Tactic_Do_Syntax: runtime_initialize_Std_Tactic_Do_Syntax, initialize_Std_Tactic_Do_Syntax;
+        Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, runtime_initialize_Std_Tactic_Do_Syntax] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Elab_Tactic_Do_ProofMode_MGoal, runtime_initialize_Std_Tactic_Do] meta [];
     forward [
     ];
     aliases [];

@@ -338,12 +338,10 @@ lean_obj::export! {
     module lean_meta_abstractnestedproofs = "Lean.Meta.AbstractNestedProofs";
     initializers runtime_initialize_Lean_Meta_AbstractNestedProofs, meta_initialize_Lean_Meta_AbstractNestedProofs, initialize_Lean_Meta_AbstractNestedProofs;
     imports [
-        Init_Coe: runtime_initialize_Init_Coe, initialize_Init_Coe;
-        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
-        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Lean_Meta_Closure: runtime_initialize_Lean_Meta_Closure, initialize_Lean_Meta_Closure;
     ];
-    phases runtime [runtime_initialize_Init_Coe, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_NotationExtra, runtime_initialize_Lean_Meta_Closure] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Meta_Closure] meta [];
     forward [
     ];
     aliases [];
