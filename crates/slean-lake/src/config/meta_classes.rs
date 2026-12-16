@@ -65,3 +65,17 @@ pub fn modify_lam(parent: Obj, field: Obj, f: Obj, s: Obj) -> Obj {
 pub fn mk_default_lam(field: Obj, parent: Obj, s: Obj) -> Obj {
     app(&proj(&field, 3), vec![app(&proj(&parent, 0), vec![s])])
 }
+
+/// `ConfigInfo.fieldMap`'s default (`fields.foldl (init := ∅) fun m i => m.insert i.name i`), one
+/// step: the field's information under its name (`ConfigFieldInfo.name`, its first field). The
+/// `instConfigInfo` the `configuration` command makes (Lake/Config/Meta.lean) closes over it as
+/// its `_lam_0`.
+pub fn config_info_field_map_insert(m: Obj, info: Obj) -> Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::init::prelude::Name;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let name = Name::from_obj(proj(&info, 0));
+    TreeMap::<Name, Obj>::from_obj(m)
+        .insert(lean_containers::name::quick_cmp, name, info)
+        .into_obj()
+}

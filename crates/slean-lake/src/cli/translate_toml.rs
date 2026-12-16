@@ -387,6 +387,23 @@ pub mod lams {
         string(crate::config::lean_config::build_type_to_string(t))
     }
 
+    /// `instToTomlDependency`'s `toToml` (`_lam_0`, `⟨(toToml ·.toToml)⟩`): the dependency's
+    /// table (`Dependency.toToml dep {}`) as a value.
+    pub fn inst_to_toml_dependency(dep: Obj) -> Obj {
+        table(dependency_to_toml(dep, empty()))
+    }
+
+    /// `instToTomlGlob`'s `toToml` (`_lam_0`, `⟨(toToml ·.toString)⟩`): the glob as a string.
+    pub fn inst_to_toml_glob(g: Obj) -> Obj {
+        string(crate::config::glob::to_string_port(g))
+    }
+
+    /// `instToTomlLeanVer`'s `toToml` (`_lam_0`, `⟨(toToml <| toString ·)⟩`): the version as a
+    /// string (`LeanVer` is `StdVer`, whose `ToString` is `StdVer.toString`).
+    pub fn inst_to_toml_lean_ver(v: Obj) -> Obj {
+        string(crate::util::version::std_ver_to_string(v))
+    }
+
     /// `instToTomlArrayLeanOption`'s `toToml` (`_lam_0`): the options as a table.
     pub fn inst_to_toml_array_lean_option(opts: &Obj) -> Obj {
         table(encode_lean_options(&LArray::from_obj(opts.clone())))
