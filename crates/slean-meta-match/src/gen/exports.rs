@@ -39,10 +39,9 @@ lean_obj::export! {
         Lean_Meta_Constructions_RecOn: runtime_initialize_Lean_Meta_Constructions_RecOn, initialize_Lean_Meta_Constructions_RecOn;
         Lean_Meta_Constructions_BRecOn: runtime_initialize_Lean_Meta_Constructions_BRecOn, initialize_Lean_Meta_Constructions_BRecOn;
         Lean_Meta_Constructions_CasesOnSameCtor: runtime_initialize_Lean_Meta_Constructions_CasesOnSameCtor, initialize_Lean_Meta_Constructions_CasesOnSameCtor;
-        Lean_Meta_Constructions_SparseCasesOn: runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, initialize_Lean_Meta_Constructions_SparseCasesOn;
         Lean_Meta_Constructions_SparseCasesOnEq: runtime_initialize_Lean_Meta_Constructions_SparseCasesOnEq, initialize_Lean_Meta_Constructions_SparseCasesOnEq;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Constructions_NoConfusion, runtime_initialize_Lean_Meta_Constructions_RecOn, runtime_initialize_Lean_Meta_Constructions_BRecOn, runtime_initialize_Lean_Meta_Constructions_CasesOnSameCtor, runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, runtime_initialize_Lean_Meta_Constructions_SparseCasesOnEq] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Constructions_NoConfusion, runtime_initialize_Lean_Meta_Constructions_RecOn, runtime_initialize_Lean_Meta_Constructions_BRecOn, runtime_initialize_Lean_Meta_Constructions_CasesOnSameCtor, runtime_initialize_Lean_Meta_Constructions_SparseCasesOnEq] meta [];
     forward [
     ];
     aliases [];
@@ -94,10 +93,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Constructions_CasesOn, meta_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
     imports [
         Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
-        Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
-        Lean_Meta_InferType: runtime_initialize_Lean_Meta_InferType, initialize_Lean_Meta_InferType;
     ];
-    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_InferType] meta [];
+    phases runtime [runtime_initialize_Lean_AddDecl] meta [];
     forward [
     ];
     extern_boxed [
@@ -133,10 +130,9 @@ lean_obj::export! {
         Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
         Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
         Lean_Meta_Constructions_CtorElim: runtime_initialize_Lean_Meta_Constructions_CtorElim, initialize_Lean_Meta_Constructions_CtorElim;
-        Lean_Elab_App: runtime_initialize_Lean_Elab_App, initialize_Lean_Elab_App;
         Lean_Meta_SameCtorUtils: runtime_initialize_Lean_Meta_SameCtorUtils, initialize_Lean_Meta_SameCtorUtils;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Meta_SameCtorUtils] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Meta_SameCtorUtils] meta [];
     forward [
     ];
     aliases [];
@@ -259,9 +255,8 @@ lean_obj::export! {
         Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
         Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
         Lean_Meta_Constructions_CtorElim: runtime_initialize_Lean_Meta_Constructions_CtorElim, initialize_Lean_Meta_Constructions_CtorElim;
-        Lean_Meta_Tactic_Subst: runtime_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim, runtime_initialize_Lean_Meta_Tactic_Subst] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_Constructions_CtorElim] meta [];
     forward [
     ];
     aliases [];
@@ -331,9 +326,8 @@ lean_obj::export! {
         Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
         Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
         Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Transform] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_HasNotBit] meta [];
     forward [
     ];
     aliases [];
@@ -383,11 +377,10 @@ lean_obj::export! {
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
         Lean_Meta_Constructions_SparseCasesOn: runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, initialize_Lean_Meta_Constructions_SparseCasesOn;
-        Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
         Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
         Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Constructions_SparseCasesOn, runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
     forward [
     ];
     aliases [];
@@ -423,10 +416,8 @@ lean_obj::export! {
         Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
         Lean_Meta_Constructions_CasesOn: runtime_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
         Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Meta_Match_Match] meta [];
     forward [
     ];
     aliases [];
@@ -481,11 +472,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Match_MatchPatternAttr: runtime_initialize_Lean_Meta_Match_MatchPatternAttr, initialize_Lean_Meta_Match_MatchPatternAttr;
         Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
-        Lean_Meta_Match_CaseValues: runtime_initialize_Lean_Meta_Match_CaseValues, initialize_Lean_Meta_Match_CaseValues;
-        Lean_Meta_Match_CaseArraySizes: runtime_initialize_Lean_Meta_Match_CaseArraySizes, initialize_Lean_Meta_Match_CaseArraySizes;
         Lean_Meta_Match_MatchEqs: runtime_initialize_Lean_Meta_Match_MatchEqs, initialize_Lean_Meta_Match_MatchEqs;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_MatchPatternAttr, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Match_CaseValues, runtime_initialize_Lean_Meta_Match_CaseArraySizes, runtime_initialize_Lean_Meta_Match_MatchEqs] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatchPatternAttr, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Match_MatchEqs] meta [];
     forward [
     ];
     aliases [];
@@ -505,11 +494,8 @@ lean_obj::export! {
         Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
         Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
         Lean_Meta_MatchUtil: runtime_initialize_Lean_Meta_MatchUtil, initialize_Lean_Meta_MatchUtil;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_MatchUtil, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_MatchUtil] meta [];
     forward [
     ];
     aliases [];
@@ -720,9 +706,8 @@ lean_obj::export! {
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
         Lean_Meta_Tactic_FVarSubst: runtime_initialize_Lean_Meta_Tactic_FVarSubst, initialize_Lean_Meta_Tactic_FVarSubst;
         Lean_Meta_Match_CaseValues: runtime_initialize_Lean_Meta_Match_CaseValues, initialize_Lean_Meta_Match_CaseValues;
-        Lean_Meta_Tactic_Subst: runtime_initialize_Lean_Meta_Tactic_Subst, initialize_Lean_Meta_Tactic_Subst;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_FVarSubst, runtime_initialize_Lean_Meta_Match_CaseValues, runtime_initialize_Lean_Meta_Tactic_Subst] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_FVarSubst, runtime_initialize_Lean_Meta_Match_CaseValues] meta [];
     forward [
     ];
     aliases [];
@@ -809,17 +794,13 @@ lean_obj::export! {
         Lean_Meta_Closure: runtime_initialize_Lean_Meta_Closure, initialize_Lean_Meta_Closure;
         Lean_Meta_Tactic_Contradiction: runtime_initialize_Lean_Meta_Tactic_Contradiction, initialize_Lean_Meta_Tactic_Contradiction;
         Lean_Meta_GeneralizeTelescope: runtime_initialize_Lean_Meta_GeneralizeTelescope, initialize_Lean_Meta_GeneralizeTelescope;
-        Lean_Meta_Match_Basic: runtime_initialize_Lean_Meta_Match_Basic, initialize_Lean_Meta_Match_Basic;
         Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
         Lean_Meta_Match_MVarRenaming: runtime_initialize_Lean_Meta_Match_MVarRenaming, initialize_Lean_Meta_Match_MVarRenaming;
         Lean_Meta_Match_SimpH: runtime_initialize_Lean_Meta_Match_SimpH, initialize_Lean_Meta_Match_SimpH;
         Lean_Meta_Match_SolveOverlap: runtime_initialize_Lean_Meta_Match_SolveOverlap, initialize_Lean_Meta_Match_SolveOverlap;
-        Lean_Meta_HasNotBit: runtime_initialize_Lean_Meta_HasNotBit, initialize_Lean_Meta_HasNotBit;
         Lean_Meta_Match_CaseArraySizes: runtime_initialize_Lean_Meta_Match_CaseArraySizes, initialize_Lean_Meta_Match_CaseArraySizes;
-        Lean_Meta_Match_CaseValues: runtime_initialize_Lean_Meta_Match_CaseValues, initialize_Lean_Meta_Match_CaseValues;
-        Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Closure, runtime_initialize_Lean_Meta_Tactic_Contradiction, runtime_initialize_Lean_Meta_GeneralizeTelescope, runtime_initialize_Lean_Meta_Match_Basic, runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MVarRenaming, runtime_initialize_Lean_Meta_Match_SimpH, runtime_initialize_Lean_Meta_Match_SolveOverlap, runtime_initialize_Lean_Meta_HasNotBit, runtime_initialize_Lean_Meta_Match_CaseArraySizes, runtime_initialize_Lean_Meta_Match_CaseValues, runtime_initialize_Lean_Meta_Match_NamedPatterns] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Closure, runtime_initialize_Lean_Meta_Tactic_Contradiction, runtime_initialize_Lean_Meta_GeneralizeTelescope, runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MVarRenaming, runtime_initialize_Lean_Meta_Match_SimpH, runtime_initialize_Lean_Meta_Match_SolveOverlap, runtime_initialize_Lean_Meta_Match_CaseArraySizes] meta [];
     forward [
     ];
     aliases [];
@@ -956,17 +937,14 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Match_MatchEqs, meta_initialize_Lean_Meta_Match_MatchEqs, initialize_Lean_Meta_Match_MatchEqs;
     imports [
         Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
-        Lean_Meta_Match_MatchEqsExt: runtime_initialize_Lean_Meta_Match_MatchEqsExt, initialize_Lean_Meta_Match_MatchEqsExt;
         Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
         Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
         Lean_Meta_Tactic_SplitIf: runtime_initialize_Lean_Meta_Tactic_SplitIf, initialize_Lean_Meta_Tactic_SplitIf;
         Lean_Meta_Tactic_CasesOnStuckLHS: runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, initialize_Lean_Meta_Tactic_CasesOnStuckLHS;
-        Lean_Meta_Match_SimpH: runtime_initialize_Lean_Meta_Match_SimpH, initialize_Lean_Meta_Match_SimpH;
         Lean_Meta_Match_AltTelescopes: runtime_initialize_Lean_Meta_Match_AltTelescopes, initialize_Lean_Meta_Match_AltTelescopes;
-        Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
         Lean_Meta_SplitSparseCasesOn: runtime_initialize_Lean_Meta_SplitSparseCasesOn, initialize_Lean_Meta_SplitSparseCasesOn;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_SplitIf, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, runtime_initialize_Lean_Meta_Match_SimpH, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_SplitSparseCasesOn] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_SplitIf, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_SplitSparseCasesOn] meta [];
     forward [
     ];
     aliases [];
@@ -1036,10 +1014,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Match_MatchEqsExt, meta_initialize_Lean_Meta_Match_MatchEqsExt, initialize_Lean_Meta_Match_MatchEqsExt;
     imports [
         Lean_Meta_Match_Basic: runtime_initialize_Lean_Meta_Match_Basic, initialize_Lean_Meta_Match_Basic;
-        Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
         Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_Basic, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Eqns] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_Basic, runtime_initialize_Lean_Meta_Eqns] meta [];
     forward [
     ];
     extern_boxed [
@@ -1161,11 +1138,10 @@ lean_obj::export! {
         Lean_Meta_Match_MatcherApp_Basic: runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, initialize_Lean_Meta_Match_MatcherApp_Basic;
         Lean_Meta_Match_MatchEqsExt: runtime_initialize_Lean_Meta_Match_MatchEqsExt, initialize_Lean_Meta_Match_MatchEqsExt;
         Lean_Meta_Match_AltTelescopes: runtime_initialize_Lean_Meta_Match_AltTelescopes, initialize_Lean_Meta_Match_AltTelescopes;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
         Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatcherApp_Basic, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Match_AltTelescopes, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl] meta [];
     forward [
     ];
     aliases [];
@@ -1427,9 +1403,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
         Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_WHNF] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_AppBuilder] meta [];
     forward [
     ];
     aliases [];
@@ -1558,9 +1533,8 @@ lean_obj::export! {
         Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
         Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_DefEqAttrib: runtime_initialize_Lean_DefEqAttrib, initialize_Lean_DefEqAttrib;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
     ];
-    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_DefEqAttrib, runtime_initialize_Lean_Meta_WHNF] meta [];
+    phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_DefEqAttrib] meta [];
     forward [
     ];
     aliases [];
@@ -1657,12 +1631,8 @@ lean_obj::export! {
         Lean_Server_Watchdog: runtime_initialize_Lean_Server_Watchdog, initialize_Lean_Server_Watchdog;
         Lean_Server_FileWorker: runtime_initialize_Lean_Server_FileWorker, initialize_Lean_Server_FileWorker;
         Lean_Compiler_LCNF_EmitC: runtime_initialize_Lean_Compiler_LCNF_EmitC, initialize_Lean_Compiler_LCNF_EmitC;
-        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
-        Init_Data_String_Lossy: runtime_initialize_Init_Data_String_Lossy, initialize_Init_Data_String_Lossy;
-        Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
-        Std_Async_Process: runtime_initialize_Std_Async_Process, initialize_Std_Async_Process;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Frontend, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lean_Server_Watchdog, runtime_initialize_Lean_Server_FileWorker, runtime_initialize_Lean_Compiler_LCNF_EmitC, runtime_initialize_Init_System_Platform, runtime_initialize_Init_Data_String_Lossy, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Std_Async_Process] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Frontend, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lean_Server_Watchdog, runtime_initialize_Lean_Server_FileWorker, runtime_initialize_Lean_Compiler_LCNF_EmitC] meta [];
     forward [
     ];
     extern_boxed [

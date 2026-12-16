@@ -9,12 +9,13 @@ lean_obj::export! {
     module lean_data_html_elab = "Lean.Data.Html.Elab";
     initializers runtime_initialize_Lean_Data_Html_Elab, meta_initialize_Lean_Data_Html_Elab, initialize_Lean_Data_Html_Elab;
     imports [
-        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
         Lean_Data_Html_Syntax: runtime_initialize_Lean_Data_Html_Syntax, initialize_Lean_Data_Html_Syntax;
         Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
         Lean_Data_Html_Basic: runtime_initialize_Lean_Data_Html_Basic, initialize_Lean_Data_Html_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Data_Html_Basic] meta [runtime_initialize_Init_Data_String_Modify, runtime_initialize_Lean_Data_Html_Syntax, runtime_initialize_Lean_Elab_Term];
+    phases runtime [runtime_initialize_Lean_Data_Html_Basic] meta [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Lean_Data_Html_Syntax, runtime_initialize_Lean_Elab_Term];
     forward [
     ];
     aliases [];
@@ -40,12 +41,13 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Data_Html_Syntax, meta_initialize_Lean_Data_Html_Syntax, initialize_Lean_Data_Html_Syntax;
     imports [
         Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
-        Init_Data_Sum_Basic: runtime_initialize_Init_Data_Sum_Basic, initialize_Init_Data_Sum_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
         Lean_Meta_Hint: runtime_initialize_Lean_Meta_Hint, initialize_Lean_Meta_Hint;
         Lean_Data_Html_Spec: runtime_initialize_Lean_Data_Html_Spec, initialize_Lean_Data_Html_Spec;
         Lean_Data_Html_CharRef: runtime_initialize_Lean_Data_Html_CharRef, initialize_Lean_Data_Html_CharRef;
     ];
-    phases runtime [runtime_initialize_Init_Prelude] meta [runtime_initialize_Init_Data_Sum_Basic, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Lean_Data_Html_Spec, runtime_initialize_Lean_Data_Html_CharRef];
+    phases runtime [runtime_initialize_Init_Prelude] meta [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Lean_Data_Html_Spec, runtime_initialize_Lean_Data_Html_CharRef];
     forward [
     ];
     aliases [];
@@ -555,40 +557,22 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab, meta_initialize_Lean_Elab, initialize_Lean_Elab;
     imports [
         Lean_Elab_Import: runtime_initialize_Lean_Elab_Import, initialize_Lean_Elab_Import;
-        Lean_Elab_Exception: runtime_initialize_Lean_Elab_Exception, initialize_Lean_Elab_Exception;
         Lean_Elab_Config: runtime_initialize_Lean_Elab_Config, initialize_Lean_Elab_Config;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
         Lean_Elab_App: runtime_initialize_Lean_Elab_App, initialize_Lean_Elab_App;
-        Lean_Elab_Binders: runtime_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
         Lean_Elab_BinderPredicates: runtime_initialize_Lean_Elab_BinderPredicates, initialize_Lean_Elab_BinderPredicates;
         Lean_Elab_LetRec: runtime_initialize_Lean_Elab_LetRec, initialize_Lean_Elab_LetRec;
         Lean_Elab_Frontend: runtime_initialize_Lean_Elab_Frontend, initialize_Lean_Elab_Frontend;
-        Lean_Elab_BuiltinNotation: runtime_initialize_Lean_Elab_BuiltinNotation, initialize_Lean_Elab_BuiltinNotation;
         Lean_Elab_Declaration: runtime_initialize_Lean_Elab_Declaration, initialize_Lean_Elab_Declaration;
         Lean_Elab_Tactic: runtime_initialize_Lean_Elab_Tactic, initialize_Lean_Elab_Tactic;
-        Lean_Elab_Match: runtime_initialize_Lean_Elab_Match, initialize_Lean_Elab_Match;
-        Lean_Elab_Quotation: runtime_initialize_Lean_Elab_Quotation, initialize_Lean_Elab_Quotation;
-        Lean_Elab_Syntax: runtime_initialize_Lean_Elab_Syntax, initialize_Lean_Elab_Syntax;
-        Lean_Elab_Do: runtime_initialize_Lean_Elab_Do, initialize_Lean_Elab_Do;
         Lean_Elab_StructInst: runtime_initialize_Lean_Elab_StructInst, initialize_Lean_Elab_StructInst;
-        Lean_Elab_StructInstHint: runtime_initialize_Lean_Elab_StructInstHint, initialize_Lean_Elab_StructInstHint;
-        Lean_Elab_MutualInductive: runtime_initialize_Lean_Elab_MutualInductive, initialize_Lean_Elab_MutualInductive;
         Lean_Elab_Inductive: runtime_initialize_Lean_Elab_Inductive, initialize_Lean_Elab_Inductive;
         Lean_Elab_Structure: runtime_initialize_Lean_Elab_Structure, initialize_Lean_Elab_Structure;
         Lean_Elab_Print: runtime_initialize_Lean_Elab_Print, initialize_Lean_Elab_Print;
-        Lean_Elab_MutualDef: runtime_initialize_Lean_Elab_MutualDef, initialize_Lean_Elab_MutualDef;
-        Lean_Elab_AuxDef: runtime_initialize_Lean_Elab_AuxDef, initialize_Lean_Elab_AuxDef;
         Lean_Elab_PreDefinition: runtime_initialize_Lean_Elab_PreDefinition, initialize_Lean_Elab_PreDefinition;
         Lean_Elab_Deriving: runtime_initialize_Lean_Elab_Deriving, initialize_Lean_Elab_Deriving;
-        Lean_Elab_DeclarationRange: runtime_initialize_Lean_Elab_DeclarationRange, initialize_Lean_Elab_DeclarationRange;
         Lean_Elab_Extra: runtime_initialize_Lean_Elab_Extra, initialize_Lean_Elab_Extra;
         Lean_Elab_GenInjective: runtime_initialize_Lean_Elab_GenInjective, initialize_Lean_Elab_GenInjective;
-        Lean_Elab_BuiltinTerm: runtime_initialize_Lean_Elab_BuiltinTerm, initialize_Lean_Elab_BuiltinTerm;
-        Lean_Elab_Arg: runtime_initialize_Lean_Elab_Arg, initialize_Lean_Elab_Arg;
-        Lean_Elab_DeprecatedArg: runtime_initialize_Lean_Elab_DeprecatedArg, initialize_Lean_Elab_DeprecatedArg;
-        Lean_Elab_PatternVar: runtime_initialize_Lean_Elab_PatternVar, initialize_Lean_Elab_PatternVar;
-        Lean_Elab_ElabRules: runtime_initialize_Lean_Elab_ElabRules, initialize_Lean_Elab_ElabRules;
         Lean_Elab_Macro: runtime_initialize_Lean_Elab_Macro, initialize_Lean_Elab_Macro;
         Lean_Elab_Notation: runtime_initialize_Lean_Elab_Notation, initialize_Lean_Elab_Notation;
         Lean_Elab_Mixfix: runtime_initialize_Lean_Elab_Mixfix, initialize_Lean_Elab_Mixfix;
@@ -597,9 +581,6 @@ lean_obj::export! {
         Lean_Elab_AssertExists: runtime_initialize_Lean_Elab_AssertExists, initialize_Lean_Elab_AssertExists;
         Lean_Elab_Command_WithWeakNamespace: runtime_initialize_Lean_Elab_Command_WithWeakNamespace, initialize_Lean_Elab_Command_WithWeakNamespace;
         Lean_Elab_BuiltinEvalCommand: runtime_initialize_Lean_Elab_BuiltinEvalCommand, initialize_Lean_Elab_BuiltinEvalCommand;
-        Lean_Elab_RecAppSyntax: runtime_initialize_Lean_Elab_RecAppSyntax, initialize_Lean_Elab_RecAppSyntax;
-        Lean_Elab_Eval: runtime_initialize_Lean_Elab_Eval, initialize_Lean_Elab_Eval;
-        Lean_Elab_Calc: runtime_initialize_Lean_Elab_Calc, initialize_Lean_Elab_Calc;
         Lean_Elab_InheritDoc: runtime_initialize_Lean_Elab_InheritDoc, initialize_Lean_Elab_InheritDoc;
         Lean_Elab_ParseImportsFast: runtime_initialize_Lean_Elab_ParseImportsFast, initialize_Lean_Elab_ParseImportsFast;
         Lean_Elab_GuardMsgs: runtime_initialize_Lean_Elab_GuardMsgs, initialize_Lean_Elab_GuardMsgs;
@@ -611,16 +592,13 @@ lean_obj::export! {
         Lean_Elab_Recall: runtime_initialize_Lean_Elab_Recall, initialize_Lean_Elab_Recall;
         Lean_Elab_InfoTrees: runtime_initialize_Lean_Elab_InfoTrees, initialize_Lean_Elab_InfoTrees;
         Lean_Elab_ErrorExplanation: runtime_initialize_Lean_Elab_ErrorExplanation, initialize_Lean_Elab_ErrorExplanation;
-        Lean_Elab_DocString: runtime_initialize_Lean_Elab_DocString, initialize_Lean_Elab_DocString;
         Lean_Elab_DocString_Builtin: runtime_initialize_Lean_Elab_DocString_Builtin, initialize_Lean_Elab_DocString_Builtin;
-        Lean_Elab_Parallel: runtime_initialize_Lean_Elab_Parallel, initialize_Lean_Elab_Parallel;
         Lean_Elab_BuiltinDo: runtime_initialize_Lean_Elab_BuiltinDo, initialize_Lean_Elab_BuiltinDo;
         Lean_Elab_Idbg: runtime_initialize_Lean_Elab_Idbg, initialize_Lean_Elab_Idbg;
-        Lean_Elab_ConfigEval: runtime_initialize_Lean_Elab_ConfigEval, initialize_Lean_Elab_ConfigEval;
         Lean_Elab_ConfigEval_Builtins: runtime_initialize_Lean_Elab_ConfigEval_Builtins, initialize_Lean_Elab_ConfigEval_Builtins;
         Lean_Elab_Tactic_Config: runtime_initialize_Lean_Elab_Tactic_Config, initialize_Lean_Elab_Tactic_Config;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Import, runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Elab_Config, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_BinderPredicates, runtime_initialize_Lean_Elab_LetRec, runtime_initialize_Lean_Elab_Frontend, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Elab_Declaration, runtime_initialize_Lean_Elab_Tactic, runtime_initialize_Lean_Elab_Match, runtime_initialize_Lean_Elab_Quotation, runtime_initialize_Lean_Elab_Syntax, runtime_initialize_Lean_Elab_Do, runtime_initialize_Lean_Elab_StructInst, runtime_initialize_Lean_Elab_StructInstHint, runtime_initialize_Lean_Elab_MutualInductive, runtime_initialize_Lean_Elab_Inductive, runtime_initialize_Lean_Elab_Structure, runtime_initialize_Lean_Elab_Print, runtime_initialize_Lean_Elab_MutualDef, runtime_initialize_Lean_Elab_AuxDef, runtime_initialize_Lean_Elab_PreDefinition, runtime_initialize_Lean_Elab_Deriving, runtime_initialize_Lean_Elab_DeclarationRange, runtime_initialize_Lean_Elab_Extra, runtime_initialize_Lean_Elab_GenInjective, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_Arg, runtime_initialize_Lean_Elab_DeprecatedArg, runtime_initialize_Lean_Elab_PatternVar, runtime_initialize_Lean_Elab_ElabRules, runtime_initialize_Lean_Elab_Macro, runtime_initialize_Lean_Elab_Notation, runtime_initialize_Lean_Elab_Mixfix, runtime_initialize_Lean_Elab_MacroRules, runtime_initialize_Lean_Elab_BuiltinCommand, runtime_initialize_Lean_Elab_AssertExists, runtime_initialize_Lean_Elab_Command_WithWeakNamespace, runtime_initialize_Lean_Elab_BuiltinEvalCommand, runtime_initialize_Lean_Elab_RecAppSyntax, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Calc, runtime_initialize_Lean_Elab_InheritDoc, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lean_Elab_GuardMsgs, runtime_initialize_Lean_Elab_CheckTactic, runtime_initialize_Lean_Elab_MatchExpr, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Elab_Time, runtime_initialize_Lean_Elab_RecommendedSpelling, runtime_initialize_Lean_Elab_Recall, runtime_initialize_Lean_Elab_InfoTrees, runtime_initialize_Lean_Elab_ErrorExplanation, runtime_initialize_Lean_Elab_DocString, runtime_initialize_Lean_Elab_DocString_Builtin, runtime_initialize_Lean_Elab_Parallel, runtime_initialize_Lean_Elab_BuiltinDo, runtime_initialize_Lean_Elab_Idbg, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Elab_ConfigEval_Builtins, runtime_initialize_Lean_Elab_Tactic_Config] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Import, runtime_initialize_Lean_Elab_Config, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Elab_BinderPredicates, runtime_initialize_Lean_Elab_LetRec, runtime_initialize_Lean_Elab_Frontend, runtime_initialize_Lean_Elab_Declaration, runtime_initialize_Lean_Elab_Tactic, runtime_initialize_Lean_Elab_StructInst, runtime_initialize_Lean_Elab_Inductive, runtime_initialize_Lean_Elab_Structure, runtime_initialize_Lean_Elab_Print, runtime_initialize_Lean_Elab_PreDefinition, runtime_initialize_Lean_Elab_Deriving, runtime_initialize_Lean_Elab_Extra, runtime_initialize_Lean_Elab_GenInjective, runtime_initialize_Lean_Elab_Macro, runtime_initialize_Lean_Elab_Notation, runtime_initialize_Lean_Elab_Mixfix, runtime_initialize_Lean_Elab_MacroRules, runtime_initialize_Lean_Elab_BuiltinCommand, runtime_initialize_Lean_Elab_AssertExists, runtime_initialize_Lean_Elab_Command_WithWeakNamespace, runtime_initialize_Lean_Elab_BuiltinEvalCommand, runtime_initialize_Lean_Elab_InheritDoc, runtime_initialize_Lean_Elab_ParseImportsFast, runtime_initialize_Lean_Elab_GuardMsgs, runtime_initialize_Lean_Elab_CheckTactic, runtime_initialize_Lean_Elab_MatchExpr, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Elab_Time, runtime_initialize_Lean_Elab_RecommendedSpelling, runtime_initialize_Lean_Elab_Recall, runtime_initialize_Lean_Elab_InfoTrees, runtime_initialize_Lean_Elab_ErrorExplanation, runtime_initialize_Lean_Elab_DocString_Builtin, runtime_initialize_Lean_Elab_BuiltinDo, runtime_initialize_Lean_Elab_Idbg, runtime_initialize_Lean_Elab_ConfigEval_Builtins, runtime_initialize_Lean_Elab_Tactic_Config] meta [];
     forward [
     ];
     aliases [];
@@ -637,12 +615,9 @@ lean_obj::export! {
         Lean_Elab_Binders: runtime_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
         Lean_Elab_RecAppSyntax: runtime_initialize_Lean_Elab_RecAppSyntax, initialize_Lean_Elab_RecAppSyntax;
         Lean_IdentifierSuggestion: runtime_initialize_Lean_IdentifierSuggestion, initialize_Lean_IdentifierSuggestion;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
         Lean_Elab_DeprecatedArg: runtime_initialize_Lean_Elab_DeprecatedArg, initialize_Lean_Elab_DeprecatedArg;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_ElimInfo, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_RecAppSyntax, runtime_initialize_Lean_IdentifierSuggestion, runtime_initialize_Lean_Elab_ErrorUtils, runtime_initialize_Lean_Elab_DeprecatedArg, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_List_MapIdx] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_ElimInfo, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_RecAppSyntax, runtime_initialize_Lean_IdentifierSuggestion, runtime_initialize_Lean_Elab_DeprecatedArg] meta [];
     forward [
     ];
     aliases [];
@@ -1112,11 +1087,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Attributes, meta_initialize_Lean_Elab_Attributes, initialize_Lean_Elab_Attributes;
     imports [
         Lean_Elab_Util: runtime_initialize_Lean_Elab_Util, initialize_Lean_Elab_Util;
-        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
-        Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Util, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Parser_Term, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Util, runtime_initialize_Lean_Parser_Term] meta [];
     forward [
     ];
     aliases [];
@@ -1226,9 +1198,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Binders, meta_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
     imports [
         Lean_Elab_Match: runtime_initialize_Lean_Elab_Match, initialize_Lean_Elab_Match;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Match, runtime_initialize_Lean_Linter_Init] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Match] meta [];
     forward [
     ];
     aliases [];
@@ -1471,9 +1442,8 @@ lean_obj::export! {
     imports [
         Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
         Lean_Parser_Do: runtime_initialize_Lean_Parser_Do, initialize_Lean_Parser_Do;
-        Init_Syntax: runtime_initialize_Init_Syntax, initialize_Init_Syntax;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Term, runtime_initialize_Init_Syntax] meta [runtime_initialize_Lean_Parser_Term, runtime_initialize_Lean_Parser_Do];
+    phases runtime [runtime_initialize_Lean_Parser_Term] meta [runtime_initialize_Lean_Parser_Term, runtime_initialize_Lean_Parser_Do];
     forward [
     ];
     aliases [];
@@ -1521,15 +1491,10 @@ lean_obj::export! {
         Lean_Elab_Eval: runtime_initialize_Lean_Elab_Eval, initialize_Lean_Elab_Eval;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_ConfigEval: runtime_initialize_Lean_Elab_ConfigEval, initialize_Lean_Elab_ConfigEval;
-        Lean_Elab_DeprecatedSyntax: runtime_initialize_Lean_Elab_DeprecatedSyntax, initialize_Lean_Elab_DeprecatedSyntax;
         Lean_Elab_Open: runtime_initialize_Lean_Elab_Open, initialize_Lean_Elab_Open;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
-        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
         Lean_DeprecatedModule: runtime_initialize_Lean_DeprecatedModule, initialize_Lean_DeprecatedModule;
-        Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Open, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas, runtime_initialize_Init_System_Platform, runtime_initialize_Lean_DeprecatedModule, runtime_initialize_Lean_Linter_Deprecated] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_DeprecatedModule] meta [];
     forward [
     ];
     aliases [];
@@ -1762,11 +1727,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_BuiltinEvalCommand, meta_initialize_Lean_Elab_BuiltinEvalCommand, initialize_Lean_Elab_BuiltinEvalCommand;
     imports [
         Lean_Elab_MutualDef: runtime_initialize_Lean_Elab_MutualDef, initialize_Lean_Elab_MutualDef;
-        Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
-        Lean_Meta_Reduce: runtime_initialize_Lean_Meta_Reduce, initialize_Lean_Meta_Reduce;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_MutualDef, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_MutualDef] meta [];
     forward [
     ];
     aliases [];
@@ -1835,10 +1797,8 @@ lean_obj::export! {
         Lean_Elab_Eval: runtime_initialize_Lean_Elab_Eval, initialize_Lean_Elab_Eval;
         Lean_Elab_Binders: runtime_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
         Lean_IdentifierSuggestion: runtime_initialize_Lean_IdentifierSuggestion, initialize_Lean_IdentifierSuggestion;
-        Lean_Parser_Do: runtime_initialize_Lean_Parser_Do, initialize_Lean_Parser_Do;
-        Lean_Compiler_BorrowedAnnotation: runtime_initialize_Lean_Compiler_BorrowedAnnotation, initialize_Lean_Compiler_BorrowedAnnotation;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_IdentifierSuggestion, runtime_initialize_Lean_Compiler_BorrowedAnnotation] meta [runtime_initialize_Lean_Parser_Do];
+    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_IdentifierSuggestion] meta [runtime_initialize_Lean_Parser_Do];
     forward [
     ];
     aliases [];
@@ -2045,9 +2005,8 @@ lean_obj::export! {
         Lean_Elab_Open: runtime_initialize_Lean_Elab_Open, initialize_Lean_Elab_Open;
         Lean_Elab_SetOption: runtime_initialize_Lean_Elab_SetOption, initialize_Lean_Elab_SetOption;
         Lean_Elab_Eval: runtime_initialize_Lean_Elab_Eval, initialize_Lean_Elab_Eval;
-        Lean_Compiler_NoncomputableAttr: runtime_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Meta_WrapInstance, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_Eval, runtime_initialize_Lean_Compiler_NoncomputableAttr] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Meta_WrapInstance, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_Eval] meta [];
     forward [
     ];
     aliases [];
@@ -2355,11 +2314,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_CheckTactic, meta_initialize_Lean_Elab_CheckTactic, initialize_Lean_Elab_CheckTactic;
     imports [
         Lean_Elab_Tactic_ElabTerm: runtime_initialize_Lean_Elab_Tactic_ElabTerm, initialize_Lean_Elab_Tactic_ElabTerm;
-        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_Tactic_Meta: runtime_initialize_Lean_Elab_Tactic_Meta, initialize_Lean_Elab_Tactic_Meta;
         Lean_Meta_CheckTactic: runtime_initialize_Lean_Meta_CheckTactic, initialize_Lean_Meta_CheckTactic;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Meta, runtime_initialize_Lean_Meta_CheckTactic] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_Tactic_Meta, runtime_initialize_Lean_Meta_CheckTactic] meta [];
     forward [
     ];
     aliases [];
@@ -2390,13 +2348,10 @@ lean_obj::export! {
     imports [
         Lean_Meta_Diagnostics: runtime_initialize_Lean_Meta_Diagnostics, initialize_Lean_Meta_Diagnostics;
         Lean_Elab_Binders: runtime_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
-        Lean_Elab_Command_Scope: runtime_initialize_Lean_Elab_Command_Scope, initialize_Lean_Elab_Command_Scope;
         Lean_Elab_SetOption: runtime_initialize_Lean_Elab_SetOption, initialize_Lean_Elab_SetOption;
-        Lean_Elab_DeprecatedSyntax: runtime_initialize_Lean_Elab_DeprecatedSyntax, initialize_Lean_Elab_DeprecatedSyntax;
         Lean_Linter_PersistentLintLog: runtime_initialize_Lean_Linter_PersistentLintLog, initialize_Lean_Linter_PersistentLintLog;
-        Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_Command_Scope, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Linter_PersistentLintLog] meta [runtime_initialize_Lean_Parser_Command];
+    phases runtime [runtime_initialize_Lean_Meta_Diagnostics, runtime_initialize_Lean_Elab_Binders, runtime_initialize_Lean_Elab_SetOption, runtime_initialize_Lean_Linter_PersistentLintLog] meta [runtime_initialize_Lean_Parser_Command];
     forward [
     ];
     aliases [];
@@ -2894,11 +2849,10 @@ lean_obj::export! {
         Lean_Elab_ConfigEval_DeriveEvalTerm: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, initialize_Lean_Elab_ConfigEval_DeriveEvalTerm;
         Lean_Elab_ConfigEval_DeriveEvalExpr: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, initialize_Lean_Elab_ConfigEval_DeriveEvalExpr;
         Lean_Elab_ConfigEval_DeriveEvalConfigItem: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem, initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem;
-        Lean_Elab_ConfigEval_Instances: runtime_initialize_Lean_Elab_ConfigEval_Instances, initialize_Lean_Elab_ConfigEval_Instances;
         Lean_Elab_ConfigEval_MetaInstances: runtime_initialize_Lean_Elab_ConfigEval_MetaInstances, initialize_Lean_Elab_ConfigEval_MetaInstances;
         Lean_Elab_ConfigEval_Extra: runtime_initialize_Lean_Elab_ConfigEval_Extra, initialize_Lean_Elab_ConfigEval_Extra;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Types, runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Commands, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem, runtime_initialize_Lean_Elab_ConfigEval_Instances, runtime_initialize_Lean_Elab_ConfigEval_MetaInstances, runtime_initialize_Lean_Elab_ConfigEval_Extra] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Types, runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Commands, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalConfigItem, runtime_initialize_Lean_Elab_ConfigEval_MetaInstances, runtime_initialize_Lean_Elab_ConfigEval_Extra] meta [];
     forward [
     ];
     aliases [];
@@ -3175,11 +3129,9 @@ lean_obj::export! {
     imports [
         Lean_Elab_ConfigEval_DeriveEvalTerm: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, initialize_Lean_Elab_ConfigEval_DeriveEvalTerm;
         Lean_Elab_ConfigEval_DeriveEvalExpr: runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, initialize_Lean_Elab_ConfigEval_DeriveEvalExpr;
-        Lean_Elab_ConfigEval_Util: runtime_initialize_Lean_Elab_ConfigEval_Util, initialize_Lean_Elab_ConfigEval_Util;
-        Lean_Elab_ConfigEval_Basic: runtime_initialize_Lean_Elab_ConfigEval_Basic, initialize_Lean_Elab_ConfigEval_Basic;
         Lean_Elab_ConfigEval_Instances: runtime_initialize_Lean_Elab_ConfigEval_Instances, initialize_Lean_Elab_ConfigEval_Instances;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, runtime_initialize_Lean_Elab_ConfigEval_Util, runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Instances] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, runtime_initialize_Lean_Elab_ConfigEval_Instances] meta [];
     forward [
     ];
     aliases [];
@@ -3230,13 +3182,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, meta_initialize_Lean_Elab_ConfigEval_DeriveEvalExpr, initialize_Lean_Elab_ConfigEval_DeriveEvalExpr;
     imports [
         Lean_Elab_ConfigEval_Basic: runtime_initialize_Lean_Elab_ConfigEval_Basic, initialize_Lean_Elab_ConfigEval_Basic;
-        Lean_Elab_ConfigEval_Util: runtime_initialize_Lean_Elab_ConfigEval_Util, initialize_Lean_Elab_ConfigEval_Util;
-        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_DeclNameGen: runtime_initialize_Lean_Elab_DeclNameGen, initialize_Lean_Elab_DeclNameGen;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
         Lean_Meta_Eval: runtime_initialize_Lean_Meta_Eval, initialize_Lean_Meta_Eval;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Util, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Elab_ErrorUtils, runtime_initialize_Lean_Meta_Eval] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Meta_Eval] meta [];
     forward [
     ];
     aliases [];
@@ -3280,12 +3229,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, meta_initialize_Lean_Elab_ConfigEval_DeriveEvalTerm, initialize_Lean_Elab_ConfigEval_DeriveEvalTerm;
     imports [
         Lean_Elab_ConfigEval_Basic: runtime_initialize_Lean_Elab_ConfigEval_Basic, initialize_Lean_Elab_ConfigEval_Basic;
-        Lean_Elab_ConfigEval_Util: runtime_initialize_Lean_Elab_ConfigEval_Util, initialize_Lean_Elab_ConfigEval_Util;
-        Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_DeclNameGen: runtime_initialize_Lean_Elab_DeclNameGen, initialize_Lean_Elab_DeclNameGen;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_ConfigEval_Util, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_ConfigEval_Basic, runtime_initialize_Lean_Elab_DeclNameGen] meta [];
     forward [
     ];
     aliases [];
@@ -3607,9 +3553,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_ConfigEval_Types, meta_initialize_Lean_Elab_ConfigEval_Types, initialize_Lean_Elab_ConfigEval_Types;
     imports [
         Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
-        Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM, runtime_initialize_Lean_Parser_Term] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM] meta [];
     forward [
     ];
     aliases [];
@@ -3662,10 +3607,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_DeclModifiers, meta_initialize_Lean_Elab_DeclModifiers, initialize_Lean_Elab_DeclModifiers;
     imports [
         Lean_DocString_Add: runtime_initialize_Lean_DocString_Add, initialize_Lean_DocString_Add;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
-        Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
     ];
-    phases runtime [runtime_initialize_Lean_DocString_Add, runtime_initialize_Lean_Linter_Init] meta [runtime_initialize_Lean_Parser_Command];
+    phases runtime [runtime_initialize_Lean_DocString_Add] meta [runtime_initialize_Lean_Parser_Command];
     forward [
     ];
     aliases [];
@@ -3842,10 +3785,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_DeclNameGen, meta_initialize_Lean_Elab_DeclNameGen, initialize_Lean_Elab_DeclNameGen;
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [];
     forward [
     ];
     aliases [];
@@ -3915,9 +3856,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_MutualDef: runtime_initialize_Lean_Elab_MutualDef, initialize_Lean_Elab_MutualDef;
         Lean_Elab_MutualInductive: runtime_initialize_Lean_Elab_MutualInductive, initialize_Lean_Elab_MutualInductive;
-        Lean_Compiler_ExternAttr: runtime_initialize_Lean_Compiler_ExternAttr, initialize_Lean_Compiler_ExternAttr;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_MutualDef, runtime_initialize_Lean_Elab_MutualInductive, runtime_initialize_Lean_Compiler_ExternAttr] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_MutualDef, runtime_initialize_Lean_Elab_MutualInductive] meta [];
     forward [
     ];
     aliases [];
@@ -4178,9 +4118,8 @@ lean_obj::export! {
         Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
         Lean_Message: runtime_initialize_Lean_Message, initialize_Lean_Message;
         Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
-        Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
     ];
-    phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_Message, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Linter_Deprecated] meta [];
+    phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_Message, runtime_initialize_Lean_Elab_Term] meta [];
     forward [
     ];
     aliases [];
@@ -4558,11 +4497,9 @@ lean_obj::export! {
         Lean_Server_References: runtime_initialize_Lean_Server_References, initialize_Lean_Server_References;
         Lean_Util_Profiler: runtime_initialize_Lean_Util_Profiler, initialize_Lean_Util_Profiler;
         Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
-        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
-        Lean_Linter_PersistentLintLog: runtime_initialize_Lean_Linter_PersistentLintLog, initialize_Lean_Linter_PersistentLintLog;
         Lean_Util_ProfilerServer: runtime_initialize_Lean_Util_ProfilerServer, initialize_Lean_Util_ProfilerServer;
     ];
-    phases runtime [runtime_initialize_Init_System_Platform, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_References, runtime_initialize_Lean_Util_Profiler, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Linter_PersistentLintLog, runtime_initialize_Lean_Util_ProfilerServer] meta [];
+    phases runtime [runtime_initialize_Init_System_Platform, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_References, runtime_initialize_Lean_Util_Profiler, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Util_ProfilerServer] meta [];
     forward [
     ];
     aliases [];
@@ -4667,9 +4604,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Meta_Injective: runtime_initialize_Lean_Meta_Injective, initialize_Lean_Meta_Injective;
-        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Meta_Injective, runtime_initialize_Lean_Meta_Constructions_CtorIdx] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Meta_Injective] meta [];
     forward [
     ];
     aliases [];
@@ -4816,11 +4752,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Import, meta_initialize_Lean_Elab_Import, initialize_Lean_Elab_Import;
     imports [
         Lean_Parser_Module: runtime_initialize_Lean_Parser_Module, initialize_Lean_Parser_Module;
-        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
         Lean_DeprecatedModule: runtime_initialize_Lean_DeprecatedModule, initialize_Lean_DeprecatedModule;
-        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_DeprecatedModule, runtime_initialize_Init_Data_String_Modify] meta [runtime_initialize_Lean_Parser_Module];
+    phases runtime [runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_DeprecatedModule] meta [runtime_initialize_Lean_Parser_Module];
     forward [
     ];
     aliases [];
@@ -4913,12 +4847,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_InfoTree_Basic, meta_initialize_Lean_Elab_InfoTree_Basic, initialize_Lean_Elab_InfoTree_Basic;
     imports [
         Lean_Elab_InfoTree_Types: runtime_initialize_Lean_Elab_InfoTree_Types, initialize_Lean_Elab_InfoTree_Types;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
-        Init_Data_Range_Polymorphic_Stream: runtime_initialize_Init_Data_Range_Polymorphic_Stream, initialize_Init_Data_Range_Polymorphic_Stream;
         Init_Task: runtime_initialize_Init_Task, initialize_Init_Task;
         Lean_Syntax: runtime_initialize_Lean_Syntax, initialize_Lean_Syntax;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Types, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Init_Task, runtime_initialize_Lean_Syntax] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Types, runtime_initialize_Init_Task, runtime_initialize_Lean_Syntax] meta [];
     forward [
     ];
     aliases [];
@@ -5048,9 +4980,8 @@ lean_obj::export! {
         Lean_Elab_InfoTree_Basic: runtime_initialize_Lean_Elab_InfoTree_Basic, initialize_Lean_Elab_InfoTree_Basic;
         Lean_Meta_PPGoal: runtime_initialize_Lean_Meta_PPGoal, initialize_Lean_Meta_PPGoal;
         Lean_ReservedNameAction: runtime_initialize_Lean_ReservedNameAction, initialize_Lean_ReservedNameAction;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Basic, runtime_initialize_Lean_Meta_PPGoal, runtime_initialize_Lean_ReservedNameAction, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Basic, runtime_initialize_Lean_Meta_PPGoal, runtime_initialize_Lean_ReservedNameAction] meta [];
     forward [
     ];
     aliases [];
@@ -5889,10 +5820,8 @@ lean_obj::export! {
         Lean_Elab_PatternVar: runtime_initialize_Lean_Elab_PatternVar, initialize_Lean_Elab_PatternVar;
         Lean_Elab_Quotation_Precheck: runtime_initialize_Lean_Elab_Quotation_Precheck, initialize_Lean_Elab_Quotation_Precheck;
         Lean_Elab_SyntheticMVars: runtime_initialize_Lean_Elab_SyntheticMVars, initialize_Lean_Elab_SyntheticMVars;
-        Lean_Meta_Match_Value: runtime_initialize_Lean_Meta_Match_Value, initialize_Lean_Meta_Match_Value;
-        Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_GeneralizeVars, runtime_initialize_Lean_Elab_BindersUtil, runtime_initialize_Lean_Elab_PatternVar, runtime_initialize_Lean_Elab_Quotation_Precheck, runtime_initialize_Lean_Elab_SyntheticMVars, runtime_initialize_Lean_Meta_Match_Value, runtime_initialize_Lean_Meta_Match_NamedPatterns] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_GeneralizeVars, runtime_initialize_Lean_Elab_BindersUtil, runtime_initialize_Lean_Elab_PatternVar, runtime_initialize_Lean_Elab_Quotation_Precheck, runtime_initialize_Lean_Elab_SyntheticMVars] meta [];
     forward [
     ];
     aliases [];
@@ -6212,9 +6141,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Mixfix, meta_initialize_Lean_Elab_Mixfix, initialize_Lean_Elab_Mixfix;
     imports [
         Lean_Elab_Attributes: runtime_initialize_Lean_Elab_Attributes, initialize_Lean_Elab_Attributes;
-        Init_Syntax: runtime_initialize_Init_Syntax, initialize_Init_Syntax;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Attributes, runtime_initialize_Init_Syntax] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Attributes] meta [];
     forward [
     ];
     aliases [];
@@ -6233,9 +6161,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Deriving_Basic: runtime_initialize_Lean_Elab_Deriving_Basic, initialize_Lean_Elab_Deriving_Basic;
         Lean_Elab_PreDefinition_Main: runtime_initialize_Lean_Elab_PreDefinition_Main, initialize_Lean_Elab_PreDefinition_Main;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Deriving_Basic, runtime_initialize_Lean_Elab_PreDefinition_Main, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Deriving_Basic, runtime_initialize_Lean_Elab_PreDefinition_Main] meta [];
     forward [
     ];
     aliases [];
@@ -6474,11 +6401,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Open, meta_initialize_Lean_Elab_Open, initialize_Lean_Elab_Open;
     imports [
         Lean_Elab_Util: runtime_initialize_Lean_Elab_Util, initialize_Lean_Elab_Util;
-        Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
         Lean_Linter_AmbiguousOpen: runtime_initialize_Lean_Linter_AmbiguousOpen, initialize_Lean_Linter_AmbiguousOpen;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Util, runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_Linter_AmbiguousOpen, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Command];
+    phases runtime [runtime_initialize_Lean_Elab_Util, runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_Linter_AmbiguousOpen] meta [runtime_initialize_Lean_Parser_Command];
     forward [
     ];
     aliases [];
@@ -6806,13 +6731,11 @@ lean_obj::export! {
         Lean_Elab_PreDefinition_Basic: runtime_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
         Lean_Elab_PreDefinition_Structural: runtime_initialize_Lean_Elab_PreDefinition_Structural, initialize_Lean_Elab_PreDefinition_Structural;
         Lean_Elab_PreDefinition_Main: runtime_initialize_Lean_Elab_PreDefinition_Main, initialize_Lean_Elab_PreDefinition_Main;
-        Lean_Elab_PreDefinition_MkInhabitant: runtime_initialize_Lean_Elab_PreDefinition_MkInhabitant, initialize_Lean_Elab_PreDefinition_MkInhabitant;
         Lean_Elab_PreDefinition_WF: runtime_initialize_Lean_Elab_PreDefinition_WF, initialize_Lean_Elab_PreDefinition_WF;
-        Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
         Lean_Elab_PreDefinition_Eqns: runtime_initialize_Lean_Elab_PreDefinition_Eqns, initialize_Lean_Elab_PreDefinition_Eqns;
         Lean_Elab_PreDefinition_EqUnfold: runtime_initialize_Lean_Elab_PreDefinition_EqUnfold, initialize_Lean_Elab_PreDefinition_EqUnfold;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural, runtime_initialize_Lean_Elab_PreDefinition_Main, runtime_initialize_Lean_Elab_PreDefinition_MkInhabitant, runtime_initialize_Lean_Elab_PreDefinition_WF, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Elab_PreDefinition_Eqns, runtime_initialize_Lean_Elab_PreDefinition_EqUnfold] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural, runtime_initialize_Lean_Elab_PreDefinition_Main, runtime_initialize_Lean_Elab_PreDefinition_WF, runtime_initialize_Lean_Elab_PreDefinition_Eqns, runtime_initialize_Lean_Elab_PreDefinition_EqUnfold] meta [];
     forward [
     ];
     aliases [];
@@ -6989,10 +6912,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
         Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
         Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
-        Lean_Meta_Tactic_SplitIf: runtime_initialize_Lean_Meta_Tactic_SplitIf, initialize_Lean_Meta_Tactic_SplitIf;
         Lean_Meta_Tactic_Contradiction: runtime_initialize_Lean_Meta_Tactic_Contradiction, initialize_Lean_Meta_Tactic_Contradiction;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_SplitIf, runtime_initialize_Lean_Meta_Tactic_Contradiction] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Contradiction] meta [];
     forward [
     ];
     aliases [];
@@ -7176,9 +7098,8 @@ lean_obj::export! {
         Lean_Elab_PreDefinition_TerminationMeasure: runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, initialize_Lean_Elab_PreDefinition_TerminationMeasure;
         Lean_Elab_PreDefinition_Structural_Basic: runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, initialize_Lean_Elab_PreDefinition_Structural_Basic;
         Lean_Elab_PreDefinition_Structural_RecArgInfo: runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo] meta [];
     forward [
     ];
     aliases [];
@@ -7327,9 +7248,8 @@ lean_obj::export! {
         Lean_Elab_PreDefinition_Structural_RecArgInfo: runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo;
         Lean_Util_HasConstCache: runtime_initialize_Lean_Util_HasConstCache, initialize_Lean_Util_HasConstCache;
         Lean_Meta_IndPredBelow: runtime_initialize_Lean_Meta_IndPredBelow, initialize_Lean_Meta_IndPredBelow;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_IndPredBelow, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_IndPredBelow] meta [];
     forward [
     ];
     aliases [];
@@ -7385,9 +7305,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, meta_initialize_Lean_Elab_PreDefinition_TerminationHint, initialize_Lean_Elab_PreDefinition_TerminationHint;
     imports [
         Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Term, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Term];
+    phases runtime [runtime_initialize_Lean_Parser_Term] meta [runtime_initialize_Lean_Parser_Term];
     forward [
     ];
     aliases [];
@@ -7518,9 +7437,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Lean_PrettyPrinter_Delaborator_Builtins: runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins, initialize_Lean_PrettyPrinter_Delaborator_Builtins;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Elab_Command] meta [];
     forward [
     ];
     aliases [];
@@ -7784,9 +7702,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Quotation_Precheck, meta_initialize_Lean_Elab_Quotation_Precheck, initialize_Lean_Elab_Quotation_Precheck;
     imports [
         Lean_Elab_Quotation_Util: runtime_initialize_Lean_Elab_Quotation_Util, initialize_Lean_Elab_Quotation_Util;
-        Lean_Elab_DeprecatedSyntax: runtime_initialize_Lean_Elab_DeprecatedSyntax, initialize_Lean_Elab_DeprecatedSyntax;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Quotation_Util, runtime_initialize_Lean_Elab_DeprecatedSyntax] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Quotation_Util] meta [];
     forward [
     ];
     aliases [];
@@ -7976,9 +7893,8 @@ lean_obj::export! {
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_DeclUtil: runtime_initialize_Lean_Elab_DeclUtil, initialize_Lean_Elab_DeclUtil;
         Lean_Meta_Tactic_TryThis: runtime_initialize_Lean_Meta_Tactic_TryThis, initialize_Lean_Meta_Tactic_TryThis;
-        Lean_PrettyPrinter_Delaborator: runtime_initialize_Lean_PrettyPrinter_Delaborator, initialize_Lean_PrettyPrinter_Delaborator;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_DeclUtil, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_PrettyPrinter_Delaborator] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_DeclUtil, runtime_initialize_Lean_Meta_Tactic_TryThis] meta [];
     forward [
     ];
     aliases [];
@@ -8028,9 +7944,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_SetOption, meta_initialize_Lean_Elab_SetOption, initialize_Lean_Elab_SetOption;
     imports [
         Lean_Elab_InfoTree: runtime_initialize_Lean_Elab_InfoTree, initialize_Lean_Elab_InfoTree;
-        Init_Syntax: runtime_initialize_Init_Syntax, initialize_Init_Syntax;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Init_Syntax] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree] meta [];
     forward [
     ];
     aliases [];
@@ -8196,9 +8111,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_StructInstHint, meta_initialize_Lean_Elab_StructInstHint, initialize_Lean_Elab_StructInstHint;
     imports [
         Lean_Meta_Hint: runtime_initialize_Lean_Meta_Hint, initialize_Lean_Meta_Hint;
-        Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Hint, runtime_initialize_Init_Data_String_OrderInstances] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Hint] meta [];
     forward [
     ];
     aliases [];
@@ -8234,10 +8148,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Parser_Syntax: runtime_initialize_Lean_Parser_Syntax, initialize_Lean_Parser_Syntax;
-        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Parser_Syntax];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Parser_Syntax] meta [runtime_initialize_Lean_Parser_Syntax];
     forward [
     ];
     aliases [];
@@ -8340,9 +8252,8 @@ lean_obj::export! {
         Lean_Elab_Tactic_Basic: runtime_initialize_Lean_Elab_Tactic_Basic, initialize_Lean_Elab_Tactic_Basic;
         Lean_Meta_AbstractNestedProofs: runtime_initialize_Lean_Meta_AbstractNestedProofs, initialize_Lean_Meta_AbstractNestedProofs;
         Init_Data_List_Sort_Basic: runtime_initialize_Init_Data_List_Sort_Basic, initialize_Init_Data_List_Sort_Basic;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
     ];
-    phases runtime [runtime_initialize_Lean_Util_ForEachExpr, runtime_initialize_Lean_Util_OccursCheck, runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_AbstractNestedProofs, runtime_initialize_Init_Data_List_Sort_Basic, runtime_initialize_Lean_Elab_ErrorUtils] meta [];
+    phases runtime [runtime_initialize_Lean_Util_ForEachExpr, runtime_initialize_Lean_Util_OccursCheck, runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_AbstractNestedProofs, runtime_initialize_Init_Data_List_Sort_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -8556,9 +8467,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_Term, meta_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
     imports [
         Lean_Elab_DeclModifiers: runtime_initialize_Lean_Elab_DeclModifiers, initialize_Lean_Elab_DeclModifiers;
-        Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_DeclModifiers, runtime_initialize_Lean_Elab_Term_TermElabM] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_DeclModifiers] meta [];
     forward [
     ];
     aliases [];
@@ -8646,7 +8556,6 @@ lean_obj::export! {
         Lean_Elab_DeclarationRange: runtime_initialize_Lean_Elab_DeclarationRange, initialize_Lean_Elab_DeclarationRange;
         Lean_Elab_WhereFinally: runtime_initialize_Lean_Elab_WhereFinally, initialize_Lean_Elab_WhereFinally;
         Lean_Elab_InfoTree_InlayHints: runtime_initialize_Lean_Elab_InfoTree_InlayHints, initialize_Lean_Elab_InfoTree_InlayHints;
-        Lean_Parser_Term: runtime_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
     ];
     phases runtime [runtime_initialize_Lean_Meta_Coe, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Elab_DeprecatedSyntax, runtime_initialize_Lean_Elab_Attributes, runtime_initialize_Lean_Elab_Level, runtime_initialize_Lean_Elab_PreDefinition_TerminationHint, runtime_initialize_Lean_Elab_DeclarationRange, runtime_initialize_Lean_Elab_WhereFinally, runtime_initialize_Lean_Elab_InfoTree_InlayHints] meta [runtime_initialize_Lean_Parser_Term];
     forward [
@@ -9707,12 +9616,8 @@ lean_obj::export! {
     imports [
         Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
         Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
-        Lean_KeyedDeclsAttribute: runtime_initialize_Lean_KeyedDeclsAttribute, initialize_Lean_KeyedDeclsAttribute;
-        Lean_BuiltinDocAttr: runtime_initialize_Lean_BuiltinDocAttr, initialize_Lean_BuiltinDocAttr;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
-        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Prelude] meta [runtime_initialize_Lean_Parser_Command];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute] meta [runtime_initialize_Lean_Parser_Command];
     forward [
     ];
     aliases [];
@@ -9939,10 +9844,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_IdentifierSuggestion, meta_initialize_Lean_IdentifierSuggestion, initialize_Lean_IdentifierSuggestion;
     imports [
         Lean_Elab_DeclModifiers: runtime_initialize_Lean_Elab_DeclModifiers, initialize_Lean_Elab_DeclModifiers;
-        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_DeclModifiers, runtime_initialize_Lean_Elab_ErrorUtils, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_DeclModifiers] meta [];
     forward [
     ];
     aliases [];
@@ -10519,9 +10422,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Language_Util, meta_initialize_Lean_Language_Util, initialize_Lean_Language_Util;
     imports [
         Lean_Elab_InfoTree: runtime_initialize_Lean_Elab_InfoTree, initialize_Lean_Elab_InfoTree;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree] meta [];
     forward [
     ];
     aliases [];
@@ -10549,7 +10451,6 @@ lean_obj::export! {
         Lean_Linter_CodeQuality: runtime_initialize_Lean_Linter_CodeQuality, initialize_Lean_Linter_CodeQuality;
         Lean_Linter_ConstructorAsVariable: runtime_initialize_Lean_Linter_ConstructorAsVariable, initialize_Lean_Linter_ConstructorAsVariable;
         Lean_Linter_DefProp: runtime_initialize_Lean_Linter_DefProp, initialize_Lean_Linter_DefProp;
-        Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
         Lean_Linter_DocsOnAlt: runtime_initialize_Lean_Linter_DocsOnAlt, initialize_Lean_Linter_DocsOnAlt;
         Lean_Linter_UnusedVariables: runtime_initialize_Lean_Linter_UnusedVariables, initialize_Lean_Linter_UnusedVariables;
         Lean_Linter_MissingDocs: runtime_initialize_Lean_Linter_MissingDocs, initialize_Lean_Linter_MissingDocs;
@@ -10560,12 +10461,11 @@ lean_obj::export! {
         Lean_Linter_Coe: runtime_initialize_Lean_Linter_Coe, initialize_Lean_Linter_Coe;
         Lean_Linter_GlobalAttributeIn: runtime_initialize_Lean_Linter_GlobalAttributeIn, initialize_Lean_Linter_GlobalAttributeIn;
         Lean_Linter_EnvLinter: runtime_initialize_Lean_Linter_EnvLinter, initialize_Lean_Linter_EnvLinter;
-        Lean_Linter_PersistentLintLog: runtime_initialize_Lean_Linter_PersistentLintLog, initialize_Lean_Linter_PersistentLintLog;
         Lean_Linter_Extra: runtime_initialize_Lean_Linter_Extra, initialize_Lean_Linter_Extra;
         Lean_Linter_TacticTypeCheck: runtime_initialize_Lean_Linter_TacticTypeCheck, initialize_Lean_Linter_TacticTypeCheck;
         Lean_Linter_CoreInternal: runtime_initialize_Lean_Linter_CoreInternal, initialize_Lean_Linter_CoreInternal;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Linter_AmbiguousOpen, runtime_initialize_Lean_Linter_Builtin, runtime_initialize_Lean_Linter_CheckUnivs, runtime_initialize_Lean_Linter_CodeQuality, runtime_initialize_Lean_Linter_ConstructorAsVariable, runtime_initialize_Lean_Linter_DefProp, runtime_initialize_Lean_Linter_Deprecated, runtime_initialize_Lean_Linter_DocsOnAlt, runtime_initialize_Lean_Linter_UnusedVariables, runtime_initialize_Lean_Linter_MissingDocs, runtime_initialize_Lean_Linter_Omit, runtime_initialize_Lean_Linter_List, runtime_initialize_Lean_Linter_Sets, runtime_initialize_Lean_Linter_UnusedSimpArgs, runtime_initialize_Lean_Linter_Coe, runtime_initialize_Lean_Linter_GlobalAttributeIn, runtime_initialize_Lean_Linter_EnvLinter, runtime_initialize_Lean_Linter_PersistentLintLog, runtime_initialize_Lean_Linter_Extra, runtime_initialize_Lean_Linter_TacticTypeCheck, runtime_initialize_Lean_Linter_CoreInternal] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Linter_AmbiguousOpen, runtime_initialize_Lean_Linter_Builtin, runtime_initialize_Lean_Linter_CheckUnivs, runtime_initialize_Lean_Linter_CodeQuality, runtime_initialize_Lean_Linter_ConstructorAsVariable, runtime_initialize_Lean_Linter_DefProp, runtime_initialize_Lean_Linter_DocsOnAlt, runtime_initialize_Lean_Linter_UnusedVariables, runtime_initialize_Lean_Linter_MissingDocs, runtime_initialize_Lean_Linter_Omit, runtime_initialize_Lean_Linter_List, runtime_initialize_Lean_Linter_Sets, runtime_initialize_Lean_Linter_UnusedSimpArgs, runtime_initialize_Lean_Linter_Coe, runtime_initialize_Lean_Linter_GlobalAttributeIn, runtime_initialize_Lean_Linter_EnvLinter, runtime_initialize_Lean_Linter_Extra, runtime_initialize_Lean_Linter_TacticTypeCheck, runtime_initialize_Lean_Linter_CoreInternal] meta [];
     forward [
     ];
     aliases [];
@@ -10658,10 +10558,8 @@ lean_obj::export! {
     imports [
         Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
         Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
-        Lean_Util_CollectLevelParams: runtime_initialize_Lean_Util_CollectLevelParams, initialize_Lean_Util_CollectLevelParams;
-        Lean_Util_ForEachExpr: runtime_initialize_Lean_Util_ForEachExpr, initialize_Lean_Util_ForEachExpr;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_ForEachExpr] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
     aliases [];
@@ -10703,12 +10601,15 @@ lean_obj::export! {
     module lean_linter_codequality_basic = "Lean.Linter.CodeQuality.Basic";
     initializers runtime_initialize_Lean_Linter_CodeQuality_Basic, meta_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
     imports [
-        Init_Data_Float: runtime_initialize_Init_Data_Float, initialize_Init_Data_Float;
+        Init_Data_Float_Float: runtime_initialize_Init_Data_Float_Float, initialize_Init_Data_Float_Float;
+        Init_Data_Float_Float32: runtime_initialize_Init_Data_Float_Float32, initialize_Init_Data_Float_Float32;
         Std_Data_TreeMap_Basic: runtime_initialize_Std_Data_TreeMap_Basic, initialize_Std_Data_TreeMap_Basic;
-        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
     ];
-    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord, runtime_initialize_Lean_Data_Json] meta [];
+    phases runtime [runtime_initialize_Init_Data_Float_Float, runtime_initialize_Init_Data_Float_Float32, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_System_Platform, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Lean_Data_Json] meta [];
     forward [
     ];
     aliases [];
@@ -10807,10 +10708,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
-        Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Term_TermElabM] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
     forward [
     ];
     aliases [];
@@ -10923,12 +10822,9 @@ lean_obj::export! {
         Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
         Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
         Lean_Meta_Hint: runtime_initialize_Lean_Meta_Hint, initialize_Lean_Meta_Hint;
-        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Std_Time_Format: runtime_initialize_Std_Time_Format, initialize_Std_Time_Format;
-        Std_Time_Zoned: runtime_initialize_Std_Time_Zoned, initialize_Std_Time_Zoned;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Omega, runtime_initialize_Std_Time_Format, runtime_initialize_Std_Time_Zoned] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Std_Time_Format] meta [];
     forward [
     ];
     aliases [];
@@ -11007,12 +10903,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Linter_DocsOnAlt, meta_initialize_Lean_Linter_DocsOnAlt, initialize_Lean_Linter_DocsOnAlt;
     imports [
         Lean_Parser_Syntax: runtime_initialize_Lean_Parser_Syntax, initialize_Lean_Parser_Syntax;
-        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Lean_Data_Options, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
     forward [
     ];
     aliases [];
@@ -11104,12 +10998,9 @@ lean_obj::export! {
     imports [
         Lean_Linter_EnvLinter_Basic: runtime_initialize_Lean_Linter_EnvLinter_Basic, initialize_Lean_Linter_EnvLinter_Basic;
         Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
-        Lean_DeclarationRange: runtime_initialize_Lean_DeclarationRange, initialize_Lean_DeclarationRange;
-        Lean_Util_Path: runtime_initialize_Lean_Util_Path, initialize_Lean_Util_Path;
-        Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_EnvLinter_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_CoreM, runtime_initialize_Lean_Elab_Command] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_EnvLinter_Basic, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Command] meta [];
     forward [
     ];
     aliases [];
@@ -11338,13 +11229,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Linter_Extra_UnusedDecidableInType, meta_initialize_Lean_Linter_Extra_UnusedDecidableInType, initialize_Lean_Linter_Extra_UnusedDecidableInType;
     imports [
         Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
-        Lean_Meta_ForEachExpr: runtime_initialize_Lean_Meta_ForEachExpr, initialize_Lean_Meta_ForEachExpr;
-        Lean_Meta_Sorry: runtime_initialize_Lean_Meta_Sorry, initialize_Lean_Meta_Sorry;
-        Lean_PrivateName: runtime_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
         Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Meta_ForEachExpr, runtime_initialize_Lean_Meta_Sorry, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
     aliases [];
@@ -11435,10 +11323,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Linter_Init, meta_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
     imports [
         Lean_MonadEnv: runtime_initialize_Lean_MonadEnv, initialize_Lean_MonadEnv;
-        Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
-        Init_Data_Function: runtime_initialize_Init_Data_Function, initialize_Init_Data_Function;
     ];
-    phases runtime [runtime_initialize_Lean_MonadEnv, runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_Function] meta [];
+    phases runtime [runtime_initialize_Lean_MonadEnv] meta [];
     forward [
     ];
     aliases [];
@@ -11567,9 +11453,8 @@ lean_obj::export! {
     imports [
         Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
         Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
-        Lean_PrivateName: runtime_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_PrivateName] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
     aliases [];
@@ -11612,9 +11497,8 @@ lean_obj::export! {
     imports [
         Lean_Linter_Basic: runtime_initialize_Lean_Linter_Basic, initialize_Lean_Linter_Basic;
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
     ];
-    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Init] meta [];
+    phases runtime [runtime_initialize_Lean_Linter_Basic, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
     forward [
     ];
     aliases [];
@@ -11971,8 +11855,6 @@ lean_obj::export! {
     imports [
         Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
-        Lean_Data_KVMap: runtime_initialize_Lean_Data_KVMap, initialize_Lean_Data_KVMap;
     ];
     phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Data_KVMap] meta [runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Command];
     forward [
@@ -11998,10 +11880,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
         Lean_Linter_Util: runtime_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
-        Lean_Meta_Check: runtime_initialize_Lean_Meta_Check, initialize_Lean_Meta_Check;
-        Lean_Meta_Diagnostics: runtime_initialize_Lean_Meta_Diagnostics, initialize_Lean_Meta_Diagnostics;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util, runtime_initialize_Lean_Meta_Check, runtime_initialize_Lean_Meta_Diagnostics] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Linter_Util] meta [];
     forward [
     ];
     aliases [];
@@ -12256,11 +12136,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Linter_Util, meta_initialize_Lean_Linter_Util, initialize_Lean_Linter_Util;
     imports [
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
-        Lean_Linter_Init: runtime_initialize_Lean_Linter_Init, initialize_Lean_Linter_Init;
         Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
         Lean_Linter_CodeQuality_Basic: runtime_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Linter_Init, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Linter_CodeQuality_Basic] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Linter_CodeQuality_Basic] meta [];
     forward [
     ];
     aliases [];

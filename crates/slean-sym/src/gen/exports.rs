@@ -26,11 +26,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Cadical_Basic, meta_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
     imports [
         Lean_Cadical_Internal: runtime_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
-        Std_Sat_CNF_Basic: runtime_initialize_Std_Sat_CNF_Basic, initialize_Std_Sat_CNF_Basic;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Std_Sat_CNF_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_IO] meta [];
+    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Init_Data_ToString_Name] meta [];
     forward [
     ];
     aliases [];
@@ -333,12 +331,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_PreDefinition_Eqns, meta_initialize_Lean_Elab_PreDefinition_Eqns, initialize_Lean_Elab_PreDefinition_Eqns;
     imports [
         Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
-        Lean_Meta_Match_NamedPatterns: runtime_initialize_Lean_Meta_Match_NamedPatterns, initialize_Lean_Meta_Match_NamedPatterns;
-        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
-        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
         Lean_Meta_Tactic_CasesOnStuckLHS: runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, initialize_Lean_Meta_Tactic_CasesOnStuckLHS;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Match_NamedPatterns, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS] meta [];
     forward [
     ];
     aliases [];
@@ -385,9 +380,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_PrettyPrinter: runtime_initialize_Lean_PrettyPrinter, initialize_Lean_PrettyPrinter;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_PrettyPrinter] meta [];
     forward [
     ];
     aliases [];
@@ -453,10 +447,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Injective: runtime_initialize_Lean_Meta_Injective, initialize_Lean_Meta_Injective;
         Lean_Elab_PreDefinition_PartialFixpoint_Eqns: runtime_initialize_Lean_Elab_PreDefinition_PartialFixpoint_Eqns, initialize_Lean_Elab_PreDefinition_PartialFixpoint_Eqns;
-        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
         Lean_Meta_PProdN: runtime_initialize_Lean_Meta_PProdN, initialize_Lean_Meta_PProdN;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Injective, runtime_initialize_Lean_Elab_PreDefinition_PartialFixpoint_Eqns, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Lean_Meta_PProdN] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Injective, runtime_initialize_Lean_Elab_PreDefinition_PartialFixpoint_Eqns, runtime_initialize_Lean_Meta_PProdN] meta [];
     forward [
     ];
     aliases [];
@@ -550,10 +543,8 @@ lean_obj::export! {
         Lean_Meta_Match_MatcherApp_Transform: runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, initialize_Lean_Meta_Match_MatcherApp_Transform;
         Lean_Elab_PreDefinition_Structural_Basic: runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, initialize_Lean_Elab_PreDefinition_Structural_Basic;
         Lean_Elab_PreDefinition_Structural_RecArgInfo: runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_PProdN, runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_PProdN, runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural_RecArgInfo] meta [];
     forward [
     ];
     aliases [];
@@ -598,11 +589,8 @@ lean_obj::export! {
         Lean_Elab_PreDefinition_FixedParams: runtime_initialize_Lean_Elab_PreDefinition_FixedParams, initialize_Lean_Elab_PreDefinition_FixedParams;
         Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
         Lean_Meta_Tactic_CasesOnStuckLHS: runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, initialize_Lean_Meta_Tactic_CasesOnStuckLHS;
-        Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
-        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
-        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Split] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_CasesOnStuckLHS] meta [];
     forward [
     ];
     aliases [];
@@ -744,9 +732,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, meta_initialize_Lean_Elab_PreDefinition_TerminationMeasure, initialize_Lean_Elab_PreDefinition_TerminationMeasure;
     imports [
         Lean_Elab_Binders: runtime_initialize_Lean_Elab_Binders, initialize_Lean_Elab_Binders;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Binders, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Binders] meta [];
     forward [
     ];
     aliases [];
@@ -774,9 +761,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_PreDefinition_WF, meta_initialize_Lean_Elab_PreDefinition_WF, initialize_Lean_Elab_PreDefinition_WF;
     imports [
         Lean_Elab_PreDefinition_WF_Main: runtime_initialize_Lean_Elab_PreDefinition_WF_Main, initialize_Lean_Elab_PreDefinition_WF_Main;
-        Lean_Elab_PreDefinition_WF_Eqns: runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns, initialize_Lean_Elab_PreDefinition_WF_Eqns;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_WF_Main, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_WF_Main] meta [];
     forward [
     ];
     aliases [];
@@ -913,10 +899,8 @@ lean_obj::export! {
         Lean_Elab_PreDefinition_FixedParams: runtime_initialize_Lean_Elab_PreDefinition_FixedParams, initialize_Lean_Elab_PreDefinition_FixedParams;
         Lean_Elab_PreDefinition_WF_Basic: runtime_initialize_Lean_Elab_PreDefinition_WF_Basic, initialize_Lean_Elab_PreDefinition_WF_Basic;
         Lean_Data_Array: runtime_initialize_Lean_Data_Array, initialize_Lean_Data_Array;
-        Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
-        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
     ];
-    phases runtime [runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, runtime_initialize_Lean_Meta_Tactic_Cleanup, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_Mutual, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_WF_Basic, runtime_initialize_Lean_Data_Array, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Init_Data_Prod] meta [];
+    phases runtime [runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, runtime_initialize_Lean_Meta_Tactic_Cleanup, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_Mutual, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_WF_Basic, runtime_initialize_Lean_Data_Array] meta [];
     forward [
     ];
     aliases [];
@@ -1272,15 +1256,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_PreDefinition_WF_Unfold, meta_initialize_Lean_Elab_PreDefinition_WF_Unfold, initialize_Lean_Elab_PreDefinition_WF_Unfold;
     imports [
         Lean_Elab_PreDefinition_Basic: runtime_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
-        Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
         Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
-        Lean_Meta_Tactic_Split: runtime_initialize_Lean_Meta_Tactic_Split, initialize_Lean_Meta_Tactic_Split;
-        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
-        Lean_Meta_Tactic_Delta: runtime_initialize_Lean_Meta_Tactic_Delta, initialize_Lean_Meta_Tactic_Delta;
-        Lean_Meta_Tactic_Refl: runtime_initialize_Lean_Meta_Tactic_Refl, initialize_Lean_Meta_Tactic_Refl;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Delta, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Init_Simproc] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Init_Simproc] meta [];
     forward [
     ];
     aliases [];
@@ -1314,9 +1293,6 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym, meta_initialize_Lean_Meta_Sym, initialize_Lean_Meta_Sym;
     imports [
         Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
-        Lean_Meta_Sym_AlphaShareCommon: runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, initialize_Lean_Meta_Sym_AlphaShareCommon;
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_MaxFVar: runtime_initialize_Lean_Meta_Sym_MaxFVar, initialize_Lean_Meta_Sym_MaxFVar;
         Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
         Lean_Meta_Sym_LooseBVarsS: runtime_initialize_Lean_Meta_Sym_LooseBVarsS, initialize_Lean_Meta_Sym_LooseBVarsS;
@@ -1330,17 +1306,12 @@ lean_obj::export! {
         Lean_Meta_Sym_AbstractS: runtime_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
         Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
         Lean_Meta_Sym_Apply: runtime_initialize_Lean_Meta_Sym_Apply, initialize_Lean_Meta_Sym_Apply;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Sym_Simp: runtime_initialize_Lean_Meta_Sym_Simp, initialize_Lean_Meta_Sym_Simp;
         Lean_Meta_Sym_DSimp: runtime_initialize_Lean_Meta_Sym_DSimp, initialize_Lean_Meta_Sym_DSimp;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-        Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
         Lean_Meta_Sym_Arith: runtime_initialize_Lean_Meta_Sym_Arith, initialize_Lean_Meta_Sym_Arith;
         Lean_Meta_Sym_Grind: runtime_initialize_Lean_Meta_Sym_Grind, initialize_Lean_Meta_Sym_Grind;
-        Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_LiftLet, runtime_initialize_Lean_Meta_Sym_LetToHave, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_Arith, runtime_initialize_Lean_Meta_Sym_Grind, runtime_initialize_Lean_Meta_Sym_SynthInstance] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_LiftLet, runtime_initialize_Lean_Meta_Sym_LetToHave, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_Simp, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Arith, runtime_initialize_Lean_Meta_Sym_Grind] meta [];
     forward [
     ];
     aliases [];
@@ -1355,9 +1326,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_ReplaceS] meta [];
     forward [
     ];
     aliases [];
@@ -1547,11 +1517,10 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
         Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Lean_ReducibilityAttrs: runtime_initialize_Lean_ReducibilityAttrs, initialize_Lean_ReducibilityAttrs;
         Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Environment, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_ProjFns] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Environment, runtime_initialize_Lean_ReducibilityAttrs, runtime_initialize_Lean_ProjFns] meta [];
     forward [
     ];
     aliases [];
@@ -1612,10 +1581,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Apply, meta_initialize_Lean_Meta_Sym_Apply, initialize_Lean_Meta_Sym_Apply;
     imports [
         Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
-        Lean_Util_CollectFVars: runtime_initialize_Lean_Util_CollectFVars, initialize_Lean_Util_CollectFVars;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern] meta [];
     forward [
     ];
     aliases [];
@@ -1691,12 +1658,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Arith_Classify, meta_initialize_Lean_Meta_Sym_Arith_Classify, initialize_Lean_Meta_Sym_Arith_Classify;
     imports [
         Lean_Meta_Sym_Arith_Insts: runtime_initialize_Lean_Meta_Sym_Arith_Insts, initialize_Lean_Meta_Sym_Arith_Insts;
-        Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
         Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
-        Lean_Meta_DecLevel: runtime_initialize_Lean_Meta_DecLevel, initialize_Lean_Meta_DecLevel;
-        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Insts, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_DecLevel, runtime_initialize_Init_Grind_Ring] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Insts, runtime_initialize_Lean_Meta_Sym_Canon] meta [];
     forward [
     ];
     aliases [];
@@ -1777,9 +1741,8 @@ lean_obj::export! {
         Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
         Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
         Lean_Meta_IntInstTesters: runtime_initialize_Lean_Meta_IntInstTesters, initialize_Lean_Meta_IntInstTesters;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_IntInstTesters, runtime_initialize_Lean_Meta_NatInstTesters] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_IntInstTesters] meta [];
     forward [
     ];
     aliases [];
@@ -1822,9 +1785,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Arith_MonadRing: runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, initialize_Lean_Meta_Sym_Arith_MonadRing;
         Lean_Meta_Sym_Arith_MonadSemiring: runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, initialize_Lean_Meta_Sym_Arith_MonadSemiring;
-        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Init_Grind_Ring_FieldSolver] meta [];
     forward [
     ];
     aliases [];
@@ -1939,9 +1902,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
         Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
-        Init_Grind_Ring: runtime_initialize_Init_Grind_Ring, initialize_Init_Grind_Ring;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Init_Grind_Ring] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Init_Grind_Ring_FieldSolver] meta [];
     forward [
     ];
     aliases [];
@@ -2090,23 +2053,16 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Arith_Norm, meta_initialize_Lean_Meta_Sym_Arith_Norm, initialize_Lean_Meta_Sym_Arith_Norm;
     imports [
         Lean_Meta_Sym_Arith_SafePoly: runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, initialize_Lean_Meta_Sym_Arith_SafePoly;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
         Lean_Meta_Sym_Arith_DenoteExpr: runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, initialize_Lean_Meta_Sym_Arith_DenoteExpr;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
         Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
-        Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
         Lean_Meta_Sym_Arith_Classify: runtime_initialize_Lean_Meta_Sym_Arith_Classify, initialize_Lean_Meta_Sym_Arith_Classify;
         Lean_Meta_Sym_Arith_VarRename: runtime_initialize_Lean_Meta_Sym_Arith_VarRename, initialize_Lean_Meta_Sym_Arith_VarRename;
         Lean_Meta_Sym_Arith_ToExpr: runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, initialize_Lean_Meta_Sym_Arith_ToExpr;
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
-        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
-        Init_Grind_Ring_IntSolver: runtime_initialize_Init_Grind_Ring_IntSolver, initialize_Init_Grind_Ring_IntSolver;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Sym_Arith_Classify, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Data_RArray, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_IntSolver] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_Arith_Classify, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Data_RArray] meta [];
     forward [
     ];
     aliases [];
@@ -2328,12 +2284,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Arith_Poly, meta_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
     imports [
         Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
-        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
-        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Data_Nat_Gcd, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_WFTactics] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver] meta [];
     forward [
     ];
     aliases [];
@@ -2467,10 +2419,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
         Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum] meta [];
     forward [
     ];
     aliases [];
@@ -2693,19 +2644,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Canon, meta_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
-        Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance;
         Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
         Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
-        Lean_Meta_IntInstTesters: runtime_initialize_Lean_Meta_IntInstTesters, initialize_Lean_Meta_IntInstTesters;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
-        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_IntInstTesters, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Init_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_Eta] meta [];
     forward [
     ];
     aliases [];
@@ -2770,9 +2713,8 @@ lean_obj::export! {
         Lean_Meta_Sym_DSimp_Result: runtime_initialize_Lean_Meta_Sym_DSimp_Result, initialize_Lean_Meta_Sym_DSimp_Result;
         Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_ProofInstInfo: runtime_initialize_Lean_Meta_Sym_ProofInstInfo, initialize_Lean_Meta_Sym_ProofInstInfo;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_Result, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_Result, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_ProofInstInfo] meta [];
     forward [
     ];
     aliases [];
@@ -2790,9 +2732,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, meta_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_ExprPtr] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
     forward [
     ];
     extern_boxed [
@@ -2924,9 +2865,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
         Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Lean_Meta_Offset: runtime_initialize_Lean_Meta_Offset, initialize_Lean_Meta_Offset;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Offset] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_LitValues] meta [];
     forward [
     ];
     aliases [];
@@ -3220,9 +3160,8 @@ lean_obj::export! {
         Lean_Meta_Sym_DSimp_Lambda: runtime_initialize_Lean_Meta_Sym_DSimp_Lambda, initialize_Lean_Meta_Sym_DSimp_Lambda;
         Lean_Meta_Sym_DSimp_Forall: runtime_initialize_Lean_Meta_Sym_DSimp_Forall, initialize_Lean_Meta_Sym_DSimp_Forall;
         Lean_Meta_Sym_DSimp_Let: runtime_initialize_Lean_Meta_Sym_DSimp_Let, initialize_Lean_Meta_Sym_DSimp_Let;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_App, runtime_initialize_Lean_Meta_Sym_DSimp_Lambda, runtime_initialize_Lean_Meta_Sym_DSimp_Forall, runtime_initialize_Lean_Meta_Sym_DSimp_Let, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_App, runtime_initialize_Lean_Meta_Sym_DSimp_Lambda, runtime_initialize_Lean_Meta_Sym_DSimp_Forall, runtime_initialize_Lean_Meta_Sym_DSimp_Let] meta [];
     forward [
     ];
     aliases [];
@@ -3241,9 +3180,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
         Lean_Meta_Sym_Reduce: runtime_initialize_Lean_Meta_Sym_Reduce, initialize_Lean_Meta_Sym_Reduce;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Reduce, runtime_initialize_Lean_Meta_WHNF] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Reduce] meta [];
     forward [
     ];
     aliases [];
@@ -3322,12 +3260,8 @@ lean_obj::export! {
         Lean_Meta_Sym_DSimp_Reduce: runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, initialize_Lean_Meta_Sym_DSimp_Reduce;
         Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_ACLt: runtime_initialize_Lean_Meta_ACLt, initialize_Lean_Meta_ACLt;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Lean_Meta_Tactic_Simp_SimpTheorems: runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, initialize_Lean_Meta_Tactic_Simp_SimpTheorems;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_ACLt, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimproc, runtime_initialize_Lean_Meta_Sym_DSimp_Reduce, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_ACLt] meta [];
     forward [
     ];
     aliases [];
@@ -3361,9 +3295,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_DSimp_Variant, meta_initialize_Lean_Meta_Sym_DSimp_Variant, initialize_Lean_Meta_Sym_DSimp_Variant;
     imports [
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
-        Lean_ScopedEnvExtension: runtime_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM] meta [];
     forward [
     ];
     aliases [];
@@ -3466,18 +3399,13 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Grind, meta_initialize_Lean_Meta_Sym_Grind, initialize_Lean_Meta_Sym_Grind;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
         Lean_Meta_Sym_Apply: runtime_initialize_Lean_Meta_Sym_Apply, initialize_Lean_Meta_Sym_Apply;
         Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_Tactic_Grind_Main: runtime_initialize_Lean_Meta_Tactic_Grind_Main, initialize_Lean_Meta_Tactic_Grind_Main;
         Lean_Meta_Sym_Simp_Goal: runtime_initialize_Lean_Meta_Sym_Simp_Goal, initialize_Lean_Meta_Sym_Simp_Goal;
         Lean_Meta_Sym_Intro: runtime_initialize_Lean_Meta_Sym_Intro, initialize_Lean_Meta_Sym_Intro;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Lean_Meta_Tactic_Grind_Solve: runtime_initialize_Lean_Meta_Tactic_Grind_Solve, initialize_Lean_Meta_Tactic_Grind_Solve;
-        Lean_Meta_Tactic_Assumption: runtime_initialize_Lean_Meta_Tactic_Assumption, initialize_Lean_Meta_Tactic_Assumption;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Meta_Sym_Simp_Goal, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Tactic_Grind_Solve, runtime_initialize_Lean_Meta_Tactic_Assumption] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Apply, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Meta_Sym_Simp_Goal, runtime_initialize_Lean_Meta_Sym_Intro] meta [];
     forward [
     ];
     aliases [];
@@ -3661,9 +3589,16 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_LooseBVarsS: runtime_initialize_Lean_Meta_Sym_LooseBVarsS, initialize_Lean_Meta_Sym_LooseBVarsS;
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Init_Grind] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_LooseBVarsS, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_String_Lemmas_Decode] meta [];
     forward [
     ];
     aliases [];
@@ -3717,12 +3652,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Intro, meta_initialize_Lean_Meta_Sym_Intro, initialize_Lean_Meta_Sym_Intro;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Tactic_Intro: runtime_initialize_Lean_Meta_Tactic_Intro, initialize_Lean_Meta_Tactic_Intro;
         Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
         Lean_Meta_Sym_IsClass: runtime_initialize_Lean_Meta_Sym_IsClass, initialize_Lean_Meta_Sym_IsClass;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_Intro, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_IsClass] meta [];
     forward [
     ];
     aliases [];
@@ -3783,9 +3716,8 @@ lean_obj::export! {
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_ReplaceS] meta [];
     forward [
     ];
     aliases [];
@@ -3834,9 +3766,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_LitValues, meta_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
     imports [
         Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
-        Init_Data_Rat: runtime_initialize_Init_Data_Rat, initialize_Init_Data_Rat;
     ];
-    phases runtime [runtime_initialize_Lean_Expr, runtime_initialize_Init_Data_Rat] meta [];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
     forward [
     ];
     aliases [];
@@ -4008,24 +3939,16 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Pattern, meta_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Data_AssocList: runtime_initialize_Lean_Data_AssocList, initialize_Lean_Data_AssocList;
-        Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance;
         Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
         Lean_Meta_Sym_AbstractS: runtime_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
         Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
         Lean_Meta_Sym_IsClass: runtime_initialize_Lean_Meta_Sym_IsClass, initialize_Lean_Meta_Sym_IsClass;
         Lean_Meta_Sym_MaxFVar: runtime_initialize_Lean_Meta_Sym_MaxFVar, initialize_Lean_Meta_Sym_MaxFVar;
         Lean_Meta_Sym_ProofInstInfo: runtime_initialize_Lean_Meta_Sym_ProofInstInfo, initialize_Lean_Meta_Sym_ProofInstInfo;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_Offset: runtime_initialize_Lean_Meta_Sym_Offset, initialize_Lean_Meta_Sym_Offset;
-        Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_HasAssignableMVar: runtime_initialize_Lean_Meta_HasAssignableMVar, initialize_Lean_Meta_HasAssignableMVar;
-        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Std_Do_Triple_Basic: runtime_initialize_Std_Do_Triple_Basic, initialize_Std_Do_Triple_Basic;
+        Std_Do_SPred_SVal: runtime_initialize_Std_Do_SPred_SVal, initialize_Std_Do_SPred_SVal;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Data_AssocList, runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_Offset, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_HasAssignableMVar, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Std_Do_Triple_Basic] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_IsClass, runtime_initialize_Lean_Meta_Sym_MaxFVar, runtime_initialize_Lean_Meta_Sym_ProofInstInfo, runtime_initialize_Lean_Meta_Sym_Offset, runtime_initialize_Std_Do_SPred_SVal] meta [];
     forward [
     ];
     extern_boxed [
@@ -4158,11 +4081,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_ProjFns] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_InstantiateS] meta [];
     forward [
     ];
     aliases [];
@@ -4196,9 +4116,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_ReplaceS, meta_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
     imports [
         Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
     forward [
     ];
     aliases [];
@@ -4229,22 +4148,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp, meta_initialize_Lean_Meta_Sym_Simp, initialize_Lean_Meta_Sym_Simp;
     imports [
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
-        Lean_Meta_Sym_Simp_CongrInfo: runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
         Lean_Meta_Sym_Simp_DiscrTree: runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, initialize_Lean_Meta_Sym_Simp_DiscrTree;
         Lean_Meta_Sym_Simp_Main: runtime_initialize_Lean_Meta_Sym_Simp_Main, initialize_Lean_Meta_Sym_Simp_Main;
-        Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_Simp_Simproc: runtime_initialize_Lean_Meta_Sym_Simp_Simproc, initialize_Lean_Meta_Sym_Simp_Simproc;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
-        Lean_Meta_Sym_Simp_Have: runtime_initialize_Lean_Meta_Sym_Simp_Have, initialize_Lean_Meta_Sym_Simp_Have;
-        Lean_Meta_Sym_Simp_Lambda: runtime_initialize_Lean_Meta_Sym_Simp_Lambda, initialize_Lean_Meta_Sym_Simp_Lambda;
-        Lean_Meta_Sym_Simp_Forall: runtime_initialize_Lean_Meta_Sym_Simp_Forall, initialize_Lean_Meta_Sym_Simp_Forall;
         Lean_Meta_Sym_Simp_Debug: runtime_initialize_Lean_Meta_Sym_Simp_Debug, initialize_Lean_Meta_Sym_Simp_Debug;
         Lean_Meta_Sym_Simp_EvalGround: runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, initialize_Lean_Meta_Sym_Simp_EvalGround;
-        Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_Sym_Simp_ControlFlow: runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, initialize_Lean_Meta_Sym_Simp_ControlFlow;
-        Lean_Meta_Sym_Simp_Goal: runtime_initialize_Lean_Meta_Sym_Simp_Goal, initialize_Lean_Meta_Sym_Simp_Goal;
         Lean_Meta_Sym_Simp_Telescope: runtime_initialize_Lean_Meta_Sym_Simp_Telescope, initialize_Lean_Meta_Sym_Simp_Telescope;
         Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
         Lean_Meta_Sym_Simp_Variant: runtime_initialize_Lean_Meta_Sym_Simp_Variant, initialize_Lean_Meta_Sym_Simp_Variant;
@@ -4252,7 +4161,7 @@ lean_obj::export! {
         Lean_Meta_Sym_Simp_Arith: runtime_initialize_Lean_Meta_Sym_Simp_Arith, initialize_Lean_Meta_Sym_Simp_Arith;
         Lean_Meta_Sym_Simp_Reduce: runtime_initialize_Lean_Meta_Sym_Simp_Reduce, initialize_Lean_Meta_Sym_Simp_Reduce;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Have, runtime_initialize_Lean_Meta_Sym_Simp_Lambda, runtime_initialize_Lean_Meta_Sym_Simp_Forall, runtime_initialize_Lean_Meta_Sym_Simp_Debug, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, runtime_initialize_Lean_Meta_Sym_Simp_Goal, runtime_initialize_Lean_Meta_Sym_Simp_Telescope, runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_Meta_Sym_Simp_Variant, runtime_initialize_Lean_Meta_Sym_Simp_RegisterCommand, runtime_initialize_Lean_Meta_Sym_Simp_Arith, runtime_initialize_Lean_Meta_Sym_Simp_Reduce] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_Debug, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, runtime_initialize_Lean_Meta_Sym_Simp_Telescope, runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_Meta_Sym_Simp_Variant, runtime_initialize_Lean_Meta_Sym_Simp_RegisterCommand, runtime_initialize_Lean_Meta_Sym_Simp_Arith, runtime_initialize_Lean_Meta_Sym_Simp_Reduce] meta [];
     forward [
     ];
     aliases [];
@@ -4267,12 +4176,10 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
         Lean_Meta_Tactic_Simp_Types: runtime_initialize_Lean_Meta_Tactic_Simp_Types, initialize_Lean_Meta_Tactic_Simp_Types;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Sym_Simp_CongrInfo: runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_Simp_Types, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo] meta [];
     forward [
     ];
     aliases [];
@@ -4332,10 +4239,8 @@ lean_obj::export! {
         Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
         Lean_Meta_Sym_Arith_Norm: runtime_initialize_Lean_Meta_Sym_Arith_Norm, initialize_Lean_Meta_Sym_Arith_Norm;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Arith_Norm, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Init_Grind_Norm] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Arith_Norm] meta [];
     forward [
     ];
     aliases [];
@@ -4436,10 +4341,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, meta_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_FunInfo: runtime_initialize_Lean_Meta_FunInfo, initialize_Lean_Meta_FunInfo;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_FunInfo, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
     forward [
     ];
     aliases [];
@@ -4466,17 +4369,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, meta_initialize_Lean_Meta_Sym_Simp_ControlFlow, initialize_Lean_Meta_Sym_Simp_ControlFlow;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
         Lean_Meta_Sym_Reduce: runtime_initialize_Lean_Meta_Sym_Reduce, initialize_Lean_Meta_Sym_Reduce;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Init_Sym_Lemmas: runtime_initialize_Init_Sym_Lemmas, initialize_Init_Sym_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Reduce, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Init_Sym_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Reduce] meta [];
     forward [
     ];
     aliases [];
@@ -4516,9 +4414,8 @@ lean_obj::export! {
         Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
         Lean_Meta_Sym_Simp_Goal: runtime_initialize_Lean_Meta_Sym_Simp_Goal, initialize_Lean_Meta_Sym_Simp_Goal;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_Goal, runtime_initialize_Lean_Meta_Sym_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_Goal] meta [];
     forward [
     ];
     aliases [];
@@ -4548,9 +4445,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Discharger, meta_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM] meta [];
     forward [
     ];
     aliases [];
@@ -4597,12 +4493,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, meta_initialize_Lean_Meta_Sym_Simp_DiscrTree, initialize_Lean_Meta_Sym_Simp_DiscrTree;
     imports [
         Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
-        Lean_Meta_DiscrTree_Util: runtime_initialize_Lean_Meta_DiscrTree_Util, initialize_Lean_Meta_DiscrTree_Util;
-        Lean_Meta_Sym_Offset: runtime_initialize_Lean_Meta_Sym_Offset, initialize_Lean_Meta_Sym_Offset;
-        Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_DiscrTree_Util, runtime_initialize_Lean_Meta_Sym_Offset, runtime_initialize_Lean_Meta_Sym_Eta, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern] meta [];
     forward [
     ];
     aliases [];
@@ -4634,12 +4526,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, meta_initialize_Lean_Meta_Sym_Simp_EvalGround, initialize_Lean_Meta_Sym_Simp_EvalGround;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Init_Sym_Lemmas: runtime_initialize_Init_Sym_Lemmas, initialize_Init_Sym_Lemmas;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
         Lean_Meta_StringLitProof: runtime_initialize_Lean_Meta_StringLitProof, initialize_Lean_Meta_StringLitProof;
-        Lean_Meta_Offset: runtime_initialize_Lean_Meta_Offset, initialize_Lean_Meta_Offset;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Init_Sym_Lemmas, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_StringLitProof, runtime_initialize_Lean_Meta_Offset] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_StringLitProof] meta [];
     forward [
     ];
     aliases [];
@@ -4662,13 +4551,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Forall, meta_initialize_Lean_Meta_Sym_Simp_Forall, initialize_Lean_Meta_Sym_Simp_Forall;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_AbstractS: runtime_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_AbstractS] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
     forward [
     ];
     aliases [];
@@ -4706,10 +4591,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Goal, meta_initialize_Lean_Meta_Sym_Simp_Goal, initialize_Lean_Meta_Sym_Simp_Goal;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Tactic_Util: runtime_initialize_Lean_Meta_Tactic_Util, initialize_Lean_Meta_Tactic_Util;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
     forward [
     ];
     aliases [];
@@ -4760,17 +4644,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Have, meta_initialize_Lean_Meta_Sym_Simp_Have, initialize_Lean_Meta_Sym_Simp_Have;
     imports [
         Lean_Meta_Sym_Simp_Lambda: runtime_initialize_Lean_Meta_Sym_Simp_Lambda, initialize_Lean_Meta_Sym_Simp_Lambda;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_ReplaceS: runtime_initialize_Lean_Meta_Sym_ReplaceS, initialize_Lean_Meta_Sym_ReplaceS;
-        Lean_Meta_Sym_AbstractS: runtime_initialize_Lean_Meta_Sym_AbstractS, initialize_Lean_Meta_Sym_AbstractS;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_Meta_HaveTelescope: runtime_initialize_Lean_Meta_HaveTelescope, initialize_Lean_Meta_HaveTelescope;
-        Lean_Util_CollectFVars: runtime_initialize_Lean_Util_CollectFVars, initialize_Lean_Util_CollectFVars;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Lambda, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_ReplaceS, runtime_initialize_Lean_Meta_Sym_AbstractS, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_HaveTelescope, runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Init_Omega, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Lambda, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_HaveTelescope] meta [];
     forward [
     ];
     aliases [];
@@ -4829,13 +4706,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Main, meta_initialize_Lean_Meta_Sym_Simp_Main, initialize_Lean_Meta_Sym_Simp_Main;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_Simp_Simproc: runtime_initialize_Lean_Meta_Sym_Simp_Simproc, initialize_Lean_Meta_Sym_Simp_Simproc;
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
         Lean_Meta_Sym_Simp_Have: runtime_initialize_Lean_Meta_Sym_Simp_Have, initialize_Lean_Meta_Sym_Simp_Have;
         Lean_Meta_Sym_Simp_Forall: runtime_initialize_Lean_Meta_Sym_Simp_Forall, initialize_Lean_Meta_Sym_Simp_Forall;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Have, runtime_initialize_Lean_Meta_Sym_Simp_Forall] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Have, runtime_initialize_Lean_Meta_Sym_Simp_Forall] meta [];
     forward [
     ];
     aliases [];
@@ -4909,8 +4785,6 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
         Lean_Meta_Sym_Simp_Variant: runtime_initialize_Lean_Meta_Sym_Simp_Variant, initialize_Lean_Meta_Sym_Simp_Variant;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
-        Init_Data_String_Extra: runtime_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
     ];
     phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_Meta_Sym_Simp_Variant] meta [runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_String_Extra];
     forward [
@@ -4973,11 +4847,8 @@ lean_obj::export! {
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
         Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_ACLt: runtime_initialize_Lean_Meta_ACLt, initialize_Lean_Meta_ACLt;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_ACLt, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_ACLt] meta [];
     forward [
     ];
     aliases [];
@@ -5188,15 +5059,9 @@ lean_obj::export! {
         Lean_Meta_Sym_Pattern: runtime_initialize_Lean_Meta_Sym_Pattern, initialize_Lean_Meta_Sym_Pattern;
         Lean_Meta_DiscrTree: runtime_initialize_Lean_Meta_DiscrTree, initialize_Lean_Meta_DiscrTree;
         Lean_Meta_Sym_Simp_DiscrTree: runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, initialize_Lean_Meta_Sym_Simp_DiscrTree;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_Meta_Tactic_Simp_SimpTheorems: runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, initialize_Lean_Meta_Tactic_Simp_SimpTheorems;
-        Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
-        Lean_Meta_RecExt: runtime_initialize_Lean_Meta_RecExt, initialize_Lean_Meta_RecExt;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_DiscrTree, runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Meta_RecExt, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Pattern, runtime_initialize_Lean_Meta_DiscrTree, runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems] meta [];
     forward [
     ];
     aliases [];
@@ -5288,9 +5153,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Simp_Variant, meta_initialize_Lean_Meta_Sym_Simp_Variant, initialize_Lean_Meta_Sym_Simp_Variant;
     imports [
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_ScopedEnvExtension: runtime_initialize_Lean_ScopedEnvExtension, initialize_Lean_ScopedEnvExtension;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_ScopedEnvExtension] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM] meta [];
     forward [
     ];
     aliases [];
@@ -5328,11 +5192,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_AlphaShareCommon: runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, initialize_Lean_Meta_Sym_AlphaShareCommon;
         Lean_Meta_CongrTheorems: runtime_initialize_Lean_Meta_CongrTheorems, initialize_Lean_Meta_CongrTheorems;
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, runtime_initialize_Lean_Meta_CongrTheorems, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_AlphaShareCommon, runtime_initialize_Lean_Meta_CongrTheorems] meta [];
     forward [
     ];
     aliases [];
@@ -5617,9 +5478,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_SynthInstance, meta_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_SynthInstance] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM] meta [];
     forward [
     ];
     aliases [];
@@ -5661,11 +5521,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Sym_Util, meta_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
     imports [
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
-        Lean_Util_ForEachExpr: runtime_initialize_Lean_Util_ForEachExpr, initialize_Lean_Util_ForEachExpr;
         Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Lean_Util_ForEachExpr, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder] meta [];
     forward [
     ];
     aliases [];
@@ -5709,14 +5567,10 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
         Lean_Meta_Tactic_BVDecide_LRAT: runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT, initialize_Lean_Meta_Tactic_BVDecide_LRAT;
         Lean_Meta_Tactic_BVDecide_Normalize: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, initialize_Lean_Meta_Tactic_BVDecide_Normalize;
-        Lean_Meta_Tactic_BVDecide_Attr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
         Lean_Meta_Tactic_BVDecide_Prover: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover, initialize_Lean_Meta_Tactic_BVDecide_Prover;
-        Lean_Meta_Tactic_BVDecide_Counterexample: runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, initialize_Lean_Meta_Tactic_BVDecide_Counterexample;
-        Lean_Meta_Tactic_BVDecide_Reflect: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, initialize_Lean_Meta_Tactic_BVDecide_Reflect;
         Lean_Meta_Tactic_BVDecide_Main: runtime_initialize_Lean_Meta_Tactic_BVDecide_Main, initialize_Lean_Meta_Tactic_BVDecide_Main;
-        Lean_Meta_Tactic_BVDecide_TacticContext: runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, initialize_Lean_Meta_Tactic_BVDecide_TacticContext;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_External, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover, runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Tactic_BVDecide_Main, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_External, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover, runtime_initialize_Lean_Meta_Tactic_BVDecide_Main] meta [];
     forward [
     ];
     aliases [];
@@ -5731,12 +5585,11 @@ lean_obj::export! {
     imports [
         Lean_Elab_Tactic_Basic: runtime_initialize_Lean_Elab_Tactic_Basic, initialize_Lean_Elab_Tactic_Basic;
         Lean_Meta_Tactic_Simp: runtime_initialize_Lean_Meta_Tactic_Simp, initialize_Lean_Meta_Tactic_Simp;
-        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
         Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Elab_ConfigEval: runtime_initialize_Lean_Elab_ConfigEval, initialize_Lean_Elab_ConfigEval;
         Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Simp, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Sym_Simp_Attr] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Simp, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Sym_Simp_Attr] meta [];
     forward [
     ];
     aliases [];
@@ -5833,10 +5686,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical;
         Lean_Meta_Tactic_BVDecide_Normalize_Enums: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums;
-        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_Basic] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums] meta [];
     forward [
     ];
     aliases [];
@@ -5859,10 +5710,10 @@ lean_obj::export! {
     imports [
         Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
         Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
-        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Lean_Cadical_Basic: runtime_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_CoreM, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Cadical_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_CoreM, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Cadical_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -5970,14 +5821,14 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_lrat_cert = "Lean.Meta.Tactic.BVDecide.LRAT.Cert";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, meta_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert;
     imports [
-        Std_Tactic_BVDecide_LRAT_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, initialize_Std_Tactic_BVDecide_LRAT_Checker;
+        Std_Tactic_BVDecide_LRAT_Internal_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker;
         Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
-        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Lean_Meta_Tactic_BVDecide_LRAT_Trim: runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim;
         Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
         Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, runtime_initialize_Lean_CoreM, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_Meta_Tactic_BVDecide_External] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, runtime_initialize_Lean_CoreM, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Lean_Meta_Tactic_BVDecide_External] meta [];
     forward [
     ];
     aliases [];
@@ -6006,13 +5857,24 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_lrat_trim = "Lean.Meta.Tactic.BVDecide.LRAT.Trim";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, meta_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim;
     imports [
-        Std_Tactic_BVDecide_LRAT_Actions: runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, initialize_Std_Tactic_BVDecide_LRAT_Actions;
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
-        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
-        Init_Data_Range_Polymorphic: runtime_initialize_Init_Data_Range_Polymorphic, initialize_Init_Data_Range_Polymorphic;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
+        Init_Data_Range_Polymorphic_Fin: runtime_initialize_Init_Data_Range_Polymorphic_Fin, initialize_Init_Data_Range_Polymorphic_Fin;
+        Init_Data_Range_Polymorphic_Char: runtime_initialize_Init_Data_Range_Polymorphic_Char, initialize_Init_Data_Range_Polymorphic_Char;
+        Init_Data_Range_Polymorphic_UInt: runtime_initialize_Init_Data_Range_Polymorphic_UInt, initialize_Init_Data_Range_Polymorphic_UInt;
+        Init_Data_Range_Polymorphic_SInt: runtime_initialize_Init_Data_Range_Polymorphic_SInt, initialize_Init_Data_Range_Polymorphic_SInt;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap, runtime_initialize_Init_Data_Range_Polymorphic, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt] meta [];
     forward [
     ];
     aliases [];
@@ -6031,10 +5893,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Bitblast: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast;
         Lean_Meta_Tactic_BVDecide_Prover_Cegar: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar;
-        Lean_Meta_Tactic_BVDecide_Normalize: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, initialize_Lean_Meta_Tactic_BVDecide_Normalize;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Sym_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar] meta [];
     forward [
     ];
     aliases [];
@@ -6069,16 +5929,11 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Normalize_Structures: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures;
         Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec;
         Lean_Meta_Tactic_BVDecide_Normalize_Enums: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums;
-        Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis;
         Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit;
         Lean_Meta_Tactic_BVDecide_Normalize_Reduction: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction;
         Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps, initialize_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Sym_Intro: runtime_initialize_Lean_Meta_Sym_Intro, initialize_Lean_Meta_Sym_Intro;
-        Lean_Meta_Sym_Grind: runtime_initialize_Lean_Meta_Sym_Grind, initialize_Lean_Meta_Sym_Grind;
-        Lean_Meta_Tactic_Grind_BVDecide_Types: runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, initialize_Lean_Meta_Tactic_Grind_BVDecide_Types;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Simproc, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Rewrite, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AndFlatten, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_EmbeddedConstraint, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AC, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Sym_Grind, runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Simproc, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Rewrite, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AndFlatten, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_EmbeddedConstraint, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AC, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_CollectHyps] meta [];
     forward [
     ];
     aliases [];
@@ -6177,10 +6032,16 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_normalize_andflatten = "Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AndFlatten, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_AndFlatten, initialize_Lean_Meta_Tactic_BVDecide_Normalize_AndFlatten;
     imports [
-        Std_Tactic_BVDecide_Normalize_Bool: runtime_initialize_Std_Tactic_BVDecide_Normalize_Bool, initialize_Std_Tactic_BVDecide_Normalize_Bool;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Normalize_Bool, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6199,11 +6060,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow;
     imports [
         Lean_Meta_Tactic_Simp: runtime_initialize_Lean_Meta_Tactic_Simp, initialize_Lean_Meta_Tactic_Simp;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp, runtime_initialize_Init_ByCases, runtime_initialize_Init_Omega, runtime_initialize_Lean_Meta_Sym_Simp_SimpM] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp, runtime_initialize_Lean_Meta_Sym_Simp_SimpM] meta [];
     forward [
     ];
     aliases [];
@@ -6225,20 +6084,15 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     imports [
         Lean_Meta_Tactic_BVDecide_Attr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
-        Std_Tactic_BVDecide_Syntax: runtime_initialize_Std_Tactic_BVDecide_Syntax, initialize_Std_Tactic_BVDecide_Syntax;
-        Lean_Meta_Sym_ExprPtr: runtime_initialize_Lean_Meta_Sym_ExprPtr, initialize_Lean_Meta_Sym_ExprPtr;
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
         Lean_Meta_Sym_DSimp_Result: runtime_initialize_Lean_Meta_Sym_DSimp_Result, initialize_Lean_Meta_Sym_DSimp_Result;
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_BVDecide_Types: runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, initialize_Lean_Meta_Tactic_Grind_BVDecide_Types;
         Lean_Meta_Tactic_BVDecide_TacticContext: runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, initialize_Lean_Meta_Tactic_BVDecide_TacticContext;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Meta_Sym_ExprPtr, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_Result, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_DSimp_Result, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext] meta [];
     forward [
     ];
     aliases [];
@@ -6482,17 +6336,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
         Lean_Elab_Tactic_FalseOrByContra: runtime_initialize_Lean_Elab_Tactic_FalseOrByContra, initialize_Lean_Elab_Tactic_FalseOrByContra;
-        Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
         Lean_Meta_Sym_Grind: runtime_initialize_Lean_Meta_Sym_Grind, initialize_Lean_Meta_Sym_Grind;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Sym_Intro: runtime_initialize_Lean_Meta_Sym_Intro, initialize_Lean_Meta_Sym_Intro;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Elab_Tactic_FalseOrByContra, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Grind, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Sym_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Elab_Tactic_FalseOrByContra, runtime_initialize_Lean_Meta_Sym_Grind] meta [];
     forward [
     ];
     aliases [];
@@ -6517,10 +6363,16 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_normalize_embeddedconstraint = "Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_EmbeddedConstraint, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_EmbeddedConstraint, initialize_Lean_Meta_Tactic_BVDecide_Normalize_EmbeddedConstraint;
     imports [
-        Std_Tactic_BVDecide_Normalize_Bool: runtime_initialize_Std_Tactic_BVDecide_Normalize_Bool, initialize_Std_Tactic_BVDecide_Normalize_Bool;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Normalize_Bool, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6543,14 +6395,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Enums;
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_Structures: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures;
-        Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
-        Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
         Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec;
-        Init_Data_Nat_Power2_Bitwise: runtime_initialize_Init_Data_Nat_Power2_Bitwise, initialize_Init_Data_Nat_Power2_Bitwise;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec, runtime_initialize_Init_Data_Nat_Power2_Bitwise] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_IntToBitVec] meta [];
     forward [
     ];
     aliases [];
@@ -6589,12 +6436,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Init_Data_UInt_IntToBitVec: runtime_initialize_Init_Data_UInt_IntToBitVec, initialize_Init_Data_UInt_IntToBitVec;
-        Init_Data_SInt_IntToBitVec: runtime_initialize_Init_Data_SInt_IntToBitVec, initialize_Init_Data_SInt_IntToBitVec;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_Data_SInt_IntToBitVec] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];
@@ -6621,10 +6464,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Reduction;
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_Sym_DSimp: runtime_initialize_Lean_Meta_Sym_DSimp, initialize_Lean_Meta_Sym_DSimp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_DSimp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_DSimp] meta [];
     forward [
     ];
     aliases [];
@@ -6677,11 +6519,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit;
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
-        Std_Tactic_BVDecide_Normalize_BitVec: runtime_initialize_Std_Tactic_BVDecide_Normalize_BitVec, initialize_Std_Tactic_BVDecide_Normalize_BitVec;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Std_Tactic_BVDecide_Normalize_BitVec, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];
@@ -6707,17 +6547,31 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_normalize_simproc = "Lean.Meta.Tactic.BVDecide.Normalize.Simproc";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Simproc, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Simproc, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Simproc;
     imports [
-        Std_Tactic_BVDecide_Normalize: runtime_initialize_Std_Tactic_BVDecide_Normalize, initialize_Std_Tactic_BVDecide_Normalize;
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
+        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
+        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Lean_Meta_Tactic_BVDecide_Attr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
-        Init_Data_BitVec_Package: runtime_initialize_Init_Data_BitVec_Package, initialize_Init_Data_BitVec_Package;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Init_Data_BitVec_Package, runtime_initialize_Init_Omega, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_RCases, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
     forward [
     ];
     aliases [];
@@ -6744,14 +6598,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Structures;
     imports [
         Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
         Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow;
-        Lean_Meta_Tactic_Ext: runtime_initialize_Lean_Meta_Tactic_Ext, initialize_Lean_Meta_Tactic_Ext;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
-        Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow, runtime_initialize_Lean_Meta_Tactic_Ext, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_ApplyControlFlow] meta [];
     forward [
     ];
     aliases [];
@@ -6773,16 +6622,29 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_normalize_typeanalysis = "Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, meta_initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis, initialize_Lean_Meta_Tactic_BVDecide_Normalize_TypeAnalysis;
     imports [
-        Std_Tactic_BVDecide_Normalize_BitVec: runtime_initialize_Std_Tactic_BVDecide_Normalize_BitVec, initialize_Std_Tactic_BVDecide_Normalize_BitVec;
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
+        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
+        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Tactic_BVDecide_Attr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, initialize_Lean_Meta_Tactic_BVDecide_Attr;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Normalize_BitVec, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Init_ByCases, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_RCases, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];
@@ -6828,10 +6690,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Reflect: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, initialize_Lean_Meta_Tactic_BVDecide_Reflect;
         Lean_Meta_Tactic_BVDecide_Counterexample: runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, initialize_Lean_Meta_Tactic_BVDecide_Counterexample;
         Lean_Meta_Tactic_BVDecide_LRAT_Cert: runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert;
-        Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Sym_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Tactic_BVDecide_Counterexample, runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Cert] meta [];
     forward [
     ];
     aliases [];
@@ -6859,10 +6719,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, meta_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast;
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic;
-        Lean_Meta_Tactic_BVDecide_TacticContext: runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, initialize_Lean_Meta_Tactic_BVDecide_TacticContext;
         Lean_Meta_Native: runtime_initialize_Lean_Meta_Native, initialize_Lean_Meta_Native;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, runtime_initialize_Lean_Meta_Native] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic, runtime_initialize_Lean_Meta_Native] meta [];
     forward [
     ];
     aliases [];
@@ -6892,10 +6751,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec;
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function;
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas;
-        Lean_Meta_Tactic_BVDecide_Prover_Bitblast: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast;
-        Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, runtime_initialize_Lean_Meta_Tactic_BVDecide_External] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -6917,10 +6774,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, meta_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic;
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic;
-        Lean_Meta_Tactic_BVDecide_TacticContext: runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, initialize_Lean_Meta_Tactic_BVDecide_TacticContext;
-        Lean_Cadical_Basic: runtime_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_TacticContext, runtime_initialize_Lean_Cadical_Basic] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -7086,11 +6941,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec, meta_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_BitVec;
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Tactic_BVDecide_Prover_Bitblast: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast;
-        Lean_Meta_Tactic_BVDecide_External: runtime_initialize_Lean_Meta_Tactic_BVDecide_External, initialize_Lean_Meta_Tactic_BVDecide_External;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast, runtime_initialize_Lean_Meta_Tactic_BVDecide_External] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Bitblast] meta [];
     forward [
     ];
     aliases [];
@@ -7121,9 +6974,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function, meta_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function;
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -7154,9 +7006,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic;
         Lean_Meta_Tactic_BVDecide_Normalize: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, initialize_Lean_Meta_Tactic_BVDecide_Normalize;
-        Lean_Meta_Tactic_Grind_Main: runtime_initialize_Lean_Meta_Tactic_Grind_Main, initialize_Lean_Meta_Tactic_Grind_Main;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize, runtime_initialize_Lean_Meta_Tactic_Grind_Main] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize] meta [];
     forward [
     ];
     aliases [];
@@ -7194,14 +7045,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect, initialize_Lean_Meta_Tactic_BVDecide_Reflect;
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical;
-        Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas;
-        Lean_Meta_Tactic_BVDecide_Reflect_Reify: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_SatAtBVLogical] meta [];
     forward [
     ];
     aliases [];
@@ -7214,13 +7059,22 @@ lean_obj::export! {
     module lean_meta_tactic_bvdecide_reflect_basic = "Lean.Meta.Tactic.BVDecide.Reflect.Basic";
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, meta_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
     imports [
-        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
-        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
+        Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
         Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -7361,12 +7215,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
-        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Std_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
     forward [
     ];
     aliases [];
@@ -7398,9 +7248,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
-        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred] meta [];
     forward [
     ];
     aliases [];
@@ -7450,9 +7299,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Sym_InferType] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr] meta [];
     forward [
     ];
     aliases [];
@@ -7477,11 +7325,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical] meta [];
     forward [
     ];
     aliases [];
@@ -7511,17 +7356,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred;
-        Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
         Lean_Meta_Sym_Simp_CongrInfo: runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo, initialize_Lean_Meta_Sym_Simp_CongrInfo;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVExpr, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVPred, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Std_Tactic_BVDecide_Reflect, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedLemmas, runtime_initialize_Lean_Meta_Sym_Simp_CongrInfo] meta [];
     forward [
     ];
     aliases [];
@@ -7595,11 +7432,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Reflect_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic;
         Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical;
         Lean_Meta_Tactic_BVDecide_Reflect_Reify: runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
-        Lean_Meta_Sym_InstantiateMVarsS: runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, initialize_Lean_Meta_Sym_InstantiateMVarsS;
-        Std_Tactic_BVDecide_Reflect: runtime_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_InstantiateMVarsS, runtime_initialize_Std_Tactic_BVDecide_Reflect] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_ReifiedBVLogical, runtime_initialize_Lean_Meta_Tactic_BVDecide_Reflect_Reify] meta [];
     forward [
     ];
     aliases [];

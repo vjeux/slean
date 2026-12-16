@@ -1724,6 +1724,9 @@ fn write_exports(
         .map(|m| (m.name.to_string(), crate::port_sigs::import_order_of(m)))
         .collect();
     stamp("import orders", t1);
+    // spec 002 FR29: the initializer chains the glue writes skip the Init and Std modules that have
+    // nothing to initialize (see `flatten_inits`).
+    let init_chains = InitChains::new(&env, &search_for_inits(sysroot));
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let _ = &obj;
@@ -2720,7 +2723,7 @@ fn write_exports(
                 "    initializers runtime_initialize_{init}, meta_initialize_{init}, initialize_{init};"
             );
             let _ = writeln!(out, "    imports [");
-            for m in &parts.imports {
+            for m in &init_chains.flatten(&parts.imports, false) {
                 let _ = writeln!(out, "        {m}: runtime_initialize_{m}, initialize_{m};");
             }
             let _ = writeln!(out, "    ];");
@@ -2733,8 +2736,8 @@ fn write_exports(
             let _ = writeln!(
                 out,
                 "    phases runtime [{}] meta [{}];",
-                phase(&parts.phase_runtime),
-                phase(&parts.phase_meta)
+                phase(&init_chains.flatten(&parts.phase_runtime, true)),
+                phase(&init_chains.flatten(&parts.phase_meta, true))
             );
             let _ = writeln!(out, "    forward [");
             // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
@@ -7668,6 +7671,158 @@ fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> 
         .any(|s| !provided(s))
 }
 
+/// The search path whose IR gives Init's and Std's init schedules.
+fn search_for_inits(sysroot: &std::path::Path) -> Vec<PathBuf> {
+    vec![sysroot.join("lib").join("lean")]
+}
+
+/// spec 002 FR29: which Init and Std modules have something to initialize, for the initializer
+/// chains of the export glue. A module's compiled initializer runs its imports' initializers and
+/// then its own steps (`[init]`, `builtin_initialize`, the constants it computes); one with no
+/// steps that no crate swaps initializes nothing of its own, so a call to it is replaced, in
+/// place, by calls to its imports, recursively and in the same order (a plain omission would skip
+/// the `[init]` modules behind it: perf-jit's caveat). A swapped module (Rust initializer) and an
+/// unswapped one with steps are called as before.
+struct InitChains {
+    /// stem (`Init_Data_List_Lemmas`) -> module name
+    module_of_stem: std::collections::HashMap<String, String>,
+    /// module name -> its imports' stems, with their `meta` flag, in header order
+    imports: std::collections::HashMap<String, Vec<(String, bool)>>,
+    /// modules a crate's export glue initializes in Rust (its previous generation's blocks)
+    rust: std::collections::BTreeSet<String>,
+    search: Vec<PathBuf>,
+    work: std::cell::RefCell<std::collections::HashMap<String, bool>>,
+    reach_memo:
+        std::cell::RefCell<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
+}
+
+impl InitChains {
+    fn new(env: &slean_ir::fileenv::FileEnv, search: &[PathBuf]) -> Self {
+        use slean_ir::name::{IrPhases, module_init_fn_name};
+        let mut module_of_stem = std::collections::HashMap::new();
+        let mut imports = std::collections::HashMap::new();
+        for m in env.module_infos().iter() {
+            let stem = module_init_fn_name(&m.name, m.package.as_deref(), IrPhases::All)
+                .trim_start_matches("initialize_")
+                .to_string();
+            module_of_stem.insert(stem, m.name.to_string());
+            imports.insert(m.name.to_string(), crate::port_sigs::import_order_of(m));
+        }
+        let mut rust = std::collections::BTreeSet::new();
+        if let Ok(dirs) = std::fs::read_dir("crates") {
+            for d in dirs.flatten() {
+                let text = std::fs::read_to_string(d.path().join("src/gen/exports.rs"))
+                    .unwrap_or_default();
+                for line in text.lines() {
+                    if let Some(rest) = line.trim().strip_prefix("module ")
+                        && let Some((_, m)) = rest.split_once(" = \"")
+                    {
+                        rust.insert(m.trim_end_matches(';').trim_end_matches('"').to_string());
+                    }
+                }
+            }
+        }
+        InitChains {
+            module_of_stem,
+            imports,
+            rust,
+            search: search.to_vec(),
+            work: Default::default(),
+            reach_memo: Default::default(),
+        }
+    }
+
+    /// Whether `module`'s compiled initializer has steps of its own (`init_schedule`); an
+    /// unreadable schedule counts as steps.
+    fn has_steps(&self, module: &str) -> bool {
+        if let Some(&w) = self.work.borrow().get(module) {
+            return w;
+        }
+        let w = lean_abi_gen::calls::init_schedule(&self.search, module)
+            .map(|s| !s.is_empty())
+            .unwrap_or(true);
+        self.work.borrow_mut().insert(module.to_string(), w);
+        w
+    }
+
+    /// `stems` with each call to an Init or Std module that has nothing to initialize replaced
+    /// by calls to its imports (`runtime`: its non-`meta` imports, as `runtime_initialize` runs).
+    fn flatten(&self, stems: &[String], runtime: bool) -> Vec<String> {
+        let mut out = vec![];
+        let mut seen = std::collections::BTreeSet::new();
+        for s in stems {
+            self.visit(s, runtime, &mut seen, &mut out);
+        }
+        // A module an earlier call's initializer reaches (one of its transitive imports, through
+        // the edges that phase follows) is initialized by then: its own call does nothing. Only
+        // an earlier call counts: initialization order decides the environment extensions'
+        // order, which the modules a build writes record.
+        let reach: Vec<std::collections::BTreeSet<String>> =
+            out.iter().map(|s| self.reach(s, runtime)).collect();
+        out.iter()
+            .enumerate()
+            .filter(|(i, s)| !reach[..*i].iter().any(|r| r.contains(*s)))
+            .map(|(_, s)| s.clone())
+            .collect()
+    }
+
+    /// The stems of every module `stem`'s module transitively imports (`runtime`: through
+    /// non-`meta` imports only, as `runtime_initialize` runs).
+    fn reach(&self, stem: &str, runtime: bool) -> std::collections::BTreeSet<String> {
+        let key = format!("{runtime}:{stem}");
+        if let Some(r) = self.reach_memo.borrow().get(&key) {
+            return r.clone();
+        }
+        let mut out = std::collections::BTreeSet::new();
+        let mut stack = vec![stem.to_string()];
+        while let Some(s) = stack.pop() {
+            let Some(m) = self.module_of_stem.get(&s) else {
+                continue;
+            };
+            for (imp, meta) in self.imports.get(m).map(Vec::as_slice).unwrap_or(&[]) {
+                if runtime && *meta {
+                    continue;
+                }
+                if out.insert(imp.clone()) {
+                    stack.push(imp.clone());
+                }
+            }
+        }
+        self.reach_memo.borrow_mut().insert(key, out.clone());
+        out
+    }
+
+    fn visit(
+        &self,
+        stem: &str,
+        runtime: bool,
+        seen: &mut std::collections::BTreeSet<String>,
+        out: &mut Vec<String>,
+    ) {
+        if !seen.insert(stem.to_string()) {
+            return;
+        }
+        let Some(module) = self.module_of_stem.get(stem) else {
+            out.push(stem.to_string());
+            return;
+        };
+        let init_std = module == "Init"
+            || module == "Std"
+            || module.starts_with("Init.")
+            || module.starts_with("Std.");
+        if !init_std || self.rust.contains(module) || self.has_steps(module) {
+            out.push(stem.to_string());
+            return;
+        }
+        for (imp, meta) in self.imports.get(module).map(Vec::as_slice).unwrap_or(&[]) {
+            if runtime && *meta {
+                continue;
+            }
+            self.visit(imp, runtime, seen, out);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     /// spec 036 FR2: a crate's generated constants follow the Lean version like its exports: every
@@ -7691,6 +7846,72 @@ mod tests {
         assert!(
             missing.is_empty(),
             "no non-default gen_constants: {missing:?}"
+        );
+    }
+
+    /// spec 002 FR29: an initializer call to an Init module with nothing to initialize is replaced
+    /// in place by its imports (in order, `meta` ones left out of a runtime phase), and a call an
+    /// earlier call already reaches is dropped; a later one never reorders an earlier call.
+    #[test]
+    fn empty_init_modules_are_flattened_in_order() {
+        let map = |v: &[(&str, &str)]| -> std::collections::HashMap<String, String> {
+            v.iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect()
+        };
+        let chains = super::InitChains {
+            module_of_stem: map(&[
+                ("Init_A", "Init.A"),
+                ("Init_B", "Init.B"),
+                ("Init_P", "Init.P"),
+                ("Init_Q", "Init.Q"),
+                ("Init_M", "Init.M"),
+            ]),
+            imports: [
+                (
+                    "Init.A",
+                    vec![("Init_P".to_string(), false), ("Init_B".to_string(), false)],
+                ),
+                (
+                    "Init.B",
+                    vec![("Init_Q".to_string(), false), ("Init_M".to_string(), true)],
+                ),
+                ("Init.P", vec![]),
+                ("Init.Q", vec![("Init_P".to_string(), false)]),
+                ("Init.M", vec![]),
+            ]
+            .into_iter()
+            .map(|(m, v)| (m.to_string(), v))
+            .collect(),
+            rust: std::collections::BTreeSet::new(),
+            search: vec![],
+            work: std::cell::RefCell::new(
+                [
+                    ("Init.A", false),
+                    ("Init.B", false),
+                    ("Init.P", true),
+                    ("Init.Q", true),
+                    ("Init.M", true),
+                ]
+                .into_iter()
+                .map(|(m, w)| (m.to_string(), w))
+                .collect(),
+            ),
+            reach_memo: Default::default(),
+        };
+        // A -> P, B; B -> Q, M (meta); Q imports P, which an earlier call (P) already ran.
+        assert_eq!(
+            chains.flatten(&["Init_A".to_string()], false),
+            vec!["Init_P", "Init_Q", "Init_M"]
+        );
+        assert_eq!(
+            chains.flatten(&["Init_A".to_string()], true),
+            vec!["Init_P", "Init_Q"]
+        );
+        // Q first reaches P: P's later call is dropped; P first stays first.
+        assert_eq!(
+            chains.flatten(&["Init_Q".to_string(), "Init_P".to_string()], false),
+            vec!["Init_Q"]
         );
     }
 

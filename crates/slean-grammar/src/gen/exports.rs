@@ -183,9 +183,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Parser_Command, meta_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
     imports [
         Lean_Parser_Do: runtime_initialize_Lean_Parser_Do, initialize_Lean_Parser_Do;
-        Lean_DocString_Parser: runtime_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser] meta [runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_DocString_Parser];
+    phases runtime [runtime_initialize_Lean_Parser_Do] meta [runtime_initialize_Lean_Parser_Do];
     forward [
     ];
     aliases [];
@@ -1999,12 +1998,8 @@ lean_obj::export! {
     imports [
         Lean_PrettyPrinter_Formatter: runtime_initialize_Lean_PrettyPrinter_Formatter, initialize_Lean_PrettyPrinter_Formatter;
         Lean_PrettyPrinter_Parenthesizer: runtime_initialize_Lean_PrettyPrinter_Parenthesizer, initialize_Lean_PrettyPrinter_Parenthesizer;
-        Lean_Parser_Types: runtime_initialize_Lean_Parser_Types, initialize_Lean_Parser_Types;
-        Lean_Parser_Basic: runtime_initialize_Lean_Parser_Basic, initialize_Lean_Parser_Basic;
-        Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
-        Lean_Hygiene: runtime_initialize_Lean_Hygiene, initialize_Lean_Hygiene;
     ];
-    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_PrettyPrinter_Parenthesizer, runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Parser_Basic, runtime_initialize_Lean_Parser_Extension] meta [runtime_initialize_Lean_Hygiene];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_PrettyPrinter_Parenthesizer] meta [runtime_initialize_Lean_Hygiene];
     forward [
     ];
     aliases [];
@@ -3300,12 +3295,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Parser_Term, meta_initialize_Lean_Parser_Term, initialize_Lean_Parser_Term;
     imports [
         Lean_Parser_Term_Basic: runtime_initialize_Lean_Parser_Term_Basic, initialize_Lean_Parser_Term_Basic;
-        Lean_Parser_Term_Doc: runtime_initialize_Lean_Parser_Term_Doc, initialize_Lean_Parser_Term_Doc;
         Lean_DocString_Parser: runtime_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
-        Lean_PrettyPrinter_Formatter: runtime_initialize_Lean_PrettyPrinter_Formatter, initialize_Lean_PrettyPrinter_Formatter;
         Lean_DocString_Formatter: runtime_initialize_Lean_DocString_Formatter, initialize_Lean_DocString_Formatter;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Term_Basic, runtime_initialize_Lean_Parser_Term_Doc, runtime_initialize_Lean_DocString_Parser, runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Formatter] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Term_Basic, runtime_initialize_Lean_DocString_Parser, runtime_initialize_Lean_DocString_Formatter] meta [];
     forward [
     ];
     aliases [];
@@ -5002,7 +4995,6 @@ lean_obj::export! {
         Lean_Parser_Attr: runtime_initialize_Lean_Parser_Attr, initialize_Lean_Parser_Attr;
         Lean_Parser_Level: runtime_initialize_Lean_Parser_Level, initialize_Lean_Parser_Level;
         Lean_Parser_Term_Doc: runtime_initialize_Lean_Parser_Term_Doc, initialize_Lean_Parser_Term_Doc;
-        Lean_Parser_Basic: runtime_initialize_Lean_Parser_Basic, initialize_Lean_Parser_Basic;
     ];
     phases runtime [runtime_initialize_Lean_Parser_Attr, runtime_initialize_Lean_Parser_Level, runtime_initialize_Lean_Parser_Term_Doc] meta [runtime_initialize_Lean_Parser_Basic];
     forward [

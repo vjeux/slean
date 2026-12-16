@@ -9,15 +9,11 @@ lean_obj::export! {
     module std_tactic_bvdecide_lrat_internal_checker = "Std.Tactic.BVDecide.LRAT.Internal.Checker";
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, meta_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker;
     imports [
-        Std_Tactic_BVDecide_LRAT_Internal_Add: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Add, initialize_Std_Tactic_BVDecide_LRAT_Internal_Add;
-        Std_Tactic_BVDecide_LRAT_Internal_Delete: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Delete, initialize_Std_Tactic_BVDecide_LRAT_Internal_Delete;
-        Std_Tactic_BVDecide_LRAT_Internal_Rup: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Rup, initialize_Std_Tactic_BVDecide_LRAT_Internal_Rup;
-        Std_Tactic_BVDecide_LRAT_Internal_Empty: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Empty, initialize_Std_Tactic_BVDecide_LRAT_Internal_Empty;
-        Std_Tactic_BVDecide_LRAT_Internal_Rat: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Rat, initialize_Std_Tactic_BVDecide_LRAT_Internal_Rat;
-        Std_Tactic_BVDecide_LRAT_Actions: runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, initialize_Std_Tactic_BVDecide_LRAT_Actions;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Std_Tactic_BVDecide_LRAT_Internal_Assignment: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment, initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Add, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Delete, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Rup, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Empty, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Rat, runtime_initialize_Std_Tactic_BVDecide_LRAT_Actions, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment] meta [];
     forward [
     ];
     aliases [];
@@ -34,13 +30,13 @@ lean_obj::export! {
     module std_tactic_bvdecide_reflect = "Std.Tactic.BVDecide.Reflect";
     initializers runtime_initialize_Std_Tactic_BVDecide_Reflect, meta_initialize_Std_Tactic_BVDecide_Reflect, initialize_Std_Tactic_BVDecide_Reflect;
     imports [
-        Std_Tactic_BVDecide_LRAT_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, initialize_Std_Tactic_BVDecide_LRAT_Checker;
+        Std_Tactic_BVDecide_LRAT_Internal_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker;
         Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
-        Std_Tactic_BVDecide_Bitblast: runtime_initialize_Std_Tactic_BVDecide_Bitblast, initialize_Std_Tactic_BVDecide_Bitblast;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure;
+        Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Std_Sat_AIG_CNF: runtime_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
-        Std_Sat_AIG_RelabelNat: runtime_initialize_Std_Sat_AIG_RelabelNat, initialize_Std_Sat_AIG_RelabelNat;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Std_Tactic_BVDecide_Bitblast, runtime_initialize_Std_Sat_AIG_CNF, runtime_initialize_Std_Sat_AIG_RelabelNat] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, runtime_initialize_Init_Simproc, runtime_initialize_Std_Sat_AIG_CNF] meta [];
     forward [
     ];
     aliases [];

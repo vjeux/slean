@@ -60,46 +60,18 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF, meta_initialize_Lean_Compiler_LCNF, initialize_Lean_Compiler_LCNF;
     imports [
         Lean_Compiler_LCNF_AlphaEqv: runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, initialize_Lean_Compiler_LCNF_AlphaEqv;
-        Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
         Lean_Compiler_LCNF_Bind: runtime_initialize_Lean_Compiler_LCNF_Bind, initialize_Lean_Compiler_LCNF_Bind;
         Lean_Compiler_LCNF_Check: runtime_initialize_Lean_Compiler_LCNF_Check, initialize_Lean_Compiler_LCNF_Check;
-        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
         Lean_Compiler_LCNF_CSE: runtime_initialize_Lean_Compiler_LCNF_CSE, initialize_Lean_Compiler_LCNF_CSE;
         Lean_Compiler_LCNF_DependsOn: runtime_initialize_Lean_Compiler_LCNF_DependsOn, initialize_Lean_Compiler_LCNF_DependsOn;
         Lean_Compiler_LCNF_ElimDead: runtime_initialize_Lean_Compiler_LCNF_ElimDead, initialize_Lean_Compiler_LCNF_ElimDead;
         Lean_Compiler_LCNF_FixedParams: runtime_initialize_Lean_Compiler_LCNF_FixedParams, initialize_Lean_Compiler_LCNF_FixedParams;
-        Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
         Lean_Compiler_LCNF_JoinPoints: runtime_initialize_Lean_Compiler_LCNF_JoinPoints, initialize_Lean_Compiler_LCNF_JoinPoints;
-        Lean_Compiler_LCNF_LCtx: runtime_initialize_Lean_Compiler_LCNF_LCtx, initialize_Lean_Compiler_LCNF_LCtx;
         Lean_Compiler_LCNF_Level: runtime_initialize_Lean_Compiler_LCNF_Level, initialize_Lean_Compiler_LCNF_Level;
         Lean_Compiler_LCNF_Main: runtime_initialize_Lean_Compiler_LCNF_Main, initialize_Lean_Compiler_LCNF_Main;
-        Lean_Compiler_LCNF_Passes: runtime_initialize_Lean_Compiler_LCNF_Passes, initialize_Lean_Compiler_LCNF_Passes;
-        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
-        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
-        Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
-        Lean_Compiler_LCNF_PullFunDecls: runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, initialize_Lean_Compiler_LCNF_PullFunDecls;
-        Lean_Compiler_LCNF_PullLetDecls: runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, initialize_Lean_Compiler_LCNF_PullLetDecls;
-        Lean_Compiler_LCNF_ReduceJpArity: runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, initialize_Lean_Compiler_LCNF_ReduceJpArity;
-        Lean_Compiler_LCNF_Simp: runtime_initialize_Lean_Compiler_LCNF_Simp, initialize_Lean_Compiler_LCNF_Simp;
-        Lean_Compiler_LCNF_Specialize: runtime_initialize_Lean_Compiler_LCNF_Specialize, initialize_Lean_Compiler_LCNF_Specialize;
-        Lean_Compiler_LCNF_SpecInfo: runtime_initialize_Lean_Compiler_LCNF_SpecInfo, initialize_Lean_Compiler_LCNF_SpecInfo;
-        Lean_Compiler_LCNF_ToDecl: runtime_initialize_Lean_Compiler_LCNF_ToDecl, initialize_Lean_Compiler_LCNF_ToDecl;
-        Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
-        Lean_Compiler_LCNF_ToLCNF: runtime_initialize_Lean_Compiler_LCNF_ToLCNF, initialize_Lean_Compiler_LCNF_ToLCNF;
-        Lean_Compiler_LCNF_Types: runtime_initialize_Lean_Compiler_LCNF_Types, initialize_Lean_Compiler_LCNF_Types;
-        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
-        Lean_Compiler_LCNF_ConfigOptions: runtime_initialize_Lean_Compiler_LCNF_ConfigOptions, initialize_Lean_Compiler_LCNF_ConfigOptions;
-        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
-        Lean_Compiler_LCNF_ToMono: runtime_initialize_Lean_Compiler_LCNF_ToMono, initialize_Lean_Compiler_LCNF_ToMono;
-        Lean_Compiler_LCNF_MonadScope: runtime_initialize_Lean_Compiler_LCNF_MonadScope, initialize_Lean_Compiler_LCNF_MonadScope;
-        Lean_Compiler_LCNF_Closure: runtime_initialize_Lean_Compiler_LCNF_Closure, initialize_Lean_Compiler_LCNF_Closure;
-        Lean_Compiler_LCNF_LambdaLifting: runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, initialize_Lean_Compiler_LCNF_LambdaLifting;
-        Lean_Compiler_LCNF_ReduceArity: runtime_initialize_Lean_Compiler_LCNF_ReduceArity, initialize_Lean_Compiler_LCNF_ReduceArity;
         Lean_Compiler_LCNF_Probing: runtime_initialize_Lean_Compiler_LCNF_Probing, initialize_Lean_Compiler_LCNF_Probing;
-        Lean_Compiler_LCNF_Irrelevant: runtime_initialize_Lean_Compiler_LCNF_Irrelevant, initialize_Lean_Compiler_LCNF_Irrelevant;
-        Lean_Compiler_LCNF_SplitSCC: runtime_initialize_Lean_Compiler_LCNF_SplitSCC, initialize_Lean_Compiler_LCNF_SplitSCC;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, runtime_initialize_Lean_Compiler_LCNF_Basic, runtime_initialize_Lean_Compiler_LCNF_Bind, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_CSE, runtime_initialize_Lean_Compiler_LCNF_DependsOn, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_FixedParams, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Lean_Compiler_LCNF_JoinPoints, runtime_initialize_Lean_Compiler_LCNF_LCtx, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Main, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, runtime_initialize_Lean_Compiler_LCNF_PullFunDecls, runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_Specialize, runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_ToLCNF, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Compiler_LCNF_Util, runtime_initialize_Lean_Compiler_LCNF_ConfigOptions, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Compiler_LCNF_ToMono, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, runtime_initialize_Lean_Compiler_LCNF_ReduceArity, runtime_initialize_Lean_Compiler_LCNF_Probing, runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_SplitSCC] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, runtime_initialize_Lean_Compiler_LCNF_Bind, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Compiler_LCNF_CSE, runtime_initialize_Lean_Compiler_LCNF_DependsOn, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_FixedParams, runtime_initialize_Lean_Compiler_LCNF_JoinPoints, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Main, runtime_initialize_Lean_Compiler_LCNF_Probing] meta [];
     forward [
     ];
     aliases [];
@@ -113,9 +85,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, meta_initialize_Lean_Compiler_LCNF_AlphaEqv, initialize_Lean_Compiler_LCNF_AlphaEqv;
     imports [
         Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -260,10 +231,9 @@ lean_obj::export! {
         Lean_Compiler_ExternAttr: runtime_initialize_Lean_Compiler_ExternAttr, initialize_Lean_Compiler_ExternAttr;
         Lean_Compiler_Specialize: runtime_initialize_Lean_Compiler_Specialize, initialize_Lean_Compiler_Specialize;
         Lean_Compiler_LCNF_Types: runtime_initialize_Lean_Compiler_LCNF_Types, initialize_Lean_Compiler_LCNF_Types;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Instances, runtime_initialize_Lean_Compiler_ExternAttr, runtime_initialize_Lean_Compiler_Specialize, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Init_Omega, runtime_initialize_Lean_Runtime] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Instances, runtime_initialize_Lean_Compiler_ExternAttr, runtime_initialize_Lean_Compiler_Specialize, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Runtime] meta [];
     forward [
     ];
     aliases [];
@@ -2668,21 +2638,14 @@ lean_obj::export! {
     imports [
         Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
         Lean_Compiler_LCNF_EmitUtil: runtime_initialize_Lean_Compiler_LCNF_EmitUtil, initialize_Lean_Compiler_LCNF_EmitUtil;
-        Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
-        Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
         Lean_Compiler_ExportAttr: runtime_initialize_Lean_Compiler_ExportAttr, initialize_Lean_Compiler_ExportAttr;
-        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
         Lean_Compiler_LCNF_SimpleGroundExpr: runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, initialize_Lean_Compiler_LCNF_SimpleGroundExpr;
         Lean_Compiler_ClosedTermCache: runtime_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
-        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
         Lean_Compiler_LCNF_Internalize: runtime_initialize_Lean_Compiler_LCNF_Internalize, initialize_Lean_Compiler_LCNF_Internalize;
-        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Lean_Compiler_LCNF_SimpCase: runtime_initialize_Lean_Compiler_LCNF_SimpCase, initialize_Lean_Compiler_LCNF_SimpCase;
         Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_EmitUtil, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Init_Omega, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_LCNF_SimpCase, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_EmitUtil, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Lean_Compiler_LCNF_SimpCase, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
     forward [
     ];
     aliases [];
@@ -2729,9 +2692,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_ExpandResetReuse, meta_initialize_Lean_Compiler_LCNF_ExpandResetReuse, initialize_Lean_Compiler_LCNF_ExpandResetReuse;
     imports [
         Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager] meta [];
     forward [
     ];
     aliases [];
@@ -2758,9 +2720,8 @@ lean_obj::export! {
         Lean_Compiler_LCNF_ElimDead: runtime_initialize_Lean_Compiler_LCNF_ElimDead, initialize_Lean_Compiler_LCNF_ElimDead;
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
         Lean_Compiler_LCNF_AuxDeclCache: runtime_initialize_Lean_Compiler_LCNF_AuxDeclCache, initialize_Lean_Compiler_LCNF_AuxDeclCache;
-        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_AuxDeclCache, runtime_initialize_Lean_Runtime] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_AuxDeclCache] meta [];
     forward [
     ];
     aliases [];
@@ -2836,7 +2797,6 @@ lean_obj::export! {
         Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
         Lean_Compiler_LCNF_ElimDead: runtime_initialize_Lean_Compiler_LCNF_ElimDead, initialize_Lean_Compiler_LCNF_ElimDead;
         Lean_Compiler_LCNF_DependsOn: runtime_initialize_Lean_Compiler_LCNF_DependsOn, initialize_Lean_Compiler_LCNF_DependsOn;
-        Init_Data_FloatArray_Basic: runtime_initialize_Init_Data_FloatArray_Basic, initialize_Init_Data_FloatArray_Basic;
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Lean_Compiler_NeverExtractAttr, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_ElimDead, runtime_initialize_Lean_Compiler_LCNF_DependsOn] meta [runtime_initialize_Init_Data_FloatArray_Basic];
     forward [
@@ -3353,10 +3313,8 @@ lean_obj::export! {
         Lean_Compiler_LCNF_FVarUtil: runtime_initialize_Lean_Compiler_LCNF_FVarUtil, initialize_Lean_Compiler_LCNF_FVarUtil;
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
         Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
-        Std_Data_Iterators_Producers_Monadic_Array: runtime_initialize_Std_Data_Iterators_Producers_Monadic_Array, initialize_Std_Data_Iterators_Producers_Monadic_Array;
-        Std_Data_Iterators_Combinators_Monadic_Zip: runtime_initialize_Std_Data_Iterators_Combinators_Monadic_Zip, initialize_Std_Data_Iterators_Combinators_Monadic_Zip;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, runtime_initialize_Std_Data_Iterators_Producers_Monadic_Array, runtime_initialize_Std_Data_Iterators_Combinators_Monadic_Zip] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
     forward [
     ];
     aliases [];
@@ -3407,9 +3365,8 @@ lean_obj::export! {
     imports [
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
         Lean_Compiler_LCNF_OtherDecl: runtime_initialize_Lean_Compiler_LCNF_OtherDecl, initialize_Lean_Compiler_LCNF_OtherDecl;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_OtherDecl, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_OtherDecl] meta [];
     forward [
     ];
     aliases [];
@@ -4016,14 +3973,10 @@ lean_obj::export! {
         Lean_Compiler_IR: runtime_initialize_Lean_Compiler_IR, initialize_Lean_Compiler_IR;
         Lean_Compiler_LCNF_Passes: runtime_initialize_Lean_Compiler_LCNF_Passes, initialize_Lean_Compiler_LCNF_Passes;
         Lean_Compiler_LCNF_ToDecl: runtime_initialize_Lean_Compiler_LCNF_ToDecl, initialize_Lean_Compiler_LCNF_ToDecl;
-        Lean_Compiler_LCNF_ToImpureType: runtime_initialize_Lean_Compiler_LCNF_ToImpureType, initialize_Lean_Compiler_LCNF_ToImpureType;
         Lean_Compiler_LCNF_Check: runtime_initialize_Lean_Compiler_LCNF_Check, initialize_Lean_Compiler_LCNF_Check;
-        Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
         Lean_Compiler_LCNF_SplitSCC: runtime_initialize_Lean_Compiler_LCNF_SplitSCC, initialize_Lean_Compiler_LCNF_SplitSCC;
-        Lean_Compiler_IR_Basic: runtime_initialize_Lean_Compiler_IR_Basic, initialize_Lean_Compiler_IR_Basic;
-        Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_IR, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Compiler_LCNF_SplitSCC, runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Lean_Compiler_LCNF_CompilerM] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_IR, runtime_initialize_Lean_Compiler_LCNF_Passes, runtime_initialize_Lean_Compiler_LCNF_ToDecl, runtime_initialize_Lean_Compiler_LCNF_Check, runtime_initialize_Lean_Compiler_LCNF_SplitSCC] meta [];
     forward [
     ];
     aliases [];
@@ -4241,10 +4194,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_PassManager, meta_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
     imports [
         Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
-        Init_Data_Fin_Lemmas: runtime_initialize_Init_Data_Fin_Lemmas, initialize_Init_Data_Fin_Lemmas;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Init_Data_Fin_Lemmas, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM] meta [];
     forward [
     ];
     aliases [];
@@ -4371,7 +4322,6 @@ lean_obj::export! {
         Lean_Compiler_LCNF_StructProjCases: runtime_initialize_Lean_Compiler_LCNF_StructProjCases, initialize_Lean_Compiler_LCNF_StructProjCases;
         Lean_Compiler_LCNF_ExtractClosed: runtime_initialize_Lean_Compiler_LCNF_ExtractClosed, initialize_Lean_Compiler_LCNF_ExtractClosed;
         Lean_Compiler_LCNF_Visibility: runtime_initialize_Lean_Compiler_LCNF_Visibility, initialize_Lean_Compiler_LCNF_Visibility;
-        Lean_Compiler_LCNF_Simp: runtime_initialize_Lean_Compiler_LCNF_Simp, initialize_Lean_Compiler_LCNF_Simp;
         Lean_Compiler_LCNF_ToImpure: runtime_initialize_Lean_Compiler_LCNF_ToImpure, initialize_Lean_Compiler_LCNF_ToImpure;
         Lean_Compiler_LCNF_PushProj: runtime_initialize_Lean_Compiler_LCNF_PushProj, initialize_Lean_Compiler_LCNF_PushProj;
         Lean_Compiler_LCNF_ResetReuse: runtime_initialize_Lean_Compiler_LCNF_ResetReuse, initialize_Lean_Compiler_LCNF_ResetReuse;
@@ -4384,7 +4334,7 @@ lean_obj::export! {
         Lean_Compiler_LCNF_ExpandResetReuse: runtime_initialize_Lean_Compiler_LCNF_ExpandResetReuse, initialize_Lean_Compiler_LCNF_ExpandResetReuse;
         Lean_Compiler_LCNF_SimpleGroundExpr: runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr, initialize_Lean_Compiler_LCNF_SimpleGroundExpr;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, runtime_initialize_Lean_Compiler_LCNF_CSE, runtime_initialize_Lean_Compiler_LCNF_JoinPoints, runtime_initialize_Lean_Compiler_LCNF_Specialize, runtime_initialize_Lean_Compiler_LCNF_ToMono, runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, runtime_initialize_Lean_Compiler_LCNF_FloatLetIn, runtime_initialize_Lean_Compiler_LCNF_ReduceArity, runtime_initialize_Lean_Compiler_LCNF_ElimDeadBranches, runtime_initialize_Lean_Compiler_LCNF_StructProjCases, runtime_initialize_Lean_Compiler_LCNF_ExtractClosed, runtime_initialize_Lean_Compiler_LCNF_Visibility, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_ToImpure, runtime_initialize_Lean_Compiler_LCNF_PushProj, runtime_initialize_Lean_Compiler_LCNF_ResetReuse, runtime_initialize_Lean_Compiler_LCNF_SimpCase, runtime_initialize_Lean_Compiler_LCNF_InferBorrow, runtime_initialize_Lean_Compiler_LCNF_ExplicitBoxing, runtime_initialize_Lean_Compiler_LCNF_ExplicitRC, runtime_initialize_Lean_Compiler_LCNF_CoalesceRC, runtime_initialize_Lean_Compiler_LCNF_Toposort, runtime_initialize_Lean_Compiler_LCNF_ExpandResetReuse, runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PullLetDecls, runtime_initialize_Lean_Compiler_LCNF_CSE, runtime_initialize_Lean_Compiler_LCNF_JoinPoints, runtime_initialize_Lean_Compiler_LCNF_Specialize, runtime_initialize_Lean_Compiler_LCNF_ToMono, runtime_initialize_Lean_Compiler_LCNF_LambdaLifting, runtime_initialize_Lean_Compiler_LCNF_FloatLetIn, runtime_initialize_Lean_Compiler_LCNF_ReduceArity, runtime_initialize_Lean_Compiler_LCNF_ElimDeadBranches, runtime_initialize_Lean_Compiler_LCNF_StructProjCases, runtime_initialize_Lean_Compiler_LCNF_ExtractClosed, runtime_initialize_Lean_Compiler_LCNF_Visibility, runtime_initialize_Lean_Compiler_LCNF_ToImpure, runtime_initialize_Lean_Compiler_LCNF_PushProj, runtime_initialize_Lean_Compiler_LCNF_ResetReuse, runtime_initialize_Lean_Compiler_LCNF_SimpCase, runtime_initialize_Lean_Compiler_LCNF_InferBorrow, runtime_initialize_Lean_Compiler_LCNF_ExplicitBoxing, runtime_initialize_Lean_Compiler_LCNF_ExplicitRC, runtime_initialize_Lean_Compiler_LCNF_CoalesceRC, runtime_initialize_Lean_Compiler_LCNF_Toposort, runtime_initialize_Lean_Compiler_LCNF_ExpandResetReuse, runtime_initialize_Lean_Compiler_LCNF_SimpleGroundExpr] meta [];
     forward [
     ];
     aliases [];
@@ -4699,9 +4649,8 @@ lean_obj::export! {
     imports [
         Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
         Lean_Compiler_LCNF_Internalize: runtime_initialize_Lean_Compiler_LCNF_Internalize, initialize_Lean_Compiler_LCNF_Internalize;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_Compiler_LCNF_Internalize, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_Compiler_LCNF_Internalize] meta [];
     forward [
     ];
     aliases [];
@@ -5371,11 +5320,10 @@ lean_obj::export! {
         Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
         Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
         Lean_Compiler_LCNF_LiveVars: runtime_initialize_Lean_Compiler_LCNF_LiveVars, initialize_Lean_Compiler_LCNF_LiveVars;
-        Lean_Compiler_LCNF_DependsOn: runtime_initialize_Lean_Compiler_LCNF_DependsOn, initialize_Lean_Compiler_LCNF_DependsOn;
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
         Lean_Compiler_LCNF_PropagateBorrow: runtime_initialize_Lean_Compiler_LCNF_PropagateBorrow, initialize_Lean_Compiler_LCNF_PropagateBorrow;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_LiveVars, runtime_initialize_Lean_Compiler_LCNF_DependsOn, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PropagateBorrow] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_LiveVars, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PropagateBorrow] meta [];
     forward [
     ];
     aliases [];
@@ -5451,14 +5399,9 @@ lean_obj::export! {
         Lean_Compiler_LCNF_Simp_JpCases: runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, initialize_Lean_Compiler_LCNF_Simp_JpCases;
         Lean_Compiler_LCNF_Simp_Config: runtime_initialize_Lean_Compiler_LCNF_Simp_Config, initialize_Lean_Compiler_LCNF_Simp_Config;
         Lean_Compiler_LCNF_Simp_InlineCandidate: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, initialize_Lean_Compiler_LCNF_Simp_InlineCandidate;
-        Lean_Compiler_LCNF_Simp_SimpM: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, initialize_Lean_Compiler_LCNF_Simp_SimpM;
         Lean_Compiler_LCNF_Simp_Main: runtime_initialize_Lean_Compiler_LCNF_Simp_Main, initialize_Lean_Compiler_LCNF_Simp_Main;
-        Lean_Compiler_LCNF_Simp_InlineProj: runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, initialize_Lean_Compiler_LCNF_Simp_InlineProj;
-        Lean_Compiler_LCNF_Simp_DefaultAlt: runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, initialize_Lean_Compiler_LCNF_Simp_DefaultAlt;
-        Lean_Compiler_LCNF_Simp_SimpValue: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, initialize_Lean_Compiler_LCNF_Simp_SimpValue;
-        Lean_Compiler_LCNF_Simp_Used: runtime_initialize_Lean_Compiler_LCNF_Simp_Used, initialize_Lean_Compiler_LCNF_Simp_Used;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_Config, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, runtime_initialize_Lean_Compiler_LCNF_Simp_Main, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineProj, runtime_initialize_Lean_Compiler_LCNF_Simp_DefaultAlt, runtime_initialize_Lean_Compiler_LCNF_Simp_SimpValue, runtime_initialize_Lean_Compiler_LCNF_Simp_Used] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ReduceJpArity, runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, runtime_initialize_Lean_Compiler_LCNF_Simp_JpCases, runtime_initialize_Lean_Compiler_LCNF_Simp_Config, runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, runtime_initialize_Lean_Compiler_LCNF_Simp_Main] meta [];
     forward [
     ];
     aliases [];
@@ -5532,12 +5475,13 @@ lean_obj::export! {
     module lean_compiler_lcnf_simp_constantfold = "Lean.Compiler.LCNF.Simp.ConstantFold";
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, meta_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, initialize_Lean_Compiler_LCNF_Simp_ConstantFold;
     imports [
-        Init_Data_UInt_Log2: runtime_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
-        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
-        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
     ];
-    phases runtime [runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Lean_Compiler_LCNF_Util] meta [];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Div_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
     forward [
     ];
     aliases [];
@@ -6091,9 +6035,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, meta_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo;
     imports [
         Lean_Compiler_LCNF_Simp_Basic: runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, initialize_Lean_Compiler_LCNF_Simp_Basic;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6491,9 +6434,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_Used, meta_initialize_Lean_Compiler_LCNF_Simp_Used, initialize_Lean_Compiler_LCNF_Simp_Used;
     imports [
         Lean_Compiler_LCNF_Simp_SimpM: runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, initialize_Lean_Compiler_LCNF_Simp_SimpM;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_SimpM] meta [];
     forward [
     ];
     aliases [];
@@ -6548,9 +6490,8 @@ lean_obj::export! {
         Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
         Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
         Lean_Compiler_LCNF_AlphaEqv: runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, initialize_Lean_Compiler_LCNF_AlphaEqv;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_AlphaEqv, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_AlphaEqv] meta [];
     forward [
     ];
     aliases [];
@@ -6581,9 +6522,8 @@ lean_obj::export! {
     imports [
         Lean_Compiler_LCNF_CompilerM: runtime_initialize_Lean_Compiler_LCNF_CompilerM, initialize_Lean_Compiler_LCNF_CompilerM;
         Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_CompilerM, runtime_initialize_Lean_Compiler_LCNF_PassManager] meta [];
     forward [
     ];
     aliases [];
@@ -6835,10 +6775,8 @@ lean_obj::export! {
         Lean_Compiler_LCNF_ToExpr: runtime_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
         Lean_Compiler_LCNF_Level: runtime_initialize_Lean_Compiler_LCNF_Level, initialize_Lean_Compiler_LCNF_Level;
         Lean_Compiler_LCNF_Closure: runtime_initialize_Lean_Compiler_LCNF_Closure, initialize_Lean_Compiler_LCNF_Closure;
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Closure, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_SpecInfo, runtime_initialize_Lean_Compiler_LCNF_MonadScope, runtime_initialize_Lean_Compiler_LCNF_FVarUtil, runtime_initialize_Lean_Compiler_LCNF_Simp, runtime_initialize_Lean_Compiler_LCNF_ToExpr, runtime_initialize_Lean_Compiler_LCNF_Level, runtime_initialize_Lean_Compiler_LCNF_Closure] meta [];
     forward [
     ];
     aliases [];
@@ -6913,9 +6851,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_StructProjCases, meta_initialize_Lean_Compiler_LCNF_StructProjCases, initialize_Lean_Compiler_LCNF_StructProjCases;
     imports [
         Lean_Compiler_LCNF_PrettyPrinter: runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, initialize_Lean_Compiler_LCNF_PrettyPrinter;
-        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter, runtime_initialize_Lean_Compiler_LCNF_MonoTypes] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_PrettyPrinter] meta [];
     forward [
     ];
     aliases [];
@@ -6979,12 +6916,9 @@ lean_obj::export! {
         Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
         Lean_Compiler_LCNF_ToLCNF: runtime_initialize_Lean_Compiler_LCNF_ToLCNF, initialize_Lean_Compiler_LCNF_ToLCNF;
         Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
-        Lean_Meta_Transform: runtime_initialize_Lean_Meta_Transform, initialize_Lean_Meta_Transform;
-        Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Lean_Compiler_ExportAttr: runtime_initialize_Lean_Compiler_ExportAttr, initialize_Lean_Compiler_ExportAttr;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_LCNF_ToLCNF, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Meta_Transform, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_ExportAttr] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_LCNF_ToLCNF, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_ExportAttr] meta [];
     forward [
     ];
     aliases [];
@@ -7012,9 +6946,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Compiler_LCNF_ToExpr, meta_initialize_Lean_Compiler_LCNF_ToExpr, initialize_Lean_Compiler_LCNF_ToExpr;
     imports [
         Lean_Compiler_LCNF_Basic: runtime_initialize_Lean_Compiler_LCNF_Basic, initialize_Lean_Compiler_LCNF_Basic;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -7096,9 +7029,8 @@ lean_obj::export! {
         Lean_Compiler_LCNF_ToImpureType: runtime_initialize_Lean_Compiler_LCNF_ToImpureType, initialize_Lean_Compiler_LCNF_ToImpureType;
         Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_ToImpureType, runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PhaseExt] meta [];
     forward [
     ];
     aliases [];
@@ -7143,10 +7075,8 @@ lean_obj::export! {
     imports [
         Lean_Compiler_LCNF_Irrelevant: runtime_initialize_Lean_Compiler_LCNF_Irrelevant, initialize_Lean_Compiler_LCNF_Irrelevant;
         Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
-        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Runtime, runtime_initialize_Init_Data_Format_Macro] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_MonoTypes] meta [];
     forward [
     ];
     aliases [];
@@ -7282,15 +7212,9 @@ lean_obj::export! {
         Lean_Compiler_LCNF_Bind: runtime_initialize_Lean_Compiler_LCNF_Bind, initialize_Lean_Compiler_LCNF_Bind;
         Lean_Compiler_NeverExtractAttr: runtime_initialize_Lean_Compiler_NeverExtractAttr, initialize_Lean_Compiler_NeverExtractAttr;
         Lean_Meta_CasesInfo: runtime_initialize_Lean_Meta_CasesInfo, initialize_Lean_Meta_CasesInfo;
-        Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Lean_Compiler_NoncomputableAttr: runtime_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
-        Lean_Compiler_LCNF_Util: runtime_initialize_Lean_Compiler_LCNF_Util, initialize_Lean_Compiler_LCNF_Util;
         Lean_Compiler_LCNF_WithPtrEq: runtime_initialize_Lean_Compiler_LCNF_WithPtrEq, initialize_Lean_Compiler_LCNF_WithPtrEq;
-        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Lean_OriginalConstKind: runtime_initialize_Lean_OriginalConstKind, initialize_Lean_OriginalConstKind;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Compiler_CSimpAttr, runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_Bind, runtime_initialize_Lean_Compiler_NeverExtractAttr, runtime_initialize_Lean_Meta_CasesInfo, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_Compiler_NoncomputableAttr, runtime_initialize_Lean_Compiler_LCNF_Util, runtime_initialize_Lean_Compiler_LCNF_WithPtrEq, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Init_Omega, runtime_initialize_Lean_OriginalConstKind] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Compiler_CSimpAttr, runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_Bind, runtime_initialize_Lean_Compiler_NeverExtractAttr, runtime_initialize_Lean_Meta_CasesInfo, runtime_initialize_Lean_Compiler_LCNF_WithPtrEq] meta [];
     forward [
     ];
     aliases [];
@@ -7351,11 +7275,8 @@ lean_obj::export! {
     imports [
         Lean_Compiler_ImplementedByAttr: runtime_initialize_Lean_Compiler_ImplementedByAttr, initialize_Lean_Compiler_ImplementedByAttr;
         Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
-        Lean_Compiler_NoncomputableAttr: runtime_initialize_Lean_Compiler_NoncomputableAttr, initialize_Lean_Compiler_NoncomputableAttr;
-        Lean_Compiler_LCNF_MonoTypes: runtime_initialize_Lean_Compiler_LCNF_MonoTypes, initialize_Lean_Compiler_LCNF_MonoTypes;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_InferType, runtime_initialize_Lean_Compiler_NoncomputableAttr, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
     forward [
     ];
     aliases [];
@@ -7409,10 +7330,9 @@ lean_obj::export! {
     imports [
         Lean_Compiler_BorrowedAnnotation: runtime_initialize_Lean_Compiler_BorrowedAnnotation, initialize_Lean_Compiler_BorrowedAnnotation;
         Lean_Meta_InferType: runtime_initialize_Lean_Meta_InferType, initialize_Lean_Meta_InferType;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Lean_OriginalConstKind: runtime_initialize_Lean_OriginalConstKind, initialize_Lean_OriginalConstKind;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_BorrowedAnnotation, runtime_initialize_Lean_Meta_InferType, runtime_initialize_Init_Omega, runtime_initialize_Lean_OriginalConstKind] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_BorrowedAnnotation, runtime_initialize_Lean_Meta_InferType, runtime_initialize_Lean_OriginalConstKind] meta [];
     forward [
     ];
     aliases [];
@@ -7574,9 +7494,8 @@ lean_obj::export! {
         Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
         Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
         Lean_Compiler_LCNF_PhaseExt: runtime_initialize_Lean_Compiler_LCNF_PhaseExt, initialize_Lean_Compiler_LCNF_PhaseExt;
-        Lean_Compiler_LCNF_PassManager: runtime_initialize_Lean_Compiler_LCNF_PassManager, initialize_Lean_Compiler_LCNF_PassManager;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_LCNF_PhaseExt, runtime_initialize_Lean_Compiler_LCNF_PassManager] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Lean_Compiler_Options, runtime_initialize_Lean_Compiler_LCNF_PhaseExt] meta [];
     forward [
     ];
     aliases [];

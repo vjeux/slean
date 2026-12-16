@@ -13,13 +13,9 @@ lean_obj::export! {
         Lean_Compiler_IR_EmitUtil: runtime_initialize_Lean_Compiler_IR_EmitUtil, initialize_Lean_Compiler_IR_EmitUtil;
         Lean_Compiler_IR_NormIds: runtime_initialize_Lean_Compiler_IR_NormIds, initialize_Lean_Compiler_IR_NormIds;
         Lean_Compiler_IR_LLVMBindings: runtime_initialize_Lean_Compiler_IR_LLVMBindings, initialize_Lean_Compiler_IR_LLVMBindings;
-        Lean_Compiler_LCNF_Types: runtime_initialize_Lean_Compiler_LCNF_Types, initialize_Lean_Compiler_LCNF_Types;
-        Lean_Compiler_ModPkgExt: runtime_initialize_Lean_Compiler_ModPkgExt, initialize_Lean_Compiler_ModPkgExt;
-        Lean_Runtime: runtime_initialize_Lean_Runtime, initialize_Lean_Runtime;
         Lean_Compiler_ClosedTermCache: runtime_initialize_Lean_Compiler_ClosedTermCache, initialize_Lean_Compiler_ClosedTermCache;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_IR_EmitUtil, runtime_initialize_Lean_Compiler_IR_NormIds, runtime_initialize_Lean_Compiler_IR_LLVMBindings, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_IR_EmitUtil, runtime_initialize_Lean_Compiler_IR_NormIds, runtime_initialize_Lean_Compiler_IR_LLVMBindings, runtime_initialize_Lean_Compiler_ClosedTermCache] meta [];
     forward [
     ];
     aliases [];
@@ -148,9 +144,8 @@ lean_obj::export! {
         Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
         Lean_Elab_Tactic_Grind_Annotated: runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, initialize_Lean_Elab_Tactic_Grind_Annotated;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Eval, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Init_Data_Random, runtime_initialize_Lean_Elab_Tactic_Grind_Annotated, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Eval, runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Init_Data_Random, runtime_initialize_Lean_Elab_Tactic_Grind_Annotated] meta [];
     forward [
     ];
     aliases [];
@@ -363,9 +358,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_LibrarySuggestions_SineQuaNon, meta_initialize_Lean_LibrarySuggestions_SineQuaNon, initialize_Lean_LibrarySuggestions_SineQuaNon;
     imports [
         Lean_LibrarySuggestions_SymbolFrequency: runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, initialize_Lean_LibrarySuggestions_SymbolFrequency;
-        Lean_LibrarySuggestions_Basic: runtime_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency, runtime_initialize_Lean_LibrarySuggestions_Basic] meta [];
+    phases runtime [runtime_initialize_Lean_LibrarySuggestions_SymbolFrequency] meta [];
     forward [
     ];
     aliases [];
@@ -430,9 +424,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
         Lean_LibrarySuggestions_Basic: runtime_initialize_Lean_LibrarySuggestions_Basic, initialize_Lean_LibrarySuggestions_Basic;
-        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_LibrarySuggestions_Basic, runtime_initialize_Init_System_Platform] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_LibrarySuggestions_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -622,10 +615,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_CodeActions, meta_initialize_Lean_Server_CodeActions, initialize_Lean_Server_CodeActions;
     imports [
         Lean_Server_CodeActions_Attr: runtime_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
-        Lean_Server_CodeActions_Basic: runtime_initialize_Lean_Server_CodeActions_Basic, initialize_Lean_Server_CodeActions_Basic;
         Lean_Server_CodeActions_Provider: runtime_initialize_Lean_Server_CodeActions_Provider, initialize_Lean_Server_CodeActions_Provider;
     ];
-    phases runtime [runtime_initialize_Lean_Server_CodeActions_Attr, runtime_initialize_Lean_Server_CodeActions_Basic, runtime_initialize_Lean_Server_CodeActions_Provider] meta [];
+    phases runtime [runtime_initialize_Lean_Server_CodeActions_Attr, runtime_initialize_Lean_Server_CodeActions_Provider] meta [];
     forward [
     ];
     aliases [];
@@ -639,9 +631,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_CodeActions_Attr, meta_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
     imports [
         Lean_Server_CodeActions_Basic: runtime_initialize_Lean_Server_CodeActions_Basic, initialize_Lean_Server_CodeActions_Basic;
-        Lean_Compiler_IR_CompilerM: runtime_initialize_Lean_Compiler_IR_CompilerM, initialize_Lean_Compiler_IR_CompilerM;
     ];
-    phases runtime [runtime_initialize_Lean_Server_CodeActions_Basic, runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
+    phases runtime [runtime_initialize_Lean_Server_CodeActions_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -840,13 +831,17 @@ lean_obj::export! {
     module lean_server_codeactions_provider = "Lean.Server.CodeActions.Provider";
     initializers runtime_initialize_Lean_Server_CodeActions_Provider, meta_initialize_Lean_Server_CodeActions_Provider, initialize_Lean_Server_CodeActions_Provider;
     imports [
-        Std_Data_Iterators_Producers_Range: runtime_initialize_Std_Data_Iterators_Producers_Range, initialize_Std_Data_Iterators_Producers_Range;
-        Std_Data_Iterators_Combinators_StepSize: runtime_initialize_Std_Data_Iterators_Combinators_StepSize, initialize_Std_Data_Iterators_Combinators_StepSize;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
+        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
         Lean_Elab_BuiltinTerm: runtime_initialize_Lean_Elab_BuiltinTerm, initialize_Lean_Elab_BuiltinTerm;
         Lean_Elab_BuiltinNotation: runtime_initialize_Lean_Elab_BuiltinNotation, initialize_Lean_Elab_BuiltinNotation;
         Lean_Server_CodeActions_Attr: runtime_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
     ];
-    phases runtime [runtime_initialize_Std_Data_Iterators_Producers_Range, runtime_initialize_Std_Data_Iterators_Combinators_StepSize, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
     forward [
     ];
     aliases [];
@@ -959,9 +954,13 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_Completion, meta_initialize_Lean_Server_Completion, initialize_Lean_Server_Completion;
     imports [
         Lean_Server_Completion_CompletionCollectors: runtime_initialize_Lean_Server_Completion_CompletionCollectors, initialize_Lean_Server_Completion_CompletionCollectors;
-        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Completion_CompletionCollectors, runtime_initialize_Std_Data_HashMap] meta [];
+    phases runtime [runtime_initialize_Lean_Server_Completion_CompletionCollectors, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeSet_Raw_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -1107,9 +1106,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_Completion_CompletionItemCompression, meta_initialize_Lean_Server_Completion_CompletionItemCompression, initialize_Lean_Server_Completion_CompletionItemCompression;
     imports [
         Lean_Data_Lsp_LanguageFeatures: runtime_initialize_Lean_Data_Lsp_LanguageFeatures, initialize_Lean_Data_Lsp_LanguageFeatures;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Data_Lsp_LanguageFeatures, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Data_Lsp_LanguageFeatures] meta [];
     forward [
     ];
     aliases [];
@@ -1161,10 +1159,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_Completion_CompletionUtils, meta_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
     imports [
         Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
-        Init_Data_String_Bootstrap: runtime_initialize_Init_Data_String_Bootstrap, initialize_Init_Data_String_Bootstrap;
-        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Init_Data_String_Bootstrap, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_WHNF] meta [];
     forward [
     ];
     aliases [];
@@ -1234,11 +1230,10 @@ lean_obj::export! {
         Lean_Meta_CompletionName: runtime_initialize_Lean_Meta_CompletionName, initialize_Lean_Meta_CompletionName;
         Lean_Data_Lsp_LanguageFeatures: runtime_initialize_Lean_Data_Lsp_LanguageFeatures, initialize_Lean_Data_Lsp_LanguageFeatures;
         Lean_AddDecl: runtime_initialize_Lean_AddDecl, initialize_Lean_AddDecl;
-        Lean_ProjFns: runtime_initialize_Lean_ProjFns, initialize_Lean_ProjFns;
         Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
         Lean_Linter_Deprecated: runtime_initialize_Lean_Linter_Deprecated, initialize_Lean_Linter_Deprecated;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Data_Lsp_LanguageFeatures, runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_ProjFns, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Lean_Linter_Deprecated] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_CompletionName, runtime_initialize_Lean_Data_Lsp_LanguageFeatures, runtime_initialize_Lean_AddDecl, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Lean_Linter_Deprecated] meta [];
     forward [
     ];
     aliases [];
@@ -1463,9 +1458,8 @@ lean_obj::export! {
         Lean_Server_FileWorker_SetupFile: runtime_initialize_Lean_Server_FileWorker_SetupFile, initialize_Lean_Server_FileWorker_SetupFile;
         Lean_Server_Completion_ImportCompletion: runtime_initialize_Lean_Server_Completion_ImportCompletion, initialize_Lean_Server_Completion_ImportCompletion;
         Lean_Server_CodeActions_UnknownIdentifier: runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, initialize_Lean_Server_CodeActions_UnknownIdentifier;
-        Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances;
     ];
-    phases runtime [runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_FileWorker_SetupFile, runtime_initialize_Lean_Server_Completion_ImportCompletion, runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, runtime_initialize_Init_Data_String_OrderInstances] meta [];
+    phases runtime [runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_FileWorker_SetupFile, runtime_initialize_Lean_Server_Completion_ImportCompletion, runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier] meta [];
     forward [
     ];
     aliases [];
@@ -1878,9 +1872,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_FileWorker_SemanticHighlighting, meta_initialize_Lean_Server_FileWorker_SemanticHighlighting, initialize_Lean_Server_FileWorker_SemanticHighlighting;
     imports [
         Lean_Server_Requests: runtime_initialize_Lean_Server_Requests, initialize_Lean_Server_Requests;
-        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_DocString_View] meta [];
+    phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
     ];
     aliases [];
@@ -2023,10 +2016,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
         Lean_Data_Lsp: runtime_initialize_Lean_Data_Lsp, initialize_Lean_Data_Lsp;
-        Init_Data_List_Sort_Basic: runtime_initialize_Init_Data_List_Sort_Basic, initialize_Init_Data_List_Sort_Basic;
-        Lean_PrettyPrinter_Delaborator: runtime_initialize_Lean_PrettyPrinter_Delaborator, initialize_Lean_PrettyPrinter_Delaborator;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Data_Lsp, runtime_initialize_Init_Data_List_Sort_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Lean_Data_Lsp] meta [];
     forward [
     ];
     aliases [];
@@ -2101,9 +2092,8 @@ lean_obj::export! {
         Lean_Server_Snapshots: runtime_initialize_Lean_Server_Snapshots, initialize_Lean_Server_Snapshots;
         Lean_Server_AsyncList: runtime_initialize_Lean_Server_AsyncList, initialize_Lean_Server_AsyncList;
         Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
-        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
     ];
-    phases runtime [runtime_initialize_Lean_Language_Lean_Types, runtime_initialize_Lean_Server_Snapshots, runtime_initialize_Lean_Server_AsyncList, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    phases runtime [runtime_initialize_Lean_Language_Lean_Types, runtime_initialize_Lean_Server_Snapshots, runtime_initialize_Lean_Server_AsyncList, runtime_initialize_Std_Sync_Mutex] meta [];
     forward [
     ];
     aliases [];
@@ -2163,10 +2153,8 @@ lean_obj::export! {
     imports [
         Lean_Server_Rpc_RequestHandling: runtime_initialize_Lean_Server_Rpc_RequestHandling, initialize_Lean_Server_Rpc_RequestHandling;
         Lean_Server_FileWorker_RequestHandling: runtime_initialize_Lean_Server_FileWorker_RequestHandling, initialize_Lean_Server_FileWorker_RequestHandling;
-        Lean_PrettyPrinter_Delaborator_Builtins: runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins, initialize_Lean_PrettyPrinter_Delaborator_Builtins;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Rpc_RequestHandling, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_PrettyPrinter_Delaborator_Builtins, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Server_Rpc_RequestHandling, runtime_initialize_Lean_Server_FileWorker_RequestHandling] meta [];
     forward [
     ];
     aliases [];
@@ -2352,11 +2340,9 @@ lean_obj::export! {
     imports [
         Lean_Server_Utils: runtime_initialize_Lean_Server_Utils, initialize_Lean_Server_Utils;
         Lean_Data_Lsp_Internal: runtime_initialize_Lean_Data_Lsp_Internal, initialize_Lean_Data_Lsp_Internal;
-        Lean_Util_CollectFVars: runtime_initialize_Lean_Util_CollectFVars, initialize_Lean_Util_CollectFVars;
         Lean_Util_ForEachExpr: runtime_initialize_Lean_Util_ForEachExpr, initialize_Lean_Util_ForEachExpr;
-        Lean_Parser_Module: runtime_initialize_Lean_Parser_Module, initialize_Lean_Parser_Module;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Data_Lsp_Internal, runtime_initialize_Lean_Util_CollectFVars, runtime_initialize_Lean_Util_ForEachExpr] meta [runtime_initialize_Lean_Parser_Module];
+    phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Data_Lsp_Internal, runtime_initialize_Lean_Util_ForEachExpr] meta [runtime_initialize_Lean_Parser_Module];
     forward [
     ];
     aliases [];
@@ -2969,9 +2955,8 @@ lean_obj::export! {
         Lean_Server_RequestCancellation: runtime_initialize_Lean_Server_RequestCancellation, initialize_Lean_Server_RequestCancellation;
         Lean_Server_FileSource: runtime_initialize_Lean_Server_FileSource, initialize_Lean_Server_FileSource;
         Lean_Server_FileWorker_Utils: runtime_initialize_Lean_Server_FileWorker_Utils, initialize_Lean_Server_FileWorker_Utils;
-        Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
     ];
-    phases runtime [runtime_initialize_Lean_Server_RequestCancellation, runtime_initialize_Lean_Server_FileSource, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Std_Sync_Mutex] meta [];
+    phases runtime [runtime_initialize_Lean_Server_RequestCancellation, runtime_initialize_Lean_Server_FileSource, runtime_initialize_Lean_Server_FileWorker_Utils] meta [];
     forward [
     ];
     aliases [];
@@ -3743,9 +3728,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Server_Test_Cancel, meta_initialize_Lean_Server_Test_Cancel, initialize_Lean_Server_Test_Cancel;
     imports [
         Lean_Elab_Command: runtime_initialize_Lean_Elab_Command, initialize_Lean_Elab_Command;
-        Lean_Elab_Tactic_Basic: runtime_initialize_Lean_Elab_Tactic_Basic, initialize_Lean_Elab_Tactic_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Basic] meta [runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Elab_Tactic_Basic];
+    phases runtime [runtime_initialize_Lean_Elab_Command] meta [runtime_initialize_Lean_Elab_Command];
     forward [
     ];
     aliases [];
@@ -3867,9 +3851,8 @@ lean_obj::export! {
     imports [
         Lean_Widget: runtime_initialize_Lean_Widget, initialize_Lean_Widget;
         Lean_Server_FileWorker_WidgetRequests: runtime_initialize_Lean_Server_FileWorker_WidgetRequests, initialize_Lean_Server_FileWorker_WidgetRequests;
-        Lean_Server_GoTo: runtime_initialize_Lean_Server_GoTo, initialize_Lean_Server_GoTo;
     ];
-    phases runtime [runtime_initialize_Lean_Widget, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_GoTo] meta [];
+    phases runtime [runtime_initialize_Lean_Widget, runtime_initialize_Lean_Server_FileWorker_WidgetRequests] meta [];
     forward [
     ];
     aliases [];
@@ -4440,12 +4423,11 @@ lean_obj::export! {
         Lean_Data_FuzzyMatching: runtime_initialize_Lean_Data_FuzzyMatching, initialize_Lean_Data_FuzzyMatching;
         Lean_Server_Requests: runtime_initialize_Lean_Server_Requests, initialize_Lean_Server_Requests;
         Lean_Server_References: runtime_initialize_Lean_Server_References, initialize_Lean_Server_References;
-        Lean_Server_Completion_CompletionUtils: runtime_initialize_Lean_Server_Completion_CompletionUtils, initialize_Lean_Server_Completion_CompletionUtils;
-        Init_Data_List_Sort: runtime_initialize_Init_Data_List_Sort, initialize_Init_Data_List_Sort;
+        Init_Data_List_Sort_Impl: runtime_initialize_Init_Data_List_Sort_Impl, initialize_Init_Data_List_Sort_Impl;
         Std_Sync_Channel: runtime_initialize_Std_Sync_Channel, initialize_Std_Sync_Channel;
         Lean_Server_Logging: runtime_initialize_Lean_Server_Logging, initialize_Lean_Server_Logging;
     ];
-    phases runtime [runtime_initialize_Lean_Data_FuzzyMatching, runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_Server_References, runtime_initialize_Lean_Server_Completion_CompletionUtils, runtime_initialize_Init_Data_List_Sort, runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Server_Logging] meta [];
+    phases runtime [runtime_initialize_Lean_Data_FuzzyMatching, runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_Server_References, runtime_initialize_Init_Data_List_Sort_Impl, runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Server_Logging] meta [];
     forward [
     ];
     aliases [];
@@ -4979,12 +4961,10 @@ lean_obj::export! {
     imports [
         Lean_Widget_InteractiveCode: runtime_initialize_Lean_Widget_InteractiveCode, initialize_Lean_Widget_InteractiveCode;
         Lean_Widget_InteractiveDiagnostic: runtime_initialize_Lean_Widget_InteractiveDiagnostic, initialize_Lean_Widget_InteractiveDiagnostic;
-        Lean_Widget_InteractiveGoal: runtime_initialize_Lean_Widget_InteractiveGoal, initialize_Lean_Widget_InteractiveGoal;
-        Lean_Widget_TaggedText: runtime_initialize_Lean_Widget_TaggedText, initialize_Lean_Widget_TaggedText;
         Lean_Widget_UserWidget: runtime_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
         Lean_Widget_Commands: runtime_initialize_Lean_Widget_Commands, initialize_Lean_Widget_Commands;
     ];
-    phases runtime [runtime_initialize_Lean_Widget_InteractiveCode, runtime_initialize_Lean_Widget_InteractiveDiagnostic, runtime_initialize_Lean_Widget_InteractiveGoal, runtime_initialize_Lean_Widget_TaggedText, runtime_initialize_Lean_Widget_UserWidget, runtime_initialize_Lean_Widget_Commands] meta [];
+    phases runtime [runtime_initialize_Lean_Widget_InteractiveCode, runtime_initialize_Lean_Widget_InteractiveDiagnostic, runtime_initialize_Lean_Widget_UserWidget, runtime_initialize_Lean_Widget_Commands] meta [];
     forward [
     ];
     aliases [];
@@ -5022,8 +5002,6 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Widget_Commands, meta_initialize_Lean_Widget_Commands, initialize_Lean_Widget_Commands;
     imports [
         Lean_Widget_UserWidget: runtime_initialize_Lean_Widget_UserWidget, initialize_Lean_Widget_UserWidget;
-        Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
-        Lean_Attributes: runtime_initialize_Lean_Attributes, initialize_Lean_Attributes;
     ];
     phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Attributes] meta [runtime_initialize_Lean_Widget_UserWidget];
     forward [
@@ -5180,10 +5158,9 @@ lean_obj::export! {
     imports [
         Lean_Server_Utils: runtime_initialize_Lean_Server_Utils, initialize_Lean_Server_Utils;
         Lean_Widget_InteractiveGoal: runtime_initialize_Lean_Widget_InteractiveGoal, initialize_Lean_Widget_InteractiveGoal;
-        Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
         Lean_Linter_UnusedVariables: runtime_initialize_Lean_Linter_UnusedVariables, initialize_Lean_Linter_UnusedVariables;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Widget_InteractiveGoal, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Lean_Linter_UnusedVariables] meta [];
+    phases runtime [runtime_initialize_Lean_Server_Utils, runtime_initialize_Lean_Widget_InteractiveGoal, runtime_initialize_Lean_Linter_UnusedVariables] meta [];
     forward [
     ];
     aliases [];
@@ -5416,10 +5393,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Widget_TaggedText, meta_initialize_Lean_Widget_TaggedText, initialize_Lean_Widget_TaggedText;
     imports [
         Lean_Server_Rpc_Basic: runtime_initialize_Lean_Server_Rpc_Basic, initialize_Lean_Server_Rpc_Basic;
-        Init_Data_Array_GetLit: runtime_initialize_Init_Data_Array_GetLit, initialize_Init_Data_Array_GetLit;
-        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
     ];
-    phases runtime [runtime_initialize_Lean_Server_Rpc_Basic, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Length] meta [];
+    phases runtime [runtime_initialize_Lean_Server_Rpc_Basic] meta [];
     forward [
     ];
     aliases [];

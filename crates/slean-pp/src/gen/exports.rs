@@ -16,10 +16,8 @@ lean_obj::export! {
         Lean_Parser_Command: runtime_initialize_Lean_Parser_Command, initialize_Lean_Parser_Command;
         Lean_Parser_Module: runtime_initialize_Lean_Parser_Module, initialize_Lean_Parser_Module;
         Lean_Parser_Syntax: runtime_initialize_Lean_Parser_Syntax, initialize_Lean_Parser_Syntax;
-        Lean_Parser_Do: runtime_initialize_Lean_Parser_Do, initialize_Lean_Parser_Do;
-        Lean_Parser_Tactic_Doc: runtime_initialize_Lean_Parser_Tactic_Doc, initialize_Lean_Parser_Tactic_Doc;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Basic, runtime_initialize_Lean_Parser_Level, runtime_initialize_Lean_Parser_Term, runtime_initialize_Lean_Parser_Tactic, runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_Parser_Syntax, runtime_initialize_Lean_Parser_Do, runtime_initialize_Lean_Parser_Tactic_Doc] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Basic, runtime_initialize_Lean_Parser_Level, runtime_initialize_Lean_Parser_Term, runtime_initialize_Lean_Parser_Tactic, runtime_initialize_Lean_Parser_Command, runtime_initialize_Lean_Parser_Module, runtime_initialize_Lean_Parser_Syntax] meta [];
     forward [
     ];
     aliases [];
@@ -100,9 +98,8 @@ lean_obj::export! {
         Lean_KeyedDeclsAttribute: runtime_initialize_Lean_KeyedDeclsAttribute, initialize_Lean_KeyedDeclsAttribute;
         Lean_ParserCompiler_Attribute: runtime_initialize_Lean_ParserCompiler_Attribute, initialize_Lean_ParserCompiler_Attribute;
         Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_ReduceEval, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_Parser_Extension, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_ReduceEval, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_Parser_Extension] meta [];
     forward [
     ];
     aliases [];
@@ -392,11 +389,8 @@ lean_obj::export! {
     imports [
         Lean_KeyedDeclsAttribute: runtime_initialize_Lean_KeyedDeclsAttribute, initialize_Lean_KeyedDeclsAttribute;
         Lean_PrettyPrinter_Delaborator_TopDownAnalyze: runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze, initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze;
-        Lean_Elab_InfoTree_Main: runtime_initialize_Lean_Elab_InfoTree_Main, initialize_Lean_Elab_InfoTree_Main;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Lean_ExtraModUses] meta [runtime_initialize_Init_Data_ToString_Name];
+    phases runtime [runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_PrettyPrinter_Delaborator_TopDownAnalyze] meta [runtime_initialize_Init_Data_ToString_Name];
     forward [
     ];
     aliases [];
@@ -1052,9 +1046,8 @@ lean_obj::export! {
         Lean_Meta_WHNF: runtime_initialize_Lean_Meta_WHNF, initialize_Lean_Meta_WHNF;
         Lean_PrettyPrinter_Delaborator_Attributes: runtime_initialize_Lean_PrettyPrinter_Delaborator_Attributes, initialize_Lean_PrettyPrinter_Delaborator_Attributes;
         Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_PrettyPrinter_Delaborator_Attributes, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_PrettyPrinter_Delaborator_Attributes, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options] meta [];
     forward [
     ];
     aliases [];
@@ -1648,13 +1641,12 @@ lean_obj::export! {
         Lean_Meta_SynthInstance: runtime_initialize_Lean_Meta_SynthInstance, initialize_Lean_Meta_SynthInstance;
         Lean_Util_FindMVar: runtime_initialize_Lean_Util_FindMVar, initialize_Lean_Util_FindMVar;
         Lean_Util_FindLevelMVar: runtime_initialize_Lean_Util_FindLevelMVar, initialize_Lean_Util_FindLevelMVar;
-        Lean_Util_CollectLevelParams: runtime_initialize_Lean_Util_CollectLevelParams, initialize_Lean_Util_CollectLevelParams;
         Lean_Util_ReplaceLevel: runtime_initialize_Lean_Util_ReplaceLevel, initialize_Lean_Util_ReplaceLevel;
         Lean_PrettyPrinter_Delaborator_FieldNotation: runtime_initialize_Lean_PrettyPrinter_Delaborator_FieldNotation, initialize_Lean_PrettyPrinter_Delaborator_FieldNotation;
         Lean_PrettyPrinter_Delaborator_SubExpr: runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, initialize_Lean_PrettyPrinter_Delaborator_SubExpr;
         Lean_Elab_Config: runtime_initialize_Lean_Elab_Config, initialize_Lean_Elab_Config;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Util_FindMVar, runtime_initialize_Lean_Util_FindLevelMVar, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_ReplaceLevel, runtime_initialize_Lean_PrettyPrinter_Delaborator_FieldNotation, runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, runtime_initialize_Lean_Elab_Config] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_SynthInstance, runtime_initialize_Lean_Util_FindMVar, runtime_initialize_Lean_Util_FindLevelMVar, runtime_initialize_Lean_Util_ReplaceLevel, runtime_initialize_Lean_PrettyPrinter_Delaborator_FieldNotation, runtime_initialize_Lean_PrettyPrinter_Delaborator_SubExpr, runtime_initialize_Lean_Elab_Config] meta [];
     forward [
     ];
     aliases [];
@@ -2000,9 +1992,8 @@ lean_obj::export! {
         Lean_ParserCompiler_Attribute: runtime_initialize_Lean_ParserCompiler_Attribute, initialize_Lean_ParserCompiler_Attribute;
         Lean_PrettyPrinter_Basic: runtime_initialize_Lean_PrettyPrinter_Basic, initialize_Lean_PrettyPrinter_Basic;
         Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options] meta [];
     forward [
     ];
     extern_boxed [
@@ -2518,9 +2509,8 @@ lean_obj::export! {
         Lean_ParserCompiler_Attribute: runtime_initialize_Lean_ParserCompiler_Attribute, initialize_Lean_ParserCompiler_Attribute;
         Lean_PrettyPrinter_Basic: runtime_initialize_Lean_PrettyPrinter_Basic, initialize_Lean_PrettyPrinter_Basic;
         Lean_PrettyPrinter_Delaborator_Options: runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, initialize_Lean_PrettyPrinter_Delaborator_Options;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options] meta [];
     forward [
     ];
     extern_boxed [
