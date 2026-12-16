@@ -3194,6 +3194,101 @@ pub fn run(args: &Args) -> Result<(), String> {
         pk_wrong.is_empty(),
         pk_wrong.join("\n\n"),
     );
+    // 58. `lake script`, `lake scripts` and `lake run` natively for `lakefile.toml` packages
+    // (spec 031 FR32): nothing listed or run, Lake's errors for a script named (unknown, of a
+    // package of the workspace, too many `/`, no name to `doc`), the help subcommand and option;
+    // each from a workspace without its manifest, natively, with Lake's own output and exit code.
+    let sc = scratch.join("script");
+    let sc_dep = sc.join("dep");
+    self::write(
+        &sc_dep.join("lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    self::write(&sc_dep.join("Dep.lean"), "def d := 1\n")?;
+    let sc_root = sc.join("root");
+    self::write(
+        &sc_root.join("lakefile.toml"),
+        "name = \"root\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
+    self::write(&sc_root.join("R.lean"), "def r := 1\n")?;
+    run_in(&sc_root, &lake, &["update"], &native_env)?;
+    let sc_log = sc.join("native.log");
+    let sc_log_arg = format!("lake-native={}", sc_log.to_string_lossy());
+    let mut sc_wrong = Vec::new();
+    for cmd in [
+        &["script", "list"][..],
+        &["scripts"],
+        &["script", "run"],
+        &["run"],
+        &["script", "run", "x"],
+        &["run", "x", "a", "-v"],
+        &["run", "dep/x"],
+        &["script", "run", "a/b/c"],
+        &["script", "doc", "x"],
+        &["script", "doc"],
+        &["script", "help"],
+        &["script", "help", "run"],
+        &["script", "run", "--help"],
+    ] {
+        let _ = std::fs::remove_file(&sc_log);
+        let native = run_in(
+            &sc_root,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", sc_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&sc_log).unwrap_or_default();
+        let own = run_in(
+            &sc_root,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            sc_wrong.push(format!(
+                "lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    // Without its manifest: created, as Lake says, before the script's error.
+    let sc_fresh = sc.join("fresh");
+    self::write(&sc_fresh.join("lakefile.toml"), "name = \"fresh\"\n")?;
+    let mut fresh = Vec::new();
+    for native in [true, false] {
+        let _ = std::fs::remove_file(sc_fresh.join("lake-manifest.json"));
+        let env: &[(&str, &str)] = if native {
+            &[native_env[0], ("SLEAN_LOG", sc_log_arg.as_str())]
+        } else {
+            &[native_env[0], ("SLEAN_OFF", "lake-native")]
+        };
+        fresh.push(run_in(&sc_fresh, &lake, &["run", "x"], env)?);
+    }
+    if (fresh[0].code, &fresh[0].out, &fresh[0].err)
+        != (fresh[1].code, &fresh[1].out, &fresh[1].err)
+    {
+        sc_wrong.push(format!(
+            "lake run x without a manifest: native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+            fresh[0].code, fresh[0].out, fresh[0].err, fresh[1].code, fresh[1].out, fresh[1].err
+        ));
+    }
+    step(
+        58,
+        "lake script natively for lakefile.toml packages, as Lake's own (FR32)",
+        sc_wrong.is_empty(),
+        sc_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

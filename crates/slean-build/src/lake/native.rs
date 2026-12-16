@@ -184,6 +184,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if matches!(inv.command.as_deref(), Some("pack" | "unpack" | "upload")) {
         return lake_pack(&mut inv, args);
     }
+    if matches!(inv.command.as_deref(), Some("script" | "scripts" | "run")) {
+        return lake_script(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -742,6 +745,98 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     };
     log_native(args);
     Ok(code)
+}
+
+/// `lake script list|run|doc|help`, `lake scripts` and `lake run` natively for a workspace of
+/// `lakefile.toml` packages (spec 031 FR32, Lake/CLI/Main.lean `script`), which declares no
+/// scripts: nothing to list, no default script to run, and Lake's errors for a script named
+/// ("unknown script", "invalid script specifier", "missing script name"); `script help` and a
+/// subcommand's `--help` print Lake's help. A `lakefile.lean` package (whose scripts are Lean
+/// code), a package name that is not the workspace's, extra arguments and an unknown subcommand
+/// go to Lake.
+fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let sub = match inv.command.as_deref() {
+        Some("scripts") => "list".to_string(),
+        Some("run") => "run".to_string(),
+        _ => {
+            if inv.args.is_empty() {
+                return Err("script: no subcommand".into());
+            }
+            let sub = inv.args.remove(0);
+            // `processLeadingOptions` between `lake script <cmd>` and its arguments.
+            inv.process_leading_options().map_err(|_| "arguments")?;
+            if inv.opts.wants_help {
+                println!("{}", super::help::help_script(&sub));
+                log_native(args);
+                return Ok(0);
+            }
+            sub
+        }
+    };
+    match sub.as_str() {
+        "help" => {
+            println!(
+                "{}",
+                super::help::help_script(inv.args.first().map_or("", |a| a.as_str()))
+            );
+            log_native(args);
+            return Ok(0);
+        }
+        "list" | "doc" => inv.process_options().map_err(|_| "arguments")?,
+        "run" => inv.process_leading_options().map_err(|_| "arguments")?,
+        _ => return Err(format!("script {sub}: unknown command").into()),
+    }
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // `script doc`'s `takeArg "script name"` comes before the workspace's load.
+    if sub == "doc" && inv.args.is_empty() {
+        eprintln!("error: missing script name");
+        log_native(args);
+        return Ok(1);
+    }
+    if (sub != "run" && inv.args.len() > 1) || (sub == "list" && !inv.args.is_empty()) {
+        return Err(format!("script {sub}: arguments").into());
+    }
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if needs_lake_loader(&dir) {
+        return Err(format!("script {sub}: lakefile.lean").into());
+    }
+    let (ws, _, manifest_missing) = load_toml_workspace(&dir)?;
+    // `parseScriptSpec`: a script of the workspace, or `<package>/<script>` (a package of the
+    // workspace's, whose scripts there are none of either).
+    let spec_error = |spec: &str| -> Result<String, Delegated> {
+        match spec.split('/').collect::<Vec<_>>()[..] {
+            [_] => Ok(format!("unknown script {spec}")),
+            [pkg, _] => {
+                let name = super::config::legal_or_simple_name(pkg);
+                if ws.packages.iter().any(|p| p.base_name == name) {
+                    Ok(format!("unknown script {spec}"))
+                } else {
+                    Err(format!("script {sub}: unknown package {pkg}").into())
+                }
+            }
+            _ => Ok(format!("invalid script specifier '{spec}' (too many '/')")),
+        }
+    };
+    let error = match inv.args.first() {
+        Some(spec) => Some(spec_error(spec)?),
+        None => None,
+    };
+    if manifest_missing {
+        create_manifest(&dir, ws.root())?;
+    }
+    log_native(args);
+    match error {
+        Some(e) => {
+            eprintln!("error: {e}");
+            Ok(1)
+        }
+        None => Ok(0),
+    }
 }
 
 /// Lake's printing of a CLI command's `LogIO` log (on standard error): on success, the entries at

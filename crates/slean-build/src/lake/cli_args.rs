@@ -98,6 +98,15 @@ impl Invocation {
         Ok(())
     }
 
+    /// `processLeadingOptions lakeOption` on the command's arguments: the options at their front
+    /// (`lake script <cmd>` and `lake [script] run` read only those).
+    pub fn process_leading_options(&mut self) -> Result<(), Unparsed> {
+        let mut rest = std::mem::take(&mut self.args);
+        let r = self.leading_options(&mut rest);
+        self.args = rest;
+        r
+    }
+
     /// `processOptions lakeOption` (`collectArgs`), which most commands (`build`, `setup-file`,
     /// not `env` or `exe`) run on their arguments: every option among them, wherever it is, with
     /// empty arguments dropped; the rest stay the command's arguments, in order.
