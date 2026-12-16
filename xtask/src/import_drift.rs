@@ -16,8 +16,8 @@ pub const USAGE: &str =
     "  import-drift [--lean-version V] [--base-c DIR] [--target-c DIR] [--crate C]
       Every symbol the crates import from Lean's compiled code (`lean_obj::import!`'s
       `fn … = \"sym\"` and `pap fn … = \"sym\" / N`, `global!` statics), checked against the C
-      of two Lean builds (default target/lean4 and target/lean4-<minor of --lean-version,
-      default 4.37>, as `lean-build` leaves them: build/release/stage1/lib/temp): symbols the
+      of two Lean versions (default 4.36 and --lean-version's, default 4.37: every package's C as
+      their releases' `lean --c` generates it, into target/import-drift/<minor>): symbols the
       target lacks, symbols whose parameter types changed, and paps whose arity is not the
       target's parameter count. Only symbols the base build defines are checked. --crate keeps
       one crate. Exits non-zero when it finds any.
@@ -31,10 +31,7 @@ fn c_signatures(dir: &Path) -> Result<HashMap<String, Sig>, String> {
     let mut files = Vec::new();
     collect(dir, "c", &mut files);
     if files.is_empty() {
-        return Err(format!(
-            "no C files under {} (build it with `cargo xtask lean-build`)",
-            dir.display()
-        ));
+        return Err(format!("no C files under {}", dir.display()));
     }
     let per_file: Vec<Vec<(String, Sig)>> = files
         .par_iter()
@@ -538,10 +535,28 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => return Err(format!("import-drift: unknown argument {a}\n{USAGE}")),
         }
     }
-    let temp = "build/release/stage1/lib/temp";
-    let base_c = base_c.unwrap_or_else(|| root.join("target/lean4").join(temp));
-    let target_c =
-        target_c.unwrap_or_else(|| root.join(format!("target/lean4-4.{minor}")).join(temp));
+    // spec 004 FR30: each version's C, as its release's `lean --c` generates it for every package
+    // (there is no Lean build; cached by source, so a rerun generates nothing new).
+    let generated = |m: slean_version::LeanMinor| -> Result<PathBuf, String> {
+        let stock = crate::stdlib::official_toolchain_for(m).ok_or_else(|| {
+            format!(
+                "no Lean v{} release (elan): install it, or pass --base-c/--target-c",
+                m.default_version_str()
+            )
+        })?;
+        let out = root.join("target/import-drift").join(m.minor_str());
+        let jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
+        crate::stock_lean::generate_c(&stock, &out, jobs, crate::stdlib::PACKAGES)?;
+        Ok(out)
+    };
+    let base_c = match base_c {
+        Some(d) => d,
+        None => generated(slean_version::LeanMinor::V4_36)?,
+    };
+    let target_c = match target_c {
+        Some(d) => d,
+        None => generated(slean_version::LeanMinor::parse(&format!("4.{minor}"))?)?,
+    };
     let (base, target) = (c_signatures(&base_c)?, c_signatures(&target_c)?);
     let exported = slean_exports(&root.join(format!("target/lean-abi/4.{minor}")));
     let mut sources = Vec::new();

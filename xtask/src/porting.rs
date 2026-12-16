@@ -1259,7 +1259,7 @@ fn pristine_sources(root: &Path) -> Result<PathBuf, String> {
             .map_err(|e| format!("git worktree add: {e}"))?;
         if !status.success() {
             return Err(format!(
-                "git worktree add {} v4.36.0 failed (is target/lean4 a checkout of Lean? run `cargo xtask lean-build`)",
+                "git worktree add {} v4.36.0 failed (is target/lean4 a checkout of Lean? clone https://github.com/leanprover/lean4 there)",
                 dir.display()
             ));
         }

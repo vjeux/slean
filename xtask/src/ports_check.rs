@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  ports-check [--check-objects [--lean-build DIR]]
+pub const USAGE: &str = "  ports-check [--check-objects [--lean-c DIR]]
       Check every crate's `ports.txt` for contradictions (`# compiled` holds or `# unreferenced`
       marks beside an active entry). With `--check-objects`, also run the legacy hybrid-binary
       check against compiled Lean objects in `target/slean/obj`.
@@ -166,17 +166,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("ports-check at {head}: ports.txt clean");
         return Ok(());
     }
-    let lean_build = args
+    // The C the stock toolchain's `lean --c` generated (spec 004 FR30), as `xtask slean` leaves it.
+    let temp = args
         .iter()
-        .position(|a| a == "--lean-build")
+        .position(|a| a == "--lean-c")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target/lean4/build/release/stage1"));
-    let temp = lean_build.join("lib/temp");
+        .unwrap_or_else(|| root.join("target/slean/lean-c"));
     let obj = root.join("target/slean/obj");
     if !obj.is_dir() || !temp.is_dir() {
         return Err(format!(
-            "ports-check needs Lean's C ({}) and its objects ({}): run `cargo xtask lean-build` and `cargo xtask stdlib` first",
+            "ports-check needs Lean's C ({}) and its objects ({}): run `cargo xtask slean --c-init-std` first",
             temp.display(),
             obj.display()
         ));

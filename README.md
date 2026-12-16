@@ -71,12 +71,11 @@ Windows and Linux ARM64 toolchains are not shipped yet.
 
 ## Building from source
 
-Requirements: Rust (stable; `rust-toolchain.toml` selects it), clang, CMake and git.
+Requirements: Rust (stable; `rust-toolchain.toml` selects it), clang, git and elan.
 
 ```bash
 git clone https://github.com/vjeux/slean && cd slean
-cargo xtask lean-deps    # GMP and libuv for Lean's build (skip with their development packages installed)
-cargo xtask lean-build   # Lean v4.36.0 from source
+elan toolchain install leanprover/lean4:v4.36.0   # the Lean release slean builds from (no Lean build)
 cargo xtask slean --lto  # the multi-call binary and a toolchain in target/slean-toolchain
 elan toolchain link slean target/slean-toolchain
 ```

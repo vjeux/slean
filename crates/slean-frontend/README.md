@@ -7,14 +7,11 @@ Lean v4.36.0's frontend is Lean code. Lean's compiler turns it into C, one file 
 ## Building `slean` with the frontend
 
 ```
-https_proxy=... cargo xtask lean-deps   # GMP and libuv, built with clang into target/lean-deps
-cargo xtask lean-build                  # Lean v4.36.0, cloned to target/lean4, built with clang
-cargo xtask slean                       # target/release/slean and target/slean-toolchain
+elan toolchain install leanprover/lean4:v4.36.0   # the Lean release slean builds from
+cargo xtask slean                                  # target/release/slean and target/slean-toolchain
 ```
 
-From a clean clone this takes about 9 minutes on 40 cores. Only `lean-deps` needs the internet.
-
-`cargo xtask slean` does three things. It compiles the generated C of `Init`, `Std`, `Lean`, `LeanExport` and `Lake` (from `target/lean4/build/release/stage1/lib/temp`) against `crates/slean-rt/include/lean/lean.h`, with the flags Lean's build uses plus `-DLEAN_EXPORTING`. Later runs recompile only changed files. It then links `slean` with `Init`, `Std` and `Lean`, which is the code of Lean's `lean` executable. `Lake` and `LeanExport` are built but not linked: Lean keeps them in `libLake_shared`, which `lean` loads only for plugins that need it. Finally it assembles `target/slean-toolchain`, a Lean toolchain directory. Its `bin/lean` is a copy of `slean`; the other executables (`lake`, `clang`, `cadical`, ...) and `lib`/`include` come from elan's official v4.36.0 release, or from the Lean build if elan doesn't have it. Register it with the command `cargo xtask slean` prints:
+There is no Lean build (spec 004 FR30). `cargo xtask slean` builds the Rust crates, compiles Init and Std from the release's IR with slean's AOT backend (the cold tail, spec 002 FR30: zero C; `--c-init-std` compiles the C the release's `lean --c` generates instead), links the multi-call binary, and assembles `target/slean-toolchain`, a Lean toolchain directory whose `bin/lean` is `slean` and whose other executables (`lake`, `clang`, `cadical`, ...) and `lib`/`include` come from elan's v4.36.0 release. Register it with the command `cargo xtask slean` prints:
 
 ```
 elan toolchain link slean target/slean-toolchain

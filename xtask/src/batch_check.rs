@@ -82,14 +82,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    // Lean itself first: a lean-patches change (a new option Lake's loader answers, say) needs
-    // the rebuilt stage (incremental, quick when nothing changed).
-    let lean_build = xtask(&["lean-build"])?;
-    if !lean_build.success() {
-        return Err(format!(
-            "batch-check: `xtask lean-build` failed ({lean_build})"
-        ));
-    }
     let build = xtask(&["slean", &format!("--{kind}")])?;
     if !build.success() {
         return Err(format!(

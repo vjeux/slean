@@ -130,20 +130,20 @@ struct InitStdObjects {
 }
 
 fn init_std_objects(
-    lean_build: &std::path::Path,
+    stock: &std::path::Path,
     minor: slean_version::LeanMinor,
 ) -> Result<InitStdObjects, String> {
-    let modules = crate::stock_lean::modules(lean_build, &["Init", "Std"])?;
+    let modules = crate::stock_lean::modules(stock, &["Init", "Std"])?;
     let mut dirs = std::collections::BTreeMap::new();
     let mut referenced = std::collections::BTreeSet::new();
     for pkg in ["Init", "Std"] {
         let dir = abi_out_dir(minor).join("stock-obj").join(pkg);
-        let archive = lean_build.join("lib/lean").join(format!("lib{pkg}.a"));
+        let archive = stock.join("lib/lean").join(format!("lib{pkg}.a"));
         crate::stock_lean::extract(&archive, &dir, &modules)?;
         dirs.insert(pkg, dir);
     }
     for pkg in ["Init", "Std", "Lean", "Lake", "LeanExport"] {
-        let archive = lean_build.join("lib/lean").join(format!("lib{pkg}.a"));
+        let archive = stock.join("lib/lean").join(format!("lib{pkg}.a"));
         if archive.is_file() {
             for m in crate::symbols::Library::read(&archive)?.members {
                 referenced.extend(m.undefined);
@@ -707,13 +707,12 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// `--exports --lean-build <dir> [--obj <dir>]`: each porting crate's `src/gen/exports.rs` from its
+/// `--exports [--obj <dir>]`: each porting crate's `src/gen/exports.rs` from its
 /// `ports.txt` (`Lean.Decl.name = rust::path`). For every module with a ported function: the
 /// typed entries of its ported functions (`calls::exports`), and forwarders to the original for
 /// the module's other required symbols, its globals and its initializers (port-sigs' raw port), so
 /// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
-/// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
-/// with `lib/temp/libleanshell.a`).
+/// `target/slean/obj`, from `cargo xtask slean`) and the stock toolchain's C++ archives (`LEAN_SYSROOT`).
 /// spec 016 FR44: the registry kind of a hygienic `declare_N` registration, by the function its
 /// init entry calls: a simproc's declaration with its keys (`registerBuiltinSimproc`,
 /// `registerBuiltinDSimproc`) or the attribute adding it to the `simp` or `seval` set; a cbv
@@ -1546,7 +1545,7 @@ fn write_exports(
             .map(PathBuf::from)
     };
     let obj = flag("--obj").unwrap_or_else(|| PathBuf::from("target/slean/obj"));
-    let lean_build = flag("--lean-build").unwrap_or_else(|| sysroot.to_path_buf());
+    let stock = sysroot.to_path_buf();
     // spec 016 FR46: a generated constant may call the runtime's own C symbols.
     lean_abi_gen::calls::constants::set_runtime_symbols(crate::port_sigs::runtime_c_symbols());
     let only: Vec<std::ffi::OsString> = args
@@ -1627,7 +1626,7 @@ fn write_exports(
             );
         }
     };
-    let search = vec![lean_build.join("lib").join("lean")];
+    let search = vec![stock.join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0])?;
     stamp("TypeDb::load", t0);
     let t1 = std::time::Instant::now();
@@ -1670,7 +1669,7 @@ fn write_exports(
     let mut st = slean_term::Local::new(tdb.db.terms());
     let _ = &obj;
     let lean_h_inline: rustc_hash::FxHashSet<String> = {
-        let lean_h = lean_build.join("include/lean/lean.h");
+        let lean_h = stock.join("include/lean/lean.h");
         lean_abi_gen::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
         )
@@ -2312,7 +2311,7 @@ fn write_exports(
             // say (its member of `lib/lean/libInit.a` or `libStd.a`).
             let parts = if let Some(pkg) = init_std_package(module) {
                 if init_std_objs.is_none() {
-                    init_std_objs = Some(init_std_objects(&lean_build, minor)?);
+                    init_std_objs = Some(init_std_objects(&stock, minor)?);
                 }
                 let objs = init_std_objs.as_ref().expect("just set");
                 crate::port_sigs::skeleton_parts(
