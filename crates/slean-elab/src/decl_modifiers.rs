@@ -654,7 +654,7 @@ pub fn term_log_lint_if(
     let core = m.inner().inner();
     let opts = core.ctx().to_cold().options().clone();
     let o = crate::log::linter_options_of(core.env(), opts);
-    if lean_calls::lean::linter::init::get_linter_value(opt, &o) {
+    if crate::linter::entries::get_linter_value(opt, &o) {
         slean_core::rt::log::log_warning_at(m, stx, crate::log::lint_message(opt, stx, msg))?;
     }
     Ok(())

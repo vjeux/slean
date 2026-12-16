@@ -1085,10 +1085,10 @@ pub fn linter_options_of(
 ) -> lean_types::lean::linter::init::LinterOptions {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
-    let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
+    let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let st = slean_core::rt::compat::persistent_ext_get_state(
-        lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+        crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
             .get()
             .clone(),
         ext,
@@ -1141,7 +1141,7 @@ pub fn lint_message(
         MessageData::tagged(
             opt.name().clone(),
             MessageData::tagged(
-                lean_calls::lean::linter::init::LINTER_MESSAGE_TAG
+                crate::lean_globals::lean::linter::init::LINTER_MESSAGE_TAG
                     .get()
                     .clone(),
                 MessageData::compose(msg, disable),
@@ -1158,7 +1158,7 @@ pub fn log_lint_if(
     msg: MessageData,
 ) -> CommandResult<()> {
     let o = command_linter_options(m)?;
-    if lean_calls::lean::linter::init::get_linter_value(opt, &o) {
+    if crate::linter::entries::get_linter_value(opt, &o) {
         log_lint(m, opt, stx, msg)?;
     }
     Ok(())

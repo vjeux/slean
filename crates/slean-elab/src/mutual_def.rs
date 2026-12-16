@@ -1573,7 +1573,7 @@ fn elab_fun_value_telescope(
     // below reports nothing, so its two `hasSorry` walks over the header's type and the whole
     // value (pure) are skipped (spec 023 FR10).
     if !vars.is_empty()
-        && lean_calls::lean::linter::init::get_linter_value(&unused_opt, &linter_opts)
+        && crate::linter::entries::get_linter_value(&unused_opt, &linter_opts)
         && !slean_data::util::sorry::has_sorry(data.r#type())
         && !slean_data::util::sorry::has_sorry(&val)
     {
