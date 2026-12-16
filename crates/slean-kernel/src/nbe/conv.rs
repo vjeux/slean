@@ -17,6 +17,31 @@ enum Status {
     Diff,
 }
 
+/// Which side of a lazy delta step waits for the other to unfold (spec 014 FR34).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Wait {
+    Neither,
+    /// The left side, a built-in `Nat` operation: the right side unfolds.
+    Left,
+    /// The right side, a built-in `Nat` operation: the left side unfolds.
+    Right,
+}
+
+/// spec 014 FR34: a side that applies a built-in `Nat` operation is not evaluated, nor unfolded,
+/// while the other side applies no such operation and can still unfold: unfolding the other side
+/// may land on the same operation, whose arguments then compare without being evaluated
+/// (gruszka-verify's CFSG `totalC`: `List.foldr … [x, y] =?= Nat.add …` evaluated a
+/// 604,800-element enumeration for 23 minutes and 140 GiB before; it takes 12 ms so).
+fn nat_wait(t_op: bool, s_op: bool, t_unfolds: bool, s_unfolds: bool) -> Wait {
+    if t_op && !s_op && s_unfolds {
+        Wait::Left
+    } else if s_op && !t_op && t_unfolds {
+        Wait::Right
+    } else {
+        Wait::Neither
+    }
+}
+
 /// Lean's `compare` on reducibility hints: negative unfolds the left side.
 fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
     use ReducibilityHints::*;
@@ -449,11 +474,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
+    fn lazy_delta_step(
+        &mut self,
+        t_n: &mut V,
+        s_n: &mut V,
+        past: &mut Past,
+        wait: Wait,
+    ) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n, past);
+        let r = self.lazy_delta_step_in(t_n, s_n, past, wait);
         if self.debug {
             self.debug_pairs.pop();
         }
@@ -506,7 +537,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(false)
     }
 
-    fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V, past: &mut Past) -> R<Status> {
+    fn lazy_delta_step_in(
+        &mut self,
+        t_n: &mut V,
+        s_n: &mut V,
+        past: &mut Past,
+        wait: Wait,
+    ) -> R<Status> {
         if crate::trace_delta() {
             let h = |c: &Self, v: V| {
                 let (hd, k) = c.head(v);
@@ -552,6 +589,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 } else {
                     *s_n = self.unfold_whnf_core(*s_n)?;
                 }
+            }
+            (Some(_), Some(hs)) if wait == Wait::Left => {
+                // spec 014 FR34: the left side's `Nat` operation waits for the right side.
+                self.remember(past, true, *s_n, hs);
+                *s_n = self.unfold_whnf_core(*s_n)?;
+            }
+            (Some(ht), Some(_)) if wait == Wait::Right => {
+                self.remember(past, false, *t_n, ht);
+                *t_n = self.unfold_whnf_core(*t_n)?;
             }
             (Some(ht), Some(hs)) => {
                 let c = compare_hints(ht, hs);
@@ -614,21 +660,55 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
             }
+            let mut wait = Wait::Neither;
             if (!self.open(*t_n) && !self.open(*s_n)) || self.eager {
+                let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
+                if t_op || s_op {
+                    wait = nat_wait(
+                        t_op,
+                        s_op,
+                        self.delta_info(*t_n).is_some(),
+                        self.delta_info(*s_n).is_some(),
+                    );
+                }
+                // spec 014 FR34: the same operation on both sides settles on equal arguments,
+                // compared on a small budget before either side is evaluated.
+                if t_op
+                    && s_op
+                    && let (Some((ct, _, _)), Some((cs, _, _))) =
+                        (self.const_head(*t_n), self.const_head(*s_n))
+                    && ct == cs
+                {
+                    let key = pair(*t_n, *s_n);
+                    if !self.deq_fail.contains_key(&key) {
+                        let (t0, s0) = (*t_n, *s_n);
+                        if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
+                            return Ok(Some(true));
+                        }
+                        self.deq_fail.insert(key, ());
+                        self.log(super::region::Undo::DeqFail(key));
+                    }
+                }
                 if self.debug {
                     self.debug_ctx.push("lazy-nat");
                 }
-                let rt = self.reduce_nat(*t_n);
+                let rt = if wait == Wait::Left {
+                    Ok(None)
+                } else {
+                    self.reduce_nat(*t_n)
+                };
                 if self.debug {
                     self.debug_ctx.pop();
                 }
                 if let Some(tv) = rt? {
                     return Ok(Some(self.def_eq_core(tv, *s_n)?));
-                } else if let Some(sv) = self.reduce_nat(*s_n)? {
+                } else if wait != Wait::Right
+                    && let Some(sv) = self.reduce_nat(*s_n)?
+                {
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n, &mut past)? {
+            match self.lazy_delta_step(t_n, s_n, &mut past, wait)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -641,7 +721,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
         let mut past = Past::new();
         loop {
-            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past)? {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, &mut past, Wait::Neither)? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {
@@ -940,6 +1020,27 @@ mod tests {
         assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(p, other, &past).expect("no error"));
+    }
+
+    /// spec 014 FR34: a side applying a built-in `Nat` operation waits while the other side applies
+    /// none and can still unfold; with the same operation on both sides, or nothing left to
+    /// unfold on the other side, neither waits.
+    #[test]
+    fn a_nat_operation_waits_for_the_other_side_to_unfold() {
+        use super::{Wait, nat_wait};
+        assert_eq!(nat_wait(true, false, true, true), Wait::Left);
+        assert_eq!(nat_wait(false, true, true, true), Wait::Right);
+        assert_eq!(
+            nat_wait(true, true, true, true),
+            Wait::Neither,
+            "both are operations"
+        );
+        assert_eq!(
+            nat_wait(true, false, true, false),
+            Wait::Neither,
+            "the other side cannot unfold: evaluate"
+        );
+        assert_eq!(nat_wait(false, false, true, true), Wait::Neither);
     }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's
