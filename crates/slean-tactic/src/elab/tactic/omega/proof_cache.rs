@@ -137,10 +137,20 @@ pub fn fresh_big_literals() -> bool {
     *ON.get_or_init(|| slean_config::tune::<u8>("omega-fresh-big-literals") == Some(1))
 }
 
-/// `build` once per value of `i` in the current run; with [`fresh_big_literals`], only when `i`
-/// fits an `i64` (a bigger one's term holds a big number object, which Lean builds afresh).
+/// Whether the term of the integer `i` holds a big number object: `i` past `i64`, or with
+/// [`fresh_big_literals`] `i64::MIN` too, whose term's natural number, 2^63, is past the boxed
+/// range (`-9223372036854775808`: Int64's least value).
+fn holds_big_number(i: &Int) -> bool {
+    match i.to_i64() {
+        None => true,
+        Some(v) => v == i64::MIN && fresh_big_literals(),
+    }
+}
+
+/// `build` once per value of `i` in the current run; with [`fresh_big_literals`], only when its
+/// term holds no big number object ([`holds_big_number`]), which Lean builds afresh.
 pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
-    if fresh_big_literals() && i.to_i64().is_none() {
+    if fresh_big_literals() && holds_big_number(i) {
         return build();
     }
     let k = int_key(i);
@@ -154,7 +164,7 @@ pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
 
 /// `build` once per value of `c` in the current run, when its integers fit an `i64`.
 pub fn coeffs_expr(c: &Coeffs, build: impl FnOnce() -> Expr) -> Expr {
-    if with_top(|_| ()).is_none() || c.iter().any(|a| a.to_i64().is_none()) {
+    if with_top(|_| ()).is_none() || c.iter().any(holds_big_number) {
         return build();
     }
     let k = coeffs_key(c);
@@ -172,7 +182,7 @@ pub fn constraint_expr(s: &Constraint, build: impl FnOnce() -> Expr) -> Expr {
     if with_top(|_| ()).is_none()
         || [s.lower_bound(), s.upper_bound()]
             .iter()
-            .any(|b| b.get().is_some_and(|a| a.to_i64().is_none()))
+            .any(|b| b.get().is_some_and(holds_big_number))
     {
         return build();
     }
