@@ -1750,6 +1750,7 @@ fn write_exports(
     // spec 002 FR29: the initializer chains the glue writes skip the Init and Std modules that have
     // nothing to initialize (see `flatten_inits`).
     let init_chains = InitChains::new(&env, &search_for_inits(sysroot));
+    let rust_named = crate::link_check::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let _ = &obj;
@@ -2773,7 +2774,15 @@ fn write_exports(
             let _ = writeln!(out, "    forward [");
             // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
             // references its symbol (a compiled original of another module still calls it).
-            for (s, params, ret, comment) in parts.fns.iter().filter(|f| !dead_forward(&f.0, &dead))
+            // spec 002 FR28: the default version links no original at all, so a forward of a
+            // declaration's `l_` symbol is kept only when Rust names it (link-check's pure-Rust
+            // worklist); any other would only shadow the declaration from the interpreter, which
+            // runs its IR instead. An `@[export]` name (`lean_string_intercalate`) stays.
+            for (s, params, ret, comment) in parts
+                .fns
+                .iter()
+                .filter(|f| !dead_forward(&f.0, &dead))
+                .filter(|f| !is_default || !f.0.starts_with("l_") || rust_named.contains(&f.0))
             {
                 let _ = writeln!(
                     out,
