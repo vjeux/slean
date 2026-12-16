@@ -973,6 +973,7 @@ Option.isNone = core_data::init::data::option::basic::option_is_none
 _private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold = core_data::init::data::array::basic::array_foldl_m_unsafe_fold
 _private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold = core_data::init::data::array::basic::array_foldr_m_unsafe_fold
 _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map = core_data::init::data::array::basic::array_map_m_unsafe_map
+_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop = core_data::init::data::array::basic::array_for_in_prime_unsafe_loop
 Std.Format.bracket = core_data::init::data::format::basic::bracket
 Std.Format.bracketFill = core_data::init::data::format::basic::bracket_fill
 Std.Format.defWidth = core_data::init::data::format::basic::def_width

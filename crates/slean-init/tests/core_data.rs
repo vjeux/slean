@@ -1285,9 +1285,29 @@ fn monadic_array_loops_bind_in_leans_order() {
         m.clone(),
         xs(),
         Nat::small(0).into_obj(),
-        step.into_obj(),
+        step.clone().into_obj(),
     ));
     assert_eq!((nat_of(&v), log), (6, vec![1, 2, 3]));
+    // forIn'Unsafe.loop on its own (compiled closed terms partially apply it): from index 1, up to
+    // its bound `sz`, `done` stopping it, or the bound when nothing does
+    let (v, log) = run(arr::array_for_in_prime_unsafe_loop(
+        m.clone(),
+        xs(),
+        step.clone().into_obj(),
+        4,
+        1,
+        Nat::small(0).into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (9, vec![2, 3, 4]));
+    let (v, log) = run(arr::array_for_in_prime_unsafe_loop(
+        m.clone(),
+        xs(),
+        step.into_obj(),
+        3,
+        1,
+        Nat::small(0).into_obj(),
+    ));
+    assert_eq!((nat_of(&v), log), (5, vec![2, 3]));
     // mapM: squares, in order
     let sq = Closure::from_fn(1, |a| {
         let x = nat_of(&a[0]);

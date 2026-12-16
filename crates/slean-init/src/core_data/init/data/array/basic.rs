@@ -202,18 +202,21 @@ pub fn array_filter_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>, start: &Nat, st
     )
 }
 
-/// `forIn'Unsafe.loop as f i b`.
-fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, i: usize, b: Obj) -> Obj {
+/// `forIn'Unsafe.loop as f sz i b`: from the `i`th element up to `sz` (the array's size, which
+/// `forIn'Unsafe` reads once and the loop takes as its bound).
+fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, sz: usize, i: usize, b: Obj) -> Obj {
     let ops = Ops { inst };
-    if i >= xs.len() {
+    if i >= sz {
         return ops.pure(b);
     }
+    // `as.uget i lcProof`: `sz` is the array's size for every call `forIn'Unsafe` makes.
     let a = xs.as_slice()[i].clone();
     let x = Closure::cast_ref(&f).apply3(a, Obj::boxed(0), b);
     let caps = vec![
         ops.inst.clone(),
         xs.into_obj(),
         f,
+        Nat::small(sz).into_obj(),
         Nat::small(i + 1).into_obj(),
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
@@ -229,6 +232,7 @@ fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, i: usize, b: Obj) -> Obj {
                 LArray::from_obj(c[1].clone()),
                 c[2].clone(),
                 usize_of(&c[3]),
+                usize_of(&c[4]),
                 b,
             )
         }
@@ -236,9 +240,22 @@ fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, i: usize, b: Obj) -> Obj {
     ops.bind(x, k)
 }
 
+/// `Array.forIn'Unsafe.loop` (private; compiled code's closed terms partially apply it).
+pub fn array_for_in_prime_unsafe_loop(
+    inst: Monad<Obj>,
+    xs: LArray<Obj>,
+    f: Obj,
+    sz: usize,
+    i: usize,
+    b: Obj,
+) -> Obj {
+    for_in_loop(inst.into_obj(), xs, f, sz, i, b)
+}
+
 /// `Array.forIn'Unsafe as b f`.
 pub fn array_for_in_prime_unsafe(inst: Monad<Obj>, xs: LArray<Obj>, b: Obj, f: Obj) -> Obj {
-    for_in_loop(inst.into_obj(), xs, f, 0, b)
+    let sz = xs.len();
+    for_in_loop(inst.into_obj(), xs, f, sz, 0, b)
 }
 
 /// `mapMUnsafe.map f sz i bs`: `bs[i:sz]` replaced by their images.
