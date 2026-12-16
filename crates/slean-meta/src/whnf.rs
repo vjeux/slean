@@ -1050,7 +1050,10 @@ pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option
     }) else {
         return Ok(None);
     };
-    let idx = num_params + i;
+    // An index past a machine word (`nat_usize`'s `usize::MAX`) is past every field.
+    let Some(idx) = num_params.checked_add(i) else {
+        return Ok(None);
+    };
     if idx >= num_args {
         return Ok(None);
     }

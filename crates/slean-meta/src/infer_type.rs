@@ -301,17 +301,13 @@ pub fn infer_const_type(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaRe
     }
 }
 
-/// `inferProjType structName idx e`.
-fn infer_proj_type(
-    m: &mut MetaM<'_>,
-    struct_name: &Name,
-    idx: usize,
-    e: &Expr,
-) -> MetaResult<Expr> {
+/// `inferProjType structName idx e`. The index is any natural number: one past the
+/// constructor's fields (a machine word or not) is the "invalid projection" error.
+fn infer_proj_type(m: &mut MetaM<'_>, struct_name: &Name, idx: &Nat, e: &Expr) -> MetaResult<Expr> {
     let struct_type = m.infer_type(e.clone())?;
     let struct_type = m.whnf(struct_type)?;
     let failed = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
-        let p = Expr::proj(struct_name.clone(), Nat::small(idx), e.clone());
+        let p = Expr::proj(struct_name.clone(), idx.clone(), e.clone());
         throw(
             m,
             m!(
@@ -338,7 +334,8 @@ fn infer_proj_type(
     }
     let ctor = Expr::r#const(ctor_val.to_constant_val().name().clone(), struct_lvls);
     let mut ctor_type = infer_app_type(m, &ctor, &LArray::from_vec(args[..num_params].to_vec()))?;
-    for i in 0..idx {
+    // An index past the fields stops at the first type that is no `∀`.
+    for i in 0..idx.to_small().unwrap_or(usize::MAX) {
         ctor_type = m.whnf(ctor_type)?;
         match ctor_type.view() {
             ExprView::ForallE { body, .. } => {
@@ -584,12 +581,8 @@ fn infer(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
             idx,
             r#struct,
         } => {
-            let (n, i, s) = (
-                type_name.clone(),
-                idx.to_small().unwrap_or(usize::MAX),
-                r#struct.clone(),
-            );
-            check_infer_type_cache(m, e, |m| infer_proj_type(m, &n, i, &s))
+            let (n, i, s) = (type_name.clone(), idx.clone(), r#struct.clone());
+            check_infer_type_cache(m, e, |m| infer_proj_type(m, &n, &i, &s))
         }
         ExprView::App { .. } => check_infer_type_cache(m, e, |m| {
             infer_app_type(m, e.get_app_fn(), &LArray::from_vec(e.get_app_args()))
@@ -1226,7 +1219,7 @@ pub mod exports {
         idx: Nat,
         e: Expr,
     ) -> MetaResult<Expr> {
-        super::infer_proj_type(m, &struct_name, usize_of(&idx), &e)
+        super::infer_proj_type(m, &struct_name, &idx, &e)
     }
     pub fn throw_type_expected_obj(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_type_expected(m, &ty)
