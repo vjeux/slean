@@ -1428,12 +1428,14 @@ fn check_tree(dir: &Path, bundled_cc: bool) -> Result<(), String> {
         &UNBUNDLED_HELPER_TOOLS
     };
     for b in SLEAN_BINARIES.iter().chain(helpers.iter()) {
-        // `leanmake` is a shell script without `.exe` in stock Windows Lean releases.
-        let bin_name = if cfg!(windows) && *b != "leanmake" {
-            format!("{b}.exe")
-        } else {
-            (*b).to_string()
-        };
+        // `leanmake` is a shell script without `.exe` in stock Windows Lean releases, and slean's own
+        // tool (`leanmake.exe`, spec 035 FR4) in a release with nothing from stock.
+        let bin_name =
+            if cfg!(windows) && (*b != "leanmake" || dir.join("bin/leanmake.exe").exists()) {
+                format!("{b}.exe")
+            } else {
+                (*b).to_string()
+            };
         let p = dir.join("bin").join(&bin_name);
         let md = std::fs::symlink_metadata(&p)
             .map_err(|_| format!("no bin/{bin_name} (spec 035 FR4)"))?;
@@ -2435,7 +2437,9 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             None,
         ),
     ]);
-    if cfg!(unix) {
+    // On Windows once its libraries are slean's DLLs (spec 035 FR10): the executable loads
+    // `libleanshared.dll` and the export DLLs from the toolchain's `bin`, first on its `PATH`.
+    if cfg!(unix) || windows_libs_are_sleans(tc).is_ok() {
         steps.extend([
             (
                 "lake build (an executable importing Lean)",
