@@ -4,6 +4,7 @@
 //! (the libuv version Lean v4.36.0 bundles).
 
 use crate::abi;
+use crate::frame::{Borrowed, Owned, errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use std::cell::RefCell;
@@ -1201,30 +1202,20 @@ pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> l
     lean_box(0)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked name; `getenv`'s result, when not null, is a NUL-terminated string,
-    // copied into a fresh `some` before anything can change the environment on this thread.
-    unsafe {
-        let Some(name) = c_path(var) else {
-            return lean_box(0);
-        };
-        // v4.37 (spec 036 FR3): a name that cannot be a variable's (empty, or with `=`) has none.
-        if slean_version::LEAN_MINOR >= 37 && !is_env_var_name(core::ffi::CStr::from_ptr(name)) {
-            return lean_box(0);
-        }
-        let v = libc::getenv(name);
-        if v.is_null() {
-            lean_box(0)
-        } else {
-            let r = lean_alloc_ctor(1, 1, 0);
-            lean_ctor_set(
-                r,
-                0,
-                crate::string::mk_string_from_bytes(core::ffi::CStr::from_ptr(v).to_bytes()),
-            );
-            r
-        }
+#[abi(frame)]
+pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
+    let name = var.str_bytes().expect("a String");
+    // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
+    if name.contains(&0) {
+        return Owned::none();
+    }
+    // v4.37 (spec 036 FR3): a name that cannot be a variable's (empty, or with `=`) has none.
+    if slean_version::LEAN_MINOR >= 37 && (name.is_empty() || name.contains(&b'=')) {
+        return Owned::none();
+    }
+    match std::env::var_os(path_str(name).as_ref()) {
+        Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
+        None => Owned::none(),
     }
 }
 
@@ -1245,8 +1236,8 @@ pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
     for f in hooks.into_iter().rev() {
         f();
     }
-    // SAFETY: `exit` runs the C library's exit handlers and ends the process.
-    unsafe { libc::exit(code as c_int) }
+    // the C library's `exit`: its exit handlers run, and the process ends
+    std::process::exit(c_int::from(code))
 }
 
 #[abi]
@@ -1344,32 +1335,22 @@ pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_app_path() -> lean_obj_res {
-    // SAFETY: fresh strings and results.
-    unsafe {
-        match std::env::current_exe() {
-            Ok(p) => {
-                let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
-                lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                    p.as_os_str().as_encoded_bytes(),
-                ))
-            }
-            Err(_) => io_result_mk_error_str("failed to locate application"),
+#[abi(frame)]
+pub fn lean_io_app_path() -> Owned {
+    match std::env::current_exe() {
+        Ok(p) => {
+            let p = app_path_as(p, APP_NAME.get().map(|n| n.as_os_str()));
+            Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes()))
         }
+        Err(_) => Owned::io_user_error("failed to locate application"),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_current_dir() -> lean_obj_res {
-    // SAFETY: fresh strings and results.
-    unsafe {
-        match std::env::current_dir() {
-            Ok(p) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                p.as_os_str().as_encoded_bytes(),
-            )),
-            Err(_) => io_result_mk_error_str("failed to retrieve current working directory"),
-        }
+#[abi(frame)]
+pub fn lean_io_current_dir() -> Owned {
+    match std::env::current_dir() {
+        Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
+        Err(_) => Owned::io_user_error("failed to retrieve current working directory"),
     }
 }
 
@@ -1496,96 +1477,27 @@ pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean
 }
 
 /// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_read_dir(dirname: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked path; O2: each entry takes a new reference to the borrowed directory
-    // name.
-    unsafe {
-        let Some(p) = c_path(dirname) else {
-            return embedded_nul_error(dirname);
-        };
-        #[cfg(unix)]
-        {
-            let dp = libc::opendir(p);
-            if dp.is_null() {
-                return io_error_errno(dirname);
-            }
-            let mut arr = lean_alloc_array(0, 0);
-            loop {
-                let entry = libc::readdir(dp);
-                if entry.is_null() {
-                    break;
-                }
-                let name = core::ffi::CStr::from_ptr((*entry).d_name.as_ptr()).to_bytes();
-                if name == b"." || name == b".." {
-                    continue;
-                }
-                let e = lean_alloc_ctor(0, 2, 0);
-                lean_inc(dirname);
-                lean_ctor_set(e, 0, dirname);
-                lean_ctor_set(e, 1, crate::string::mk_string_from_bytes(name));
-                arr = lean_array_push(arr, e);
-            }
-            libc::closedir(dp);
-            lean_io_result_mk_ok(arr)
-        }
-        #[cfg(windows)]
-        {
-            let _ = p;
-            let dir_s = String::from_utf8_lossy(lean_string_bytes(dirname));
-            let rd = match std::fs::read_dir(dir_s.as_ref()) {
-                Ok(r) => r,
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    return lean_io_result_mk_error(lean_decode_io_error(code, dirname));
-                }
-            };
-            let mut arr = lean_alloc_array(0, 0);
-            for entry in rd {
-                let Ok(entry) = entry else { continue };
-                let name = entry.file_name();
-                let name = name.to_string_lossy();
-                let e = lean_alloc_ctor(0, 2, 0);
-                lean_inc(dirname);
-                lean_ctor_set(e, 0, dirname);
-                lean_ctor_set(e, 1, crate::string::mk_string(&name));
-                arr = lean_array_push(arr, e);
-            }
-            lean_io_result_mk_ok(arr)
-        }
-    }
-}
-
-unsafe fn timespec_to_obj(sec: i64, nsec: i64) -> lean_obj_res {
-    // SAFETY: a fresh constructor of one object field and 4 scalar bytes, all set.
-    unsafe {
-        let o = lean_alloc_ctor(0, 1, 4);
-        lean_ctor_set(o, 0, lean_int64_to_int(sec));
-        lean_ctor_set_uint32(o, 8, nsec as u32);
-        o
-    }
-}
-
-/// `IO.FS.Metadata`: accessed, modified, byteSize, (nlink), type.
-#[cfg(unix)]
-unsafe fn metadata_core(st: &libc::stat) -> lean_obj_res {
-    // SAFETY: a fresh `Metadata` (two objects, two `UInt64`s and a `UInt8`), every field set.
-    unsafe {
-        let m = lean_alloc_ctor(0, 2, 2 * 8 + 1);
-        lean_ctor_set(m, 0, timespec_to_obj(st.st_atime, st.st_atime_nsec));
-        lean_ctor_set(m, 1, timespec_to_obj(st.st_mtime, st.st_mtime_nsec));
-        lean_ctor_set_uint64(m, 16, st.st_size as u64);
-        lean_ctor_set_uint64(m, 24, u64::from(st.st_nlink));
-        let fmt = st.st_mode & libc::S_IFMT;
-        let ty = match fmt {
-            libc::S_IFDIR => 0,
-            libc::S_IFREG => 1,
-            libc::S_IFLNK => 2,
-            _ => 3,
-        };
-        lean_ctor_set_uint8(m, 32, ty);
-        lean_io_result_mk_ok(m)
-    }
+#[abi(frame)]
+pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
+    let path = match fs_path(dirname) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
+    let rd = match std::fs::read_dir(path.as_ref()) {
+        Ok(rd) => rd,
+        Err(e) => return Owned::io_os_error(errno_of(&e), Some(&dirname)),
+    };
+    let entries = rd
+        // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
+        .filter_map(Result::ok)
+        .map(|entry| {
+            // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
+            let name = Owned::string(entry.file_name().as_encoded_bytes());
+            Owned::ctor(0, vec![dirname.to_owned(), name], &[])
+        })
+        .collect();
+    Owned::io_ok(Owned::array(entries))
 }
 
 #[cfg(windows)]
@@ -1597,188 +1509,130 @@ fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
     (sec, nsec)
 }
 
-unsafe fn stat_common(filename: b_lean_obj_arg, follow: bool) -> lean_obj_res {
-    // SAFETY: IO3: a checked path; builds a fresh `Metadata` on success.
-    unsafe {
-        let Some(p) = c_path(filename) else {
-            return embedded_nul_error(filename);
-        };
-        #[cfg(unix)]
-        {
-            let mut st: libc::stat = core::mem::zeroed();
-            let r = if follow {
-                libc::stat(p, &mut st)
+/// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
+/// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
+fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
+    let path = match fs_path(filename) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    let md = if follow {
+        std::fs::metadata(path.as_ref())
+    } else {
+        std::fs::symlink_metadata(path.as_ref())
+    };
+    let (accessed, modified, size, nlink, ty) = match md {
+        Ok(md) => {
+            let ft = md.file_type();
+            let ty: u8 = if ft.is_symlink() {
+                2
+            } else if ft.is_dir() {
+                0
+            } else if ft.is_file() {
+                1
             } else {
-                libc::lstat(p, &mut st)
+                3
             };
-            if r < 0 {
-                let e = errno();
-                // spec 038 FR2: a file slean serves, the file system lacking it: a regular file.
-                match (e == libc::ENOENT)
-                    .then(|| virtual_file(lean_string_bytes(filename), true))
-                    .flatten()
-                {
-                    Some(v) => {
-                        st.st_mode = libc::S_IFREG | 0o444;
-                        st.st_nlink = 1;
-                        st.st_size = v.size as libc::off_t;
-                        st.st_mtime = v.mtime_sec as libc::time_t;
-                        st.st_mtime_nsec = v.mtime_nsec as _;
-                        st.st_atime = st.st_mtime;
-                        st.st_atime_nsec = st.st_mtime_nsec;
-                        metadata_core(&st)
-                    }
-                    None => lean_io_result_mk_error(lean_decode_uv_error(-e, filename)),
+            #[cfg(unix)]
+            let (a, m, nlink) = {
+                use std::os::unix::fs::MetadataExt;
+                (
+                    (md.atime(), md.atime_nsec()),
+                    (md.mtime(), md.mtime_nsec()),
+                    md.nlink(),
+                )
+            };
+            #[cfg(windows)]
+            let (a, m, nlink) = {
+                use std::os::windows::fs::MetadataExt;
+                (
+                    filetime_to_unix(md.last_access_time()),
+                    filetime_to_unix(md.last_write_time()),
+                    1u64,
+                )
+            };
+            (a, m, md.len(), nlink, ty)
+        }
+        Err(e) => {
+            // spec 038 FR2: a file slean serves, the file system lacking it: a regular file.
+            let v = (e.kind() == std::io::ErrorKind::NotFound)
+                .then(|| virtual_file(filename.str_bytes().unwrap_or_default(), true))
+                .flatten();
+            match v {
+                Some(v) => {
+                    let t = (v.mtime_sec, i64::from(v.mtime_nsec));
+                    (t, t, v.size, 1, 1)
                 }
-            } else {
-                metadata_core(&st)
+                None => return Owned::io_uv_error(errno_of(&e), &filename),
             }
         }
-        #[cfg(windows)]
-        {
-            let _ = p;
-            use std::os::windows::fs::MetadataExt;
-            let raw = String::from_utf8_lossy(lean_string_bytes(filename));
-            let md = if follow {
-                std::fs::metadata(raw.as_ref())
-            } else {
-                std::fs::symlink_metadata(raw.as_ref())
-            };
-            let ((asec, ansec), (msec, mnsec), size, ty) = match md {
-                Ok(md) => {
-                    let ft = md.file_type();
-                    let ty = if ft.is_symlink() {
-                        2
-                    } else if ft.is_dir() {
-                        0
-                    } else if ft.is_file() {
-                        1
-                    } else {
-                        3
-                    };
-                    (
-                        filetime_to_unix(md.last_access_time()),
-                        filetime_to_unix(md.last_write_time()),
-                        md.file_size(),
-                        ty,
-                    )
-                }
-                Err(e) => {
-                    // spec 038 FR2: a file slean serves, the file system lacking it: a regular file.
-                    let v = (e.kind() == std::io::ErrorKind::NotFound)
-                        .then(|| virtual_file(raw.as_bytes(), true))
-                        .flatten();
-                    match v {
-                        Some(v) => {
-                            let t = (v.mtime_sec, i64::from(v.mtime_nsec));
-                            (t, t, v.size, 1)
-                        }
-                        None => {
-                            let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                            return lean_io_result_mk_error(lean_decode_uv_error(-code, filename));
-                        }
-                    }
-                }
-            };
-            let m = lean_alloc_ctor(0, 2, 2 * 8 + 1);
-            lean_ctor_set(m, 0, timespec_to_obj(asec, ansec));
-            lean_ctor_set(m, 1, timespec_to_obj(msec, mnsec));
-            lean_ctor_set_uint64(m, 16, size);
-            lean_ctor_set_uint64(m, 24, 1);
-            lean_ctor_set_uint8(m, 32, ty);
-            lean_io_result_mk_ok(m)
-        }
+    };
+    // `IO.FS.SystemTime`: seconds (an `Int`) and nanoseconds (a `UInt32`)
+    let time = |(sec, nsec): (i64, i64)| {
+        Owned::ctor(0, vec![Owned::int(sec)], &(nsec as u32).to_ne_bytes())
+    };
+    let mut scalars = Vec::with_capacity(2 * 8 + 1);
+    scalars.extend_from_slice(&size.to_ne_bytes());
+    scalars.extend_from_slice(&nlink.to_ne_bytes());
+    scalars.push(ty);
+    Owned::io_ok(Owned::ctor(
+        0,
+        vec![time(accessed), time(modified)],
+        &scalars,
+    ))
+}
+
+#[abi(frame)]
+pub fn lean_io_metadata(filename: Borrowed<'_>) -> Owned {
+    stat_common(filename, true)
+}
+
+#[abi(frame)]
+pub fn lean_io_symlink_metadata(filename: Borrowed<'_>) -> Owned {
+    stat_common(filename, false)
+}
+
+#[abi(frame)]
+pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
+    let path = match fs_path(p) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // `mkdir` with mode 0777 on Unix (std's `create_dir`)
+    match std::fs::create_dir(path.as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed name passes on borrowed.
-    unsafe { stat_common(filename, true) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_symlink_metadata(filename: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: the borrowed name passes on borrowed.
-    unsafe { stat_common(filename, false) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_create_dir(p: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked path.
-    unsafe {
-        let Some(s) = c_path(p) else {
-            return embedded_nul_error(p);
-        };
-        #[cfg(unix)]
-        {
-            if libc::mkdir(s, 0o777) == 0 {
-                lean_io_result_mk_ok(lean_box(0))
-            } else {
-                io_error_errno(p)
-            }
-        }
-        #[cfg(windows)]
-        {
-            let _ = s;
-            let raw = String::from_utf8_lossy(lean_string_bytes(p));
-            match std::fs::create_dir(raw.as_ref()) {
-                Ok(()) => lean_io_result_mk_ok(lean_box(0)),
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    lean_io_result_mk_error(lean_decode_io_error(code, p))
-                }
-            }
-        }
+#[abi(frame)]
+pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
+    let path = match fs_path(p) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    match std::fs::remove_dir(path.as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&p)),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_remove_dir(p: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked path.
-    unsafe {
-        let Some(s) = c_path(p) else {
-            return embedded_nul_error(p);
-        };
-        if libc::rmdir(s) == 0 {
-            lean_io_result_mk_ok(lean_box(0))
-        } else {
-            io_error_errno(p)
+#[abi(frame)]
+pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
+    let (f, t) = match (fs_path(from), fs_path(to)) {
+        (Ok(f), Ok(t)) => (f, t),
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
+    // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
+    match std::fs::rename(f.as_ref(), t.as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => {
+            // the error names "`from` and/or `to`"
+            let mut both = from.str_bytes().unwrap_or_default().to_vec();
+            both.extend_from_slice(b" and/or ");
+            both.extend_from_slice(to.str_bytes().unwrap_or_default());
+            Owned::io_os_error(errno_of(&e), Some(&Owned::string(&both)))
         }
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_rename(
-    from: b_lean_obj_arg,
-    to: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: IO3: checked paths; O2: the error's combined name is fresh, borrowed by the decoder
-    // and released after.
-    unsafe {
-        let Some(f) = c_path(from) else {
-            return embedded_nul_error(from);
-        };
-        let Some(t) = c_path(to) else {
-            return embedded_nul_error(to);
-        };
-        #[cfg(unix)]
-        if libc::rename(f, t) == 0 {
-            return lean_io_result_mk_ok(lean_box(0));
-        }
-        #[cfg(windows)]
-        {
-            let _ = (f, t);
-            use windows_sys::Win32::Foundation::GetLastError;
-            use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MoveFileExW};
-            let fw = utf16_path(lean_string_bytes(from));
-            let tw = utf16_path(lean_string_bytes(to));
-            if MoveFileExW(fw.as_ptr(), tw.as_ptr(), MOVEFILE_REPLACE_EXISTING) != 0 {
-                return lean_io_result_mk_ok(lean_box(0));
-            }
-            *crate::os::errno_location() = win32_to_errno(GetLastError());
-        }
-        rename_error(from, to)
     }
 }
 
@@ -1856,40 +1710,15 @@ slean_version::if_ge_4_37! {
 }
 
 /// `hardLink (orig link : @& FilePath) : IO Unit`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_hard_link(
-    orig: b_lean_obj_arg,
-    link: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: IO3: checked paths.
-    unsafe {
-        let Some(o) = c_path(orig) else {
-            return embedded_nul_error(orig);
-        };
-        let Some(l) = c_path(link) else {
-            return embedded_nul_error(link);
-        };
-        #[cfg(unix)]
-        {
-            if libc::link(o, l) == 0 {
-                lean_io_result_mk_ok(lean_box(0))
-            } else {
-                lean_io_result_mk_error(lean_decode_uv_error(-errno(), orig))
-            }
-        }
-        #[cfg(windows)]
-        {
-            let _ = (o, l);
-            let orig_s = String::from_utf8_lossy(lean_string_bytes(orig));
-            let link_s = String::from_utf8_lossy(lean_string_bytes(link));
-            match std::fs::hard_link(orig_s.as_ref(), link_s.as_ref()) {
-                Ok(()) => lean_io_result_mk_ok(lean_box(0)),
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    lean_io_result_mk_error(lean_decode_uv_error(-code, orig))
-                }
-            }
-        }
+#[abi(frame)]
+pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
+    let (o, l) = match (fs_path(orig), fs_path(link)) {
+        (Ok(o), Ok(l)) => (o, l),
+        (Err(e), _) | (_, Err(e)) => return e,
+    };
+    match std::fs::hard_link(o.as_ref(), l.as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_uv_error(errno_of(&e), &orig),
     }
 }
 
@@ -2076,18 +1905,15 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempdir() -> lean_obj_res {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_remove_file(filename: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked path.
-    unsafe {
-        let Some(p) = c_path(filename) else {
-            return embedded_nul_error(filename);
-        };
-        if libc::unlink(p) == 0 {
-            lean_io_result_mk_ok(lean_box(0))
-        } else {
-            lean_io_result_mk_error(lean_decode_uv_error(-errno(), filename))
-        }
+#[abi(frame)]
+pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    match std::fs::remove_file(p.as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_uv_error(errno_of(&e), &filename),
     }
 }
 
@@ -2114,46 +1940,23 @@ pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) 
 // ---------------------------------------------------------------------------------------------
 // Process information (`src/runtime/process.cpp`)
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_get_current_dir() -> lean_obj_res {
-    // SAFETY: IO3: returns a fresh string with the process's current working directory.
-    unsafe {
-        #[cfg(unix)]
-        {
-            let mut buf = [0 as c_char; libc::PATH_MAX as usize];
-            if libc::getcwd(buf.as_mut_ptr(), buf.len()).is_null() {
-                io_error_errno(core::ptr::null_mut())
-            } else {
-                lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                    core::ffi::CStr::from_ptr(buf.as_ptr()).to_bytes(),
-                ))
-            }
-        }
-        #[cfg(windows)]
-        {
-            match std::env::current_dir() {
-                Ok(p) => lean_io_result_mk_ok(crate::string::mk_string(&p.to_string_lossy())),
-                Err(e) => {
-                    let code = win32_to_errno(e.raw_os_error().unwrap_or(0) as u32);
-                    lean_io_result_mk_error(lean_decode_io_error(code, core::ptr::null_mut()))
-                }
-            }
-        }
+#[abi(frame)]
+pub fn lean_io_process_get_current_dir() -> Owned {
+    // `getcwd` on Unix (std's `current_dir`)
+    match std::env::current_dir() {
+        Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
+        Err(e) => Owned::io_os_error(errno_of(&e), None),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_process_set_current_dir(
-    path: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: IO3: the borrowed string's bytes, which a NUL follows (an embedded NUL ends the
-    // path early, as in Lean).
-    unsafe {
-        if libc::chdir(lean_string_cstr(path) as *const c_char) == 0 {
-            lean_io_result_mk_ok(lean_box(0))
-        } else {
-            io_error_errno(path)
-        }
+#[abi(frame)]
+pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
+    // an embedded NUL ends the path, as `chdir` of the string's C string in Lean's runtime
+    let bytes = path.str_bytes().expect("a String");
+    let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
+    match std::env::set_current_dir(path_str(bytes).as_ref()) {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
     }
 }
 
@@ -2518,4 +2321,19 @@ mod app_path_tests {
             assert_eq!(name(r"C:\toolchain\bin\lean.exe"), None);
         }
     }
+}
+
+/// A Lean string's bytes as a path or variable name (valid UTF-8, as every Lean string; any other
+/// byte replaced).
+fn path_str(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    String::from_utf8_lossy(bytes)
+}
+
+/// The path a borrowed `FilePath` string names, or the `IO` error of one holding a NUL byte.
+fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
+    let bytes = p.str_bytes().expect("a String");
+    if bytes.contains(&0) {
+        return Err(Owned::io_embedded_nul(p));
+    }
+    Ok(path_str(bytes))
 }

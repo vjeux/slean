@@ -88,6 +88,13 @@ impl Drop for Owned {
     }
 }
 
+impl FromC for Owned {
+    type C = lean_obj_arg;
+    unsafe fn from_c(c: lean_obj_arg) -> Self {
+        Owned(c)
+    }
+}
+
 impl IntoC for Owned {
     type C = lean_obj_res;
     fn into_c(self) -> lean_obj_res {
@@ -131,4 +138,161 @@ pub fn external_class<T: External>() -> *mut lean_external_class {
 /// `External::class` with the class registered on first use in `cell` (a static of the type's).
 pub fn class_once<T: External>(cell: &std::sync::OnceLock<usize>) -> *mut lean_external_class {
     *cell.get_or_init(|| external_class::<T>() as usize) as *mut lean_external_class
+}
+
+/// An object a framed entry can name to the runtime (an error's file name): a borrowed one or an
+/// owned one, live for the call.
+pub trait AsObj: sealed::Sealed {
+    #[doc(hidden)]
+    fn obj(&self) -> *mut lean_object;
+}
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for super::Borrowed<'_> {}
+    impl Sealed for super::Owned {}
+}
+
+impl AsObj for Borrowed<'_> {
+    fn obj(&self) -> *mut lean_object {
+        self.0
+    }
+}
+
+impl AsObj for Owned {
+    fn obj(&self) -> *mut lean_object {
+        self.0
+    }
+}
+
+impl Borrowed<'_> {
+    /// A new reference to the object.
+    pub fn to_owned(self) -> Owned {
+        // SAFETY: a live object (the frame's contract) gets one more reference, which the `Owned`
+        // holds.
+        unsafe { lean_inc(self.0) };
+        Owned(self.0)
+    }
+}
+
+impl<'a> Borrowed<'a> {
+    /// A string object's bytes, without its terminating NUL (`None` for any other object).
+    pub fn str_bytes(self) -> Option<&'a [u8]> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object (the frame's contract) whose header reads; a string's bytes
+        // live as long as the borrow.
+        unsafe { (lean_ptr_tag(self.0) == LeanString as u8).then(|| lean_string_bytes(self.0)) }
+    }
+}
+
+impl Owned {
+    /// A new string of `bytes` (invalid UTF-8 replaced, as `crate::string::mk_string_from_bytes`).
+    pub fn string(bytes: &[u8]) -> Owned {
+        Owned(crate::string::mk_string_from_bytes(bytes))
+    }
+
+    /// A new constructor object of `tag` with the object fields `objs` and the scalar area `scalars`
+    /// (its bytes as Lean lays them out after the object fields: `lean_ctor_set_uint64(o, 8 *
+    /// objs.len() + k, _)` is `scalars[k..k + 8]`).
+    pub fn ctor(tag: u8, objs: Vec<Owned>, scalars: &[u8]) -> Owned {
+        let n = objs.len();
+        // SAFETY: a fresh constructor of `n` object fields, each taking its value's reference, and
+        // `scalars.len()` scalar bytes after them, each written.
+        unsafe {
+            let o = lean_alloc_ctor(u32::from(tag), n as u32, scalars.len() as u32);
+            for (i, v) in objs.into_iter().enumerate() {
+                lean_ctor_set(o, i as u32, v.into_raw());
+            }
+            let area = lean_ctor_obj_cptr(o).add(n) as *mut u8;
+            core::ptr::copy_nonoverlapping(scalars.as_ptr(), area, scalars.len());
+            Owned(o)
+        }
+    }
+
+    /// A new array of `items`.
+    pub fn array(items: Vec<Owned>) -> Owned {
+        let n = items.len();
+        // SAFETY: a fresh array of size and capacity `n`, each slot taking its value's reference.
+        unsafe {
+            let a = lean_alloc_array(n, n);
+            for (i, v) in items.into_iter().enumerate() {
+                *lean_array_cptr(a).add(i) = v.into_raw();
+            }
+            Owned(a)
+        }
+    }
+
+    /// The `Int` `v`.
+    pub fn int(v: i64) -> Owned {
+        Owned(lean_int64_to_int(v))
+    }
+
+    /// `Option.none` (as any constructor without fields: `box(0)`).
+    pub fn none() -> Owned {
+        Owned(lean_box(0))
+    }
+
+    /// `Option.some v`.
+    pub fn some(v: Owned) -> Owned {
+        // SAFETY: a fresh constructor of one field, which takes `v`'s reference.
+        unsafe {
+            let o = lean_alloc_ctor(1, 1, 0);
+            lean_ctor_set(o, 0, v.into_raw());
+            Owned(o)
+        }
+    }
+
+    /// An `IO` success holding `v`.
+    pub fn io_ok(v: Owned) -> Owned {
+        // SAFETY: a fresh result taking `v`'s reference.
+        Owned(unsafe { lean_io_result_mk_ok(v.into_raw()) })
+    }
+
+    /// An `IO` success of `()`.
+    pub fn io_unit() -> Owned {
+        Self::io_ok(Owned(lean_box(0)))
+    }
+
+    /// An `IO` error with the user message `msg`.
+    pub fn io_user_error(msg: &str) -> Owned {
+        Owned(crate::io::io_result_mk_error_str(msg))
+    }
+
+    /// An `IO` error decoded from the OS error `code` (an `errno`) about the file `name`, if any
+    /// (`lean_decode_io_error`).
+    pub fn io_os_error(code: i32, name: Option<&dyn AsObj>) -> Owned {
+        let name = name.map_or(core::ptr::null_mut(), |n| n.obj());
+        // SAFETY: the decoder borrows `name`, live for the call (null: none); a fresh result takes
+        // the error.
+        Owned(unsafe { lean_io_result_mk_error(crate::io::lean_decode_io_error(code, name)) })
+    }
+
+    /// An `IO` error decoded from the OS error `code` by libuv's decoder (`lean_decode_uv_error` of
+    /// `-code`) about the file `name`.
+    pub fn io_uv_error(code: i32, name: &dyn AsObj) -> Owned {
+        // SAFETY: as `io_os_error`.
+        Owned(unsafe {
+            lean_io_result_mk_error(crate::io::lean_decode_uv_error(-code, name.obj()))
+        })
+    }
+
+    /// The `IO` error of a file name holding a NUL byte.
+    pub fn io_embedded_nul(name: Borrowed<'_>) -> Owned {
+        // SAFETY: the error takes a reference to the borrowed name (`embedded_nul_error`).
+        Owned(unsafe { crate::io::embedded_nul_error(name.0) })
+    }
+}
+
+/// The `errno` of an OS error of `std` (a Win32 error mapped to its `errno`, as Lean's runtime).
+pub fn errno_of(e: &std::io::Error) -> i32 {
+    #[cfg(unix)]
+    {
+        e.raw_os_error().unwrap_or(libc::EIO)
+    }
+    #[cfg(windows)]
+    {
+        crate::io::win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
+    }
 }
