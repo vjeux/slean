@@ -342,6 +342,26 @@ fn keyword_core_go_with(
     failure: impl FnOnce(&LString, State) -> State,
     success: impl FnOnce(&LString, State) -> State,
 ) -> State {
+    // An ASCII keyword (every keyword of the header) at a scalar position: the input continues
+    // with the rest of `k` when its bytes do (a character of the input that is not ASCII never
+    // equals one of `k`'s, nor does a byte inside one).
+    if let (Some(i0), Some(j0)) = (i.to_small(), j.to_small())
+        && k.as_str().is_ascii()
+    {
+        let rest = k.as_bytes().get(i0..).unwrap_or(&[]);
+        return if input
+            .as_bytes()
+            .get(j0..)
+            .is_some_and(|b| b.starts_with(rest))
+        {
+            success(
+                input,
+                whitespace(input, with_pos(s, Nat::small(j0 + rest.len()))),
+            )
+        } else {
+            failure(input, s)
+        };
+    }
     let (mut i, mut j) = (i, j);
     loop {
         if at_end(k, &i) {
@@ -430,6 +450,18 @@ fn is_id_first(c: char) -> bool {
 
 /// `isIdCont input s`: a `.` followed by the start of another component.
 pub fn is_id_cont(input: &LString, s: &State) -> bool {
+    if let Some(i) = small_pos(s) {
+        let st = input.as_str();
+        if get_at(input, st, i) != '.' {
+            return false;
+        }
+        let i = next_at(input, st, i);
+        if i >= st.len() {
+            return false;
+        }
+        let curr = get_at(input, st, i);
+        return is_id_first(curr) || is_id_begin_escape(curr);
+    }
     let i = pos_of(s);
     if get(input, i) != '.' {
         return false;
@@ -486,6 +518,41 @@ fn module_ident_parse_with(
 ) -> State {
     let (mut module, mut s) = (module, s);
     loop {
+        // At a scalar position, the same steps on native positions (`get_at`, `next_at`,
+        // `take_until_at`), the state taking its position once a component is read.
+        if let Some(i) = small_pos(&s) {
+            let st = input.as_str();
+            if i >= st.len() {
+                return mk_eoi_error(s);
+            }
+            let curr = get_at(input, st, i);
+            let s1 = if is_id_begin_escape(curr) {
+                let start_part = next_at(input, st, i);
+                let stop_part = take_until_at(input, start_part, is_id_end_escape);
+                if stop_part >= st.len() {
+                    return with_pos(s, Nat::small(stop_part))
+                        .with_error_q(UNTERMINATED_ESCAPE.get().clone());
+                }
+                let part =
+                    rstr::utf8_extract(input, &Nat::small(start_part), &Nat::small(stop_part));
+                module = Name::str(module, part);
+                with_pos(s, Nat::small(next_at(input, st, stop_part)))
+            } else if is_id_first(curr) {
+                let stop_part =
+                    take_until_at(input, next_at(input, st, i), |c| !is_id_rest_fast(c));
+                let part = rstr::utf8_extract(input, &Nat::small(i), &Nat::small(stop_part));
+                module = Name::str(module, part);
+                with_pos(s, Nat::small(stop_part))
+            } else {
+                return s.with_error_q(EXPECTED_IDENT.get().clone());
+            };
+            if !is_id_cont(input, &s1) {
+                return finalize(module, input, s1);
+            }
+            let p = next_at(input, st, small_pos(&s1).unwrap_or(usize::MAX));
+            s = with_pos(s1, Nat::from_u64(p as u64));
+            continue;
+        }
         let i = pos_of(&s).clone();
         if at_end(input, &i) {
             return mk_eoi_error(s);
@@ -837,5 +904,70 @@ mod tests {
             view(&take_until_with(&input, st(3, false), |c| c == 'z')),
             (Some(5), None)
         );
+    }
+
+    /// A header's imports as `parseImports'` reads them: each import's module name, then its
+    /// `importAll`, `isExported` and `isMeta` flags; or the error.
+    fn header(input: &str) -> String {
+        match parse_imports_prime(LString::new(input), LString::new("f")) {
+            Ok(h) => {
+                let mut w = String::from(if h.is_module() { "module" } else { "-" });
+                for imp in h.imports().iter() {
+                    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                        imp.module().clone(),
+                        false,
+                    );
+                    w.push_str(&format!(
+                        " {}:{}{}{}",
+                        name.as_str(),
+                        imp.import_all() as u8,
+                        imp.is_exported() as u8,
+                        imp.is_meta() as u8
+                    ));
+                }
+                w
+            }
+            Err(e) => slean_init::system::init::system::io_error::to_string(e)
+                .as_str()
+                .to_string(),
+        }
+    }
+
+    /// spec 031 FR85 step 2.1: the header's keywords and module names read on native positions
+    /// as `parseImports'` reads them: modifiers in and out of the module system, dotted and
+    /// escaped names (`«…»`, subscripts, letters beyond ASCII), a keyword prefix that is no
+    /// keyword (Lean checks no keyword boundary), and the errors (an unterminated escape, a
+    /// missing name, a modifier outside the module system, the end of the input).
+    #[test]
+    fn header_imports_read_as_leans() {
+        let cases = [
+            ("import A.B\nimport C", "- Init:010 Init:011 A.B:010 C:010"),
+            ("prelude\nimport A", "- A:010"),
+            (
+                "module\npublic meta import all A.«b c».C₁\nimport α.β",
+                "module Init:010 Init:011 A.b c.C₁:111 α.β:000",
+            ),
+            ("importA", "- Init:010 Init:011 A:010"),
+            ("import A.\n", "- Init:010 Init:011 A:010"),
+            ("import «A", "f:1:9: unterminated identifier escape"),
+            ("import 1", "f:1:7: expected identifier"),
+            ("import", "f:1:6: unexpected end of input"),
+            (
+                "public import A",
+                "f:1:0: cannot use 'public', 'meta', or 'all' without 'module'",
+            ),
+            ("theorem t : True := trivial", "- Init:010 Init:011"),
+            (
+                "module\nmeta import A\nall import B",
+                "module Init:010 Init:011 A:001",
+            ),
+            (
+                "module\nimport all A\npublic import B.«»",
+                "module Init:010 Init:011 A:100 B.:010",
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(header(input), expected, "{input:?}");
+        }
     }
 }
