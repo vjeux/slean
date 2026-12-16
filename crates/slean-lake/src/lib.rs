@@ -44,8 +44,12 @@ slean_version::if_ge_4_35! {
         pub mod toml;
         pub mod version;
 
-        slean_version::abi_non_default_leaf_mod!(pub mod gen_encoders = "lake/encoders.rs";);
-        slean_version::abi_non_default_leaf_mod!(pub mod gen_decoders = "lake/decoders.rs";);
+        #[cfg(slean_non_default_abi)]
+        #[path = "../compat/v4_35/encoders.rs"]
+        pub mod gen_encoders;
+        #[cfg(slean_non_default_abi)]
+        #[path = "../compat/v4_35/decoders.rs"]
+        pub mod gen_decoders;
     }
 
     /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
