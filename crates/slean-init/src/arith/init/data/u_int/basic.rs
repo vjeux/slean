@@ -41,6 +41,45 @@ pub fn u_int64_pow(x: u64, n: &Nat) -> u64 {
     wrapping_pow(x, n, 1, u64::wrapping_mul)
 }
 
+/// `USize.pow x n`.
+pub fn u_size_pow(x: usize, n: &Nat) -> usize {
+    wrapping_pow(x, n, 1, usize::wrapping_mul)
+}
+
+/// `a % n`, `UIntN.modn a n` (`⟨Fin.modn a.toFin n⟩`): `a` itself for `n = 0`, and for an `n`
+/// past 64 bits, which exceeds `a`.
+fn modn(a: u64, n: &Nat) -> u64 {
+    match n.to_u64() {
+        Some(m) if m != 0 => a % m,
+        _ => a,
+    }
+}
+
+/// `UInt8.modn a n`.
+pub fn u_int8_modn(a: u8, n: &Nat) -> u8 {
+    modn(u64::from(a), n) as u8
+}
+
+/// `UInt16.modn a n`.
+pub fn u_int16_modn(a: u16, n: &Nat) -> u16 {
+    modn(u64::from(a), n) as u16
+}
+
+/// `UInt32.modn a n`.
+pub fn u_int32_modn(a: u32, n: &Nat) -> u32 {
+    modn(u64::from(a), n) as u32
+}
+
+/// `UInt64.modn a n`.
+pub fn u_int64_modn(a: u64, n: &Nat) -> u64 {
+    modn(a, n)
+}
+
+/// `USize.modn a n`.
+pub fn u_size_modn(a: usize, n: &Nat) -> usize {
+    modn(a as u64, n) as usize
+}
+
 /// `instMinUSize`'s function: `if x ≤ y then x else y`.
 pub fn inst_min_usize_lam(x: usize, y: usize) -> usize {
     if x <= y { x } else { y }
@@ -50,6 +89,22 @@ pub fn inst_min_usize_lam(x: usize, y: usize) -> usize {
 mod tests {
     use super::*;
     use crate::arith::num::nat;
+
+    /// spec 002 FR29: `UIntN.modn a n` is `a % n`, `a` for `n = 0` and for an `n` past 64 bits;
+    /// `USize.pow` wraps like repeated multiplication.
+    #[test]
+    fn remainders_by_a_natural_number_and_word_powers() {
+        assert_eq!(u_int8_modn(200, &nat(7)), 4);
+        assert_eq!(u_int8_modn(200, &nat(0)), 200);
+        assert_eq!(u_int16_modn(65_535, &nat(1000)), 535);
+        assert_eq!(u_int32_modn(7, &nat(1).shiftl(&nat(70))), 7);
+        assert_eq!(u_int64_modn(u64::MAX, &nat(u64::MAX)), 0);
+        assert_eq!(u_size_modn(10, &nat(3)), 1);
+        assert_eq!(u_size_pow(3, &nat(5)), 243);
+        assert_eq!(u_size_pow(2, &nat(64)), 0);
+        assert_eq!(u_size_pow(usize::MAX, &nat(3)), usize::MAX);
+        assert_eq!(u_size_pow(5, &nat(0)), 1);
+    }
 
     /// spec 002 FR29: the fixed-width powers are Lean's repeated wrapping multiplications.
     #[test]

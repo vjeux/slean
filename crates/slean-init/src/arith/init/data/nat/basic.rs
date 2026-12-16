@@ -1,8 +1,14 @@
-//! `Init.Data.Nat.Basic` (src/Init/Data/Nat/Basic.lean, Lean v4.36.0): iterating a function.
+//! `Init.Data.Nat.Basic` (src/Init/Data/Nat/Basic.lean, Lean v4.36.0): iterating a function, and
+//! `Nat.blt`.
 
 use crate::arith::num::nat;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
+
+/// `Nat.blt a b`: `ble a.succ b`, so `a < b`.
+pub fn blt(a: &Nat, b: &Nat) -> bool {
+    a < b
+}
 
 /// `Nat.repeatTR.loop f n a` (private): `f` applied `n` times to `a`
 /// (`| 0, a => a | succ n, a => loop n (f a)`).
@@ -20,6 +26,17 @@ pub fn repeat_tr_loop(f: Obj, n: Nat, a: Obj) -> Obj {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR29: `Nat.blt a b` is `a < b`, big numbers included.
+    #[test]
+    fn blt_is_less_than() {
+        assert!(blt(&nat(2), &nat(5)));
+        assert!(!blt(&nat(5), &nat(2)));
+        assert!(!blt(&nat(5), &nat(5)));
+        let big = nat(1).shiftl(&nat(100));
+        assert!(blt(&nat(u64::MAX), &big));
+        assert!(!blt(&big, &big));
+    }
 
     /// spec 002 FR29: `Nat.repeatTR.loop f n a` applies `f` to `a` `n` times.
     #[test]

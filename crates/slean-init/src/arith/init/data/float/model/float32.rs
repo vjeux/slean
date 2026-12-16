@@ -26,6 +26,86 @@ pub fn of_nat(n: Nat) -> u32 {
     bits(&of_nat_spec(&Spec::binary32(), &n))
 }
 
+// The arithmetic of the model (`Float32.Model.add` ... `Float32.Model.minimum`): each unpacks its
+// operands, computes on `UnpackedFloat` and packs the result rounded to nearest, ties to even
+// (src/Init/Data/Float/Model/Unpacked/Operations/*.lean). That is IEEE 754's `binary32`
+// arithmetic, which the model specifies and the hardware computes; the model holds one `NaN`, the
+// canonical one (`UnpackedFloat.packedNaN`: positive, the quiet bit alone), so a `NaN` result is
+// that one. Stock Lean v4.36.0's compiled model gives these results on 4,784 operand pairs and 28
+// negations per format (special values, subnormals, signed zeros, ties, random patterns).
+
+/// The canonical `NaN` of `binary32`, the only `NaN` a `Float.Model` holds.
+const NAN: u32 = 0x7fc0_0000;
+
+/// `x`'s bits, a `NaN` as the canonical one.
+fn canonical(x: f32) -> u32 {
+    if x.is_nan() { NAN } else { x.to_bits() }
+}
+
+fn value(a: u32) -> f32 {
+    f32::from_bits(a)
+}
+
+/// `Float32.Model.add a b`: `pack (UnpackedFloat.add Format.binary32 a.unpack b.unpack)`.
+pub fn add(a: u32, b: u32) -> u32 {
+    canonical(value(a) + value(b))
+}
+
+/// `Float32.Model.sub a b`: `pack (UnpackedFloat.sub Format.binary32 a.unpack b.unpack)`.
+pub fn sub(a: u32, b: u32) -> u32 {
+    canonical(value(a) - value(b))
+}
+
+/// `Float32.Model.mul a b`: `pack (UnpackedFloat.mul Format.binary32 a.unpack b.unpack)`.
+pub fn mul(a: u32, b: u32) -> u32 {
+    canonical(value(a) * value(b))
+}
+
+/// `Float32.Model.div a b`: `pack (UnpackedFloat.div Format.binary32 a.unpack b.unpack)`.
+pub fn div(a: u32, b: u32) -> u32 {
+    canonical(value(a) / value(b))
+}
+
+/// `Float32.Model.neg a`: `pack a.unpack.neg`, the sign flipped (`NaN` stays the canonical one).
+pub fn neg(a: u32) -> u32 {
+    canonical(-value(a))
+}
+
+/// `Float32.Model.beq a b`: `a.unpack.beq b.unpack`, IEEE equality: `NaN` equals nothing and the
+/// zeros are equal.
+pub fn beq(a: u32, b: u32) -> bool {
+    value(a) == value(b)
+}
+
+/// `Float32.Model.maximum a b`: `pack (a.unpack.maximum b.unpack)`, IEEE 754-2019's `maximum`:
+/// `NaN` if either is, `-0` below `+0`.
+pub fn maximum(a: u32, b: u32) -> u32 {
+    let (x, y) = (value(a), value(b));
+    if x.is_nan() || y.is_nan() {
+        NAN
+    } else if x == y {
+        if x.is_sign_negative() { b } else { a }
+    } else if x > y {
+        a
+    } else {
+        b
+    }
+}
+
+/// `Float32.Model.minimum a b`: `pack (a.unpack.minimum b.unpack)`, IEEE 754-2019's `minimum`:
+/// `NaN` if either is, `-0` below `+0`.
+pub fn minimum(a: u32, b: u32) -> u32 {
+    let (x, y) = (value(a), value(b));
+    if x.is_nan() || y.is_nan() {
+        NAN
+    } else if x == y {
+        if x.is_sign_negative() { a } else { b }
+    } else if x < y {
+        a
+    } else {
+        b
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +134,61 @@ mod tests {
         assert_eq!(of_nat(nat(1).shiftl(&nat(128))), f32::INFINITY.to_bits());
         assert_eq!(bits(&Unpacked::NotANumber), 0x7FC0_0000);
         assert_eq!(bits(&Unpacked::Zero(Sign::Negative)), (-0.0f32).to_bits());
+    }
+
+    /// spec 002 FR29: the model's arithmetic is IEEE `binary32`'s with its one `NaN`, as stock Lean
+    /// v4.36.0's compiled model computes it: `(a, b, a + b, a - b, a * b, a / b, maximum,
+    /// minimum, a == b)` for zeros of both signs, subnormals, a tie to even and the value past it,
+    /// an overflow, infinities of opposite signs, an inexact quotient and a `NaN`.
+    #[test]
+    fn the_model_computes_as_lean_s_model() {
+        const ROWS: [[u32; 9]; 9] = [
+            [0, 0, 0, 0, 0, 2143289344, 0, 0, 1],
+            [
+                0, 2147483648, 0, 0, 2147483648, 2143289344, 0, 2147483648, 1,
+            ],
+            [
+                1, 2147483649, 0, 2, 2147483648, 3212836864, 1, 2147483649, 0,
+            ],
+            [
+                1065353216, 864026624, 1065353216, 1065353215, 864026624, 1266679808, 1065353216,
+                864026624, 0,
+            ],
+            [
+                1065353216, 864026625, 1065353217, 1065353215, 864026625, 1266679806, 1065353216,
+                864026625, 0,
+            ],
+            [
+                2139095039, 2139095039, 2139095040, 0, 2139095040, 1065353216, 2139095039,
+                2139095039, 1,
+            ],
+            [
+                2139095040, 4286578688, 2143289344, 2139095040, 4286578688, 2143289344, 2139095040,
+                4286578688, 0,
+            ],
+            [
+                1065353216, 1077936128, 1082130432, 3221225472, 1077936128, 1051372203, 1077936128,
+                1065353216, 0,
+            ],
+            [
+                2143289344, 1065353216, 2143289344, 2143289344, 2143289344, 2143289344, 2143289344,
+                2143289344, 0,
+            ],
+        ];
+        for r in ROWS {
+            let (a, b) = (r[0], r[1]);
+            let got = [
+                add(a, b),
+                sub(a, b),
+                mul(a, b),
+                div(a, b),
+                maximum(a, b),
+                minimum(a, b),
+                beq(a, b) as u32,
+            ];
+            assert_eq!(&got[..], &r[2..], "{a:#x} {b:#x}");
+        }
+        assert_eq!(neg(0), 2147483648);
+        assert_eq!(neg(NAN), NAN);
     }
 }

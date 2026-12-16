@@ -27,6 +27,11 @@ pub fn int64_pow(x: u64, n: &Nat) -> u64 {
     wrapping_pow(x, n, 1, u64::wrapping_mul)
 }
 
+/// `ISize.pow x n`.
+pub fn i_size_pow(x: usize, n: &Nat) -> usize {
+    wrapping_pow(x, n, 1, usize::wrapping_mul)
+}
+
 /// `instToStringInt8`'s function: `toString i.toInt`, the decimal of the signed byte.
 pub fn inst_to_string_int8_lam(i: u8) -> lean_obj::Obj {
     lean_obj::LString::new(&(i as i8).to_string()).into_obj()

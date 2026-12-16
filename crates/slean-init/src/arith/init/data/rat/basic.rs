@@ -39,6 +39,17 @@ pub fn mk_rat(num: Int, den: Nat) -> Rat {
     }
 }
 
+/// `Rat.ofScientific m s e`: `Rat.normalize m (10 ^ e)` for `s`, else the natural number `m * 10 ^ e`
+/// (`{ num := m * 10 ^ e, den := 1 }`).
+pub fn of_scientific(m: Nat, s: bool, e: &Nat) -> Rat {
+    let p = nat(10).pow(e);
+    if s {
+        normalize(of_nat(&m), p)
+    } else {
+        of_int(of_nat(&m.mul(&p)))
+    }
+}
+
 /// `Rat.ofInt num`: `{ num, den := 1 }`.
 pub fn of_int(num: Int) -> Rat {
     mk(num, nat(1))
@@ -173,6 +184,17 @@ pub fn ceil(a: Rat) -> Int {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR29: `Rat.ofScientific m s e` is `m / 10 ^ e` reduced for `s`, else `m * 10 ^ e`.
+    #[test]
+    fn scientific_literals_are_reduced_fractions() {
+        assert_eq!(parts(&of_scientific(nat(123), true, &nat(2))), (123, 100));
+        assert_eq!(parts(&of_scientific(nat(5), true, &nat(1))), (1, 2));
+        assert_eq!(parts(&of_scientific(nat(2500), true, &nat(3))), (5, 2));
+        assert_eq!(parts(&of_scientific(nat(0), true, &nat(4))), (0, 1));
+        assert_eq!(parts(&of_scientific(nat(7), false, &nat(3))), (7000, 1));
+        assert_eq!(parts(&of_scientific(nat(7), false, &nat(0))), (7, 1));
+    }
 
     fn q(n: i64, d: u64) -> Rat {
         mk_rat(int(n), nat(d))
