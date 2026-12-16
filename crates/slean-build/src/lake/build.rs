@@ -166,6 +166,10 @@ pub struct Input {
     pub header: Header,
     /// The header's imports with the workspace module each one resolves to (`findModule?`).
     pub imports: Vec<(Import, Option<usize>)>,
+    /// spec 031 FR80: Lake's error reading the module's source when it does not exist
+    /// (`IO.FS.readFile`): its job fails with it, and its importers' with `bad import`. The header
+    /// is then empty.
+    pub unreadable: Option<String>,
 }
 
 /// `ModuleImportInfo`.
@@ -656,6 +660,9 @@ pub struct Plan {
     /// provide, after the one `by_name` gives (`findModules`' order): Lake builds every provider and
     /// checks their disambiguation hashes agree (`fetchImportInfo`).
     pub alternates: HashMap<Name, Vec<usize>>,
+    /// spec 031 FR80: per module, whether its transitive imports cannot be computed
+    /// (`transImports`): its source, or a transitive import's, cannot be read.
+    pub bad_headers: Vec<bool>,
     pub inputs: Vec<Input>,
     /// For each module, the workspace modules among its direct imports.
     pub deps: Vec<Vec<usize>>,
@@ -677,6 +684,8 @@ pub struct Plan {
     /// spec 031 FR57: the modules whose `ltar` facet is a target (`+M:ltar`), each packed into its
     /// `.ltar` archive after its build (`Module.recBuildLtar`).
     pub ltars: Vec<usize>,
+    /// spec 031 FR80: the library targets (package, library).
+    pub lib_targets: Vec<(usize, usize)>,
     /// The static libraries the library targets' `static` facet builds (spec 031 FR28).
     pub statics: Vec<PlanStatic>,
     /// The modules whose object file a job builds (`M:c.o`), in the order the executables need them.
@@ -1015,8 +1024,24 @@ fn glob_modules(dir: &Path, glob: &Glob, out: &mut Vec<Name>) {
 }
 
 fn read_input(m: &Module) -> Result<Input, String> {
-    let bytes =
-        std::fs::read(&m.lean_file).map_err(|e| format!("{}: {e}", m.lean_file.display()))?;
+    let bytes = match std::fs::read(&m.lean_file) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Input {
+                trace: BuildTrace::nil(m.lean_file.display().to_string()),
+                header: Header {
+                    imports: Vec::new(),
+                    is_module: false,
+                },
+                imports: Vec::new(),
+                unreadable: Some(format!(
+                    "no such file or directory (error code: 2)\n  file: {}",
+                    m.lean_file.display()
+                )),
+            });
+        }
+        Err(e) => return Err(format!("{}: {e}", m.lean_file.display())),
+    };
     let text = String::from_utf8(bytes)
         .map_err(|_| format!("{}: invalid UTF-8", m.lean_file.display()))?;
     let trace = BuildTrace::of_hash(Hash::of_text(&text), m.lean_file.display().to_string());
@@ -1038,6 +1063,7 @@ fn read_input(m: &Module) -> Result<Input, String> {
         trace,
         header,
         imports,
+        unreadable: None,
     })
 }
 
@@ -1326,6 +1352,28 @@ impl Plan {
             })
             .collect();
         let _ = libs;
+        // spec 031 FR80: those libraries (package, library), whose module collection Lake checks.
+        let lib_targets: Vec<(usize, usize)> = names
+            .iter()
+            .filter_map(|t| {
+                let (pkg, base) = match t.rsplit_once('/') {
+                    Some((p, b)) => (Some(p), b),
+                    None => (None, t.as_str()),
+                };
+                ws.packages
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| pkg.is_none_or(|n| p.config.orig_name.to_string() == n))
+                    .find_map(|(pi, p)| {
+                        let li = p
+                            .config
+                            .lean_libs
+                            .iter()
+                            .position(|l| l.name.to_string() == base)?;
+                        Some((pi, li))
+                    })
+            })
+            .collect();
         // spec 031 FR28: the library targets whose default facets include `static`.
         let static_libs: Vec<(usize, usize)> = names
             .iter()
@@ -1365,6 +1413,7 @@ impl Plan {
             }
         }
         plan.lake_targets = lib_jobs.len();
+        plan.lib_targets = lib_targets;
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
         plan.add_statics(&static_libs)?;
@@ -1485,7 +1534,13 @@ impl Plan {
                     e.name
                 ));
             }
-            let objs = self.link_order(root);
+            // spec 031 FR80: a root whose transitive imports cannot be computed fails the link before
+            // its imports' object files are fetched (`recComputeModuleLinkInfo`): only its own.
+            let objs = if self.bad_headers[root] {
+                vec![root]
+            } else {
+                self.link_order(root)
+            };
             let file = self.ws.packages[pkg].bin_dir().join(&e.exe_name);
             self.exes.push(PlanExe {
                 pkg,
@@ -1671,6 +1726,7 @@ impl Plan {
             }
         }
         let inputs: Vec<Input> = inputs.into_iter().map(Option::unwrap).collect();
+        let bad_headers = bad_headers(&inputs);
         let deps = inputs
             .iter()
             .map(|inp| {
@@ -1700,6 +1756,7 @@ impl Plan {
             modules,
             by_name,
             alternates,
+            bad_headers,
             inputs,
             deps,
             extra_dep: HashMap::new(),
@@ -1710,6 +1767,7 @@ impl Plan {
             root_order,
             exes: Vec::new(),
             ltars: Vec::new(),
+            lib_targets: Vec::new(),
             statics: Vec::new(),
             cos: Vec::new(),
             co_of: Vec::new(),
@@ -2415,7 +2473,31 @@ impl Plan {
             return;
         }
         let mut out = String::new();
-        if opts.verbose {
+        // spec 031 FR80: a library target whose module collection reaches a module whose source
+        // cannot be read (`recCollectLocalModules`): the job computation fails with Lake's error.
+        let bad_libs: Vec<String> = self
+            .lib_targets
+            .iter()
+            .filter(|&&(pi, li)| {
+                self.modules
+                    .iter()
+                    .zip(&self.inputs)
+                    .any(|(m, inp)| m.pkg == pi && m.lib == li && inp.unreadable.is_some())
+            })
+            .map(|&(pi, li)| self.ws.packages[pi].config.lean_libs[li].name.to_string())
+            .collect();
+        if !bad_libs.is_empty() {
+            self.note_failure("job computation");
+            out.push_str(&format!(
+                "✖ [0/{}] Running job computation\n",
+                self.lake_job_count()
+            ));
+            for l in bad_libs {
+                out.push_str(&format!(
+                    "error: {l}: some modules have bad imports or could not be read\n"
+                ));
+            }
+        } else if opts.verbose {
             out.push_str(&self.lake_ran(0, "job computation"));
         }
         let mut seen = vec![false; self.modules.len()];
@@ -3562,12 +3644,31 @@ impl Plan {
             self.save_durations(&measured, opts.lake_output);
         }
         if let Some(e) = edited {
-            let setup = self.edited_setup(e, &done);
+            // spec 031 FR80: `setupEditedModule`'s `transImports` of the file's imports, before
+            // anything else: a `bad import` error for each whose transitive imports cannot be
+            // computed (shown whatever else failed).
+            let file_name = self.edited_file_name(e);
+            let bad: Vec<String> = e
+                .header
+                .imports
+                .iter()
+                .filter(|imp| {
+                    self.by_name
+                        .get(&imp.module)
+                        .is_some_and(|&j| self.bad_headers[j])
+                })
+                .map(|imp| format!("{}: bad import '{}'", file_name.display(), imp.module))
+                .collect();
+            let setup = if bad.is_empty() {
+                self.edited_setup(e, &done)
+            } else {
+                Err(bad.join("\nerror: "))
+            };
             // spec 031 FR56: `setupServerModule`'s job logs `fetchImportInfo`'s error (an
             // ambiguous import) and fails, the last of the build's jobs.
             if let Err(msg) = &setup
                 && opts.lake_output
-                && report.ok()
+                && (report.ok() || !bad.is_empty())
             {
                 let caption = format!("setup-file {}", e.given);
                 let n = self.lake_job_count();
@@ -3593,6 +3694,18 @@ impl Plan {
         self.build_for(opts, None, &mut unused)
     }
 
+    /// How Lake names an edited file in its errors: `setupEditedModule` a workspace module by its
+    /// `relLeanFile`, `setupExternalModule` the file as given.
+    fn edited_file_name(&self, e: &EditedFile) -> PathBuf {
+        match &e.module {
+            Some((pi, li, n)) => rel_path_from(
+                &self.ws.packages[*pi].dir,
+                &Module::new(&self.ws, *pi, *li, n.clone()).lean_file,
+            ),
+            None => PathBuf::from(&e.given),
+        }
+    }
+
     /// `setupEditedModule` / `setupExternalModule`: the setup of a file opened in the editor,
     /// once its imports are built.
     fn edited_setup(&self, e: &EditedFile, done: &[OnceLock<Done>]) -> Result<Value, String> {
@@ -3600,15 +3713,7 @@ impl Plan {
             Some((_, _, n)) => n.clone(),
             None => Name::from_dotted("_unknown"),
         };
-        // `setupEditedModule` names a workspace module by its `relLeanFile`; `setupExternalModule`
-        // names the file as given.
-        let file_name = match &e.module {
-            Some((pi, li, n)) => rel_path_from(
-                &self.ws.packages[*pi].dir,
-                &Module::new(&self.ws, *pi, *li, n.clone()).lean_file,
-            ),
-            None => PathBuf::from(&e.given),
-        };
+        let file_name = self.edited_file_name(e);
         let info = self.import_info_for(&name, &file_name, &e.header, done)?;
         let imports: Vec<(Import, Option<usize>)> = e
             .header
@@ -3738,6 +3843,49 @@ impl Plan {
         measured: &OnceLock<u64>,
     ) -> Result<(Done, Option<Hash>), String> {
         let m = &self.modules[i];
+        // spec 031 FR80: a module whose source cannot be read fails with Lake's error reading it; one
+        // whose imports' transitive imports cannot be computed fails in `transImports`
+        // (`collectImportsAux`) with a `bad import` error for each such import, before any build.
+        let bad: Vec<String> = match &self.inputs[i].unreadable {
+            Some(msg) => vec![msg.clone()],
+            None => self.inputs[i]
+                .imports
+                .iter()
+                .filter(|(_, r)| r.is_some_and(|j| self.bad_headers[j]))
+                .map(|(imp, _)| {
+                    let file = rel_path_from(&self.ws.packages[m.pkg].dir, &m.lean_file);
+                    format!("{}: bad import '{}'", file.display(), imp.module)
+                })
+                .collect(),
+        };
+        if !bad.is_empty() {
+            if !opts.lake_output && !opts.silent {
+                for e in &bad {
+                    eprintln!("error: {}: {e}", m.name);
+                }
+            }
+            if opts.lake_output {
+                let index = self.take_index(finished, opts, 2);
+                let name = m.name.to_string();
+                self.note_failure(&name);
+                let mut out = format!("✖ [{index}/{}] Running {name}\n", self.lake_job_count());
+                for e in &bad {
+                    out.push_str(&format!("error: {e}\n"));
+                }
+                if opts.verbose {
+                    out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+                }
+                lake_write(opts, &out);
+            }
+            return Ok((
+                Done {
+                    status: Status::Failed,
+                    export: None,
+                    c: None,
+                },
+                None,
+            ));
+        }
         if self.deps[i]
             .iter()
             .any(|&d| done[d].get().is_none_or(|d| d.export.is_none()))
@@ -4332,6 +4480,23 @@ impl Plan {
                 .flatten();
             let Some(hash) = hash else {
                 let index = self.take_job_index(finished, opts);
+                // spec 031 FR80: `recComputeModuleLinkInfo` fails when the root's transitive imports
+                // cannot be computed; a module that failed to build fails it silently.
+                let root = e.objs[0];
+                if self.bad_headers[root] {
+                    let msg = format!(
+                        "bad imports (see the '{}' job for details)",
+                        self.modules[root].name
+                    );
+                    if opts.lake_output {
+                        let n = self.lake_job_count();
+                        lake_write(
+                            opts,
+                            &format!("✖ [{index}/{n}] Running {caption}\nerror: {msg}\n"),
+                        );
+                    }
+                    return Some(Err(msg));
+                }
                 if opts.lake_output && opts.verbose {
                     lake_write(opts, &self.lake_ran(index, &caption));
                 }
@@ -5277,4 +5442,28 @@ fn ltar_module(ws: &Workspace, spec: &str) -> Option<Name> {
         return None;
     }
     (!ws.find_modules(&name).is_empty()).then_some(name)
+}
+
+/// spec 031 FR80: for each module, whether `transImports` fails for it (`collectImportsAux`): its
+/// source cannot be read, or one of its imports' transitive imports cannot be computed.
+fn bad_headers(inputs: &[Input]) -> Vec<bool> {
+    fn visit(i: usize, inputs: &[Input], bad: &mut [Option<bool>]) -> bool {
+        if let Some(b) = bad[i] {
+            return b;
+        }
+        // (A cycle is reported elsewhere; it does not make a header bad.)
+        bad[i] = Some(false);
+        let b = inputs[i].unreadable.is_some()
+            || inputs[i]
+                .imports
+                .iter()
+                .filter_map(|(_, r)| *r)
+                .any(|j| visit(j, inputs, bad));
+        bad[i] = Some(b);
+        b
+    }
+    let mut bad = vec![None; inputs.len()];
+    (0..inputs.len())
+        .map(|i| visit(i, inputs, &mut bad))
+        .collect()
 }

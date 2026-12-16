@@ -5447,6 +5447,80 @@ pub fn run(args: &Args) -> Result<(), String> {
         wl_wrong.is_empty(),
         wl_wrong.join("\n\n"),
     );
+    // 75. A module whose source is missing, natively (spec 031 FR80; Lean's
+    // tests/lake/tests/badImport): its job fails with Lake's error reading it, each importer whose
+    // import's transitive imports cannot be computed fails with `bad import`, an executable whose
+    // root does with `bad imports (see the 'X' job for details)`, `setup-file` of an importer with
+    // `bad import`, and a library target with the job computation's `some modules have bad imports
+    // or could not be read`. Each natively (`SLEAN_LOG`), with stock Lake's output and exit code.
+    let bi = scratch.join("bad-imports");
+    let _ = std::fs::remove_dir_all(&bi);
+    let mut bi_wrong = Vec::new();
+    let bi_log = bi.join("native.log");
+    let bi_log_arg = format!("lake-native={}", bi_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = bi.join(side);
+        self::write(
+            &d.join("lakefile.lean"),
+            "import Lake\nopen Lake DSL\n\npackage test\n\nlean_lib Lib where\n  globs := #[`Lib.+]\n\nlean_exe X\nlean_exe X1\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
+        self::write(&d.join("Lib").join("B1.lean"), "import Lib.B\n")?;
+        self::write(&d.join("X.lean"), "import Lib.Bogus\n")?;
+        self::write(&d.join("X1.lean"), "import Lib.B\n")?;
+        let t = d.join("toml");
+        self::write(
+            &t.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n",
+        )?;
+        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
+    }
+    let bi_cases: Vec<(&str, &str, Vec<&str>)> = vec![
+        ("an importer", "", vec!["build", "+Lib.B"]),
+        ("an importer's importer", "", vec!["build", "+Lib.B1"]),
+        ("an importer, verbose", "", vec!["build", "+Lib.B", "-v"]),
+        ("an executable", "", vec!["build", "X"]),
+        (
+            "an executable importing an importer",
+            "",
+            vec!["build", "X1"],
+        ),
+        (
+            "setup-file of an importer",
+            "",
+            vec!["setup-file", "./Lib/B.lean"],
+        ),
+        ("the missing module itself", "", vec!["build", "+Lib.Bogus"]),
+        ("a library target", "toml", vec!["build", "Lib"]),
+    ];
+    for (label, sub, args) in &bi_cases {
+        let _ = std::fs::remove_file(&bi_log);
+        let (dn, d_o) = (bi.join("n").join(sub), bi.join("o").join(sub));
+        let rn = run_in(
+            &dn,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", bi_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&bi_log).unwrap_or_default();
+        let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
+        let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
+        if rn != ro || !how.contains("native:") {
+            bi_wrong.push(format!(
+                "{label} (lake {}): natively {rn:?} ({}), stock Lake {ro:?}",
+                args.join(" "),
+                how.trim()
+            ));
+        }
+    }
+    step(
+        75,
+        "a module whose source is missing, natively, as stock Lake (FR80)",
+        bi_wrong.is_empty(),
+        bi_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
