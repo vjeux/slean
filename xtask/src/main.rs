@@ -211,7 +211,6 @@ fn usage() -> String {
         tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
-        rt::GEN_APPLY_USAGE,
         rt::REGIONS_USAGE,
     ];
     format!(
@@ -329,7 +328,6 @@ fn main() {
         Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
-        Some("gen-apply") => rt::gen_apply(args),
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),

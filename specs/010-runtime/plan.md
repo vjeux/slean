@@ -23,7 +23,7 @@ and the libuv edges. That is about 2.5k lines. Everything else moves onto the sa
 | alloc.rs, memcheck.rs | block allocator, big blocks, the debug mode |
 | lean.rs, lean_data.rs, lean_scalar.rs | headers, inc/dec, layouts, `lean_alloc_*`, scalar boxing |
 | object.rs (part) | constructor, closure, array and string object layouts; `lean_mark_mt`, `lean_mark_persistent`, `lean_dec_ref_cold` and freeing |
-| apply.rs, apply_gen.rs | closure application |
+| apply.rs, apply_n.rs | closure application |
 | task.rs, time_task.rs, mutex.rs | thunks, tasks, promises, the thread pool, `Mutex`/`Condvar` primitives |
 | io.rs (part) | libuv edges: the event loop, timers, handles that wrap OS resources |
 | startup.rs, init.rs, stack_overflow.rs, llvm.rs | process start, module initialization entry points, guard pages |

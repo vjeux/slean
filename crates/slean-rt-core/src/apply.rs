@@ -1,8 +1,8 @@
 //! Closure application: `lean_apply_1` .. `lean_apply_16`, `lean_apply_n`, `lean_apply_m`.
 //! Same semantics and structure as Lean's generated `src/runtime/apply.cpp` (Lean 4, Apache 2.0):
 //! exact, partial (fixing arguments into a new closure) and over-saturated applications; closures
-//! whose arity exceeds 16 take their arguments as an array. The per-arity functions are generated
-//! into `apply_gen.rs` by `cargo xtask gen-apply`.
+//! whose arity exceeds 16 take their arguments as an array. The per-arity functions are in
+//! `apply_n.rs`.
 
 use crate::abi;
 use crate::lean::*;
@@ -165,7 +165,7 @@ unsafe fn fix_args(f: O, as_: &[O]) -> O {
     }
 }
 
-include!("apply_gen.rs");
+include!("apply_n.rs");
 
 /// Pre: `n > 16`.
 #[abi]

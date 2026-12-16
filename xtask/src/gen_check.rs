@@ -12,9 +12,8 @@ pub const USAGE: &str = "  gen-check [--all] [--base REV]
       spec 004 FR1: regenerates the generated sources whose inputs or outputs the commits since
       REV (default origin/main) touch (--all: every one) — lean-calls (`abi-gen --calls`), the
       safe views and glue (`abi-gen --safe`), the port exports
-      (`abi-gen --exports`), slean-grammar's grammar modules (`grammar-gen --emit`, `--emit-pp`) and
-      the apply table
-      (`gen-apply`) — runs `cargo fmt --all`, and fails when any file differs from the commit
+      (`abi-gen --exports`) and slean-grammar's grammar modules (`grammar-gen --emit`,
+      `--emit-pp`) — runs `cargo fmt --all`, and fails when any file differs from the commit
       (the regenerated files are left in the tree, to commit). LEAN_SYSROOT defaults to elan's
       v4.36.0 toolchain.
 ";
@@ -137,12 +136,6 @@ pub fn generators(root: &Path) -> Vec<Generator> {
             args: strs(&["abi-gen", "--exports", "--force"]),
             inputs: with_ports(&["/ports.txt"]),
             outputs: strs(&["/src/gen/exports.rs"]),
-        },
-        Generator {
-            name: "apply table".into(),
-            args: strs(&["gen-apply"]),
-            inputs: strs(&["xtask/src/rt.rs"]),
-            outputs: strs(&["crates/slean-rt-core/src/apply_gen.rs"]),
         },
     ];
     // Every file grammar-gen wrote, in any crate (`--emit`, `--emit-pp`, `--emit-init`; paths follow

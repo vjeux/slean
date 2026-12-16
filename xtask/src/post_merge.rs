@@ -2049,7 +2049,7 @@ mod tests {
     }
 
     /// spec 004 FR6, spec 036 FR5: the versions check runs every abi-gen generator gen-check
-    /// knows for the version, closed constants included (positive control: gen-apply, which is
+    /// knows for the version, closed constants included (positive control: grammar-gen, which is
     /// no abi-gen generator, is left out).
     #[test]
     fn every_abi_generator_runs_for_another_version() {
@@ -2066,7 +2066,7 @@ mod tests {
         assert!(has(&["abi-gen", "--safe"]), "{steps:?}");
         assert!(has(&["abi-gen", "--calls"]), "{steps:?}");
         assert!(steps.iter().all(|s| s[1] == "abi-gen"), "{steps:?}");
-        assert!(!steps.iter().any(|s| s.iter().any(|a| a == "gen-apply")));
+        assert!(!steps.iter().any(|s| s.iter().any(|a| a == "grammar-gen")));
     }
 
     /// spec 004 FR6: new Mathlib failures are bisected on a sample of them, each step a strict
