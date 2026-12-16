@@ -4601,6 +4601,89 @@ pub fn run(args: &Args) -> Result<(), String> {
         sd_wrong.is_empty(),
         sd_wrong.join("\n\n"),
     );
+    // 62. `LAKE_PKG_URL_MAP` in `lake env` (spec 031 FR48): valid maps printed as Lake prints them
+    // (`Name.toString` keys, in order, a later spelling of a name replacing an earlier one) and
+    // invalid ones failing with Lake's error (Lean's JSON parser's, `NameMap`'s, `Name`'s,
+    // `String expected`), in and out of a workspace; each natively, with stock Lake's output and
+    // exit code.
+    let um = scratch.join("url-map");
+    let um_ws = um.join("ws");
+    self::write(&um_ws.join("lakefile.toml"), "name = \"um\"\n")?;
+    std::fs::create_dir_all(um.join("bare")).map_err(|e| e.to_string())?;
+    let um_log = um.join("native.log");
+    let um_log_arg = format!("lake-native={}", um_log.to_string_lossy());
+    let mut um_wrong = Vec::new();
+    for (dir, map) in [
+        ("bare", "{\"a\":\"a\"}"),
+        ("bare", "{\"b.c\":\"x\",\"a\":\"y\"}"),
+        ("bare", "{\"«a»\":\"x\"}"),
+        ("bare", "{\"a\":\"x\",\"«a»\":\"y\"}"),
+        ("bare", "{\"a.«b.c»\":\"x\",\"_x\":\"\\u0001é\\\"\"}"),
+        ("bare", "{}"),
+        ("bare", "foo"),
+        ("bare", "0"),
+        ("bare", "[1]"),
+        ("bare", "null"),
+        ("bare", ""),
+        ("bare", "{\"a\":1}"),
+        ("bare", "{\"a\":\"a\",}"),
+        ("bare", "{\"1x\":\"x\"}"),
+        ("bare", "{\"x y\":\"z\"}"),
+        ("bare", "{\"a\":\"a\"} trailing"),
+        ("ws", "{\"a\":\"a\"}"),
+        ("ws", "foo"),
+    ] {
+        let d = um.join(dir);
+        for args in [&["env", "printenv", "LAKE_PKG_URL_MAP"][..], &["env"]] {
+            let _ = std::fs::remove_file(&um_log);
+            let _ = std::fs::remove_file(d.join("lake-manifest.json"));
+            let native = run_in(
+                &d,
+                &lake,
+                args,
+                &[
+                    native_env[0],
+                    ("SLEAN_LOG", um_log_arg.as_str()),
+                    ("LAKE_PKG_URL_MAP", map),
+                ],
+            )?;
+            let path = std::fs::read_to_string(&um_log).unwrap_or_default();
+            let native_manifest = d.join("lake-manifest.json").exists();
+            let _ = std::fs::remove_file(d.join("lake-manifest.json"));
+            let own = run_in(
+                &d,
+                &lake,
+                args,
+                &[native_env[0], REFERENCE, ("LAKE_PKG_URL_MAP", map)],
+            )?;
+            let own_manifest = d.join("lake-manifest.json").exists();
+            // (Bare `lake env` prints every variable: compared for a failing map only.)
+            let compare = args.len() > 1 || own.code != 0;
+            let declined = path.lines().any(|l| l.starts_with("delegated"));
+            if declined
+                || native_manifest != own_manifest
+                || (compare
+                    && (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err))
+            {
+                um_wrong.push(format!(
+                    "LAKE_PKG_URL_MAP={map} lake {} in {dir}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                    args.join(" "),
+                    native.code,
+                    native.out,
+                    native.err,
+                    own.code,
+                    own.out,
+                    own.err
+                ));
+            }
+        }
+    }
+    step(
+        62,
+        "LAKE_PKG_URL_MAP in lake env natively, as stock Lake prints and rejects it (FR48)",
+        um_wrong.is_empty(),
+        um_wrong.join("\n\n"),
+    );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported

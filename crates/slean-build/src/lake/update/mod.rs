@@ -1212,19 +1212,9 @@ fn pkg_not_indexed(full: &str, pretty: &str, version: Option<&InputVer>) -> Stri
 /// URLs (`NameMap String`), keyed here by the name as printed; Lake's error for one it cannot read
 /// (`CliError.invalidEnv`).
 fn pkg_url_map() -> Result<BTreeMap<String, String>, super::native::Delegated> {
-    let Ok(text) = std::env::var("LAKE_PKG_URL_MAP") else {
-        return Ok(BTreeMap::new());
-    };
-    let invalid = |e: &str| {
-        super::native::Delegated::cli(format!("'LAKE_PKG_URL_MAP' has invalid JSON: {e}"))
-    };
-    let json = super::lean_json_parse::parse(&text).map_err(|e| invalid(&e))?;
-    let obj = json.as_object().ok_or_else(|| invalid("object expected"))?;
-    let mut map = BTreeMap::new();
-    for (k, v) in obj {
-        let url = v.as_str().ok_or_else(|| invalid("String expected"))?;
-        let name = super::workspace::display_unescaped(&super::config::string_to_name(k));
-        map.insert(name, url.to_string());
-    }
-    Ok(map)
+    let map = super::native::lake_pkg_url_map().map_err(super::native::Delegated::cli)?;
+    Ok(map
+        .into_iter()
+        .map(|(n, url)| (super::workspace::display_unescaped(&n), url))
+        .collect())
 }

@@ -818,7 +818,7 @@ fn run_exe_target(
     };
     let exe_name = parts[parts.len() - 1];
     let spec = &format!("{}/{exe_name}", exe_pkg.base_name);
-    let vars = augmented_env(Some(&ws)).ok_or("exe: environment")?;
+    let vars = augmented_env(Some(&ws)).map_err(|e| e.delegated("exe: environment"))?;
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
@@ -1982,7 +1982,7 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         eprintln!(
             "warning: package configuration has errors, falling back to plain `lean --server`"
         );
-        let mut vars = augmented_env(None).ok_or("serve: environment")?;
+        let mut vars = augmented_env(None).map_err(|e| e.delegated("serve: environment"))?;
         vars.truncate(16);
         vars.push(("LAKE_INVALID_CONFIG", Some(format!("{line}\n"))));
         let mut server_args = vec!["--server".to_string()];
@@ -2008,7 +2008,7 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             } else {
                 file.with_extension("toml")
             };
-            let mut vars = augmented_env(None).ok_or("serve: environment")?;
+            let mut vars = augmented_env(None).map_err(|e| e.delegated("serve: environment"))?;
             vars.truncate(16);
             vars.push((
                 "LAKE_INVALID_CONFIG",
@@ -2025,7 +2025,7 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         r => r?,
     };
     let (ws, _, manifest_missing) = loaded;
-    let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
+    let vars = augmented_env(Some(&ws)).map_err(|e| e.delegated("serve: environment"))?;
     // `loadWorkspace`: a missing manifest created, as Lake says.
     if manifest_missing {
         let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
@@ -3199,6 +3199,8 @@ fn path_str(p: &std::path::Path) -> String {
 /// Lake's loader whose plain load is recorded (spec 031 FR26: the description a build recorded,
 /// as `lake exe` reads it).
 fn lake_env(inv: &Invocation, cli_args: &[String]) -> Result<i32, Delegated> {
+    // `Env.compute` comes before the load (`mkLoadConfig`): an invalid `LAKE_PKG_URL_MAP` first.
+    lake_pkg_url_map().map_err(Delegated::cli)?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     // `lake env` (Lake/CLI/Main.lean): `mkLoadConfig`, then the workspace's augmented environment
     // when a configuration exists (loaded as `loadWorkspace` loads it: decoded here, else through
@@ -3225,7 +3227,7 @@ fn lake_env(inv: &Invocation, cli_args: &[String]) -> Result<i32, Delegated> {
     } else {
         None
     };
-    let vars = augmented_env(ws.as_ref()).ok_or("env: environment")?;
+    let vars = augmented_env(ws.as_ref()).map_err(|e| e.delegated("env: environment"))?;
     let mut args = vec!["env".to_string()];
     args.extend(inv.args.iter().cloned());
     log_native(&args);
@@ -3274,28 +3276,88 @@ fn spawn_with_env(cmd: &str, rest: &[String], vars: &[(&str, Option<String>)]) -
     }
 }
 
-/// Lake's augmented environment for `ws` (none outside a workspace): `Lake.Env.vars`, what
-/// `lake env` prints and every command Lake runs gets; `None` when Lake must compute it (an
-/// overridden `lean`, a package URL map, a bootstrap root, no `lean` beside this `lake`).
-fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<String>)>> {
-    let exe = std::env::current_exe().ok()?;
-    let bin = exe.parent()?;
-    let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
-    if !bin.join(lean_bin).exists()
-        || env_var("LAKE_OVERRIDE_LEAN")
-            .as_deref()
-            .and_then(env_to_bool)
-            .unwrap_or(false)
-        // Lake parses it (and reports invalid JSON its way).
-        || env_var("LAKE_PKG_URL_MAP").is_some()
-    {
-        return None;
+/// `computePkgUrlMap` (Lake/Config/Env.lean, through `FromJson (NameMap String)`):
+/// `LAKE_PKG_URL_MAP`'s package names and Git URLs, its object's keys read in order (a later
+/// spelling of a name replacing an earlier one), or Lake's error (`CliError.invalidEnv`).
+pub(crate) fn lake_pkg_url_map() -> Result<Vec<(super::hash::Name, String)>, String> {
+    let Some(text) = env_var("LAKE_PKG_URL_MAP") else {
+        return Ok(Vec::new());
+    };
+    let invalid = |e: String| format!("'LAKE_PKG_URL_MAP' has invalid JSON: {e}");
+    let json = super::lean_json_parse::parse(&text).map_err(invalid)?;
+    let Some(obj) = json.as_object() else {
+        return Err(invalid(format!(
+            "expected a `NameMap`, got '{}'",
+            super::lean_json::compress(&json)
+        )));
+    };
+    // (Lean's object is ordered by its keys.)
+    let mut keys: Vec<&String> = obj.keys().collect();
+    keys.sort();
+    let mut map: Vec<(super::hash::Name, String)> = Vec::new();
+    for k in keys {
+        let name = super::config::string_to_name(k);
+        if name.is_anonymous() {
+            return Err(invalid(format!("expected a `Name`, got '{k}'")));
+        }
+        let Some(url) = obj[k].as_str() else {
+            return Err(invalid("String expected".into()));
+        };
+        match map.iter_mut().find(|(n, _)| *n == name) {
+            Some(e) => e.1 = url.to_string(),
+            None => map.push((name, url.to_string())),
+        }
     }
-    let sys = path_str(bin.parent()?);
+    Ok(map)
+}
+
+/// Why [`augmented_env`] has no environment: Lake computes it, or Lake's error for it.
+enum EnvError {
+    Lake(&'static str),
+    Invalid(String),
+}
+
+impl EnvError {
+    /// As a native command declines (`what`: the command's environment) or fails as Lake does.
+    fn delegated(self, what: &'static str) -> Delegated {
+        match self {
+            EnvError::Lake(why) => Delegated::from(format!("{what}: {why}")),
+            EnvError::Invalid(msg) => Delegated::cli(msg),
+        }
+    }
+}
+
+/// Lake's augmented environment for `ws` (none outside a workspace): `Lake.Env.vars`, what
+/// `lake env` prints and every command Lake runs gets; Lake's computation for an overridden
+/// `lean`, a bootstrap root or no `lean` beside this `lake`; Lake's error for an invalid
+/// `LAKE_PKG_URL_MAP`.
+fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<String>)>, EnvError> {
+    let url_map = lake_pkg_url_map().map_err(EnvError::Invalid)?;
+    let exe = std::env::current_exe().map_err(|_| EnvError::Lake("no executable path"))?;
+    let bin = exe.parent().ok_or(EnvError::Lake("no executable path"))?;
+    let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
+    if !bin.join(lean_bin).exists() {
+        return Err(EnvError::Lake("no lean beside lake"));
+    }
+    if env_var("LAKE_OVERRIDE_LEAN")
+        .as_deref()
+        .and_then(env_to_bool)
+        .unwrap_or(false)
+    {
+        return Err(EnvError::Lake("LAKE_OVERRIDE_LEAN"));
+    }
+    let sys = path_str(bin.parent().ok_or(EnvError::Lake("no sysroot"))?);
     // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
     if ws.is_some_and(|w| w.root().config.bootstrap) {
-        return None;
+        return Err(EnvError::Lake("bootstrap root"));
     }
+    // `toJson env.pkgUrlMap |>.compress`: the names as `Name.toString` prints them, in order.
+    let url_map_json = super::lean_json::compress(&serde_json::Value::Object(
+        url_map
+            .iter()
+            .map(|(n, u)| (n.to_string(), serde_json::Value::String(u.clone())))
+            .collect(),
+    ));
     // `findElanInstall?`.
     let elan = match env_var("ELAN_HOME") {
         Some(home) => {
@@ -3366,7 +3428,7 @@ fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<Str
                     .unwrap_or_default(),
             ),
         ),
-        ("LAKE_PKG_URL_MAP", Some("{}".into())),
+        ("LAKE_PKG_URL_MAP", Some(url_map_json)),
         ("LAKE_NO_CACHE", Some(lake_no_cache().to_string())),
         (
             "LAKE_CACHE_KEY",
@@ -3451,7 +3513,7 @@ fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<Str
     vars.push(("LEAN_GITHASH", if bootstrap { None } else { Some(githash) }));
     vars.push(("PATH", Some(path.join(":"))));
     vars.push(("LD_LIBRARY_PATH", Some(shared.join(":"))));
-    Some(vars)
+    Ok(vars)
 }
 
 #[cfg(test)]
