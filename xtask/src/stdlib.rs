@@ -1243,7 +1243,7 @@ fn assemble_toolchain(
             .unwrap_or_else(|| name.to_string_lossy().into_owned());
         if matches!(
             stem.as_str(),
-            "lean" | "lake" | "leanexport" | "leanir" | "leanchecker" | "leanc"
+            "lean" | "lake" | "leanexport" | "leanir" | "leanchecker" | "leanc" | "leantar"
         ) {
             continue;
         }
@@ -1364,6 +1364,9 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "kcheck",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
     "repl",
+    // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the
+    // release's binary.
+    "leantar",
 ];
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever

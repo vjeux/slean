@@ -494,6 +494,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-leanchecker",
     "slean-leanexport",
     "slean-leanir",
+    // Lake's module archive tool (leangz 0.1.20's port): files read whole, not memory-mapped.
+    "slean-leantar",
     "slean-panic",
     "slean-rt",
     "slean-rt-macros",

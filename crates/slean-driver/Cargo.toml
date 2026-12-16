@@ -16,6 +16,7 @@ slean-config = { path = "../slean-config" }
 slean-image = { path = "../slean-image" }
 # CaDiCaL's command-line application, the multi-call `cadical` (spec 028 DEC-3).
 slean-cadical = { path = "../slean-cadical" }
+slean-leantar = { path = "../slean-leantar" }
 slean-version = { path = "../slean-version" }
 slean-panic = { path = "../slean-panic" }
 # spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.

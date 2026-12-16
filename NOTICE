@@ -22,3 +22,8 @@ Tolnay, licensed under the MIT license or the Apache License, Version 2.0.
 
 This product includes Zstandard (https://github.com/facebook/zstd), Copyright (c) Meta Platforms,
 Inc. and affiliates, licensed under the BSD license (BSD-3-Clause).
+
+This product includes software ported from leangz (https://github.com/digama0/leangz), Copyright
+(c) Mario Carneiro, licensed under the Apache License, Version 2.0: slean's `leantar`
+(crates/slean-leantar), with its trained zstd dictionary and, as test data, a module of Plausible
+(https://github.com/leanprover-community/plausible), licensed under the Apache License, Version 2.0.

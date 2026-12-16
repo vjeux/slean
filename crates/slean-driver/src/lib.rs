@@ -49,10 +49,11 @@ fn unsupported(reason: &str) -> ! {
 use slean_coverage as _;
 
 /// The toolchain's tools this binary also is (spec 004 FR26): `bin/lake`, `bin/leanc`,
-/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir` and `bin/kcheck` are links to `bin/lean`, and
+/// `bin/leanexport`, `bin/leanchecker`, `bin/leanir`, `bin/kcheck` and `bin/leantar` are links to
+/// `bin/lean`, and
 /// a process started through one runs that tool's `main`, with the compiled code of the packages
 /// its own executable did not link hidden ([`hide_packages`]).
-const TOOLS: [(&str, fn() -> !, &[&str]); 7] = [
+const TOOLS: [(&str, fn() -> !, &[&str]); 8] = [
     ("lake", tools::lake::main, &["LeanChecker"]),
     ("cadical", tools::cadical::main, LEAN_HIDES),
     ("leanc", slean_leanc::main, LEAN_HIDES),
@@ -64,6 +65,7 @@ const TOOLS: [(&str, fn() -> !, &[&str]); 7] = [
     ("leanchecker", tools::leanchecker::main, &["LakeMain"]),
     ("leanir", slean_leanir::main, LEAN_HIDES),
     ("kcheck", slean_kcheck::main, LEAN_HIDES),
+    ("leantar", tools::leantar::main, LEAN_HIDES),
 ];
 
 /// The packages `lean` itself hides: the other tools' (its own executable linked none of them).

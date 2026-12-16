@@ -1313,6 +1313,7 @@ dependencies = [
  "slean-leanexport",
  "slean-leanir",
  "slean-leanobj",
+ "slean-leantar",
  "slean-meta",
  "slean-meta-match",
  "slean-ndjson",
@@ -1774,6 +1775,17 @@ dependencies = [
  "slean-rt",
  "slean-term",
  "slean-version",
+]
+
+[[package]]
+name = "slean-leantar"
+version = "0.0.0"
+dependencies = [
+ "hashbrown 0.17.2",
+ "rayon",
+ "serde",
+ "serde_json",
+ "zstd",
 ]
 
 [[package]]
