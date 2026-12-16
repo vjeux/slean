@@ -50,6 +50,7 @@
 - **FR32 — A check's locals close when it ends, failing too.** A comparison or inference that opens free variables for binders MUST close them in the reverse order of their opening however it ends, an error (a probe out of steps, a decline) included: a comparison of binders that failed part way left its local in scope, and the binding around it then closed that one in place of its own (a debug build's check that locals close in order failed on the Mathlib export).
 - **FR33 — A comparison remembers what it unfolded through.** Lazy delta reduction MUST remember each side's applications of regular definitions and of abbreviations before unfolding them, and a side that reaches the very form the other side unfolded through (or the same head with arguments equal within a probe) settles the comparison as equal (by transitivity): a CFSG certificate's comparison of a `BEq.beq` application (an abbreviation's) with a `Function.comp` one unfolded the second to the very `BEq.beq` value the first began at, and without it unfolded the first's `Nat.brecOn` recursion for over 41 minutes and 124 GiB (gruszka-verify, Dec 15: 633 µs with it; Lean's own kernel timed out past 144 s).
 - **FR34 — A `Nat` operation waits for the other side to unfold.** In lazy delta reduction of closed terms, a side that applies a built-in `Nat` operation (FR20) MUST NOT be evaluated or unfolded while the other side applies no such operation and can still unfold: the other side unfolds first, so that a side landing on the same operation compares its arguments without evaluating them. When both sides apply the same operation, their arguments MUST be compared on a small budget before either side is evaluated. (A CFSG certificate's `List.foldr … [x, y] =?= Nat.add …` evaluated a 604,800-element enumeration for 23 minutes and 140 GiB before it.)
+- **FR35 — Arguments compare where they tell applications apart cheaply.** Same-head arguments in lazy delta reduction MUST be compared last to first, as Lean's `is_def_eq_args`, and a recursive type's constructor application (a list cell) last to first, its tail first; other applications compare first to last, as Lean's `is_def_eq_app`. When both sides of an equal-height step unfold, both MUST be remembered (FR33). (A CFSG certificate's `uPtArrs[3]! =?= permArrs[6]!` compared the arrays before the indices, and arrays of 819-element arrays before their lengths, for over 11 minutes and 90 GiB.)
 
 ## Verification plan
 
@@ -89,6 +90,7 @@
 | FR32 | `a_failed_comparison_of_binders_closes_its_locals` | unit |
 | FR33 | `a_side_meeting_the_other_s_past_form_is_equal`; review: gruszka-verify's CFSG module Certificates.Kernel.PermCent.U43SpGlue | unit |
 | FR34 | `a_nat_operation_waits_for_the_other_side_to_unfold`; review: gruszka-verify's CFSG module Certificates.Kernel.J2Cover.K19 | unit |
+| FR35 | `arguments_compare_last_to_first_where_the_tail_tells_them_apart`; review: gruszka-verify's CFSG module Certificates.Kernel.S63K.O4238 | unit |
 
 ## Decision log
 
