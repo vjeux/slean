@@ -2159,6 +2159,7 @@ Lake.WorkspaceConfig.packagesDir._proj._lam_1 = config::workspace_config::packag
 Lake.WorkspaceConfig.packagesDir._proj._lam_2 = config::workspace_config::packages_dir_modify
 Lake.WorkspaceConfig.packagesDir._proj._lam_3 = config::workspace_config::packages_dir_default
 _private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.instInhabitedPackage.default.spec_1 = config::package::target_decl_map_fold
+Std.DTreeMap.Internal.Impl.insert._at_.Lake.instInhabitedPackage.default.spec_0._redArg = config::package::target_decl_map_insert
 Lake.instToTomlArrayLeanOption._lam_0 = cli::translate_toml::lams::inst_to_toml_array_lean_option
 Lake.instSmartInsertBackend._lam_0 = cli::translate_toml::lams::inst_smart_insert_backend
 # Lake.DSL.Extensions' startup code (Space slean/startup-code-recipe.md): the initFns of nameExt, dirExt and optsExt, and their _lam_0s (the `pure initial` each registers).

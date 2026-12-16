@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a8134a05370fa487
+//! ports.txt fingerprint: 18e490396bc57ddc
 
 lean_obj::export! {
     module lean = "Lean";
@@ -9169,13 +9169,12 @@ lean_obj::export! {
         Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
         Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+        Init_Data_Ord_SInt: runtime_initialize_Init_Data_Ord_SInt, initialize_Init_Data_Ord_SInt;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
     ];
-    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Nat_Compare] meta [];
+    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Ord_SInt, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Nat_Compare] meta [];
     forward [
     ];
     aliases [];
@@ -15584,6 +15583,9 @@ lean_obj::export! {
     port "Lean.modToFilePath" = crate::util::path::mod_to_file_path {
         fn l_Lean_modToFilePath(x0: &lean_types::init::system::file_path::FilePath, x1: lean_types::init::prelude::Name, x2: &lean_obj::LString) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lean_modToFilePath___boxed;
+    }
+    port "Lean.forEachModuleInDir._redArg" = crate::util::path::for_each_module_in_dir_red_arg {
+        fn l_Lean_forEachModuleInDir___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.SearchPath.findRootWithExt" = crate::util::path::find_root_with_ext {
         fn l_Lean_SearchPath_findRootWithExt(x0: lean_types::List<lean_types::init::system::file_path::FilePath>, x1: &lean_obj::LString, x2: &lean_types::init::prelude::Name, x3: void) -> eio lean_types::Option<lean_types::init::system::file_path::FilePath>;

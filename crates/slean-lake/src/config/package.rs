@@ -545,3 +545,14 @@ pub fn target_decl_map_fold(decls: &Obj, i: usize, stop: usize, init: Obj) -> Ob
     }
     map
 }
+
+/// `Std.DTreeMap.Internal.Impl.insert k v t` of the `DNameMap` in `Package`'s derived `default`
+/// (Package.lean's `targetDeclMap`, specialized at `instInhabitedPackage.default`; Lake's compiled
+/// wrapper of the specialization still calls it): `v` under the name `k` (`Name.quickCmp`).
+pub fn target_decl_map_insert(k: Obj, v: Obj, t: Obj) -> Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    TreeMap::<Name, Obj>::from_obj(t)
+        .insert(lean_containers::name::quick_cmp, Name::from_obj(k), v)
+        .into_obj()
+}

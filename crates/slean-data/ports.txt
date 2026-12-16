@@ -1304,6 +1304,7 @@ Lean.sortExprs = util::misc::sort_exprs
 Lean.Expr.hasUnusedForallBindersWhere = util::misc::has_unused_forall_binders_where
 Lean.determineLakePath = util::misc::determine_lake_path
 Lean.modToFilePath = util::path::mod_to_file_path
+Lean.forEachModuleInDir._redArg = util::path::for_each_module_in_dir_red_arg
 Lean.SearchPath.findRootWithExt = util::path::find_root_with_ext
 Lean.SearchPath.findWithExt = util::path::find_with_ext
 Lean.SearchPath.findModuleWithExt = util::path::find_module_with_ext

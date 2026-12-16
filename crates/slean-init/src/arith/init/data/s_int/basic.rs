@@ -123,3 +123,62 @@ pub fn inst_repr_int64_lam(i: u64, prec: &lean_obj::Obj) -> lean_obj::Obj {
 pub fn inst_repr_isize_lam(i: usize, prec: &lean_obj::Obj) -> lean_obj::Obj {
     signed_repr(i as isize as i64, prec)
 }
+
+/// The `Max` and `Min` instances of the signed integer types (Init/Data/SInt/Basic.lean:
+/// `instance : Max Int8 := maxOfLe`, `minOfLe`), their `_lam_0`s: `max x y := ite (x ≤ y) y x`
+/// and `min x y := ite (x ≤ y) x y` (Init/Prelude.lean), `≤` comparing as signed numbers
+/// (`BitVec.sle`) over the unsigned bits the values are stored as.
+macro_rules! signed_max_min {
+    ($($max:ident, $min:ident: $u:ty => $i:ty;)*) => {$(
+        #[doc = concat!("`maxOfLe`'s `max` at `", stringify!($i), "`'s signed type.")]
+        pub fn $max(x: $u, y: $u) -> $u {
+            if (x as $i) <= (y as $i) { y } else { x }
+        }
+        #[doc = concat!("`minOfLe`'s `min` at `", stringify!($i), "`'s signed type.")]
+        pub fn $min(x: $u, y: $u) -> $u {
+            if (x as $i) <= (y as $i) { x } else { y }
+        }
+    )*};
+}
+
+signed_max_min! {
+    inst_max_int8_lam_0, inst_min_int8_lam_0: u8 => i8;
+    inst_max_int16_lam_0, inst_min_int16_lam_0: u16 => i16;
+    inst_max_int32_lam_0, inst_min_int32_lam_0: u32 => i32;
+    inst_max_int64_lam_0, inst_min_int64_lam_0: u64 => i64;
+    inst_max_isize_lam_0, inst_min_isize_lam_0: usize => isize;
+}
+
+/// The signed types' `Ord` (Init/Data/Ord/SInt.lean: `compare x y := compareOfLessAndEq x y`,
+/// `_lam_0`, an `Ordering`: `lt` 0, `eq` 1, `gt` 2) and `DecidableEq` (Init/Data/SInt/Basic.lean:
+/// `instance : DecidableEq Int8 := Int8.decEq`, equal bits) instances, over the unsigned bits the
+/// values are stored as, compared as signed numbers.
+macro_rules! signed_ord_dec_eq {
+    ($($ord:ident, $deq:ident: $u:ty => $i:ty;)*) => {$(
+        #[doc = concat!("`compareOfLessAndEq x y` at `", stringify!($i), "`'s signed type.")]
+        pub fn $ord(x: $u, y: $u) -> u8 {
+            match (x as $i).cmp(&(y as $i)) {
+                std::cmp::Ordering::Less => 0,
+                std::cmp::Ordering::Equal => 1,
+                std::cmp::Ordering::Greater => 2,
+            }
+        }
+        #[doc = concat!("`decEq x y` at `", stringify!($i), "`'s signed type.")]
+        pub fn $deq(x: $u, y: $u) -> bool {
+            x == y
+        }
+    )*};
+}
+
+signed_ord_dec_eq! {
+    int8_inst_ord_lam_0, inst_decidable_eq_int8: u8 => i8;
+    int16_inst_ord_lam_0, inst_decidable_eq_int16: u16 => i16;
+    int32_inst_ord_lam_0, inst_decidable_eq_int32: u32 => i32;
+    int64_inst_ord_lam_0, inst_decidable_eq_int64: u64 => i64;
+    isize_inst_ord_lam_0, inst_decidable_eq_isize: usize => isize;
+}
+
+/// `instance : DecidableEq Int := Int.decEq` (Init/Data/Int/Basic.lean): equal integers.
+pub fn int_inst_decidable_eq(a: &lean_obj::Int, b: &lean_obj::Int) -> bool {
+    a.cmp(b) == std::cmp::Ordering::Equal
+}
