@@ -2473,12 +2473,12 @@ pub fn log_lint_if<'a, H: slean_core::rt::trace::TraceM<'a>>(
     let env = slean_core::rt::core_m::CoreOps::env(h.trace_core());
     let lo = lean_types::lean::linter::init::LinterOptions::mk(
         opts,
-        lean_obj::Value::from_obj(slean_linter::init::linter_sets_of(env)),
+        lean_obj::Value::from_obj(slean_elab::linter::init::linter_sets_of(env)),
     );
-    if !slean_linter::init::get_linter_value(opt.name(), opt.def_value().get(), &lo) {
+    if !slean_elab::linter::init::get_linter_value(opt.name(), opt.def_value().get(), &lo) {
         return Ok(());
     }
-    let msg = slean_linter::init::lint_message(opt.name().clone(), stx.clone(), msg);
+    let msg = slean_elab::linter::init::lint_message(opt.name().clone(), stx.clone(), msg);
     slean_core::rt::log::log_warning_at(h, stx, msg)
 }
 

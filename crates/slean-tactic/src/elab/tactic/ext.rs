@@ -270,7 +270,7 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             LArray::from_vec(rest.iter().map(|p| p.raw().clone()).collect()),
         );
         // `Linter.logLint RCases.linter.unusedRCasesPattern stx msg`: a warning at `stx`.
-        let msg = slean_linter::init::lint_message(
+        let msg = slean_elab::linter::init::lint_message(
             {
                 use lean_types::lean::data::options::OptionApi as _;
                 linter.name().clone()

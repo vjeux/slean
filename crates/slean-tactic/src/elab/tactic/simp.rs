@@ -1781,7 +1781,7 @@ fn with_loop_checking<R>(
     let x = match k(t) {
         Ok(x) => x,
         Err(e) => {
-            let nested = slean_linter::unused_variables::message_has_tag(
+            let nested = slean_elab::linter::unused_variables::message_has_tag(
                 &slean_env::exception::to_message_data(e.clone()),
                 &|n: &Name| *n == *TAG_NESTED_MAX_REC_DEPTH.get(),
             );
@@ -1883,9 +1883,9 @@ fn after_simp(
     let lopts = {
         use slean_core::rt::core_m::CoreOps as _;
         let core = meta(t).inner();
-        slean_linter::sets::to_linter_options(&core.env(), core.options().clone())
+        slean_elab::linter::sets::to_linter_options(&core.env(), core.options().clone())
     };
-    if slean_linter::entries::get_linter_value(
+    if slean_elab::linter::entries::get_linter_value(
         crate::lean_globals::lean::elab::tactic::simp::UNUSED_SIMP_ARGS.get(),
         &lopts,
     ) {

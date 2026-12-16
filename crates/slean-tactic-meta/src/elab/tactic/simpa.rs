@@ -64,7 +64,7 @@ lean_obj::import! {
 
 /// `getLinterUnnecessarySimpa o`.
 pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
-    slean_linter::entries::get_linter_value(
+    slean_elab::linter::entries::get_linter_value(
         crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA.get(),
         o,
     )

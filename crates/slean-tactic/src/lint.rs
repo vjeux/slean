@@ -32,7 +32,7 @@ pub fn log_lint<'a, H: TraceM<'a>>(
     let body = MessageData::compose(msg, disable);
     let tagged = MessageData::tagged(
         option_name.clone(),
-        MessageData::tagged(slean_linter::init::linter_message_tag(), body),
+        MessageData::tagged(slean_elab::linter::init::linter_message_tag(), body),
     );
     slean_core::rt::log::log_warning_at(
         h,
@@ -48,5 +48,5 @@ pub fn get_linter_options(
 ) -> lean_types::lean::linter::init::LinterOptions {
     use slean_core::rt::core_m::CoreOps as _;
     let core = m.inner();
-    slean_linter::sets::to_linter_options(&core.env(), core.options().clone())
+    slean_elab::linter::sets::to_linter_options(&core.env(), core.options().clone())
 }

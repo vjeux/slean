@@ -2759,7 +2759,7 @@ pub fn expand_fields(
         term::with_ref(m, &arg(&struct_stx, 0), move |m| {
             log_lint_if(
                 m.inner_mut(),
-                slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED
+                slean_elab::lean_globals::lean::linter::deprecated::DEPRECATED
                     .get()
                     .clone(),
                 tk,

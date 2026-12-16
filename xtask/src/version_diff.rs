@@ -58,9 +58,7 @@ fn lane_owner(krate: &str) -> &'static str {
         "slean-meta" | "slean-meta-match" => "elaborator-core / perf-meta",
         "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-tactic-do" => "tactics",
         "slean-grind" | "slean-sym" => "kernel / grind",
-        "slean-elab" | "slean-elab-decl" | "slean-linter" | "slean-server" | "slean-doc" => {
-            "frontend"
-        }
+        "slean-elab" | "slean-elab-decl" | "slean-server" | "slean-doc" => "frontend",
         "slean-env" => "olean/db",
         "slean-compiler" | "slean-compiler-ir" => "IR / compiler",
         "slean-lake" | "slean-lake-runner" | "slean-build" => "build / lake",

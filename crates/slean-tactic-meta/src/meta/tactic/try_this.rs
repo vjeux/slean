@@ -1003,7 +1003,8 @@ pub fn try_this_provider(
         let InfoView::OfCustomInfo { i } = info.view() else {
             return result.into_obj();
         };
-        let Some(v) = slean_linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) else {
+        let Some(v) = slean_elab::linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get())
+        else {
             return result.into_obj();
         };
         let tti = TryThisInfo::from_obj(v);

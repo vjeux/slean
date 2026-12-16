@@ -859,7 +859,7 @@ fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     };
     let msgs = m.with_state(|s| s.messages().clone());
     let msgs = slean_data::vocab::message::reported_plus_unreported(msgs);
-    let trees = slean_linter::rt_helpers::get_info_trees(m)?;
+    let trees = slean_elab::linter::rt_helpers::get_info_trees(m)?;
     for tree in slean_data::data::persistent_array::to_array(&trees).iter() {
         let candidates = collect_trigger_points(m, stx, &opts, tree, &msgs)?;
         let n = Nat::from_u64(candidates.len() as u64);
@@ -916,7 +916,7 @@ pub fn auto_try_hook() -> Linter {
         1,
         |m, caps, mut args| {
             let stx = Syntax::from_obj(args.pop().expect("one argument"));
-            slean_linter::basic::with_set_option_in(m, &caps[0], stx).map_err(Value::into_obj)
+            slean_elab::linter::basic::with_set_option_in(m, &caps[0], stx).map_err(Value::into_obj)
         },
     );
     Linter::mk(run.into_obj(), auto_try_hook_name())

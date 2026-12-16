@@ -546,7 +546,7 @@ pub fn inductive_syntax_to_view(
             term::with_ref(m, &arg(&decl, 0), move |m| {
                 log_lint_if(
                     m.inner_mut(),
-                    slean_linter::lean_globals::lean::linter::deprecated::DEPRECATED
+                    slean_elab::lean_globals::lean::linter::deprecated::DEPRECATED
                         .get()
                         .clone(),
                     tk,

@@ -1373,7 +1373,6 @@ dependencies = [
  "slean-grammar",
  "slean-init",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-meta-match",
  "slean-parser",
@@ -1424,7 +1423,6 @@ dependencies = [
  "slean-kernel-lean",
  "slean-leanc",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-meta-match",
  "slean-olean-abi",
@@ -1649,7 +1647,6 @@ dependencies = [
  "slean-lake-runner",
  "slean-leanexport",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-olean-abi",
  "slean-panic",
@@ -1773,28 +1770,6 @@ dependencies = [
  "slean-record",
  "slean-rt",
  "slean-term",
- "slean-version",
-]
-
-[[package]]
-name = "slean-linter"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-compiler-ir",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-hash",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-rt",
  "slean-version",
 ]
 
@@ -2078,7 +2053,6 @@ dependencies = [
  "slean-grammar",
  "slean-init",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-parser",
  "slean-pp",
@@ -2167,7 +2141,6 @@ dependencies = [
  "slean-hash",
  "slean-init",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-meta-match",
  "slean-omega",
@@ -2222,7 +2195,6 @@ dependencies = [
  "slean-grind",
  "slean-init",
  "slean-leanobj",
- "slean-linter",
  "slean-meta",
  "slean-meta-match",
  "slean-parser",

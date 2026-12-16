@@ -599,12 +599,12 @@ fn elab_config_body(
 
 /// `checkConfigElab`: the missing-docs handler of `declare_config_elab_legacy`.
 pub fn check_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
-    slean_linter::missing_docs::mk_simple_handler(c, "config elab", 2, stx)
+    slean_elab::linter::missing_docs::mk_simple_handler(c, "config elab", 2, stx)
 }
 
 /// `checkCommandConfigElab`: the missing-docs handler of `declare_command_config_elab_legacy`.
 pub fn check_command_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
-    slean_linter::missing_docs::mk_simple_handler(c, "config elab", 2, stx)
+    slean_elab::linter::missing_docs::mk_simple_handler(c, "config elab", 2, stx)
 }
 
 /// Exported entry points of `elabConfig` and the handlers (Lean's ABI shapes).

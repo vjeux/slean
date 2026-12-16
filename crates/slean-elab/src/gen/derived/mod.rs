@@ -79,6 +79,12 @@ mod lean_language_basic;
 pub use lean_language_basic::*;
 mod lean_language_lean_util;
 pub use lean_language_lean_util::*;
+mod lean_linter_codequality_basic;
+pub use lean_linter_codequality_basic::*;
+mod lean_linter_deprecated;
+pub use lean_linter_deprecated::*;
+mod lean_linter_init;
+pub use lean_linter_init::*;
 lean_types::lean_items! {
 /// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(

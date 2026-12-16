@@ -16,7 +16,6 @@ slean-init = { path = "../slean-init" }
 # slean-frontend, so the build order is unchanged).
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-doc = { path = "../slean-doc" }
-slean-linter = { path = "../slean-linter" }
 slean-meta = { path = "../slean-meta" }
 slean-version = { path = "../slean-version" }
 slean-data = { path = "../slean-data" }

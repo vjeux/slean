@@ -97,7 +97,7 @@ fn add_import(
     use lean_types::lean::meta::lazy_discr_tree::{InitEntryApi as _, KeyView};
     use slean_core::rt::core_m::CoreOps as _;
     // Don't report deprecated lemmas.
-    if slean_linter::deprecated::is_deprecated(&m.inner().env(), name) {
+    if slean_elab::linter::deprecated::is_deprecated(&m.inner().env(), name) {
         return Ok(LArray::new());
     }
     // Don't report lemmas from metaprogramming namespaces.

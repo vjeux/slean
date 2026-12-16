@@ -590,12 +590,14 @@ pub fn msg_to_interactive_diagnostic(
         LOption::none()
     };
     static SOURCE: LeanLazy<LString> = LeanLazy::new(|| LString::new("Lean 4"));
-    let tags = if slean_linter::deprecated::entries::is_deprecation_warning(m.data().clone()) {
+    let tags = if slean_elab::linter::deprecated::entries::is_deprecation_warning(m.data().clone())
+    {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Deprecated,
         )]))
-    } else if slean_linter::unused_variables::entries::is_unused_variable_warning(m.data().clone())
-    {
+    } else if slean_elab::linter::unused_variables::entries::is_unused_variable_warning(
+        m.data().clone(),
+    ) {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Unnecessary,
         )]))
