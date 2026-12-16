@@ -344,6 +344,26 @@ fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
     );
 }
 
+/// spec 004 FR19: each generator gen-check ran and its time (`<name> <seconds> s`), from its
+/// output's `gen-check: <name> (cargo xtask …)` and `gen-check: ok in <n> s` lines.
+pub fn generator_timings(out: &str) -> Vec<String> {
+    let mut res = vec![];
+    let mut current: Option<&str> = None;
+    for l in out.lines() {
+        let Some(rest) = l.strip_prefix("gen-check: ") else {
+            continue;
+        };
+        if let Some(secs) = rest.strip_prefix("ok in ") {
+            if let Some(name) = current.take() {
+                res.push(format!("{name} {}", secs.trim()));
+            }
+        } else if let Some((name, _)) = rest.split_once(" (cargo xtask ") {
+            current = Some(name);
+        }
+    }
+    res
+}
+
 /// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
 /// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
 /// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
@@ -749,6 +769,12 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         })
         .unwrap_or_default();
     let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
+    // spec 004 FR19: where the regeneration's time went, generator by generator (the coordinator,
+    // Dec 15: a union that touches ports.txt regenerates for 7 to 9 minutes).
+    let timings = generator_timings(&gen_out);
+    if !timings.is_empty() {
+        println!("lander: regeneration: {}", timings.join(", "));
+    }
     let drift = gen_out.contains("differ from the commit once regenerated");
     let mut gen_checked = String::new();
     let mut pre_fail: Option<String> = None;
@@ -2105,6 +2131,23 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    /// spec 004 FR19: the lander names each generator the regeneration ran and its time
+    /// (positive control: output without generators names none).
+    #[test]
+    fn the_regeneration_is_timed_by_generator() {
+        let out = "gen-check: safe views and glue (cargo xtask abi-gen --safe)\nnoise\ngen-check: ok in 312 s\ngen-check: port exports (cargo xtask abi-gen --exports --force)\ngen-check: ok in 71 s\n";
+        assert_eq!(
+            super::generator_timings(out),
+            ["safe views and glue 312 s", "port exports 71 s"]
+        );
+        assert!(
+            super::generator_timings(
+                "gen-check: the pushed commits touch no generator's inputs or outputs\n"
+            )
+            .is_empty()
+        );
+    }
+
     /// spec 004 FR32: a local deny-rules file's terms (comments and blank lines left out, case
     /// ignored) are refused in a submission's added lines, file names, branch names and commit
     /// messages, each named by its place only, never by the rule or a name holding it (positive
