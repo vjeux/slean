@@ -460,11 +460,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         r
     }
 
-    /// Remembers `v`, a side about to be unfolded, for [`Vk::met_past`]: only an
-    /// application of a regular definition (the ones whose arguments Lean compares).
+    /// Remembers `v`, a side about to be unfolded, for [`Vk::met_past`]: an application of a
+    /// regular definition (the ones whose arguments Lean compares) or of an abbreviation (an
+    /// instance such as `BEq.beq`'s: a CFSG certificate's comparison unfolded one side to the very
+    /// `BEq.beq` application the other began at, and not remembering it computed a recursion
+    /// for over 41 minutes and 124 GiB; gruszka-verify, Dec 15).
     fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
         if past.len() < PAST
-            && matches!(h, ReducibilityHints::Regular(_))
+            && matches!(h, ReducibilityHints::Regular(_) | ReducibilityHints::Abbrev)
             && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
         {
             past.push((right, v));
@@ -479,6 +482,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
         for &(right, p) in past.iter() {
             let cur = if right { t } else { s };
+            // The very form the other side unfolded through: equal by transitivity.
+            if cur == p {
+                return Ok(true);
+            }
             if let (Some((a, la, ka)), Some((b, lb, kb))) =
                 (self.const_head(cur), self.const_head(p))
                 && a == b
@@ -912,6 +919,28 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 mod tests {
     use super::super::{EnvId, Sub, Vk};
     use slean_term::{BinderInfo, LevelId, NameId, TermsMut};
+
+    /// spec 014 FR33: a side that reaches the very form the other side unfolded through settles
+    /// the comparison, and an abbreviation's application is remembered as a regular
+    /// definition's is.
+    #[test]
+    fn a_side_meeting_the_other_s_past_form_is_equal() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let x = w.mk_nat_small(7);
+        let p = w.mk_app(w.w.nat_succ, x);
+        let mut past = super::Past::new();
+        w.remember(
+            &mut past,
+            true,
+            p,
+            slean_term::decl::ReducibilityHints::Abbrev,
+        );
+        assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
+        let other = w.mk_nat_small(9);
+        assert!(w.met_past(p, other, &past).expect("no error"));
+    }
 
     /// spec 014 FR32: a comparison of binders that fails part way (here, out of its probe's
     /// steps) closes the locals it opened: the scope is as it was.
