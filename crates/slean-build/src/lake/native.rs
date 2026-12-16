@@ -49,13 +49,16 @@ pub enum Lake {
     InLean,
 }
 
-/// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
+/// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any; or
+/// Lake's CLI error, which the native path reports itself (spec 031 FR45).
 pub(super) struct Delegated {
     why: String,
     args: Option<Vec<String>>,
     /// spec 031 FR35: the invocation needs the loader, which runs inside Lean's `main`
     /// ([`Lake::InLean`]).
     in_lean: bool,
+    /// spec 031 FR45: Lake's `CliError` message, printed natively as `error: <msg>` (exit 1).
+    error: Option<String>,
 }
 
 impl Delegated {
@@ -65,6 +68,26 @@ impl Delegated {
             why: "lake loader: inside Lean's main".into(),
             args: None,
             in_lean: true,
+            error: None,
+        }
+    }
+
+    /// spec 031 FR45: Lake's CLI error `msg`, reported natively as Lake's `CliM` reports it.
+    pub(super) fn cli(msg: impl Into<String>) -> Delegated {
+        Delegated {
+            why: String::new(),
+            args: None,
+            in_lean: false,
+            error: Some(msg.into()),
+        }
+    }
+}
+
+impl From<super::cli_args::Unparsed> for Delegated {
+    fn from(u: super::cli_args::Unparsed) -> Delegated {
+        match u.0 {
+            Some(msg) => Delegated::cli(msg),
+            None => "arguments".into(),
         }
     }
 }
@@ -75,6 +98,7 @@ impl From<String> for Delegated {
             why,
             args: None,
             in_lean: false,
+            error: None,
         }
     }
 }
@@ -108,6 +132,13 @@ pub fn try_lake(args: &[String]) -> Lake {
     match try_native(args) {
         Ok(code) => Lake::Ran(code),
         Err(d) if d.in_lean => Lake::InLean,
+        Err(Delegated {
+            error: Some(msg), ..
+        }) => {
+            log_native(args);
+            eprintln!("error: {msg}");
+            Lake::Ran(1)
+        }
         Err(d) => {
             log_line(&format!("delegated ({}): lake {}", d.why, args.join(" ")));
             Lake::Delegate(d.args)
@@ -129,7 +160,22 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(0);
     }
-    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
+    let mut inv = Invocation::parse(args)?;
+    if !inv.opts.wants_help {
+        // spec 031 FR45: `lake`'s own errors (`lakeCli`).
+        match inv.command.as_deref() {
+            None => return Err(Delegated::cli("missing command")),
+            Some(c) if c.starts_with('+') => {
+                return Err(Delegated::cli(
+                    "the `+` option is an Elan feature; rerun Lake via Elan and ensure this option comes first.",
+                ));
+            }
+            Some(c) if !super::cli_args::COMMANDS.contains(&c) => {
+                return Err(Delegated::cli(format!("unknown command '{c}'")));
+            }
+            _ => {}
+        }
+    }
     if inv.opts.wants_help || inv.command.as_deref() == Some("help") {
         let text = match (inv.command.as_deref(), inv.opts.wants_help) {
             (None, _) => super::help::usage(),
@@ -196,7 +242,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
@@ -483,7 +529,7 @@ fn lake_env_cache(env_var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
 /// (the names of the cache services the system configuration declares: Reservoir's without one). The
 /// other subcommands, a system configuration to decode, and the error cases go to Lake.
 fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     // `--no-overwrite`, `--force-overwrite` (`overwrite?`) and `--package` are the cache
     // subcommands'; any other option is Lake's.
     let (mut overwrite, mut package): (Option<bool>, Option<String>) = (None, None);
@@ -564,7 +610,7 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     }
     let (sub, rest) = match inv.args.split_first() {
         Some((s, r)) => (s.to_string(), r.to_vec()),
-        None => return Err("cache: no subcommand".into()),
+        None => return Err(Delegated::cli("missing command")),
     };
     let sub = sub.as_str();
     if matches!(sub, "get" | "put" | "put-staged") {
@@ -579,9 +625,27 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     if matches!(sub, "stage" | "unstage" | "add") {
         return lake_cache_files(inv, args, sub, &rest, overwrite, package);
     }
-    // `noArgsRem`: Lake reports them.
-    if !rest.is_empty() || overwrite.is_some() || package.is_some() {
-        return Err(format!("cache {sub}: arguments").into());
+    if sub == "help" {
+        // `cache.help`: the help of its first argument.
+        println!(
+            "{}",
+            super::help::help_cache(rest.first().map_or("", |a| a.as_str()))
+        );
+        log_native(args);
+        return Ok(0);
+    }
+    if !matches!(sub, "clean" | "services") {
+        return Err(Delegated::cli(format!("unknown command '{sub}'")));
+    }
+    // `noArgsRem`.
+    if !rest.is_empty() {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            rest.join(" ")
+        )));
+    }
+    if overwrite.is_some() || package.is_some() {
+        return Err(format!("cache {sub}: options").into());
     }
     match sub {
         "clean" => {
@@ -630,12 +694,20 @@ fn lake_cache_transfer(
     co: super::cache_service::Opts,
 ) -> Result<i32, Delegated> {
     use super::cache_service as cs;
-    let arity_ok = match sub {
-        "get" => rest.len() <= 1,
-        _ => rest.len() == 1,
-    };
-    if !arity_ok {
-        return Err(format!("cache {sub}: arguments").into());
+    // `takeArg` and `noArgsRem`, before anything is loaded.
+    if sub != "get" && rest.is_empty() {
+        let what = if sub == "put" {
+            "mappings"
+        } else {
+            "staging directory"
+        };
+        return Err(Delegated::cli(format!("missing {what}")));
+    }
+    if rest.len() > 1 {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            rest[1..].join(" ")
+        )));
     }
     let mut log = cs::Log {
         min: inv.opts.log_level.unwrap_or(if inv.opts.verbose {
@@ -722,7 +794,12 @@ fn lake_cache_transfer(
             let name = super::config::legal_or_simple_name(spec);
             match ws.packages.iter().position(|p| p.base_name == name) {
                 Some(i) => Some(i),
-                None => return Err(format!("cache {sub}: unknown package {spec}").into()),
+                None => {
+                    if manifest_missing {
+                        create_manifest(&root_dir, ws.root())?;
+                    }
+                    return Err(Delegated::cli(format!("unknown package `{spec}`")));
+                }
             }
         }
     };
@@ -797,6 +874,21 @@ fn lake_cache_files(
     package: Option<String>,
 ) -> Result<i32, Delegated> {
     use super::cache_cmd::{Copied, copy_file, load_map, output_descrs, write_map};
+    // `takeArg`, `takeArg?` and `noArgsRem`, before anything is loaded.
+    let (needed, optional): (&[&str], usize) = match sub {
+        "stage" => (&["mappings", "staging directory"], 0),
+        "unstage" => (&["staging directory"], 1),
+        _ => (&["mappings"], 0),
+    };
+    if let Some(what) = needed.get(rest.len()) {
+        return Err(Delegated::cli(format!("missing {what}")));
+    }
+    if rest.len() > needed.len() + optional {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            rest[needed.len() + optional..].join(" ")
+        )));
+    }
     let root = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if super::config::find_config_file(&root, None).is_none() {
         return Err(format!("cache {sub}: no workspace configuration").into());
@@ -913,7 +1005,7 @@ fn scope_of(ws: &Workspace, spec: Option<&String>) -> Result<String, Delegated> 
             ws.packages
                 .iter()
                 .find(|p| p.base_name == name)
-                .ok_or_else(|| format!("cache: unknown package {s}"))?
+                .ok_or_else(|| Delegated::cli(format!("unknown package `{s}`")))?
         }
     };
     Ok(super::workspace::display_unescaped(&pkg.base_name))
@@ -927,15 +1019,20 @@ fn scope_of(ws: &Workspace, spec: Option<&String>) -> Result<String, Delegated> 
 /// recorded description go to Lake.
 fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
+    // The check commands' `noArgsRem` comes after `loadPackage`, which prints nothing.
     if cmd != "clean" && !inv.args.is_empty() {
-        return Err(format!("{cmd}: arguments").into());
+        let _ = load_recorded_or_toml(inv, &cmd)?;
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args.join(" ")
+        )));
     }
     let (ws, _, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
     let root = ws.root();
@@ -954,7 +1051,15 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
                     let name = super::config::legal_or_simple_name(spec);
                     match ws.packages.iter().find(|p| p.base_name == name) {
                         Some(p) => out.push(p),
-                        None => return Err(format!("clean: unknown package {spec}").into()),
+                        None => {
+                            // After `loadWorkspace`, which creates a missing manifest.
+                            if manifest_missing {
+                                let dir =
+                                    PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+                                create_manifest(&dir, root)?;
+                            }
+                            return Err(Delegated::cli(format!("unknown package `{spec}`")));
+                        }
                     }
                 }
                 out
@@ -989,15 +1094,23 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
 /// `lakefile.lean` root go to Lake.
 fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
+    // `version-tags`: `noArgsRem` before the load; `reservoir-config`: a schema version is
+    // Lake's (`StdVer.parse`), then `noArgsRem`.
+    if cmd == "version-tags" && !inv.args.is_empty() {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args.join(" ")
+        )));
+    }
     if !inv.args.is_empty() {
-        return Err(format!("{cmd}: arguments").into());
+        return Err(format!("{cmd}: a schema version").into());
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if needs_lake_loader(&dir) || !dir.join("lakefile.toml").is_file() {
@@ -1093,11 +1206,11 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
         Some("run") => "run".to_string(),
         _ => {
             if inv.args.is_empty() {
-                return Err("script: no subcommand".into());
+                return Err(Delegated::cli("missing command"));
             }
             let sub = inv.args.remove(0);
             // `processLeadingOptions` between `lake script <cmd>` and its arguments.
-            inv.process_leading_options().map_err(|_| "arguments")?;
+            inv.process_leading_options()?;
             if inv.opts.wants_help {
                 println!("{}", super::help::help_script(&sub));
                 log_native(args);
@@ -1115,9 +1228,9 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
             log_native(args);
             return Ok(0);
         }
-        "list" | "doc" => inv.process_options().map_err(|_| "arguments")?,
-        "run" => inv.process_leading_options().map_err(|_| "arguments")?,
-        _ => return Err(format!("script {sub}: unknown command").into()),
+        "list" | "doc" => inv.process_options()?,
+        "run" => inv.process_leading_options()?,
+        _ => return Err(Delegated::cli(format!("unknown command '{sub}'"))),
     }
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
@@ -1131,8 +1244,18 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
         log_native(args);
         return Ok(1);
     }
-    if (sub != "run" && inv.args.len() > 1) || (sub == "list" && !inv.args.is_empty()) {
-        return Err(format!("script {sub}: arguments").into());
+    // `noArgsRem`, before the workspace is loaded.
+    if sub == "list" && !inv.args.is_empty() {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args.join(" ")
+        )));
+    }
+    if sub == "doc" && inv.args.len() > 1 {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args[1..].join(" ")
+        )));
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if needs_lake_loader(&dir) {
@@ -1149,7 +1272,7 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
                 if ws.packages.iter().any(|p| p.base_name == name) {
                     Ok(format!("unknown script {spec}"))
                 } else {
-                    Err(format!("script {sub}: unknown package {pkg}").into())
+                    Ok(format!("unknown package `{pkg}`"))
                 }
             }
             _ => Ok(format!("invalid script specifier '{spec}' (too many '/')")),
@@ -1202,7 +1325,7 @@ fn print_cli_log(log: &[super::trace::LogEntry], ok: bool, inv: &Invocation) -> 
 /// `._` files) and a missing argument go to Lake.
 fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
@@ -1212,12 +1335,15 @@ fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     if cfg!(target_os = "macos") {
         return Err(format!("{cmd}: macOS").into());
     }
-    let arity_ok = match cmd.as_str() {
-        "upload" => inv.args.len() == 1,
-        _ => inv.args.len() <= 1,
-    };
-    if !arity_ok {
-        return Err(format!("{cmd}: arguments").into());
+    // `takeArg "release tag"` / `takeArg?`, then `noArgsRem`, before the workspace is loaded.
+    if cmd == "upload" && inv.args.is_empty() {
+        return Err(Delegated::cli("missing release tag"));
+    }
+    if inv.args.len() > 1 {
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args[1..].join(" ")
+        )));
     }
     let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
     let root = ws.root();
@@ -1311,16 +1437,19 @@ fn take_sub_args(inv: &mut Invocation) -> Vec<String> {
 /// messages, goes to Lake.
 fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let sub_args = take_sub_args(inv);
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
-    // `noArgsRem`: Lake reports them.
+    // `noArgsRem`, before the workspace is loaded.
     if !inv.args.is_empty() {
-        return Err("serve: arguments before --".into());
+        return Err(Delegated::cli(format!(
+            "unexpected arguments: {}",
+            inv.args.join(" ")
+        )));
     }
     let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "serve")?;
     let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
@@ -1351,23 +1480,37 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
 fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, Delegated> {
     let what = if lint { "lint" } else { "test" };
     let sub_args = take_sub_args(inv);
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
-    // `noArgsRem`: Lake reports them.
-    if !inv.args.is_empty() {
-        return Err(format!("{what}: arguments before --").into());
-    }
     let loaded = load_recorded_or_toml(inv, what)?;
+    // spec 031 FR45: Lake's errors after `loadWorkspace` (a missing manifest created first, as it
+    // says).
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let after_load = |root: &super::workspace::Package, msg: String| -> Delegated {
+        if loaded.2
+            && let Err(d) = create_manifest(&dir, root)
+        {
+            return d.into();
+        }
+        Delegated::cli(msg)
+    };
     let root = loaded.0.root();
+    let pretty = super::workspace::display_unescaped(&root.base_name);
     let (driver, cfg_args) = if lint {
         // (`builtinLint`, the package's or the command line's, is Lake's.)
         if root.config.builtin_lint == Some(true) {
             return Err("lint: builtin linting".into());
+        }
+        if root.config.lint_driver.is_empty() {
+            return Err(after_load(
+                root,
+                "no lint driver configured and builtin linting is disabled".into(),
+            ));
         }
         (
             root.config.lint_driver.clone(),
@@ -1379,20 +1522,40 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
             root.config.test_driver_args.clone(),
         )
     };
+    // `noArgsRem`, after the load.
+    if !inv.args.is_empty() {
+        return Err(after_load(
+            root,
+            format!("unexpected arguments: {}", inv.args.join(" ")),
+        ));
+    }
     // `Package.resolveDriver`.
     let (pkg_name, driver) = match driver.split('/').collect::<Vec<_>>()[..] {
-        [""] => return Err(format!("{what}: no driver configured").into()),
+        [""] => {
+            return Err(after_load(
+                root,
+                format!("{pretty}: no {what} driver configured"),
+            ));
+        }
         [p, d] => (p.to_string(), d.to_string()),
         [d] => (root.base_name.to_string(), d.to_string()),
-        _ => return Err(format!("{what}: invalid driver").into()),
+        _ => {
+            return Err(after_load(
+                root,
+                format!("{pretty}: invalid {what} driver '{driver}' (too many '/')"),
+            ));
+        }
     };
     let Some(pkg) = loaded
         .0
         .packages
         .iter()
-        .find(|p| p.base_name.to_string() == pkg_name)
+        .find(|p| p.base_name == super::config::legal_or_simple_name(&pkg_name))
     else {
-        return Err(format!("{what}: unknown driver package").into());
+        return Err(after_load(
+            root,
+            format!("{pretty}: unknown {what} driver package '{pkg_name}'"),
+        ));
     };
     // A script comes first (`pkg.scripts.find?`): only a `lakefile.lean` package has scripts,
     // which no description lists.
@@ -1415,8 +1578,28 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
         .lean_libs
         .iter()
         .any(|l| l.name.to_string() == driver);
-    if lint || !is_lib || !cfg_args.is_empty() || !sub_args.is_empty() {
-        return Err(format!("{what}: driver {driver} is not covered").into());
+    let pkg_pretty = super::workspace::display_unescaped(&pkg.base_name);
+    if !is_lib {
+        let msg = if lint {
+            format!("{pkg_pretty}: invalid lint driver: unknown script or executable '{driver}'")
+        } else {
+            format!(
+                "{pkg_pretty}: invalid test driver: unknown script, executable, or library '{driver}'"
+            )
+        };
+        return Err(after_load(root, msg));
+    }
+    if lint {
+        return Err(after_load(
+            root,
+            format!("{pkg_pretty}: invalid lint driver: unknown script or executable '{driver}'"),
+        ));
+    }
+    if !cfg_args.is_empty() || !sub_args.is_empty() {
+        return Err(after_load(
+            root,
+            format!("{pkg_pretty}: arguments cannot be passed to a library test driver"),
+        ));
     }
     let (ws, toolchain, manifest_missing) = loaded;
     if !inv.opts.no_build {
@@ -1745,7 +1928,7 @@ fn unhandled_option(other: &[String]) -> Option<&str> {
 }
 
 fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
-    inv.process_options().map_err(|_| "arguments")?;
+    inv.process_options()?;
     if !inv.opts.other.is_empty() {
         return Err(format!("option {}", inv.opts.other[0]).into());
     }
@@ -1796,6 +1979,7 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
                         why: "header JSON".into(),
                         args: relayed,
                         in_lean: false,
+                        error: None,
                     });
                 }
             }
@@ -1806,8 +1990,10 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         why,
         args: relayed.clone(),
         in_lean: false,
+        error: None,
     };
-    run_setup_file(&dir, &file, header, inv, args).map_err(|d| relay(d.why))
+    run_setup_file(&dir, &file, header, inv, args)
+        .map_err(|d| if d.error.is_some() { d } else { relay(d.why) })
 }
 
 /// [`setup_file`] once its arguments and header are read.

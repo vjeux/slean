@@ -56,6 +56,7 @@ slean's `lake` MUST be 100% pure Rust — zero Lean-generated C and zero compile
 - **FR42 — `lake pack`, `lake unpack` and `lake upload` natively.** `lake pack [<file>]` MUST archive the root package's build directory with `tar` into the file (by default `.lake/<buildArchive>`), `lake unpack [<file>]` MUST unpack it into the build directory, and `lake upload <tag>` MUST pack, then upload the archive with `gh release upload <tag> <archive> --clobber` (`-R <releaseRepo>` when configured), natively, with Lake's log: on success the entries at the out level, on failure every entry and exit code 1. macOS and a missing argument go to Lake.
 - **FR43 — `lake version-tags` and `lake reservoir-config` natively.** For a `lakefile.toml` root, `lake version-tags` MUST print the package's version-like Git tags (a `v` followed by a digit, Lake's default `versionTags`), one per line in Git's order, and `lake reservoir-config` MUST print its Reservoir configuration as Lake's pretty JSON (schema 1.0.0: name, version, those tags, description, homepage, keywords, `platformIndependent`, license, the license files and README that exist, `doIndex`), natively. A configured `versionTags`, a schema version asked for and a `lakefile.lean` root go to Lake.
 - **FR44 — `lake cache get`, `put` and `put-staged` natively.** `lake cache get [<mappings>]`, `lake cache put <mappings>` and `lake cache put-staged <dir>` MUST run natively as Lake's do: the system configuration's cache services (`LAKE_CONFIG`, else `~/.lake/config.toml`: Reservoir or S3 buckets, the default download and upload services) or the environment's endpoints (deprecated, with Lake's warning), artifacts moved by one `curl -Z` run each way and monitored through its JSON output (hash checks, retries, failures reported as Lake reports them), revisions' mappings found by Git (`HEAD`'s ancestors up to `--max-revs`, or `--rev`) and recorded in the cache with their service and remote scope, uploads signed with `LAKE_CACHE_KEY` and mappings uploaded after their artifacts. A system configuration Lake would report errors in, a missing or extra argument, a package not in the workspace, and option values Lake reports or normalizes go to Lake.
+- **FR45 — Lake's CLI errors natively.** For every command the native path runs, Lake's CLI errors MUST be reported natively, as Lake's `CliM` reports them (`error: <CliError message>`, exit code 1, after what Lake prints before them, such as a created manifest's messages): unknown short and long options, a missing or invalid option argument, a missing or unknown command, the `+` option, missing and unexpected arguments, unknown packages, and invalid test and lint drivers. None of them goes to Lake.
 
 ## Verification plan
 
@@ -64,12 +65,12 @@ slean's `lake` MUST be 100% pure Rust — zero Lean-generated C and zero compile
 | FR1 | `oracle lean-tests` (tests/lake and tests/pkg); `setup_file_matches_lake`; `xtask lake-slean-check` step 20 (a bare build where the root package has no default targets: Lake's warning, its summary and exit code under -v, -q, --no-build, --wfail and --allow-empty, natively); `xtask lake-slean-check` step 22 (a lakefile.lean reading get_config? built with -R and -Kkey=value, and a lakefile.toml with them, natively); `short_options_take_the_rest_as_their_argument`; `config_options_are_native` | integration |
 | FR2 | `oracle lean-tests` | integration |
 | FR3 | `package_ids_print_as_lean_prints_options`; `as_lake_writes_them`; `lake_and_slean_agree`; `oracle lean-tests` | unit, integration |
-| FR4 | `what_lake_reports_itself`; `oracle lean-tests` | unit, integration |
+| FR4 | `invocations_parse_as_lakes`; `oracle lean-tests` | unit, integration |
 | FR5 | `toml_test_suite_matches_lake`; `lakefile_toml_errors_match_lake` | unit |
 | FR6 | `imports_provided_by_several_packages_go_to_lake`; `oracle lean-tests` | unit, integration |
 | FR7 | `libraries_with_other_default_facets_go_to_lake`; `oracle lean-tests` | unit, integration |
 | FR8 | `job_counts_are_lakes`; `oracle lean-tests` (the verbose builds of tests/lake) | unit, integration |
-| FR9 | `options_before_and_after_the_command`; `what_lake_reports_itself` | unit |
+| FR9 | `options_before_and_after_the_command`; `invocations_parse_as_lakes` | unit |
 | FR10 | `join_relative_as_lake`; `env_to_bool_as_lake`; `lake_env_names_the_target_toolchain` (the default toolchain and commit are the target release's); `oracle lean-tests`; `xtask lake-slean-check` step 24 (a lakefile.lean workspace's lake env from its recorded description, as Lake's own prints it) | unit, integration |
 | FR11 | `oracle lean-tests` | integration |
 | FR12 | `setup_file_headers_as_lake_reads_them`; `oracle lean-tests` (tests/lake/tests/setupFile and the setup-file runs of other tests) | unit, integration |
@@ -102,6 +103,7 @@ slean's `lake` MUST be 100% pure Rust — zero Lean-generated C and zero compile
 | FR42 | `xtask lake-slean-check` step 57 (packing to the default file and verbosely to a named one, unpacking into an emptied build directory, a missing archive, an upload whose release tool fails: natively, with Lake's own output, exit code and build directory) | integration |
 | FR43 | `xtask lake-slean-check` step 59 (a package with every Reservoir field configured, tags that are and are not version-like, a listed license file missing; a package with every field at its default: natively, with Lake's own output and exit code) | integration |
 | FR44 | `service_urls_are_lakes`; `oracle lean-tests` (Lean's tests/lake/tests/cacheTransfer, against its mock server) | unit, integration |
+| FR45 | `invocations_parse_as_lakes`; `xtask lake-slean-check` step 60 (33 error invocations across the native commands: natively, with Lake's own output and exit code) | unit, integration |
 
 ## Decision log
 

@@ -3375,6 +3375,99 @@ pub fn run(args: &Args) -> Result<(), String> {
         rv_wrong.is_empty(),
         rv_wrong.join("\n\n"),
     );
+    // 60. Lake's CLI errors natively (spec 031 FR45): unknown options and commands, missing and
+    // unexpected arguments, unknown packages and drivers, for every command the native path runs;
+    // each natively, with Lake's own output and exit code (nothing goes to Lake for them).
+    let er = scratch.join("errors");
+    let er_dep = er.join("dep");
+    self::write(
+        &er_dep.join("lakefile.toml"),
+        "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    self::write(&er_dep.join("Dep.lean"), "def d := 1\n")?;
+    let er_root = er.join("root");
+    self::write(
+        &er_root.join("lakefile.toml"),
+        "name = \"root\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
+    self::write(&er_root.join("R.lean"), "def r := 1\n")?;
+    run_in(&er_root, &lake, &["update"], &native_env)?;
+    let er_log = er.join("native.log");
+    let er_log_arg = format!("lake-native={}", er_log.to_string_lossy());
+    let mut er_wrong = Vec::new();
+    for cmd in [
+        &["--bogus"][..],
+        &["-Z", "build"],
+        &["build", "-d"],
+        &["build", "--log-level=loud"],
+        &["bogus"],
+        &["+foo", "build"],
+        &["-v"],
+        &["test", "x", "y"],
+        &["test"],
+        &["lint"],
+        &["clean", "nope"],
+        &["check-build", "x"],
+        &["cache"],
+        &["cache", "bogus"],
+        &["cache", "clean", "x"],
+        &["cache", "stage"],
+        &["cache", "stage", "a"],
+        &["cache", "stage", "a", "b", "c"],
+        &["cache", "unstage"],
+        &["cache", "add"],
+        &["cache", "get", "a", "b"],
+        &["cache", "put"],
+        &["cache", "put-staged"],
+        &["cache", "help", "get"],
+        &["serve", "x"],
+        &["pack", "a", "b"],
+        &["upload"],
+        &["script"],
+        &["script", "bogus"],
+        &["script", "list", "x"],
+        &["script", "doc", "a", "b"],
+        &["run", "nope/x"],
+        &["version-tags", "x"],
+    ] {
+        let _ = std::fs::remove_file(&er_log);
+        let native = run_in(
+            &er_root,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", er_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&er_log).unwrap_or_default();
+        let own = run_in(
+            &er_root,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            er_wrong.push(format!(
+                "lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        60,
+        "Lake's CLI errors natively, as Lake's own (FR45)",
+        er_wrong.is_empty(),
+        er_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

@@ -35,9 +35,116 @@ pub struct Invocation {
     pub opts: Options,
 }
 
-/// Why an invocation cannot be parsed natively (Lake reports these itself).
+/// Why an invocation cannot be parsed natively: Lake's CLI error (`CliError.toString`), which the
+/// native path reports as Lake does, or `None` for what only Lake handles.
 #[derive(Debug, PartialEq, Eq)]
-pub struct Unparsed;
+pub struct Unparsed(pub Option<String>);
+
+impl Unparsed {
+    fn cli(msg: String) -> Unparsed {
+        Unparsed(Some(msg))
+    }
+}
+
+/// What an option's argument is called in Lake's "missing … for …" error (`takeOptArg`).
+fn opt_arg_name(opt: &str) -> &'static str {
+    match opt {
+        "-d"
+        | "-f"
+        | "-o"
+        | "--dir"
+        | "--file"
+        | "--config"
+        | "--from-export"
+        | "--challenge-from-export"
+        | "--solution-from-export" => "path",
+        "-K" => "key-value pair",
+        "--package" => "package name",
+        "--service" => "service name",
+        "--scope" => "cache scope",
+        "--repo" => "GitHub repository",
+        "--platform" => "cache platform",
+        "--toolchain" => "cache toolchain",
+        "--rev" => "Git revision",
+        "--max-revs" => "number of revisions",
+        "--log-level" | "--fail-level" => "log level",
+        "--packages" => "package overrides file",
+        "--linters" | "--lint-only" => "comma-separated linter spec",
+        "--checks" => "comma-separated module names",
+        "--only" => "minimize only this module",
+        "--add-downstream" | "--add-public-downstream" => "module to add",
+        _ => "argument",
+    }
+}
+
+/// The long options Lake knows (`lakeLongOption`); any other is Lake's "unknown long option".
+const KNOWN_LONG: &[&str] = &[
+    "--quiet",
+    "--verbose",
+    "--update",
+    "--keep-toolchain",
+    "--reconfigure",
+    "--old",
+    "--text",
+    "--json",
+    "--allow-empty",
+    "--no-build",
+    "--fail-fast",
+    "--no-cache",
+    "--try-cache",
+    "--rehash",
+    "--offline",
+    "--wfail",
+    "--iofail",
+    "--no-overwrite",
+    "--force-overwrite",
+    "--force-download",
+    "--download-arts",
+    "--mappings-only",
+    "--package",
+    "--service",
+    "--scope",
+    "--repo",
+    "--platform",
+    "--toolchain",
+    "--rev",
+    "--max-revs",
+    "--log-level",
+    "--fail-level",
+    "--ansi",
+    "--no-ansi",
+    "--packages",
+    "--dir",
+    "--file",
+    "--help",
+    "--builtin-lint",
+    "--builtin-only",
+    "--record-exceptions",
+    "--code-quality",
+    "--linters",
+    "--lint-only",
+    "--checks",
+    "--raw",
+    "--no-serve",
+    "--force",
+    "--keep-implied",
+    "--keep-prefix",
+    "--keep-public",
+    "--add-public",
+    "--gh-style",
+    "--explain",
+    "--trace",
+    "--fix",
+    "--only",
+    "--add-downstream",
+    "--add-public-downstream",
+    "--config",
+    "--from-export",
+    "--challenge-from-export",
+    "--solution-from-export",
+    "--paranoid",
+    "--inadvisably-no-sandbox",
+];
 
 /// The options that take an argument (`takeOptArg`), short and long.
 const SHORT_WITH_ARG: &[char] = &['d', 'f', 'o', 'K'];
@@ -61,6 +168,8 @@ const LONG_WITH_ARG: &[&str] = &[
     "--from-export",
     "--challenge-from-export",
     "--solution-from-export",
+    "--add-downstream",
+    "--add-public-downstream",
 ];
 
 /// `LogLevel.ofString?` (case-insensitive: `trace`, `info` or `information`, `warning`, `error`)
@@ -172,9 +281,13 @@ impl Invocation {
         Ok(false)
     }
 
-    fn take_arg(args: &mut Vec<String>) -> Result<String, Unparsed> {
+    /// `takeOptArg opt arg`: the option's argument, else Lake's "missing <arg> for <opt>".
+    fn take_arg(args: &mut Vec<String>, opt: &str) -> Result<String, Unparsed> {
         if args.is_empty() {
-            Err(Unparsed)
+            Err(Unparsed::cli(format!(
+                "missing {} for {opt}",
+                opt_arg_name(opt)
+            )))
         } else {
             Ok(args.remove(0))
         }
@@ -188,15 +301,15 @@ impl Invocation {
             'h' => self.opts.wants_help = true,
             'H' => self.opts.rehash = true,
             'J' => self.opts.json = true,
-            'd' => self.opts.root_dir = Some(Self::take_arg(args)?),
-            'f' => self.opts.config_file = Some(Self::take_arg(args)?),
+            'd' => self.opts.root_dir = Some(Self::take_arg(args, "-d")?),
+            'f' => self.opts.config_file = Some(Self::take_arg(args, "-f")?),
             'R' | 'U' => self.opts.other.push(format!("-{c}")),
             c if SHORT_WITH_ARG.contains(&c) => {
-                let v = Self::take_arg(args)?;
+                let v = Self::take_arg(args, &format!("-{c}"))?;
                 self.opts.other.push(format!("-{c}"));
                 self.opts.other.push(v);
             }
-            _ => return Err(Unparsed),
+            c => return Err(Unparsed::cli(format!("unknown short option '-{c}'"))),
         }
         Ok(())
     }
@@ -215,20 +328,27 @@ impl Invocation {
             "--allow-empty" => self.opts.allow_empty = true,
             "--wfail" => self.opts.fail_level = Some(2),
             "--iofail" => self.opts.fail_level = Some(1),
-            "--fail-level" => {
-                self.opts.fail_level = Some(level_rank(&Self::take_arg(args)?).ok_or(Unparsed)?)
+            "--fail-level" | "--log-level" => {
+                // `takeOptArg'`: an argument `LogLevel.ofString?` does not read is Lake's
+                // "invalid argument".
+                let level = level_rank(&Self::take_arg(args, name)?).ok_or_else(|| {
+                    Unparsed::cli(format!("invalid argument for {name}; expected log level"))
+                })?;
+                if name == "--fail-level" {
+                    self.opts.fail_level = Some(level);
+                } else {
+                    self.opts.log_level = Some(level);
+                }
             }
-            "--log-level" => {
-                self.opts.log_level = Some(level_rank(&Self::take_arg(args)?).ok_or(Unparsed)?)
-            }
-            "--dir" => self.opts.root_dir = Some(Self::take_arg(args)?),
-            "--file" => self.opts.config_file = Some(Self::take_arg(args)?),
+            "--dir" => self.opts.root_dir = Some(Self::take_arg(args, name)?),
+            "--file" => self.opts.config_file = Some(Self::take_arg(args, name)?),
             n if LONG_WITH_ARG.contains(&n) => {
-                let v = Self::take_arg(args)?;
+                let v = Self::take_arg(args, n)?;
                 self.opts.other.push(n.to_string());
                 self.opts.other.push(v);
             }
-            n => self.opts.other.push(n.to_string()),
+            n if KNOWN_LONG.contains(&n) => self.opts.other.push(n.to_string()),
+            n => return Err(Unparsed::cli(format!("unknown long option '{n}'"))),
         }
         Ok(())
     }
@@ -239,7 +359,7 @@ impl Invocation {
         let mut inv = Invocation::default();
         let mut rest: Vec<String> = args.to_vec();
         if rest.is_empty() || rest == ["--version"] {
-            return Err(Unparsed);
+            return Err(Unparsed(None));
         }
         inv.leading_options(&mut rest)?;
         if rest.is_empty() {
@@ -329,13 +449,31 @@ mod tests {
         assert_eq!(i.command.as_deref(), Some("build"));
     }
 
-    /// spec 031 FR4: what Lake reports itself (usage, unknown options) is left to it.
+    /// spec 031 FR4, FR45: the usage and version are not an invocation; unknown options, missing
+    /// and invalid option arguments are Lake's CLI errors, with its messages.
     #[test]
-    fn what_lake_reports_itself() {
-        assert_eq!(parse(&[]), Err(Unparsed));
-        assert_eq!(parse(&["--version"]), Err(Unparsed));
-        assert_eq!(parse(&["-Z"]), Err(Unparsed));
-        assert_eq!(parse(&["build", "-d"]), Err(Unparsed));
+    fn invocations_parse_as_lakes() {
+        assert_eq!(parse(&[]), Err(Unparsed(None)));
+        assert_eq!(parse(&["--version"]), Err(Unparsed(None)));
+        // spec 031 FR45: Lake's CLI errors, as `CliError.toString` gives them.
+        assert_eq!(
+            parse(&["-Z"]),
+            Err(Unparsed(Some("unknown short option '-Z'".into())))
+        );
+        assert_eq!(
+            parse(&["build", "-d"]),
+            Err(Unparsed(Some("missing path for -d".into())))
+        );
+        assert_eq!(
+            parse(&["build", "--bogus"]),
+            Err(Unparsed(Some("unknown long option '--bogus'".into())))
+        );
+        assert_eq!(
+            parse(&["build", "--log-level=loud"]),
+            Err(Unparsed(Some(
+                "invalid argument for --log-level; expected log level".into()
+            )))
+        );
         let i = parse(&["build", "--log-level", "info"]).unwrap();
         assert_eq!(i.opts.log_level, Some(1));
         assert!(i.opts.other.is_empty());
@@ -374,7 +512,12 @@ mod tests {
             (None, Some(1))
         );
         let bad = parse(&["build", "--fail-level=loud"]).and_then(|mut i| i.process_options());
-        assert_eq!(bad, Err(Unparsed));
+        assert_eq!(
+            bad,
+            Err(Unparsed(Some(
+                "invalid argument for --fail-level; expected log level".into()
+            )))
+        );
     }
 
     /// spec 031 FR1: `-xarg` is `-x arg`, as Lake's `shortOptionWithArg` reads it: `-Kkey=value`.
