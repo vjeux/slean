@@ -217,9 +217,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         return Ok(0);
     }
     if inv.command.as_deref() == Some("env")
-        && inv.opts.other.is_empty()
-        && !inv.opts.wants_help
-        && inv.opts.config_file.is_none()
+        && foreign_option(&inv.opts.other, OptUse::Env).is_none()
     {
         return lake_env(&inv, args);
     }
@@ -2795,17 +2793,29 @@ fn path_str(p: &std::path::Path) -> String {
 /// Lake's loader whose plain load is recorded (spec 031 FR26: the description a build recorded,
 /// as `lake exe` reads it).
 fn lake_env(inv: &Invocation, cli_args: &[String]) -> Result<i32, Delegated> {
-    let exe = std::env::current_exe().map_err(|e| format!("env: {e}"))?;
-    let bin = exe.parent().ok_or("env: no bin")?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let ws = if needs_lake_loader(&dir) {
-        // A recorded description, else Lake's loader in process (spec 031 FR35, FR45).
-        Some(load_recorded_or_toml(inv, cli_args, "env")?.0)
-    } else if dir.join("lakefile.toml").exists() {
-        if !dir.join("lake-manifest.json").is_file() || !all_packages_toml(&dir) {
-            return Err("env: not covered".into());
+    // `lake env` (Lake/CLI/Main.lean): `mkLoadConfig`, then the workspace's augmented environment
+    // when a configuration exists (loaded as `loadWorkspace` loads it: decoded here, else through
+    // Lake's loader in this process, spec 031 FR35), else the environment's own variables.
+    if std::fs::canonicalize(&dir).is_err() {
+        return Err(Delegated::cli(format!(
+            "workspace directory not found: {}",
+            dir.display()
+        )));
+    }
+    let rel = inv.opts.config_file.as_deref().unwrap_or("lakefile");
+    let file = dir.join(rel);
+    let config_exists = if std::path::Path::new(rel).extension().is_some() {
+        file.exists()
+    } else {
+        file.with_extension("lean").exists() || file.with_extension("toml").exists()
+    };
+    let ws = if config_exists {
+        let (ws, _, manifest_missing) = load_recorded_or_toml(inv, cli_args, "env")?;
+        if manifest_missing {
+            create_manifest(&dir, ws.root())?;
         }
-        Some(Workspace::load(&dir, &bin.join("lake")).map_err(|e| format!("env: {}", e.0))?)
+        Some(ws)
     } else {
         None
     };

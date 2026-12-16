@@ -3500,6 +3500,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["clean", "--no-build", "--fail-fast"],
         &["cache", "clean", "--package", "x", "--rehash"],
         &["check-build", "--old"],
+        &["-d", "nonexist", "env"],
+        &["-f", "x.toml", "env"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(
@@ -3543,6 +3545,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["cache", "stage", "a", "b"],
         &["cache", "add", "a"],
         &["version-tags"],
+        &["env", "printenv", "LAKE_CACHE_DIR"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(
