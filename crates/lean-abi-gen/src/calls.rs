@@ -111,18 +111,50 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
     }
 }
 
+/// Resolves `name`'s `.olean` path on `search_path`: an `.olean` file directly, else a `.slean`
+/// module or `.store.slean` entry materialized through `slean_db::native::resolve` (spec 038 FR3,
+/// spec 036 FR2).
+pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
+    if let Some(p) = find_module_file(search_path, name, "olean") {
+        return Some(p);
+    }
+    let comps: Vec<String> = name
+        .comps()
+        .iter()
+        .map(|c| match c {
+            slean_ir::name::Comp::Str(s) => s.to_string(),
+            slean_ir::name::Comp::Num(n) => n.to_string(),
+        })
+        .collect();
+    search_path
+        .iter()
+        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
+        .and_then(Result::ok)
+}
+
+/// Resolves `name`'s `.ir` path on `search_path`: a loose `.ir` file, else the `.ir` part stored
+/// beside `resolve_olean` in the content-addressed `.slean-regions` cache.
+pub(crate) fn resolve_ir(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
+    if let Some(p) = find_module_file(search_path, name, "ir") {
+        return Some(p);
+    }
+    let olean = resolve_olean(search_path, name)?;
+    let ir = olean.with_extension("ir");
+    (ir.is_file() || slean_olean::archive::read_content_addressed(&ir).is_some()).then_some(ir)
+}
+
 /// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else
-/// its `.olean`.
+/// its `.olean` (or `.slean` / `.store.slean` equivalent).
 pub fn module_ir(
     search_path: &[PathBuf],
     module: &str,
 ) -> Result<slean_ir::load::ModuleIr, String> {
     let name = Name::from_dotted(module);
-    if let Some(ir) = find_module_file(search_path, &name, "ir") {
+    if let Some(ir) = resolve_ir(search_path, &name) {
         return slean_ir::load::read_ir_file(&ir).map_err(|e| format!("{}: {e}", ir.display()));
     }
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     slean_ir::load::read_olean(&olean).map_err(|e| format!("{}: {e}", olean.display()))
 }
 
@@ -220,20 +252,28 @@ pub fn hand_written(
         return Ok(out);
     }
     let name = Name::from_dotted(module);
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
     let pos = decl_positions(&img, &md)?;
-    // `<root>/lib/lean/<path>.olean`, the module's path relative to `lib/lean`.
+    // `<root>/lib/lean/<path>.olean`, or a `.slean` search_path root `<root>/lib/lean`.
     let rel = module.replace('.', "/") + ".lean";
-    let lib = olean
+    let mut candidate_roots: Vec<PathBuf> = Vec::new();
+    if let Some(r) = olean
         .ancestors()
         .nth(module.split('.').count())
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_default();
-    let root = lib.parent().and_then(|p| p.parent());
-    let Some(source) = root.and_then(|root| {
+        .and_then(|lib| lib.parent())
+        .and_then(|p| p.parent())
+    {
+        candidate_roots.push(r.to_path_buf());
+    }
+    for dir in search_path {
+        if let Some(r) = dir.parent().and_then(|p| p.parent()) {
+            candidate_roots.push(r.to_path_buf());
+        }
+    }
+    let Some(source) = candidate_roots.iter().find_map(|root| {
         [
             root.join("src/lean").join(&rel),
             root.join("src/lean/lake").join(&rel),
@@ -362,8 +402,8 @@ pub fn decl_ranges(
     module: &str,
 ) -> Result<BTreeMap<String, (Position, Position)>, String> {
     let name = Name::from_dotted(module);
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let err = |e: slean_ir::decode::DecodeError| e.to_string();
     let pos = |o: FileObj| -> Result<Option<Position>, String> {
@@ -394,8 +434,8 @@ pub fn decl_lines(
     module: &str,
 ) -> Result<BTreeMap<String, usize>, String> {
     let name = Name::from_dotted(module);
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
     Ok(decl_positions(&img, &md)?
@@ -413,8 +453,8 @@ pub fn decl_lines(
 /// `_regBuiltin` registration, follows the entry before it in its list.
 pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry>, String> {
     let name = Name::from_dotted(module);
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
     let builtin = init_pairs(olean_entries(&img, &md, "Lean.builtinInitAttr")?, true)?;
@@ -538,8 +578,8 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
     let entries = init_order(search_path, module)?;
     let ir = module_ir(search_path, module)?;
     let name = Name::from_dotted(module);
-    let olean = find_module_file(search_path, &name, "olean")
-        .ok_or_else(|| format!("module {module} not found"))?;
+    let olean =
+        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
     let pos = decl_positions(&img, &md)?;
@@ -1221,7 +1261,7 @@ pub fn scan_layouts(
     let per_module: Vec<(String, Vec<LayoutEvent>, usize)> = infos
         .par_iter()
         .map(|m| -> Result<_, String> {
-            let Some(olean) = find_module_file(search_path, &m.name, "olean") else {
+            let Some(olean) = resolve_olean(search_path, &m.name) else {
                 return Ok((m.name.to_string(), Vec::new(), 0));
             };
             let (ev, n) = module_layout_events(&olean, &is_ctor)

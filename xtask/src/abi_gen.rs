@@ -190,6 +190,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let mut args = Vec::with_capacity(raw.len());
     let mut lean_version_flag: Option<String> = None;
+    let mut library_dir_flag: Option<PathBuf> = None;
     let mut i = 0;
     while i < raw.len() {
         if raw[i] == "--lean-version" {
@@ -205,6 +206,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             i += 1;
             continue;
         }
+        if raw[i] == "--library-dir" {
+            let d = raw
+                .get(i + 1)
+                .ok_or("--library-dir requires a directory (e.g. target/slean-library/4.36)")?;
+            library_dir_flag = Some(PathBuf::from(d));
+            i += 2;
+            continue;
+        }
+        if let Some(d) = raw[i].strip_prefix("--library-dir=") {
+            library_dir_flag = Some(PathBuf::from(d));
+            i += 1;
+            continue;
+        }
         args.push(raw[i].clone());
         i += 1;
     }
@@ -213,7 +227,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(v) => slean_version::LeanMinor::parse(v)?,
         None => slean_version::LeanMinor::V4_36,
     };
-    let sysroot = resolve_abi_sysroot(minor, explicit_version)?;
+    let sysroot = match library_dir_flag {
+        Some(dir) => {
+            // Accept either `<root>` (containing `lib/lean`) or `<root>/lib/lean` directly.
+            if dir.join("lib").join("lean").is_dir() {
+                dir
+            } else if dir.file_name().is_some_and(|n| n == "lean")
+                && dir
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .is_some_and(|n| n == "lib")
+                && let Some(root) = dir.parent().and_then(|p| p.parent())
+            {
+                root.to_path_buf()
+            } else {
+                dir
+            }
+        }
+        None => resolve_abi_sysroot(minor, explicit_version)?,
+    };
     if args.iter().any(|a| a == "--scan-symbols") {
         return scan_symbols(&args, &sysroot);
     }
@@ -542,7 +574,31 @@ pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
     }
 }
 
-/// The module roots of a build directory: its top-level `.olean` files.
+/// Whether `lib` holds root module `r` as a loose `.ir`/`.olean`/`.slean` file or inside
+/// `lib/.store.slean` (spec 038 FR3, spec 036 FR2).
+fn lib_has_root(lib: &std::path::Path, r: &str) -> bool {
+    lib.join(format!("{r}.ir")).is_file()
+        || lib.join(format!("{r}.olean")).is_file()
+        || lib.join(format!("{r}.slean")).is_file()
+        || slean_db::native::store_modules(&lib.to_string_lossy())
+            .iter()
+            .any(|m| m == r)
+}
+
+/// Path to `lean.h`: prefer the toolchain's `include/lean/lean.h` if present, else slean's own
+/// repo header `crates/slean-rt/include/lean/lean.h` (for zero-elan `--library-dir` runs, spec
+/// 035 DEC-9).
+fn resolve_lean_h(base: &std::path::Path) -> PathBuf {
+    let from_base = base.join("include/lean/lean.h");
+    if from_base.is_file() {
+        from_base
+    } else {
+        crate::util::repo_root().join("crates/slean-rt/include/lean/lean.h")
+    }
+}
+
+/// The module roots of a build directory: its top-level `.olean`/`.slean` files or `.store.slean`
+/// top-level entries.
 fn roots_of(lib: &std::path::Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(lib)
         .into_iter()
@@ -550,12 +606,22 @@ fn roots_of(lib: &std::path::Path) -> Vec<String> {
         .flatten()
         .filter_map(|e| {
             let p = e.path();
-            (p.extension().is_some_and(|x| x == "olean"))
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name == slean_db::native::STORE_FILE {
+                return None;
+            }
+            (p.extension().is_some_and(|x| x == "olean" || x == "slean"))
                 .then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
                 .flatten()
         })
         .collect();
+    for m in slean_db::native::store_modules(&lib.to_string_lossy()) {
+        if !m.contains('.') {
+            v.push(m);
+        }
+    }
     v.sort();
+    v.dedup();
     v
 }
 
@@ -1622,10 +1688,7 @@ fn write_exports(
     let env_roots: Vec<slean_ir::name::Name> =
         ["Init", "Std", "Lean", "Lake", "LakeMain", "LeanExport"]
             .into_iter()
-            .filter(|r| {
-                search[0].join(format!("{r}.ir")).is_file()
-                    || search[0].join(format!("{r}.olean")).is_file()
-            })
+            .filter(|r| lib_has_root(&search[0], r))
             .map(slean_ir::name::Name::from_dotted)
             .collect();
     let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
@@ -1654,7 +1717,7 @@ fn write_exports(
     let mut st = slean_term::Local::new(tdb.db.terms());
     let _ = &obj;
     let lean_h_inline: rustc_hash::FxHashSet<String> = {
-        let lean_h = stock.join("include/lean/lean.h");
+        let lean_h = resolve_lean_h(&stock);
         lean_abi_gen::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
         )
@@ -3089,10 +3152,7 @@ fn write_calls(
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
     let env_roots: Vec<slean_ir::name::Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
         .into_iter()
-        .filter(|r| {
-            search[0].join(format!("{r}.ir")).is_file()
-                || search[0].join(format!("{r}.olean")).is_file()
-        })
+        .filter(|r| lib_has_root(&search[0], r))
         .map(slean_ir::name::Name::from_dotted)
         .collect();
     let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
@@ -3108,11 +3168,7 @@ fn write_calls(
     let mut children: BTreeMap<Vec<String>, BTreeSet<String>> = BTreeMap::new();
     let (mut functions, mut skipped, mut missing_modules) = (0, 0, 0);
     // lean.h's `static inline` functions have no symbol: externs implemented by one are skipped.
-    let lean_h = search[0]
-        .parent()
-        .and_then(|lib| lib.parent())
-        .map(|root| root.join("include").join("lean").join("lean.h"))
-        .ok_or("the toolchain has no include/lean/lean.h")?;
+    let lean_h = resolve_lean_h(sysroot);
     let inline = lean_abi_gen::calls::skeleton::lean_h_inline_functions(
         &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
     );
@@ -4405,7 +4461,8 @@ fn safe_views(
             .collect();
     }
     // spec 016 FR60: the checked-in views (the default version's) are only the types the workspace
-    // names and the ones they reach; other versions' views (target/lean-abi) stay whole.
+    // names and the ones they reach; other versions' views (target/lean-abi) stay whole so types
+    // renamed or removed between minors (e.g. `Std.Sat.AIG.toCNF.State` on v4.35) stay available.
     if is_default {
         let used_file = std::path::Path::new(TYPES_USED);
         if prune_types {

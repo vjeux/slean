@@ -2029,7 +2029,7 @@ fn module_structures(
     module: &str,
 ) -> Vec<(String, Vec<(String, Option<String>)>)> {
     let name = slean_ir::name::Name::from_dotted(module);
-    let Some(olean) = slean_ir::load::find_module_file(search, &name, "olean") else {
+    let Some(olean) = crate::calls::resolve_olean(search, &name) else {
         if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
             eprintln!("derive: no .olean for {module} in {search:?}");
         }

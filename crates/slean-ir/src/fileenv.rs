@@ -244,10 +244,9 @@ impl FileEnv {
             None => None,
         };
         let ir = find_module_file(search_path, m, "ir").or_else(|| {
-            olean
-                .as_ref()
-                .map(|o| o.with_extension("ir"))
-                .filter(|p| p.is_file())
+            olean.as_ref().map(|o| o.with_extension("ir")).filter(|p| {
+                p.is_file() || slean_olean::archive::read_content_addressed(p).is_some()
+            })
         });
         let img = if let Some(ir) = ir {
             open_ir(&ir)?
