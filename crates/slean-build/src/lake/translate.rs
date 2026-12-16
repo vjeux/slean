@@ -12,9 +12,6 @@ use std::path::PathBuf;
 /// `lake translate-config`, natively: the exit code, or why it goes to Lake.
 pub(super) fn run(inv: &mut Invocation) -> Result<i32, Delegated> {
     inv.process_options()?;
-    if inv.opts.wants_help {
-        return Err("option -h".into());
-    }
     // `-K key[=value]` (the root's `lakeOpts`) is read; `-R` changes nothing here.
     let mut opts: Vec<(String, String)> = Vec::new();
     let mut other = inv.opts.other.iter();
@@ -30,9 +27,12 @@ pub(super) fn run(inv: &mut Invocation) -> Result<i32, Delegated> {
             o => return Err(format!("option {o}").into()),
         }
     }
-    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let Ok(dir) = std::fs::canonicalize(&dir) else {
-        return Err("root directory".into());
+    // `mkLoadConfig`: Lake's error for a missing workspace directory (spec 031 FR45).
+    let root_dir = inv.opts.root_dir.as_deref().unwrap_or(".");
+    let Ok(dir) = std::fs::canonicalize(root_dir) else {
+        return Err(Delegated::cli(format!(
+            "workspace directory not found: {root_dir}"
+        )));
     };
     // Lake's loader runs inside Lean's `main`.
     let Some(lean) = super::offer::loader() else {

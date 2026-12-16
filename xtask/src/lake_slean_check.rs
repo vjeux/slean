@@ -4523,6 +4523,113 @@ pub fn run(args: &Args) -> Result<(), String> {
         sd_wrong.is_empty(),
         sd_wrong.join("\n\n"),
     );
+    // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
+    // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
+    // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
+    // extension, a missing `-d` directory, a decoding error, `-R` on a `lakefile.lean` root, and
+    // `resolve-deps` with an argument: each the same output, exit code and manifest as Lake's own;
+    // and a TOML syntax error as stock Lake v4.36.0 prints it (slean-lake's own CLI panics there).
+    let rc = scratch.join("root-config");
+    let _ = std::fs::remove_dir_all(&rc);
+    let mut rc_wrong = Vec::new();
+    let lean_cfg = "import Lake\nopen Lake DSL\npackage l\n";
+    let rc_cases: Vec<(&str, Vec<(&str, &str)>, Vec<&str>)> = vec![
+        (
+            "both",
+            vec![
+                ("lakefile.toml", "name = \"t\"\n"),
+                ("lakefile.lean", lean_cfg),
+            ],
+            vec!["update"],
+        ),
+        (
+            "f-other",
+            vec![("other.toml", "name = \"t\"\n")],
+            vec!["-f", "other.toml", "update"],
+        ),
+        (
+            "f-no-extension",
+            vec![("cfg.toml", "name = \"t\"\n")],
+            vec!["-f", "cfg", "update"],
+        ),
+        (
+            "f-missing",
+            vec![("lakefile.toml", "name = \"t\"\n")],
+            vec!["-f", "nofile.toml", "update"],
+        ),
+        (
+            "f-json",
+            vec![("x.json", "{}\n")],
+            vec!["-f", "x.json", "update"],
+        ),
+        ("no-dir", vec![], vec!["-d", "nodir", "update"]),
+        (
+            "decode-error",
+            vec![("lakefile.toml", "name = 1\n")],
+            vec!["update"],
+        ),
+        (
+            "reconfigure",
+            vec![("lakefile.lean", lean_cfg)],
+            vec!["-R", "update"],
+        ),
+        (
+            "resolve-extra",
+            vec![("lakefile.toml", "name = \"t\"\n")],
+            vec!["resolve-deps", "extra"],
+        ),
+        (
+            "translate-no-dir",
+            vec![],
+            vec!["-d", "nodir", "translate-config", "toml"],
+        ),
+    ];
+    for (case, files, args) in &rc_cases {
+        let mut seen = Vec::new();
+        for side in ["n", "o"] {
+            let d = rc.join(case).join(side);
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            for (f, text) in files {
+                self::write(&d.join(f), text)?;
+            }
+            let mut env = vec![native_env[0]];
+            if side == "o" {
+                env.push(("SLEAN_OFF", "lake-native"));
+            }
+            let r = run_in(&d, &lake, args, &env)?;
+            let manifest =
+                std::fs::read_to_string(d.join("lake-manifest.json")).unwrap_or_default();
+            let dir = d.to_string_lossy().to_string();
+            let same = |s: &str| s.replace(&dir, "<ws>");
+            seen.push((r.code, same(&r.out), same(&r.err), same(&manifest)));
+        }
+        if seen[0] != seen[1] {
+            rc_wrong.push(format!(
+                "{case} (lake {}): natively {:?}\nLake's own {:?}",
+                args.join(" "),
+                seen[0],
+                seen[1]
+            ));
+        }
+    }
+    // A TOML syntax error: stock Lake v4.36.0's output, a trailing blank line included.
+    let syn = rc.join("syntax-error");
+    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&syn.join("lakefile.toml"), "name = \"x\n")?;
+    let r = run_in(&syn, &lake, &["update"], &[native_env[0]])?;
+    let want = "error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n\n";
+    if (r.code, r.out.as_str(), r.err.as_str()) != (1, "", want) {
+        rc_wrong.push(format!(
+            "syntax error (lake update): exit {}, output {:?}{:?}; stock Lake: exit 1, {want:?}",
+            r.code, r.out, r.err
+        ));
+    }
+    step(
+        49,
+        "the root's configuration in update/translate natively, as Lake's own (FR45)",
+        rc_wrong.is_empty(),
+        rc_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

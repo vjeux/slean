@@ -1174,7 +1174,8 @@ pub fn check_partial_build_key(s: &str) -> Result<(), String> {
 }
 
 /// `loadTomlConfig`: the package configuration of `lakefile.toml`, or the messages Lake prints
-/// (each `file:line:col: message`; parse errors carry Lake's own `error: ` severity inside).
+/// (each `file:line:col: message`; parse errors are Lean messages: their `toString` carries the
+/// `error: ` severity inside and ends with a line break).
 pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, Vec<String>> {
     let pos = |p: usize| super::grammar::line_col(input, p);
     let table = match super::load(input) {
@@ -1184,7 +1185,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
                 .into_iter()
                 .map(|(p, m)| {
                     let (l, c) = pos(p);
-                    format!("{file_name}:{l}:{c}: error: {m}")
+                    format!("{file_name}:{l}:{c}: error: {m}\n")
                 })
                 .collect());
         }
@@ -1334,7 +1335,8 @@ mod tests {
 
     #[test]
     fn lake_messages() {
-        // As printed (after `error: `) by Lean v4.36.0's lake for these lakefile.toml contents.
+        // As printed (after `error: `) by Lean v4.36.0's lake for these lakefile.toml contents (a
+        // syntax error, a Lean message, ends with a line break: a blank line follows it).
         assert_eq!(
             errs("name = 5\n"),
             ["lakefile.toml:1:7: key name: expected string"]
@@ -1357,7 +1359,7 @@ mod tests {
         assert_eq!(
             errs("name = \n"),
             [
-                "lakefile.toml:1:7: error: unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string"
+                "lakefile.toml:1:7: error: unexpected '\n'; expected 'false', 'true', array, date-time, float, inline-table, integer or string\n"
             ]
         );
     }

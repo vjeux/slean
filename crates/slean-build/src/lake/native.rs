@@ -646,7 +646,7 @@ fn changes_load(inv: &Invocation) -> bool {
 /// spec 031 FR45: Lake's `mkLoadConfig` and `resolveConfigFile` errors for the root: a missing
 /// workspace directory (`-d`), a missing configuration file, one with an unsupported extension
 /// (`-f`), and none with a supported one.
-fn check_root_config(inv: &Invocation) -> Result<(), Delegated> {
+pub(super) fn check_root_config(inv: &Invocation) -> Result<(), Delegated> {
     let root = inv.opts.root_dir.as_deref().unwrap_or(".");
     let Ok(ws_dir) = std::fs::canonicalize(root) else {
         return Err(Delegated::cli(format!(

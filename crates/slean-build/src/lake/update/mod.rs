@@ -947,9 +947,6 @@ pub(super) fn run(
             o => return Err(format!("option {o}").into()),
         }
     }
-    if inv.opts.config_file.is_some() {
-        return Err("option -f".into());
-    }
     // spec 031 FR53: `Lake.Env.pkgUrlMap` (`computePkgUrlMap`): the Git URLs `LAKE_PKG_URL_MAP`
     // maps packages to.
     let url_map = pkg_url_map()?;
@@ -961,28 +958,37 @@ pub(super) fn run(
             Ok(None) | Err(_) => return Err(format!("package overrides {f}").into()),
         }
     }
-    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let Ok(dir) = std::fs::canonicalize(&dir) else {
-        return Err("root directory".into());
+    // `mkLoadConfig` and `resolveConfigFile` (Lake's errors for the workspace directory and the
+    // configuration file: spec 031 FR45, FR53), then the root's configuration file: `-f`'s (its
+    // extension its language), else `lakefile.lean` before `lakefile.toml` (both: Lake says which it
+    // uses, as the load starts).
+    let root_dir = inv.opts.root_dir.as_deref().unwrap_or(".");
+    let Ok(dir) = std::fs::canonicalize(root_dir) else {
+        return Err(Delegated::cli(format!(
+            "workspace directory not found: {root_dir}"
+        )));
     };
-    // The root's configuration: one of `lakefile.lean` and `lakefile.toml` (both: Lake says which it
-    // uses), requiring only Git and path packages; the manifest one this port reads exactly as Lake
-    // does. A `lakefile.lean` root with `-R` is re-elaborated, which Lake would do again after a
-    // delegation.
-    let lean_root = dir.join("lakefile.lean").exists();
-    let toml_root = dir.join("lakefile.toml").exists();
-    if lean_root == toml_root || (lean_root && reconfigure) {
-        return Err("root configuration".into());
-    }
-    let toml_config = if toml_root {
-        let text =
-            std::fs::read_to_string(dir.join("lakefile.toml")).map_err(|_| "lakefile.toml")?;
-        let config = super::toml::decode::load_toml_config(&text, "lakefile.toml")
-            .map_err(|_| "lakefile.toml errors")?;
-        Some(config)
-    } else {
-        None
-    };
+    let rel = inv
+        .opts
+        .config_file
+        .clone()
+        .unwrap_or_else(|| "lakefile".into());
+    let (rel_root_config, lean_root, both) =
+        match Path::new(&rel).extension().and_then(|e| e.to_str()) {
+            Some(e) => (rel.clone(), e == "lean", None),
+            None => {
+                let (l, t) = (format!("{rel}.lean"), format!("{rel}.toml"));
+                if dir.join(&l).exists() {
+                    let both = dir
+                        .join(&t)
+                        .exists()
+                        .then(|| format!("[root]: {l} and {t} are both present; using {l}"));
+                    (l, true, both)
+                } else {
+                    (t, false, None)
+                }
+            }
+        };
     let manifest = manifest::load(&dir.join("lake-manifest.json"))
         .map_err(|e| Delegated::from(format!("manifest: {}", e.0)))?;
     // spec 031 FR53: `materializeDeps` reads the workspace's package overrides
@@ -1006,15 +1012,32 @@ pub(super) fn run(
         log.log(3, &format!("unexpected arguments: {}", inv.args.join(" ")));
         return Ok(1);
     }
-    // `loadWorkspaceRoot`: a `lakefile.lean` root through Lake's loader (its log printed).
-    let (config, root_hooks, rel_config_file) = match toml_config {
-        Some(c) => (c, false, "lakefile.toml"),
-        None => {
+    super::native::check_root_config(inv)?;
+    // `loadWorkspaceRoot`: a `lakefile.toml` root decoded (its errors Lake's, each logged), a
+    // `lakefile.lean` root through Lake's loader (its log printed; `-R` elaborates it again).
+    if let Some(info) = &both {
+        log.info(info);
+    }
+    let (config, root_hooks) = match lean_root {
+        false => {
+            let file = dir.join(&rel_root_config);
+            let text = std::fs::read_to_string(&file).map_err(|_| "root configuration file")?;
+            match super::toml::decode::load_toml_config(&text, &rel_root_config) {
+                Ok(c) => (c, false),
+                Err(msgs) => {
+                    for m in msgs {
+                        log.log(3, &m);
+                    }
+                    return Ok(1);
+                }
+            }
+        }
+        true => {
             let load = super::offer::PackageLoad {
                 ws_dir: dir.clone(),
                 pkg_dir: dir.clone(),
                 rel_pkg_dir: ".".into(),
-                rel_config_file: "lakefile.lean".into(),
+                rel_config_file: rel_root_config.clone(),
                 rel_manifest_file: "lake-manifest.json".into(),
                 name: String::new(),
                 scope: String::new(),
@@ -1023,16 +1046,15 @@ pub(super) fn run(
                 pkg_idx: 0,
                 out_lv: log.out_rank(),
                 ansi: log.ansi_mode(),
-                reconfigure: false,
+                reconfigure,
             };
             let Ok((toml, hooks)) = lean.load_package(&load) else {
                 return Ok(1);
             };
-            let Ok(c) = super::toml::decode::load_toml_config(&toml, "lakefile.lean") else {
+            let Ok(c) = super::toml::decode::load_toml_config(&toml, &rel_root_config) else {
                 return Err("the root's description".into());
             };
-            // (Its load is cached: Lake's own loads it again silently.)
-            (c, hooks, "lakefile.lean")
+            (c, hooks)
         }
     };
     let materialize = resolve && !update_deps && manifest.is_some();
@@ -1048,7 +1070,7 @@ pub(super) fn run(
         name: config.orig_name.clone(),
         dir: dir.clone(),
         rel_dir: ".".into(),
-        rel_config_file: rel_config_file.into(),
+        rel_config_file: rel_root_config.clone(),
         rel_manifest_file: "lake-manifest.json".into(),
         config,
         post_update_hooks: root_hooks,
