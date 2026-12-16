@@ -3163,7 +3163,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         .into_iter()
         .find(|p| Path::new(p).exists())
         .ok_or("no `false` to stand for `gh`")?;
-    std::os::unix::fs::symlink(false_bin, pk_bin.join("gh")).map_err(|e| e.to_string())?;
+    crate::util::symlink_any(Path::new(false_bin), &pk_bin.join("gh"))
+        .map_err(|e| e.to_string())?;
     let pk_path = format!(
         "{}:{}",
         pk_bin.display(),
