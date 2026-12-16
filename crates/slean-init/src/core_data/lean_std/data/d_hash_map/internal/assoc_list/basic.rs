@@ -1,5 +1,5 @@
 //! Std/Data/DHashMap/Internal/AssocList/Basic.lean (Lean 4, Apache 2.0): a bucket's `foldlM`,
-//! `get?` and `contains` (spec 002 FR29), over the bucket helpers of `Std.HashMap`'s port.
+//! `get?`, `getD` and `contains` (spec 002 FR29), over the bucket helpers of `Std.HashMap`'s port.
 
 use crate::core_data::init::prelude::{monad_bind, monad_pure};
 use crate::core_data::lean_std::data::hash_map::basic::{al_contains, al_find};
@@ -46,6 +46,15 @@ pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj>
     match al_find(&beq, &a, &l) {
         Some((_, v)) => lean_types::Option::some(v),
         None => lean_types::Option::none(),
+    }
+}
+
+/// `Std.DHashMap.Internal.AssocList.getD a fallback l`: the value of the first entry whose key
+/// equals `a`, else `fallback`.
+pub fn assoc_list_get_d(beq: BEq<Obj>, a: Obj, fallback: &Obj, l: Al) -> Obj {
+    match al_find(&beq, &a, &l) {
+        Some((_, v)) => v,
+        None => fallback.clone(),
     }
 }
 

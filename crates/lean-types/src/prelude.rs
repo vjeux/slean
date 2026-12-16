@@ -2042,6 +2042,8 @@ pub use crate::generated::lean_std::data::d_hash_map::internal::assoc_list::basi
 pub use crate::generated::lean_std::data::d_hash_map::raw_def::RawApi as _;
 pub use crate::generated::lean_std::data::d_tree_map::basic::DTreeMapApi as _;
 pub use crate::generated::lean_std::data::d_tree_map::internal::def::ImplApi as _;
+pub use crate::generated::lean_std::data::d_tree_map::internal::operations::RawViewApi as _;
+pub use crate::generated::lean_std::data::d_tree_map::internal::operations::SizedBalancedTreeApi as _;
 pub use crate::generated::lean_std::data::d_tree_map::raw::basic::RawApi as _;
 pub use crate::generated::lean_std::data::hash_map::basic::HashMapApi as _;
 pub use crate::generated::lean_std::data::hash_map::raw::RawApi as _;

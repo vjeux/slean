@@ -1851,6 +1851,8 @@ Std.DHashMap.Internal.AssocList
 Std.DHashMap.Raw
 Std.DTreeMap
 Std.DTreeMap.Internal.Impl
+Std.DTreeMap.Internal.Impl.RawView
+Std.DTreeMap.Internal.Impl.SizedBalancedTree
 Std.DTreeMap.Raw
 Std.Format
 Std.Format.FlattenBehavior

@@ -467,6 +467,14 @@ pub mod raw {
     pub fn erase(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: &Obj) -> Obj {
         erase_obj(cmp, t, k)
     }
+    /// `minView! k v l r`: the smallest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
+    pub fn min_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
+        super::min_view(&mut None, k, v, l, r)
+    }
+    /// `maxView! k v l r`: the largest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
+    pub fn max_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
+        super::max_view(&mut None, k, v, l, r)
+    }
     /// `min?`'s key: the leftmost node's, in O(log n) (a fold for the first key visits every
     /// node).
     pub fn min_key(t: &Obj) -> Option<&Obj> {
