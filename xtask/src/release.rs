@@ -762,13 +762,21 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        None => build_toolchain(
-            &root,
-            profile,
-            &tag.lean,
-            args.value("stock"),
-            args.value("jobs"),
-        )?,
+        // The stock release `xtask slean` still builds over (spec 004 FR30, until its `--no-stock`):
+        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`).
+        None => {
+            let base = args
+                .value("stock")
+                .map(PathBuf::from)
+                .or_else(|| official_toolchain(&tag.lean));
+            build_toolchain(
+                &root,
+                profile,
+                &tag.lean,
+                base.as_deref(),
+                args.value("jobs"),
+            )?
+        }
     };
     let stamp = check_toolchain(&toolchain)?;
     // `--stock` only names a release the core is compared with byte for byte when the release is
@@ -980,7 +988,10 @@ fn build(args: &Args) -> Result<(), String> {
         "commit": commit,
         "source": source,
         "clean": clean,
-        "stock": stock_version,
+        // A release assembled with no stock toolchain took nothing from `--stock`, which only named the
+        // release its core was compared with byte for byte.
+        "stock": if stock_free { None } else { stock_version.clone() },
+        "core_compared_with": if stock_free { stock_version.clone() } else { None },
         "lean_source": minor.source_tarball_sha256(),
         "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
@@ -1048,7 +1059,7 @@ fn build_toolchain(
     root: &Path,
     profile: &str,
     lean: &str,
-    stock: Option<&str>,
+    stock: Option<&Path>,
     jobs: Option<&str>,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
@@ -1077,7 +1088,7 @@ fn build_toolchain(
         cmd.arg("--library-from-source");
     }
     if let Some(s) = stock {
-        cmd.args(["--toolchain-base", s]);
+        cmd.arg("--toolchain-base").arg(s);
     }
     if let Some(j) = jobs {
         cmd.args(["--jobs", j]);
