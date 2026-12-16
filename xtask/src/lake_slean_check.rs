@@ -5713,6 +5713,96 @@ pub fn run(args: &Args) -> Result<(), String> {
         bi_wrong.is_empty(),
         bi_wrong.join("\n\n"),
     );
+    // 76. Built-in facet targets natively (spec 031 FR81): a module's object file with exports
+    // (`+M:o`, verbosely, `+M:c.o.export`) and without (`+M:o.noexport`, verbosely,
+    // `+M:c.o.noexport`), a library's `static` facet, an executable's `exe`, a module given by its
+    // source's path (with a facet too), and an object file under `--no-build`. Each natively
+    // (`SLEAN_LOG`), with stock Lake's output and exit code, and the same object files and
+    // archives.
+    let ft = scratch.join("facet-targets");
+    let _ = std::fs::remove_dir_all(&ft);
+    let mut ft_wrong = Vec::new();
+    let ft_log = ft.join("native.log");
+    let ft_log_arg = format!("lake-native={}", ft_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = ft.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"Test\"\n[[lean_exe]]\nname = \"test\"\nroot = \"Main\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("Test").join("A.lean"), "def a := 1\n")?;
+        self::write(&d.join("Test.lean"), "import Test.A\ndef t := a\n")?;
+        self::write(
+            &d.join("Main.lean"),
+            "import Test\ndef main : IO Unit := IO.println s!\"{t}\"\n",
+        )?;
+    }
+    let objects = |d: &Path| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![d.join(".lake").join("build")];
+        while let Some(p) = stack.pop() {
+            for e in std::fs::read_dir(&p).into_iter().flatten().flatten() {
+                let path = e.path();
+                let name = path.to_string_lossy().to_string();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if name.ends_with(".o.export")
+                    || name.ends_with(".o.noexport")
+                    || name.ends_with(".a")
+                {
+                    out.push(name.replace(&*d.to_string_lossy(), "<ws>"));
+                }
+            }
+        }
+        out.sort();
+        out
+    };
+    let (fnat, fref) = (ft.join("n"), ft.join("o"));
+    let ft_cases: Vec<Vec<&str>> = vec![
+        vec!["build", "+Test.A:o"],
+        vec!["build", "+Test.A:o", "-v"],
+        vec!["build", "+Test:c.o.export"],
+        vec!["build", "+Test.A:o.noexport", "-v"],
+        vec!["build", "+Test:c.o.noexport"],
+        vec!["build", "Test:static"],
+        vec!["build", "test:exe"],
+        vec!["build", "Test/A.lean"],
+        vec!["build", "Test/A.lean:c.o.noexport"],
+        vec!["build", "+Test:o.export", "--no-build"],
+    ];
+    for args in &ft_cases {
+        let _ = std::fs::remove_file(&ft_log);
+        let rn = run_in(
+            &fnat,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", ft_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&ft_log).unwrap_or_default();
+        let ro = run_in(&fref, &lake, args, &[native_env[0], REFERENCE])?;
+        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        let rn = Outcome {
+            code: rn.code,
+            out: rn.out.replace(".slean", ".olean"),
+            err: rn.err.replace(".slean", ".olean"),
+        };
+        let (rn, ro) = (without_durations(&rn, &fnat), without_durations(&ro, &fref));
+        let (on, oo) = (objects(&fnat), objects(&fref));
+        if rn != ro || on != oo || !how.contains("native:") {
+            ft_wrong.push(format!(
+                "lake {}: natively {rn:?} {on:?} ({}), stock Lake {ro:?} {oo:?}",
+                args.join(" "),
+                how.trim()
+            ));
+        }
+    }
+    step(
+        76,
+        "built-in facet targets natively, as stock Lake (FR81)",
+        ft_wrong.is_empty(),
+        ft_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

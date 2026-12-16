@@ -684,6 +684,9 @@ pub struct Plan {
     /// spec 031 FR57: the modules whose `ltar` facet is a target (`+M:ltar`), each packed into its
     /// `.ltar` archive after its build (`Module.recBuildLtar`).
     pub ltars: Vec<usize>,
+    /// spec 031 FR81: the modules whose object file without exports is a target
+    /// (`+M:c.o.noexport`, `+M:o.noexport`).
+    pub nocos: Vec<usize>,
     /// spec 031 FR80: the library targets (package, library).
     pub lib_targets: Vec<(usize, usize)>,
     /// The static libraries the library targets' `static` facet builds (spec 031 FR28).
@@ -1297,6 +1300,10 @@ impl Plan {
         let mut roots: Vec<(usize, usize, Name)> = Vec::new();
         let mut exes: Vec<(usize, usize)> = Vec::new();
         let mut ltars: Vec<Name> = Vec::new();
+        // spec 031 FR81: built-in facets as targets: objects (module, with exports), explicit
+        // static libraries.
+        let mut objects: Vec<(Name, bool)> = Vec::new();
+        let mut static_targets: Vec<(usize, usize)> = Vec::new();
         if targets.is_empty() {
             // No default targets: Lake builds nothing ("Nothing to build.", an empty plan here).
             let defaults = ws.root().config.default_targets.clone();
@@ -1306,6 +1313,44 @@ impl Plan {
             }
         } else {
             for t in targets {
+                match facet_target(&ws, t) {
+                    Some(FacetTarget::Module(name)) => {
+                        resolve_target(&ws, &format!("+{name}"), &mut roots, &mut exes)?;
+                        continue;
+                    }
+                    Some(FacetTarget::Object(name, export)) => {
+                        // (The C compiler the official Linux toolchain uses, and its flags, as for
+                        // executables; the LLVM backend's `bc.o` is Lake's.)
+                        if !cfg!(target_os = "linux")
+                            || std::env::var_os("LEAN_CC").is_some()
+                            || !exe::cc(&toolchain.sysroot).is_file()
+                            || ws.packages.iter().any(|p| {
+                                p.config.lean.backend.as_deref() == Some("llvm")
+                                    || p.config
+                                        .lean_libs
+                                        .iter()
+                                        .any(|l| l.lean.backend.as_deref() == Some("llvm"))
+                            })
+                        {
+                            return Err(format!(
+                                "target '{t}': an object file here: not supported by slean build yet"
+                            ));
+                        }
+                        resolve_target(&ws, &format!("+{name}"), &mut roots, &mut exes)?;
+                        objects.push((name, export));
+                        continue;
+                    }
+                    Some(FacetTarget::Static(base, pi, li)) => {
+                        resolve_target(&ws, &base, &mut roots, &mut exes)?;
+                        static_targets.push((pi, li));
+                        continue;
+                    }
+                    Some(FacetTarget::Exe(base)) => {
+                        resolve_target(&ws, &base, &mut roots, &mut exes)?;
+                        continue;
+                    }
+                    None => {}
+                }
                 // spec 031 FR57: a module's `ltar` facet (`+M:ltar`, or `M:ltar` for a module that
                 // is not a library or executable): the module, then its archive.
                 if let Some(m) = t.strip_suffix(":ltar")
@@ -1416,7 +1461,27 @@ impl Plan {
         plan.lib_targets = lib_targets;
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
+        let mut static_libs = static_libs;
+        for s in static_targets {
+            if !static_libs.contains(&s) {
+                static_libs.push(s);
+            }
+        }
         plan.add_statics(&static_libs)?;
+        for (n, export) in objects {
+            let i = plan.by_name[&n];
+            if export {
+                if plan.co_of.len() != plan.modules.len() {
+                    plan.co_of = vec![None; plan.modules.len()];
+                }
+                if plan.co_of[i].is_none() {
+                    plan.co_of[i] = Some(plan.cos.len());
+                    plan.cos.push(i);
+                }
+            } else if !plan.nocos.contains(&i) {
+                plan.nocos.push(i);
+            }
+        }
         // spec 015 FR21: a library whose code needs C links what only Lake links
         // (`moreLinkObjs`, its C): an executable or static library of its modules is Lake's.
         let linked = plan
@@ -1767,6 +1832,7 @@ impl Plan {
             root_order,
             exes: Vec::new(),
             ltars: Vec::new(),
+            nocos: Vec::new(),
             lib_targets: Vec::new(),
             statics: Vec::new(),
             cos: Vec::new(),
@@ -2190,6 +2256,7 @@ impl Plan {
             + self.exes.len()
             + self.statics.len()
             + self.ltars.len()
+            + self.nocos.len()
             + self.lake_targets
     }
 
@@ -2600,7 +2667,8 @@ impl Plan {
             + self.cos.len()
             + self.exes.len()
             + self.statics.len()
-            + self.ltars.len();
+            + self.ltars.len()
+            + self.nocos.len();
         let out: String = self
             .lake_default_jobs
             .iter()
@@ -2779,7 +2847,7 @@ impl Plan {
             out.insert(m.name.to_string());
             out.insert(format!("{}:irArts", m.name));
         }
-        for &m in &self.cos {
+        for &m in self.cos.iter().chain(&self.nocos) {
             out.insert(format!("{}:c.o", self.modules[m].name));
         }
         for e in &self.exes {
@@ -3477,10 +3545,14 @@ impl Plan {
         // spec 031 FR57: then the archives (each after its module).
         let n_static = self.statics.len();
         deps.extend(self.ltars.iter().map(|&m| vec![m]));
+        // spec 031 FR81: then the object files without exports (each after its module).
+        let n_ltar = self.ltars.len();
+        deps.extend(self.nocos.iter().map(|&m| vec![m]));
         let mut cost: Vec<u64> = costs.iter().map(|c| c.0).collect();
         cost.extend(self.cos.iter().map(|&m| (costs[m].0 / 8).max(1)));
         cost.extend(std::iter::repeat_n(1000, n_exe + n_static));
         cost.extend(std::iter::repeat_n(1, self.ltars.len()));
+        cost.extend(self.nocos.iter().map(|&m| (costs[m].0 / 8).max(1)));
         let order_prio = dag::critical_path(&deps, &cost);
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
         let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
@@ -3501,10 +3573,15 @@ impl Plan {
                     format!("{}:exe", self.exes[i - n - n_co].name)
                 } else if i < n + n_co + n_exe + n_static {
                     format!("{}:static", self.statics[i - n - n_co - n_exe].name)
-                } else {
+                } else if i < n + n_co + n_exe + n_static + n_ltar {
                     format!(
                         "{}:ltar",
                         self.modules[self.ltars[i - n - n_co - n_exe - n_static]].name
+                    )
+                } else {
+                    format!(
+                        "{}:c.o",
+                        self.modules[self.nocos[i - n - n_co - n_exe - n_static - n_ltar]].name
                     )
                 })
             });
@@ -3518,6 +3595,10 @@ impl Plan {
                     let k = i - n - n_co;
                     let r = self.build_exe(k, opts, &co_done, &finished);
                     (r, format!("{}:exe", self.exes[k].name))
+                } else if i >= n + n_co + n_exe + n_static + n_ltar {
+                    let k = i - n - n_co - n_exe - n_static - n_ltar;
+                    let r = self.build_object(self.nocos[k], false, opts, &done, &finished);
+                    (r, format!("{}:c.o", self.modules[self.nocos[k]].name))
                 } else if i >= n + n_co + n_exe + n_static {
                     let k = i - n - n_co - n_exe - n_static;
                     let r = self.build_ltar(k, opts, &done, &finished);
@@ -4486,13 +4567,25 @@ impl Plan {
         done: &[OnceLock<Done>],
         finished: &AtomicUsize,
     ) -> Option<Result<Hash, String>> {
-        let i = self.cos[j];
+        self.build_object(self.cos[j], true, opts, done, finished)
+    }
+
+    /// Module `i`'s object file: with exports (`Module.recBuildLeanCToOExport`: `-DLEAN_EXPORTING`,
+    /// `<c>.o.export`) or, spec 031 FR81, without (`recBuildLeanCToONoExport`: `<c>.o.noexport`).
+    fn build_object(
+        &self,
+        i: usize,
+        export: bool,
+        opts: &BuildOptions,
+        done: &[OnceLock<Done>],
+        finished: &AtomicUsize,
+    ) -> Option<Result<Hash, String>> {
         let m = &self.modules[i];
-        // `Module.recBuildLeanCToOExport`'s caption: the suffix only when verbose.
-        let caption = if opts.verbose {
-            format!("{}:c.o (with exports)", m.name)
-        } else {
-            format!("{}:c.o", m.name)
+        // The caption: the suffix only when verbose.
+        let caption = match (opts.verbose, export) {
+            (true, true) => format!("{}:c.o (with exports)", m.name),
+            (true, false) => format!("{}:c.o (without exports)", m.name),
+            (false, _) => format!("{}:c.o", m.name),
         };
         let Some(c_hash) = done[i].get().and_then(|d| d.c) else {
             let index = self.take_job_index(finished, opts);
@@ -4507,7 +4600,9 @@ impl Plan {
         let mut traced = p.config.lean.build_type.min(l.lean.build_type).leanc_args();
         traced.extend(p.config.lean.more_leanc_args.iter().cloned());
         traced.extend(l.lean.more_leanc_args.iter().cloned());
-        traced.push("-DLEAN_EXPORTING".into());
+        if export {
+            traced.push("-DLEAN_EXPORTING".into());
+        }
         let weak: Vec<String> = p
             .config
             .lean
@@ -4523,7 +4618,11 @@ impl Plan {
             &traced,
             &self.toolchain.target,
         );
-        let o = PathBuf::from(format!("{}.o.export", m.c.display()));
+        let o = PathBuf::from(format!(
+            "{}.o.{}",
+            m.c.display(),
+            if export { "export" } else { "noexport" }
+        ));
         let sysroot = &self.toolchain.sysroot;
         Some(
             self.build_artifact(&o, "o", &caption, &trace, opts, finished, || {
@@ -5672,4 +5771,72 @@ fn bad_headers(inputs: &[Input]) -> Vec<bool> {
     (0..inputs.len())
         .map(|i| visit(i, inputs, &mut bad))
         .collect()
+}
+
+/// spec 031 FR81: a built-in facet target the native plan builds (`parseTargetSpec`,
+/// `resolveTargetBaseSpec`): a module given by the path of its source (`findModuleBySrc?`),
+/// a module's object file (`o`, `o.export`, `c.o`, `c.o.export`: with exports; `o.noexport`,
+/// `c.o.noexport`: without), a library's `static` facet, an executable's `exe`.
+enum FacetTarget {
+    Module(Name),
+    Object(Name, bool),
+    Static(String, usize, usize),
+    Exe(String),
+}
+
+fn facet_target(ws: &Workspace, t: &str) -> Option<FacetTarget> {
+    let (base, facet) = match t.split(':').collect::<Vec<_>>().as_slice() {
+        [b] => (*b, None),
+        [b, f] => (*b, Some(*f)),
+        _ => return None,
+    };
+    let module = match base.strip_prefix('+') {
+        Some(m) => Some(Name::from_dotted(m)),
+        // `resolvePath?`: an existing file whose module the workspace builds.
+        None => std::fs::canonicalize(base)
+            .ok()
+            .filter(|p| p.is_file())
+            .and_then(|p| find_module_by_src(ws, &p))
+            .map(|(_, _, n)| n),
+    };
+    let target = |find: &dyn Fn(&super::workspace::Package) -> Option<usize>| {
+        let (pkg, name) = match base.split_once('/') {
+            Some((p, n)) => (Some(p.trim_start_matches('@')), n),
+            None => (None, base),
+        };
+        let _ = name;
+        ws.packages
+            .iter()
+            .filter(|p| pkg.is_none_or(|n| p.base_name.to_string() == n))
+            .find_map(|p| find(p).map(|i| (p.ws_idx, i)))
+    };
+    let name_of = |b: &str| b.rsplit('/').next().unwrap_or(b).to_string();
+    match (module, facet) {
+        (Some(n), None) if !base.starts_with('+') => Some(FacetTarget::Module(n)),
+        (Some(n), Some("o" | "o.export" | "c.o" | "c.o.export")) => {
+            Some(FacetTarget::Object(n, true))
+        }
+        (Some(n), Some("o.noexport" | "c.o.noexport")) => Some(FacetTarget::Object(n, false)),
+        (None, Some("static")) if !base.starts_with('@') => {
+            let lib = name_of(base);
+            let (pi, li) = target(&|p| {
+                p.config
+                    .lean_libs
+                    .iter()
+                    .position(|l| l.name.to_string() == lib)
+            })?;
+            Some(FacetTarget::Static(base.to_string(), pi, li))
+        }
+        (None, Some("exe")) if !base.starts_with('@') => {
+            let exe = name_of(base);
+            target(&|p| {
+                p.config
+                    .lean_exes
+                    .iter()
+                    .position(|e| e.name.to_string() == exe)
+            })?;
+            Some(FacetTarget::Exe(base.to_string()))
+        }
+        _ => None,
+    }
 }
