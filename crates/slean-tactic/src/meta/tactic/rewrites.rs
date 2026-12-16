@@ -894,7 +894,7 @@ fn add_import(
         return Ok(LArray::new());
     }
     // Don't report deprecated lemmas.
-    if slean_linter::deprecated::is_deprecated(&env, name) {
+    if slean_elab::linter::deprecated::is_deprecated(&env, name) {
         return Ok(LArray::new());
     }
     // Remove some injectivity lemmas which are not useful to rewrite by.

@@ -32,7 +32,6 @@ slean-meta-match = { path = "../slean-meta-match" }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-parser = { path = "../slean-parser" }
 slean-grammar = { path = "../slean-grammar" }
-slean-linter = { path = "../slean-linter" }
 slean-sym = { path = "../slean-sym" }
 slean-tactic = { path = "../slean-tactic" }
 

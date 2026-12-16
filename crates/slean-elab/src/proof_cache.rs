@@ -2112,9 +2112,10 @@ impl Probe {
             let mut names = Vec::new();
             let mut seen = std::collections::HashSet::new();
             constants_of(&val, &mut names, &mut seen);
-            if let Some(n) = names.iter().find(|n| {
-                lean_calls::lean::linter::deprecated::is_deprecated(env.clone(), (*n).clone()) // lean-calls: `Linter.isDeprecated`'s port (slean-linter) depends on slean-elab
-            }) {
+            if let Some(n) = names
+                .iter()
+                .find(|n| crate::linter::deprecated::is_deprecated(&env, n))
+            {
                 log(
                     &format!("miss-deprecated({})", name_string(n)),
                     &self.decl,
@@ -2428,9 +2429,10 @@ impl Probe {
             let mut names = Vec::new();
             let mut seen = std::collections::HashSet::new();
             constants_of(val, &mut names, &mut seen);
-            if names.iter().any(|n| {
-                lean_calls::lean::linter::deprecated::is_deprecated(env.clone(), n.clone()) // lean-calls: `Linter.isDeprecated`'s port (slean-linter) depends on slean-elab
-            }) {
+            if names
+                .iter()
+                .any(|n| crate::linter::deprecated::is_deprecated(&env, n))
+            {
                 log("skip-deprecated", &self.decl, us);
                 return;
             }

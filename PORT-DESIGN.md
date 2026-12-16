@@ -72,7 +72,7 @@ slean-grind, slean-sym                    decision procedures (MetaM code; e-gra
 slean-parser    parser combinators and built-in grammars, formatter/parenthesizer, ParserCompiler
 slean-pp        delaborator and pretty printer
 slean-compiler  LCNF, IR, code generation (exact output; Cranelift via slean-ir)
-slean-linter, slean-lake (on slean-build's engine), slean-server
+slean-lake (on slean-build's engine), slean-server (slean-elab holds the linters)
 existing: slean-rt, slean-ir, slean-kernel-lean (the elaborator's kernel), slean-kernel (fast checker),
           slean-olean, slean-db, slean-build, slean-oracle, slean-cli
 ```

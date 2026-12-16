@@ -1033,21 +1033,9 @@ pub mod missing_docs_entries {
     use lean_types::lean::exception::Exception;
     use lean_types::monad::CommandM;
 
-    lean_obj::import! {
-        /// `Lean.Linter.MissingDocs.mkSimpleHandler name declNameStxIdx stx` (slean-linter's port;
-        /// slean-elab cannot depend on slean-linter, and lean-calls routes no ported function).
-        fn mk_simple_handler(m: &mut CommandM<'_>, name: lean_obj::LString, idx: &lean_obj::Nat, stx: &Syntax) -> Result<lean_obj::Obj, Exception> =
-            "l_Lean_Linter_MissingDocs_mkSimpleHandler"(name, idx, stx, m..2);
-    }
-
     fn config_elab_handler(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
-        mk_simple_handler(
-            c,
-            lean_obj::LString::new("config elab"),
-            &lean_obj::Nat::small(2),
-            stx,
-        )
-        .map(drop)
+        // `Lean.Linter.MissingDocs.mkSimpleHandler "config elab" 2 stx`: the linter's port.
+        crate::linter::missing_docs::mk_simple_handler(c, "config elab", 2, stx)
     }
 
     #[lean_obj::builtin_registrar(

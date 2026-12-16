@@ -748,7 +748,7 @@ pub fn is_denied_premise(
     if slean_env::reducibility_attrs::is_instance_reducible_core(env.clone(), name.clone()) {
         return true;
     }
-    if slean_linter::deprecated::entries::is_deprecated(env.clone(), name.clone()) {
+    if slean_elab::linter::deprecated::entries::is_deprecated(env.clone(), name.clone()) {
         return true;
     }
     let names = simple_ext_state(

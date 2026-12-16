@@ -2385,7 +2385,7 @@ fn expand_user_tactic(
                         let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
                         let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
                         if let InfoView::OfCustomInfo { i } = info.view() {
-                            if let Some(v) = slean_linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
+                            if let Some(v) = slean_elab::linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
                                 let tti = TryThisInfo::from_obj(v);
                                 match tti.suggestion().suggestion().view() {
                                     SuggestionTextView::Tsyntax { a1, .. } => {

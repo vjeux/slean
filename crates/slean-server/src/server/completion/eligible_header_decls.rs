@@ -112,7 +112,7 @@ pub fn get_completion_tags_for_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
 ) -> Result<LArray<CompletionItemTag>, Exception> {
-    if slean_linter::deprecated::entries::is_deprecated(m.env(), decl_name) {
+    if slean_elab::linter::deprecated::entries::is_deprecated(m.env(), decl_name) {
         Ok(LArray::from_vec(vec![CompletionItemTag::deprecated()]))
     } else {
         Ok(LArray::new())

@@ -83,7 +83,7 @@ fn log_unnecessary_rwa(
     replacement: &TSyntax,
 ) -> TacticResult<()> {
     let lopts = slean_tactic::lint::get_linter_options(meta(t));
-    if !slean_linter::entries::get_linter_value(
+    if !slean_elab::linter::entries::get_linter_value(
         crate::lean_globals::lean::elab::tactic::rwa::UNNECESSARY_RWA.get(),
         &lopts,
     ) {
