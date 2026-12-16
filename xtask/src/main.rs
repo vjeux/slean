@@ -241,7 +241,6 @@ fn main() {
         Some("export-diff") => export_diff::run_cmd(args),
         Some("port-sigs") => port_sigs::port_sigs(args),
         Some("decl-sigs") => port_sigs::decl_sigs(args),
-        Some("stdlib") => stdlib::run(args),
         Some("slean") => stdlib::build_slean(args),
         Some("cpp-usage") => stdlib::cpp_usage(args),
         Some("externs") => externs::run(args),

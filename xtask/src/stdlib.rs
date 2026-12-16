@@ -13,35 +13,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-/// Packages compiled, in dependency order (dependents first, for the linker).
-pub(crate) const PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
-
-/// Lean's own packages: the code of Lean's `lean` executable (its libleanshared). Lake and
-/// LeanExport are the other tools' (Lean's libLake_shared), which the multi-call binary links too
-/// but hides from `lean`'s by-name lookups (spec 004 FR26).
-const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
-
-/// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
-/// and Lake's `-O3 -DNDEBUG` for release builds). On Unix, `LEAN_EXPORTING` gives `LEAN_EXPORT`
-/// symbols default visibility so the IR interpreter can find them with `dlsym`. On Windows
-/// (spec 035 FR11), `LEAN_EXPORTING` would turn every `LEAN_EXPORT` into `__declspec(dllexport)`
-/// (emitting `.drectve` `/EXPORT:` entries that clash with renamed symbols in `multicall_drivers`
-/// / `InitStdOriginals` and exceed PE32+'s 65,535 export ordinal limit); Windows serves dynamic
-/// lookups through `slean_win_symtab_lookup` (`win_symtab.o`) instead.
-const CFLAGS: &[&str] = &[
-    "-O3",
-    "-DNDEBUG",
-    "-fstack-clash-protection",
-    "-ffp-contract=off",
-    "-fdata-sections",
-    "-ffunction-sections",
-    "-fPIC",
-    "-fvisibility=hidden",
-    #[cfg(not(windows))]
-    "-DLEAN_EXPORTING",
-    "-Wno-unused-command-line-argument",
-];
-
 /// macOS (spec 035 FR7): the oldest release slean's binaries run on, the stock toolchain's (its
 /// `lean` says `minos 11.0`) and rustc's default for aarch64-apple-darwin, so C and Rust objects
 /// agree (clang otherwise targets the running macOS); and globals without an initializer as real
@@ -54,21 +25,6 @@ const MACOS_MIN: &[&str] = if cfg!(target_vendor = "apple") {
     &[]
 };
 
-/// `--coverage`: every function of Lean's generated C calls a coverage hook on entry, with a
-/// table of the functions' addresses (crates/slean-coverage records them for the oracle's test
-/// selection).
-const COVERAGE_CFLAG: &str = "-fsanitize-coverage=func,trace-pc-guard,pc-table";
-/// `--memcheck`: `lean.h`'s reference count operations check for freed objects (slean-rt's memcheck).
-const MEMCHECK_CFLAG: &str = "-DSLEAN_MEMCHECK";
-/// `--asan`: AddressSanitizer instrumentation, with memcheck (`lean.h`'s checks too).
-const ASAN_CFLAGS: &[&str] = &[
-    "-DSLEAN_MEMCHECK",
-    "-fsanitize=address",
-    "-fno-omit-frame-pointer",
-    // ODR indicators keep their global's original name, so the renamed originals of ported
-    // definitions would clash with the ports' own
-    "-fno-sanitize-address-use-odr-indicator",
-];
 /// The Rust target triple for a supported `(os, arch)` pair (spec 035 FR3, FR7, FR11).
 const fn host_target_for(os: &str, arch: &str) -> &'static str {
     match (os.as_bytes(), arch.as_bytes()) {
@@ -128,39 +84,11 @@ fn apply_macos_deployment_target(cmd: &mut Command) {
 }
 
 pub const USAGE: &str =
-    "  stdlib [--toolchain-base DIR] [--include DIR] [--out DIR] [--cc CC] [--ar AR] [--jobs N]
-         [--coverage | --memcheck | --asan]
-      Lean's code from the Lean version's release (--toolchain-base, default elan's; spec 004
-      FR30), with no Lean build: with zero C (the cold tail) Init, Std and the drivers compiled
-      from its IR; otherwise the C its `lean --c` generates from its sources (Init's, Std's and the
-      drivers'; every package's on another Lean version; into target/slean/lean-c), compiled
-      against lean/lean.h in --include (default crates/slean-rt/include); the other packages'
-      objects read from its archives (their symbols only), its CaDiCaL and libc++. Writes
-      lib/lib<Pkg>.a and link-args.txt (for SLEAN_INTERNAL_LINK_ARGS: the multi-call binary's, spec 004
-      FR26) to --out (default target/slean). The link is all-Rust (spec 002 FR28): none of Lean's,
-      Lake's or LeanExport's compiled code is linked (every module of theirs is defined in Rust;
-      their archives are still written, for the tools that read them), and the forwarders that
-      could only reach it stay out of the dynamic symbol table; Init, Std and the originals of
-      their ported modules stay in. The runtime is slean-rt (the `slean-runtime` feature of
-      slean-cli and the tools' libraries): none of Lean's C++ is linked but CaDiCaL and its
-      bindings. --coverage compiles the C with function coverage hooks
-      (-fsanitize-coverage) into target/slean-coverage; `slean --coverage` builds slean and lake
-      with crates/slean-coverage into target/coverage and the toolchain
-      target/slean-coverage-toolchain (for `cargo xtask oracle coverage`).
-      --memcheck compiles the C with -DSLEAN_MEMCHECK into target/slean-memcheck; `slean
-      --memcheck` builds slean and lake with slean-rt's memory checking debug mode (the `memcheck`
-      features: freed blocks poisoned and quarantined, reference count operations on freed objects,
-      double frees and writes after free abort with a report) into target/memcheck and the
-      toolchain target/slean-memcheck-toolchain.
-      --asan is --memcheck with AddressSanitizer: the C compiled with -fsanitize=address into
-      target/slean-asan, slean and lake with -Zsanitizer=address (stable rustc, RUSTC_BOOTSTRAP)
-      and slean-rt's `asan` feature (quarantined blocks poisoned in ASan's shadow memory) into
-      target/asan, and the toolchain target/slean-asan-toolchain.
-  slean [stdlib flags] [--toolchain-base DIR]
-      `stdlib`, then `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release`
-      with --lto), linked with its output: the multi-call binary (spec 004 FR26), every tool in
-      one; the Rust crates' symbols come first from `--lib` of the libraries, same profile and
-      features (no link). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
+    "  slean [--toolchain-base DIR] [--out DIR] [--jobs N] [--coverage | --memcheck | --asan]
+      `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
+      multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
+      all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
+      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
       bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
       links to it; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
@@ -172,9 +100,7 @@ pub const USAGE: &str =
       toolchain's lib/lean in place of the release's module files (spec 004 FR31);
       --library-src DIR builds it from a release's `src` directory at hand instead (a
       toolchain's `src/lean`).
-      No `.ir` (spec 002 FR30, DEC-15): nothing of Lean's compiled `.ir` is linked; the Init/Std
-      symbols Rust still calls come from the C the release's `lean --c` generates, until each is
-      ported to Rust (spec 002 FR29).
+      No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
       Linux only: Mach-O executables on Apple Silicon are position-independent).
@@ -189,14 +115,6 @@ pub const USAGE: &str =
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
 ";
-
-struct Unit {
-    c: PathBuf,
-    o: PathBuf,
-    package: &'static str,
-    /// The Lean module, e.g. `Lean.PrivateName` for `Lean/PrivateName.c`.
-    module: String,
-}
 
 fn mtime(p: &Path) -> Option<SystemTime> {
     std::fs::metadata(p).and_then(|m| m.modified()).ok()
@@ -224,28 +142,6 @@ fn resolve_cc_in(name: &str, path: Option<&std::ffi::OsStr>) -> String {
         .find(|p| p.is_file())
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|| name.to_string())
-}
-
-pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let flags = [
-        "toolchain-base",
-        "include",
-        "out",
-        "cc",
-        "ar",
-        "jobs",
-        "runtime",
-        "pgo-use",
-    ];
-    let args = Args::parse(args, &flags)?;
-    args.check(
-        &[
-            &flags[..],
-            &["coverage", "memcheck", "asan", "pgo-generate"],
-        ]
-        .concat(),
-    )?;
-    compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
 /// The options `cargo xtask slean` takes with a value.
@@ -290,19 +186,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = slean_args(&raw)?;
     let minor = parse_minor(&args)?;
     let no_stock = args.has("no-stock");
-    if no_stock && !minor.is_default() {
-        return Err(
-            "--no-stock is for default Lean v4.36.0 only (non-default minors still link version-specific unported modules)".into(),
-        );
+    // spec 036 FR9: main builds Lean v4.36.0 only, as pure Rust (spec 002 FR28/FR29): no other
+    // version's compiled code is linked any more.
+    if !minor.is_default() {
+        return Err(format!(
+            "xtask slean builds Lean v{} only (spec 036 FR9: pure Rust, no other version's compiled code)",
+            slean_version::LeanMinor::V4_36.default_version_str()
+        ));
     }
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
-    // spec 002 FR28/FR29: the default Lean version links no compiled Lean code at all (no
-    // libInit.a, libStd.a, libInitStdOriginals.a): every symbol is Rust's, the initializers pure
-    // Rust needs none of PROVIDEd as a no-op. `--no-stock` also assembles the toolchain with no
-    // stock base; a non-default minor still links its version's unported modules.
-    let pure_rust_link = no_stock || minor.is_default();
+
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let coverage = args.has("coverage");
     let memcheck = args.has("memcheck");
@@ -492,7 +387,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // below reuses every library. A separate dev-profile build of the packages used to compile the
     // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
-    let rust_symbols = if pure_rust_link && !cfg!(windows) {
+    // spec 002 FR28/FR29: no compiled Lean code is linked: the Rust crates' symbols matter only
+    // to Windows' symbol table.
+    let rust_symbols = if !cfg!(windows) {
         BTreeSet::new()
     } else {
         let mut scan: Vec<String> = toolchain_cargo_args_for("gate", &features, &LIBRARIES, minor);
@@ -557,11 +454,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         let text: String = rust_symbols.iter().map(|s| format!("{s}\n")).collect();
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", Path::new(&p).display()))?;
     }
-    let link_file = if pure_rust_link {
-        write_pure_rust_link_args(&args, &out, &rust_symbols)?
-    } else {
-        compile(&args, &rust_symbols)?
-    };
+    let link_file = write_pure_rust_link_args(&args, &out, &rust_symbols)?;
     if link_file != base_link {
         return Err(format!(
             "stdlib wrote {}, expected {}",
@@ -1658,30 +1551,6 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
     !asan && codegen.len() == 2 && codegen[0] == "--cfg" && codegen[1] == "slean_no_crosscheck"
 }
 
-/// The C compiler flags of a PGO build, and what its object cache key must also cover (the
-/// profile's content: a new profile at the same path recompiles everything).
-fn pgo_cflags(pgo: &Pgo) -> Result<(Vec<String>, String), String> {
-    Ok(match pgo {
-        Pgo::Off => (Vec::new(), String::new()),
-        // Keep `-O3` from CFLAGS on `--pgo-generate` matching `--pgo-use`.
-        Pgo::Generate => (vec!["-fprofile-generate".into()], String::new()),
-        Pgo::Use(p) => {
-            let data = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            (
-                vec![
-                    format!("-fprofile-use={}", p.display()),
-                    // functions the training never ran, and C changed since: no warning per
-                    // function
-                    "-Wno-profile-instr-unprofiled".into(),
-                    "-Wno-profile-instr-out-of-date".into(),
-                    "-Wno-profile-instr-missing".into(),
-                ],
-                format!("profile {}\n", content_key(&[&data])),
-            )
-        }
-    })
-}
-
 /// The output directory: `--out`, default `target/slean`.
 fn out_dir(args: &Args) -> PathBuf {
     args.value("out").map(PathBuf::from).unwrap_or_else(|| {
@@ -1835,817 +1704,6 @@ fn gate_file_name(f: &Path) -> PathBuf {
     f.with_file_name(format!("{stem}-gate.txt"))
 }
 
-/// The objcopy that renames symbols in objects and archives: OBJCOPY, else GNU objcopy, or on
-/// macOS, which has none, llvm-objcopy (rustup's llvm-tools), which reads Mach-O (spec 035 FR7).
-fn objcopy_program() -> String {
-    std::env::var("OBJCOPY").unwrap_or_else(|_| {
-        if cfg!(target_vendor = "apple") {
-            "llvm-objcopy".into()
-        } else {
-            "objcopy".into()
-        }
-    })
-}
-
-/// Compiles and archives; returns the link arguments file. `replaced` holds the symbols slean's
-/// Rust crates define (the C's own definitions of them are made weak, or left out).
-fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> {
-    let root = util::repo_root();
-    let minor = parse_minor(args)?;
-    // spec 004 FR30: Lean's code from the stock toolchain.
-    let stock = stock_toolchain(args, minor)?;
-    let include = args
-        .value("include")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("crates/slean-rt/include"));
-    if !include.join("lean/lean.h").exists() {
-        return Err(format!(
-            "{}: no lean/lean.h (pass --include)",
-            include.display()
-        ));
-    }
-    let out = out_dir(args);
-    let cc = resolve_cc(
-        &args
-            .value("cc")
-            .map(String::from)
-            .or_else(|| std::env::var("CC").ok())
-            .unwrap_or_else(|| "clang".into()),
-    );
-    let ar = args
-        .value("ar")
-        .map(String::from)
-        .or_else(|| std::env::var("AR").ok())
-        // (macOS: Apple's ar reads no `@file` response files, which the archives' member lists
-        // need; llvm-ar, the stock toolchain's or rustup's llvm-tools', does: spec 035 FR7.)
-        .unwrap_or_else(|| {
-            if cfg!(target_vendor = "apple") {
-                "llvm-ar".into()
-            } else {
-                "ar".into()
-            }
-        });
-    let jobs = util::jobs(args);
-
-    // spec 004 FR30: the packages whose C slean generates from the stock toolchain's sources and
-    // compiles itself: Init's and Std's on the default Lean version, whose other packages are
-    // ported; every package on another version, which links Lean's unported modules (never the
-    // release's objects, built without the replaced functions weak). Never their `.ir` (spec 002
-    // FR30, DEC-15).
-    let generated_pkgs: &[&str] = if minor.is_default() {
-        crate::stock_lean::GENERATED
-    } else {
-        PACKAGES
-    };
-    // The C files, laid out as a Lean build's `lib/temp` (spec 004 FR30: generated by the stock
-    // toolchain's `lean --c` for those packages and the drivers).
-    let temp = out.join("lean-c");
-    crate::stock_lean::generate_c(&stock, &temp, jobs, generated_pkgs)?;
-    let mut files = Vec::new();
-    util::walk(&temp, &mut files);
-    let mut units = Vec::new();
-    for c in files {
-        if c.extension().is_none_or(|e| e != "c") {
-            continue;
-        }
-        let rel = c.strip_prefix(&temp).unwrap();
-        let first = rel
-            .components()
-            .next()
-            .unwrap()
-            .as_os_str()
-            .to_string_lossy();
-        let pkg = first.strip_suffix(".c").unwrap_or(&first);
-        let Some(package) = PACKAGES.iter().find(|p| **p == pkg) else {
-            continue;
-        };
-        let o = out.join("obj").join(rel).with_extension("o");
-        let module = rel
-            .with_extension("")
-            .to_string_lossy()
-            .replace(['/', '\\'], ".");
-        units.push(Unit {
-            c,
-            o,
-            package,
-            module,
-        });
-    }
-    // spec 004 FR30: the other packages' modules as the stock toolchain's archives hold them
-    // compiled (a unit with no C file: nothing to compile).
-    {
-        let s = &stock;
-        let generated: BTreeSet<String> = units.iter().map(|u| u.module.clone()).collect();
-        let packages: Vec<&'static str> = PACKAGES
-            .iter()
-            .copied()
-            .filter(|p| !generated_pkgs.contains(p))
-            .collect();
-        let modules = crate::stock_lean::modules(s, &packages)?;
-        for package in packages {
-            let archive = s.join(format!("lib/lean/lib{package}.a"));
-            if !archive.exists() {
-                continue;
-            }
-            let dir = out.join("stock-obj").join(package);
-            for (module, o) in crate::stock_lean::extract(&archive, &dir, &modules)? {
-                if !generated.contains(&module) {
-                    units.push(Unit {
-                        c: PathBuf::new(),
-                        o,
-                        package,
-                        module,
-                    });
-                }
-            }
-        }
-    }
-    units.sort_by(|a, b| a.c.cmp(&b.c).then_with(|| a.module.cmp(&b.module)));
-    if units.is_empty() {
-        return Err(format!(
-            "{}: no generated C files (is this a Lean stage-1 build directory?)",
-            temp.display()
-        ));
-    }
-
-    // Rebuild everything when the flags, compiler or headers change; otherwise only C files
-    // newer than their object.
-    let mut flags: Vec<String> = CFLAGS.iter().map(|s| s.to_string()).collect();
-    if !minor.is_default() {
-        // Override `lean/version.h` for non-default Lean versions without modifying
-        // `crates/slean-rt/include/lean/version.h` (keeps default v4.36 cache untouched).
-        let ver_inc = out.join("include");
-        let ver_dir = ver_inc.join("lean");
-        std::fs::create_dir_all(&ver_dir).map_err(|e| format!("{}: {e}", ver_dir.display()))?;
-        let base_vh = std::fs::read_to_string(include.join("lean/version.h"))
-            .map_err(|e| format!("read version.h: {e}"))?;
-        let patched_vh = base_vh
-            .replace(
-                "#define LEAN_VERSION_MINOR 36",
-                &format!("#define LEAN_VERSION_MINOR {}", minor.minor()),
-            )
-            .replace(
-                "#define LEAN_VERSION_PATCH 0",
-                &format!("#define LEAN_VERSION_PATCH {}", minor.default_patch()),
-            )
-            .replace(
-                "#define LEAN_VERSION_STRING \"4.36.0\"",
-                &format!("#define LEAN_VERSION_STRING \"{}\"", minor.release_str()),
-            )
-            // v4.37.0-rc2: `Lean.version.specialDesc` is `"rc2"` (spec 036 FR3)
-            .replace(
-                "#define LEAN_SPECIAL_VERSION_DESC \"\"",
-                &format!(
-                    "#define LEAN_SPECIAL_VERSION_DESC \"{}\"",
-                    minor.special_desc()
-                ),
-            );
-        let ver_path = ver_dir.join("version.h");
-        if std::fs::read_to_string(&ver_path).ok().as_deref() != Some(patched_vh.as_str()) {
-            std::fs::write(&ver_path, patched_vh)
-                .map_err(|e| format!("{}: {e}", ver_path.display()))?;
-        }
-        flags.push(format!("-I{}", ver_inc.display()));
-    }
-    flags.push(format!("-I{}", include.display()));
-    flags.extend(MACOS_MIN.iter().map(|f| f.to_string()));
-    if args.has("coverage") {
-        flags.push(COVERAGE_CFLAG.to_string());
-    }
-    if args.has("memcheck") {
-        flags.push(MEMCHECK_CFLAG.to_string());
-    }
-    if args.has("asan") {
-        flags.extend(ASAN_CFLAGS.iter().map(|f| f.to_string()));
-    }
-    let (pgo_flags, pgo_key) = pgo_cflags(&pgo_mode(args)?)?;
-    flags.extend(pgo_flags);
-    let stamp_path = out.join("obj/flags.txt");
-    let stamp = format!("{cc}\n{}\n{pgo_key}", flags.join("\n"));
-    // Objects are keyed by content (the coordinator, Dec 10: by mtime, a checkout or rebase that
-    // touched a header recompiled all ~2,600 C files in most gates): hash(compiler, flags, every
-    // header's content, the C file's content), with one object cache per machine shared by all
-    // worktrees (~/.cache/slean/obj/<key>.o); an object whose `.key` sidecar matches is fresh.
-    let header_hash = {
-        let mut hs = Vec::new();
-        util::walk(&include, &mut hs);
-        hs.sort();
-        let mut text = Vec::new();
-        for h in &hs {
-            text.extend_from_slice(
-                h.strip_prefix(&include)
-                    .unwrap_or(h)
-                    .to_string_lossy()
-                    .as_bytes(),
-            );
-            text.extend_from_slice(&std::fs::read(h).unwrap_or_default());
-        }
-        content_key(&[stamp.as_bytes(), &text])
-    };
-    let cache =
-        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache/slean/obj");
-    let _ = std::fs::create_dir_all(&cache);
-    let keys: Vec<String> = util::par_map(&units.iter().collect::<Vec<_>>(), jobs, |u| {
-        let c = std::fs::read(&u.c).unwrap_or_default();
-        Ok::<String, String>(content_key(&[header_hash.as_bytes(), &c]))
-    })
-    .into_iter()
-    .map(|k| k.unwrap_or_default())
-    .collect();
-    let key_of = |u: &Unit| -> &str {
-        let i = units.iter().position(|v| std::ptr::eq(v, u)).unwrap_or(0);
-        &keys[i]
-    };
-    let side = |o: &Path| o.with_extension("o.key");
-    let mut from_cache = 0usize;
-    let mut todo: Vec<&Unit> = vec![];
-    for u in &units {
-        // Compiled already (spec 004 FR30: a stock archive's member).
-        if u.c.as_os_str().is_empty() {
-            continue;
-        }
-        let k = key_of(u);
-        if u.o.exists() && std::fs::read_to_string(side(&u.o)).ok().as_deref() == Some(k) {
-            continue;
-        }
-        let cached = cache.join(format!("{k}.o"));
-        if cached.exists() {
-            if let Some(dir) = u.o.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            if std::fs::copy(&cached, &u.o).is_ok() && std::fs::write(side(&u.o), k).is_ok() {
-                from_cache += 1;
-                continue;
-            }
-        }
-        todo.push(u);
-    }
-    eprintln!(
-        "stdlib: {} C files, {} to compile ({from_cache} from the object cache), {jobs} jobs",
-        units.iter().filter(|u| !u.c.as_os_str().is_empty()).count(),
-        todo.len()
-    );
-    let started = std::time::Instant::now();
-    let results = util::par_map(&todo, jobs, |u| {
-        if let Some(dir) = u.o.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let output = cc_command(&cc)
-            .args(&flags)
-            .arg("-c")
-            .arg(&u.c)
-            .arg("-o")
-            .arg(&u.o)
-            .output();
-        match output {
-            Ok(o) if o.status.success() => {
-                let k = key_of(u);
-                let _ = std::fs::write(side(&u.o), k);
-                let tmp = cache.join(format!("{k}.o.{}", std::process::id()));
-                if std::fs::copy(&u.o, &tmp).is_ok() {
-                    let _ = std::fs::rename(&tmp, cache.join(format!("{k}.o")));
-                }
-                Ok(())
-            }
-            Ok(o) => {
-                let _ = std::fs::remove_file(&u.o);
-                Err(format!(
-                    "{}:\n{}",
-                    u.c.display(),
-                    String::from_utf8_lossy(&o.stderr)
-                ))
-            }
-            Err(e) => Err(format!("{cc}: {e}")),
-        }
-    });
-    let errors: Vec<String> = results.into_iter().filter_map(Result::err).collect();
-    if !errors.is_empty() {
-        for e in &errors {
-            eprintln!("{e}");
-        }
-        return Err(format!(
-            "{} of {} C files failed to compile",
-            errors.len(),
-            todo.len()
-        ));
-    }
-    std::fs::create_dir_all(stamp_path.parent().unwrap()).map_err(|e| e.to_string())?;
-    std::fs::write(&stamp_path, &stamp).map_err(|e| e.to_string())?;
-    eprintln!(
-        "stdlib: compiled in {:.1}s",
-        started.elapsed().as_secs_f64()
-    );
-
-    // Modules ported to Rust. A module's required symbols are those other code references (the
-    // undefined symbols of every other linked object, Lean's C++ included) plus its
-    // initializers; its other symbols (the compiler's `_spec`, `_lam`, `_redArg`, ... helpers
-    // used only inside the module) need no counterpart. When the Rust crates define all the
-    // required symbols, the object leaves its package's archive, and a copy in which the
-    // originals of the symbols Rust defines are kept as `slean_lean_<symbol>` is linked instead
-    // (functions weakened and aliased, so every caller binds to Rust; data renamed), so a disabled
-    // port can forward to the original and a cross-check can call it. A module whose required symbols are only
-    // partly defined in Rust is an error: nothing half-switches. `Init` and `Std` stay Lean.
-    let lib_dir = out.join("lib");
-    std::fs::create_dir_all(lib_dir.join("orig")).map_err(|e| e.to_string())?;
-    // References from everything linked into `slean` (the drivers are Rust: spec 002 FR30).
-    let mut referenced: BTreeSet<String> = BTreeSet::new();
-    // spec 016 FR52: the declarations the crates record unreferenced.
-    let dead = crate::refscan::marked_symbols(std::path::Path::new("."));
-    for u in &units {
-        referenced.extend(crate::symbols::object_undefined(&u.o)?);
-    }
-    let mut ported: BTreeSet<&str> = BTreeSet::new();
-    let mut originals = Vec::new();
-    // spec 002 FR28, FR29: the originals of ported Init and Std modules, in an archive
-    // of their own: the all-Rust link keeps them (a Rust swap of a Std module may still delegate
-    // to its original) and drops the rest of `LeanOriginals`.
-    let mut init_std_originals = Vec::new();
-    // Callers in a module's own C are compiled seeing its originals' bodies, and clang optimizes
-    // the calls against them: an argument the original ignores is left undefined at the call site
-    // (and facts about the original's result could be propagated), while the call reaches the
-    // Rust definition every caller binds to, which then reads garbage: check mode's state
-    // snapshots read every slot, and a port may read context its original did not. So a module
-    // whose functions Rust replaces is compiled again with those functions declared weak
-    // (`#pragma weak`), which clang treats as interposable: no interprocedural assumptions and no
-    // inlining of them; the module's other code is compiled as before (spec 002 DEC-8, FR9).
-    // With `--asan`, the replaced zero-initialized globals (their storage dead once Rust's copy
-    // is the one every caller binds to) are left out of ASan's instrumentation by an ignorelist
-    // (`global:<symbol>`): instrumented, the C copy registers with ASan under the same name as the
-    // Rust global and every process stops on an odr-violation.
-    let asan = args.has("asan");
-    // Mach-O (spec 035 FR7) and Windows COFF (spec 035 FR11): llvm-objcopy cannot add the
-    // `slean_lean_<symbol>` aliases there (`--add-symbol`/`--weaken-symbol` are ELF-only), so the
-    // recompile makes them: the replaced zero-initialized globals weak as well (`#pragma weak`),
-    // and each replaced function and zero-initialized global aliased in the module's own assembly
-    // (`.set`, at the same place; Mach-O prefixes C symbols with `_`, COFF x64 does not).
-    let mach_o = cfg!(target_vendor = "apple");
-    let coff = cfg!(windows);
-    let weak_via_cc = mach_o || coff;
-    let sym_prefix = if mach_o { "_" } else { "" };
-    type Weak<'a> = (&'a Unit, Vec<String>, Vec<String>, Vec<String>);
-    let weak_candidates: Vec<Weak> = units
-        .iter()
-        // (A unit with no C file, a stock archive's member, keeps its object: spec 004 FR30.)
-        .filter(|u| !u.c.as_os_str().is_empty())
-        .filter(|u| {
-            SLEAN_PACKAGES.contains(&u.package) || matches!(u.package, "Lake" | "LeanExport")
-        })
-        .map(|u| -> Result<Option<Weak>, String> {
-            let defs = crate::symbols::object_definitions(&u.o)?;
-            let locations = crate::symbols::object_symbol_locations(&u.o)?;
-            let replaced_kind = |function: bool| -> Vec<String> {
-                defs.iter()
-                    .filter(|s| replaced.contains(*s))
-                    .filter(|s| locations.get(*s).is_some_and(|(_, _, f)| *f == function))
-                    .cloned()
-                    .collect()
-            };
-            let functions = replaced_kind(true);
-            let globals = if asan {
-                replaced_kind(false)
-            } else {
-                Vec::new()
-            };
-            let mut aliased = Vec::new();
-            if weak_via_cc {
-                let zeroed = crate::symbols::object_data_symbols(&u.o)?;
-                aliased.extend(functions.iter().cloned());
-                aliased.extend(
-                    replaced_kind(false)
-                        .into_iter()
-                        .filter(|s| zeroed.get(s).copied().unwrap_or(false)),
-                );
-            }
-            Ok(
-                (!functions.is_empty() || !globals.is_empty() || !aliased.is_empty())
-                    .then_some((u, functions, globals, aliased)),
-            )
-        })
-        .collect::<Result<Vec<_>, String>>()?
-        .into_iter()
-        .flatten()
-        .collect();
-    let weak_results = util::par_map(
-        &weak_candidates,
-        jobs,
-        |(u, functions, globals, aliased)| {
-            let h = lib_dir.join("orig").join(format!("{}.weak.h", u.module));
-            let o = lib_dir.join("orig").join(format!("{}.weak.o", u.module));
-            let ignore = lib_dir
-                .join("orig")
-                .join(format!("{}.asan-ignore.txt", u.module));
-            let mut header: String = functions
-                .iter()
-                .chain(aliased.iter().filter(|s| !functions.contains(*s)))
-                .map(|s| format!("#pragma weak {s}\n"))
-                .collect();
-            for s in aliased {
-                header.push_str(&format!(
-                    "__asm__(\".globl {sym_prefix}slean_lean_{s}\\n.set {sym_prefix}slean_lean_{s}, {sym_prefix}{s}\");\n"
-                ));
-            }
-            let ignored = asan_ignorelist(globals);
-            for (path, text) in [(&h, &header), (&ignore, &ignored)] {
-                if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
-                    std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-                }
-            }
-            let fresh = match (mtime(&o), mtime(&u.o), mtime(&h), mtime(&ignore)) {
-                (Some(o), Some(plain), Some(h), Some(i)) => o > plain && o > h && o > i,
-                _ => false,
-            };
-            if !fresh {
-                let mut cmd = cc_command(&cc);
-                cmd.args(&flags);
-                if !globals.is_empty() {
-                    cmd.arg(format!("-fsanitize-ignorelist={}", ignore.display()));
-                }
-                let output = cmd
-                    .arg("-include")
-                    .arg(&h)
-                    .arg("-c")
-                    .arg(&u.c)
-                    .arg("-o")
-                    .arg(&o)
-                    .output()
-                    .map_err(|e| format!("{cc}: {e}"))?;
-                if !output.status.success() {
-                    let _ = std::fs::remove_file(&o);
-                    return Err(format!(
-                        "{} (replaced functions weak):\n{}",
-                        u.c.display(),
-                        String::from_utf8_lossy(&output.stderr)
-                    ));
-                }
-            }
-            // Every replaced function must have come out weak, or its callers were compiled against
-            // its body.
-            let weak = crate::symbols::object_weak_definitions(&o)?;
-            let strong: Vec<&str> = functions
-                .iter()
-                .chain(aliased.iter())
-                .filter(|s| !weak.contains(*s))
-                .map(String::as_str)
-                .collect();
-            if !strong.is_empty() {
-                return Err(format!(
-                    "{}: replaced functions still strong after `#pragma weak`: {}",
-                    o.display(),
-                    strong.join(" ")
-                ));
-            }
-            Ok((u.module.clone(), o))
-        },
-    );
-    let mut weak_objects: BTreeMap<String, PathBuf> = BTreeMap::new();
-    for r in weak_results {
-        let (module, o) = r?;
-        weak_objects.insert(module, o);
-    }
-    // Lake's and LeanExport's ported modules' originals: only slean's `lake` and `leanexport` link them.
-    let mut lake_originals = Vec::new();
-    // LeanExport's: `lake` and `leanexport` link LeanExport.
-    let mut leanexport_originals = Vec::new();
-    // Every partly defined module, reported together.
-    let mut partly: Vec<String> = Vec::new();
-    let mut unlinked_partly: Vec<String> = Vec::new();
-    for u in units.iter().filter(|u| {
-        SLEAN_PACKAGES.contains(&u.package) || matches!(u.package, "Lake" | "LeanExport")
-    }) {
-        let defs = crate::symbols::object_definitions(&u.o)?;
-        let covered: Vec<&String> = defs.iter().filter(|s| replaced.contains(*s)).collect();
-        if covered.is_empty() {
-            continue;
-        }
-        // spec 002 FR29 (DEC-14, zero C): a module of Init's or Std's swaps like one of Lean's, its
-        // compiled original kept while forwarders reach it (`original_kept`).
-        let (missing, missing_new) =
-            missing_required(&u.module, &defs, &replaced, &referenced, &dead);
-        // The `_redArg` forms and the boxed wrappers of replaced functions are warned about until
-        // every port defines them (then they join the error below).
-        if !missing_new.is_empty() {
-            eprintln!(
-                "stdlib: warning: module {} lacks `_redArg` forms or boxed wrappers of functions it replaces (required soon, PORTING.md): {}",
-                u.module,
-                missing_new.join(" ")
-            );
-        }
-        if !missing.is_empty() {
-            if minor.is_default() && original_kept(&u.module) {
-                partly.push(format!(
-                    "module {} is only partly defined in Rust; missing: {}",
-                    u.module,
-                    missing.join(" ")
-                ));
-                continue;
-            } else {
-                unlinked_partly.push(format!("{} ({})", u.module, missing.len()));
-            }
-        }
-        // The globals the module's initializers set (zero-initialized data in Lean's C: every
-        // `l_...` object or scalar global, `_autoParam` syntax included): the port's initializers
-        // replace the original's, so a global the port leaves to the original is never set, and
-        // compiled code or the interpreter reading it by name finds null (a crash: spec 024 FR8's
-        // bug class). Warned about until every port sets its globals, then an error. An extracted
-        // closed term (`___closed__N`, or a `___boxed__const__N`) the port leaves out is one only
-        // ported code reads: the generator lists every one compiled code reaches (spec 016 FR17).
-        let unset: Vec<String> = crate::symbols::object_data_symbols(&u.o)?
-            .into_iter()
-            .filter(|(s, zeroed)| *zeroed && s.starts_with("l_") && !replaced.contains(s))
-            .filter(|(s, _)| !s.contains("___closed__") && !s.contains("___boxed__const__"))
-            .map(|(s, _)| s)
-            .collect();
-        if !unset.is_empty() {
-            eprintln!(
-                "stdlib: warning: module {}'s port leaves globals that Lean's initializers set, which read as null (define them and set them in the port's initializers; required soon): {}",
-                u.module,
-                unset.join(" ")
-            );
-        }
-        let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
-        let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
-        let opts = lib_dir.join("orig").join(format!("{}.objcopy", u.module));
-        // Only the symbols Rust defines change: the module's other globals keep their names, so
-        // the interpreter, which calls native code by name (private helpers included, after
-        // inlining into other modules' IR), still finds them instead of interpreting their IR.
-        // A function or zero-initialized global Rust defines is weakened and kept as
-        // `slean_lean_<symbol>`, an alias at the same place: every reference, the module's own
-        // compiled code included, binds to the Rust definition, while forwarders and cross-checks
-        // reach the original through the alias (spec 002 DEC-8, FR9). So the original's
-        // initializer sets the port's globals, and the port's functions it calls read them set.
-        // Initialized data (a constant pointing at a static object, set at load time, which the
-        // port's initializer aliases) and common symbols are renamed instead, the module's
-        // references with them, so the original's code reads its own initialized storage before
-        // the port's initializer has run.
-        // The module compiled with its replaced functions weak (above).
-        let obj = weak_objects.get(&u.module).unwrap_or(&u.o);
-        let locations = crate::symbols::object_symbol_locations(obj)?;
-        // (Mach-O: from the plain object, as the recompile chose its aliases: there `#pragma weak`
-        // moves a zero-initialized global into `__DATA,__data`, and a weak global taken for
-        // initialized data was renamed on top of its alias, a duplicate `slean_lean_` symbol and an
-        // original initializing its own copy, so slean read the global unset at startup.)
-        let zeroed = crate::symbols::object_data_symbols(if weak_via_cc { &u.o } else { obj })?;
-        let mut renamed = String::new();
-        let map_arg = map.to_string_lossy().replace('\\', "/");
-        let mut args = vec![format!("--redefine-syms={map_arg}")];
-        for s in defs.iter().filter(|s| replaced.contains(*s)) {
-            let weak_alias = locations.get(s).is_some_and(|(_, _, f)| *f)
-                || zeroed.get(s).copied().unwrap_or(false);
-            match locations.get(s) {
-                // Mach-O and COFF: weak and aliased when the module was compiled again (above).
-                Some(_) if weak_via_cc && weak_alias => {}
-                Some((section, offset, function))
-                    if *function || zeroed.get(s).copied().unwrap_or(false) =>
-                {
-                    let kind = if *function { "function" } else { "object" };
-                    args.push(format!("--weaken-symbol={s}"));
-                    args.push(format!(
-                        "--add-symbol=slean_lean_{s}={section}:0x{offset:x},global,{kind}"
-                    ));
-                }
-                // objcopy renames object-file symbols: Mach-O's carry a leading underscore.
-                _ if mach_o => renamed.push_str(&format!("_{s} _slean_lean_{s}\n")),
-                _ => renamed.push_str(&format!("{s} slean_lean_{s}\n")),
-            }
-        }
-        // Rewritten only when they change, and the original renamed again only when its inputs
-        // did: a fresh original would rebuild the `*Originals` archives, whose new modification
-        // time re-runs the binaries' build scripts (they watch every archive they link), so every
-        // `cargo xtask slean`, a no-op included, recompiled `slean` and `leanir`.
-        let opts_text = args.join("\n");
-        // The object it is made from (spec 004 FR30: a Lean build's, or the stock toolchain's).
-        let src = lib_dir.join("orig").join(format!("{}.src", u.module));
-        let src_text = obj.display().to_string();
-        let mut inputs_changed = false;
-        for (path, text) in [(&map, &renamed), (&opts, &opts_text), (&src, &src_text)] {
-            if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
-                std::fs::write(path, text).map_err(|e| e.to_string())?;
-                inputs_changed = true;
-            }
-        }
-        let fresh = !inputs_changed
-            && match (mtime(&orig), mtime(obj), mtime(&map), mtime(&opts)) {
-                (Some(o), Some(i), Some(m), Some(p)) => o > i && o > m && o > p,
-                _ => false,
-            };
-        if !fresh {
-            let status = Command::new(objcopy_program())
-                .arg(format!("@{}", opts.display()))
-                .arg(obj)
-                .arg(&orig)
-                .status()
-                .map_err(|e| format!("objcopy: {e}"))?;
-            if !status.success() {
-                return Err(format!("objcopy failed for {}", u.o.display()));
-            }
-        }
-        ported.insert(&u.module);
-        match u.package {
-            "Lake" => lake_originals.push(orig),
-            "LeanExport" => leanexport_originals.push(orig),
-            "Init" | "Std" => init_std_originals.push(orig),
-            _ => originals.push(orig),
-        }
-    }
-    if !partly.is_empty() {
-        return Err(partly.join("\n"));
-    }
-    if !unlinked_partly.is_empty() {
-        eprintln!(
-            "stdlib ({}): {} ported modules omit unreferenced symbols (all-Rust link)",
-            minor.minor_str(),
-            unlinked_partly.len()
-        );
-    }
-    if !ported.is_empty() {
-        eprintln!(
-            "stdlib: {} Lean modules ported to Rust: {}",
-            ported.len(),
-            ported.iter().copied().collect::<Vec<_>>().join(" ")
-        );
-    }
-    // The module list for `slean --slean-ported`: every module of Lean's implementation.
-    let list: String = units
-        .iter()
-        .filter(|u| !matches!(u.package, "Init" | "Std"))
-        .map(|u| {
-            format!(
-                "{}\t{}\n",
-                u.module,
-                ported.contains(u.module.as_str()) as u8
-            )
-        })
-        .collect();
-    write_if_changed(&out.join("ported.txt"), &list)?;
-
-    // One archive per package (the ported modules' originals in one more), rebuilt when its
-    // member list changes or a member is newer. Objects defining `main` (the `leanexport`
-    // driver in `LeanExport.c`) are left out: the archives are linked whole.
-    let mut archives = Vec::new();
-    let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
-    for pkg in PACKAGES {
-        let mut members = Vec::new();
-        let mut any_unit = false;
-        for u in units.iter().filter(|u| u.package == *pkg) {
-            any_unit = true;
-            if crate::symbols::defines(&u.o, "main")? {
-                eprintln!("stdlib: leaving out {} (defines main)", u.o.display());
-            } else if !ported.contains(u.module.as_str()) {
-                members.push(u.o.clone());
-            }
-        }
-        // A package whose every module is ported (or is a driver defining `main`) has no archive:
-        // its originals are in the `<Package>Originals` one.
-        if members.is_empty() && any_unit {
-            continue;
-        }
-        if members.is_empty() && *pkg == "LeanExport" && minor.minor() <= 34 {
-            continue;
-        }
-        if members.is_empty() {
-            return Err(format!(
-                "no C files for package {pkg} in {}",
-                temp.display()
-            ));
-        }
-        groups.push((pkg.to_string(), members));
-    }
-    if !originals.is_empty() {
-        groups.push(("LeanOriginals".into(), originals));
-    }
-    if !init_std_originals.is_empty() {
-        groups.push(("InitStdOriginals".into(), init_std_originals));
-    }
-    if !lake_originals.is_empty() {
-        groups.push(("LakeOriginals".into(), lake_originals));
-    }
-    if !leanexport_originals.is_empty() {
-        groups.push(("LeanExportOriginals".into(), leanexport_originals));
-    }
-    for (name, members) in &groups {
-        let lib = lib_dir.join(format!("lib{name}.a"));
-        let rsp = lib_dir.join(format!("lib{name}.rsp"));
-        let list: String = members
-            .iter()
-            .map(|o| format!("\"{}\"\n", o.to_string_lossy().replace('\\', "/")))
-            .collect();
-        let newest_member = members.iter().filter_map(|o| mtime(o)).max();
-        let same_list = std::fs::read_to_string(&rsp).ok().as_deref() == Some(list.as_str());
-        if !(same_list
-            && mtime(&lib).is_some()
-            && newest_member.is_some_and(|m| mtime(&lib).unwrap() >= m))
-        {
-            std::fs::write(&rsp, &list).map_err(|e| e.to_string())?;
-            let _ = std::fs::remove_file(&lib);
-            let status = Command::new(&ar)
-                .arg("rcs")
-                .arg(&lib)
-                .arg(format!("@{}", rsp.display()))
-                .status()
-                .map_err(|e| format!("{ar}: {e}"))?;
-            if !status.success() {
-                return Err(format!("{ar} failed for {}", lib.display()));
-            }
-        }
-        // The multi-call binary's (spec 004 FR26, spec 002 FR28): default v4.36.0 is an all-Rust
-        // link (`archive_linked`); non-default Lean minors (spec 036 FR2, FR4) keep Lean/Lake
-        // archives and originals for version-skipped / held modules.
-        if archive_linked(name) || !minor.is_default() {
-            archives.push(lib);
-        }
-    }
-
-    // Link arguments for `slean`: the Lean libraries in full (the IR interpreter finds compiled
-    // code with `dlsym`, so nothing may be dropped), then the system libraries Lean's own
-    // `leanc --print-ldflags` lists. CaDiCaL and Lean's bindings to it come from slean-cadical
-    // (cadical-sys builds CaDiCaL from source; spec 028 DEC-3), not from a Lean archive.
-    let linker = Linker::host();
-    let mut tail: Vec<String> = Vec::new();
-    tail.extend(crate::stock_lean::ldflags(&stock)?);
-    tail.extend(linker.drop_unused_dylibs().map(String::from));
-    if !minor.is_default() {
-        let alias_dir = util::repo_root()
-            .join("target/lean-abi")
-            .join(minor.minor_str())
-            .join("init-aliases");
-        let mut pairs: Vec<(String, String)> = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(&alias_dir) {
-            let mut paths: Vec<PathBuf> = entries
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.extension().is_some_and(|e| e == "txt"))
-                .collect();
-            paths.sort();
-            for p in paths {
-                if let Ok(text) = std::fs::read_to_string(&p) {
-                    for line in text.lines() {
-                        let mut parts = line.split_whitespace();
-                        if let (Some(old_c), Some(new_c)) = (parts.next(), parts.next()) {
-                            if old_c != new_c
-                                && !replaced.contains(old_c)
-                                && replaced.contains(new_c)
-                            {
-                                // Unconditional linker alias (`old = new;`, not `PROVIDE`, which
-                                // drops symbols with no static undefined reference) so `dlsym`
-                                // by-name lookups (e.g. `#[builtin_simproc]` hygienic `UInt`/`SInt`
-                                // decls) find the v4.36 alias in `.dynsym` too (spec 036 FR4).
-                                pairs.push((old_c.to_string(), new_c.to_string()));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if !pairs.is_empty() {
-            let (name, text, flag) = init_alias_link(&pairs, cfg!(target_vendor = "apple"));
-            let path = out.join(name);
-            write_if_changed(&path, &text)?;
-            eprintln!(
-                "stdlib ({}): wrote {} ({} initFn hygiene-hash aliases)",
-                minor.minor_str(),
-                path.display(),
-                pairs.len()
-            );
-            tail.push(format!("{flag}{}", path.display()));
-        }
-    }
-    if let Some(flag) = linker.export_dynamic() {
-        tail.push(flag.into());
-    }
-    // On x86_64 Linux rustc defaults to rust-lld; on aarch64 Linux rustc still invokes GNU ld.bfd
-    // unless told otherwise, which is slower and rejects lld's `--error-limit=0`. Prefer `ld.lld`
-    // when available on `PATH` (e.g. from `release llvm` or stock Lean's `bin/ld.lld`).
-    if cfg!(all(target_os = "linux", target_arch = "aarch64")) && ld_lld_on_path() {
-        tail.push("-fuse-ld=lld".into());
-    }
-    if minor.is_default() {
-        tail.extend(all_rust_hidden_forwards(&root, &out, linker)?);
-    }
-    // spec 004 FR26: one binary is the toolchain's `lean`, `lake`, `leanc`, `leanexport`,
-    // `leanchecker`, `leanir` and `kcheck`; their drivers are Rust (spec 002 FR30), so `slean` links
-    // every package's archive whole, then the tail.
-    let mut link: Vec<String> = Vec::new();
-    // spec 035 FR11: PE32+ caps export ordinals at 65,535 (`u16::MAX`), whereas slean defines
-    // ~117k Lean/C ABI symbols. On Windows, generate an in-process sorted symbol table exporting a
-    // single PE function `slean_win_symtab_lookup(const char *)`, queried first by slean-rt-core
-    // and slean-ir.
-    if linker == Linker::LldMingw {
-        let hidden = if minor.is_default() {
-            crate::originals::forward_symbols(&root, original_kept)
-        } else {
-            BTreeSet::new()
-        };
-        let symtab_o = build_win_symtab(&cc, &out, &archives, replaced, &hidden)?;
-        link.push(symtab_o.display().to_string());
-    }
-    link.extend(linker.whole_archives(archives.iter().map(|a| a.display().to_string())));
-    link.extend(tail);
-    let link_file = out.join("link-args.txt");
-    let text = link.join("\n") + "\n";
-    write_if_changed(&link_file, &text)?;
-    eprintln!("stdlib: wrote {}", link_file.display());
-    Ok(link_file)
-}
-
 /// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
 /// Apple's ld64 on macOS, or LLVM-MinGW's ld.lld on Windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2663,22 +1721,6 @@ impl Linker {
             Linker::LldMingw
         } else {
             Linker::Gnu
-        }
-    }
-
-    /// `archives`, every member linked.
-    fn whole_archives(self, archives: impl IntoIterator<Item = String>) -> Vec<String> {
-        match self {
-            Linker::Gnu | Linker::LldMingw => {
-                let mut v = vec!["-Wl,--whole-archive".to_string()];
-                v.extend(archives);
-                v.push("-Wl,--no-whole-archive".into());
-                v
-            }
-            Linker::Ld64 => archives
-                .into_iter()
-                .map(|a| format!("-Wl,-force_load,{a}"))
-                .collect(),
         }
     }
 
@@ -2784,68 +1826,6 @@ fn build_win_symtab(
         }
     }
     Ok(o_path)
-}
-
-/// spec 002 FR28: whether the multi-call binary links the `stdlib` archive `name`. The link is
-/// all-Rust: every module of Lean, Lake and LeanExport is defined in Rust, so none of their
-/// compiled code is linked (their archives, `Lake` and `Lean` if a module were still compiled, and
-/// the originals of their ported modules); Init, Std and their ported modules' originals
-/// (`InitStdOriginals`, which a Rust swap of a Std module may still delegate to) stay in. The
-/// hybrid link (`--hybrid`, Lean's originals too) went with the swap glue (PLAN Phase 1 #4).
-fn archive_linked(name: &str) -> bool {
-    matches!(name, "Init" | "Std" | "InitStdOriginals")
-}
-
-/// Whether the all-Rust link keeps the compiled original of `module` (spec 002 FR28): Init's and
-/// Std's.
-fn original_kept(module: &str) -> bool {
-    ["Init", "Std"]
-        .iter()
-        .any(|p| module == *p || module.starts_with(&format!("{p}.")))
-}
-
-/// spec 002 FR28 (as spec 040 FR43 for link-check's relink): the forwarders of the generated
-/// export! blocks whose module's compiled original the all-Rust link leaves out can only reach a
-/// missing original, so they are kept out of the binary's dynamic symbol table: the IR
-/// interpreter and the JIT then find none of them by `dlsym` and run the declarations' IR. The
-/// linker arguments that hide them: a version script for GNU ld and lld (listing the forwards of
-/// every crate, also those the binary does not link: `--undefined-version`), an unexported symbols
-/// list for ld64.
-fn all_rust_hidden_forwards(
-    root: &Path,
-    out: &Path,
-    linker: Linker,
-) -> Result<Vec<String>, String> {
-    let hidden = crate::originals::forward_symbols(root, original_kept);
-    match linker {
-        Linker::Gnu => {
-            let mut script = String::from("{\n  global: *;\n");
-            if !hidden.is_empty() {
-                script.push_str("  local:\n");
-                for h in &hidden {
-                    script.push_str(&format!("    {h};\n"));
-                }
-            }
-            script.push_str("};\n");
-            let file = out.join("all-rust-forwards.ver");
-            write_if_changed(&file, &script)?;
-            Ok(vec![
-                format!("-Wl,--version-script={}", file.display()),
-                "-Wl,--undefined-version".to_string(),
-            ])
-        }
-        Linker::Ld64 => {
-            let list: String = hidden.iter().map(|h| format!("_{h}\n")).collect();
-            let file = out.join("all-rust-forwards.exp");
-            write_if_changed(&file, &list)?;
-            Ok(vec![format!(
-                "-Wl,-unexported_symbols_list,{}",
-                file.display()
-            )])
-        }
-        // Windows hides all-Rust forwarders by omitting them from `build_win_symtab` (spec 035 FR11).
-        Linker::LldMingw => Ok(Vec::new()),
-    }
 }
 
 /// The directory holding `file` in `cc`'s library search path (`cc -print-file-name=file`).
@@ -3004,11 +1984,6 @@ pub fn cpp_usage(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// An AddressSanitizer ignorelist leaving `globals` uninstrumented (spec 002 FR15).
-fn asan_ignorelist(globals: &[String]) -> String {
-    globals.iter().map(|s| format!("global:{s}\n")).collect()
-}
-
 #[cfg(test)]
 mod tests {
     /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the
@@ -3065,20 +2040,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// spec 036 FR4: another Lean version's initFn aliases reach each linker in its own form: a linker
-    /// script for GNU ld and lld, an alias list for Apple's ld64, which takes no linker script (the
-    /// v4.35 macOS release build of Dec 15 failed on `-T`).
-    #[test]
-    fn init_aliases_link_as_each_linker_reads_them() {
-        let pairs = vec![("l_old___hyg_1".to_string(), "l_new___hyg_2".to_string())];
-        let (name, text, flag) = super::init_alias_link(&pairs, false);
-        assert_eq!((name, flag), ("init-aliases.ld", "-Wl,-T,"));
-        assert!(text.ends_with("l_old___hyg_1 = l_new___hyg_2;\n"), "{text}");
-        let (name, text, flag) = super::init_alias_link(&pairs, true);
-        assert_eq!((name, flag), ("init-aliases.txt", "-Wl,-alias_list,"));
-        assert_eq!(text, "_l_new___hyg_2 _l_old___hyg_1\n");
-    }
-
     /// spec 009 FR3, DEC-2: a release build aborts on a panic; the profiles we iterate and test with
     /// (dev, gate, xtask) unwind, so their deliberate catches catch.
     #[test]
@@ -3129,20 +2090,6 @@ mod tests {
         } else {
             assert_eq!(get("CARGO_ENCODED_RUSTFLAGS"), Some(None));
             assert_eq!(get("RUSTC_BOOTSTRAP"), None);
-        }
-    }
-
-    /// spec 035 FR7: every objcopy this file runs is [`objcopy_program`]'s, llvm-objcopy on macOS: a
-    /// Mac has no GNU objcopy, and the multi-call drivers' copy once ran plain `objcopy` there.
-    #[test]
-    fn every_objcopy_is_the_platforms() {
-        let src = include_str!("stdlib.rs");
-        let reads = src
-            .matches(concat!("std::env::var(\"OB", "JCOPY\")"))
-            .count();
-        assert_eq!(reads, 1, "OBJCOPY is read outside objcopy_program");
-        if cfg!(target_vendor = "apple") && std::env::var_os("OBJCOPY").is_none() {
-            assert_eq!(super::objcopy_program(), "llvm-objcopy");
         }
     }
 
@@ -3319,29 +2266,6 @@ mod tests {
             }
         }
     }
-    /// spec 002 FR28: the multi-call binary links Init, Std and their ported modules' originals,
-    /// but none of Lean's, Lake's or LeanExport's compiled code.
-    #[test]
-    fn the_link_leaves_out_lean_lake_and_leanexport_code() {
-        for name in ["Init", "Std", "InitStdOriginals"] {
-            assert!(super::archive_linked(name), "{name}");
-        }
-        for name in [
-            "Lean",
-            "LeanOriginals",
-            "Lake",
-            "LakeOriginals",
-            "LeanExport",
-            "LeanExportOriginals",
-        ] {
-            assert!(!super::archive_linked(name), "{name}");
-        }
-        assert!(super::original_kept("Std.Tactic.BVDecide.Reflect"));
-        assert!(!super::original_kept("Lake.Build.Job"));
-        assert!(!super::original_kept("LeanExport"));
-        assert!(!super::original_kept("Lean.Elab.Term"));
-        assert!(!super::original_kept("LeanChecker"));
-    }
     /// spec 004 FR18, spec 035 FR7: a failed gate link's undefined symbols are recorded from
     /// lld's errors and from ld64's, and a recorded symbol that ld64 reports duplicated (its trap
     /// alias clashing with a definition) leaves the list.
@@ -3403,43 +2327,6 @@ mod tests {
         let release_debug = section("release-debug");
         assert!(release_debug.contains("inherits = \"release\""));
         assert!(release_debug.contains("debug = 1"));
-    }
-
-    /// spec 035 FR7: the link arguments of Linux's linkers, and the same link for ld64 on macOS: one
-    /// `-force_load` per whole archive, no group, `-u` with the symbol's underscore, `-export_dynamic`.
-    #[test]
-    fn link_arguments_follow_the_linker() {
-        use super::Linker;
-        let archives = || ["a/libInit.a".to_string(), "a/libLean.a".to_string()];
-        assert_eq!(
-            Linker::Gnu.whole_archives(archives()),
-            [
-                "-Wl,--whole-archive",
-                "a/libInit.a",
-                "a/libLean.a",
-                "-Wl,--no-whole-archive"
-            ]
-        );
-        assert_eq!(Linker::Gnu.export_dynamic(), Some("-rdynamic"));
-        assert_eq!(Linker::Gnu.drop_unused_dylibs(), None);
-        assert_eq!(
-            Linker::Ld64.whole_archives(archives()),
-            ["-Wl,-force_load,a/libInit.a", "-Wl,-force_load,a/libLean.a"]
-        );
-        assert_eq!(Linker::Ld64.export_dynamic(), Some("-Wl,-export_dynamic"));
-        assert_eq!(Linker::LldMingw.export_dynamic(), None);
-        assert_eq!(
-            Linker::Ld64.drop_unused_dylibs(),
-            Some("-Wl,-dead_strip_dylibs")
-        );
-        assert_eq!(
-            Linker::host(),
-            if cfg!(target_vendor = "apple") {
-                Linker::Ld64
-            } else {
-                Linker::Gnu
-            }
-        );
     }
 
     /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
@@ -3537,29 +2424,6 @@ mod tests {
         );
     }
 
-    /// spec 004 FR18: an object's cache key follows every input (compiler and flags, headers,
-    /// the C file) and nothing else (positive control: changing one changes the key).
-    #[test]
-    fn content_keys_follow_every_input() {
-        let k = super::content_key(&[b"clang -O3", b"lean.h v1", b"int f(void);"]);
-        assert_eq!(
-            k,
-            super::content_key(&[b"clang -O3", b"lean.h v1", b"int f(void);"])
-        );
-        assert_eq!(k.len(), 32);
-        assert_ne!(
-            k,
-            super::content_key(&[b"clang -O2", b"lean.h v1", b"int f(void);"])
-        );
-        assert_ne!(
-            k,
-            super::content_key(&[b"clang -O3", b"lean.h v2", b"int f(void);"])
-        );
-        assert_ne!(
-            k,
-            super::content_key(&[b"clang -O3", b"lean.h v1", b"int g(void);"])
-        );
-    }
     use super::resolve_cc_in;
 
     /// spec 035 FR10: a PIC build's libleanshared is its own link's; a non-PIC one's (thin LTO,
@@ -3676,78 +2540,6 @@ mod tests {
         assert!(!off(&binary_rustflags("release", false, &Pgo::Generate)));
     }
 
-    /// spec 004 FR21: PGO builds have their own output directories, pass their profile flags to
-    /// the C compiler, and key the objects by the profile's content (a new profile at the same
-    /// path recompiles).
-    #[test]
-    fn pgo_builds_have_their_own_directories_and_profile_flags() {
-        use super::{Pgo, out_dir, pgo_cflags, pgo_mode};
-        let args = |v: &[&str]| {
-            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["pgo-use"]).unwrap()
-        };
-        assert_eq!(pgo_mode(&args(&[])).unwrap(), Pgo::Off);
-        assert_eq!(pgo_mode(&args(&["--pgo-generate"])).unwrap(), Pgo::Generate);
-        assert!(pgo_mode(&args(&["--pgo-generate", "--pgo-use", "/x"])).is_err());
-        assert!(pgo_mode(&args(&["--pgo-use", "/nonexistent/slean.profdata"])).is_err());
-        assert!(out_dir(&args(&["--pgo-generate"])).ends_with("target/slean-pgo-gen"));
-        assert!(out_dir(&args(&["--pgo-use", "/x"])).ends_with("target/slean-pgo"));
-        assert!(out_dir(&args(&[])).ends_with("target/slean"));
-        assert_eq!(
-            pgo_cflags(&Pgo::Generate).unwrap(),
-            (vec!["-fprofile-generate".to_string()], String::new())
-        );
-        // Both `--pgo-generate` and `--pgo-use` use `[profile.release]` (thin LTO, -O3) so
-        // cross-crate thin-LTO profile context matches the final binary.
-        assert_eq!(
-            super::toolchain_profile(true, true, false, false, false).unwrap(),
-            "release"
-        );
-        assert_eq!(
-            super::toolchain_profile(true, false, false, false, false).unwrap(),
-            "release"
-        );
-        let dir = std::env::temp_dir().join(format!("slean-pgo-flags-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join("slean.profdata");
-        std::fs::write(&p, "one").unwrap();
-        let Pgo::Use(p) = pgo_mode(&args(&["--pgo-use", p.to_str().unwrap()])).unwrap() else {
-            panic!("--pgo-use is a Use build");
-        };
-        let (flags, key) = pgo_cflags(&Pgo::Use(p.clone())).unwrap();
-        assert_eq!(flags[0], format!("-fprofile-use={}", p.display()));
-        std::fs::write(&p, "two").unwrap();
-        assert_ne!(pgo_cflags(&Pgo::Use(p.clone())).unwrap().1, key);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// spec 002 FR15: an `--asan` weak compile leaves the replaced zero-initialized globals out of
-    /// ASan's instrumentation (no ODR indicator), so their dead C storage does not register next to
-    /// the Rust global of the same name; the module's other globals stay instrumented.
-    #[test]
-    fn asan_ignorelist_leaves_replaced_globals_uninstrumented() {
-        let dir = std::env::temp_dir().join(format!("slean-asan-ignore-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let c = dir.join("m.c");
-        std::fs::write(&c, "int l_replaced;\nint l_kept;\n").unwrap();
-        let ignore = dir.join("ignore.txt");
-        std::fs::write(&ignore, super::asan_ignorelist(&["l_replaced".to_string()])).unwrap();
-        let o = dir.join("m.o");
-        let status = std::process::Command::new("clang")
-            .arg("-fsanitize=address")
-            .arg(format!("-fsanitize-ignorelist={}", ignore.display()))
-            .arg("-c")
-            .arg(&c)
-            .arg("-o")
-            .arg(&o)
-            .status()
-            .unwrap();
-        assert!(status.success());
-        let defs = crate::symbols::object_definitions(&o).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(defs.contains("__odr_asan_gen_l_kept"));
-        assert!(!defs.contains("__odr_asan_gen_l_replaced"));
-    }
-
     /// spec 002 FR15: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside
     /// it: its clang has no system headers); without one, the first on `PATH` wins; a path stays.
     #[test]
@@ -3769,19 +2561,6 @@ mod tests {
         assert_eq!(resolve_cc_in("clang", Some(&path)), lean_clang);
         let _ = std::fs::remove_dir_all(&tmp);
     }
-}
-
-/// A content key (128 bits, hex) of byte strings, for the object cache.
-pub(crate) fn content_key(parts: &[&[u8]]) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut a = std::collections::hash_map::DefaultHasher::new();
-    let mut b = std::collections::hash_map::DefaultHasher::new();
-    0xa5u8.hash(&mut b);
-    for p in parts {
-        p.hash(&mut a);
-        p.hash(&mut b);
-    }
-    format!("{:016x}{:016x}", a.finish(), b.finish())
 }
 
 /// The sccache binary, when installed (`~/.cargo/bin/sccache` or on PATH).
@@ -3818,33 +2597,6 @@ fn cc_for_trap(args: &Args) -> String {
     args.value("cc")
         .map(String::from)
         .unwrap_or_else(|| "cc".into())
-}
-
-/// spec 036 FR4: the link input that makes each `(old, new)` pair's v4.36 symbol `old` an alias of the
-/// target version's `new`, with the linker flag that reads it, as `(file name, text, flag)`. GNU ld
-/// and lld read a linker script (`old = new;`, unconditional, not `PROVIDE`). Apple's ld64 takes no
-/// linker script (`ld: unknown options: -T`, the v4.35 release build of Dec 15, spec 035 FR7) and
-/// reads an alias list instead: `_new _old`, the Mach-O names with their underscore, each alias
-/// global as `dlsym` needs.
-fn init_alias_link(
-    pairs: &[(String, String)],
-    apple: bool,
-) -> (&'static str, String, &'static str) {
-    if apple {
-        let mut t = String::new();
-        for (old, new) in pairs {
-            t.push_str(&format!("_{new} _{old}\n"));
-        }
-        ("init-aliases.txt", t, "-Wl,-alias_list,")
-    } else {
-        let mut t = String::from(
-            "/* spec 036 FR2, FR4: v4.36 -> target-version initFn hygiene-hash aliases. */\n",
-        );
-        for (old, new) in pairs {
-            t.push_str(&format!("{old} = {new};\n"));
-        }
-        ("init-aliases.ld", t, "-Wl,-T,")
-    }
 }
 
 /// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build.

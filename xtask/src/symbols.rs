@@ -35,15 +35,6 @@ fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
     unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast::<u8>(), v.len() * 8) }
 }
 
-/// Whether the object file at `path` defines the global symbol `name`.
-pub fn defines(path: &Path, name: &str) -> Result<bool, String> {
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(file.symbols().any(|s| {
-        s.is_global() && s.is_definition() && s.name().map(|n| c_name(&file, n)) == Ok(name)
-    }))
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     pub members: Vec<Member>,
@@ -153,25 +144,6 @@ pub fn object_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
     Ok(file
         .symbols()
         .filter(|s| s.is_global() && s.is_definition() && !s.is_weak())
-        .filter_map(|s| {
-            s.name()
-                .ok()
-                .map(|n| c_name(&file, n))
-                .filter(|n| !n.is_empty() && !is_internal_coff_sym(&file, n))
-                .map(str::to_string)
-        })
-        .collect())
-}
-
-/// The weak symbols the object file at `path` defines (including COFF weak externals, which the
-/// `object` crate reports with `is_weak() && !is_definition()`, spec 035 FR11).
-pub fn object_weak_definitions(path: &Path) -> Result<BTreeSet<String>, String> {
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
-    let is_coff = file.format() == object::BinaryFormat::Coff;
-    Ok(file
-        .symbols()
-        .filter(|s| s.is_weak() && (s.is_definition() || is_coff))
         .filter_map(|s| {
             s.name()
                 .ok()

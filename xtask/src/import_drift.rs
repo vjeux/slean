@@ -535,19 +535,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             _ => return Err(format!("import-drift: unknown argument {a}\n{USAGE}")),
         }
     }
-    // spec 004 FR30: each version's C, as its release's `lean --c` generates it for every package
-    // (there is no Lean build; cached by source, so a rerun generates nothing new).
+    // spec 036 FR9: slean generates no Lean C any more (main is pure Rust, v4.36.0 only): each
+    // version's C comes from --base-c/--target-c (its release's `lean --c` output).
     let generated = |m: slean_version::LeanMinor| -> Result<PathBuf, String> {
-        let stock = crate::stdlib::official_toolchain_for(m).ok_or_else(|| {
-            format!(
-                "no Lean v{} release (elan): install it, or pass --base-c/--target-c",
-                m.default_version_str()
-            )
-        })?;
-        let out = root.join("target/import-drift").join(m.minor_str());
-        let jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
-        crate::stock_lean::generate_c(&stock, &out, jobs, crate::stdlib::PACKAGES)?;
-        Ok(out)
+        Err(format!(
+            "import-drift: pass --base-c/--target-c for Lean v{} (slean generates no Lean C, spec 036 FR9)",
+            m.default_version_str()
+        ))
     };
     let base_c = match base_c {
         Some(d) => d,

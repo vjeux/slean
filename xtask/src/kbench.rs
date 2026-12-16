@@ -260,12 +260,22 @@ pub fn build(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// `cargo build --profile dist -p PACKAGE` into `target` with `RUSTFLAGS=flags`.
+/// `cargo build --profile dist --no-default-features -p PACKAGE` into `target` with
+/// `RUSTFLAGS=flags`.
 fn cargo_dist(root: &Path, package: &str, target: &Path, flags: &str) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let status = std::process::Command::new(cargo)
         .current_dir(root)
-        .args(["build", "--profile", "dist", "-p", package, "--target-dir"])
+        // The kernel alone: slean-cli's default `slean-runtime` links the whole Lean runtime.
+        .args([
+            "build",
+            "--profile",
+            "dist",
+            "--no-default-features",
+            "-p",
+            package,
+            "--target-dir",
+        ])
         .arg(target)
         .env("RUSTFLAGS", flags)
         .status()

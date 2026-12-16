@@ -25,6 +25,10 @@ slean-version = { path = "../slean-version" }
 serde_json = { workspace = true }
 
 [features]
+# spec 002 FR28/FR29: slean-rt is the runtime by default, so a bare `cargo build --release -p
+# slean-cli` links the whole pure-Rust binary (`cargo xtask kbench-build` builds the kernel alone,
+# with no default features).
+default = ["slean-runtime"]
 # The same features as slean-driver's, which `cargo xtask slean` builds the binary with.
 slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]
 coverage = ["slean-driver/coverage"]
