@@ -51,6 +51,7 @@
 - **FR33 — A comparison remembers what it unfolded through.** Lazy delta reduction MUST remember each side's applications of regular definitions and of abbreviations before unfolding them, and a side that reaches the very form the other side unfolded through (or the same head with arguments equal within a probe) settles the comparison as equal (by transitivity): a CFSG certificate's comparison of a `BEq.beq` application (an abbreviation's) with a `Function.comp` one unfolded the second to the very `BEq.beq` value the first began at, and without it unfolded the first's `Nat.brecOn` recursion for over 41 minutes and 124 GiB (gruszka-verify, Dec 15: 633 µs with it; Lean's own kernel timed out past 144 s).
 - **FR34 — A `Nat` operation waits for the other side to unfold.** In lazy delta reduction of closed terms, a side that applies a built-in `Nat` operation (FR20) MUST NOT be evaluated or unfolded while the other side applies no such operation and can still unfold: the other side unfolds first, so that a side landing on the same operation compares its arguments without evaluating them. When both sides apply the same operation, their arguments MUST be compared on a small budget before either side is evaluated. (A CFSG certificate's `List.foldr … [x, y] =?= Nat.add …` evaluated a 604,800-element enumeration for 23 minutes and 140 GiB before it.)
 - **FR35 — Arguments compare where they tell applications apart cheaply.** Same-head arguments in lazy delta reduction MUST be compared last to first, as Lean's `is_def_eq_args`, and a recursive type's constructor application (a list cell) last to first, its tail first; other applications compare first to last, as Lean's `is_def_eq_app`. When both sides of an equal-height step unfold, both MUST be remembered (FR33). (A CFSG certificate's `uPtArrs[3]! =?= permArrs[6]!` compared the arrays before the indices, and arrays of 819-element arrays before their lengths, for over 11 minutes and 90 GiB.)
+- **FR36 — Neither side of a lazy delta reduction unfolds forever alone.** After 16 unfoldings of one side in a row (the side Lean's heights pick), the other side MUST take a step, remembered (FR33), so that it can meet a form the first side went through. (A CFSG certificate's `bid n =?= List.foldr bcomp (bid n) []` unfolded the left side 158,000 times through a 63 KB `ByteArray` loop, past 175 GiB, where one step of the right side lands on the left side's first form.)
 
 ## Verification plan
 
@@ -91,6 +92,7 @@
 | FR33 | `a_side_meeting_the_other_s_past_form_is_equal`; review: gruszka-verify's CFSG module Certificates.Kernel.PermCent.U43SpGlue | unit |
 | FR34 | `a_nat_operation_waits_for_the_other_side_to_unfold`; review: gruszka-verify's CFSG module Certificates.Kernel.J2Cover.K19 | unit |
 | FR35 | `arguments_compare_last_to_first_where_the_tail_tells_them_apart`; review: gruszka-verify's CFSG module Certificates.Kernel.S63K.O4238 | unit |
+| FR36 | `a_side_unfolded_sixteen_times_in_a_row_lets_the_other_step`; review: gruszka-verify's CFSG module CFSG.YGroups.DCE.B433Check | unit |
 
 ## Decision log
 
