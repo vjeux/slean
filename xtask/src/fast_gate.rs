@@ -303,6 +303,11 @@ pub fn crate_tests(crates: &[String]) -> Result<(), String> {
         .into_iter()
         .filter(|c| {
             let dir = root.join("crates").join(c.as_str());
+            // spec 006 FR11: a crate the commits delete (merged into another) has no tests left.
+            if !dir.join("Cargo.toml").is_file() {
+                println!("gate unit tests: {c} skipped: the crate is gone");
+                return false;
+            }
             let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).ok();
             let lib = has_lib_target(manifest.as_deref(), dir.join("src/lib.rs").is_file());
             if !lib {
