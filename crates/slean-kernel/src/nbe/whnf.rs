@@ -103,8 +103,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         stat!(self.whnf_misses);
         self.guard()?;
-        // In a session past [`Vk::region_from`] values, a closed value's normal form is computed in
-        // a region, whose values go when it ends (spec 014 FR30).
+        // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
+        // (Only where regions open: below, nothing is rolled back to forget.)
+        if self.vals.len() >= self.region_from && self.whnf_forgotten(&n) {
+            return self.whnf_again(v, n);
+        }
+        self.whnf_regions(v, n)
+    }
+
+    /// [`Vk::whnf_regions`] of a value a rollback forgot, measuring the steps it takes again.
+    #[cold]
+    #[inline(never)]
+    fn whnf_again(&mut self, v: V, n: Node) -> R<V> {
+        let s0 = self.step_count();
+        let r = self.whnf_regions(v, n);
+        self.recomputed(s0);
+        r
+    }
+
+    /// A miss of [`Vk::whnf`], in a region once the session holds [`Vk::region_from`] values and
+    /// `v` is closed: its values go when it ends (spec 014 FR30).
+    #[inline(always)]
+    fn whnf_regions(&mut self, v: V, n: Node) -> R<V> {
         match self.region_open(v) {
             None => self.whnf_miss(v, n),
             Some(m) => {
