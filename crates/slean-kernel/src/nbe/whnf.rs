@@ -668,6 +668,30 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `reduce_nat`: `Nat.succ` and the binary operations on literals.
+    /// Whether `v` applies a built-in `Nat` operation (spec 014 FR20) to its arguments: what
+    /// [`Vk::reduce_nat`] evaluates, told without evaluating them.
+    pub(super) fn is_nat_op_app(&mut self, v: V) -> bool {
+        let n = self.node(v);
+        if n.tag != Tag::App {
+            return false;
+        }
+        let f = V(n.a);
+        if n.c == 1 {
+            return f == self.w.nat_succ && self.builtins().nat;
+        }
+        if n.c != 2 {
+            return false;
+        }
+        let on = self.node(f);
+        if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
+            return false;
+        }
+        match self.nat_op(NameId(on.a)) {
+            Some(which) => self.builtins().nat_op(usize::from(which)),
+            None => false,
+        }
+    }
+
     pub(super) fn reduce_nat(&mut self, v: V) -> R<Option<V>> {
         let n = self.node(v);
         if n.tag != Tag::App {
