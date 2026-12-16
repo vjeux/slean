@@ -4458,6 +4458,71 @@ pub fn run(args: &Args) -> Result<(), String> {
         any_wrong.is_empty(),
         any_wrong.join("\n\n"),
     );
+    // 61. Script test and lint drivers and builtin linting (spec 031 FR54): a `lakefile.lean`
+    // package whose test and lint drivers are scripts (the description lists its scripts), run
+    // with their configured arguments and those after `--`, and `lake lint --builtin-lint`; each
+    // natively (Lake's own `script run`/`lint` in this process), with Lake's own output and exit
+    // code. The manifest is removed before each run.
+    let sd = scratch.join("script-drivers");
+    self::write(
+        &sd.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage sd where\n  testDriver := \"mytest\"\n  testDriverArgs := #[\"cfg1\"]\n  lintDriver := \"mylint\"\n\nlean_lib Sd\n\nscript mytest (args) do\n  IO.println s!\"test args: {args}\"\n  return 3\n\nscript mylint (args) do\n  IO.println s!\"lint args: {args}\"\n  return 0\n",
+    )?;
+    self::write(&sd.join("Sd.lean"), "def sd := 1\n")?;
+    let sd_log = sd.join("native.log");
+    let sd_log_arg = format!("lake-native={}", sd_log.to_string_lossy());
+    let mut sd_wrong = Vec::new();
+    for cmd in [
+        &["test"][..],
+        &["test", "--", "a", "b"],
+        &["lint"],
+        &["lint", "--", "x"],
+        &["lint", "--builtin-lint"],
+    ] {
+        let reset = || {
+            let _ = std::fs::remove_dir_all(sd.join(".lake"));
+            let _ = std::fs::remove_file(sd.join("lake-manifest.json"));
+        };
+        reset();
+        let _ = std::fs::remove_file(&sd_log);
+        let native = run_in(
+            &sd,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", sd_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&sd_log).unwrap_or_default();
+        reset();
+        let own = run_in(
+            &sd,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            sd_wrong.push(format!(
+                "lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        61,
+        "script test and lint drivers and builtin linting natively (FR54)",
+        sd_wrong.is_empty(),
+        sd_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

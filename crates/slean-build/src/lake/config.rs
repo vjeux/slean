@@ -336,6 +336,9 @@ pub struct PackageConfig {
     pub readme_file: Option<String>,
     pub reservoir: bool,
     pub version_tags_set: bool,
+    /// spec 031 FR54: the names of a `lakefile.lean` package's scripts (`Package.scripts`, from
+    /// Lake's description; a TOML package has none).
+    pub scripts: Vec<String>,
     pub lint_driver: String,
     pub lint_driver_args: Vec<String>,
     /// `builtinLint?`: whether `lake lint` runs Lake's builtin linting (Lake's, not native).

@@ -1222,6 +1222,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         readme_file: None,
         reservoir: true,
         version_tags_set: false,
+        scripts: Vec::new(),
         builtin_lint: None,
         lint_driver: String::new(),
         lint_driver_args: Vec::new(),

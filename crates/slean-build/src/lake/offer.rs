@@ -173,6 +173,8 @@ pub struct Description {
     pub facets: HashMap<PathBuf, HashMap<String, Vec<String>>>,
     /// spec 031 FR25: per package directory, the declarations its TOML cannot express.
     pub targets: HashMap<PathBuf, Vec<super::config::DescribedTarget>>,
+    /// spec 031 FR54: per package directory, its scripts' names (`Package.scripts`' keys).
+    pub scripts: HashMap<PathBuf, Vec<String>>,
 }
 
 /// What became of the offer.
@@ -327,6 +329,7 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
     let mut configs = HashMap::new();
     let mut facets = HashMap::new();
     let mut targets = HashMap::new();
+    let mut scripts = HashMap::new();
     for p in v["packages"].as_array().ok_or("packages")? {
         let dir = canonical(p["dir"].as_str().ok_or("dir")?)?;
         let toml = p["toml"].as_str().ok_or("toml")?.to_string();
@@ -367,6 +370,14 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
                 .collect::<Vec<_>>();
             targets.insert(dir.clone(), decls);
         }
+        if let Some(s) = p["scripts"].as_array() {
+            scripts.insert(
+                dir.clone(),
+                s.iter()
+                    .filter_map(|n| n.as_str().map(str::to_string))
+                    .collect(),
+            );
+        }
         configs.insert(dir, toml);
     }
     let header = match &v["header"] {
@@ -379,6 +390,7 @@ pub fn parse_description(text: &str) -> Result<Description, String> {
         header,
         facets,
         targets,
+        scripts,
     })
 }
 

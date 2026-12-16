@@ -572,6 +572,66 @@ fn load_recorded_or_toml(
     }
 }
 
+/// spec 031 FR54: `run` on Lake's loader in this process (inside Lean's `main`; outside it, the
+/// native path runs again there): its exit code, logged as native; `None` from the loader goes
+/// to Lake.
+fn in_process(
+    args: &[String],
+    run: impl FnOnce(&dyn super::offer::InProcess) -> Option<i32>,
+    what: &str,
+) -> Result<i32, Delegated> {
+    let Some(lean) = super::offer::loader() else {
+        return Err(Delegated::in_lean());
+    };
+    match run(lean) {
+        Some(code) => {
+            log_native(args);
+            Ok(code)
+        }
+        None => Err(format!("{what}: the loader declined").into()),
+    }
+}
+
+/// The options of `inv` that decide Lake's load and its log (`-d`, `-f`, `-K`, `-R`,
+/// `--update`, `--packages`, `--keep-toolchain`, `--no-cache`/`--try-cache`, `-q`/`-v`,
+/// `--log-level`), for a command line the loader runs in their stead.
+fn load_option_args(inv: &Invocation) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(d) = &inv.opts.root_dir {
+        out.extend(["-d".to_string(), d.clone()]);
+    }
+    if let Some(f) = &inv.opts.config_file {
+        out.extend(["-f".to_string(), f.clone()]);
+    }
+    let mut rest = inv.opts.other.iter();
+    while let Some(o) = rest.next() {
+        match o.as_str() {
+            "-K" | "--packages" => {
+                out.push(o.clone());
+                out.extend(rest.next().cloned());
+            }
+            "-R" | "--reconfigure" | "--update" | "-U" | "--keep-toolchain" | "--no-cache"
+            | "--try-cache" => out.push(o.clone()),
+            o if super::cli_args::takes_arg(o) => {
+                rest.next();
+            }
+            _ => {}
+        }
+    }
+    if inv.opts.quiet {
+        out.push("-q".into());
+    } else if inv.opts.verbose {
+        out.push("-v".into());
+    }
+    if let Some(l) = inv.opts.log_level {
+        out.push(format!(
+            "--log-level={}",
+            ["trace", "info", "warning", "error"][usize::from(l.min(3))]
+        ));
+    }
+    out
+}
+
 /// Whether an option changes Lake's load of the workspace (`mkLoadConfig`): `-K`, `-R`,
 /// `--update`/`-U`, `--packages`, `--keep-toolchain`.
 fn changes_load(inv: &Invocation) -> bool {
@@ -1634,9 +1694,9 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     check_root_config(inv)?;
     // A `lakefile.lean` package's scripts, and a load the options change, are the in-process
-    // loader's (`InProcess::script`, with the runner's relocated script driver).
+    // loader's (spec 031 FR54: `InProcess::script`, Lake's own `script` in this process).
     if needs_lake_loader(&dir) || inv.opts.config_file.is_some() || changes_load(inv) {
-        return Err(format!("script {sub}: lakefile.lean").into());
+        return in_process(args, |lean| lean.script(args), &format!("script {sub}"));
     }
     let (ws, _, manifest_missing) = load_toml_workspace(&dir)?;
     // `parseScriptSpec`: a script of the workspace, or `<package>/<script>` (a package of the
@@ -1877,6 +1937,23 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
+    // spec 031 FR54: builtin linting (`runBuiltinLint`, then the driver) is Lake's own `lint` in
+    // this process (`InProcess::lint`), whether the command line asks for it or the package does.
+    let builtin_flag = inv.opts.other.iter().any(|o| {
+        matches!(
+            o.as_str(),
+            "--builtin-lint"
+                | "--builtin-only"
+                | "--record-exceptions"
+                | "--code-quality"
+                | "--linters"
+                | "--lint-only"
+                | "--checks"
+        )
+    });
+    if lint && builtin_flag {
+        return in_process(args, |lean| lean.lint(args), "lint");
+    }
     let loaded = load_recorded_or_toml(inv, args, what)?;
     // spec 031 FR45: Lake's errors after `loadWorkspace` (a missing manifest created first, as it
     // says).
@@ -1892,9 +1969,8 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     let root = loaded.0.root();
     let pretty = super::workspace::display_unescaped(&root.base_name);
     let (driver, cfg_args) = if lint {
-        // (`builtinLint`, the package's or the command line's, is Lake's.)
         if root.config.builtin_lint == Some(true) {
-            return Err("lint: builtin linting".into());
+            return in_process(args, |lean| lean.lint(args), "lint");
         }
         if root.config.lint_driver.is_empty() {
             return Err(after_load(
@@ -1947,12 +2023,17 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
             format!("{pretty}: unknown {what} driver package '{pkg_name}'"),
         ));
     };
-    // A script comes first (`pkg.scripts.find?`): only a `lakefile.lean` package has scripts,
-    // which no description lists.
-    if pkg.config_file.extension().and_then(|e| e.to_str()) == Some("lean") {
-        return Err(format!("{what}: a lakefile.lean package's driver may be a script").into());
-    }
     let spec = format!("{pkg_name}/{driver}");
+    // A script comes first (`pkg.scripts.find?`; only a `lakefile.lean` package has scripts, which
+    // Lake's description lists): Lake's own `script run` in this process (spec 031 FR54), with the
+    // driver's configured arguments and those after `--`.
+    if pkg.config.scripts.contains(&driver) {
+        let mut line = load_option_args(inv);
+        line.extend(["script".to_string(), "run".to_string(), spec.clone()]);
+        line.extend(cfg_args);
+        line.extend(sub_args);
+        return in_process(args, |lean| lean.script(&line), what);
+    }
     if pkg
         .config
         .lean_exes

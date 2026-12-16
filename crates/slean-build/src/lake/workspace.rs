@@ -295,7 +295,12 @@ impl Workspace {
                 .and_then(|d| std::fs::canonicalize(d).ok())
                 .unwrap_or_default();
             match d.configs.get(&dir) {
-                Some(toml) => described_config(toml, d.facets.get(&dir), d.targets.get(&dir)),
+                Some(toml) => {
+                    described_config(toml, d.facets.get(&dir), d.targets.get(&dir)).map(|mut c| {
+                        c.scripts = d.scripts.get(&dir).cloned().unwrap_or_default();
+                        c
+                    })
+                }
                 None => Err(ConfigError(format!(
                     "{}: not in Lake's description of the workspace",
                     file.display()
