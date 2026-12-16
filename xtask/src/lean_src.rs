@@ -30,6 +30,98 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
     Ok(PathBuf::from(home).join(".cache/slean/lean-src"))
 }
 
+/// spec 036 FR7, spec 035 FR4 (vjeux, Dec 15 2026: "Can we bring everything we use to the codebase? So
+/// this way we don't accidentally copy stuff over"): where the repository vendors the default Lean
+/// version's sources, `stdlib/`, laid out as its source tarball is: `LICENSE`, `LICENSES` and `src/`
+/// (every `.lean` and `.md` file of Lean's `src/`, `lean.mk.in`, and `shell/manifest.rc` and
+/// `shell/app.manifest`), byte for byte the files of [`LeanMinor::source_tarball`]'s tarball
+/// ([`STDLIB_DIGEST`]). The lander and `cargo xtask submit` take a tree of that digest for
+/// upstream's public text (spec 004 FR32).
+pub const STDLIB: &str = "stdlib";
+
+/// [`tree_digest`] of `stdlib/`: Lean v4.36.0's files, as its source tarball (SHA-256
+/// 9057b59c…) holds them. A vendored tree with any other byte is not Lean's.
+pub const STDLIB_DIGEST: &str = "8e4caf785dfe7c16d2a01205413cb23ca4ed2e6b8fa9499156e043cb29f359a2";
+
+/// The SHA-256 of a tree's files (`files`: each path relative to the tree's root, `/`-separated, and
+/// its bytes), in path order: each path, a NUL byte, the length of its bytes (8 bytes, little
+/// endian), then the bytes.
+pub fn tree_digest(mut files: Vec<(String, Vec<u8>)>) -> String {
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut h = Sha256::new();
+    for (path, bytes) in &files {
+        h.update(path.as_bytes());
+        h.update([0u8]);
+        h.update((bytes.len() as u64).to_le_bytes());
+        h.update(bytes);
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The files under `prefix/` in the commit `rev` of the repository at `repo`, as [`tree_digest`]
+/// takes them (relative to `prefix`).
+pub fn files_at(repo: &Path, rev: &str, prefix: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let ls = Command::new("git")
+        .args(["ls-tree", "-r", "-z", rev, "--", prefix])
+        .current_dir(repo)
+        .output()
+        .map_err(|e| format!("git ls-tree: {e}"))?;
+    if !ls.status.success() {
+        return Err(format!("git ls-tree {rev} {prefix}: {}", ls.status));
+    }
+    let mut entries = Vec::new();
+    for rec in ls.stdout.split(|b| *b == 0).filter(|r| !r.is_empty()) {
+        let rec = String::from_utf8_lossy(rec);
+        let (meta, path) = rec.split_once('\t').ok_or("git ls-tree: no tab")?;
+        let sha = meta
+            .split_whitespace()
+            .nth(2)
+            .ok_or("git ls-tree: no object")?;
+        let rel = path
+            .strip_prefix(prefix)
+            .and_then(|p| p.strip_prefix('/'))
+            .ok_or_else(|| format!("git ls-tree: {path} outside {prefix}"))?;
+        entries.push((rel.to_string(), sha.to_string()));
+    }
+    let mut cat = Command::new("git")
+        .args(["cat-file", "--batch"])
+        .current_dir(repo)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("git cat-file: {e}"))?;
+    let mut stdin = cat.stdin.take().ok_or("git cat-file: no stdin")?;
+    let shas: Vec<String> = entries.iter().map(|(_, s)| s.clone()).collect();
+    let writer = std::thread::spawn(move || {
+        use std::io::Write;
+        for s in shas {
+            if writeln!(stdin, "{s}").is_err() {
+                break;
+            }
+        }
+    });
+    let mut out = BufReader::new(cat.stdout.take().ok_or("git cat-file: no stdout")?);
+    let mut files = Vec::with_capacity(entries.len());
+    for (rel, _) in entries {
+        use std::io::BufRead;
+        let mut header = String::new();
+        out.read_line(&mut header).map_err(|e| e.to_string())?;
+        let size: usize = header
+            .split_whitespace()
+            .nth(2)
+            .and_then(|n| n.parse().ok())
+            .ok_or_else(|| format!("git cat-file: {}", header.trim()))?;
+        let mut bytes = vec![0u8; size];
+        out.read_exact(&mut bytes).map_err(|e| e.to_string())?;
+        let mut nl = [0u8; 1];
+        out.read_exact(&mut nl).map_err(|e| e.to_string())?;
+        files.push((rel, bytes));
+    }
+    let _ = writer.join();
+    let _ = cat.wait();
+    Ok(files)
+}
+
 /// Ensure `minor`'s verified `Init`/`Std`/`Lean`/`lake` source tree exists under
 /// [`default_cache_root`], returning `<cache>/<version>` (which contains `LICENSE`,
 /// `src/Init.lean`, `src/Init/`, `src/Std.lean`, `src/Std/`, `src/Lean.lean`, `src/Lean/`,
@@ -352,6 +444,52 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// spec 036 FR7: a tree's digest names each file's path and bytes, whatever their order; the
+    /// same tree read from a commit has the same digest.
+    #[test]
+    fn a_trees_digest_is_its_paths_and_bytes() {
+        let a = vec![
+            ("b".to_string(), b"2".to_vec()),
+            ("a".to_string(), b"1".to_vec()),
+        ];
+        let b = vec![
+            ("a".to_string(), b"1".to_vec()),
+            ("b".to_string(), b"2".to_vec()),
+        ];
+        assert_eq!(tree_digest(a.clone()), tree_digest(b));
+        let moved = vec![
+            ("a".to_string(), b"12".to_vec()),
+            ("b".to_string(), b"".to_vec()),
+        ];
+        assert_ne!(tree_digest(a.clone()), tree_digest(moved));
+        let repo = fresh_tmp("digest-git");
+        let run = |args: &[&str]| {
+            let st = Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t")
+                .status()
+                .unwrap();
+            assert!(st.success(), "git {args:?}");
+        };
+        run(&["init", "-q"]);
+        std::fs::create_dir_all(repo.join("v/d")).unwrap();
+        std::fs::write(repo.join("v/a"), "1").unwrap();
+        std::fs::write(repo.join("v/d/b"), "2").unwrap();
+        std::fs::write(repo.join("outside"), "3").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "t"]);
+        let expected = tree_digest(vec![
+            ("a".to_string(), b"1".to_vec()),
+            ("d/b".to_string(), b"2".to_vec()),
+        ]);
+        assert_eq!(tree_digest(files_at(&repo, "HEAD", "v").unwrap()), expected);
+        let _ = std::fs::remove_dir_all(&repo);
     }
 
     /// spec 036 FR7: fetches a pinned archive via `slean_cdn::curl`, verifies SHA-256, extracts

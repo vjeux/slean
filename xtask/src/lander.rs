@@ -312,7 +312,28 @@ fn range_deny_hits(
     tip: &str,
     branches: &[&str],
 ) -> Result<Vec<String>, String> {
-    let terms = deny_terms(&deny_terms_path());
+    range_deny_hits_with(
+        dir,
+        base,
+        tip,
+        branches,
+        &deny_terms(&deny_terms_path()),
+        crate::lean_src::STDLIB_DIGEST,
+    )
+}
+
+/// [`range_deny_hits`] with `terms`, and with `stdlib/` taken for Lean's own sources when its tree at
+/// `tip` has the digest `stdlib_digest`: then its files' lines and names are not checked (spec 036
+/// FR7: they are upstream's public text byte for byte, which may hold a word a rule names; the
+/// coordinator, Dec 15 2026, approving it). A tree with any other byte is checked like any file.
+fn range_deny_hits_with(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    branches: &[&str],
+    terms: &[String],
+    stdlib_digest: &str,
+) -> Result<Vec<String>, String> {
     if terms.is_empty() {
         return Ok(vec![]);
     }
@@ -320,7 +341,39 @@ fn range_deny_hits(
     let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
     let (_, names) = git(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
     let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
-    Ok(deny_hits(&terms, &diff, &names, branches, &messages))
+    let prefix = format!("{}/", crate::lean_src::STDLIB);
+    let (diff, names) = if vendored_is_upstream(dir, tip, stdlib_digest) {
+        let names: Vec<&str> = names.lines().filter(|n| !n.starts_with(&prefix)).collect();
+        (without_files_under(&diff, &prefix), names.join("\n"))
+    } else {
+        (diff, names)
+    };
+    Ok(deny_hits(terms, &diff, &names, branches, &messages))
+}
+
+/// Whether the commit `rev`'s `stdlib/` is the tree whose digest is `digest` (spec 036 FR7).
+fn vendored_is_upstream(dir: &Path, rev: &str, digest: &str) -> bool {
+    crate::lean_src::files_at(dir, rev, crate::lean_src::STDLIB)
+        .is_ok_and(|f| !f.is_empty() && crate::lean_src::tree_digest(f) == digest)
+}
+
+/// `diff` (`git diff -U0`) without the sections of the files whose new path starts with `prefix`.
+fn without_files_under(diff: &str, prefix: &str) -> String {
+    let mut out = String::new();
+    let mut skip = false;
+    for l in diff.lines() {
+        if let Some(paths) = l.strip_prefix("diff --git ") {
+            skip = paths
+                .rsplit(" b/")
+                .next()
+                .is_some_and(|new| new.starts_with(prefix));
+        }
+        if !skip {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// spec 004 FR32: a branch matching a local deny rule leaves the queue without a record of its
@@ -2146,6 +2199,55 @@ mod main_fault_tests {
             )
             .is_empty()
         );
+    }
+
+    /// spec 004 FR32, spec 036 FR7: the vendored Lean sources' lines and names are left out of the
+    /// deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
+    /// a hit in any other file is still refused, and one byte changed in `stdlib/` brings its
+    /// lines back under the rules.
+    #[test]
+    fn vendored_upstream_sources_skip_the_deny_rules_only_byte_for_byte() {
+        let repo = std::env::temp_dir().join(format!("slean-deny-vendored-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(repo.join("stdlib/src")).unwrap();
+        let run = |args: &[&str]| {
+            let (ok, out) = super::git(&repo, args).unwrap();
+            assert!(ok, "git {args:?}: {out}");
+            out.trim().to_string()
+        };
+        run(&["init", "-q"]);
+        run(&["config", "user.name", "t"]);
+        run(&["config", "user.email", "t@t"]);
+        std::fs::write(repo.join("README"), "base\n").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "base"]);
+        let base = run(&["rev-parse", "HEAD"]);
+        std::fs::write(repo.join("stdlib/src/A.lean"), "-- a Zorbled word\n").unwrap();
+        std::fs::write(repo.join("notes.txt"), "zorbled too\n").unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "vendor"]);
+        let terms = vec!["zorbled".to_string()];
+        let digest = crate::lean_src::tree_digest(
+            crate::lean_src::files_at(&repo, "HEAD", "stdlib").unwrap(),
+        );
+        let hits = super::range_deny_hits_with(&repo, &base, "HEAD", &[], &terms, &digest).unwrap();
+        assert_eq!(hits, ["notes.txt:1"], "the vendored file is upstream's");
+        let other = super::range_deny_hits_with(&repo, &base, "HEAD", &[], &terms, "0").unwrap();
+        assert_eq!(other.len(), 2, "{other:?}");
+        std::fs::write(
+            repo.join("stdlib/src/A.lean"),
+            "-- a Zorbled word, edited\n",
+        )
+        .unwrap();
+        run(&["commit", "-q", "-am", "edit"]);
+        let edited =
+            super::range_deny_hits_with(&repo, &base, "HEAD", &[], &terms, &digest).unwrap();
+        assert_eq!(
+            edited.len(),
+            2,
+            "an edited vendored tree is checked: {edited:?}"
+        );
+        let _ = std::fs::remove_dir_all(&repo);
     }
 
     /// spec 004 FR32: a local deny-rules file's terms (comments and blank lines left out, case
