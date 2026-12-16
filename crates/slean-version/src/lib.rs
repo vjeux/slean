@@ -312,6 +312,15 @@ pub const HAS_LAKE_MANIFEST_V1_3: bool = LEAN_MINOR >= 35;
 /// Kernel `reduce_native` (`Lean.reduceBool`/`Lean.reduceNat`) existed through v4.34.1.
 pub const HAS_KERNEL_REDUCE_NATIVE: bool = LEAN_MINOR <= 34;
 
+/// `Lean.addInheritedDocString` eagerly copies a private target's docstring into `docStringExt` /
+/// `versoDocStringExt` starting in v4.36.0 (`<= v4.35` always inserts into `inheritDocStringExt`).
+pub const HAS_INHERIT_DOC_PRIVATE_COPY: bool = LEAN_MINOR >= 36;
+
+/// `Lean.Elab.Command.runModuleLintersAsync` was split out of `runLintersAsync` in v4.36.0
+/// (`<= v4.35` runs module linters inside `runLintersAsync` and pushes both code-quality tasks per
+/// command).
+pub const HAS_SPLIT_MODULE_LINTERS_ASYNC: bool = LEAN_MINOR >= 36;
+
 // ---- Compile-time conditional compilation macros ----
 //
 // Because `slean-version` is compiled once with Cargo's unified feature set, downstream crates
@@ -670,6 +679,11 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_33")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod lean_globals = $abi_rel:literal;) => {
+        $vis mod lean_globals {
+            include!(concat!("../../slean-version/compat/v4_33/", $abi_rel));
+        }
+    };
     ($vis:vis mod $name:ident = $abi_rel:literal;) => {
         $vis mod $name {
             include!(concat!("../../../target/lean-abi/4.33/", $abi_rel));
@@ -679,6 +693,11 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_34")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod lean_globals = $abi_rel:literal;) => {
+        $vis mod lean_globals {
+            include!(concat!("../../slean-version/compat/v4_34/", $abi_rel));
+        }
+    };
     ($vis:vis mod $name:ident = $abi_rel:literal;) => {
         $vis mod $name {
             include!(concat!("../../../target/lean-abi/4.34/", $abi_rel));
@@ -688,6 +707,11 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_35")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod lean_globals = $abi_rel:literal;) => {
+        $vis mod lean_globals {
+            include!(concat!("../../slean-version/compat/v4_35/", $abi_rel));
+        }
+    };
     ($vis:vis mod $name:ident = $abi_rel:literal;) => {
         $vis mod $name {
             include!(concat!("../../../target/lean-abi/4.35/", $abi_rel));
@@ -697,6 +721,11 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_37")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod lean_globals = $abi_rel:literal;) => {
+        $vis mod lean_globals {
+            include!(concat!("../../slean-version/compat/v4_37/", $abi_rel));
+        }
+    };
     ($vis:vis mod $name:ident = $abi_rel:literal;) => {
         $vis mod $name {
             include!(concat!("../../../target/lean-abi/4.37/", $abi_rel));
