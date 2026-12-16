@@ -167,21 +167,14 @@ unsafe fn read_chain(files: &[PathBuf]) -> Vec<(*mut lean_object, *mut lean_obje
 }
 
 /// Save the roots as one chain (as `saveModuleDataParts`), returning the written files' bytes.
-/// The chain saved as region files named `part<i>.<ext>`: `olean` max-shares big numbers by value
-/// (a module's `.olean` parts, spec 001 DEC-8), another extension writes them as Lean does.
-unsafe fn save_chain_as(
-    module: &str,
-    roots: &[*mut lean_object],
-    dir: &Path,
-    ext: &str,
-) -> Vec<Vec<u8>> {
+unsafe fn save_chain(module: &str, roots: &[*mut lean_object], dir: &Path) -> Vec<Vec<u8>> {
     unsafe {
         let key = mk_name(module);
         let deps = mk_array(&[]);
         let mut prev = lean_box(0);
         let mut out = Vec::new();
         for (i, &root) in roots.iter().enumerate() {
-            let f = dir.join(format!("part{i}.{ext}"));
+            let f = dir.join(format!("part{i}.olean"));
             let name = mk_str(f.to_str().unwrap());
             let handle = io_value(lean_compacted_region_save(name, key, root, deps, prev, 0))
                 .unwrap_or_else(|e| panic!("{e}"));
@@ -197,11 +190,6 @@ unsafe fn save_chain_as(
         lean_dec(key);
         out
     }
-}
-
-/// The chain saved as Lean writes it (big numbers not shared by value: an IR file's way).
-unsafe fn save_chain(module: &str, roots: &[*mut lean_object], dir: &Path) -> Vec<Vec<u8>> {
-    unsafe { save_chain_as(module, roots, dir, "region") }
 }
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -241,7 +229,9 @@ fn assert_same_bytes(f: &Path, saved: &[u8]) {
     );
 }
 
-/// spec 017 FR1: a region read and saved back gives the same bytes.
+/// spec 017 FR1: a region read and saved back gives the same bytes, a module's `.olean` parts
+/// included: each big number object is written as its own copy, as Lean's compactor writes it
+/// (Prelude's parts hold equal big numbers in distinct objects).
 #[test]
 fn read_and_save_back_byte_for_byte() {
     init();
@@ -261,46 +251,6 @@ fn read_and_save_back_byte_for_byte() {
             for (_, region) in chain.into_iter().rev() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
-        }
-    }
-    std::fs::remove_dir_all(&dir).unwrap();
-}
-
-/// spec 017 FR1, spec 001 DEC-8: a module's `.olean` saved back holds each big number value once:
-/// smaller than Lean's where equal values were distinct objects (Prelude's), and equivalent to it.
-#[test]
-fn an_olean_saved_back_holds_each_big_number_once() {
-    init();
-    let lib = lib_lean();
-    let dir = temp_dir("mpz");
-    let base = lib.join("Init/Prelude.olean");
-    let files = parts(&base);
-    // SAFETY: reads and saves Lean objects through the externs.
-    unsafe {
-        let chain = read_chain(&files);
-        let roots: Vec<_> = chain.iter().map(|c| c.0).collect();
-        let saved = save_chain_as(&module_name(&lib, &base), &roots, &dir, "olean");
-        let orig = std::fs::read(&files[0]).unwrap();
-        assert!(
-            saved[0].len() < orig.len(),
-            "{} bytes saved, {} read",
-            saved[0].len(),
-            orig.len()
-        );
-        // Each part under the name of the one it was read from (`.olean.server`, `.olean.private`).
-        let out = dir.join("Prelude.olean");
-        for (f, s) in files.iter().zip(&saved) {
-            let name = f.file_name().unwrap().to_str().unwrap();
-            std::fs::write(dir.join(name), s).unwrap();
-        }
-        let e = slean_olean::equiv::equivalent(
-            &slean_olean::image::Image::open_module(&files[0]).unwrap(),
-            &slean_olean::image::Image::open_module(&out).unwrap(),
-        )
-        .unwrap_or_else(|e| panic!("not equivalent: {e}"));
-        assert!(e.proofs_differ.is_empty() && e.fewer_axioms.is_empty());
-        for (_, region) in chain.into_iter().rev() {
-            io_value(lean_compacted_region_free(region)).unwrap();
         }
     }
     std::fs::remove_dir_all(&dir).unwrap();

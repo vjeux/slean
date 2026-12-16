@@ -21,7 +21,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 
 ## Requirements
 
-- **FR1 — Module files as Lean writes them.** The module files slean writes MUST be equivalent to Lean's for the same sources at the same paths (spec 001 FR3 and DEC-8), and a region file read and compacted again MUST give back the same bytes, including through a chain of relocated regions, but for a module's `.olean` parts, which hold each big number value once (Lean's compactor writes each big number object as its own copy) and are equivalent to the file read.
+- **FR1 — Byte-identical module files.** The module files slean writes MUST be byte-identical to Lean's for the same sources at the same paths, and a module file read and compacted again MUST give back the same bytes, including through a chain of relocated regions (spec 001 FR3).
 - **FR2 — The reader reads what Lean reads.** Reading a module file MUST give Lean's headers, constants and object graphs, and MUST reject files that are not Lean v4.36.0 module data; the constant maps an import builds MUST have Lean's layout, so that compiled code reads them.
 - **FR3 — Twins are bit-compatible.** Every twin operation MUST build, from the same inputs, the structure Lean's compiled operation builds: the same sizes, keys, values, buckets and nodes, and the same lookups.
 - **FR4 — Lean's environment semantics.** Environment branches (asynchronous elaboration), extension states in every `AsyncMode` and realized constants MUST behave as Lean's: the same messages, the same states on every branch, the same realizations.
@@ -57,7 +57,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `an_olean_saved_back_holds_each_big_number_once`; `oracle lean-tests` | unit, integration |
+| FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `oracle lean-tests` | unit, integration |
 | FR2 | `headers_are_the_toolchains`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `a_constant_defined_twice_names_the_module_importing_it_second`; `public_map_of_an_importing_module` | unit, integration |
 | FR3 | `xtask core-selftest` | integration |
 | FR4 | `oracle slean-tests` | integration |

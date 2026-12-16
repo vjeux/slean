@@ -267,11 +267,6 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
-        // spec 001 DEC-8: a module's parts hold each big number value once (Lean's compactor writes
-        // every big number object as its own copy); its IR files stay byte-identical.
-        st.compactor.share_mpz = [".olean", ".olean.server", ".olean.private"]
-            .iter()
-            .any(|s| path.ends_with(s));
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
