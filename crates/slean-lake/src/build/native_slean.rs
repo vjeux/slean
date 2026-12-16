@@ -138,7 +138,38 @@ pub fn part_hashes(
     )
 }
 
+/// spec 038 FR2: module `m`'s own `.slean`, when it is held in its own file (not in a store,
+/// which a CDN install or a region archive fills).
+pub fn own_file(m: &Obj) -> Option<PathBuf> {
+    match held(m)?.0 {
+        Held::Own(p) => Some(p),
+        Held::Store(_) => None,
+    }
+}
+
+/// spec 038 FR2: the artifact cache's copy of a module held in its own `.slean`, in the cache's
+/// artifact directory `dir`, named by its `.olean` part's hash (`<hash>.slean`), where stock Lake
+/// saves the `.olean` file as `<hash>.olean`.
+pub fn cached_file(dir: &Path, olean_hash: u64) -> PathBuf {
+    dir.join(format!("{olean_hash:016x}.slean"))
+}
+
 /// `held`'s path as Lean's `FilePath`.
 pub fn held_file(held: &Held) -> FilePath {
     FilePath::mk(LString::new(held.path().to_string_lossy().as_ref()))
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 031 FR60: a native module's `.slean` is cached under its `.olean` part's hash, in the
+    /// cache's artifact directory, where stock Lake caches the `.olean` as `<hash>.olean`.
+    #[test]
+    fn cached_slean_files_are_named_by_the_olean_part_hash() {
+        let dir = std::path::Path::new("/c/artifacts");
+        assert_eq!(
+            super::cached_file(dir, 0x0546_9c2b_3dd9_b5fc),
+            dir.join("05469c2b3dd9b5fc.slean")
+        );
+        assert_eq!(super::cached_file(dir, 1), dir.join("0000000000000001.slean"));
+    }
 }

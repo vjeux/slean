@@ -1637,6 +1637,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "serde_json",
  "slean-build",
  "slean-compiler-ir",
  "slean-config",
