@@ -108,19 +108,43 @@ impl Manifest {
     }
 }
 
-/// Why a manifest is left to Lake: one this port does not read exactly as Lake does (invalid JSON,
-/// whose message is Lean's parser's, a version before 0.7 or after 1.x, a malformed entry).
+/// Why a manifest cannot be read: Lake's own error (`lake`: `Manifest.parse`'s message, which
+/// [`load`] names the file in: invalid JSON, a version Lake refuses), or one this port does not
+/// read exactly as Lake does (a malformed entry), left to Lake.
 #[derive(Debug)]
-pub struct Unread(pub String);
+pub struct Unread {
+    pub msg: String,
+    pub lake: bool,
+}
+
+impl Unread {
+    fn port(msg: impl Into<String>) -> Unread {
+        Unread {
+            msg: msg.into(),
+            lake: false,
+        }
+    }
+
+    fn lake(msg: impl Into<String>) -> Unread {
+        Unread {
+            msg: msg.into(),
+            lake: true,
+        }
+    }
+}
 
 /// `Manifest.load?` of `file`: `None` when it does not exist.
 pub fn load(file: &std::path::Path) -> Result<Option<Manifest>, Unread> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(Unread(format!("{}: {e}", file.display()))),
+        Err(e) => return Err(Unread::port(format!("{}: {e}", file.display()))),
     };
-    parse(&text).map(Some)
+    // `Manifest.load`: Lake's error names the file.
+    parse(&text).map(Some).map_err(|e| match e.lake {
+        true => Unread::lake(format!("{}: {}", file.display(), e.msg)),
+        false => e,
+    })
 }
 
 /// `Manifest.tryLoadEntries file` (`decodeEntries`: a partial manifest's version and packages):
@@ -129,40 +153,50 @@ pub fn load_entries(file: &std::path::Path) -> Result<Option<Vec<Entry>>, Unread
     Ok(load(file)?.map(|m| m.packages))
 }
 
-/// `Manifest.parse` for the manifests this port reads (versions 0.7 to 1.x).
+/// `Manifest.parse` (spec 031 FR59): Lean's `Json.parse`, then `getVersion` (a natural number `n`
+/// is version 0.n.0; a string a `StdVer`): a major version above 1 or a version before 0.5 is Lake's
+/// error; before 0.7 the packages are version 0.6 entries (`PackageEntry.ofV6`).
 pub fn parse(text: &str) -> Result<Manifest, Unread> {
-    let v: Value = serde_json::from_str(text).map_err(|e| Unread(format!("invalid JSON: {e}")))?;
-    let obj = v
-        .as_object()
-        .ok_or_else(|| Unread("not an object".into()))?;
+    let v = crate::lake::lean_json_parse::parse(text)
+        .map_err(|e| Unread::lake(format!("invalid JSON: {e}")))?;
+    let obj = v.as_object().ok_or_else(|| Unread::port("not an object"))?;
     let ver = obj
         .get("version")
         .or_else(|| obj.get("schemaVersion"))
-        .ok_or_else(|| Unread("no version".into()))?;
-    let (major, minor) = match ver {
-        Value::Number(n) => (0, n.as_u64().ok_or_else(|| Unread("version".into()))?),
+        .ok_or_else(|| Unread::port("no version"))?;
+    let core: (u64, u64, u64) = match ver {
+        Value::Number(n) if n.as_u64().is_some() => (0, n.as_u64().unwrap_or(0), 0),
         Value::String(s) => {
-            let core = s.split('-').next().unwrap_or("");
-            let parts: Vec<&str> = core.split('.').collect();
-            match parts.as_slice() {
-                [a, b, _] => (
-                    a.parse::<u64>().map_err(|_| Unread("version".into()))?,
-                    b.parse::<u64>().map_err(|_| Unread("version".into()))?,
-                ),
-                _ => return Err(Unread(format!("version {s}"))),
-            }
+            crate::lake::toml::decode::parse_std_ver(s).map_err(Unread::lake)?;
+            super::StdVer::parse(s)
+                .ok_or_else(|| Unread::port(format!("version {s}")))?
+                .core
         }
-        _ => return Err(Unread("version".into())),
+        other => {
+            return Err(Unread::lake(format!(
+                "invalid version '{}'; you may need to update your 'lean-toolchain'",
+                crate::lake::lean_json::compress(other)
+            )));
+        }
     };
-    if major > 1 || (major == 0 && minor < 7) {
-        return Err(Unread(format!("version {major}.{minor}")));
+    let shown = format!("{}.{}.{}", core.0, core.1, core.2);
+    if core.0 > 1 {
+        return Err(Unread::lake(format!(
+            "schema version '{shown}' is of a higher major version than this Lake's '1.3.0'; you may need to update your 'lean-toolchain'"
+        )));
     }
+    if core < (0, 5, 0) {
+        return Err(Unread::lake(format!(
+            "incompatible manifest version '{shown}'"
+        )));
+    }
+    let v6 = core < (0, 7, 0);
     let str_field =
         |o: &serde_json::Map<String, Value>, k: &str| -> Result<Option<String>, Unread> {
             match o.get(k) {
                 None | Some(Value::Null) => Ok(None),
                 Some(Value::String(s)) => Ok(Some(s.clone())),
-                Some(_) => Err(Unread(format!("field {k}"))),
+                Some(_) => Err(Unread::port(format!("field {k}"))),
             }
         };
     let bool_field =
@@ -170,7 +204,7 @@ pub fn parse(text: &str) -> Result<Manifest, Unread> {
             match o.get(k) {
                 None | Some(Value::Null) => Ok(None),
                 Some(Value::Bool(b)) => Ok(Some(*b)),
-                Some(_) => Err(Unread(format!("field {k}"))),
+                Some(_) => Err(Unread::port(format!("field {k}"))),
             }
         };
     let name = str_field(obj, "name")?
@@ -178,28 +212,30 @@ pub fn parse(text: &str) -> Result<Manifest, Unread> {
         .unwrap_or_else(Name::anonymous);
     let mut packages = Vec::new();
     if let Some(ps) = obj.get("packages") {
-        for p in ps.as_array().ok_or_else(|| Unread("packages".into()))? {
-            let o = p
-                .as_object()
-                .ok_or_else(|| Unread("package entry".into()))?;
-            let name = str_field(o, "name")?.ok_or_else(|| Unread("entry name".into()))?;
+        for p in ps.as_array().ok_or_else(|| Unread::port("packages"))? {
+            if v6 {
+                packages.push(v6_entry(p)?);
+                continue;
+            }
+            let o = p.as_object().ok_or_else(|| Unread::port("package entry"))?;
+            let name = str_field(o, "name")?.ok_or_else(|| Unread::port("entry name"))?;
             let src = match str_field(o, "type")?.as_deref() {
                 Some("path") => EntrySrc::Path {
-                    dir: str_field(o, "dir")?.ok_or_else(|| Unread("entry dir".into()))?,
+                    dir: str_field(o, "dir")?.ok_or_else(|| Unread::port("entry dir"))?,
                     copy: bool_field(o, "copy")?.unwrap_or(false),
                 },
                 Some("git") => EntrySrc::Git {
-                    url: str_field(o, "url")?.ok_or_else(|| Unread("entry url".into()))?,
-                    rev: str_field(o, "rev")?.ok_or_else(|| Unread("entry rev".into()))?,
+                    url: str_field(o, "url")?.ok_or_else(|| Unread::port("entry url"))?,
+                    rev: str_field(o, "rev")?.ok_or_else(|| Unread::port("entry rev"))?,
                     input_rev: str_field(o, "inputRev")?,
                     sub_dir: str_field(o, "subDir")?,
                 },
-                _ => return Err(Unread("entry type".into())),
+                _ => return Err(Unread::port("entry type")),
             };
             packages.push(Entry {
                 name: crate::lake::config::string_to_name(&name),
                 scope: str_field(o, "scope")?.unwrap_or_default(),
-                inherited: bool_field(o, "inherited")?.ok_or_else(|| Unread("inherited".into()))?,
+                inherited: bool_field(o, "inherited")?.ok_or_else(|| Unread::port("inherited"))?,
                 config_file: str_field(o, "configFile")?.unwrap_or_else(|| "lakefile".into()),
                 manifest_file: Some(
                     str_field(o, "manifestFile")?.unwrap_or_else(|| "lake-manifest.json".into()),
@@ -217,9 +253,134 @@ pub fn parse(text: &str) -> Result<Manifest, Unread> {
     })
 }
 
+/// `PackageEntryV6` (its derived `FromJson`: `{"path": {...}}` or `{"git": {...}}`, every field
+/// given, `inputRev?`/`subDir?` possibly null) as `PackageEntry.ofV6` converts it.
+fn v6_entry(p: &Value) -> Result<Entry, Unread> {
+    let bad = || Unread::port("version 0.6 package entry");
+    let o = p.as_object().filter(|o| o.len() == 1).ok_or_else(bad)?;
+    let (ctor, fields) = o.iter().next().ok_or_else(bad)?;
+    let f = fields.as_object().ok_or_else(bad)?;
+    let string = |k: &str| f.get(k).and_then(Value::as_str).map(str::to_string);
+    let opt = |k: &str| -> Result<Option<String>, Unread> {
+        match f.get(k) {
+            Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) => Ok(Some(s.clone())),
+            _ => Err(bad()),
+        }
+    };
+    let name = string("name").ok_or_else(bad)?;
+    let inherited = f
+        .get("inherited")
+        .and_then(Value::as_bool)
+        .ok_or_else(bad)?;
+    let src = match ctor.as_str() {
+        "path" => EntrySrc::Path {
+            dir: string("dir").ok_or_else(bad)?,
+            copy: false,
+        },
+        "git" => EntrySrc::Git {
+            url: string("url").ok_or_else(bad)?,
+            rev: string("rev").ok_or_else(bad)?,
+            input_rev: opt("inputRev?")?,
+            sub_dir: opt("subDir?")?,
+        },
+        _ => return Err(bad()),
+    };
+    Ok(Entry {
+        name: crate::lake::config::string_to_name(&name),
+        scope: String::new(),
+        inherited,
+        config_file: "lakefile".into(),
+        manifest_file: None,
+        src,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR59: Lake's errors for the manifests it refuses, as stock Lake v4.36.0's `lake
+    /// resolve-deps` prints them (after the file's name), and a version 0.5 manifest (Lean's
+    /// tests/lake/tests/manifest/lake-manifest-v5.json) read as `PackageEntry.ofV6` converts it.
+    #[test]
+    fn manifest_versions_read_as_lakes() {
+        let err = |t: &str| parse(t).err().map(|e| (e.lake, e.msg));
+        let lake = |m: &str| Some((true, m.to_string()));
+        let update = "; you may need to update your 'lean-toolchain'";
+        assert_eq!(
+            err(r#"{"version": 4, "packages": []}"#),
+            lake("incompatible manifest version '0.4.0'")
+        );
+        assert_eq!(
+            err(r#"{"version": "2.0.0", "packages": []}"#),
+            lake(&format!(
+                "schema version '2.0.0' is of a higher major version than this Lake's '1.3.0'{update}"
+            ))
+        );
+        assert_eq!(
+            err(r#"{"version": true}"#),
+            lake(&format!("invalid version 'true'{update}"))
+        );
+        assert_eq!(
+            err(r#"{"version": 3.5}"#),
+            lake(&format!("invalid version '3.5'{update}"))
+        );
+        assert_eq!(
+            err(r#"{"version": "1.3"}"#),
+            lake("invalid version core: incorrect number of components: got 2, expected 3")
+        );
+        assert_eq!(
+            err(r#"{"version":"#),
+            lake("invalid JSON: offset 11: unexpected end of input")
+        );
+        assert!(parse(r#"{"version": "1.3.0-rc1", "packages": []}"#).is_ok());
+        let v5 = parse(
+            r#"{"version": 5,
+ "packagesDir": "lake-packages",
+ "packages":
+ [{"git":
+   {"url": "bar",
+    "subDir?": null,
+    "rev": "0538596b94a0510f55dc820cabd3bde41ad93c3e",
+    "opts": {},
+    "name": "bar",
+    "inputRev?": null,
+    "inherited": false}},
+  {"path": {"opts": {}, "name": "foo", "inherited": false, "dir": "./foo"}}]}"#,
+        )
+        .expect("a version 0.5 manifest");
+        assert_eq!(v5.packages_dir.as_deref(), Some("lake-packages"));
+        assert_eq!(
+            v5.packages,
+            vec![
+                Entry {
+                    name: Name::from_dotted("bar"),
+                    scope: String::new(),
+                    inherited: false,
+                    config_file: "lakefile".into(),
+                    manifest_file: None,
+                    src: EntrySrc::Git {
+                        url: "bar".into(),
+                        rev: "0538596b94a0510f55dc820cabd3bde41ad93c3e".into(),
+                        input_rev: None,
+                        sub_dir: None,
+                    },
+                },
+                Entry {
+                    name: Name::from_dotted("foo"),
+                    scope: String::new(),
+                    inherited: false,
+                    config_file: "lakefile".into(),
+                    manifest_file: None,
+                    src: EntrySrc::Path {
+                        dir: "./foo".into(),
+                        copy: false,
+                    },
+                },
+            ]
+        );
+    }
 
     /// spec 031 FR34: a manifest as Lake writes it (Lake v4.36.0's own `lake-manifest.json`:
     /// `Json.pretty`, keys as Lean's `RBNode` lists them, nulls kept) reads back and is written

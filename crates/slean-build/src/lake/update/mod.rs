@@ -128,7 +128,7 @@ impl Ws<'_> {
     fn reuse_manifest(
         &mut self,
         to_update: &[Name],
-        manifest: Option<Manifest>,
+        manifest: Result<Option<Manifest>, String>,
     ) -> Result<(), Failed> {
         let root_name = self.root().pretty();
         let validate = |ws: &Ws, entries: &[Entry]| -> Result<(), Failed> {
@@ -154,7 +154,7 @@ impl Ws<'_> {
             Ok(())
         };
         match manifest {
-            Some(m) => {
+            Ok(Some(m)) => {
                 validate(self, &m.packages)?;
                 if !to_update.is_empty() {
                     for e in &m.packages {
@@ -183,12 +183,17 @@ impl Ws<'_> {
                     }
                 }
             }
-            None => {
+            Ok(None) => {
                 validate(self, &[])?;
                 self.log.info(&format!(
                     "{root_name}: no previous manifest, creating one from scratch"
                 ));
             }
+            // spec 031 FR59: only a bare `lake update` goes on without it.
+            Err(e) if !to_update.is_empty() => return Err(self.error(&e)),
+            Err(e) => self.log.warning(&format!(
+                "{root_name}: ignoring previous manifest because it failed to load: {e}"
+            )),
         }
         Ok(())
     }
@@ -455,7 +460,7 @@ impl Ws<'_> {
             entry.manifest_file.clone()
         };
         let manifest = match file {
-            Some(f) => manifest::load(&pkg_dir.join(f)).map_err(|e| e.0),
+            Some(f) => manifest::load(&pkg_dir.join(f)).map_err(|e| e.msg),
             None => Ok(None),
         };
         Ok(MatDep {
@@ -805,7 +810,7 @@ impl Ws<'_> {
     pub fn update(
         &mut self,
         to_update: &[Name],
-        manifest: Option<Manifest>,
+        manifest: Result<Option<Manifest>, String>,
         update_toolchain: bool,
         restart: &dyn Fn(&ToolchainVer) -> i32,
     ) -> Result<Option<i32>, Failed> {
@@ -994,8 +999,14 @@ pub(super) fn run(
                 }
             }
         };
-    let manifest = manifest::load(&dir.join("lake-manifest.json"))
-        .map_err(|e| Delegated::from(format!("manifest: {}", e.0)))?;
+    // spec 031 FR59: Lake's own error reading the manifest is reported where Lake loads it, once
+    // the root is loaded.
+    let manifest: Result<Option<Manifest>, String> =
+        match manifest::load(&dir.join("lake-manifest.json")) {
+            Ok(m) => Ok(m),
+            Err(e) if e.lake => Err(e.msg),
+            Err(e) => return Err(Delegated::from(format!("manifest: {}", e.msg))),
+        };
     // spec 031 FR53: `materializeDeps` reads the workspace's package overrides
     // (`Manifest.tryLoadEntries`), then the options'.
     let ws_overrides =
@@ -1062,7 +1073,7 @@ pub(super) fn run(
             (c, hooks)
         }
     };
-    let materialize = resolve && !update_deps && manifest.is_some();
+    let materialize = resolve && !update_deps && matches!(manifest, Ok(Some(_)));
     let configs = Configs {
         log: &log,
         lean,
@@ -1126,14 +1137,20 @@ pub(super) fn run(
     };
     // `resolve-deps`: `loadWorkspace` materializes the manifest's dependencies, or updates the
     // workspace without a manifest or with `--update`.
-    if resolve && !update_deps {
-        if let Some(m) = manifest {
+    // (`Manifest.load?`'s error ends the load.)
+    let manifest = match manifest {
+        Ok(Some(m)) if resolve && !update_deps => {
             return Ok(match ws.materialize_deps(m, overrides) {
                 Ok(()) => 0,
                 Err(Failed) => 1,
             });
         }
-    }
+        Err(e) if resolve && !update_deps => {
+            log.log(3, &e);
+            return Ok(1);
+        }
+        other => other,
+    };
     let code = match ws.update(&to_update, manifest, !keep_toolchain, &restart) {
         Ok(Some(code)) => code,
         Ok(None) => {

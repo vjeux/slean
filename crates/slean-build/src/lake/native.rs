@@ -2837,22 +2837,12 @@ fn prepare_setup(
     header: super::header::Header,
 ) -> Result<(Plan, super::build::EditedFile), Delegated> {
     let module = super::build::find_module_by_src(&ws, &path);
-    let core_lib = toolchain.sysroot.join("lib").join("lean");
     let mut roots = Vec::new();
     for imp in &header.imports {
         match ws.find_modules(&imp.module).as_slice() {
-            [] => {
-                // Lean's own modules need no build; anything else is Lake's error to report.
-                let olean = imp
-                    .module
-                    .to_string()
-                    .split('.')
-                    .fold(core_lib.clone(), |p, c| p.join(c))
-                    .with_extension("olean");
-                if !olean.is_file() {
-                    return Err(format!("unknown import {}", imp.module).into());
-                }
-            }
+            // Lean's own modules need no build, and an import no package provides is ignored, as
+            // Lake ignores it (spec 031 FR59: the server reports it).
+            [] => {}
             // spec 031 FR56: every provider is built; their disambiguation hashes must agree.
             found => {
                 for (pi, li) in found {
@@ -3072,24 +3062,16 @@ fn setup_file_through_lake(
 /// (`Workspace.updateAndMaterialize`, Lake.Load.Resolve): it reports the missing manifest and the
 /// toolchain check (`updateToolchain`: with no dependencies, the root's `lean-toolchain` is the
 /// only candidate), then writes the manifest (`Manifest.save`: `Json.pretty`, whose objects list
-/// their keys in reverse order, and a newline). Roots with requirements, and names or paths that
-/// JSON or `Name.toString` would escape, are left to Lake.
+/// their keys in reverse order, and a newline): the root's name escaped (`Name.toString`, spec 031
+/// FR59: `«hello-world»`), its pretty name in the info line. Roots with requirements are left to
+/// Lake.
 fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> Result<(), String> {
     let cfg = &root.config;
     if !cfg.requires.is_empty() {
         return Err("no manifest".into());
     }
-    let simple = |s: &str| {
-        let mut c = s.chars();
-        c.next()
-            .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
-            && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
-    };
     let name = root.base_name.to_string();
-    // `Name.toString` (the manifest's name, and the info line's `prettyName`) escapes other names.
-    if !name.split('.').all(simple) {
-        return Err("no manifest: the name needs escaping".into());
-    }
+    let pretty = root.pretty_name();
     let toolchain = match std::fs::read_to_string(dir.join("lean-toolchain")) {
         Ok(_) => "already up-to-date",
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no toolchain information found",
@@ -3103,7 +3085,7 @@ fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> R
         "packagesDir": cfg.packages_dir,
         "packages": [],
     })) + "\n";
-    eprintln!("info: {name}: no previous manifest, creating one from scratch");
+    eprintln!("info: {pretty}: no previous manifest, creating one from scratch");
     eprintln!("info: toolchain not updated; {toolchain}");
     std::fs::write(dir.join("lake-manifest.json"), json)
         .map_err(|e| format!("writing lake-manifest.json: {e}"))

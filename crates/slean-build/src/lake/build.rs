@@ -2689,6 +2689,26 @@ impl Plan {
         Ok(())
     }
 
+    /// The captions of the jobs the plan runs itself: its modules' (and their `irArts`), their
+    /// object files', its executables' and static libraries'.
+    fn native_captions(&self) -> HashSet<String> {
+        let mut out = HashSet::new();
+        for m in &self.modules {
+            out.insert(m.name.to_string());
+            out.insert(format!("{}:irArts", m.name));
+        }
+        for &m in &self.cos {
+            out.insert(format!("{}:c.o", self.modules[m].name));
+        }
+        for e in &self.exes {
+            out.insert(format!("{}:exe", e.name));
+        }
+        for s in &self.statics {
+            out.insert(format!("{}:static", s.name));
+        }
+        out
+    }
+
     /// The libraries of the plan whose `extraDep` only Lake evaluates (they need custom targets),
     /// to probe (spec 031 FR20): each package's directory (canonical) and the library's name.
     pub fn probes_needed(&self) -> Vec<(PathBuf, String)> {
@@ -2741,7 +2761,22 @@ impl Plan {
                 ));
             }
             let caption = format!("{}/{}:extraDep", p.base_name, l.name);
-            add_probe_jobs(&mut self.lake_custom, probe.jobs, &pkg_extra);
+            // spec 031 FR58: a job the plan runs itself (a module, its object file, an executable
+            // or static library the build also asks for) is one job in Lake (memoized by its key):
+            // the probe's fetch of it is not another.
+            let native = self.native_captions();
+            let jobs = probe
+                .jobs
+                .into_iter()
+                .filter(|j| {
+                    let c = j
+                        .caption
+                        .trim_end_matches(" (with exports)")
+                        .trim_end_matches(" (without exports)");
+                    !native.contains(c)
+                })
+                .collect();
+            add_probe_jobs(&mut self.lake_custom, jobs, &pkg_extra);
             self.extra_dep.insert(
                 (pi, li),
                 ExtraDep::Native(BuildTrace::of_hash(probe.trace, caption)),

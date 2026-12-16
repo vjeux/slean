@@ -58,8 +58,9 @@ pub struct Package {
 }
 
 impl Package {
+    /// `Package.prettyName`: its base name, unescaped (`Name.toString (escape := false)`).
     pub fn pretty_name(&self) -> String {
-        self.base_name.to_string()
+        display_unescaped(&self.base_name)
     }
 
     /// spec 031 FR56: `Package.discriminant`: its name, with its version unless that is 0.0.0.
@@ -232,7 +233,14 @@ impl Manifest {
                 .get("configFile")
                 .and_then(|v| v.as_str())
                 .map(PathBuf::from);
+            let copied = e.get("copy").and_then(|v| v.as_bool()) == Some(true);
             let dir = match e.get("type").and_then(|v| v.as_str()) {
+                // A copied path dependency (`require foo from copy "foo"`) is materialized in the
+                // packages directory under its name (`mkPath`: `relPkgsDir / dirName`).
+                Some("path") if copied => join(
+                    &join(root, &packages_dir),
+                    Path::new(&display_unescaped(&name)),
+                ),
                 Some("path") => normalize(&join(
                     root,
                     Path::new(e.get("dir").and_then(|v| v.as_str()).unwrap_or(".")),

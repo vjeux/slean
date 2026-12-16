@@ -5305,6 +5305,148 @@ pub fn run(args: &Args) -> Result<(), String> {
         rf_wrong.is_empty(),
         rf_wrong.join("\n\n"),
     );
+    // 74. Workspace loading as Lake's (spec 031 FR59, from a survey of Lean's Lake test suite):
+    // manifests of versions 0.4 (refused: `resolve-deps` and `update foo` fail, a bare `update`
+    // warns and rebuilds it), 0.5 (its packages directory renamed) and 0.6 (read as `ofV6`
+    // converts them); a root whose name needs escaping (`«hello-world»` in the manifest); an
+    // import no package provides in `setup-file` (ignored); a copied path dependency, built in its
+    // copy. Each natively (`SLEAN_LOG`), with stock Lake's output, exit code and manifest. And a
+    // library `needs` naming an executable the build also asks for, through Lake's loader: one
+    // `a:exe` job.
+    let wl = scratch.join("workspace-loading");
+    let _ = std::fs::remove_dir_all(&wl);
+    let mut wl_wrong = Vec::new();
+    let wl_log = wl.join("native.log");
+    let wl_log_arg = format!("lake-native={}", wl_log.to_string_lossy());
+    let foo_req =
+        "name = \"w\"\n[[require]]\nname = \"foo\"\npath = \"foo\"\n[[lean_lib]]\nname = \"A\"\n";
+    let v4 = "{\"version\": 4,\n \"packagesDir\": \"lake-packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}]}\n";
+    let v5 = "{\"version\": 5,\n \"packagesDir\": \"lake-packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}]}\n";
+    let v6 = "{\"version\": 6,\n \"packagesDir\": \".lake/packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}],\n \"name\": \"w\"}\n";
+    let copy_req = "name = \"w\"\n[[require]]\nname = \"foo\"\npath = \"foo\"\ncopy = true\n[[lean_lib]]\nname = \"A\"\n";
+    let wl_cases: Vec<(&str, Vec<(&str, &str)>, Vec<Vec<&str>>)> = vec![
+        (
+            "a version 0.4 manifest",
+            vec![("lakefile.toml", foo_req), ("lake-manifest.json", v4)],
+            vec![vec!["resolve-deps"], vec!["update", "foo"], vec!["update"]],
+        ),
+        (
+            "a version 0.5 manifest",
+            vec![("lakefile.toml", foo_req), ("lake-manifest.json", v5)],
+            vec![vec!["resolve-deps"], vec!["update"]],
+        ),
+        (
+            "a version 0.6 manifest",
+            vec![("lakefile.toml", foo_req), ("lake-manifest.json", v6)],
+            vec![vec!["resolve-deps"], vec!["update"]],
+        ),
+        (
+            "a name that needs escaping",
+            vec![(
+                "lakefile.toml",
+                "name = \"hello-world\"\n[[lean_lib]]\nname = \"A\"\n",
+            )],
+            vec![vec!["build", "A"]],
+        ),
+        (
+            "an import no package provides",
+            vec![
+                (
+                    "lakefile.toml",
+                    "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
+                ),
+                ("ImportFoo.lean", "import Bogus\nimport A\n"),
+            ],
+            vec![vec!["setup-file", "ImportFoo.lean"]],
+        ),
+        (
+            "a copied path dependency",
+            vec![
+                ("lakefile.toml", copy_req),
+                ("A.lean", "import Foo\ndef a := 1\n"),
+            ],
+            vec![vec!["update"], vec!["build", "A"]],
+        ),
+    ];
+    for (label, files, runs) in &wl_cases {
+        let mut seen = Vec::new();
+        let mut how = String::new();
+        for side in ["n", "o"] {
+            let d = wl.join(label.replace(' ', "-")).join(side);
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("A.lean"), "def a := 1\n")?;
+            self::write(
+                &d.join("foo").join("lakefile.toml"),
+                "name = \"foo\"\n[[lean_lib]]\nname = \"Foo\"\n",
+            )?;
+            self::write(&d.join("foo").join("Foo.lean"), "def foo := 1\n")?;
+            for (f, text) in files {
+                self::write(&d.join(f), text)?;
+            }
+            let mut outs = Vec::new();
+            for args in runs {
+                let _ = std::fs::remove_file(&wl_log);
+                let env: Vec<(&str, &str)> = if side == "n" {
+                    vec![native_env[0], ("SLEAN_LOG", wl_log_arg.as_str())]
+                } else {
+                    vec![native_env[0], REFERENCE]
+                };
+                let r = run_in(&d, &lake, args, &env)?;
+                let r = if side == "n" { olean_named(r) } else { r };
+                if side == "n" {
+                    how.push_str(&std::fs::read_to_string(&wl_log).unwrap_or_default());
+                }
+                outs.push(without_durations(&r, &d));
+            }
+            let manifest = std::fs::read_to_string(d.join("lake-manifest.json"))
+                .unwrap_or_default()
+                .replace(&*d.to_string_lossy(), "<ws>");
+            // Where the copied dependency was built: its copy, never its source.
+            let built = [".lake/packages/foo/.lake", "foo/.lake"].map(|p| d.join(p).is_dir());
+            seen.push((outs, manifest, built));
+        }
+        let natively = how.lines().filter(|l| l.starts_with("native:")).count();
+        if seen[0] != seen[1] || natively != runs.len() {
+            wl_wrong.push(format!(
+                "{label}: natively {:?} ({}), stock Lake {:?}",
+                seen[0],
+                how.trim(),
+                seen[1]
+            ));
+        }
+    }
+    // Lean's tests/lake/tests/15435: `needs = ["a:exe"]` and the target `a`, through the loader.
+    let nd = wl.join("needs-exe");
+    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &nd.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\npackage test\nlean_exe a where\n  root := `A\nlean_lib NeedsElided where\n  needs := #[`@/a:exe]\n",
+    )?;
+    self::write(&nd.join("A.lean"), "def main : IO Unit := pure ()\n")?;
+    self::write(&nd.join("NeedsElided.lean"), "def x := 1\n")?;
+    let r = run_in(
+        &nd,
+        &lake,
+        &["-f", "lakefile.lean", "build", "a", "NeedsElided", "-v"],
+        &[native_env[0]],
+    )?;
+    let exe_jobs = r
+        .out
+        .lines()
+        .filter(|l| l.contains("] ") && (l.ends_with(" a:exe") || l.contains(" a:exe (")))
+        .count();
+    if r.code != 0 || exe_jobs != 1 {
+        wl_wrong.push(format!(
+            "needs an executable the build asks for: exit {}, {exe_jobs} a:exe jobs:\n{}{}",
+            r.code, r.out, r.err
+        ));
+    }
+    step(
+        74,
+        "workspace loading as Lake's: old manifests, escaped names, copied dependencies (FR59)",
+        wl_wrong.is_empty(),
+        wl_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
