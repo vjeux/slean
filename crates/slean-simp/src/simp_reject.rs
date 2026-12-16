@@ -199,68 +199,148 @@ fn pattern_var(ctx: &Ctx<'_>, e: &Expr) -> Option<usize> {
     }
 }
 
-/// A head that no reduction at the configuration's transparency rewrites.
+/// A head that no reduction at the configuration's transparency rewrites, with whether a term
+/// with this head is never a proof nor an element of a unit-like type (see [`never_proof_type`]).
 #[derive(Clone)]
 enum Rigid {
     /// A local variable without a value.
-    Fvar(FVarId),
+    Fvar(FVarId, bool),
     /// An axiom, inductive type, opaque constant or definition that does not unfold.
-    Const(Name, ConstantInfo),
-    /// A constructor: `structure_like` when its type has one constructor (eta applies).
-    Ctor(Name, ConstantInfo, bool, Name),
+    Const(Name, bool),
+    /// A constructor, with `structure_like` when its type has one constructor (eta applies), and
+    /// its type's name.
+    Ctor(Name, bool, bool, Name),
     /// A natural number or string literal.
     Lit(Literal),
+}
+
+/// What the walk reads of a constant: its kind, read once per environment.
+#[derive(Clone)]
+enum ConstKind {
+    /// An axiom, inductive type or opaque constant.
+    Rigid,
+    /// A constructor: `structure_like`, its type's name.
+    Ctor(bool, Name),
+    /// A definition: its reducibility status, and whether the unifier unfolds it anyway (a
+    /// matcher, a projection function on an instance, or an evaluated `Nat` operation).
+    Defn(u8, bool),
+    /// A theorem, recursor or quotient constant, or an unknown name: left to the unifier.
+    Other,
+}
+
+#[derive(Clone)]
+struct ConstClass {
+    kind: ConstKind,
+    never_proof: bool,
+}
+
+thread_local! {
+    /// [`ConstClass`] by the environment's and the name's identities.
+    static CONST_CLASSES: std::cell::RefCell<lean_containers::id_memo::IdMemo<ConstClass>> =
+        const { std::cell::RefCell::new(lean_containers::id_memo::IdMemo::new()) };
+    /// A local variable's (without a value, never a proof) by the local context's and the
+    /// variable's identities.
+    static FVAR_CLASSES: std::cell::RefCell<lean_containers::id_memo::IdMemo<Option<bool>>> =
+        const { std::cell::RefCell::new(lean_containers::id_memo::IdMemo::new()) };
+}
+
+fn classify_const(ctx: &Ctx<'_>, n: &Name) -> ConstClass {
+    let Some(info) = slean_env::environment::find(&ctx.env, n, false) else {
+        return ConstClass {
+            kind: ConstKind::Other,
+            never_proof: false,
+        };
+    };
+    let kind = match info.view() {
+        ConstantInfoView::AxiomInfo { .. }
+        | ConstantInfoView::InductInfo { .. }
+        | ConstantInfoView::OpaqueInfo { .. } => ConstKind::Rigid,
+        ConstantInfoView::CtorInfo { val } => {
+            let induct = val.induct().clone();
+            match slean_env::environment::find(&ctx.env, &induct, false)
+                .as_ref()
+                .map(|i| i.view())
+            {
+                Some(ConstantInfoView::InductInfo { val: iv }) => {
+                    ConstKind::Ctor(iv.ctors().iter().count() == 1, induct)
+                }
+                _ => ConstKind::Other,
+            }
+        }
+        ConstantInfoView::DefnInfo { .. } => ConstKind::Defn(
+            slean_env::reducibility_attrs::get_reducibility_status_core(&ctx.env, n) as u8,
+            slean_meta::imports::is_matcher_core(&ctx.env, n)
+                // a projection function unfolds on an instance (`unfoldProjInst?`)
+                || slean_core::proj_fns::is_projection_fn(ctx.env.clone(), n.clone())
+                || evaluated(n),
+        ),
+        // Theorems, recursors (iota) and the quotient's constants (its reduction rules).
+        _ => ConstKind::Other,
+    };
+    ConstClass {
+        kind,
+        never_proof: never_proof_type(ctx, &slean_data::vocab::declaration::ci_type(&info)),
+    }
+}
+
+/// Whether a definition of reducibility status `status` unfolds at the configuration's
+/// transparency (`canUnfoldDefault`, crates/slean-meta/src/get_unfoldable_const.rs).
+fn unfolds(cfg: &lean_types::lean::meta::basic::Config, status: u8) -> bool {
+    use lean_types::init::meta_types::TransparencyMode as T;
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    const REDUCIBLE: u8 = 0;
+    const IRREDUCIBLE: u8 = 2;
+    const IMPLICIT_REDUCIBLE: u8 = 3;
+    const INSTANCE_REDUCIBLE: u8 = 4;
+    match cfg.transparency() {
+        T::None => false,
+        T::All => true,
+        T::Default => status != IRREDUCIBLE,
+        mode => {
+            status == REDUCIBLE
+                || (status == INSTANCE_REDUCIBLE && matches!(mode, T::Instances | T::Implicit))
+                || (status == IMPLICIT_REDUCIBLE && mode == T::Implicit)
+        }
+    }
 }
 
 /// `h`'s rigid form, if it has one.
 fn rigid_head(ctx: &Ctx<'_>, h: &Expr) -> Option<Rigid> {
     match h.view() {
         ExprView::Fvar { fvar_id } => {
-            let d = slean_data::vocab::local_context::find_q(ctx.lctx.clone(), fvar_id.clone());
-            match d.get()?.view() {
-                LocalDeclView::Cdecl { .. } => Some(Rigid::Fvar(fvar_id.clone())),
-                LocalDeclView::Ldecl { .. } => None,
-            }
+            let class = lean_containers::id_memo::id_memoized(
+                &FVAR_CLASSES,
+                ctx.lctx.as_obj(),
+                h.obj(),
+                || {
+                    let d =
+                        slean_data::vocab::local_context::find_q(ctx.lctx.clone(), fvar_id.clone());
+                    match d.get().map(|d| d.view()) {
+                        Some(LocalDeclView::Cdecl { r#type, .. }) => {
+                            Some(never_proof_type(ctx, r#type))
+                        }
+                        _ => None,
+                    }
+                },
+            );
+            class.map(|never_proof| Rigid::Fvar(fvar_id.clone(), never_proof))
         }
         ExprView::Const { decl_name, .. } => {
-            let info = slean_env::environment::find(&ctx.env, decl_name, false)?;
-            match info.view() {
-                ConstantInfoView::AxiomInfo { .. }
-                | ConstantInfoView::InductInfo { .. }
-                | ConstantInfoView::OpaqueInfo { .. } => {
-                    Some(Rigid::Const(decl_name.clone(), info.clone()))
+            let class = lean_containers::id_memo::id_memoized(
+                &CONST_CLASSES,
+                ctx.env.as_obj(),
+                decl_name.as_obj(),
+                || classify_const(ctx, decl_name),
+            );
+            let np = class.never_proof;
+            match class.kind {
+                ConstKind::Rigid => Some(Rigid::Const(decl_name.clone(), np)),
+                ConstKind::Ctor(structure_like, induct) => {
+                    Some(Rigid::Ctor(decl_name.clone(), np, structure_like, induct))
                 }
-                ConstantInfoView::CtorInfo { val } => {
-                    let induct = val.induct().clone();
-                    let structure_like =
-                        match slean_env::environment::find(&ctx.env, &induct, false)
-                            .as_ref()
-                            .map(|i| i.view())
-                        {
-                            Some(ConstantInfoView::InductInfo { val: iv }) => {
-                                iv.ctors().iter().count() == 1
-                            }
-                            _ => return None,
-                        };
-                    Some(Rigid::Ctor(
-                        decl_name.clone(),
-                        info.clone(),
-                        structure_like,
-                        induct,
-                    ))
-                }
-                ConstantInfoView::DefnInfo { .. } => {
-                    let unfolds = slean_meta::get_unfoldable_const::can_unfold_default_env(
-                        &ctx.env, &ctx.cfg, &info,
-                    ) || slean_meta::imports::is_matcher_core(&ctx.env, decl_name)
-                        // a projection function unfolds on an instance (`unfoldProjInst?`)
-                        || slean_core::proj_fns::is_projection_fn(ctx.env.clone(), decl_name.clone())
-                        || evaluated(decl_name);
-                    (!unfolds).then(|| Rigid::Const(decl_name.clone(), info.clone()))
-                }
-                // Theorems, recursors (iota) and the quotient's constants (its reduction rules):
-                // left to the unifier.
-                _ => None,
+                ConstKind::Defn(status, always) => (!always && !unfolds(&ctx.cfg, status))
+                    .then(|| Rigid::Const(decl_name.clone(), np)),
+                ConstKind::Other => None,
             }
         }
         ExprView::Lit { a0 } => Some(Rigid::Lit(a0.clone())),
@@ -270,7 +350,7 @@ fn rigid_head(ctx: &Ctx<'_>, h: &Expr) -> Option<Rigid> {
 
 fn same_head(a: &Rigid, b: &Rigid) -> bool {
     match (a, b) {
-        (Rigid::Fvar(x), Rigid::Fvar(y)) => x == y,
+        (Rigid::Fvar(x, _), Rigid::Fvar(y, _)) => x == y,
         (Rigid::Const(c, _), Rigid::Const(d, _)) => c == d,
         (Rigid::Ctor(c, ..), Rigid::Ctor(d, ..)) => c == d,
         (Rigid::Lit(a), Rigid::Lit(b)) => a == b,
@@ -278,45 +358,66 @@ fn same_head(a: &Rigid, b: &Rigid) -> bool {
     }
 }
 
+slean_core::static_name! {
+    N_REDUCE_BOOL = "Lean.reduceBool";
+    N_REDUCE_NAT = "Lean.reduceNat";
+    N_OF_NAT = "OfNat.ofNat";
+    N_NAT_CAST = "NatCast.natCast";
+    N_ZERO = "Zero.zero";
+    N_ONE = "One.one";
+    N_DEC_EQ = "decEq";
+    N_CHAR_OF_NAT = "Char.ofNat";
+    N_CHAR_OF_NAT_AUX = "Char.ofNatAux";
+    N_STRING_DEC_EQ = "String.decEq";
+    N_LIST_HAS_DEC_EQ = "List.hasDecEq";
+    N_FIN_OF_NAT = "Fin.ofNat";
+    N_UINT8_OF_NAT = "UInt8.ofNat";
+    N_UINT8_DEC_EQ = "UInt8.decEq";
+    N_UINT16_OF_NAT = "UInt16.ofNat";
+    N_UINT16_DEC_EQ = "UInt16.decEq";
+    N_UINT32_OF_NAT = "UInt32.ofNat";
+    N_UINT32_DEC_EQ = "UInt32.decEq";
+    N_UINT64_OF_NAT = "UInt64.ofNat";
+    N_UINT64_DEC_EQ = "UInt64.decEq";
+    N_HMOD = "HMod.hMod";
+    N_MOD = "Mod.mod";
+}
+
 /// Definitions the unifier evaluates whatever the transparency: `Nat`'s operations on literals
 /// (`reduceNat?`), native reduction, and the constants matchers unfold at literals.
 fn evaluated(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     if let NameView::Str { pre, .. } = n.view()
-        && matches!(pre.view(), NameView::Str { pre: p2, str: s } if s.as_str() == "Nat" && matches!(p2.view(), NameView::Anonymous))
+        && pre == N_NAT.get()
     {
         return true;
     }
     [
-        "Lean.reduceBool",
-        "Lean.reduceNat",
-        "OfNat.ofNat",
-        "NatCast.natCast",
-        "Zero.zero",
-        "One.one",
-        "decEq",
-        "Char.ofNat",
-        "Char.ofNatAux",
-        "String.decEq",
-        "List.hasDecEq",
-        "Fin.ofNat",
-        "UInt8.ofNat",
-        "UInt8.decEq",
-        "UInt16.ofNat",
-        "UInt16.decEq",
-        "UInt32.ofNat",
-        "UInt32.decEq",
-        "UInt64.ofNat",
-        "UInt64.decEq",
-        "HMod.hMod",
-        "Mod.mod",
+        &N_REDUCE_BOOL,
+        &N_REDUCE_NAT,
+        &N_OF_NAT,
+        &N_NAT_CAST,
+        &N_ZERO,
+        &N_ONE,
+        &N_DEC_EQ,
+        &N_CHAR_OF_NAT,
+        &N_CHAR_OF_NAT_AUX,
+        &N_STRING_DEC_EQ,
+        &N_LIST_HAS_DEC_EQ,
+        &N_FIN_OF_NAT,
+        &N_UINT8_OF_NAT,
+        &N_UINT8_DEC_EQ,
+        &N_UINT16_OF_NAT,
+        &N_UINT16_DEC_EQ,
+        &N_UINT32_OF_NAT,
+        &N_UINT32_DEC_EQ,
+        &N_UINT64_OF_NAT,
+        &N_UINT64_DEC_EQ,
+        &N_HMOD,
+        &N_MOD,
     ]
     .iter()
-    .any(|s| {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
-            .as_str()
-            == *s
-    })
+    .any(|c| n == c.get())
 }
 
 /// Whether a unification hint may be keyed by the head `h` applied to `n` arguments.
@@ -326,7 +427,7 @@ fn hinted(ctx: &Ctx<'_>, h: &Rigid, n: usize) -> bool {
     };
     let key = match h {
         Rigid::Const(c, _) | Rigid::Ctor(c, ..) => Key::r#const(c.clone(), Nat::small(n)),
-        Rigid::Fvar(x) => Key::fvar(x.clone(), Nat::small(n)),
+        Rigid::Fvar(x, _) => Key::fvar(x.clone(), Nat::small(n)),
         Rigid::Lit(l) => Key::lit(l.clone()),
     };
     tree.root().find(&key).is_some()
@@ -342,24 +443,19 @@ fn conclusion(ty: &Expr) -> &Expr {
 }
 
 /// Whether a term with this head is never a proof nor an element of a unit-like type, which proof
-/// irrelevance and unit eta would make equal to anything of its type: its type, read off the
-/// head's, is a sort, or an inductive type (with more than one constructor or with fields) or an
-/// axiom of a universe never zero.
-fn never_proof(ctx: &Ctx<'_>, h: &Rigid) -> bool {
-    let ty = match h {
-        Rigid::Lit(_) => return true,
-        Rigid::Const(_, info) | Rigid::Ctor(_, info, ..) => {
-            slean_data::vocab::declaration::ci_type(info)
-        }
-        Rigid::Fvar(x) => {
-            let d = slean_data::vocab::local_context::find_q(ctx.lctx.clone(), x.clone());
-            match d.get().map(|d| d.view()) {
-                Some(LocalDeclView::Cdecl { r#type, .. }) => r#type.clone(),
-                _ => return false,
-            }
-        }
-    };
-    let c = conclusion(&ty);
+/// irrelevance and unit eta would make equal to anything of its type.
+fn never_proof(h: &Rigid) -> bool {
+    match h {
+        Rigid::Lit(_) => true,
+        Rigid::Const(_, np) | Rigid::Ctor(_, np, ..) | Rigid::Fvar(_, np) => *np,
+    }
+}
+
+/// Whether a term whose head has type `ty` is never a proof nor an element of a unit-like type:
+/// the type's conclusion is a sort, or an inductive type (with more than one constructor or with
+/// fields) or an axiom, of a universe never zero.
+fn never_proof_type(ctx: &Ctx<'_>, ty: &Expr) -> bool {
+    let c = conclusion(ty);
     if matches!(c.view(), ExprView::Sort { .. }) {
         return true;
     }
@@ -446,7 +542,7 @@ fn def_eq(
         return Ok(Step::Unknown);
     }
     // Proof irrelevance and unit eta equate anything of a type that holds proofs or one value.
-    if !(never_proof(ctx, &rp) || never_proof(ctx, &rt)) {
+    if !(never_proof(&rp) || never_proof(&rt)) {
         return Ok(Step::Unknown);
     }
     // `isDefEqOffsetNat` and `Nat` literals' own unification: literals are compared by
