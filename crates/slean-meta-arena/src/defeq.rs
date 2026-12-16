@@ -1,0 +1,1582 @@
+//! Meta's definitional equality with metavariables (`isExprDefEqAuxImpl` and the rules it
+//! tries, Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean`; Copyright (c) 2019 Microsoft
+//! Corporation, Apache 2.0) on `slean-term` terms, assigning the native metavariable context.
+//!
+//! A question without metavariables is the slean-term checker's (its verdict is the one Meta's
+//! would give: definitional equality under the same transparency and configuration); with them
+//! the steps are Meta's, in Meta's order, so that the assignments are Meta's. A step outside the
+//! subset (instance synthesis, unification hints, postponed universe constraints, auxiliary
+//! metavariables, delayed assignments) declines.
+
+use crate::assign::{
+    foreign_index, has_loose_bvar, head_beta, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar,
+    lower_loose_bvars, process_assignment_prime,
+};
+use crate::funinfo::{default_whnf, fun_info, is_prop_type};
+use crate::level::{is_level_def_eq, is_list_level_def_eq};
+use crate::offset::is_def_eq_offset;
+use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
+use slean_kernel::{Checker, R};
+use slean_term::decl::{ConstantInfo, ReducibilityHints};
+use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+
+/// Meta's `LBool`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LB {
+    /// `true`
+    True,
+    /// `false`
+    False,
+    /// `undef`: the rule does not decide.
+    Undef,
+}
+
+impl LB {
+    /// `Bool.toLBool`
+    pub fn of(b: bool) -> LB {
+        if b { LB::True } else { LB::False }
+    }
+}
+
+/// `whenUndefDo x k`
+macro_rules! when_undef {
+    ($x:expr) => {
+        match $x {
+            LB::True => return Ok(true),
+            LB::False => return Ok(false),
+            LB::Undef => {}
+        }
+    };
+}
+
+/// The deepest nesting of `isExprDefEqAux` before declining (Meta's `maxRecDepth` would throw).
+const MAX_DEPTH: u32 = 400;
+
+thread_local! {
+    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// `checkpointDefEq x`: what `x` assigned is undone when it answers `false`.
+pub(crate) fn check_point<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
+) -> R<bool> {
+    let cp = chk.ctx.mctx().checkpoint();
+    let r = f(chk)?;
+    if !r {
+        chk.ctx.mctx_mut().rollback(cp);
+    }
+    Ok(r)
+}
+
+/// `withImplicitConfig`'s configuration.
+pub(crate) fn implicit_config(mut cfg: Config) -> Config {
+    if cfg.transparency < Transparency::Implicit {
+        cfg.transparency = Transparency::Implicit;
+    }
+    full_reduction(cfg)
+}
+
+/// `withInferTypeConfig`'s configuration.
+pub(crate) fn infer_type_config(mut cfg: Config) -> Config {
+    if cfg.transparency < Transparency::Default {
+        cfg.transparency = Transparency::Default;
+    }
+    cfg = full_reduction(cfg);
+    cfg.eta_struct = 0;
+    cfg
+}
+
+/// `withExactInstancesConfig`'s configuration.
+pub(crate) fn instances_config(mut cfg: Config) -> Config {
+    cfg.transparency = Transparency::Instances;
+    full_reduction(cfg)
+}
+
+fn full_reduction(mut cfg: Config) -> Config {
+    cfg.beta = true;
+    cfg.iota = true;
+    cfg.zeta = true;
+    cfg.zeta_have = true;
+    cfg.zeta_delta = true;
+    cfg.proj = ProjMode::YesWithDelta;
+    cfg
+}
+
+/// `f` with the transparency raised to at least `t`.
+fn at_least<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    t: Transparency,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let mut cfg = chk.ctx.config();
+    if cfg.transparency >= t {
+        return f(chk);
+    }
+    cfg.transparency = t;
+    C::with_config(chk, cfg, f)
+}
+
+/// `unfoldDefinition? e`
+pub(crate) fn unfold_definition<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    chk.unfold_definition_ctx(e)
+}
+
+/// `whnfCore e`
+fn whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    chk.whnf_core(e, false, false)
+}
+
+fn has_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    chk.st.expr(e).has_mvar()
+}
+
+fn has_expr_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    chk.st.expr(e).has_expr_mvar()
+}
+
+fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    matches!(chk.st.expr_view(e), ExprView::MVar(_))
+}
+
+fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, Vec<ExprId>) {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    (f, args)
+}
+
+fn const_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Vec<LevelId>)> {
+    match chk.st.expr_view(chk.st.app_head(e)) {
+        ExprView::Const(c, ls) => Some((c, chk.st.levels(ls).to_vec())),
+        _ => None,
+    }
+}
+
+/// `isDefEq t s` (`Meta.isExprDefEq`): `checkpointDefEq (isExprDefEqAux t s)`.
+pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
+}
+
+/// `Meta.isExprDefEqAux t s`
+pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    let d = DEPTH.with(|d| {
+        let v = d.get();
+        d.set(v + 1);
+        v
+    });
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    let _leave = Leave;
+    if d > MAX_DEPTH {
+        return decline("isDefEq: too deep");
+    }
+    if !has_mvar(chk, t) && !has_mvar(chk, s) {
+        // No metavariable: nothing to assign, the checker's verdict.
+        let r = chk.is_def_eq(t, s)?;
+        if !r && C::may_unify_by_hint(chk, t, s) {
+            return decline("isDefEq: a unification hint may apply");
+        }
+        return Ok(r);
+    }
+    when_undef!(is_def_eq_quick(chk, t, s)?);
+    when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
+    let t2 = whnf_core_at_def_eq(chk, t)?;
+    let s2 = whnf_core_at_def_eq(chk, s)?;
+    if t2 != t || s2 != s {
+        return is_expr_def_eq_aux(chk, t2, s2);
+    }
+    let t = inst(chk, t);
+    let s = inst(chk, s);
+    is_expr_def_eq_expensive(chk, t, s)
+}
+
+/// `whnfCoreAtDefEq e`
+fn whnf_core_at_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    if chk.ctx.flags().lazy_whnf_core {
+        let mut cfg = chk.ctx.config();
+        if cfg.proj != ProjMode::YesWithDeltaI {
+            cfg.proj = ProjMode::YesWithDeltaI;
+            return C::with_config(chk, cfg, |chk| whnf_core(chk, e));
+        }
+    }
+    whnf_core(chk, e)
+}
+
+/// `consumeLetIfZeta e`
+fn consume_let_if_zeta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let cfg = chk.ctx.config();
+    if !(cfg.zeta || cfg.zeta_unused) {
+        return e;
+    }
+    let consume_nondep = cfg.zeta_unused || cfg.zeta_have;
+    // `consumeUnusedLet`: `let`s whose variable the body does not use.
+    let mut e = e;
+    loop {
+        match chk.st.expr_view(e) {
+            ExprView::Let(_, _, _, b, nondep) if !has_loose_bvar(chk, b, 0) => {
+                if nondep && !consume_nondep {
+                    return e;
+                }
+                e = lower_loose_bvars(chk, b);
+            }
+            ExprView::MData(_, x) if matches!(chk.st.expr_view(x), ExprView::Let(..)) => {
+                return e;
+            }
+            _ => return e,
+        }
+    }
+}
+
+/// `patternAnnotation? e`: the body of an `_inaccessible` or `_patWithRef` annotation.
+fn pattern_annotation<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
+    let ExprView::MData(m, x) = chk.st.expr_view(e) else {
+        return None;
+    };
+    C::is_pattern_annotation(chk, m).then_some(x)
+}
+
+/// `Expr.etaExpanded? e`
+fn eta_expanded<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
+    let mut n = 0u32;
+    let mut b = e;
+    while let ExprView::Lam(_, _, body, _) = chk.st.expr_view(b) {
+        b = body;
+        n += 1;
+    }
+    // `etaExpandedBody b n 0`
+    let mut i = 0u32;
+    let mut f = b;
+    while n > 0 {
+        let ExprView::App(g, a) = chk.st.expr_view(f) else {
+            return None;
+        };
+        if !matches!(chk.st.expr_view(a), ExprView::BVar(j) if j == i) {
+            return None;
+        }
+        f = g;
+        n -= 1;
+        i += 1;
+    }
+    if chk.st.expr(f).loose_bvar_range() > 0 {
+        return None;
+    }
+    Some(f)
+}
+
+/// `etaEq t s`
+fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+    eta_expanded(chk, t) == Some(s)
+}
+
+/// `isDefEqQuick t s`
+fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    let t = consume_let_if_zeta(chk, t);
+    let s = consume_let_if_zeta(chk, s);
+    match (chk.st.expr_view(t), chk.st.expr_view(s)) {
+        (
+            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_),
+            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_),
+        ) => Ok(LB::of(t == s)),
+        (ExprView::Sort(u), ExprView::Sort(v)) => Ok(LB::of(is_level_def_eq(chk, u, v)?)),
+        (ExprView::Lam(..), ExprView::Lam(..)) | (ExprView::Pi(..), ExprView::Pi(..)) => {
+            if t == s {
+                Ok(LB::True)
+            } else {
+                Ok(LB::of(is_def_eq_binding(chk, t, s)?))
+            }
+        }
+        (ExprView::FVar(_), ExprView::FVar(_)) => {
+            if t == s {
+                return Ok(LB::True);
+            }
+            let is_let = |chk: &Checker<'_, C>, e: ExprId| {
+                chk.local_decl(e).is_some_and(|d| d.value.is_some())
+            };
+            if is_let(chk, t) || is_let(chk, s) {
+                return Ok(LB::Undef);
+            }
+            is_def_eq_proof_irrel(chk, t, s)
+        }
+        _ => is_def_eq_quick_other(chk, t, s),
+    }
+}
+
+/// `isDefEqQuickOther t s`
+fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    if let Some(t) = pattern_annotation(chk, t) {
+        return is_def_eq_quick(chk, t, s);
+    }
+    if let Some(s) = pattern_annotation(chk, s) {
+        return is_def_eq_quick(chk, t, s);
+    }
+    if t == s {
+        return Ok(LB::True);
+    }
+    if eta_eq(chk, t, s) || eta_eq(chk, s, t) {
+        return Ok(LB::True);
+    }
+    let (tf, ta) = spine(chk, t);
+    let (sf, sa) = spine(chk, s);
+    let (tmv, smv) = (is_mvar(chk, tf), is_mvar(chk, sf));
+    if !tmv && !smv {
+        return Ok(LB::Undef);
+    }
+    if tmv && chk.ctx.mctx().value(tf).is_some() {
+        let t = inst(chk, t);
+        return is_def_eq_quick(chk, t, s);
+    }
+    if smv && chk.ctx.mctx().value(sf).is_some() {
+        let s = inst(chk, s);
+        return is_def_eq_quick(chk, t, s);
+    }
+    for (f, mv) in [(tf, tmv), (sf, smv)] {
+        if mv && chk.ctx.mctx().decl(f).is_none() {
+            // Assigned before the question (decoded as its value) or delayed assigned.
+            return decline("isDefEqQuickOther: a metavariable the question did not decode");
+        }
+    }
+    if tmv && smv && tf == sf {
+        return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
+    }
+    let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| {
+        mv && chk.ctx.mctx().decl(f).is_some_and(|d| d.assignable)
+    };
+    let t_ok = assignable(chk, tf, tmv);
+    let s_ok = assignable(chk, sf, smv);
+    match (t_ok, s_ok) {
+        (true, false) => Ok(LB::of(process_assignment_prime(chk, t, s)?)),
+        (false, true) => Ok(LB::of(process_assignment_prime(chk, s, t)?)),
+        (false, false) => match is_def_eq_proof_irrel(chk, t, s)? {
+            LB::True => Ok(LB::True),
+            LB::False => Ok(LB::False),
+            LB::Undef => {
+                if chk.ctx.config().is_def_eq_stuck_ex {
+                    return decline("isDefEqQuickOther: stuck (isDefEqStuckEx)");
+                }
+                Ok(LB::False)
+            }
+        },
+        (true, true) => is_def_eq_quick_mvar_mvar(chk, t, s),
+    }
+}
+
+/// `isProofQuick e`
+fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
+    match chk.st.expr_view(e) {
+        ExprView::BVar(_)
+        | ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::Sort(_)
+        | ExprView::Lam(..)
+        | ExprView::Pi(..) => Ok(if matches!(chk.st.expr_view(e), ExprView::Lam(..)) {
+            // `fun x => b` is a proof when `b` is.
+            LB::Undef
+        } else {
+            LB::False
+        }),
+        _ => Ok(LB::Undef),
+    }
+}
+
+/// `isDefEqProofIrrel t s`
+fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    if !chk.ctx.config().proof_irrelevance {
+        return Ok(LB::Undef);
+    }
+    match is_proof_quick(chk, t)? {
+        LB::False => Ok(LB::Undef),
+        _ => {
+            let tt = chk.infer(t)?;
+            if !is_prop_type(chk, tt)? {
+                return Ok(LB::Undef);
+            }
+            let st = chk.infer(s)?;
+            let r = if chk.ctx.flags().respect_transparency {
+                is_expr_def_eq_aux(chk, tt, st)?
+            } else {
+                let cfg = infer_type_config(chk.ctx.config());
+                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, tt, st))?
+            };
+            Ok(LB::of(r))
+        }
+    }
+}
+
+/// `isDefEqBinding a b`: binders compared pairwise, each one's variable named after `a`'s binder
+/// and of `a`'s domain; `b`'s domains then checked against them (`isDefEqBindingDomain`).
+fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
+    let mut fvars: Vec<ExprId> = Vec::new();
+    let mut ds2: Vec<ExprId> = Vec::new();
+    let (mut e1, mut e2) = (a, b);
+    loop {
+        let parts = match (chk.st.expr_view(e1), chk.st.expr_view(e2)) {
+            (ExprView::Pi(n, d1, b1, bi), ExprView::Pi(_, d2, b2, _))
+            | (ExprView::Lam(n, d1, b1, bi), ExprView::Lam(_, d2, b2, _)) => {
+                Some((n, d1, d2, b1, b2, bi))
+            }
+            _ => None,
+        };
+        let Some((n, d1, d2, b1, b2, _bi)) = parts else {
+            break;
+        };
+        let d1 = instantiate_rev(chk, d1, &fvars);
+        let d2 = instantiate_rev(chk, d2, &fvars);
+        // `mkFreshFVarId`; `lctx.mkLocalDecl fvarId n d₁` (default binder info).
+        chk.ctx.mctx_mut().bump_fresh();
+        let x = chk.mk_local_decl(n, d1, BinderInfo::Default);
+        fvars.push(x);
+        ds2.push(d2);
+        e1 = b1;
+        e2 = b2;
+    }
+    // `isDefEqBindingDomain`
+    for (i, &x) in fvars.iter().enumerate() {
+        let ty = chk.local_decl(x).expect("a binder's variable").ty;
+        if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
+            return Ok(false);
+        }
+    }
+    let e1 = instantiate_rev(chk, e1, &fvars);
+    let e2 = instantiate_rev(chk, e2, &fvars);
+    is_expr_def_eq_aux(chk, e1, e2)
+}
+
+/// `e.instantiateRev fvars`: loose `#i` (counting from the last) replaced.
+fn instantiate_rev<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, fvars: &[ExprId]) -> ExprId {
+    if fvars.is_empty() || chk.st.expr(e).loose_bvar_range() == 0 {
+        return e;
+    }
+    // Abstracting the variables is the inverse: instantiate one binder at a time, innermost
+    // variable `#0` = the last one.
+    let mut r = e;
+    let n = fvars.len();
+    // Wrap as lambdas and instantiate in order: `fun x₀ … xₙ₋₁ => e` applied to `fvars`.
+    let zero = chk.st.intern_level(slean_term::LevelView::Zero);
+    let dummy = chk.st.mk_sort(zero);
+    for _ in 0..n {
+        r = chk
+            .st
+            .mk_lam(NameId::ANONYMOUS, dummy, r, BinderInfo::Default);
+    }
+    for &x in fvars {
+        let ExprView::Lam(_, _, body, _) = chk.st.expr_view(r) else {
+            unreachable!()
+        };
+        r = chk.instantiate_body(body, x);
+    }
+    r
+}
+
+/// `isDefEqEta a b`: `fun x => t =?= b` as `fun x => t =?= fun x => b x`, the binder named and
+/// typed after `b`'s type (`whnfD`).
+fn is_def_eq_eta<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<LB> {
+    if !matches!(chk.st.expr_view(a), ExprView::Lam(..))
+        || matches!(chk.st.expr_view(b), ExprView::Lam(..))
+    {
+        return Ok(LB::Undef);
+    }
+    let bt = chk.infer(b)?;
+    let bt = default_whnf(chk, bt)?;
+    let ExprView::Pi(n, d, _, c) = chk.st.expr_view(bt) else {
+        return Ok(LB::Undef);
+    };
+    let bv = chk.st.mk_bvar(0);
+    let body = chk.st.mk_app(b, bv);
+    let b2 = chk.st.mk_lam(n, d, body, c);
+    Ok(LB::of(is_expr_def_eq_aux(chk, a, b2)?))
+}
+
+/// `useEtaStruct inductName`
+fn use_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, induct: NameId) -> bool {
+    match chk.ctx.config().eta_struct {
+        0 => true,
+        1 => !C::is_class(chk, induct),
+        _ => false,
+    }
+}
+
+/// The constructor `f` is, with its value.
+fn ctor_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+) -> Option<(slean_term::decl::ConstructorVal, Vec<LevelId>)> {
+    let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+        return None;
+    };
+    let info = chk.find_or_load_const(c)?;
+    match &*info {
+        ConstantInfo::Ctor(v) => Some((v.clone(), chk.st.levels(ls).to_vec())),
+        _ => None,
+    }
+}
+
+/// `isAbstractedUnassignedMVar e`
+fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    match chk.st.expr_view(e) {
+        ExprView::Lam(_, _, b, _) => is_abstracted_unassigned_mvar(chk, b),
+        ExprView::App(f, _) => is_abstracted_unassigned_mvar(chk, f),
+        ExprView::MVar(_) => {
+            chk.ctx.mctx().decl(e).is_some_and(|d| d.assignable)
+                && chk.ctx.mctx().value(e).is_none()
+        }
+        _ => false,
+    }
+}
+
+/// `isEtaUnassignedMVar e`
+fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    match eta_expanded(chk, e) {
+        Some(m) if is_mvar(chk, m) => {
+            chk.ctx.mctx().decl(m).is_some_and(|d| d.assignable)
+                && chk.ctx.mctx().value(m).is_none()
+        }
+        _ => false,
+    }
+}
+
+/// `isDefEqEtaStruct a b`: `b` a constructor application of a structure, `a` not one.
+fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
+    let (bf, bargs) = spine(chk, b);
+    let Some((cv, us)) = ctor_of(chk, bf) else {
+        return Ok(false);
+    };
+    if !use_eta_struct(chk, cv.induct) {
+        return Ok(false);
+    }
+    let af = chk.st.app_head(a);
+    if ctor_of(chk, af).is_some() {
+        return Ok(false);
+    }
+    if (cv.num_params + cv.num_fields) as usize != bargs.len() {
+        return Ok(false);
+    }
+    if !chk.is_non_rec_structure(cv.induct) {
+        return Ok(false);
+    }
+    let at = chk.infer(a)?;
+    let bt = chk.infer(b)?;
+    if !is_def_eq(chk, at, bt)? {
+        return Ok(false);
+    }
+    let np = cv.num_params as usize;
+    check_point(chk, |chk| {
+        for i in np..bargs.len() {
+            let j = (i - np) as u32;
+            // `mkProjFn ctorVal us params j a`: the field's projection function applied.
+            let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j, a)?;
+            let pt = chk.infer(proj)?;
+            if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
+                continue;
+            }
+            if !is_def_eq(chk, proj, bargs[i])? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    })
+}
+
+/// `mkProjFn ctorVal us params i struct`: the `i`-th field's projection function of the
+/// structure applied, or the `Expr.proj` when the structure has no projection functions.
+fn mk_proj_fn<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    cv: &slean_term::decl::ConstructorVal,
+    us: &[LevelId],
+    params: &[ExprId],
+    i: u32,
+    s: ExprId,
+) -> R<ExprId> {
+    match C::structure_field_projection(chk, cv.induct, i) {
+        Some(pf) => {
+            let ls = chk.st.intern_levels(us);
+            let f = chk.st.mk_const(pf, ls);
+            let f = chk.st.mk_apps(f, params);
+            Ok(chk.st.mk_app(f, s))
+        }
+        None => Ok(chk.st.mk_proj(cv.induct, i, s)),
+    }
+}
+
+/// `isDefEqExpensive`: the rules after the quick ones and reduction to weak head normal form.
+fn is_expr_def_eq_expensive<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+    s: ExprId,
+) -> R<bool> {
+    when_undef!(is_def_eq_eta(chk, t, s)?);
+    when_undef!(is_def_eq_eta(chk, s, t)?);
+    if is_def_eq_proj(chk, t, s)? {
+        return Ok(true);
+    }
+    let t2 = whnf_core(chk, t)?;
+    let s2 = whnf_core(chk, s)?;
+    if t2 != t || s2 != s {
+        return is_expr_def_eq_aux(chk, t2, s2);
+    }
+    // `isDefEqNat` needs terms without free variables or metavariables: not these.
+    when_undef!(is_def_eq_offset(chk, t, s)?);
+    when_undef!(is_def_eq_delta(chk, t, s)?);
+    if is_def_eq_eta_struct(chk, t, s)? || is_def_eq_eta_struct(chk, s, t)? {
+        return Ok(true);
+    }
+    let (tk, sk) = (chk.st.expr_view(t), chk.st.expr_view(s));
+    if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) = (tk, sk) {
+        if c1 != c2 {
+            return Ok(false);
+        }
+        let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
+        return is_list_level_def_eq(chk, &l1, &l2);
+    }
+    if matches!(tk, ExprView::App(..)) && matches!(sk, ExprView::App(..)) {
+        if is_def_eq_app(chk, t, s)? {
+            return Ok(true);
+        }
+        return is_def_eq_app_fallback(chk, t, s);
+    }
+    when_undef!(is_def_eq_late_special_cases(chk, t, s)?);
+    is_def_eq_on_failure(chk, t, s)
+}
+
+/// `isDefEqApp t s`
+fn is_def_eq_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    let (tf, ta) = spine(chk, t);
+    let (sf, sa) = spine(chk, s);
+    if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) =
+        (chk.st.expr_view(tf), chk.st.expr_view(sf))
+        && c1 == c2
+    {
+        let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
+        return check_point(chk, |chk| {
+            Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &l1, &l2)?)
+        });
+    }
+    check_point(chk, |chk| {
+        Ok(is_expr_def_eq_aux(chk, tf, sf)? && is_def_eq_args(chk, tf, &ta, &sa)?)
+    })
+}
+
+/// `isDefEqAppFallback t s`
+fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    if chk.ctx.flags().throw_on_stuck_after_app {
+        if is_def_eq_on_failure(chk, t, s)? {
+            return Ok(true);
+        }
+        when_undef!(is_def_eq_late_special_cases(chk, t, s)?);
+        return is_def_eq_on_failure(chk, t, s);
+    }
+    if is_def_eq_on_failure(chk, t, s)? {
+        return Ok(true);
+    }
+    Ok(is_def_eq_late_special_cases(chk, t, s)? == LB::True)
+}
+
+/// `isDefEqLateSpecialCases t s`
+fn is_def_eq_late_special_cases<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    match is_def_eq_proj_inst(chk, t, s)? {
+        LB::Undef => {}
+        r => return Ok(r),
+    }
+    match is_def_eq_string_lit(chk, t, s)? {
+        LB::Undef => {}
+        r => return Ok(r),
+    }
+    Ok(if is_def_eq_unit_like(chk, t, s)? {
+        LB::True
+    } else {
+        LB::Undef
+    })
+}
+
+/// `isDefEqProjInst t s`
+fn is_def_eq_proj_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    if !matches!(
+        chk.ctx.config().transparency,
+        Transparency::Instances | Transparency::Implicit
+    ) {
+        return Ok(LB::Undef);
+    }
+    let t2 = C::unfold_proj_inst(chk, t)?;
+    let s2 = C::unfold_proj_inst(chk, s)?;
+    if t2.is_some() || s2.is_some() {
+        return Ok(LB::of(is_expr_def_eq_aux(
+            chk,
+            t2.unwrap_or(t),
+            s2.unwrap_or(s),
+        )?));
+    }
+    Ok(LB::Undef)
+}
+
+/// `isDefEqStringLit t s`
+fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    let is_str = |chk: &Checker<'_, C>, e: ExprId| matches!(chk.st.expr_view(e), ExprView::Str(_));
+    let of_list = chk.st.mk_name_from_dotted("String.ofList");
+    let is_of_list =
+        |chk: &Checker<'_, C>, e: ExprId| const_head(chk, e).is_some_and(|(c, _)| c == of_list);
+    if is_str(chk, t) && is_of_list(chk, s) {
+        let t2 = chk.string_lit_to_constructor(t);
+        return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
+    }
+    if is_of_list(chk, t) && is_str(chk, s) {
+        let s2 = chk.string_lit_to_constructor(s);
+        return Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?));
+    }
+    Ok(LB::Undef)
+}
+
+/// `isDefEqUnitLike t s`
+fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    let tt = chk.infer(t)?;
+    let tt = chk.whnf(tt)?;
+    let Some((c, _)) = const_head(chk, tt) else {
+        return Ok(false);
+    };
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(false);
+    };
+    let ConstantInfo::Induct(iv) = &*info else {
+        return Ok(false);
+    };
+    if iv.is_rec || iv.ctors.len() != 1 || iv.num_indices != 0 {
+        return Ok(false);
+    }
+    let ctor = iv.ctors[0];
+    let induct = iv.cval.name;
+    let Some(ci) = chk.find_or_load_const(ctor) else {
+        return Ok(false);
+    };
+    let ConstantInfo::Ctor(cv) = &*ci else {
+        return Ok(false);
+    };
+    if cv.num_fields != 0 {
+        return Ok(false);
+    }
+    if !use_eta_struct(chk, induct) {
+        return Ok(false);
+    }
+    let st = chk.infer(s)?;
+    is_expr_def_eq_aux(chk, tt, st)
+}
+
+/// `getStuckMVar? e`
+fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    match chk.st.expr_view(e) {
+        ExprView::MData(_, x) => get_stuck_mvar(chk, x),
+        ExprView::Proj(_, _, x) => {
+            let w = chk.whnf(x)?;
+            get_stuck_mvar(chk, w)
+        }
+        ExprView::MVar(_) => {
+            let e2 = inst(chk, e);
+            if is_mvar(chk, e2) {
+                Ok(Some(e2))
+            } else {
+                get_stuck_mvar(chk, e2)
+            }
+        }
+        ExprView::App(..) => {
+            let (f, args) = spine(chk, e);
+            match chk.st.expr_view(f) {
+                ExprView::MVar(_) => {
+                    let e2 = inst(chk, e);
+                    let f2 = chk.st.app_head(e2);
+                    if is_mvar(chk, f2) {
+                        Ok(Some(f2))
+                    } else {
+                        get_stuck_mvar(chk, e2)
+                    }
+                }
+                ExprView::Const(c, _) => {
+                    let info = chk.find_or_load_const(c);
+                    match info.as_deref() {
+                        Some(ConstantInfo::Rec(rv)) => {
+                            if rv.k {
+                                return Ok(None);
+                            }
+                            let major =
+                                (rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices)
+                                    as usize;
+                            match args.get(major) {
+                                Some(&m) => {
+                                    let w = chk.whnf(m)?;
+                                    get_stuck_mvar(chk, w)
+                                }
+                                None => Ok(None),
+                            }
+                        }
+                        Some(ConstantInfo::Quot(qv)) => {
+                            let pos = match qv.kind {
+                                slean_term::decl::QuotKind::Lift => 5,
+                                slean_term::decl::QuotKind::Ind => 4,
+                                _ => return Ok(None),
+                            };
+                            match args.get(pos) {
+                                Some(&m) => {
+                                    let w = chk.whnf(m)?;
+                                    get_stuck_mvar(chk, w)
+                                }
+                                None => Ok(None),
+                            }
+                        }
+                        _ => {
+                            if !has_expr_mvar(chk, e) {
+                                return Ok(None);
+                            }
+                            let Some(pi) = C::projection_info(chk, c) else {
+                                if C::is_aux_parent_projection(chk, c) {
+                                    return decline(
+                                        "getStuckMVar?: an auxiliary parent projection",
+                                    );
+                                }
+                                return Ok(None);
+                            };
+                            if !pi.from_class {
+                                return Ok(None);
+                            }
+                            if let Some(&major) = args.get(pi.num_params as usize) {
+                                let w = chk.whnf(major)?;
+                                if let Some(m) = get_stuck_mvar(chk, w)? {
+                                    return Ok(Some(m));
+                                }
+                            }
+                            let infos = fun_info(chk, f, args.len())?;
+                            for (p, &a) in infos.iter().zip(&args) {
+                                if p.bi == BinderInfo::Default
+                                    && let Some(m) = get_stuck_mvar(chk, a)?
+                                {
+                                    return Ok(Some(m));
+                                }
+                            }
+                            Ok(None)
+                        }
+                    }
+                }
+                ExprView::Proj(_, _, x) => {
+                    let w = chk.whnf(x)?;
+                    get_stuck_mvar(chk, w)
+                }
+                _ => Ok(None),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `Meta.synthPending m` would try instance synthesis for a synthetic metavariable: declined.
+fn synth_pending_declines<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> bool {
+    chk.ctx
+        .mctx()
+        .decl(m)
+        .is_none_or(|d| d.kind == MVarKind::Synthetic)
+}
+
+/// `unstuckMVar e successK failK`, `synthPending` answering `false` (natural metavariables).
+fn unstuck_mvar_fails<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
+    if let Some(m) = get_stuck_mvar(chk, e)? {
+        if synth_pending_declines(chk, m) {
+            return decline("isDefEqOnFailure: synthPending of a stuck metavariable");
+        }
+        if chk.ctx.config().is_def_eq_stuck_ex
+            && chk.ctx.mctx().decl(m).is_some_and(|d| !d.depth_ok)
+        {
+            return decline("isDefEqOnFailure: stuck (isDefEqStuckEx)");
+        }
+    }
+    Ok(())
+}
+
+/// `isDefEqOnFailure t s`
+fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    unstuck_mvar_fails(chk, t)?;
+    unstuck_mvar_fails(chk, s)?;
+    if C::may_unify_by_hint(chk, t, s) {
+        return decline("isDefEqOnFailure: tryUnificationHints");
+    }
+    Ok(false)
+}
+
+/// `trySynthPending e`: `false` unless instance synthesis would run (declined).
+fn try_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
+    if let Some(m) = get_stuck_mvar(chk, e)?
+        && synth_pending_declines(chk, m)
+    {
+        return decline("isDefEqArgs: trySynthPending");
+    }
+    Ok(())
+}
+
+/// `isDefEqArgs f args₁ args₂`
+pub(crate) fn is_def_eq_args<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    a1: &[ExprId],
+    a2: &[ExprId],
+) -> R<bool> {
+    if a1.len() != a2.len() {
+        return Ok(false);
+    }
+    let infos = fun_info(chk, f, a1.len())?;
+    let flags = chk.ctx.flags();
+    let respect = flags.respect_transparency;
+    let bump = flags.implicit_bump;
+    // `isDefEqArgsFirstPass`
+    let mut postponed_implicit = Vec::new();
+    let mut postponed_ho = Vec::new();
+    for (i, p) in infos.iter().enumerate() {
+        let (x, y) = (a1[i], a2[i]);
+        if p.dep_ho_out || p.ho_out {
+            postponed_ho.push(i);
+        } else if p.bi == BinderInfo::Default {
+            if p.is_prop
+                && !(is_abstracted_unassigned_mvar(chk, x) || is_abstracted_unassigned_mvar(chk, y))
+            {
+                continue;
+            }
+            if !is_expr_def_eq_aux(chk, x, y)? {
+                return Ok(false);
+            }
+        } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
+            let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
+                let cfg = implicit_config(chk.ctx.config());
+                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+            } else {
+                is_expr_def_eq_aux(chk, x, y)?
+            };
+            if !ok {
+                return Ok(false);
+            }
+        } else {
+            if p.is_prop
+                && !(is_abstracted_unassigned_mvar(chk, x) || is_abstracted_unassigned_mvar(chk, y))
+            {
+                continue;
+            }
+            postponed_implicit.push(i);
+        }
+    }
+    for i in infos.len()..a1.len() {
+        if !is_expr_def_eq_aux(chk, a1[i], a2[i])? {
+            return Ok(false);
+        }
+    }
+    for i in postponed_implicit {
+        let (x, y) = (a1[i], a2[i]);
+        let p = infos[i];
+        if p.bi == BinderInfo::InstImplicit {
+            try_synth_pending(chk, x)?;
+            try_synth_pending(chk, y)?;
+        }
+        let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
+            let cfg = implicit_config(chk.ctx.config());
+            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+        } else if respect {
+            is_expr_def_eq_aux(chk, x, y)?
+        } else {
+            let cfg = infer_type_config(chk.ctx.config());
+            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    for i in postponed_ho {
+        let (x, y) = (a1[i], a2[i]);
+        let p = infos[i];
+        let ok = if respect && (p.is_instance || bump) {
+            let cfg = implicit_config(chk.ctx.config());
+            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+        } else if !respect && p.is_instance {
+            let cfg = infer_type_config(chk.ctx.config());
+            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+        } else {
+            is_expr_def_eq_aux(chk, x, y)?
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `isDefEqProj t s`
+fn is_def_eq_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    match (chk.st.expr_view(t), chk.st.expr_view(s)) {
+        (ExprView::Proj(m, i, x), ExprView::Proj(n, j, y)) => {
+            let from_class = C::is_class(chk, m);
+            let structs =
+                |chk: &mut Checker<'_, C>, f: &dyn Fn(&mut Checker<'_, C>) -> R<bool>| -> R<bool> {
+                    if from_class {
+                        let cfg = implicit_config(chk.ctx.config());
+                        C::with_config(chk, cfg, |chk| f(chk))
+                    } else {
+                        f(chk)
+                    }
+                };
+            if chk.ctx.config().in_type_class_resolution || !chk.ctx.flags().lazy_proj_delta {
+                if !(i == j && m == n) {
+                    return Ok(false);
+                }
+                return structs(chk, &|chk| is_expr_def_eq_aux(chk, x, y));
+            }
+            if i == j && m == n {
+                return structs(chk, &|chk| is_def_eq_proj_delta(chk, x, y, i));
+            }
+            Ok(false)
+        }
+        (ExprView::Proj(sn, 0, x), _) => is_def_eq_singleton(chk, sn, x, s),
+        (_, ExprView::Proj(sn, 0, y)) => is_def_eq_singleton(chk, sn, y, t),
+        _ => Ok(false),
+    }
+}
+
+/// `isDefEqProj.isDefEqSingleton structName s v`: `(?m …).1 =?= v` as `?m … =?= ⟨v⟩` for a
+/// non-recursive structure with one field that is not a class.
+fn is_def_eq_singleton<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    sn: NameId,
+    s: ExprId,
+    v: ExprId,
+) -> R<bool> {
+    if C::is_class(chk, sn) {
+        return Ok(false);
+    }
+    let Some(info) = chk.find_or_load_const(sn) else {
+        return Ok(false);
+    };
+    let ConstantInfo::Induct(iv) = &*info else {
+        return Ok(false);
+    };
+    if iv.is_rec || iv.ctors.len() != 1 || iv.num_indices != 0 {
+        return Ok(false);
+    }
+    let ctor = iv.ctors[0];
+    let Some(ci) = chk.find_or_load_const(ctor) else {
+        return Ok(false);
+    };
+    let ConstantInfo::Ctor(cv) = &*ci else {
+        return Ok(false);
+    };
+    if cv.num_fields != 1 {
+        return Ok(false);
+    }
+    let st = chk.infer(s)?;
+    let st = chk.whnf(st)?;
+    let (stf, starg) = spine(chk, st);
+    let ExprView::Const(c, ls) = chk.st.expr_view(stf) else {
+        return Ok(false);
+    };
+    if c != sn {
+        return Ok(false);
+    }
+    let s = chk.whnf(s)?;
+    let sf = chk.st.app_head(s);
+    if !is_mvar(chk, sf) {
+        return Ok(false);
+    }
+    if !chk.ctx.mctx().decl(sf).is_some_and(|d| d.assignable) {
+        return Ok(false);
+    }
+    let ctor_e = chk.st.mk_const(ctor, ls);
+    let app = chk.st.mk_apps(ctor_e, &starg);
+    let app = chk.st.mk_app(app, v);
+    process_assignment_prime(chk, s, app)
+}
+
+/// `projectCore? e i`: the field of a constructor application.
+fn project_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, i: u32) -> Option<ExprId> {
+    let (f, args) = spine(chk, e);
+    let (cv, _) = ctor_of(chk, f)?;
+    args.get((cv.num_params + i) as usize).copied()
+}
+
+/// What `isDefEqDeltaStep` answers.
+enum DeltaStep {
+    Eq,
+    Unknown,
+    Cont(ExprId, ExprId),
+    Diff(ExprId, ExprId),
+}
+
+/// `isDefEqProjDelta t s i`
+fn is_def_eq_proj_delta<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+    s: ExprId,
+    i: u32,
+) -> R<bool> {
+    let mut t = whnf_core(chk, t)?;
+    let mut s = whnf_core(chk, s)?;
+    if is_def_eq_quick(chk, t, s)? == LB::True {
+        return Ok(true);
+    }
+    loop {
+        match is_def_eq_delta_step(chk, t, s)? {
+            DeltaStep::Cont(t2, s2) => {
+                t = t2;
+                s = s2;
+            }
+            DeltaStep::Eq => return Ok(true),
+            DeltaStep::Unknown => break,
+            DeltaStep::Diff(t2, s2) => {
+                t = t2;
+                s = s2;
+                break;
+            }
+        }
+    }
+    // `tryReduceProjs`
+    match (project_core(chk, t, i), project_core(chk, s, i)) {
+        (Some(a), Some(b)) => is_expr_def_eq_aux(chk, a, b),
+        _ => is_expr_def_eq_aux(chk, t, s),
+    }
+}
+
+/// `isDeltaCandidate? t`: the constant at `t`'s head, unless it is a definition that may not
+/// unfold (or a theorem, below `all`).
+fn delta_candidate<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+) -> Option<(NameId, ReducibilityHints, bool)> {
+    let (c, _) = const_head(chk, t)?;
+    let info = chk.find_or_load_const(c)?;
+    match &*info {
+        ConstantInfo::Thm(_) => (chk.ctx.config().transparency == Transparency::All).then_some((
+            c,
+            ReducibilityHints::Opaque,
+            false,
+        )),
+        ConstantInfo::Defn(d) => {
+            let hints = d.hints;
+            C::unfold_ok(&chk.ctx, &chk.st, &info).then_some((c, hints, true))
+        }
+        _ => Some((c, ReducibilityHints::Opaque, false)),
+    }
+}
+
+/// `ReducibilityHints.lt a b`
+fn hints_lt(a: ReducibilityHints, b: ReducibilityHints) -> bool {
+    use ReducibilityHints::*;
+    match (a, b) {
+        (Abbrev, Abbrev) => false,
+        (Abbrev, _) => true,
+        (Regular(d1), Regular(d2)) => d1 < d2,
+        (Regular(_), Opaque) => true,
+        _ => false,
+    }
+}
+
+/// `compare a b` on hints (`ReducibilityHints.compare`).
+fn hints_cmp(a: ReducibilityHints, b: ReducibilityHints) -> std::cmp::Ordering {
+    use std::cmp::Ordering::*;
+    if hints_lt(a, b) {
+        Less
+    } else if hints_lt(b, a) {
+        Greater
+    } else {
+        Equal
+    }
+}
+
+/// `isDefEqDeltaStep t s`
+fn is_def_eq_delta_step<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+    s: ExprId,
+) -> R<DeltaStep> {
+    let k = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| -> R<DeltaStep> {
+        let t = whnf_core(chk, t)?;
+        let s = whnf_core(chk, s)?;
+        Ok(match is_def_eq_quick(chk, t, s)? {
+            LB::True => DeltaStep::Eq,
+            LB::False => DeltaStep::Diff(t, s),
+            LB::Undef => DeltaStep::Cont(t, s),
+        })
+    };
+    let unfold_both = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| -> R<DeltaStep> {
+        match unfold_definition(chk, t)? {
+            None => match unfold_definition(chk, s)? {
+                None => Ok(DeltaStep::Unknown),
+                Some(s) => k(chk, t, s),
+            },
+            Some(t) => match unfold_definition(chk, s)? {
+                None => k(chk, t, s),
+                Some(s) => k(chk, t, s),
+            },
+        }
+    };
+    let ti = delta_candidate(chk, t);
+    let si = delta_candidate(chk, s);
+    match (ti, si) {
+        (None, None) => Ok(DeltaStep::Unknown),
+        (Some(_), None) => match unfold_definition(chk, t)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(t) => k(chk, t, s),
+        },
+        (None, Some(_)) => match unfold_definition(chk, s)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(s) => k(chk, t, s),
+        },
+        (Some((tn, th, _)), Some((sn, sh, _))) => match hints_cmp(th, sh) {
+            std::cmp::Ordering::Less => match unfold_definition(chk, t)? {
+                None => Ok(DeltaStep::Unknown),
+                Some(t) => k(chk, t, s),
+            },
+            std::cmp::Ordering::Greater => match unfold_definition(chk, s)? {
+                None => Ok(DeltaStep::Unknown),
+                Some(s) => k(chk, t, s),
+            },
+            std::cmp::Ordering::Equal => {
+                if tn == sn
+                    && matches!(chk.st.expr_view(t), ExprView::App(..))
+                    && matches!(chk.st.expr_view(s), ExprView::App(..))
+                    && try_heuristic(chk, t, s)?
+                {
+                    return Ok(DeltaStep::Eq);
+                }
+                unfold_both(chk, t, s)
+            }
+        },
+    }
+}
+
+/// `isNonTrivialRegular info`
+fn is_non_trivial_regular<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId) -> R<bool> {
+    let Some(info) = chk.find_or_load_const(c) else {
+        return Ok(false);
+    };
+    let ConstantInfo::Defn(d) = &*info else {
+        return Ok(false);
+    };
+    match d.hints {
+        ReducibilityHints::Regular(h) => {
+            if h > 2 {
+                return Ok(true);
+            }
+            let mut v = d.value;
+            loop {
+                match chk.st.expr_view(v) {
+                    ExprView::MData(_, x) | ExprView::Lam(_, _, x, _) => v = x,
+                    _ => break,
+                }
+            }
+            Ok(!is_simple(chk, v, true))
+        }
+        ReducibilityHints::Abbrev => {
+            let Some(pi) = C::projection_info(chk, c) else {
+                return Ok(false);
+            };
+            Ok(pi.from_class
+                && chk.ctx.flags().reducible_class_field
+                && chk.ctx.config().transparency == Transparency::Reducible)
+        }
+        ReducibilityHints::Opaque => Ok(false),
+    }
+}
+
+/// `isNonTrivialRegular.isSimple e allowApp`
+fn is_simple<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, allow_app: bool) -> bool {
+    match chk.st.expr_view(e) {
+        ExprView::BVar(_)
+        | ExprView::Sort(_)
+        | ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_)
+        | ExprView::FVar(_)
+        | ExprView::MVar(_) => true,
+        ExprView::App(f, a) => {
+            allow_app && is_simple(chk, a, false) && is_simple(chk, f, allow_app)
+        }
+        ExprView::Proj(_, _, b) => is_simple(chk, b, false),
+        ExprView::MData(_, b) => is_simple(chk, b, allow_app),
+        _ => false,
+    }
+}
+
+/// `tryHeuristic t s`: `f a₁ … aₙ =?= f b₁ … bₙ` by the arguments, then the universe levels.
+fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    let (tf, ta) = spine(chk, t);
+    let (sf, sa) = spine(chk, s);
+    let ExprView::Const(c, tl) = chk.st.expr_view(tf) else {
+        return Ok(false);
+    };
+    let ExprView::Const(_, sl) = chk.st.expr_view(sf) else {
+        return Ok(false);
+    };
+    let is_defn = chk
+        .find_or_load_const(c)
+        .is_some_and(|i| matches!(&*i, ConstantInfo::Defn(_)));
+    if !is_defn {
+        return Ok(false);
+    }
+    if !(is_non_trivial_regular(chk, c)? || C::is_matcher(chk, c))
+        && !(has_expr_mvar(chk, t) || has_expr_mvar(chk, s))
+    {
+        return Ok(false);
+    }
+    let (tl, sl) = (chk.st.levels(tl).to_vec(), chk.st.levels(sl).to_vec());
+    check_point(chk, |chk| {
+        Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &tl, &sl)?)
+    })
+}
+
+/// `isDefEqDelta t s` and the strategies it picks between (`unfoldBothDefEq`,
+/// `unfoldNonProjFnDefEq`, `unfoldReducibleDefEq`, `unfoldDefEq`, `unfoldComparingHeadsDefEq`).
+fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    let ti = delta_candidate(chk, t);
+    let si = delta_candidate(chk, s);
+    match (ti, si) {
+        (None, None) => Ok(LB::Undef),
+        (Some(_), None) => match unfold_definition(chk, t)? {
+            None => Ok(LB::Undef),
+            Some(t) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+        },
+        (None, Some(_)) => match unfold_definition(chk, s)? {
+            None => Ok(LB::Undef),
+            Some(s) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+        },
+        (Some((tn, th, _)), Some((sn, sh, _))) => {
+            if tn == sn {
+                unfold_both_def_eq(chk, t, s)
+            } else {
+                unfold_non_proj_fn_def_eq(chk, (tn, th), (sn, sh), t, s)
+            }
+        }
+    }
+}
+
+/// `unfold e failK successK` where both continuations compare: the comparison of the unfolded
+/// term, or `failK`.
+fn unfold_then<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    fail: impl FnOnce(&mut Checker<'_, C>) -> R<LB>,
+    success: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<LB>,
+) -> R<LB> {
+    match unfold_definition(chk, e)? {
+        Some(x) => success(chk, x),
+        None => fail(chk),
+    }
+}
+
+/// `unfoldBothDefEq fn t s`
+fn unfold_both_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    match (chk.st.expr_view(t), chk.st.expr_view(s)) {
+        (ExprView::Const(_, l1), ExprView::Const(_, l2)) => {
+            let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
+            if is_list_level_def_eq(chk, &l1, &l2)? {
+                return Ok(LB::True);
+            }
+            unfold_then(
+                chk,
+                t,
+                |_| Ok(LB::Undef),
+                |chk, t| {
+                    unfold_then(
+                        chk,
+                        s,
+                        |_| Ok(LB::Undef),
+                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                    )
+                },
+            )
+        }
+        (ExprView::App(..), ExprView::App(..)) => {
+            if try_heuristic(chk, t, s)? {
+                return Ok(LB::True);
+            }
+            unfold_then(
+                chk,
+                t,
+                |chk| {
+                    unfold_then(
+                        chk,
+                        s,
+                        |_| Ok(LB::Undef),
+                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                    )
+                },
+                |chk, t| {
+                    unfold_then(
+                        chk,
+                        s,
+                        |chk| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                        |chk, s| Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+                    )
+                },
+            )
+        }
+        _ => Ok(LB::False),
+    }
+}
+
+fn same_head_symbol<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+    match (const_head(chk, t), const_head(chk, s)) {
+        (Some((a, _)), Some((b, _))) => a == b,
+        _ => false,
+    }
+}
+
+/// `unfoldComparingHeadsDefEq tInfo sInfo t s`
+fn unfold_comparing_heads<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    match unfold_definition(chk, t)? {
+        None => match unfold_definition(chk, s)? {
+            None => Ok(LB::Undef),
+            Some(s2) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+        },
+        Some(t2) => {
+            if same_head_symbol(chk, t2, s) {
+                return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
+            }
+            match unfold_definition(chk, s)? {
+                None => Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+                Some(s2) => {
+                    if same_head_symbol(chk, t, s2) {
+                        Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?))
+                    } else {
+                        Ok(LB::of(is_expr_def_eq_aux(chk, t2, s2)?))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `unfoldDefEq tInfo sInfo t s`
+fn unfold_def_eq<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    th: ReducibilityHints,
+    sh: ReducibilityHints,
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    if !has_expr_mvar(chk, t) && !has_expr_mvar(chk, s) {
+        if hints_lt(th, sh) {
+            return unfold_then(
+                chk,
+                t,
+                |chk| unfold_comparing_heads(chk, t, s),
+                |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+            );
+        }
+        if hints_lt(sh, th) {
+            return unfold_then(
+                chk,
+                s,
+                |chk| unfold_comparing_heads(chk, t, s),
+                |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+            );
+        }
+    }
+    unfold_comparing_heads(chk, t, s)
+}
+
+/// `unfoldReducibleDefEq tInfo sInfo t s`
+fn unfold_reducible_def_eq<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    (tn, th): (NameId, ReducibilityHints),
+    (sn, sh): (NameId, ReducibilityHints),
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    if chk.ctx.config().transparency == Transparency::Reducible {
+        return unfold_def_eq(chk, th, sh, t, s);
+    }
+    let tr = C::is_reducible(chk, tn);
+    let sr = C::is_reducible(chk, sn);
+    if tr && !sr {
+        return unfold_then(
+            chk,
+            t,
+            |chk| unfold_def_eq(chk, th, sh, t, s),
+            |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+        );
+    }
+    if !tr && sr {
+        return unfold_then(
+            chk,
+            s,
+            |chk| unfold_def_eq(chk, th, sh, t, s),
+            |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+        );
+    }
+    unfold_def_eq(chk, th, sh, t, s)
+}
+
+/// `unfoldNonProjFnDefEq.packedInstanceOf? projInfo? e declName`
+fn packed_instance_of<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    proj: Option<crate::ProjInfo>,
+    e: ExprId,
+    decl: NameId,
+) -> R<Option<ExprId>> {
+    let Some(p) = proj else {
+        return Ok(None);
+    };
+    if !p.from_class {
+        return Ok(None);
+    }
+    let Some(e) = unfold_definition(chk, e)? else {
+        return Ok(None);
+    };
+    let e = whnf_core(chk, e)?;
+    let Some((c, _)) = const_head(chk, e) else {
+        return Ok(None);
+    };
+    if c == decl {
+        return Ok(Some(e));
+    }
+    let p2 = C::projection_info(chk, c);
+    packed_instance_of(chk, p2, e, decl)
+}
+
+/// `unfoldNonProjFnDefEq tInfo sInfo t s`
+fn unfold_non_proj_fn_def_eq<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ti: (NameId, ReducibilityHints),
+    si: (NameId, ReducibilityHints),
+    t: ExprId,
+    s: ExprId,
+) -> R<LB> {
+    let tp = C::projection_info(chk, ti.0);
+    let sp = C::projection_info(chk, si.0);
+    if let Some(t2) = packed_instance_of(chk, tp, t, si.0)? {
+        return Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?));
+    }
+    if let Some(s2) = packed_instance_of(chk, sp, s, ti.0)? {
+        return Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?));
+    }
+    match (tp, sp) {
+        (Some(_), None) => unfold_then(
+            chk,
+            s,
+            |chk| unfold_def_eq(chk, ti.1, si.1, t, s),
+            |chk, s2| Ok(LB::of(is_expr_def_eq_aux(chk, t, s2)?)),
+        ),
+        (None, Some(_)) => unfold_then(
+            chk,
+            t,
+            |chk| unfold_def_eq(chk, ti.1, si.1, t, s),
+            |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
+        ),
+        _ => unfold_reducible_def_eq(chk, ti, si, t, s),
+    }
+}
+
+#[allow(dead_code)]
+fn _uses(chk: &mut Checker<'_, impl ArenaCtx>, e: ExprId) {
+    let _ = foreign_index(chk, e);
+    let _ = head_beta(chk, e);
+    let _ = at_least(chk, Transparency::Default, |_| Ok(()));
+}

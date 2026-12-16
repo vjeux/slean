@@ -12,6 +12,7 @@ slean-init = { path = "../slean-init" }
 slean-hash = { path = "../slean-hash" }
 # Step 3 Phase 3.1.a: the shadows of whnfCore and whnf on the reference checker (whnf_shadow.rs).
 slean-kernel = { path = "../slean-kernel" }
+slean-meta-arena = { path = "../slean-meta-arena" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-term = { path = "../slean-term" }
 slean-record = { path = "../slean-record" }

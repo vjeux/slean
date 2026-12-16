@@ -1,0 +1,645 @@
+//! The native Meta engine of slean on `slean-term` (Step 3 Phase 3.1.d,
+//! slean/step3-phase31d-plan.md): the metavariables a question decoded, what the engine
+//! assigned them with an undo trail ([`MCtx::checkpoint`], [`MCtx::rollback`]), and Meta's
+//! definitional equality with metavariables over them ([`defeq::is_def_eq`]).
+//!
+//! The engine is Lean v4.36.0's Meta (`src/Lean/Meta/ExprDefEq.lean`, `LevelDefEq.lean`,
+//! `Offset.lean`, `FunInfo.lean`, and [`inst`], `instantiateMVars` of
+//! `src/Lean/MetavarContext.lean`; Copyright (c) 2019-2024 Microsoft Corporation and Lean FRO,
+//! LLC, Apache 2.0), step for step where metavariables are involved, so that it assigns what
+//! Meta would. A step outside its subset (instance synthesis, unification hints, postponed
+//! universe constraints, auxiliary metavariables, delayed assignments) declines: the caller
+//! answers the question the Lean way.
+//!
+//! Nothing here knows Lean's objects: whoever decodes a question into the checker's overlay
+//! describes its metavariables ([`MVarDecl`], [`LMVarDecl`]) and implements [`ArenaCtx`].
+
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+mod assign;
+pub mod defeq;
+mod funinfo;
+mod level;
+mod offset;
+
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_kernel::ctx::ReduceCtx;
+use slean_kernel::{Checker, Failure, KernelError, R};
+use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
+
+/// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
+/// < implicit < default < all`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Transparency {
+    /// Nothing unfolds.
+    None,
+    /// `@[reducible]` constants.
+    Reducible,
+    /// Reducible and `@[instance_reducible]` constants.
+    Instances,
+    /// Reducible, `@[instance_reducible]` and `@[implicit_reducible]` constants.
+    Implicit,
+    /// Everything but `@[irreducible]` constants.
+    Default,
+    /// Everything.
+    All,
+}
+
+/// Meta's `ProjReductionKind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjMode {
+    /// `no`
+    No,
+    /// `yes`: the structure reduced by `whnfCore`.
+    Yes,
+    /// `yesWithDelta`: by `whnf`.
+    YesWithDelta,
+    /// `yesWithDeltaI`: by `whnfAtMostI`.
+    YesWithDeltaI,
+}
+
+/// The part of Meta's `Config` (and `Context`) definitional equality reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    /// `transparency`
+    pub transparency: Transparency,
+    /// `beta`, `iota`, `zeta`, `zetaHave`, `zetaDelta`, `zetaUnused`
+    pub beta: bool,
+    /// See `beta`.
+    pub iota: bool,
+    /// See `beta`.
+    pub zeta: bool,
+    /// See `beta`.
+    pub zeta_have: bool,
+    /// See `beta`.
+    pub zeta_delta: bool,
+    /// See `beta`.
+    pub zeta_unused: bool,
+    /// `proj`
+    pub proj: ProjMode,
+    /// `etaStruct`: 0 `all`, 1 `notClasses`, 2 `none`.
+    pub eta_struct: u8,
+    /// `proofIrrelevance`
+    pub proof_irrelevance: bool,
+    /// `assignSyntheticOpaque`
+    pub assign_synthetic_opaque: bool,
+    /// `foApprox`, `constApprox`, `quasiPatternApprox`
+    pub fo_approx: bool,
+    /// See `fo_approx`.
+    pub const_approx: bool,
+    /// See `fo_approx`.
+    pub quasi_pattern_approx: bool,
+    /// `isDefEqStuckEx`
+    pub is_def_eq_stuck_ex: bool,
+    /// `offsetCnstrs`
+    pub offset_cnstrs: bool,
+    /// The context's `inTypeClassResolution`.
+    pub in_type_class_resolution: bool,
+    /// The context's `univApprox`.
+    pub univ_approx: bool,
+}
+
+impl Config {
+    /// The context's `univApprox`.
+    pub fn univ_approx(&self) -> bool {
+        self.univ_approx
+    }
+}
+
+/// The option flags definitional equality reads (`getOptionFlags`, `backward.*`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Flags {
+    /// `backward.isDefEq.respectTransparency`
+    pub respect_transparency: bool,
+    /// `backward.isDefEq.implicitBump`
+    pub implicit_bump: bool,
+    /// `backward.isDefEq.respectTransparency.types`
+    pub respect_transparency_types: bool,
+    /// `backward.isDefEq.respectTransparency.instanceSearchTypes`
+    pub respect_transparency_instance_search_types: bool,
+    /// `backward.isDefEq.lazyWhnfCore`
+    pub lazy_whnf_core: bool,
+    /// `backward.isDefEq.lazyProjDelta`
+    pub lazy_proj_delta: bool,
+    /// `backward.isDefEq.throwOnStuckAfterApp`
+    pub throw_on_stuck_after_app: bool,
+    /// `backward.whnf.reducibleClassField`
+    pub reducible_class_field: bool,
+}
+
+/// Meta's `MetavarKind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MVarKind {
+    /// `natural`
+    Natural,
+    /// `synthetic`
+    Synthetic,
+    /// `syntheticOpaque`
+    SyntheticOpaque,
+}
+
+/// `ProjectionFunctionInfo`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProjInfo {
+    /// The structure's constructor.
+    pub ctor: NameId,
+    /// Its number of parameters.
+    pub num_params: u32,
+    /// The field's index.
+    pub i: u32,
+    /// The structure is a class.
+    pub from_class: bool,
+}
+
+/// A question the engine cannot answer as Lean would (outside its subset): the caller answers it
+/// the Lean way.
+pub fn decline<T>(why: &'static str) -> R<T> {
+    Err(Box::new(KernelError {
+        failure: Failure::Decline,
+        msg: why.to_string(),
+        detail: None,
+    }))
+}
+
+/// An unassigned expression metavariable of a question.
+#[derive(Clone, Debug)]
+pub struct MVarDecl {
+    /// The metavariable as a term of the checker's overlay.
+    pub term: ExprId,
+    /// Its type.
+    pub ty: ExprId,
+    /// Meta's `isAssignable`: not read-only (its depth is the context's) and not synthetic
+    /// opaque (unless `assignSyntheticOpaque`).
+    pub assignable: bool,
+    /// The foreign free variables (their indices, without [`FOREIGN_FVAR`]) of its local
+    /// context: the ones a value may mention.
+    pub scope: FxHashSet<u32>,
+    /// Its kind.
+    pub kind: MVarKind,
+    /// Its depth is the context's (not read-only).
+    pub depth_ok: bool,
+    /// `numScopeArgs`
+    pub num_scope_args: u32,
+    /// Its type is a class (`MVarId.isInstanceTyped`).
+    pub instance_typed: bool,
+}
+
+/// An unassigned universe metavariable of a question.
+#[derive(Clone, Copy, Debug)]
+pub struct LMVarDecl {
+    /// The metavariable as a level of the checker's overlay.
+    pub level: LevelId,
+    /// Not read-only (`LMVarId.isReadOnly`: its depth below `levelAssignDepth`).
+    pub assignable: bool,
+    /// Its depth (`LMVarId.getLevel`).
+    pub depth: u32,
+}
+
+/// The metavariable context of one question: its unassigned metavariables and what the engine
+/// assigned them, newest last.
+#[derive(Default, Debug)]
+pub struct MCtx {
+    mvars: Vec<MVarDecl>,
+    lmvars: Vec<LMVarDecl>,
+    by_term: FxHashMap<ExprId, usize>,
+    by_level: FxHashMap<LevelId, usize>,
+    evalue: FxHashMap<ExprId, ExprId>,
+    lvalue: FxHashMap<LevelId, LevelId>,
+    /// The assigned metavariables in order: [`MCtx::rollback`] unassigns a suffix.
+    etrail: Vec<ExprId>,
+    ltrail: Vec<LevelId>,
+    /// The fresh names Meta would have taken from its name generator so far (free variables of
+    /// binders it opened, metavariables it made): the generator's index advances by this much.
+    pub fresh_names: u64,
+    /// Meta's name generator (`Core.State.ngen`): global to the question, never rolled back
+    /// nor restored with a snapshot (names are never reused across branches).
+    pub ngen: NameGen,
+    /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
+    pub mvar_counter: u64,
+    instance_typed: FxHashSet<ExprId>,
+}
+
+/// Meta's `NameGenerator`: `_uniq.N` names in `mkFreshId` order.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NameGen {
+    /// `namePrefix`
+    pub prefix: NameId,
+    /// `idx`: the next name's number.
+    pub idx: u64,
+}
+
+/// What [`MCtx::snapshot`] saves: the metavariable context but its name generator.
+#[derive(Clone, Debug)]
+pub struct Snap {
+    mvars_len: usize,
+    lmvars_len: usize,
+    evalue: FxHashMap<ExprId, ExprId>,
+    lvalue: FxHashMap<LevelId, LevelId>,
+    etrail: Vec<ExprId>,
+    ltrail: Vec<LevelId>,
+    mvar_counter: u64,
+    instance_typed: FxHashSet<ExprId>,
+}
+
+impl MCtx {
+    /// A context of the given unassigned metavariables, nothing assigned.
+    pub fn new(mvars: Vec<MVarDecl>, lmvars: Vec<LMVarDecl>) -> Self {
+        let by_term = mvars.iter().enumerate().map(|(i, d)| (d.term, i)).collect();
+        let by_level = lmvars
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (d.level, i))
+            .collect();
+        MCtx {
+            mvars,
+            lmvars,
+            by_term,
+            by_level,
+            ..Default::default()
+        }
+    }
+
+    /// The unassigned expression metavariables the context was made with.
+    pub fn decls(&self) -> &[MVarDecl] {
+        &self.mvars
+    }
+
+    /// The declaration of metavariable `e`.
+    pub fn decl(&self, e: ExprId) -> Option<&MVarDecl> {
+        self.by_term.get(&e).map(|&i| &self.mvars[i])
+    }
+
+    /// The index of metavariable `e`'s declaration.
+    pub fn decl_index(&self, e: ExprId) -> Option<usize> {
+        self.by_term.get(&e).copied()
+    }
+
+    /// What the engine assigned metavariable `e`.
+    pub fn value(&self, e: ExprId) -> Option<ExprId> {
+        self.evalue.get(&e).copied()
+    }
+
+    /// What the engine assigned universe metavariable `l`.
+    pub fn level_value(&self, l: LevelId) -> Option<LevelId> {
+        self.lvalue.get(&l).copied()
+    }
+
+    /// Whether nothing is assigned.
+    pub fn nothing_assigned(&self) -> bool {
+        self.etrail.is_empty() && self.ltrail.is_empty()
+    }
+
+    /// The assigned expression metavariables, oldest first.
+    pub fn assigned(&self) -> &[ExprId] {
+        &self.etrail
+    }
+
+    /// The metavariable context as it is now, for [`MCtx::restore`] in any order (a
+    /// `MetavarContext` value Meta switches between): declarations made since are dropped on
+    /// restore. The name generator is not part of it.
+    pub fn snapshot(&self) -> Snap {
+        Snap {
+            mvars_len: self.mvars.len(),
+            lmvars_len: self.lmvars.len(),
+            evalue: self.evalue.clone(),
+            lvalue: self.lvalue.clone(),
+            etrail: self.etrail.clone(),
+            ltrail: self.ltrail.clone(),
+            mvar_counter: self.mvar_counter,
+            instance_typed: self.instance_typed.clone(),
+        }
+    }
+
+    /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
+    pub fn restore(&mut self, snap: &Snap) {
+        for d in self.mvars.drain(snap.mvars_len..) {
+            self.by_term.remove(&d.term);
+        }
+        for d in self.lmvars.drain(snap.lmvars_len..) {
+            self.by_level.remove(&d.level);
+        }
+        self.evalue = snap.evalue.clone();
+        self.lvalue = snap.lvalue.clone();
+        self.etrail = snap.etrail.clone();
+        self.ltrail = snap.ltrail.clone();
+        self.mvar_counter = snap.mvar_counter;
+        self.instance_typed = snap.instance_typed.clone();
+    }
+
+    /// A fresh name from the generator (`mkFreshId`).
+    pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
+        let n = st.mk_name_num(self.ngen.prefix, self.ngen.idx);
+        self.ngen.idx += 1;
+        self.fresh_names += 1;
+        n
+    }
+
+    /// A name taken from the generator that is never materialized (a free variable's id
+    /// abstracted away before the result escapes).
+    pub fn bump_fresh(&mut self) {
+        self.ngen.idx += 1;
+        self.fresh_names += 1;
+    }
+
+    /// `mkFreshExprMVar ty kind` at the current depth, in the local context `scope`.
+    pub fn mk_fresh_expr_mvar<C: ReduceCtx>(
+        &mut self,
+        chk: &mut Checker<'_, C>,
+        ty: ExprId,
+        kind: MVarKind,
+        scope: FxHashSet<u32>,
+        num_scope_args: u32,
+    ) -> ExprId {
+        let n = self.fresh_name(&mut chk.st);
+        let term = chk.st.mk_mvar(n);
+        self.mvar_counter += 1;
+        self.by_term.insert(term, self.mvars.len());
+        self.mvars.push(MVarDecl {
+            term,
+            ty,
+            assignable: kind != MVarKind::SyntheticOpaque,
+            scope,
+            kind,
+            depth_ok: true,
+            num_scope_args,
+            instance_typed: false,
+        });
+        term
+    }
+
+    /// `mkFreshLevelMVar` at the current depth.
+    pub fn mk_fresh_level_mvar<C: ReduceCtx>(&mut self, chk: &mut Checker<'_, C>) -> LevelId {
+        let n = self.fresh_name(&mut chk.st);
+        let level = chk.st.mk_level_mvar(n);
+        self.by_level.insert(level, self.lmvars.len());
+        self.lmvars.push(LMVarDecl {
+            level,
+            assignable: true,
+            depth: 0,
+        });
+        level
+    }
+
+    /// `MVarId.markAsInstanceTyped`
+    pub fn mark_instance_typed(&mut self, m: ExprId) {
+        self.instance_typed.insert(m);
+        if let Some(&i) = self.by_term.get(&m) {
+            self.mvars[i].instance_typed = true;
+        }
+    }
+
+    /// A point [`MCtx::rollback`] goes back to (Meta's `checkpointDefEq` saves the context).
+    pub fn checkpoint(&self) -> usize {
+        (self.etrail.len() << 32) | self.ltrail.len()
+    }
+
+    /// Unassigns what was assigned since `checkpoint` returned `cp`.
+    pub fn rollback(&mut self, cp: usize) {
+        let (e, l) = (cp >> 32, cp & 0xffff_ffff);
+        for m in self.etrail.drain(e..) {
+            self.evalue.remove(&m);
+        }
+        for m in self.ltrail.drain(l..) {
+            self.lvalue.remove(&m);
+        }
+    }
+
+    fn assign(&mut self, m: ExprId, v: ExprId) {
+        debug_assert!(!self.evalue.contains_key(&m));
+        self.evalue.insert(m, v);
+        self.etrail.push(m);
+    }
+
+    fn assign_level(&mut self, m: LevelId, v: LevelId) {
+        debug_assert!(!self.lvalue.contains_key(&m));
+        self.lvalue.insert(m, v);
+        self.ltrail.push(m);
+    }
+
+    fn level_assignable(&self, l: LevelId) -> bool {
+        !self.lvalue.contains_key(&l) && self.level_decl_depth_ok(l)
+    }
+
+    /// The universe metavariable `l` is not read-only.
+    fn level_decl_depth_ok(&self, l: LevelId) -> bool {
+        self.by_level
+            .get(&l)
+            .is_some_and(|&i| self.lmvars[i].assignable)
+    }
+
+    /// The depth of universe metavariable `l` (0 when unknown).
+    fn level_depth(&self, l: LevelId) -> u32 {
+        self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)
+    }
+}
+
+/// A checker context with a native metavariable context and Meta's configuration: what the
+/// engine needs from whoever decoded the question.
+pub trait ArenaCtx: ReduceCtx {
+    /// The question's metavariable context.
+    fn mctx(&self) -> &MCtx;
+
+    /// The question's metavariable context, to assign.
+    fn mctx_mut(&mut self) -> &mut MCtx;
+
+    /// The current configuration.
+    fn config(&self) -> Config;
+
+    /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
+    /// were filled under: they are cleared when it changes).
+    fn with_config<T>(
+        chk: &mut Checker<'_, Self>,
+        cfg: Config,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T;
+
+    /// The option flags.
+    fn flags(&self) -> Flags;
+
+    /// `isReducible c`
+    fn is_reducible(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+
+    /// `getProjectionFnInfo? c`
+    fn projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<ProjInfo>;
+
+    /// `isClass env c` (a structure or inductive registered as a class).
+    fn is_class(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+
+    /// `getOutParamPositions? env c`
+    fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
+
+    /// `isMatcherCore env c`
+    fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+
+    /// Whether the environment has unification hints (`tryUnificationHints` could apply).
+    fn has_unification_hints(chk: &mut Checker<'_, Self>) -> bool;
+
+    /// `unfoldProjInstWhenInstances? e`
+    fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
+
+    /// Whether a unification hint may solve `t =?= s` (`tryUnificationHints`): a `false` the
+    /// engine reaches is then declined.
+    fn may_unify_by_hint(chk: &mut Checker<'_, Self>, t: ExprId, s: ExprId) -> bool;
+
+    /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
+    /// `_inaccessible`, `_patWithRef`).
+    fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
+
+    /// `(decls[j]).lctx.isSubPrefixOf (decls[i]).lctx xs` for the question's metavariables.
+    fn lctx_sub_prefix(chk: &mut Checker<'_, Self>, j: usize, i: usize, xs: &[ExprId]) -> bool;
+
+    /// Whether `let` declarations lie between the free variables `a` and `b` in the local
+    /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).
+    fn let_decls_between(chk: &mut Checker<'_, Self>, a: ExprId, b: ExprId) -> bool;
+
+    /// The projection function of field `i` of structure `induct` (`mkProjFn`), if it has one.
+    fn structure_field_projection(
+        chk: &mut Checker<'_, Self>,
+        induct: NameId,
+        i: u32,
+    ) -> Option<NameId>;
+
+    /// Whether `c` is an auxiliary parent projection (`getAuxParentProjectionInfo?`).
+    fn is_aux_parent_projection(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+
+    /// `f` at default transparency (`checkTypesAndAssign` compares types there).
+    fn at_default<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T {
+        let mut cfg = chk.ctx.config();
+        cfg.transparency = Transparency::Default;
+        Self::with_config(chk, cfg, f)
+    }
+}
+
+/// `f.betaRev args.reverse` (`Expr.betaRev`, no zeta, metadata dropped): `f` applied to `args`,
+/// its leading `fun`s instantiated.
+pub(crate) fn beta_rev<C: ReduceCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    args: &[ExprId],
+) -> ExprId {
+    let mut v = f;
+    let mut i = 0;
+    while i < args.len() {
+        match chk.st.expr_view(v) {
+            ExprView::Lam(_, _, body, _) => {
+                v = chk.instantiate_body(body, args[i]);
+                i += 1;
+            }
+            ExprView::MData(_, x) => v = x,
+            _ => break,
+        }
+    }
+    chk.st.mk_apps(v, &args[i..])
+}
+
+/// `instantiateLevelMVars` with the context's universe assignments.
+pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
+    if chk.ctx.mctx().ltrail.is_empty() || !chk.st.level(l).has_mvar() {
+        return l;
+    }
+    match chk.st.level_view(l) {
+        LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
+            Some(v) => inst_level(chk, v),
+            None => l,
+        },
+        LevelView::Succ(a) => {
+            let a = inst_level(chk, a);
+            chk.st.mk_succ(a)
+        }
+        LevelView::Max(a, b) => {
+            let (a, b) = (inst_level(chk, a), inst_level(chk, b));
+            chk.st.mk_max(a, b)
+        }
+        LevelView::IMax(a, b) => {
+            let (a, b) = (inst_level(chk, a), inst_level(chk, b));
+            chk.st.mk_imax(a, b)
+        }
+        _ => l,
+    }
+}
+
+/// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
+/// its arguments, as Meta's is (`instantiateMVars` uses `betaRev` on an assigned head).
+pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if chk.ctx.mctx().nothing_assigned() {
+        return e;
+    }
+    let mut memo = FxHashMap::default();
+    inst_rec(chk, e, &mut memo)
+}
+
+fn inst_rec<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    memo: &mut FxHashMap<ExprId, ExprId>,
+) -> ExprId {
+    if !chk.st.expr(e).has_mvar() {
+        return e;
+    }
+    if let Some(&r) = memo.get(&e) {
+        return r;
+    }
+    let r = match chk.st.expr_view(e) {
+        ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
+            Some(v) => inst_rec(chk, v, memo),
+            None => e,
+        },
+        ExprView::Sort(l) => {
+            let l2 = inst_level(chk, l);
+            if l2 == l { e } else { chk.st.mk_sort(l2) }
+        }
+        ExprView::Const(c, ls) => {
+            let v: Vec<LevelId> = chk.st.levels(ls).to_vec();
+            let w: Vec<LevelId> = v.iter().map(|&l| inst_level(chk, l)).collect();
+            if v == w {
+                e
+            } else {
+                let ls = chk.st.intern_levels(&w);
+                chk.st.mk_const(c, ls)
+            }
+        }
+        ExprView::App(..) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            let args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
+            if let Some(v) = chk.ctx.mctx().value(f) {
+                let v = inst_rec(chk, v, memo);
+                beta_rev(chk, v, &args)
+            } else {
+                let f = inst_rec(chk, f, memo);
+                chk.st.mk_apps(f, &args)
+            }
+        }
+        ExprView::Lam(n, t, b, bi) => {
+            let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            chk.st.mk_lam(n, t, b, bi)
+        }
+        ExprView::Pi(n, t, b, bi) => {
+            let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            chk.st.mk_pi(n, t, b, bi)
+        }
+        ExprView::Let(n, t, v, b, nd) => {
+            let (t, v, b) = (
+                inst_rec(chk, t, memo),
+                inst_rec(chk, v, memo),
+                inst_rec(chk, b, memo),
+            );
+            chk.st.mk_let(n, t, v, b, nd)
+        }
+        ExprView::MData(m, x) => {
+            let x = inst_rec(chk, x, memo);
+            chk.st.mk_mdata(m, x)
+        }
+        ExprView::Proj(sn, i, x) => {
+            let x = inst_rec(chk, x, memo);
+            chk.st.mk_proj(sn, i, x)
+        }
+        _ => e,
+    };
+    memo.insert(e, r);
+    r
+}

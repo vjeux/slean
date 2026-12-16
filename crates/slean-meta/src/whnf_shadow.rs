@@ -186,15 +186,21 @@ struct MetaCtx {
     at_matcher: bool,
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
-    /// The unassigned metavariables decoded (expression and universe ones), and what the
-    /// shadow assigned them, newest last (an undo trail: `checkpoint` is its length).
-    mvars: Vec<MVarInfo>,
-    lmvars: Vec<LMVarInfo>,
-    eassign: Vec<(ExprId, ExprId)>,
-    lassign: Vec<(LevelId, LevelId)>,
-    /// The decoded free variables' `FVarId`s, by index (a metavariable's local context is
-    /// asked about them).
+    /// The native metavariable context: the unassigned metavariables decoded and what the
+    /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context.
+    arena: slean_meta_arena::MCtx,
+    mvar_ids: Vec<(ExprId, lean_types::lean::expr::MVarId)>,
+    mvar_lctxs: Vec<lean_types::lean::local_context::LocalContext>,
+    /// The decoded free variables' `FVarId`s, by index.
     fvar_objs: Vec<Obj>,
+    /// Meta's configuration and option flags as the native engine reads them.
+    acfg: slean_meta_arena::Config,
+    aflags: slean_meta_arena::Flags,
+    /// The head constants unification hints start with, and whether one starts otherwise;
+    /// Meta's `unificationHints` setting.
+    hint_heads: Vec<NameId>,
+    hint_other: bool,
+    acfg_hints: bool,
     /// Meta's `beta` and `iota`.
     beta: bool,
     iota: bool,
@@ -210,6 +216,355 @@ struct MetaCtx {
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
+}
+
+/// Lean's `TransparencyMode` as the native engine's.
+fn to_arena_transparency(t: crate::basic::TransparencyMode) -> slean_meta_arena::Transparency {
+    use crate::basic::TransparencyMode as T;
+    use slean_meta_arena::Transparency as A;
+    match t {
+        T::All => A::All,
+        T::Default => A::Default,
+        T::Reducible => A::Reducible,
+        T::Instances => A::Instances,
+        T::None => A::None,
+        T::Implicit => A::Implicit,
+    }
+}
+
+fn of_arena_transparency(t: slean_meta_arena::Transparency) -> crate::basic::TransparencyMode {
+    use crate::basic::TransparencyMode as T;
+    use slean_meta_arena::Transparency as A;
+    match t {
+        A::All => T::All,
+        A::Default => T::Default,
+        A::Reducible => T::Reducible,
+        A::Instances => T::Instances,
+        A::None => T::None,
+        A::Implicit => T::Implicit,
+    }
+}
+
+impl slean_meta_arena::ArenaCtx for MetaCtx {
+    fn mctx(&self) -> &slean_meta_arena::MCtx {
+        &self.arena
+    }
+
+    fn mctx_mut(&mut self) -> &mut slean_meta_arena::MCtx {
+        &mut self.arena
+    }
+
+    fn config(&self) -> slean_meta_arena::Config {
+        let mut c = self.acfg;
+        c.transparency = to_arena_transparency(self.transparency);
+        c.zeta = self.zeta;
+        c.zeta_delta = self.zeta_delta;
+        c.beta = self.beta;
+        c.iota = self.iota;
+        c.eta_struct = self.eta_struct;
+        c.proj = match self.proj {
+            ProjMode::No => slean_meta_arena::ProjMode::No,
+            ProjMode::WhnfCore => slean_meta_arena::ProjMode::Yes,
+            ProjMode::Whnf => slean_meta_arena::ProjMode::YesWithDelta,
+            ProjMode::AtMostInstances => slean_meta_arena::ProjMode::YesWithDeltaI,
+        };
+        c
+    }
+
+    fn with_config<T>(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        cfg: slean_meta_arena::Config,
+        f: impl FnOnce(&mut slean_kernel::Checker<'_, Self>) -> T,
+    ) -> T {
+        let old = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx);
+        if old == cfg {
+            return f(chk);
+        }
+        let set = |ctx: &mut MetaCtx, c: slean_meta_arena::Config| {
+            ctx.acfg = c;
+            ctx.transparency = of_arena_transparency(c.transparency);
+            ctx.zeta = c.zeta;
+            ctx.zeta_delta = c.zeta_delta;
+            ctx.beta = c.beta;
+            ctx.iota = c.iota;
+            ctx.eta_struct = c.eta_struct;
+            ctx.proj = match c.proj {
+                slean_meta_arena::ProjMode::No => ProjMode::No,
+                slean_meta_arena::ProjMode::Yes => ProjMode::WhnfCore,
+                slean_meta_arena::ProjMode::YesWithDelta => ProjMode::Whnf,
+                slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
+            };
+        };
+        set(&mut chk.ctx, cfg);
+        chk.ctx.unfold.borrow_mut().clear();
+        chk.clear_caches();
+        let r = f(chk);
+        set(&mut chk.ctx, old);
+        chk.ctx.unfold.borrow_mut().clear();
+        chk.clear_caches();
+        r
+    }
+
+    fn flags(&self) -> slean_meta_arena::Flags {
+        self.aflags
+    }
+
+    fn is_reducible(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let st = slean_env::reducibility_attrs::get_reducibility_status_core(&chk.ctx.env, &n);
+        st as u8 == 0
+    }
+
+    fn projection_info(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<slean_meta_arena::ProjInfo> {
+        use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let p = slean_core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), n)
+            .get()
+            .cloned()?;
+        let ctor = chk.ctx.name_id(&mut chk.st, p.ctor_name());
+        Some(slean_meta_arena::ProjInfo {
+            ctor,
+            num_params: p.num_params().to_u64().unwrap_or(0) as u32,
+            i: p.i().to_u64().unwrap_or(0) as u32,
+            from_class: p.from_class(),
+        })
+    }
+
+    fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        slean_env::class::is_class(chk.ctx.env.clone(), &n)
+    }
+
+    fn out_param_positions(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<Vec<u32>> {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        let pos = slean_env::class::get_out_param_positions_q(chk.ctx.env.clone(), &n);
+        pos.get().map(|a| {
+            a.iter()
+                .map(|k| k.to_u64().unwrap_or(u64::MAX) as u32)
+                .collect()
+        })
+    }
+
+    fn is_matcher(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        crate::imports::may_be_matcher_name(&n)
+            && crate::imports::get_matcher_info_q(&chk.ctx.env, &n).is_some()
+    }
+
+    fn has_unification_hints(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+        !chk.ctx.hint_heads.is_empty() || chk.ctx.hint_other
+    }
+
+    fn unfold_proj_inst(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<ExprId>> {
+        let mut args = Vec::new();
+        let f = chk.st.app_spine(e, &mut args);
+        let TExprView::Const(c, _) = chk.st.expr_view(f) else {
+            return Ok(None);
+        };
+        if args.is_empty() {
+            return Ok(None);
+        }
+        unfold_proj_inst(chk, e, c)
+    }
+
+    fn may_unify_by_hint(chk: &mut slean_kernel::Checker<'_, Self>, t: ExprId, s: ExprId) -> bool {
+        if !chk.ctx.acfg_unification_hints() {
+            return false;
+        }
+        if chk.ctx.hint_other {
+            return true;
+        }
+        let head = |chk: &slean_kernel::Checker<'_, Self>, e: ExprId| match chk
+            .st
+            .expr_view(chk.st.app_head(e))
+        {
+            TExprView::Const(c, _) => Some(c),
+            _ => None,
+        };
+        [t, s]
+            .into_iter()
+            .filter_map(|e| head(chk, e))
+            .any(|c| chk.ctx.hint_heads.contains(&c))
+    }
+
+    fn is_pattern_annotation(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        m: slean_term::MDataId,
+    ) -> bool {
+        let inacc = chk.st.mk_name_from_dotted("_inaccessible");
+        let pat = chk.st.mk_name_from_dotted("_patWithRef");
+        let kv = chk.st.mdata(m);
+        kv.0.len() == 1 && kv.0.iter().any(|(k, _)| *k == inacc || *k == pat)
+    }
+
+    fn lctx_sub_prefix(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        j: usize,
+        i: usize,
+        xs: &[ExprId],
+    ) -> bool {
+        let except: Vec<lean_types::lean::expr::FVarId> = xs
+            .iter()
+            .filter_map(|&x| match chk.st.expr_view(x) {
+                TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
+                    .ctx
+                    .fvar_objs
+                    .get((k & !FOREIGN_FVAR) as usize)
+                    .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone()),
+                _ => None,
+            })
+            .collect();
+        let (Some(l1), Some(l2)) = (chk.ctx.mvar_lctxs.get(j), chk.ctx.mvar_lctxs.get(i)) else {
+            return false;
+        };
+        lctx_is_sub_prefix_of(l1, l2, &except)
+    }
+
+    fn let_decls_between(chk: &mut slean_kernel::Checker<'_, Self>, a: ExprId, b: ExprId) -> bool {
+        let idx = |chk: &slean_kernel::Checker<'_, Self>, e: ExprId| match chk.st.expr_view(e) {
+            TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
+                .ctx
+                .fvar_objs
+                .get((k & !FOREIGN_FVAR) as usize)
+                .and_then(|o| {
+                    let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+                    lctx_index(&chk.ctx.lctx, id)
+                }),
+            _ => None,
+        };
+        let lo = idx(chk, a);
+        let hi = idx(chk, b);
+        let lo = lo.unwrap_or(usize::MAX);
+        let hi = hi.unwrap_or(usize::MAX);
+        lctx_has_let_between(&chk.ctx.lctx, lo, hi)
+    }
+
+    fn structure_field_projection(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        induct: NameId,
+        i: u32,
+    ) -> Option<NameId> {
+        let n = chk.ctx.name_obj(&chk.st, induct);
+        let fields = slean_env::structure::get_structure_fields(chk.ctx.env.clone(), n.clone());
+        let f = fields.iter().nth(i as usize)?.clone();
+        let fi = slean_env::structure::get_field_info_q(chk.ctx.env.clone(), n, f);
+        use lean_types::lean::structure::StructureFieldInfoApi as _;
+        let pf = fi.get()?.proj_fn().clone();
+        Some(chk.ctx.name_id(&mut chk.st, &pf))
+    }
+
+    fn is_aux_parent_projection(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        slean_core::proj_fns::get_aux_parent_projection_info_q(chk.ctx.env.clone(), n)
+            .get()
+            .is_some()
+    }
+}
+
+impl MetaCtx {
+    fn acfg_unification_hints(&self) -> bool {
+        self.acfg_hints
+    }
+}
+
+/// `LocalContext.isSubPrefixOf l1 l2 exceptFVars`: `l1`'s declarations (but those of
+/// `except`) are a subsequence of `l2`'s, in order.
+fn lctx_is_sub_prefix_of(
+    l1: &lean_types::lean::local_context::LocalContext,
+    l2: &lean_types::lean::local_context::LocalContext,
+    except: &[lean_types::lean::expr::FVarId],
+) -> bool {
+    let ids = |l: &lean_types::lean::local_context::LocalContext| -> Vec<Option<lean_types::lean::expr::FVarId>> {
+        lctx_decls(l)
+            .into_iter()
+            .map(|d| {
+                d.map(|d| match d.view() {
+                    LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                        fvar_id.clone()
+                    }
+                    LocalDeclView::_Phantom(..) => unreachable!(),
+                })
+            })
+            .collect()
+    };
+    let a1 = ids(l1);
+    let a2 = ids(l2);
+    let (mut i, mut j) = (0, 0);
+    while i < a1.len() {
+        let Some(d1) = &a1[i] else {
+            i += 1;
+            continue;
+        };
+        if except.iter().any(|x| x == d1) {
+            i += 1;
+            continue;
+        }
+        if j >= a2.len() {
+            return false;
+        }
+        match &a2[j] {
+            None => j += 1,
+            Some(d2) => {
+                if d1 == d2 {
+                    i += 1;
+                    j += 1;
+                } else {
+                    j += 1;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// The index of `id`'s declaration in `lctx`.
+fn lctx_index(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    id: &lean_types::lean::expr::FVarId,
+) -> Option<usize> {
+    lctx_decls(lctx).into_iter().position(|d| {
+        d.is_some_and(|d| match d.view() {
+            LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                fvar_id == id
+            }
+            LocalDeclView::_Phantom(..) => false,
+        })
+    })
+}
+
+/// Whether a `let` (not `nondep`) declaration of `lctx` lies strictly between the positions `lo`
+/// and `hi` (`usize::MAX`: after every declaration of `lctx`).
+fn lctx_has_let_between(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    lo: usize,
+    hi: usize,
+) -> bool {
+    if lo == usize::MAX {
+        return false;
+    }
+    lctx_decls(lctx).into_iter().enumerate().any(|(k, d)| {
+        k > lo && k < hi && d.is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { .. }))
+    })
+}
+
+/// The declarations of `lctx` in order (`None` for erased ones).
+fn lctx_decls(
+    lctx: &lean_types::lean::local_context::LocalContext,
+) -> Vec<Option<lean_types::lean::local_context::LocalDecl>> {
+    use lean_containers::PersistentArrayExt;
+    let ds = lctx.decls();
+    (0..PersistentArrayExt::size(ds))
+        .map(|i| PersistentArrayExt::get(ds, i).and_then(|d| d.get().cloned()))
+        .collect()
 }
 
 /// Meta's `ProjReductionKind`: `no`, `yes` (`whnfCore`), `yesWithDelta` (`whnf`),
@@ -291,40 +646,11 @@ impl ReduceCtx for MetaCtx {
     /// Metavariables Meta had assigned were decoded as their values: a value here is one the
     /// shadow assigned.
     fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
-        self.eassign
-            .iter()
-            .rev()
-            .find(|(k, _)| *k == m)
-            .map(|(_, v)| *v)
+        self.arena.value(m)
     }
 
     fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
-        self.mvars.iter().find(|i| i.term == m).map(|i| i.ty)
-    }
-
-    fn unify(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        t: ExprId,
-        s: ExprId,
-    ) -> slean_kernel::R<Option<bool>> {
-        unify::unify(chk, t, s)
-    }
-
-    fn unify_level(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        a: LevelId,
-        b: LevelId,
-    ) -> slean_kernel::R<Option<bool>> {
-        Ok(unify::unify_level(chk, a, b))
-    }
-
-    fn checkpoint(&mut self) -> usize {
-        (self.eassign.len() << 32) | self.lassign.len()
-    }
-
-    fn rollback(&mut self, cp: usize) {
-        self.eassign.truncate(cp >> 32);
-        self.lassign.truncate(cp & 0xffff_ffff);
+        self.arena.decl(m).map(|d| d.ty)
     }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
@@ -1330,11 +1656,51 @@ fn shadow_at(
         env: m.with_env_ref(|e| e.clone()),
         transparency: cfg.transparency(),
         at_matcher,
-        mvars: Vec::new(),
-        lmvars: Vec::new(),
-        eassign: Vec::new(),
-        lassign: Vec::new(),
+        arena: slean_meta_arena::MCtx::default(),
+        mvar_ids: Vec::new(),
+        mvar_lctxs: Vec::new(),
         fvar_objs: Vec::new(),
+        acfg: slean_meta_arena::Config {
+            transparency: to_arena_transparency(cfg.transparency()),
+            beta: cfg.beta(),
+            iota: cfg.iota(),
+            zeta: cfg.zeta(),
+            zeta_have: cfg.zeta_have(),
+            zeta_delta: cfg.zeta_delta(),
+            zeta_unused: cfg.zeta_unused(),
+            proj: match proj {
+                PK::No => slean_meta_arena::ProjMode::No,
+                PK::Yes => slean_meta_arena::ProjMode::Yes,
+                PK::YesWithDeltaI => slean_meta_arena::ProjMode::YesWithDeltaI,
+                _ => slean_meta_arena::ProjMode::YesWithDelta,
+            },
+            eta_struct: cfg.eta_struct() as u8,
+            proof_irrelevance: cfg.proof_irrelevance(),
+            assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
+            fo_approx: cfg.fo_approx(),
+            const_approx: cfg.const_approx(),
+            quasi_pattern_approx: cfg.quasi_pattern_approx(),
+            is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
+            offset_cnstrs: cfg.offset_cnstrs(),
+            in_type_class_resolution: m.context().in_type_class_resolution(),
+            univ_approx: m.context().univ_approx(),
+        },
+        aflags: {
+            let b = slean_core::rt::imports::option_flags_of_options(&m.inner().options());
+            slean_meta_arena::Flags {
+                respect_transparency: b & 0x001 != 0,
+                respect_transparency_types: b & 0x002 != 0,
+                respect_transparency_instance_search_types: b & 0x004 != 0,
+                implicit_bump: b & 0x008 != 0,
+                reducible_class_field: b & 0x010 != 0,
+                lazy_proj_delta: b & 0x020 != 0,
+                lazy_whnf_core: b & 0x040 != 0,
+                throw_on_stuck_after_app: b & 0x100 != 0,
+            }
+        },
+        hint_heads: Vec::new(),
+        hint_other: false,
+        acfg_hints: cfg.unification_hints(),
         proj: match proj {
             PK::No => ProjMode::No,
             PK::Yes => ProjMode::WhnfCore,
@@ -1389,13 +1755,66 @@ fn shadow_at(
             return Outcome::Skipped;
         };
         chk.ctx.fvars = decls;
-        chk.ctx.mvars = std::mem::take(&mut dec.mvars);
-        chk.ctx.lmvars = std::mem::take(&mut dec.lmvars);
+        // The unification hints' heads, as the checker's names.
+        let (heads, other) = crate::unification_hint::hint_root_heads(&chk.ctx.env);
+        chk.ctx.hint_heads = heads
+            .iter()
+            .map(|n| chk.ctx.name_id(&mut chk.st, n))
+            .collect();
+        chk.ctx.hint_other = other;
         chk.ctx.fvar_objs = dec.fvar_objs.clone();
+        // Each metavariable's scope: the decoded free variables its local context has.
+        let mut decls = Vec::with_capacity(dec.mvars.len());
+        let mut ids = Vec::with_capacity(dec.mvars.len());
+        let mut lctxs = Vec::with_capacity(dec.mvars.len());
+        for i in std::mem::take(&mut dec.mvars) {
+            let scope = dec
+                .fvar_objs
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| {
+                    let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+                    i.lctx.fvar_id_to_decl().find(id).is_some()
+                })
+                .map(|(k, _)| k as u32)
+                .collect();
+            decls.push(slean_meta_arena::MVarDecl {
+                term: i.term,
+                ty: i.ty,
+                assignable: i.assignable,
+                scope,
+                kind: match i.kind {
+                    0 => slean_meta_arena::MVarKind::Natural,
+                    1 => slean_meta_arena::MVarKind::Synthetic,
+                    _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                },
+                depth_ok: i.depth_ok,
+                num_scope_args: i.num_scope_args,
+                instance_typed: i.instance_typed,
+            });
+            ids.push((i.term, i.id));
+            lctxs.push(i.lctx);
+        }
+        let ldecls = std::mem::take(&mut dec.lmvars)
+            .into_iter()
+            .map(|i| slean_meta_arena::LMVarDecl {
+                level: i.level,
+                assignable: i.assignable,
+                depth: i.depth,
+            })
+            .collect();
+        chk.ctx.arena = slean_meta_arena::MCtx::new(decls, ldecls);
+        chk.ctx.mvar_ids = ids;
+        chk.ctx.mvar_lctxs = lctxs;
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
         if let Want::Bool(_, real) = want {
-            let res = chk.is_def_eq(id, rid);
+            // With metavariables: Meta's steps on the checker (slean-meta-arena), assigning.
+            let res = if class == Class::DefEqMVars {
+                slean_meta_arena::defeq::is_def_eq(chk, id, rid)
+            } else {
+                chk.is_def_eq(id, rid)
+            };
             let native_ns = t1.elapsed().as_nanos() as u64;
             // Both true with metavariables: each one decoded unassigned has the same value on
             // both sides afterwards (none, or equal up to metadata maps once instantiated).
@@ -1639,12 +2058,19 @@ struct MVarInfo {
     assignable: bool,
     lctx: lean_types::lean::local_context::LocalContext,
     id: lean_types::lean::expr::MVarId,
+    /// `MetavarKind` (0 natural, 1 synthetic, 2 syntheticOpaque), depth the context's,
+    /// `numScopeArgs`, `isInstanceTyped`.
+    kind: u8,
+    depth_ok: bool,
+    num_scope_args: u32,
+    instance_typed: bool,
 }
 
 /// An unassigned universe metavariable the shadow decoded.
 struct LMVarInfo {
     level: LevelId,
     assignable: bool,
+    depth: u32,
 }
 
 impl<'l> Dec<'l> {
@@ -1729,10 +2155,13 @@ impl<'l> Dec<'l> {
                     let depth = slean_data::vocab::metavar_context::find_level_depth_q(mctx, a0)
                         .get()
                         .cloned();
-                    let assignable = depth.is_some_and(|d| d >= *mctx.level_assign_depth());
+                    let assignable = depth
+                        .as_ref()
+                        .is_some_and(|d| *d >= *mctx.level_assign_depth());
                     self.lmvars.push(LMVarInfo {
                         level: id,
                         assignable,
+                        depth: depth.map_or(0, |d| d.to_u64().unwrap_or(0) as u32),
                     });
                 }
                 self.levels.insert(l.as_obj().addr(), id);
@@ -1816,7 +2245,10 @@ impl<'l> Dec<'l> {
                         }
                         let m = TExprView::MVar(self.name(st, mvar_id.as_obj()));
                         let mid = st.intern_expr(m);
+                        // A delayed-assigned metavariable gets no declaration: the engine declines
+                        // at it (`expandDelayedAssigned?`).
                         if !self.mvars.iter().any(|i| i.term == mid)
+                            && crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).is_none()
                             && let Some(d) = crate::meta_basic::mctx_find_decl(mctx, mvar_id)
                         {
                             use lean_types::lean::metavar_context::MetavarContextApi as _;
@@ -1824,8 +2256,11 @@ impl<'l> Dec<'l> {
                             let ty = d.r#type().clone();
                             // `MVarId.isReadOnlyOrSyntheticOpaque` (kind 2: syntheticOpaque).
                             let read_only = d.depth() != mctx.depth();
-                            let opaque = d.kind() as u8 == 2 && !self.assign_synthetic_opaque;
+                            let kind = d.kind() as u8;
+                            let opaque = kind == 2 && !self.assign_synthetic_opaque;
                             let info_lctx = d.lctx().clone();
+                            let num_scope_args = d.num_scope_args().to_u64().unwrap_or(0) as u32;
+                            let instance_typed = mctx.instance_typed_m_vars().contains(mvar_id);
                             if let Some(tid) = self.expr(st, ty.as_obj()) {
                                 self.mvars.push(MVarInfo {
                                     term: mid,
@@ -1833,6 +2268,10 @@ impl<'l> Dec<'l> {
                                     assignable: !read_only && !opaque,
                                     lctx: info_lctx,
                                     id: mvar_id.clone(),
+                                    kind,
+                                    depth_ok: !read_only,
+                                    num_scope_args,
+                                    instance_typed,
                                 });
                             }
                         }
@@ -2004,25 +2443,14 @@ fn assignment_differs(
     dec: &mut Dec<'_>,
     after: &lean_types::lean::metavar_context::MetavarContext,
 ) -> Option<String> {
-    let mvars: Vec<(ExprId, lean_types::lean::expr::MVarId)> = chk
-        .ctx
-        .mvars
-        .iter()
-        .map(|i| (i.term, i.id.clone()))
-        .collect();
+    let mvars: Vec<(ExprId, lean_types::lean::expr::MVarId)> = chk.ctx.mvar_ids.clone();
     // Meta's values, decoded with its context afterwards (their own metavariables instantiated).
     dec.mctx = Some(after.clone());
     dec.exprs.clear();
     for (term, id) in mvars {
         let real = crate::meta_basic::mctx_expr_assignment(after, &id).cloned();
         let delayed = crate::meta_basic::mctx_delayed_assignment(after, &id).is_some();
-        let native = chk
-            .ctx
-            .eassign
-            .iter()
-            .rev()
-            .find(|(k, _)| *k == term)
-            .map(|(_, v)| *v);
+        let native = chk.ctx.arena.value(term);
         let real = match real {
             Some(v) => match dec.expr(&mut chk.st, v.as_obj()) {
                 Some(x) => Some(x),
@@ -2031,7 +2459,7 @@ fn assignment_differs(
             None if delayed => return Some(format!("{}: REAL delayed", chk.pp(term))),
             None => None,
         };
-        let native = native.map(|v| unify::inst(chk, v));
+        let native = native.map(|v| slean_meta_arena::inst(chk, v));
         match (real, native) {
             (None, None) => {}
             (Some(r), Some(n)) if r == n || eq_mod_mdata(&chk.st, r, n) => {}
@@ -2049,374 +2477,4 @@ fn assignment_differs(
         }
     }
     None
-}
-
-/// Step 3 Phase 3.1.d step 2: metavariable assignment on the checker, a subset of Meta's
-/// `processAssignment` (`Lean/Meta/ExprDefEq.lean`) and `isLevelDefEqAux`
-/// (`Lean/Meta/LevelDefEq.lean`); anything outside it declines.
-mod unify {
-    use super::*;
-    use slean_kernel::Checker;
-    use slean_kernel::ctx::FOREIGN_FVAR;
-
-    type Chk<'a> = Checker<'a, MetaCtx>;
-
-    /// The decoded unassigned metavariable `e` is (its index), unless the shadow assigned it.
-    fn unassigned(chk: &Chk<'_>, e: ExprId) -> Option<usize> {
-        if chk.ctx.eassign.iter().any(|(k, _)| *k == e) {
-            return None;
-        }
-        chk.ctx.mvars.iter().position(|i| i.term == e)
-    }
-
-    fn assigned_value(chk: &Chk<'_>, e: ExprId) -> Option<ExprId> {
-        chk.ctx
-            .eassign
-            .iter()
-            .rev()
-            .find(|(k, _)| *k == e)
-            .map(|(_, v)| *v)
-    }
-
-    /// `instantiateLevelMVars` with the shadow's universe assignments.
-    pub(super) fn inst_level(chk: &mut Chk<'_>, l: LevelId) -> LevelId {
-        if chk.ctx.lassign.is_empty() || !chk.st.level(l).has_mvar() {
-            return l;
-        }
-        match chk.st.level_view(l) {
-            TLevelView::MVar(_) => match chk.ctx.lassign.iter().rev().find(|(k, _)| *k == l) {
-                Some(&(_, v)) => inst_level(chk, v),
-                None => l,
-            },
-            TLevelView::Succ(a) => {
-                let a = inst_level(chk, a);
-                chk.st.mk_succ(a)
-            }
-            TLevelView::Max(a, b) => {
-                let (a, b) = (inst_level(chk, a), inst_level(chk, b));
-                chk.st.mk_max(a, b)
-            }
-            TLevelView::IMax(a, b) => {
-                let (a, b) = (inst_level(chk, a), inst_level(chk, b));
-                chk.st.mk_imax(a, b)
-            }
-            _ => l,
-        }
-    }
-
-    /// `instantiateMVars` with the shadow's assignments: an assigned head is beta-reduced with
-    /// its arguments, as Meta's is.
-    pub(super) fn inst(chk: &mut Chk<'_>, e: ExprId) -> ExprId {
-        if chk.ctx.eassign.is_empty() && chk.ctx.lassign.is_empty() {
-            return e;
-        }
-        let mut memo = FxHashMap::default();
-        inst_rec(chk, e, &mut memo)
-    }
-
-    fn inst_rec(chk: &mut Chk<'_>, e: ExprId, memo: &mut FxHashMap<ExprId, ExprId>) -> ExprId {
-        if !chk.st.expr(e).has_mvar() {
-            return e;
-        }
-        if let Some(&r) = memo.get(&e) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            TExprView::MVar(_) => match assigned_value(chk, e) {
-                Some(v) => inst_rec(chk, v, memo),
-                None => e,
-            },
-            TExprView::Sort(l) => {
-                let l2 = inst_level(chk, l);
-                if l2 == l { e } else { chk.st.mk_sort(l2) }
-            }
-            TExprView::Const(c, ls) => {
-                let v: Vec<LevelId> = chk.st.levels(ls).to_vec();
-                let w: Vec<LevelId> = v.iter().map(|&l| inst_level(chk, l)).collect();
-                if v == w {
-                    e
-                } else {
-                    let ls = chk.st.intern_levels(&w);
-                    chk.st.mk_const(c, ls)
-                }
-            }
-            TExprView::App(..) => {
-                let mut args = Vec::new();
-                let f = chk.st.app_spine(e, &mut args);
-                let args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
-                if let Some(v) = assigned_value(chk, f) {
-                    let v = inst_rec(chk, v, memo);
-                    beta(chk, v, &args)
-                } else {
-                    let f = inst_rec(chk, f, memo);
-                    chk.st.mk_apps(f, &args)
-                }
-            }
-            TExprView::Lam(n, t, b, bi) => {
-                let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
-                chk.st.mk_lam(n, t, b, bi)
-            }
-            TExprView::Pi(n, t, b, bi) => {
-                let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
-                chk.st.mk_pi(n, t, b, bi)
-            }
-            TExprView::Let(n, t, v, b, nd) => {
-                let (t, v, b) = (
-                    inst_rec(chk, t, memo),
-                    inst_rec(chk, v, memo),
-                    inst_rec(chk, b, memo),
-                );
-                chk.st.mk_let(n, t, v, b, nd)
-            }
-            TExprView::MData(m, x) => {
-                let x = inst_rec(chk, x, memo);
-                chk.st.mk_mdata(m, x)
-            }
-            TExprView::Proj(sn, i, x) => {
-                let x = inst_rec(chk, x, memo);
-                chk.st.mk_proj(sn, i, x)
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        r
-    }
-
-    /// Whether an unassigned expression metavariable occurs in `e` (after instantiation).
-    fn has_unassigned(chk: &Chk<'_>, e: ExprId) -> bool {
-        chk.st.expr(e).has_expr_mvar()
-    }
-
-    /// Whether every free variable of `v` is in `lctx` (a foreign one) or among `args`.
-    fn fvars_in_scope(
-        chk: &Chk<'_>,
-        v: ExprId,
-        lctx: &lean_types::lean::local_context::LocalContext,
-        args: &[ExprId],
-    ) -> bool {
-        if !chk.st.expr(v).has_fvar() {
-            return true;
-        }
-        let mut stack = vec![v];
-        let mut seen: slean_leanobj::fx::FxHashSet<ExprId> = Default::default();
-        while let Some(e) = stack.pop() {
-            if !chk.st.expr(e).has_fvar() || !seen.insert(e) {
-                continue;
-            }
-            match chk.st.expr_view(e) {
-                TExprView::FVar(FVarId(i)) => {
-                    if args.contains(&e) {
-                        continue;
-                    }
-                    if i & FOREIGN_FVAR == 0 {
-                        return false;
-                    }
-                    let k = (i & !FOREIGN_FVAR) as usize;
-                    let Some(o) = chk.ctx.fvar_objs.get(k) else {
-                        return false;
-                    };
-                    let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-                    if lctx.fvar_id_to_decl().find(id).is_none() {
-                        return false;
-                    }
-                }
-                TExprView::App(f, a) => {
-                    stack.push(f);
-                    stack.push(a);
-                }
-                TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => {
-                    stack.push(t);
-                    stack.push(b);
-                }
-                TExprView::Let(_, t, x, b, _) => {
-                    stack.push(t);
-                    stack.push(x);
-                    stack.push(b);
-                }
-                TExprView::MData(_, x) | TExprView::Proj(_, _, x) => stack.push(x),
-                _ => {}
-            }
-        }
-        true
-    }
-
-    /// Whether the free variable `e` is in `lctx` (a foreign one).
-    fn in_lctx(
-        chk: &Chk<'_>,
-        e: ExprId,
-        lctx: &lean_types::lean::local_context::LocalContext,
-    ) -> bool {
-        let TExprView::FVar(FVarId(i)) = chk.st.expr_view(e) else {
-            return false;
-        };
-        if i & FOREIGN_FVAR == 0 {
-            return false;
-        }
-        let k = (i & !FOREIGN_FVAR) as usize;
-        chk.ctx.fvar_objs.get(k).is_some_and(|o| {
-            let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
-            lctx.fvar_id_to_decl().find(id).is_some()
-        })
-    }
-
-    /// `t =?= s` with an unassigned metavariable at a head (Meta's `isDefEqQuickOther`, from
-    /// its metavariable cases on).
-    pub(super) fn unify(chk: &mut Chk<'_>, t: ExprId, s: ExprId) -> slean_kernel::R<Option<bool>> {
-        let mut ta = Vec::new();
-        let tf = chk.st.app_spine(t, &mut ta);
-        let mut sa = Vec::new();
-        let sf = chk.st.app_spine(s, &mut sa);
-        let tmv = matches!(chk.st.expr_view(tf), TExprView::MVar(_));
-        let smv = matches!(chk.st.expr_view(sf), TExprView::MVar(_));
-        // An assigned head is instantiated by the checker's own reduction.
-        if (tmv && assigned_value(chk, tf).is_some()) || (smv && assigned_value(chk, sf).is_some())
-        {
-            return Ok(None);
-        }
-        if tmv && smv && tf == sf {
-            // `isDefEqMVarSelf`.
-            return Ok(None);
-        }
-        let assignable = |chk: &Chk<'_>, f: ExprId, mv: bool| {
-            mv && unassigned(chk, f).is_some_and(|i| chk.ctx.mvars[i].assignable)
-        };
-        let t_ok = assignable(chk, tf, tmv);
-        let s_ok = assignable(chk, sf, smv);
-        match (t_ok, s_ok) {
-            (true, false) => process_prime(chk, t, s),
-            (false, true) => process_prime(chk, s, t),
-            (false, false) => Ok(None),
-            (true, true) => {
-                // `isDefEqQuickMVarMVar`.
-                let (first, second) = if sa.is_empty() && !ta.is_empty() {
-                    ((s, t), (t, s))
-                } else {
-                    ((t, s), (s, t))
-                };
-                let cp = chk.ctx.checkpoint();
-                match process(chk, first.0, first.1)? {
-                    Some(true) => Ok(Some(true)),
-                    None => Ok(None),
-                    Some(false) => {
-                        chk.ctx.rollback(cp);
-                        process(chk, second.0, second.1)
-                    }
-                }
-            }
-        }
-    }
-
-    /// `processAssignment'`: on failure, `v`'s whnf is tried.
-    fn process_prime(
-        chk: &mut Chk<'_>,
-        mvar_app: ExprId,
-        v: ExprId,
-    ) -> slean_kernel::R<Option<bool>> {
-        match process(chk, mvar_app, v)? {
-            Some(false) => {
-                let w = chk.whnf(v)?;
-                if w != v {
-                    if mvar_app == w {
-                        return Ok(Some(true));
-                    }
-                    return process(chk, mvar_app, w);
-                }
-                Ok(Some(false))
-            }
-            r => Ok(r),
-        }
-    }
-
-    /// `processAssignment mvarApp v`, its pattern case: `?m x₁ … xₙ := v` with distinct free
-    /// variables outside `?m`'s local context, `v` without unassigned metavariables and with
-    /// free variables in `?m`'s scope.
-    fn process(chk: &mut Chk<'_>, mvar_app: ExprId, v: ExprId) -> slean_kernel::R<Option<bool>> {
-        let mut args = Vec::new();
-        let mv = chk.st.app_spine(mvar_app, &mut args);
-        let Some(idx) = unassigned(chk, mv) else {
-            return Ok(None);
-        };
-        let lctx = chk.ctx.mvars[idx].lctx.clone();
-        let mut xs: Vec<ExprId> = Vec::with_capacity(args.len());
-        for &a in &args {
-            let a = inst(chk, a);
-            if !matches!(chk.st.expr_view(a), TExprView::FVar(_))
-                || xs.contains(&a)
-                || in_lctx(chk, a, &lctx)
-                || chk.local_decl(a).is_some_and(|d| d.value.is_some())
-            {
-                // `processAssignmentFOApprox` / `processConstApprox`.
-                return Ok(None);
-            }
-            xs.push(a);
-        }
-        let v = inst(chk, v);
-        let mut vargs = Vec::new();
-        if chk.st.app_spine(v, &mut vargs) == mv {
-            return Ok(None);
-        }
-        // `checkAssignment`: no unassigned metavariable (the occurs check, and scopes that
-        // would need auxiliary metavariables), free variables in scope.
-        if has_unassigned(chk, v) || !fvars_in_scope(chk, v, &lctx, &xs) {
-            return Ok(None);
-        }
-        let value = if xs.is_empty() {
-            v
-        } else {
-            chk.mk_lambda(&xs, v)
-        };
-        // `checkTypesAndAssign`, at default transparency.
-        let mty = chk.ctx.mvars[idx].ty;
-        let mty = inst(chk, mty);
-        let vty = chk.infer(value)?;
-        let m = chk.ctx.at_matcher;
-        let ok =
-            MetaCtx::with_transparency(chk, crate::basic::TransparencyMode::Default, m, |chk| {
-                chk.is_def_eq(mty, vty)
-            })?;
-        if !ok {
-            return Ok(Some(false));
-        }
-        chk.ctx.eassign.push((mv, value));
-        Ok(Some(true))
-    }
-
-    /// `isLevelDefEqAux a b` after the checker's comparison failed: a universe metavariable
-    /// is assigned (`solve`), `succ`s are peeled; anything else (postponement) declines.
-    pub(super) fn unify_level(chk: &mut Chk<'_>, a: LevelId, b: LevelId) -> Option<bool> {
-        let a = inst_level(chk, a);
-        let b = inst_level(chk, b);
-        if chk.level_equivalent(a, b) {
-            return Some(true);
-        }
-        if let (TLevelView::Succ(x), TLevelView::Succ(y)) =
-            (chk.st.level_view(a), chk.st.level_view(b))
-        {
-            return unify_level(chk, x, y);
-        }
-        for (u, v) in [(a, b), (b, a)] {
-            if matches!(chk.st.level_view(u), TLevelView::MVar(_))
-                && chk.ctx.lmvars.iter().any(|i| i.level == u && i.assignable)
-                && !chk.ctx.lassign.iter().any(|(k, _)| *k == u)
-                && !level_occurs(chk, u, v)
-            {
-                chk.ctx.lassign.push((u, v));
-                return Some(true);
-            }
-        }
-        None
-    }
-
-    fn level_occurs(chk: &Chk<'_>, u: LevelId, v: LevelId) -> bool {
-        if u == v {
-            return true;
-        }
-        match chk.st.level_view(v) {
-            TLevelView::Succ(a) => level_occurs(chk, u, a),
-            TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
-                level_occurs(chk, u, a) || level_occurs(chk, u, b)
-            }
-            _ => false,
-        }
-    }
 }

@@ -18,7 +18,7 @@
 //! [`crate::Checker::clear_caches`] first.
 
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, FVarId, LevelId, Local};
+use slean_term::{ExprId, FVarId, Local};
 
 use crate::tc::{Checker, LocalDecl, R};
 
@@ -65,34 +65,6 @@ pub trait ReduceCtx: Sized {
     fn mvar_type(&mut self, _st: &mut Local<'_>, _m: ExprId) -> Option<ExprId> {
         None
     }
-
-    /// `t =?= s` with an unassigned metavariable at the head of one side, which the context
-    /// may assign (Meta's `processAssignment`): `Some` verdict, or `None` to decline. Asked
-    /// only with [`ReduceCtx::MVARS`], before and after `whnf_core`; the kernel never assigns.
-    #[inline(always)]
-    fn unify(_chk: &mut Checker<'_, Self>, _t: ExprId, _s: ExprId) -> R<Option<bool>> {
-        Ok(None)
-    }
-
-    /// `a =?= b` on universe levels the checker's comparison failed on, with a metavariable in
-    /// one (Meta's `isLevelDefEq`): `Some` verdict, or `None` to decline. Asked only with
-    /// [`ReduceCtx::MVARS`].
-    #[inline(always)]
-    fn unify_level(_chk: &mut Checker<'_, Self>, _a: LevelId, _b: LevelId) -> R<Option<bool>> {
-        Ok(None)
-    }
-
-    /// A point the context's assignments can go back to ([`ReduceCtx::rollback`]): a
-    /// definitional-equality question that fails gives back what it assigned (Meta's
-    /// `checkpointDefEq`). Asked only with [`ReduceCtx::MVARS`].
-    #[inline(always)]
-    fn checkpoint(&mut self) -> usize {
-        0
-    }
-
-    /// Undoes the assignments made since `checkpoint` returned `cp`.
-    #[inline(always)]
-    fn rollback(&mut self, _cp: usize) {}
 
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
     /// [`ReduceCtx::FOREIGN_FVARS`].

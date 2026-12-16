@@ -408,6 +408,51 @@ pub fn recorded_hints(
     get_recorded_hints(m)
 }
 
+/// The head constants the unification hints of `env` start with (their discrimination tree's
+/// root keys), and whether one starts with another key: what may answer a failure of the native
+/// engine's shadow (Step 3, whnf_shadow.rs). Read without recording (the shadow is unrecorded).
+pub(crate) fn hint_root_heads(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> (Vec<lean_types::init::prelude::Name>, bool) {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::meta::discr_tree::types::{DiscrTreeApi as _, Key, KeyView, Trie};
+    use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env_ext = ext.ext().to_env_extension().clone();
+    use lean_obj::Value as _;
+    let st = slean_env::scoped_env_extension::get_state(
+        lean_types::init::prelude::Inhabited::<lean_obj::Obj>::cast_ref(
+            INST_INHABITED_UNIFICATION_HINTS.get().as_obj(),
+        ),
+        ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
+        env.clone(),
+        env_ext.async_mode(),
+        true,
+    );
+    let hints: lean_types::lean::meta::unification_hint::UnificationHints =
+        lean_obj::Value::from_obj(st);
+    hints.discr_tree().root().foldl(
+        (Vec::new(), false),
+        |(mut heads, other), k: &Key, _: &Trie<lean_types::init::prelude::Name>| match k.view() {
+            KeyView::Const { a0, .. } => {
+                heads.push(a0.clone());
+                (heads, other)
+            }
+            _ => (heads, true),
+        },
+    )
+}
+
 fn get_recorded_hints(
     m: &mut slean_core::rt::core_m::CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
