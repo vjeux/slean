@@ -621,6 +621,26 @@ impl BuildReport {
 }
 
 /// A build plan: the workspace, the modules to build and their inputs.
+/// spec 031 FR47: Lake's artifact cache as a build uses it (`Workspace.lakeCache`): its directory
+/// and each package's use of it.
+#[derive(Clone, Debug)]
+pub struct ArtCache {
+    pub dir: PathBuf,
+    pub pkgs: Vec<PkgCache>,
+}
+
+/// spec 031 FR47: a package's use of Lake's artifact cache.
+#[derive(Clone, Debug)]
+pub struct PkgCache {
+    /// `Package.cacheScope`: its name, unescaped.
+    pub scope: String,
+    /// `Package.isArtifactCacheWritable`: its outputs are saved.
+    pub writable: bool,
+    /// `Package.isArtifactCacheReadable`: an out-of-date module is restored when the cache has
+    /// its outputs.
+    pub readable: bool,
+}
+
 pub struct Plan {
     pub ws: Workspace,
     pub toolchain: Toolchain,
@@ -660,6 +680,9 @@ pub struct Plan {
     /// spec 038 FR2: modules are built as their own `.slean` files and read where they are held
     /// natively (the default, not with `SLEAN_OFF=native-slean`; never with `SLEAN_OLEAN=1`).
     pub native_slean: bool,
+    /// spec 031 FR47: Lake's artifact cache, where the packages that write it save their modules'
+    /// outputs (`None`: no package writes it).
+    pub art_cache: Option<ArtCache>,
     /// The captions of the jobs the running build's logs failed, in the order they finished
     /// (`MonitorState.failures`: an error, or an entry at `failLv`, spec 031 FR24).
     failures: std::sync::Mutex<Vec<String>>,
@@ -1685,6 +1708,7 @@ impl Plan {
             cos: Vec::new(),
             co_of: Vec::new(),
             native_slean,
+            art_cache: None,
             failures: Default::default(),
             fork_server: Default::default(),
             fork_jobs: AtomicUsize::new(0),
@@ -2569,15 +2593,10 @@ impl Plan {
                     }
                 }
             }
-            // spec 031 FR15: a dependency whose artifact cache Lake writes (its own
-            // `enableArtifactCache`) is built natively, its artifacts not copied into the cache
-            // (DIFFERENCES.md); the root package's goes to Lake, which writes the cache the
-            // workspace asked for (its packages' default too: `Workspace.enableArtifactCache?`).
-            // What the cache holds that Lake would restore sends a build to Lake
-            // (`artifact_cache_unconsulted`).
-            if p.ws_idx == 0 && p.config.enable_artifact_cache == Some(true) {
-                bad.push("enableArtifactCache".into());
-            }
+            // spec 031 FR15, FR47: a package whose artifact cache Lake writes (its own
+            // `enableArtifactCache`, else the workspace's) is built natively and its modules'
+            // outputs saved in the cache (`cache_module`). What the cache holds that Lake would
+            // restore still sends a build to Lake (`artifact_cache_unconsulted`).
             // Lake postpones the code generation of a module under `compiler.postponeCompile`
             // (Lake.Build.Module, `Module.postponeCompile`): `lean` runs without `-c`, then the
             // module's `irArts` job runs `leanir` on its `.irsetup.json`, which slean-build does
@@ -3769,7 +3788,14 @@ impl Plan {
             let k = self.take_index(finished, opts, 2);
             if let Some(Ok(t)) = &saved {
                 if opts.lake_output {
-                    self.lake_report(k, "Replayed", &m.name.to_string(), None, &t.log, opts);
+                    // spec 031 FR47: a fetch trace of a module whose outputs Lake's cache holds,
+                    // in a package that writes it, is reused (`replayCachedIfUpToDate`).
+                    let verb = if t.synthetic && t.log.is_empty() && self.cached_outputs(i, t) {
+                        "Reused"
+                    } else {
+                        "Replayed"
+                    };
+                    self.lake_report(k, verb, &m.name.to_string(), None, &t.log, opts);
                 } else if !opts.silent {
                     for e in &t.log {
                         if e.level != "trace" {
@@ -3779,6 +3805,33 @@ impl Plan {
                 }
             }
             let out = self.outputs(i, opts.rehash, !opts.dry_run)?;
+            if !opts.dry_run {
+                // Up to date by hash: Lake saves the outputs (`OutputStatus.isCacheable`).
+                self.cache_module(i, &out, trace.hash)?;
+            }
+            let export = ExportInfo::new(m, &out, &info)?;
+            return Ok((
+                Done {
+                    status: Status::UpToDate,
+                    export: Some(export),
+                    c: out.c,
+                },
+                Some(trace.hash),
+            ));
+        }
+        // spec 031 FR47: restored from Lake's artifact cache, when it has the module's outputs.
+        if !opts.dry_run
+            && let Some(log) = self.restore_from_cache(
+                i,
+                trace.hash,
+                saved.as_ref().and_then(|s| s.as_ref().ok()),
+            )?
+        {
+            let k = self.take_index(finished, opts, 2);
+            if opts.lake_output {
+                self.lake_report(k, "Reused", &m.name.to_string(), None, &log, opts);
+            }
+            let out = self.outputs(i, false, true)?;
             let export = ExportInfo::new(m, &out, &info)?;
             return Ok((
                 Done {
@@ -3835,6 +3888,7 @@ impl Plan {
         };
         tf.write(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
+        self.cache_module(i, &out, trace.hash)?;
         let export = ExportInfo::new(m, &out, &info)?;
         let k = self.take_index(finished, opts, 2);
         built.fetch_add(1, Ordering::Relaxed);
@@ -3862,6 +3916,278 @@ impl Plan {
             },
             Some(trace.hash),
         ))
+    }
+
+    /// spec 031 FR47: `Module.cacheOutputArtifacts` and `Cache.writeOutputs`, for a module of a
+    /// package that writes Lake's artifact cache: each output saved as `artifacts/<hash>.<ext>`
+    /// (hard-linked, else copied; both made read-only, as Lake makes them) and its descriptor
+    /// recorded under the package's scope at the module's input hash. A module kept natively is
+    /// saved as its own `.slean` file (spec 038 FR2, its content id: the descriptor's `s`), not
+    /// as `.olean` files it does not have; a module held in a store is not saved.
+    fn cache_module(&self, i: usize, out: &Outputs, input: Hash) -> Result<(), String> {
+        let Some(ac) = &self.art_cache else {
+            return Ok(());
+        };
+        let m = &self.modules[i];
+        let Some(scope) = ac
+            .pkgs
+            .get(m.pkg)
+            .filter(|c| c.writable)
+            .map(|c| c.scope.clone())
+        else {
+            return Ok(());
+        };
+        let arts = ac.dir.join("artifacts");
+        let save = |file: &Path, name: String| -> Result<(), String> {
+            let dst = arts.join(&name);
+            let read_only = |f: &Path| {
+                if let Ok(md) = std::fs::metadata(f) {
+                    let mut perms = md.permissions();
+                    perms.set_readonly(true);
+                    let _ = std::fs::set_permissions(f, perms);
+                }
+            };
+            if !dst.exists() {
+                std::fs::create_dir_all(&arts)
+                    .map_err(|e| format!("failed to cache artifact: {}: {e}", arts.display()))?;
+                if std::fs::hard_link(file, &dst).is_err() && !dst.exists() {
+                    std::fs::copy(file, &dst)
+                        .map_err(|e| format!("failed to cache artifact: {}: {e}", dst.display()))?;
+                }
+            }
+            read_only(file);
+            read_only(&dst);
+            Ok(())
+        };
+        match &out.slean {
+            Some((held, id)) if held == &m.slean => {
+                save(held, format!("{}.slean", super::slean_files::hex_id(id)))?;
+            }
+            Some(_) => return Ok(()),
+            None => {
+                save(&m.olean, format!("{}.olean", out.olean.hex()))?;
+                if let Some(h) = out.olean_server {
+                    save(&m.olean_server, format!("{}.olean.server", h.hex()))?;
+                }
+                if let Some(h) = out.olean_private {
+                    save(&m.olean_private, format!("{}.olean.private", h.hex()))?;
+                }
+            }
+        }
+        save(&m.ilean, format!("{}.ilean", out.ilean.hex()))?;
+        if let Some(h) = out.ir_sig {
+            save(&m.ir_sig, format!("{}.ir.sig", h.hex()))?;
+        }
+        if let Some(h) = out.ir {
+            save(&m.ir, format!("{}.ir", h.hex()))?;
+        }
+        if let Some(h) = out.c {
+            save(&m.c, format!("{}.c", h.hex()))?;
+        }
+        let entry = super::cache_cmd::Entry {
+            input: input.hex(),
+            out: out.descrs_json(),
+        };
+        super::cache_cmd::write_map_as(&ac.dir, &scope, &[entry], None, None, true)
+            .map_err(|e| format!("could not write outputs to cache: {e}"))
+    }
+
+    /// spec 031 FR47: whether a module of a package that writes Lake's artifact cache has the
+    /// outputs of its saved trace `t` there (`getArtifactsUsingTrace?`).
+    fn cached_outputs(&self, i: usize, t: &TraceFile) -> bool {
+        let Some(ac) = &self.art_cache else {
+            return false;
+        };
+        if !ac.pkgs.get(self.modules[i].pkg).is_some_and(|c| c.writable) {
+            return false;
+        }
+        let Some(data) = t.outputs.as_ref().and_then(Value::as_object) else {
+            return false;
+        };
+        let arts = ac.dir.join("artifacts");
+        let mut names: Vec<&str> = Vec::new();
+        for (k, v) in data {
+            match v {
+                Value::String(s) if k != "m" => names.push(s),
+                Value::Array(a) => names.extend(a.iter().filter_map(Value::as_str)),
+                _ => {}
+            }
+        }
+        // (A module kept natively is saved as its `.slean`, not its `.olean` files.)
+        let native = data.contains_key("s");
+        names
+            .iter()
+            .filter(|n| !(native && n.contains(".olean")))
+            .all(|n| arts.join(n).is_file())
+    }
+
+    /// spec 031 FR47: an out-of-date module of a package that reads Lake's artifact cache, restored
+    /// from it as `fetchFromCache?` restores it (`getArtifacts?`): its outputs found by the saved
+    /// trace's (when its input hash is the module's) or by the cache's mapping under the package's
+    /// scope, each artifact in `artifacts/`; then the module's old outputs cleared, the artifacts
+    /// copied into the build directory (all of them: slean reads a module where its library
+    /// directory holds it, DIFFERENCES.md), each with its `.hash` file, and a fetch trace written.
+    /// The log: each artifact's `found artifact in cache` and `restored artifact from cache to`
+    /// entries (trace level). A module kept natively is restored from its `.slean` file (`s`,
+    /// leftover `.olean` and `.ir` files of it removed, since they would shadow it), else from its
+    /// `.olean` files; a mapping of a cache service (whose artifacts Lake would download) is not
+    /// used. `None`: nothing to restore.
+    fn restore_from_cache(
+        &self,
+        i: usize,
+        input: Hash,
+        saved: Option<&TraceFile>,
+    ) -> Result<Option<Vec<LogEntry>>, String> {
+        let Some(ac) = &self.art_cache else {
+            return Ok(None);
+        };
+        let m = &self.modules[i];
+        let Some(pc) = ac.pkgs.get(m.pkg).filter(|c| c.readable) else {
+            return Ok(None);
+        };
+        let arts = ac.dir.join("artifacts");
+        // The outputs: the saved trace's, else the mapping's.
+        let mut from_trace = false;
+        let data = match saved {
+            Some(t) if t.dep_hash == input && t.outputs.is_some() => {
+                from_trace = true;
+                t.outputs.clone().unwrap_or_default()
+            }
+            _ => {
+                let file = ac
+                    .dir
+                    .join("outputs")
+                    .join(&pc.scope)
+                    .join(format!("{}.json", input.hex()));
+                let Ok(text) = std::fs::read_to_string(&file) else {
+                    return Ok(None);
+                };
+                let Ok(v) = serde_json::from_str::<Value>(&text) else {
+                    return Ok(None);
+                };
+                // (A cache service's mapping: its artifacts are all here, `artifact_cache_unconsulted`
+                // checked, so nothing is downloaded.)
+                v.get("data").cloned().unwrap_or_default()
+            }
+        };
+        let name_of = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_string);
+        let oleans: Vec<String> = data
+            .get("o")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        // What to restore, in `restoreAllArtifacts`' order: (artifact, build file).
+        let mut plan: Vec<(String, PathBuf)> = Vec::new();
+        let slean = name_of("s").filter(|_| self.native_slean);
+        match &slean {
+            Some(s) => plan.push((s.clone(), m.slean.clone())),
+            None => {
+                let files = [&m.olean, &m.olean_server, &m.olean_private];
+                if oleans.is_empty() {
+                    return Ok(None);
+                }
+                for (o, f) in oleans.iter().zip(files) {
+                    plan.push((o.clone(), f.clone()));
+                }
+            }
+        }
+        let Some(ilean) = name_of("i") else {
+            return Ok(None);
+        };
+        plan.push((ilean, m.ilean.clone()));
+        if slean.is_none() {
+            if let Some(rs) = name_of("rs") {
+                plan.push((rs, m.ir_sig.clone()));
+            }
+            if let Some(r) = name_of("r") {
+                plan.push((r, m.ir.clone()));
+            }
+        }
+        if let Some(c) = name_of("c") {
+            plan.push((c, m.c.clone()));
+        }
+        if plan.iter().any(|(a, _)| !arts.join(a).is_file()) {
+            return Ok(None);
+        }
+        if pc.writable && from_trace {
+            let entry = super::cache_cmd::Entry {
+                input: input.hex(),
+                out: data.clone(),
+            };
+            let _ = super::cache_cmd::write_map_as(&ac.dir, &pc.scope, &[entry], None, None, false);
+        }
+        // `clearOutputArtifacts`, then the fetch trace (unless the saved trace is the module's).
+        if !(from_trace && saved.is_some_and(|t| t.dep_hash == input)) {
+            for f in [
+                &m.ltar,
+                &m.olean,
+                &m.olean_server,
+                &m.olean_private,
+                &m.ilean,
+                &m.ir_sig,
+                &m.ir,
+                &m.c,
+                &m.slean,
+            ] {
+                let _ = std::fs::remove_file(f);
+                let _ = std::fs::remove_file(hash_file(f));
+            }
+            let tf = TraceFile {
+                dep_hash: input,
+                inputs: Value::Array(Vec::new()),
+                outputs: Some(data.clone()),
+                log: Vec::new(),
+                synthetic: true,
+            };
+            tf.write(&m.trace_file)
+                .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
+        } else if slean.is_some() {
+            // (Leftover `.olean` and `.ir` files would shadow the restored `.slean`.)
+            for f in [
+                &m.olean,
+                &m.olean_server,
+                &m.olean_private,
+                &m.ir_sig,
+                &m.ir,
+            ] {
+                let _ = std::fs::remove_file(f);
+            }
+        }
+        let mut log = Vec::new();
+        for (art, file) in plan {
+            let src = arts.join(&art);
+            if file.exists() {
+                continue;
+            }
+            log.push(LogEntry {
+                level: "trace".into(),
+                message: format!("found artifact in cache: {}", src.display()),
+            });
+            if let Some(d) = file.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+            }
+            if std::fs::hard_link(&src, &file).is_err() {
+                std::fs::copy(&src, &file).map_err(|e| format!("{}: {e}", file.display()))?;
+                if let Ok(md) = std::fs::metadata(&file) {
+                    let mut perms = md.permissions();
+                    perms.set_readonly(true);
+                    let _ = std::fs::set_permissions(&file, perms);
+                }
+            }
+            log.push(LogEntry {
+                level: "trace".into(),
+                message: format!("restored artifact from cache to: {}", file.display()),
+            });
+            // `writeFileHash file art.hash` (an `.slean`'s content id is no Lake hash: none).
+            if let Some(h) = art.split('.').next().filter(|_| !art.ends_with(".slean")) {
+                let _ = std::fs::write(hash_file(&file), h);
+            }
+        }
+        Ok(Some(log))
     }
 
     /// The next job number for a job other than a module's (Lake's output only).

@@ -419,9 +419,9 @@ fn native_build(
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(inv).as_ref())
+    let mut plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
-    artifact_cache_unconsulted(&plan)?;
+    artifact_cache_unconsulted(&mut plan)?;
     lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
@@ -822,9 +822,9 @@ fn run_exe_target(
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new_with(ws, toolchain, &[spec.to_string()], fetch_opts(inv).as_ref())
+    let mut plan = Plan::new_with(ws, toolchain, &[spec.to_string()], fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
-    artifact_cache_unconsulted(&plan)?;
+    artifact_cache_unconsulted(&mut plan)?;
     lake_dynlibs_fresh(&plan)?;
     let [exe] = plan.exes.as_slice() else {
         return Err("exe: not one executable planned".into());
@@ -2192,9 +2192,9 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new_with(ws, toolchain, &[spec], fetch_opts(inv).as_ref())
+    let mut plan = Plan::new_with(ws, toolchain, &[spec], fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
-    artifact_cache_unconsulted(&plan)?;
+    artifact_cache_unconsulted(&mut plan)?;
     lake_dynlibs_fresh(&plan)?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if manifest_missing {
@@ -2297,13 +2297,6 @@ fn artifact_cache_use_with(
     scopes: Option<&[String]>,
     env_var: &dyn Fn(&str) -> Option<String>,
 ) -> CacheUse {
-    if env_var("LAKE_ARTIFACT_CACHE")
-        .as_deref()
-        .and_then(env_to_bool)
-        == Some(true)
-    {
-        return CacheUse::Lake;
-    }
     let mut dirs: Vec<PathBuf> = vec![root.join(".lake").join("cache")];
     match env_var("LAKE_CACHE_DIR") {
         Some(d) if !d.is_empty() => dirs.push(PathBuf::from(d)),
@@ -2351,6 +2344,10 @@ fn artifact_cache_use_with(
 /// spec 031 FR15: the workspace `ws` goes to Lake when Lake's artifact cache holds mappings under
 /// any of its packages' scopes (a command that plans no dry run: `setup-file`).
 fn artifact_cache_unused(ws: &Workspace) -> Result<(), String> {
+    // (A package that writes the cache: `setup-file`'s native build saves nothing, spec 031 FR47.)
+    if artifact_cache_writes(ws).is_some_and(|ac| ac.pkgs.iter().any(|p| p.writable)) {
+        return Err("artifact cache: a package writes it".into());
+    }
     match artifact_cache_use(&ws.root_dir, Some(&cache_scopes(ws))) {
         CacheUse::None => Ok(()),
         _ => Err("artifact cache".into()),
@@ -2363,34 +2360,104 @@ fn artifact_cache_unused(ws: &Workspace) -> Result<(), String> {
 /// has filled the dependencies by then), or, for the root package's mappings, when any other job
 /// of the plan is: on a machine where some project wrote Mathlib's mappings, a workspace whose
 /// Mathlib is built stays native.
-fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
-    let scopes = cache_scopes(&plan.ws);
-    let used = match artifact_cache_use(&plan.ws.root_dir, Some(&scopes)) {
-        CacheUse::None => return Ok(()),
-        CacheUse::Lake => return Err("artifact cache".into()),
-        CacheUse::Scopes(used) => used,
+fn artifact_cache_unconsulted(plan: &mut Plan) -> Result<(), String> {
+    // spec 031 FR47: the build saves the outputs of the packages that write the cache, and
+    // restores an out-of-date module of one that reads it from the outputs the cache holds.
+    plan.art_cache = artifact_cache_writes(&plan.ws);
+    let Some(ac) = &plan.art_cache else {
+        return Ok(());
     };
-    let report = plan.build(&silent_dry_run());
-    let pkg_of: std::collections::HashMap<String, usize> = plan
-        .modules
-        .iter()
-        .map(|m| (m.name.to_string(), m.pkg))
-        .collect();
-    let stale: std::collections::BTreeSet<usize> = report
-        .failed
-        .iter()
-        .filter_map(|n| pkg_of.get(&n.to_string()).copied())
-        .collect();
-    if let Some(&p) = used.iter().find(|p| stale.contains(p)) {
-        return Err(format!(
-            "artifact cache: {} has modules to build",
-            scopes[p]
-        ));
+    // Lake saves its native code too (object files, libraries, executables), which slean's build
+    // does not yet: a plan building them for a package that writes the cache is Lake's.
+    for (pi, pc) in ac.pkgs.iter().enumerate() {
+        let native_code = plan.exes.iter().any(|e| e.pkg == pi)
+            || plan.statics.iter().any(|s| s.pkg == pi)
+            || plan.cos.iter().any(|&m| plan.modules[m].pkg == pi);
+        if pc.writable && native_code {
+            return Err(format!(
+                "artifact cache: {} saves its native code",
+                pc.scope
+            ));
+        }
+        // (And its modules' archives, `.ltar`, which slean's descriptors do not name yet.)
+        if pc.writable && plan.modules.iter().any(|m| m.pkg == pi && m.ltar.exists()) {
+            return Err(format!(
+                "artifact cache: {} saves a module archive (.ltar)",
+                pc.scope
+            ));
+        }
     }
-    if used.contains(&0) && !report.failed_jobs.is_empty() {
-        return Err("artifact cache: the root package has jobs to build".into());
+    // A mapping a cache service recorded (`lake cache get --mappings-only`) whose artifacts are
+    // not all in the cache: Lake downloads them when it restores the module, slean's build not
+    // yet; and a module archive (`.ltar`), which Lake unpacks with `leantar`, slean's build not yet.
+    let arts = ac.dir.join("artifacts");
+    for pc in &ac.pkgs {
+        let Ok(rd) = std::fs::read_dir(ac.dir.join("outputs").join(&pc.scope)) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(text) = std::fs::read_to_string(e.path()) else {
+                continue;
+            };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            let data = v.get("data").cloned().unwrap_or_default();
+            if data.is_string() || data.get("l").is_some() {
+                return Err(format!(
+                    "artifact cache: {}: a module archive (.ltar)",
+                    pc.scope
+                ));
+            }
+            if v.get("service").is_none_or(serde_json::Value::is_null) {
+                continue;
+            }
+            let mut names: Vec<String> = Vec::new();
+            for (k, val) in data.as_object().into_iter().flatten() {
+                match val {
+                    serde_json::Value::String(s) if k != "m" => names.push(s.clone()),
+                    serde_json::Value::Array(a) => {
+                        names.extend(a.iter().filter_map(|x| x.as_str().map(str::to_string)))
+                    }
+                    _ => {}
+                }
+            }
+            if names.iter().any(|n| !arts.join(n).is_file()) {
+                return Err(format!(
+                    "artifact cache: {}: artifacts a cache service has to download",
+                    pc.scope
+                ));
+            }
+        }
     }
     Ok(())
+}
+
+/// spec 031 FR47: Lake's artifact cache as `ws`'s build uses it (`Workspace.lakeCache`): each
+/// package writes it when `Package.isArtifactCacheWritable` (its own `enableArtifactCache`, else
+/// the workspace's: `LAKE_ARTIFACT_CACHE`, else the root's; off by default) and reads it when
+/// `Package.isArtifactCacheReadable` (the same, on by default).
+fn artifact_cache_writes(ws: &Workspace) -> Option<super::build::ArtCache> {
+    let ws_default = env_var("LAKE_ARTIFACT_CACHE")
+        .as_deref()
+        .and_then(env_to_bool)
+        .or(ws.root().config.enable_artifact_cache);
+    let pkgs = ws
+        .packages
+        .iter()
+        .map(|p| {
+            let set = p.config.enable_artifact_cache.or(ws_default);
+            super::build::PkgCache {
+                scope: super::workspace::display_unescaped(&p.base_name),
+                writable: set.unwrap_or(false),
+                readable: set.unwrap_or(true),
+            }
+        })
+        .collect();
+    Some(super::build::ArtCache {
+        dir: workspace_cache_dir(&ws.root().dir),
+        pkgs,
+    })
 }
 
 /// A build that builds nothing and prints nothing: which modules and jobs a build would build
@@ -2952,7 +3019,7 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
             probe_plan(&mut plan, &mut |libs| {
                 pending.probe(libs, !inv.opts.no_build)
             })?;
-            artifact_cache_unconsulted(&plan)?;
+            artifact_cache_unconsulted(&mut plan)?;
             lake_dynlibs_fresh(&plan)?;
             Ok(plan)
         });

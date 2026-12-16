@@ -1069,7 +1069,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // 21. Lake's artifact cache holding another project's entries leaves the build native (Lake
     // looks a stale artifact up under its own package's scope only); an entry under the
     // workspace's own package leaves an up-to-date build native too (Lake looks up only what it
-    // rebuilds), and sends it to Lake once the package's module is out of date (spec 031 FR15).
+    // rebuilds), and an out-of-date module whose input the cache has no entry for is built
+    // natively (spec 031 FR15, FR47: slean's build looks it up itself).
     let ac = scratch.join("artcache");
     std::fs::create_dir_all(ac.join("Ac")).map_err(|e| e.to_string())?;
     std::fs::write(
@@ -1115,7 +1116,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             && a2.code == 0
             && second.lines().any(|l| l.starts_with("native:"))
             && a3.code == 0
-            && third.contains("artifact cache: ac has modules to build"),
+            && third.lines().any(|l| l.starts_with("native:"))
+            && a3.out.contains("Built Ac"),
         format!(
             "with another project's entries: {first}with the workspace's own: {second}its module edited: {third}"
         ),
@@ -1802,12 +1804,11 @@ pub fn run(args: &Args) -> Result<(), String> {
             fr_run.err
         ),
     );
-    // 34. Lake's artifact cache holding mappings under a package's scope (spec 031 FR15): Lake
-    // reads them only for the jobs it runs, so a build stays native while that package's modules
-    // are up to date (another project wrote them: the dependency's scope here), and goes to Lake
-    // once one of them is out of date, or when the root package's scope has mappings and a root
-    // module is. The dependency writes the cache in Lake (`enableArtifactCache`), which a native
-    // build does not (DIFFERENCES.md): its first build is native and leaves the cache empty.
+    // 34. Lake's artifact cache, natively (spec 031 FR15, FR47): a dependency that writes it
+    // (`enableArtifactCache`) has its modules' outputs saved by a native build (its mappings
+    // under its scope, its artifacts), an edited module saved again; with its first version
+    // back and its build directory gone, its module is restored from the cache (not built), the
+    // root's importer rebuilt; mappings of another scope restore nothing.
     let ac = scratch.join("artifact-cache");
     let (ac_dep, ac_root, ac_cache) = (ac.join("dep"), ac.join("root"), ac.join("lake-cache"));
     self::write(
@@ -1828,7 +1829,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("LAKE_CACHE_DIR", ac_cache_s.as_str()),
         ("SLEAN_LOG", ac_log_arg.as_str()),
     ];
-    let ac_build = |what: &str| -> Result<(i32, String), String> {
+    let ac_build = |what: &str| -> Result<(Outcome, String), String> {
         let _ = std::fs::remove_file(&ac_log);
         let o = run_in(&ac_root, &lake, &["build"], &ac_env)?;
         let path = std::fs::read_to_string(&ac_log)
@@ -1837,42 +1838,45 @@ pub fn run(args: &Args) -> Result<(), String> {
             .last()
             .unwrap_or("")
             .to_string();
-        Ok((
-            o.code,
-            format!("{what}: exit {}, {path}\n{}{}", o.code, o.out, o.err),
-        ))
+        let log = format!("{what}: exit {}, {path}\n{}{}", o.code, o.out, o.err);
+        Ok((o, log))
     };
-    // Built once with an empty cache (its manifest first: a build without one is Lake's), then the
-    // root's module edited.
+    let mapped = |scope: &str| {
+        std::fs::read_dir(ac_cache.join("outputs").join(scope))
+            .map(|rd| rd.flatten().count())
+            .unwrap_or(0)
+    };
     run_in(&ac_root, &lake, &["update"], &native_env)?;
+    // Mappings of another scope.
+    self::write(
+        &ac_cache.join("outputs/other/0123456789abcdef.json"),
+        "{}\n",
+    )?;
     let (first, first_log) = ac_build("first build")?;
-    let ac_unwritten = !ac_cache.join("artifacts").exists() && !ac_cache.join("outputs").exists();
-    self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d + 1\n")?;
-    // Mappings under the dependency's scope, which nothing restores while `Dep` is up to date.
-    self::write(&ac_cache.join("outputs/dep/0123456789abcdef.json"), "{}\n")?;
-    let (dep_mapped, dep_mapped_log) = ac_build("dependency's scope, root edited")?;
-    // `Dep` out of date: Lake would look it up under its scope.
+    let first_saved = mapped("dep") == 1 && mapped("root") == 0;
     self::write(&ac_dep.join("Dep.lean"), "def d := 2\n")?;
-    let (dep_stale, dep_stale_log) = ac_build("dependency's scope, dependency edited")?;
-    // Mappings under the root's scope, a root module out of date.
-    let _ = std::fs::remove_dir_all(ac_cache.join("outputs/dep"));
-    let (_, _) = ac_build("dependency rebuilt")?;
-    self::write(&ac_cache.join("outputs/root/0123456789abcdef.json"), "{}\n")?;
-    self::write(&ac_root.join("R.lean"), "import Dep\ndef r := d + 2\n")?;
-    let (_, root_stale_log) = ac_build("root's scope, root edited")?;
+    let (edited, edited_log) = ac_build("dependency edited")?;
+    let edited_saved = mapped("dep") == 2;
+    self::write(&ac_dep.join("Dep.lean"), "def d := 1\n")?;
+    let _ = std::fs::remove_dir_all(ac_dep.join(".lake/build"));
+    let (restored, restored_log) = ac_build("first version back, its build directory gone")?;
+    let native = |log: &str| log.contains(", native: lake build");
     step(
         34,
-        "Lake's artifact cache sends a build to Lake only for a package it would rebuild (FR15)",
-        first == 0
-            && first_log.contains(", native: lake build")
-            && ac_unwritten
-            && dep_mapped == 0
-            && dep_mapped_log.contains(", native: lake build")
-            && dep_stale_log.contains("delegated (artifact cache: dep has modules to build)")
-            && dep_stale == 0
-            && root_stale_log.contains("delegated (artifact cache: root has modules to build)"),
+        "Lake's artifact cache natively: outputs saved and restored (FR15, FR47)",
+        first.code == 0
+            && native(&first_log)
+            && first_saved
+            && edited.code == 0
+            && native(&edited_log)
+            && edited.out.contains("Built Dep")
+            && edited_saved
+            && restored.code == 0
+            && native(&restored_log)
+            && !restored.out.contains("Built Dep")
+            && restored.out.contains("Built R"),
         format!(
-            "{first_log}(cache left unwritten: {ac_unwritten})\n{dep_mapped_log}\n{dep_stale_log}\n{root_stale_log}"
+            "{first_log}(saved: {first_saved})\n{edited_log}(saved: {edited_saved})\n{restored_log}"
         ),
     );
     // 35. A dependency's build cache fetched natively (spec 031 FR29): a dependency without a
