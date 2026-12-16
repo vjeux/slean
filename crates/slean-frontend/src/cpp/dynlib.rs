@@ -204,7 +204,7 @@ pub unsafe extern "C" fn lean_dynlib_get(
         #[cfg(windows)]
         let sym = {
             let sym = if handle == GetModuleHandleA(std::ptr::null()) {
-                slean_rt::os::lookup_process_symbol(CStr::from_ptr(sym_name))
+                slean_rt::lookup_process_symbol(CStr::from_ptr(sym_name))
             } else {
                 GetProcAddress(handle, sym_name)
             };
