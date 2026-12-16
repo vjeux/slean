@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f859e376afa6ff77
+//! ports.txt fingerprint: a8134a05370fa487
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13295,26 +13295,12 @@ lean_obj::export! {
         fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: lean_types::lean::expr::Expr, x4: bool, x5: &lean_types::lean::metavar_context::MkBindingContext, x6: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
         boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType___boxed;
     }
+    port "Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg" = crate::specializations::persistent_hash_map_insert_name {
+        fn l_Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Lean_instBEqLocalInstance = crate::gen_constants::c_l_lean_instbeqlocalinstance;
     global l_Lean_instHashableLocalInstance = crate::gen_constants::c_l_lean_insthashablelocalinstance;
     global l_Lean_instInhabitedMetavarContext = crate::gen_constants::c_l_lean_instinhabitedmetavarcontext;
-    port "Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_redarg {
-        fn l_Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_redarg {
-        fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0___redArg___boxed;
-    }
-    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_2._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_2_redarg {
-        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1.spec_2._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_spec_2_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__1_spec__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {
@@ -14132,22 +14118,8 @@ lean_obj::export! {
         fn l_Lean_Syntax_rewriteBottomUpM(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Syntax) -> lean_obj::Obj;
         red_arg l_Lean_Syntax_rewriteBottomUpM___redArg(x1, x2, x3);
     }
-    port "_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop" = crate::vocab::syntax::choose_nice_trail_stop {
-        fn l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop(x0: &lean_types::init::prelude::SubstringRaw) -> lean_types::init::prelude::PosRaw;
-        boxed l___private_Lean_Syntax_0__Lean_Syntax_chooseNiceTrailStop___boxed;
-    }
-    port "_private.Lean.Syntax.0.Lean.Syntax.updateInfo" = crate::vocab::syntax::update_info {
-        fn l___private_Lean_Syntax_0__Lean_Syntax_updateInfo(x0: lean_types::init::prelude::SourceInfo, x1: lean_types::init::prelude::PosRaw, x2: lean_types::init::prelude::PosRaw) -> lean_types::init::prelude::SourceInfo;
-    }
-    port "Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0" = crate::gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0 {
+    port "Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0" = crate::vocab::syntax::replace_m_update_leading {
         fn l_Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0.spec_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_spec_0 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0_spec__0___boxed;
-    }
-    port "Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0._lam_0" = crate::gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_lam_0 {
-        fn l_Lean_Syntax_replaceM___at___00Lean_Syntax_updateLeading_spec__0___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -16706,24 +16678,24 @@ lean_obj::export! {
         fn l___private_Lean_Util_Trace_0__Lean_expandTraceMacro(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l___private_Lean_Util_Trace_0__Lean_expandTraceMacro___boxed;
     }
-    global l_Lean_MonadTrace_getInheritedTraceOptions___autoParam = crate::gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam;
-    global l_Lean_registerTraceClass___auto__1 = crate::gen_constants::c_l_lean_registertraceclass_auto_1;
-    port "Lean.instExceptToTraceResultBool._redArg._lam_0" = crate::gen_constants::d_l_lean_instexcepttotraceresultbool_redarg_lam_0 {
+    port "Lean.instExceptToTraceResultBool._redArg._lam_0" = crate::specializations::except_to_trace_result_bool {
         fn l_Lean_instExceptToTraceResultBool___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
         boxed l_Lean_instExceptToTraceResultBool___redArg___lam__0___boxed;
     }
-    port "Lean.instExceptToTraceResultExpr._redArg._lam_0" = crate::gen_constants::d_l_lean_instexcepttotraceresultexpr_redarg_lam_0 {
+    port "Lean.instExceptToTraceResultExpr._redArg._lam_0" = crate::specializations::except_to_trace_result_expr {
         fn l_Lean_instExceptToTraceResultExpr___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
         boxed l_Lean_instExceptToTraceResultExpr___redArg___lam__0___boxed;
     }
-    port "Lean.instExceptToTraceResultOption._redArg._lam_0" = crate::gen_constants::d_l_lean_instexcepttotraceresultoption_redarg_lam_0 {
+    port "Lean.instExceptToTraceResultOption._redArg._lam_0" = crate::specializations::except_to_trace_result_option {
         fn l_Lean_instExceptToTraceResultOption___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
         boxed l_Lean_instExceptToTraceResultOption___redArg___lam__0___boxed;
     }
-    port "Lean.instExceptToTraceResult._redArg._lam_0" = crate::gen_constants::d_l_lean_instexcepttotraceresult_redarg_lam_0 {
+    port "Lean.instExceptToTraceResult._redArg._lam_0" = crate::specializations::except_to_trace_result {
         fn l_Lean_instExceptToTraceResult___redArg___lam__0(x0: &lean_obj::Obj) -> u8;
         boxed l_Lean_instExceptToTraceResult___redArg___lam__0___boxed;
     }
+    global l_Lean_MonadTrace_getInheritedTraceOptions___autoParam = crate::gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam;
+    global l_Lean_registerTraceClass___auto__1 = crate::gen_constants::c_l_lean_registertraceclass_auto_1;
 }
 
 lean_obj::export! {

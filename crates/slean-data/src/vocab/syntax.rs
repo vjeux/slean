@@ -1096,6 +1096,14 @@ pub fn update_leading(stx: Syntax) -> Syntax {
     let mut prev = pos(0);
     update_leading_go(&stx, &mut prev)
 }
+/// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
+/// specialization, from the position `s`): the syntax with its tokens' leading text re-split, and
+/// the position after its last token.
+pub fn replace_m_update_leading(stx: Obj, s: Obj) -> Obj {
+    let mut prev = PosRaw::from_obj(s);
+    let stx = update_leading_go(Syntax::cast_ref(&stx), &mut prev);
+    lean_types::Prod::<Obj, Obj>::new(stx.into_obj(), prev.into_obj()).into_obj()
+}
 /// `Syntax.asNode stx`: the node itself, else an empty null node.
 pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> {
     // `SyntaxNode` is a subtype: the node itself.

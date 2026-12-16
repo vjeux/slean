@@ -261,6 +261,14 @@ pub mod exports {
     pub fn string_body(m: &mut MetaM<'_>, e: Expr) -> R<LString> {
         super::eval_string_body(m, &e)
     }
+    /// `instReduceEvalNat`'s `reduceEval` (`_lam_0`, untyped): [`nat_body`].
+    pub fn nat_lam_0(m: &mut MetaM<'_>, e: Obj) -> R<Obj> {
+        Ok(super::eval_nat_body(m, &Expr::from_obj(e))?.into_obj())
+    }
+    /// `instReduceEvalString`'s `reduceEval` (`_lam_0`, untyped): [`string_body`].
+    pub fn string_lam_0(m: &mut MetaM<'_>, e: Obj) -> R<Obj> {
+        Ok(super::eval_string_body(m, &Expr::from_obj(e))?.into_obj())
+    }
     pub fn option_body(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<lean_types::Option<Obj>> {
         super::eval_option_body(m, inst.as_obj(), &e)
     }

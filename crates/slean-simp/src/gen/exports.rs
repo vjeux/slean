@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 964e4f5c4cabbf83
+//! ports.txt fingerprint: bf0d022acc01a5e9
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3276,35 +3276,27 @@ lean_obj::export! {
         fn l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f___boxed;
     }
-    port "Lean.Option.get._at_.Lean.Meta.Simp.discharge?'.spec_3" = crate::gen_constants::d_l_lean_option_get_at_00lean_meta_simp_discharge_x3f_x27_spec_3 {
+    port "Lean.Option.get._at_.Lean.Meta.Simp.discharge?'.spec_3" = ::slean_data::specializations::option_get_bool {
         fn l_Lean_Option_get___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Option_get___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__3___boxed;
     }
-    port "Lean.Option.get._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_7" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_7 {
+    port "Lean.Option.get._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_7" = ::slean_data::specializations::option_get_nat {
         fn l_Lean_Option_get___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__7(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Option_get___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__7___boxed;
     }
-    port "Lean.instantiateMVars._at_.Lean.Meta.Simp.dischargeEqnThmHypothesis?.spec_1._redArg" = crate::gen_constants::d_l_lean_instantiatemvars_at_00lean_meta_simp_dischargeeqnthmhypothesis_x3f_spec_1_redarg {
+    port "Lean.instantiateMVars._at_.Lean.Meta.Simp.dischargeEqnThmHypothesis?.spec_1._redArg" = ::slean_meta::specializations::instantiate_mvars_by_state_ref {
         fn l_Lean_instantiateMVars___at___00Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_spec__1___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lean_instantiateMVars___at___00Lean_Meta_Simp_dischargeEqnThmHypothesis_x3f_spec__1___redArg___boxed;
     }
-    port "MonadExcept.ofExcept._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_5._redArg" = crate::gen_constants::d_l_monadexcept_ofexcept_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_5_redarg {
+    port "MonadExcept.ofExcept._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_5._redArg" = ::slean_meta::specializations::monad_except_of_except {
         fn l_MonadExcept_ofExcept___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__5___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_MonadExcept_ofExcept___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__5___redArg___boxed;
     }
-    port "_private.Lean.Util.Trace.0.Lean.addTraceNode._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_4._redArg" = crate::gen_constants::d_l_private_lean_util_trace_0_lean_addtracenode_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_4_redarg {
-        fn l___private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+    port "_private.Lean.Util.Trace.0.Lean.addTraceNode._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_4._redArg" = ::slean_meta::specializations::add_trace_node {
+        fn l___private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4___redArg___boxed;
     }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Util.Trace.0.Lean.addTraceNode._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_4.spec_5" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_util_trace_0_lean_addtracenode_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_4_spec_5 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4_spec__5(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4_spec__5___boxed;
-    }
-    port "Lean.addMessageContextFull._at_._private.Lean.Util.Trace.0.Lean.addTraceNode._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_4.spec_6" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00_private_lean_util_trace_0_lean_addtracenode_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_4_spec_6 {
-        fn l_Lean_addMessageContextFull___at___00__private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4_spec__6(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_addMessageContextFull___at___00__private_Lean_Util_Trace_0__Lean_addTraceNode___at___00__private_Lean_Util_Trace_0__Lean_withTraceNode_postCallback___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__4_spec__4_spec__6___boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg" = crate::gen_constants::d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg {
+    port "_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg" = ::slean_meta::specializations::get_reset_traces_by_state_ref {
         fn l___private_Lean_Util_Trace_0__Lean_getResetTraces___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__2___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_Util_Trace_0__Lean_getResetTraces___at___00Lean_Meta_Simp_discharge_x3f_x27_spec__2___redArg___boxed;
     }
@@ -3763,99 +3755,49 @@ lean_obj::export! {
         fn l_Lean_Meta_mkSimpExt___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_mkSimpExt___lam__1___boxed;
     }
-    global l_Lean_Meta_instBEqSimpTheorem = crate::gen_constants::c_l_lean_meta_instbeqsimptheorem;
-    global l_Lean_Meta_simpGlobalConfig = crate::gen_constants::c_l_lean_meta_simpglobalconfig;
-    global l_Lean_Meta_mkSimpExt___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpext_auto_1;
-    port "Array.finIdxOf?._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_5" = crate::gen_constants::d_l_array_finidxof_x3f_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_5 {
+    port "Array.finIdxOf?._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_5" = crate::specializations::discr_tree_keys_fin_idx_of {
         fn l_Array_finIdxOf_x3f___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__5(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Array_finIdxOf_x3f___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__5___boxed;
     }
-    port "Array.idxOfAux._at_.Array.finIdxOf?._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_5.spec_10" = crate::gen_constants::d_l_array_idxofaux_at_00array_finidxof_x3f_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_5_spec_10 {
-        fn l_Array_idxOfAux___at___00Array_finIdxOf_x3f___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__5_spec__10(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Array_idxOfAux___at___00Array_finIdxOf_x3f___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__5_spec__10___boxed;
-    }
-    port "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg" = crate::gen_constants::d_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg {
-        fn l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: u8, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___boxed;
-    }
-    port "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg._lam_0" = crate::gen_constants::d_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg_lam_0 {
-        fn l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___lam__0___boxed;
-    }
-    port "Lean.Meta.withNewMCtxDepth._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_2._redArg" = crate::gen_constants::d_l_lean_meta_withnewmctxdepth_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_2_redarg {
-        fn l_Lean_Meta_withNewMCtxDepth___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremKeys_spec__2___redArg(x0: lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
-        boxed l_Lean_Meta_withNewMCtxDepth___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremKeys_spec__2___redArg___boxed;
-    }
-    port "Lean.Option.get._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflTheoremCore.spec_1" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_isrfltheoremcore_spec_1 {
-        fn l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflTheoremCore_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflTheoremCore_spec__1___boxed;
-    }
-    port "Lean.Option.register._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4.spec_0" = crate::gen_constants::d_l_lean_option_register_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4_spec_0 {
+    port "Lean.Option.register._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4.spec_0" = ::slean_data::specializations::option_register_bool {
         fn l_Lean_Option_register___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_838478111____hygCtx___hyg_4__spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lean_Option_register___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_838478111____hygCtx___hyg_4__spec__0___boxed;
     }
-    port "Lean.PersistentHashMap.contains._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_contains_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_eraseifexists_spec_0_redarg {
+    port "Lean.PersistentHashMap.contains._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists.spec_0._redArg" = crate::specializations::origin_set_contains {
         fn l_Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0___redArg___boxed;
     }
-    port "Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_eraseifexists_spec_0_spec_0_redarg {
-        fn l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0___redArg(x0: &lean_obj::Obj, x1: usize, x2: &lean_obj::Obj) -> u8;
-        boxed l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.containsAtAux._at_.Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_eraseifexists_spec_0_spec_0_spec_1_redarg {
-        fn l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> u8;
-        boxed l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0_spec__1___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_redarg {
+    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6._redArg" = crate::specializations::discr_tree_root_insert_aux {
         fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6___redArg___boxed;
     }
-    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6.spec_13._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_spec_13_redarg {
-        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6_spec__13___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6_spec__13___redArg___boxed;
+    port "Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg" = ::slean_meta::specializations::forall_telescope_reducing {
+        fn l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: u8, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___boxed;
     }
-    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6.spec_12._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_spec_12_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6_spec__12___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lean.Meta.withNewMCtxDepth._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_2._redArg" = ::slean_meta::specializations::with_new_mctx_depth {
+        fn l_Lean_Meta_withNewMCtxDepth___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremKeys_spec__2___redArg(x0: lean_obj::Obj, x1: u8, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_Meta_withNewMCtxDepth___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_mkSimpTheoremKeys_spec__2___redArg___boxed;
     }
-    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6.spec_12.spec_13._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_spec_12_spec_13_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1_spec__6_spec__12_spec__13___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    port "Lean.Option.get._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflTheoremCore.spec_1" = ::slean_data::specializations::option_get_bool {
+        fn l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflTheoremCore_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Option_get___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isRflTheoremCore_spec__1___boxed;
     }
-    port "Lean.addMessageContextFull._at_.Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0.spec_0" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_spec_0 {
-        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.addMessageContextFull._at_.Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0.spec_0" = ::slean_meta::specializations::add_message_context_full {
+        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0_spec__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_addMessageContextFull___at___00Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0_spec__0___boxed;
     }
-    port "Lean.getConstInfo._at_.Lean.Meta.mkSimpEntryOfDeclToUnfold.spec_2" = crate::gen_constants::d_l_lean_getconstinfo_at_00lean_meta_mksimpentryofdecltounfold_spec_2 {
-        fn l_Lean_getConstInfo___at___00Lean_Meta_mkSimpEntryOfDeclToUnfold_spec__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.getConstInfo._at_.Lean.Meta.mkSimpEntryOfDeclToUnfold.spec_2" = ::slean_meta::specializations::get_const_info {
+        fn l_Lean_getConstInfo___at___00Lean_Meta_mkSimpEntryOfDeclToUnfold_spec__2(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_getConstInfo___at___00Lean_Meta_mkSimpEntryOfDeclToUnfold_spec__2___boxed;
     }
-    port "Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_redarg {
-        fn l_Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0___redArg___boxed;
-    }
-    port "Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_spec_1_redarg {
-        fn l_Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
-        boxed l_Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1___redArg___boxed;
-    }
-    port "Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0.spec_1.spec_4._redArg" = crate::gen_constants::d_l_lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_spec_1_spec_4_redarg {
-        fn l_Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4___redArg___boxed;
-    }
-    port "Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0.spec_1.spec_4.spec_6._redArg" = crate::gen_constants::d_l_lean_throwerrorat_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_spec_1_spec_4_spec_6_redarg {
-        fn l_Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__6___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
-        boxed l_Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__6___redArg___boxed;
-    }
-    port "Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_redarg {
-        fn l_Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0._redArg" = ::slean_meta::specializations::throw_error {
+        fn l_Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0___redArg(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0___redArg___boxed;
     }
-    port "Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0.spec_1.spec_4.spec_5" = crate::gen_constants::d_l_lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_spec_1_spec_4_spec_5 {
-        fn l_Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
-        boxed l_Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__5___boxed;
-    }
-    port "Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.Meta.mkSimpTheoremFromConst.spec_0.spec_0.spec_1.spec_4.spec_5.spec_6._redArg" = crate::gen_constants::d_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00lean_meta_mksimptheoremfromconst_spec_0_spec_0_spec_1_spec_4_spec_5_spec_6_redarg {
-        fn l_Lean_mkUnknownIdentifierMessageCore___at___00Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__5_spec__6___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_mkUnknownIdentifierMessageCore___at___00Lean_mkUnknownIdentifierMessage___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_Meta_mkSimpTheoremFromConst_spec__0_spec__0_spec__1_spec__4_spec__5_spec__6___redArg___boxed;
-    }
+    global l_Lean_Meta_instBEqSimpTheorem = crate::gen_constants::c_l_lean_meta_instbeqsimptheorem;
+    global l_Lean_Meta_simpGlobalConfig = crate::gen_constants::c_l_lean_meta_simpglobalconfig;
+    global l_Lean_Meta_mkSimpExt___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpext_auto_1;
 }
 
 lean_obj::export! {

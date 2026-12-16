@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9600929766801500
+//! ports.txt fingerprint: 5b1e23cad9a46b56
 
 lean_obj::export! {
     module lean_compiler_ir_toir = "Lean.Compiler.IR.ToIR";
@@ -7527,23 +7527,19 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_collectUsedDecls(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
         boxed l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_collectUsedDecls___boxed;
     }
-    global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
-    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkMeta.go.spec_1" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checkmeta_go_spec_1 {
+    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkMeta.go.spec_1" = ::slean_data::specializations::option_get_bool {
         fn l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkMeta_go_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkMeta_go_spec__1___boxed;
     }
-    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.shouldExportBody.spec_0" = crate::gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_shouldexportbody_spec_0 {
+    port "Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.shouldExportBody.spec_0" = ::slean_data::specializations::option_get_nat {
         fn l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_shouldExportBody_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Option_get___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_shouldExportBody_spec__0___boxed;
     }
-    port "Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_redarg {
+    port "Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4._redArg" = ::slean_data::specializations::hash_map_get_q_name {
         fn l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4___redArg___boxed;
     }
-    port "Std.DHashMap.Internal.AssocList.get?._at_.Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4.spec_9._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg {
-        fn l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4_spec__9___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4_spec__9___redArg___boxed;
-    }
+    global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
 }
 
 lean_obj::export! {

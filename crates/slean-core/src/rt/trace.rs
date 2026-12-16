@@ -320,6 +320,24 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     res
 }
 
+/// `addTraceNode oldTraces data ref msg` (private in Lean/Util/Trace.lean), for its specializations:
+/// the traces since `oldTraces` become the children of a `trace` node of `msg`, given the message
+/// context, and the node follows `oldTraces` at `ref`.
+pub fn add_trace_node<'a>(
+    m: &mut impl TraceM<'a>,
+    old: PersistentArray<TraceElem>,
+    data: TraceData,
+    r: Syntax,
+    msg: MessageData,
+) -> CoreResult<()> {
+    let msgs = trace_node_children(m.trace_core());
+    let node = m.add_message_context(MessageData::trace(data, msg, msgs))?;
+    modify_traces(m.trace_core_mut(), |_| {
+        lean::persistent_array_push(old, TraceElem::mk(r, node))
+    });
+    Ok(())
+}
+
 /// `withTraceNodeBefore cls msg k collapsed tag`: as [`with_trace_node`], but the message is built
 /// (with its message context) before `k` runs, and an exception building it propagates.
 pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
