@@ -172,6 +172,11 @@ fn build_env(
     let mut env = vec![("PATH", path)];
     env.extend(home.map(|h| ("HOME", h)));
     env.extend(log.map(|l| ("SLEAN_LOG", l)));
+    // spec 038 FR6: a strict-parity build, with the proof-term cache off: a hit serves a proof an
+    // earlier elaboration built, and a module records the entries it stores, so a warm cache
+    // changed the library's bytes (NatLemmas: 640 KB against 2.2 MB cold, 509 modules differing
+    // only in proofs).
+    env.push(("SLEAN_PROOF_CACHE", "0".into()));
     env
 }
 
@@ -314,8 +319,9 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
-    /// spec 004 FR31, spec 002 FR30: the library build's `lake` sees `PATH`, `HOME` and, when set,
-    /// `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the caller's.
+    /// spec 004 FR31, spec 002 FR30, spec 038 FR6: the library build's `lake` sees `PATH`, `HOME` and,
+    /// when set, `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the
+    /// caller's; the proof-term cache is off (a strict-parity build).
     #[test]
     fn the_library_build_passes_on_slean_log_and_nothing_else() {
         let names = |e: Vec<(&'static str, std::ffi::OsString)>| -> Vec<&'static str> {
@@ -323,7 +329,7 @@ mod tests {
         };
         assert_eq!(
             names(super::build_env("/t/bin".into(), None, None)),
-            ["PATH"]
+            ["PATH", "SLEAN_PROOF_CACHE"]
         );
         let env = super::build_env(
             "/t/bin".into(),
@@ -336,7 +342,16 @@ mod tests {
                 .map(|(_, v)| v.clone()),
             Some("cold-tail-trace=/tmp/trace".into())
         );
-        assert_eq!(names(env), ["PATH", "HOME", "SLEAN_LOG"]);
+        assert_eq!(
+            env.iter()
+                .find(|(k, _)| *k == "SLEAN_PROOF_CACHE")
+                .map(|(_, v)| v.clone()),
+            Some("0".into())
+        );
+        assert_eq!(
+            names(env),
+            ["PATH", "HOME", "SLEAN_LOG", "SLEAN_PROOF_CACHE"]
+        );
     }
 
     /// spec 004 FR31: the library is compiled from Lean's sources as its build configures them:
