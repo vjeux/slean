@@ -135,23 +135,40 @@ crate::name! {
     META_TACTIC_BV = "Meta.Tactic.bv",
 }
 
-lean_obj::import! {
-    /// `Std.Tactic.BVDecide.BoolExpr.toString` (Std's compiled generic, `_redArg`: the
-    /// `ToString` instance of the atoms, then the expression).
-    fn bool_expr_to_string(inst: lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::LString =
-        "l_Std_Tactic_BVDecide_BoolExpr_toString___redArg"(inst, e);
+slean_version::if_4_36! {
+    /// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
+    /// `closeWithBVReflection` calls it: slean-init's Rust on v4.36 (spec 002 FR29: no compiled
+    /// `toString`).
+    fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString {
+        use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
+        lean_obj::LString::new(&bv::bv_logical_expr_to_string(lean_obj::Value::cast_ref(&e)))
+    }
 }
 
-lean_obj::global! {
-    /// `Std.Tactic.BVDecide.BVPred.instToString`.
-    pub static BV_PRED_INST_TO_STRING: lean_obj::Obj = "l_Std_Tactic_BVDecide_BVPred_instToString";
-}
+// `bv_logical_to_string` by Std's compiled code, where slean-init's sat ports are held (spec 036
+// FR4: they are v4.36's).
+#[allow(unused_macros)]
+macro_rules! compiled_bv_logical_to_string {
+    () => {
+        lean_obj::import! {
+            /// `Std.Tactic.BVDecide.BoolExpr.toString` (Std's compiled generic, `_redArg`: the
+            /// `ToString` instance of the atoms, then the expression).
+            fn bool_expr_to_string(inst: lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::LString =
+                "l_Std_Tactic_BVDecide_BoolExpr_toString___redArg"(inst, e);
+        }
 
-/// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
-/// `closeWithBVReflection` calls it.
-fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString {
-    bool_expr_to_string(BV_PRED_INST_TO_STRING.get().clone(), e)
+        lean_obj::global! {
+            /// `Std.Tactic.BVDecide.BVPred.instToString`.
+            pub static BV_PRED_INST_TO_STRING: lean_obj::Obj = "l_Std_Tactic_BVDecide_BVPred_instToString";
+        }
+
+        fn bv_logical_to_string(e: lean_obj::Obj) -> lean_obj::LString {
+            bool_expr_to_string(BV_PRED_INST_TO_STRING.get().clone(), e)
+        }
+    };
 }
+slean_version::if_lt_4_36! { compiled_bv_logical_to_string!(); }
+slean_version::if_ge_4_37! { compiled_bv_logical_to_string!(); }
 
 /// `closeWithBVReflection g unsatProver`: the goal reflected (`reflectBV`, under its context) and
 /// handed to `unsatProver`, in a fresh `LemmaM` run (its lemmas dropped).
