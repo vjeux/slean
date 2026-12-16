@@ -196,7 +196,6 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
 | CaDiCaL fed through its API instead of parsing the DIMACS text it is handed in process (spec 028 FR5, FR9) | measured (perf record, bv_decide_large_aig after FR9): `CaDiCaL::Parser::parse_lit` 5.1% and `parse_dimacs` 1.9% of the run, plus the text itself (83 MB for 1.7M AIG nodes) | the input clauses must keep ids `1..=n` and the header's reserved variables, which only `read_dimacs` sets (`reserve_ids` is internal, spec 028 DEC-3): the same proof bytes and witnesses, checked by FR5's identity log | perf-sat |
-| Kissat as a racer in the solver portfolio (`SLEAN_TUNE=sat-portfolio`, spec 028 FR6, races CaDiCaL seeds) | Kissat is often 1.3-2x faster than CaDiCaL on hard UNSAT problems, but writes DRAT only: a DRAT -> LRAT pass (`drat-trim`) costs about as much as the search on those problems (spec 028 DEC-4) | an LRAT proof for bv_decide's certificate, checked like every racer's; opt-in (spec 001 FR8) | perf-sat, if an LRAT-producing Kissat or a cheap DRAT -> LRAT path appears |
 
 ## Idiomatic Rust (after the port)
 
