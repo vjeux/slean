@@ -291,11 +291,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "cold-tail",
                 "cold-tail-trace",
                 "c-init-std",
+                "no-stock",
             ],
         ]
         .concat(),
     )?;
     let minor = parse_minor(&args)?;
+    let no_stock = args.has("no-stock");
+    if no_stock && !minor.is_default() {
+        return Err(
+            "--no-stock is for default Lean v4.36.0 only (non-default minors still link version-specific unported modules)".into(),
+        );
+    }
     if args.has("pgo") {
         return build_slean_pgo(&args, &raw);
     }
@@ -488,7 +495,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // below reuses every library. A separate dev-profile build of the packages used to compile the
     // workspace a second time and link three throwaway binaries (13 GB). An LTO profile's rlibs
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
-    let rust_symbols = {
+    let rust_symbols = if no_stock && !cfg!(windows) {
+        BTreeSet::new()
+    } else {
         let mut scan: Vec<String> = toolchain_cargo_args_for("gate", &features, &LIBRARIES, minor);
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
         // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
@@ -551,7 +560,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         let text: String = rust_symbols.iter().map(|s| format!("{s}\n")).collect();
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", Path::new(&p).display()))?;
     }
-    let link_file = compile(&args, &rust_symbols)?;
+    let link_file = if no_stock {
+        write_pure_rust_link_args(&args, &out, &rust_symbols)?
+    } else {
+        compile(&args, &rust_symbols)?
+    };
     if link_file != base_link {
         return Err(format!(
             "stdlib wrote {}, expected {}",
@@ -576,17 +589,22 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The same packages, features and environment in every invocation (so the shared crates
     // build once), but one binary at a time: their thin-LTO links take ~23 GB each, and three at
     // once thrashed a 98 GB machine (Dec 10).
-    // The stock toolchain the slean toolchain is assembled over (its `bin` helpers, its `lib`).
-    let base = match args.value("toolchain-base") {
-        Some(d) => PathBuf::from(d),
-        None => stock_toolchain(&args, minor)?,
+    // The stock toolchain the slean toolchain is assembled over (None under `--no-stock`, where
+    // `assemble_standalone_toolchain` installs headers/sources/leanmake from pinned `lean-src`).
+    let base: Option<PathBuf> = if no_stock {
+        None
+    } else {
+        Some(match args.value("toolchain-base") {
+            Some(d) => PathBuf::from(d),
+            None => stock_toolchain(&args, minor)?,
+        })
     };
     // spec 035 FR10: the binary's link also writes slean's `libleanshared` (`.so`, `.dylib` on
     // macOS, FR7) beside the link arguments, linked by the wrapper from the same objects; `cargo
     // rustc` gives the binary alone that linker (one package: slean-version's features named
-    // through slean-cli). The library also defines the compiled-only Lean functions the stock
-    // toolchain's bundled programs (lean-beam, ...) call, compiled from its IR
-    // (`SLEAN_INTERNAL_SHARED_BUNDLED`).
+    // through slean-cli). When assembled over a stock toolchain, the library also defines the
+    // compiled-only Lean functions the stock toolchain's bundled programs (lean-beam, ...) call
+    // (`SLEAN_INTERNAL_SHARED_BUNDLED`); `--no-stock` carries none.
     let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
     let linker_wrapper = out.join(crate::shared_lib::WRAPPER_NAME);
     if shared_out.is_some() {
@@ -608,7 +626,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(
                 shared_out
                     .iter()
-                    .map(|_| (crate::shared_lib::BUNDLED_ENV, base.as_path())),
+                    .zip(base.iter())
+                    .map(|(_, b)| (crate::shared_lib::BUNDLED_ENV, b.as_path())),
             )
             .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
         apply_macos_deployment_target(&mut c);
@@ -717,7 +736,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         let lib = toolchain_dir.join("lib");
         std::fs::remove_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     }
-    let toolchain = assemble_toolchain(&built, &base, &toolchain_dir)?;
+    let toolchain = match &base {
+        Some(b) => assemble_toolchain(&built, b, &toolchain_dir)?,
+        None => assemble_standalone_toolchain(&built, minor, &toolchain_dir)?,
+    };
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
     // runtime in place of the stock static libraries for the default one.
@@ -807,7 +829,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut paths = vec![bin.clone()];
     paths.extend(std::env::split_paths(&path));
     let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
-    let has_leanchecker = bin.join(&lc_name).exists();
+    let lib_lean = toolchain.join("lib/lean");
+    let has_init_lib = lib_lean.join(slean_db::native::STORE_FILE).is_file()
+        || lib_lean.join("Init/Data/Nat/Basic.slean").is_file()
+        || lib_lean.join("Init/Data/Nat/Basic.olean").is_file();
+    let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib;
     let st = if !has_leanchecker {
         None
     } else {
@@ -1122,6 +1148,9 @@ fn pic_shared_library(
             c.arg(format!("--{opt}")).arg(v);
         }
     }
+    if args.has("no-stock") {
+        c.arg("--no-stock");
+    }
     eprintln!(
         "slean: a non-PIC build's libleanshared is the gate build's (spec 035 FR10): building it"
     );
@@ -1212,6 +1241,80 @@ fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
 /// spec 010 FR30: whether the static runtime archive takes initial-exec thread-local storage
 /// (glibc's and musl's executables, and shared libraries loaded with them).
 const INITIAL_EXEC_TLS: bool = cfg!(target_os = "linux");
+
+/// spec 004 FR31, spec 035 DEC-9: host linker flags for a pure-Rust (`--no-stock`) link of `slean`
+/// with zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags` call.
+fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
+    let mut tail = Vec::new();
+    match linker {
+        Linker::Gnu => tail.extend(["-ldl".into(), "-lm".into(), "-lpthread".into()]),
+        Linker::Ld64 => tail.extend(["-lm".into(), "-lpthread".into()]),
+        Linker::LldMingw => {}
+    }
+    tail.extend(linker.drop_unused_dylibs().map(String::from));
+    if let Some(flag) = linker.export_dynamic() {
+        tail.push(flag.into());
+    }
+    tail
+}
+
+/// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` and `out/ported.txt` for a pure-Rust
+/// (`--no-stock`) link of `slean` with zero stock Lean archives, zero C, and zero `.ir`.
+fn write_pure_rust_link_args(
+    args: &Args,
+    out: &Path,
+    rust_symbols: &BTreeSet<String>,
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut lines = Vec::new();
+    if cfg!(windows) {
+        let cc = resolve_cc(
+            &args
+                .value("cc")
+                .map(String::from)
+                .or_else(|| std::env::var("CC").ok())
+                .unwrap_or_else(|| "clang".into()),
+        );
+        let symtab = build_win_symtab(&cc, out, &[], rust_symbols, &BTreeSet::new())?;
+        lines.push(symtab.display().to_string());
+    }
+    lines.extend(pure_rust_link_flags(Linker::host()));
+    let link_file = out.join("link-args.txt");
+    write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
+    write_if_changed(&out.join("ported.txt"), "")?;
+    Ok(link_file)
+}
+
+/// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
+/// Lean base: installs `bin/lean`, creates `lib/lean`, and populates `include/lean`, `src/lean`,
+/// `share/lean/lean.mk`, `bin/leanmake`, and `LICENSE` from the version's pinned source tarball
+/// (`lean_src::ensure` + `release_src::install`).
+fn assemble_standalone_toolchain(
+    built: &[(PathBuf, &str)],
+    minor: slean_version::LeanMinor,
+    dir: &Path,
+) -> Result<PathBuf, String> {
+    let bin = dir.join("bin");
+    let lib_lean = dir.join("lib/lean");
+    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    std::fs::create_dir_all(&lib_lean).map_err(|e| format!("{}: {e}", lib_lean.display()))?;
+    for (from, name) in built {
+        let exe_name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        let tmp = bin.join(format!("{exe_name}.tmp"));
+        std::fs::copy(from, &tmp)
+            .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
+        let dst = bin.join(&exe_name);
+        if cfg!(windows) {
+            let _ = std::fs::remove_file(&dst);
+        }
+        std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
+    }
+    let platform = crate::release::Platform::host()
+        .ok_or("xtask slean --no-stock: unsupported host platform")?;
+    let lean_source = crate::lean_src::ensure(minor)?;
+    crate::release_src::install(&lean_source, dir, minor.default_version_str(), platform)?;
+    Ok(dir.to_path_buf())
+}
 
 fn assemble_toolchain(
     built: &[(PathBuf, &str)],
@@ -3840,6 +3943,39 @@ mod tests {
         assert_eq!(super::multicall_drivers(&out, &drivers).unwrap(), objects);
         let after = std::fs::metadata(&objects[0]).unwrap().modified().unwrap();
         assert_eq!(before, after, "a fresh copy is not made again");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero
+    /// stock Lean archives, zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags`).
+    #[test]
+    fn pure_rust_link_flags_need_no_stock_lean() {
+        use super::{Args, BTreeSet, Linker, pure_rust_link_flags, write_pure_rust_link_args};
+        assert_eq!(
+            pure_rust_link_flags(Linker::Gnu),
+            vec!["-ldl", "-lm", "-lpthread", "-rdynamic"]
+        );
+        assert_eq!(
+            pure_rust_link_flags(Linker::Ld64),
+            vec![
+                "-lm",
+                "-lpthread",
+                "-Wl,-dead_strip_dylibs",
+                "-Wl,-export_dynamic"
+            ]
+        );
+        assert!(pure_rust_link_flags(Linker::LldMingw).is_empty());
+        let tmp = std::env::temp_dir().join(format!("slean-no-stock-args-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let args = Args::parse(std::iter::empty(), &[]).unwrap();
+        let link = write_pure_rust_link_args(&args, &tmp, &BTreeSet::new()).unwrap();
+        assert_eq!(link, tmp.join("link-args.txt"));
+        assert!(tmp.join("ported.txt").is_file());
+        let text = std::fs::read_to_string(&link).unwrap();
+        assert!(
+            !text.contains(".a"),
+            "no stock archive in pure-Rust link: {text}"
+        );
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
