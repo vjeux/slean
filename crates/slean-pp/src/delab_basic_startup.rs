@@ -24,8 +24,9 @@ fn name(parts: &[&str]) -> Name {
     lean_obj::Shared::new(slean_core::rt::names::name(parts)).into_inner()
 }
 
-// spec 036 FR4: v4.37 renumbered these initFns' lambdas (xtask import-drift): held there, the compiled
-// initFns register the attributes.
+// spec 036 FR4: <= v4.34 (hash 1489834770) and >= v4.37 renumbered these initFns' lambdas: held
+// there in ports-compat.txt, so these imports and initFns exist only on v4.35–v4.36.
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
 slean_version::if_else_ge_4_35!({
 lean_obj::import! {
@@ -51,6 +52,7 @@ lean_obj::import! {
 }
 });
 }
+}
 
 /// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
 /// `delabFailure` (Basic.lean:67): its `initFn`.
@@ -59,6 +61,7 @@ pub fn init_fn_delab_failure_id() -> Result<Obj, IoError> {
         .map(Value::into_obj)
 }
 
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
 /// `KeyedDeclsAttribute.init { builtinName, name, descr, valueTypeName, evalKey, onAdded }
 /// attrDeclName`.
@@ -86,9 +89,11 @@ fn keyed_attr(
     )
 }
 }
+}
 
-// spec 036 FR4: v4.37 renumbered these initFns' lambdas (xtask import-drift): held there, the compiled
+// spec 036 FR4: <= v4.34 and >= v4.37 renumbered these initFns' lambdas: held there, the compiled
 // initFns register the attributes.
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
 /// Registers a delaborator.
 ///
@@ -116,9 +121,11 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     )
 }
 }
+}
 
-// spec 036 FR4: v4.37 renumbered these initFns' lambdas (xtask import-drift): held there, the compiled
+// spec 036 FR4: <= v4.34 and >= v4.37 renumbered these initFns' lambdas: held there, the compiled
 // initFns register the attributes.
+slean_version::if_ge_4_35! {
 slean_version::if_lt_4_37! {
 /// Registers an unexpander for applications of a given constant.
 ///
@@ -152,6 +159,7 @@ pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, Io
             "appUnexpanderAttribute",
         ],
     )
+}
 }
 }
 

@@ -27,6 +27,8 @@
 <=4.34 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2 = pending
 <=4.34 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2 = pending
 <=4.34 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2 = pending
+<=4.34 _private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2 = pending
 # ---- end of port-drift 4.34 ----
 # ---- port-drift 4.36 → 4.33: ports whose Lean source 4.33 changed, held there until re-ported (cargo xtask port-drift --write-compat) ----
 <=4.33 Lean.PrettyPrinter.Formatter.withAntiquot.formatter = pending
