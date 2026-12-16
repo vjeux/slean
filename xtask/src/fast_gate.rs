@@ -17,7 +17,6 @@ pub const USAGE: &str = "  fast-gate [--write-costs [REPORT]]
 /// (directory prefixes or name fragments of the test ids).
 pub const LOCAL: &[(&str, &[&str])] = &[
     ("slean-grind", &["grind"]),
-    ("slean-grind-elab", &["grind"]),
     ("slean-pp", &["pp", "delab", "format", "unexpander"]),
     ("slean-lake", &["tests/lake/", "tests/pkg/"]),
     ("slean-sat", &["bv_decide", "bv", "sat", "lrat"]),

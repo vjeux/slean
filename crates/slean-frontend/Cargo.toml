@@ -18,7 +18,6 @@ slean-elab = { path = "../slean-elab" }
 slean-elab-decl = { path = "../slean-elab-decl" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-grind = { path = "../slean-grind" }
-slean-grind-elab = { path = "../slean-grind-elab" }
 slean-sym = { path = "../slean-sym" }
 # perf-sat: Std code replaced by slean-sat (spec 002 DEC-5, spec 028).
 slean-sat-lean = { path = "../slean-sat-lean" }

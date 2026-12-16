@@ -47,7 +47,7 @@ fn crate_tier(krate: &str) -> u8 {
     match krate {
         "slean-meta" | "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-elab"
         | "slean-elab-decl" | "slean-kernel" | "slean-kernel-lean" | "slean-env"
-        | "slean-grind" | "slean-grind-elab" | "slean-sym" => 1,
+        | "slean-grind" | "slean-sym" => 1,
         _ => 2,
     }
 }
@@ -57,7 +57,7 @@ fn lane_owner(krate: &str) -> &'static str {
         "slean-kernel" | "slean-kernel-lean" => "kernel",
         "slean-meta" | "slean-meta-match" => "elaborator-core / perf-meta",
         "slean-simp" | "slean-tactic" | "slean-tactic-meta" | "slean-tactic-do" => "tactics",
-        "slean-grind" | "slean-grind-elab" | "slean-sym" => "kernel / grind",
+        "slean-grind" | "slean-sym" => "kernel / grind",
         "slean-elab" | "slean-elab-decl" | "slean-linter" | "slean-server" | "slean-doc" => {
             "frontend"
         }

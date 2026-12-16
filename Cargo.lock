@@ -1418,7 +1418,6 @@ dependencies = [
  "slean-elab-decl",
  "slean-grammar",
  "slean-grind",
- "slean-grind-elab",
  "slean-image",
  "slean-init",
  "slean-ir",
@@ -1498,32 +1497,6 @@ dependencies = [
  "slean-rt",
  "slean-simp",
  "slean-sym",
- "slean-version",
-]
-
-[[package]]
-name = "slean-grind-elab"
-version = "0.0.0"
-dependencies = [
- "lean-calls",
- "lean-containers",
- "lean-obj",
- "lean-types",
- "slean-core",
- "slean-data",
- "slean-elab",
- "slean-env",
- "slean-grind",
- "slean-init",
- "slean-leanobj",
- "slean-meta",
- "slean-parser",
- "slean-pp",
- "slean-rt",
- "slean-simp",
- "slean-sym",
- "slean-tactic",
- "slean-tactic-meta",
  "slean-version",
 ]
 
@@ -2220,7 +2193,6 @@ dependencies = [
  "slean-elab-decl",
  "slean-env",
  "slean-grind",
- "slean-grind-elab",
  "slean-init",
  "slean-leanobj",
  "slean-meta",

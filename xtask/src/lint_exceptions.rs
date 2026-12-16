@@ -31,7 +31,6 @@ const CRATES: &[&str] = &[
     "slean-tactic-do",
     "slean-grind",
     "slean-sym",
-    "slean-grind-elab",
     "slean-doc",
     "slean-elab-decl",
 ];
