@@ -31,12 +31,11 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 }
 
 /// spec 036 FR7, spec 035 FR4 (vjeux, Dec 15 2026: "Can we bring everything we use to the codebase? So
-/// this way we don't accidentally copy stuff over"): where the repository vendors the default Lean
-/// version's sources, `stdlib/`, laid out as its source tarball is: `LICENSE`, `LICENSES` and `src/`
-/// (every `.lean` and `.md` file of Lean's `src/`, `lean.mk.in`, and `shell/manifest.rc` and
+/// this way we don't accidentally copy stuff over"): the default Lean version's sources are in the
+/// repository, `stdlib/`, laid out as its source tarball is: `LICENSE`, `LICENSES` and `src/` (every
+/// `.lean` and `.md` file of Lean's `src/`, `lean.mk.in`, and `shell/manifest.rc` and
 /// `shell/app.manifest`), byte for byte the files of [`LeanMinor::source_tarball`]'s tarball
-/// ([`STDLIB_DIGEST`]). The lander and `cargo xtask submit` take a tree of that digest for
-/// upstream's public text (spec 004 FR32).
+/// ([`STDLIB_DIGEST`]). They are read from there; nothing is downloaded.
 pub const STDLIB: &str = "stdlib";
 
 /// [`tree_digest`] of `stdlib/`: Lean v4.36.0's files, as its source tarball (SHA-256
@@ -56,6 +55,31 @@ pub fn tree_digest(mut files: Vec<(String, Vec<u8>)>) -> String {
         h.update(bytes);
     }
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The files under `dir` on disk, as [`tree_digest`] takes them.
+pub fn files_on_disk(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> Result<(), String> {
+        for e in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                walk(root, &p, out)?;
+            } else {
+                let rel = p.strip_prefix(root).map_err(|e| e.to_string())?;
+                let rel = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+                out.push((rel, bytes));
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out)?;
+    Ok(out)
 }
 
 /// The files under `prefix/` in the commit `rev` of the repository at `repo`, as [`tree_digest`]
@@ -122,12 +146,29 @@ pub fn files_at(repo: &Path, rev: &str, prefix: &str) -> Result<Vec<(String, Vec
     Ok(files)
 }
 
+/// The repository's vendored Lean sources ([`STDLIB`]), checked byte for byte: a tree with any other
+/// file or byte (an edit, a build left in it) fails loudly rather than build a library or a release.
+pub fn vendored() -> Result<PathBuf, String> {
+    let dir = crate::util::repo_root().join(STDLIB);
+    let digest = tree_digest(files_on_disk(&dir)?);
+    if digest != STDLIB_DIGEST {
+        return Err(format!(
+            "{}: not Lean v4.36.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
+            dir.display()
+        ));
+    }
+    Ok(dir)
+}
+
 /// Ensure `minor`'s verified `Init`/`Std`/`Lean`/`lake` source tree exists under
 /// [`default_cache_root`], returning `<cache>/<version>` (which contains `LICENSE`,
 /// `src/Init.lean`, `src/Init/`, `src/Std.lean`, `src/Std/`, `src/Lean.lean`, `src/Lean/`,
 /// `src/lake/Lake.lean`, `src/lake/Lake/`). Never hits the network when a verified copy is
 /// already cached.
 pub fn ensure(minor: LeanMinor) -> Result<PathBuf, String> {
+    if minor.is_default() {
+        return vendored();
+    }
     ensure_in(minor, &default_cache_root()?, false)
 }
 
@@ -401,7 +442,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(d) => PathBuf::from(d),
         None => default_cache_root()?,
     };
-    let dir = ensure_in(minor, &cache_root, args.has("refresh"))?;
+    // The default version's sources are the repository's own; --cache-dir or --refresh fetches its
+    // tarball still (to check `stdlib/` against it).
+    let dir = if minor.is_default() && args.value("cache-dir").is_none() && !args.has("refresh") {
+        vendored()?
+    } else {
+        ensure_in(minor, &cache_root, args.has("refresh"))?
+    };
     println!("{}", dir.display());
     Ok(())
 }
@@ -446,6 +493,17 @@ mod tests {
         d
     }
 
+    /// spec 036 FR7: the vendored sources are Lean v4.36.0's, byte for byte (their tree's digest is
+    /// the pinned one), and the default version's sources are read from them, offline.
+    #[test]
+    fn the_vendored_sources_are_leans_byte_for_byte() {
+        let dir = vendored().unwrap();
+        assert_eq!(tree_digest(files_on_disk(&dir).unwrap()), STDLIB_DIGEST);
+        assert_eq!(ensure(LeanMinor::V4_36).unwrap(), dir);
+        assert!(dir.join("src/lake/Lake.lean").is_file());
+        assert!(!dir.join("src/include").exists(), "headers are slean-rt's");
+    }
+
     /// spec 036 FR7: a tree's digest names each file's path and bytes, whatever their order; the
     /// same tree read from a commit has the same digest.
     #[test]
@@ -484,11 +542,8 @@ mod tests {
         std::fs::write(repo.join("outside"), "3").unwrap();
         run(&["add", "."]);
         run(&["commit", "-q", "-m", "t"]);
-        let expected = tree_digest(vec![
-            ("a".to_string(), b"1".to_vec()),
-            ("d/b".to_string(), b"2".to_vec()),
-        ]);
-        assert_eq!(tree_digest(files_at(&repo, "HEAD", "v").unwrap()), expected);
+        let on_disk = tree_digest(files_on_disk(&repo.join("v")).unwrap());
+        assert_eq!(tree_digest(files_at(&repo, "HEAD", "v").unwrap()), on_disk);
         let _ = std::fs::remove_dir_all(&repo);
     }
 

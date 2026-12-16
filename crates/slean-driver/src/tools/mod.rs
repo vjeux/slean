@@ -20,3 +20,4 @@ pub mod leantar {
 pub mod lake;
 pub mod leanchecker;
 pub mod leanexport;
+pub mod leanmake;

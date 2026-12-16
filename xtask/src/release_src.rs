@@ -169,6 +169,34 @@ fn write(to: &Path, text: &str) -> Result<(), String> {
     std::fs::write(to, text).map_err(|e| format!("{}: {e}", to.display()))
 }
 
+/// spec 035 FR4, DEC-9: slean's own headers, which a release of the default Lean version carries as its
+/// `include/lean` (`crates/slean-rt/include/lean`, what slean's own C is compiled against): `lean.h`,
+/// Lean v4.36.0's object layout, tags and inline functions allocating through slean-rt, with no
+/// mimalloc, its `config.h` and `version.h`, and Lean's `lean_gmp.h` and `lean_libuv.h` as they are.
+/// The other Lean versions' releases take Lean's, filled in from its sources.
+pub const SLEAN_HEADERS: [(&str, &[u8]); 5] = [
+    (
+        "lean.h",
+        include_bytes!("../../crates/slean-rt/include/lean/lean.h"),
+    ),
+    (
+        "config.h",
+        include_bytes!("../../crates/slean-rt/include/lean/config.h"),
+    ),
+    (
+        "version.h",
+        include_bytes!("../../crates/slean-rt/include/lean/version.h"),
+    ),
+    (
+        "lean_gmp.h",
+        include_bytes!("../../crates/slean-rt/include/lean/lean_gmp.h"),
+    ),
+    (
+        "lean_libuv.h",
+        include_bytes!("../../crates/slean-rt/include/lean/lean_libuv.h"),
+    ),
+];
+
 fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -182,7 +210,9 @@ pub fn install(
     lean: &str,
     platform: Platform,
 ) -> Result<usize, String> {
-    for rel in OWNED {
+    // The default Lean version's `leanmake` is slean's own tool, staged with its binaries.
+    let default = lean == crate::release::LEAN_VERSION;
+    for rel in OWNED.iter().filter(|r| !(default && **r == "bin/leanmake")) {
         let path = stage.join(rel);
         if path.is_dir() {
             std::fs::remove_dir_all(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -198,28 +228,44 @@ pub fn install(
     for rel in ["LICENSE", "LICENSES"] {
         copy(&source.join(rel), &stage.join(rel))?;
     }
-    let leanmake = stage.join("bin/leanmake");
-    copy(&src.join("bin/leanmake"), &leanmake)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&leanmake, std::fs::Permissions::from_mode(0o755))
-            .map_err(|e| format!("{}: {e}", leanmake.display()))?;
+    if !default {
+        let leanmake = stage.join("bin/leanmake");
+        copy(&src.join("bin/leanmake"), &leanmake)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&leanmake, std::fs::Permissions::from_mode(0o755))
+                .map_err(|e| format!("{}: {e}", leanmake.display()))?;
+        }
     }
-    for h in HEADERS {
-        copy(
-            &src.join("include/lean").join(h),
-            &stage.join("include/lean").join(h),
+    if default {
+        let dir = stage.join("include/lean");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for (name, bytes) in SLEAN_HEADERS {
+            let to = dir.join(name);
+            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        // slean's Lean header includes no mimalloc: a stock copy's (Windows') header goes too.
+        let mimalloc = stage.join("include/lean/mimalloc.h");
+        if mimalloc.symlink_metadata().is_ok() {
+            std::fs::remove_file(&mimalloc).map_err(|e| format!("{}: {e}", mimalloc.display()))?;
+        }
+    } else {
+        for h in HEADERS {
+            copy(
+                &src.join("include/lean").join(h),
+                &stage.join("include/lean").join(h),
+            )?;
+        }
+        write(
+            &stage.join("include/lean/config.h"),
+            &config_h(&read(&src.join("config.h.in"))?)?,
+        )?;
+        write(
+            &stage.join("include/lean/version.h"),
+            &version_h(&read(&src.join("version.h.in"))?, lean, platform)?,
         )?;
     }
-    write(
-        &stage.join("include/lean/config.h"),
-        &config_h(&read(&src.join("config.h.in"))?)?,
-    )?;
-    write(
-        &stage.join("include/lean/version.h"),
-        &version_h(&read(&src.join("version.h.in"))?, lean, platform)?,
-    )?;
     write(
         &stage.join("share/lean/lean.mk"),
         &lean_mk(&read(&src.join("lean.mk.in"))?, platform)?,
@@ -276,45 +322,15 @@ fn leantar_0_1_20(platform: Platform) -> Asset {
     }
 }
 
-/// mimalloc v3.4.5's header (microsoft/mimalloc's tag), which Lean v4.35 to v4.37 build with and
-/// install beside `lean.h`.
-const MIMALLOC_3_4_5: Asset = Asset {
-    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.4.5.tar.gz",
-    sha256: "19a43af0645c57d348e729d5b31e23e912582911bb1047f795790834d3416221",
-    member: "mimalloc-3.4.5/include/mimalloc.h",
-};
-
-/// mimalloc v3.4.4's header, Lean v4.34's (the same bytes as its release's `include/lean/mimalloc.h`).
-const MIMALLOC_3_4_4: Asset = Asset {
-    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.4.4.tar.gz",
-    sha256: "8ba991a7266983bd5eefc36e140c24734f720fd9b1fd79ddaeff44ea85d16760",
-    member: "mimalloc-3.4.4/include/mimalloc.h",
-};
-
-/// mimalloc v2.2.3's header, Lean v4.33's (the same bytes as its release's).
-const MIMALLOC_2_2_3: Asset = Asset {
-    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v2.2.3.tar.gz",
-    sha256: "ac5ba94172b60823215a22b87ae923c5b05ef0cdd9047df2a832c16da02a6447",
-    member: "mimalloc-2.2.3/include/mimalloc.h",
-};
-
-/// spec 035 FR4, DEC-9: what a release of Lean `lean` on `platform` takes from other projects'
-/// releases, as Lean's own build does (its `CMakeLists.txt`): mimalloc's header and `leantar`,
-/// each the same bytes as that Lean release's own (checked against v4.33.1 to v4.37.0's Linux
-/// releases). Lean v4.37.0's leantar (0.1.21 by its banner) is not leangz's v0.1.21 release, so
-/// v4.37 takes none from here: its release's, or slean's own once it has one.
+/// spec 035 FR4, DEC-9: what a release of Lean `lean` on `platform` takes from another project's
+/// release, as Lean's own build does (its `CMakeLists.txt`): `leantar`, the same bytes as that Lean
+/// release's own (checked against v4.33.1 to v4.36.0's Linux releases). Lean v4.37.0's leantar (0.1.21
+/// by its banner) is not leangz's v0.1.21 release, so v4.37 takes none: its release's, or slean's own
+/// once it has one. No mimalloc: the default Lean version's releases carry slean's own headers
+/// ([`SLEAN_HEADERS`]), which include none, and the others keep their stock copy's.
 pub fn third_party(lean: &str, platform: Platform) -> Result<Vec<Placed>, String> {
     let minor = slean_version::LeanMinor::parse(lean)?;
-    let mimalloc = match minor {
-        slean_version::LeanMinor::V4_33 => MIMALLOC_2_2_3,
-        slean_version::LeanMinor::V4_34 => MIMALLOC_3_4_4,
-        _ => MIMALLOC_3_4_5,
-    };
-    let mut out = vec![Placed {
-        asset: mimalloc,
-        to: "include/lean/mimalloc.h",
-        executable: false,
-    }];
+    let mut out = Vec::new();
     if minor != slean_version::LeanMinor::V4_37 {
         out.push(Placed {
             asset: leantar_0_1_20(platform),
@@ -827,8 +843,8 @@ mod tests {
     }
 
     /// spec 035 FR4, DEC-9: the upstream assets a release carries are the ones Lean's own build
-    /// downloads, pinned: mimalloc's header of each Lean version's mimalloc (v2.2.3, v3.4.4, v3.4.5),
-    /// and leantar v0.1.20 for each platform but on v4.37 (whose leantar is not leangz's release).
+    /// downloads, pinned: leantar v0.1.20 for each platform but on v4.37 (whose leantar is not leangz's
+    /// release), and nothing of mimalloc's.
     #[test]
     fn third_party_assets_are_leans_own_pinned() {
         let platforms = [
@@ -838,17 +854,13 @@ mod tests {
             Platform::DarwinAarch64,
             Platform::Windows,
         ];
-        for (lean, mimalloc) in [
-            ("4.33.1", "mimalloc-2.2.3/"),
-            ("4.34.1", "mimalloc-3.4.4/"),
-            ("4.35.0", "mimalloc-3.4.5/"),
-            ("4.36.0", "mimalloc-3.4.5/"),
-            ("4.37.0", "mimalloc-3.4.5/"),
-        ] {
+        for lean in ["4.33.1", "4.34.1", "4.35.0", "4.36.0", "4.37.0"] {
             for p in platforms {
                 let assets = third_party(lean, p).unwrap();
-                assert_eq!(assets[0].to, "include/lean/mimalloc.h");
-                assert!(assets[0].asset.member.starts_with(mimalloc), "{lean}");
+                assert!(
+                    assets.iter().all(|a| !a.asset.url.contains("mimalloc")),
+                    "{lean}"
+                );
                 let leantar = assets.iter().find(|a| a.to.starts_with("bin/leantar"));
                 assert_eq!(leantar.is_some(), lean != "4.37.0", "{lean} {p:?}");
                 if let Some(l) = leantar {
@@ -917,6 +929,84 @@ mod tests {
         let windows = lean_mk(template, Platform::Windows).unwrap();
         assert!(windows.contains("LEAN_PATH += ;$(OLEAN_OUT)"), "{windows}");
         assert!(windows.contains("ifeq (Windows, Windows)"), "{windows}");
+    }
+
+    /// spec 035 FR4, DEC-9: a release of the default Lean version carries slean's own headers
+    /// ([`SLEAN_HEADERS`]) byte for byte, no mimalloc header (a stock copy's goes) and slean's own
+    /// `leanmake`; another version's headers and `leanmake` are Lean's own, from its sources.
+    #[test]
+    fn the_default_versions_headers_are_sleans_own_with_no_mimalloc() {
+        let base = std::env::temp_dir().join(format!("slean-release-hdr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (source, stage) = (base.join("src-tree"), base.join("stage"));
+        let src = source.join("src");
+        for f in ["LICENSE", "LICENSES"] {
+            write(&source.join(f), "license").unwrap();
+        }
+        for f in ["Init.lean", "bin/leanmake"] {
+            write(&src.join(f), "x").unwrap();
+        }
+        for h in HEADERS {
+            write(&src.join("include/lean").join(h), &format!("lean's {h}")).unwrap();
+        }
+        write(
+            &src.join("config.h.in"),
+            "@LEAN_MIMALLOC@\n@LEAN_IS_STAGE0@\n",
+        )
+        .unwrap();
+        write(
+            &src.join("version.h.in"),
+            "@LEAN_VERSION_MAJOR@.@LEAN_VERSION_MINOR@.@LEAN_VERSION_PATCH@ \
+             @LEAN_VERSION_IS_RELEASE@ @LEAN_SPECIAL_VERSION_DESC@ @LEAN_VERSION_STRING@ \
+             @LEAN_PLATFORM_TARGET@ @LEAN_MANUAL_ROOT@\n",
+        )
+        .unwrap();
+        write(&src.join("lean.mk.in"), "LEAN_AR = @CMAKE_AR@\n").unwrap();
+        write(&stage.join("include/lean/mimalloc.h"), "stock").unwrap();
+        write(&stage.join("bin/leanmake"), "slean's").unwrap();
+        install(
+            &source,
+            &stage,
+            crate::release::LEAN_VERSION,
+            Platform::Linux,
+        )
+        .unwrap();
+        for (name, bytes) in SLEAN_HEADERS {
+            assert_eq!(
+                std::fs::read(stage.join("include/lean").join(name)).unwrap(),
+                bytes
+            );
+        }
+        let text = |i: usize| String::from_utf8_lossy(SLEAN_HEADERS[i].1).to_string();
+        assert!(!text(0).contains("#include <lean/mimalloc.h>"));
+        assert!(!text(1).contains("LEAN_MIMALLOC"));
+        assert!(!stage.join("include/lean/mimalloc.h").exists());
+        assert_eq!(
+            std::fs::read_to_string(stage.join("bin/leanmake")).unwrap(),
+            "slean's",
+            "the default version's leanmake is slean's tool"
+        );
+        let other = base.join("stage-4.35");
+        write(&other.join("include/lean/mimalloc.h"), "stock").unwrap();
+        install(&source, &other, "4.35.0", Platform::Linux).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(other.join("include/lean/lean.h")).unwrap(),
+            "lean's lean.h"
+        );
+        assert!(
+            std::fs::read_to_string(other.join("include/lean/config.h"))
+                .unwrap()
+                .contains("#define LEAN_MIMALLOC")
+        );
+        assert_eq!(
+            std::fs::read_to_string(other.join("bin/leanmake")).unwrap(),
+            "x"
+        );
+        assert!(
+            other.join("include/lean/mimalloc.h").exists(),
+            "the stock copy's stays"
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// spec 035 FR4: `src/lean` is every `.lean` and `.md` file of Lean's `src/`, nothing else.

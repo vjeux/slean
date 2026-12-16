@@ -5,6 +5,13 @@ This product includes software ported from Lean 4 (https://github.com/leanprover
 Copyright (c) Microsoft Corporation and the Lean FRO contributors,
 licensed under the Apache License, Version 2.0.
 
+This product includes Lean 4's own sources, v4.36.0 (https://github.com/leanprover/lean4/tree/v4.36.0),
+unmodified in stdlib/: its standard library, compiler and Lake in `.lean` files, their `.md` files,
+and lean.mk.in and the Windows manifest files, Copyright (c) Microsoft Corporation and the Lean FRO
+contributors, licensed under the Apache License, Version 2.0 (stdlib/LICENSE, stdlib/LICENSES).
+crates/slean-rt/include/lean/lean_gmp.h and lean_libuv.h are Lean's own headers, unmodified; lean.h,
+config.h and version.h there are derived from Lean's.
+
 This product includes software ported from libuv (https://github.com/libuv/libuv),
 Copyright (c) 2015-present libuv project contributors, licensed under the MIT license
 (crates/slean-rt/src/uv/LICENSE-libuv).

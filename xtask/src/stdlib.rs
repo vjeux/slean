@@ -1346,7 +1346,14 @@ fn assemble_toolchain(
             .unwrap_or_else(|| name.to_string_lossy().into_owned());
         if matches!(
             stem.as_str(),
-            "lean" | "lake" | "leanexport" | "leanir" | "leanchecker" | "leanc" | "leantar"
+            "lean"
+                | "lake"
+                | "leanexport"
+                | "leanir"
+                | "leanchecker"
+                | "leanc"
+                | "leantar"
+                | "leanmake"
         ) {
             continue;
         }
@@ -1465,6 +1472,8 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanchecker",
     "leanir",
     "kcheck",
+    // Lean's `leanmake` script, ported into the binary (spec 035 FR4): no shell script ships.
+    "leanmake",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
     "repl",
     // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the

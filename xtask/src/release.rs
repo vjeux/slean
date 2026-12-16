@@ -816,11 +816,19 @@ fn build(args: &Args) -> Result<(), String> {
     }
     let lean_source = crate::lean_src::ensure(minor)?;
     let sources = crate::release_src::install(&lean_source, &stage, &tag.lean, platform)?;
-    eprintln!(
-        "release: Lean v{}'s {sources} source files, headers, licenses and leanmake from its source tarball (sha256 {})",
-        tag.lean,
-        minor.source_tarball_sha256()
-    );
+    if minor.is_default() {
+        eprintln!(
+            "release: Lean v{}'s {sources} source files and licenses from the repository's stdlib/ (its source tarball's files, tree digest {}), slean's own headers and leanmake",
+            tag.lean,
+            &crate::lean_src::STDLIB_DIGEST[..16]
+        );
+    } else {
+        eprintln!(
+            "release: Lean v{}'s {sources} source files, headers, licenses and leanmake from its source tarball (sha256 {})",
+            tag.lean,
+            minor.source_tarball_sha256()
+        );
+    }
     // spec 035 FR4, DEC-9: mimalloc's header and leantar from their own projects' releases, pinned,
     // as Lean's build takes them (each the same bytes as that Lean release's own).
     let wrote = crate::release_src::install_third_party(&stage, &tag.lean, platform)?;

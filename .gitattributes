@@ -11,3 +11,5 @@ crates/*/ports.txt merge=slean-lines
 crates/slean-oracle/data/mathlib-canary.txt merge=slean-lines
 # A crate's lib.rs: git's own merge, with conflicts whose sides only add `mod` lines resolved as both (spec 004 FR13).
 crates/*/src/lib.rs merge=slean-lines
+# Lean v4.36.0's own sources, vendored byte for byte (spec 036 FR7): not this project's code.
+stdlib/** linguist-vendored
