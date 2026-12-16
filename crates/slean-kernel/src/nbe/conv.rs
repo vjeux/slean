@@ -488,9 +488,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// `try_unfold_proj_app`: a projection (applied or not) at the head reduces.
+    /// Lean's `try_unfold_proj_app`: an applied projection reduced with its structure in `whnf`.
+    /// A bare projection, which `whnf_core_cheap` left (FR37), waits for the other side to unfold
+    /// instead: reducing its structure here would undo FR37.
     fn unfold_proj_app(&mut self, v: V) -> R<Option<V>> {
-        let (h, _) = self.head(v);
-        if self.tag(h) == Tag::Proj {
+        let (h, k) = self.head(v);
+        if k > 0 && self.tag(h) == Tag::Proj {
             let n = self.whnf_core(v)?;
             return Ok((n != v).then_some(n));
         }
@@ -499,7 +502,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     fn unfold_whnf_core(&mut self, v: V) -> R<V> {
         match self.unfold(v)? {
-            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core(u)),
+            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_cheap(u)),
             None => reject("internal error: a delta head that does not unfold"),
         }
     }
@@ -1071,6 +1074,29 @@ mod tests {
         assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
         let other = w.mk_nat_small(9);
         assert!(w.met_past(p, other, &past).expect("no error"));
+    }
+
+    /// spec 014 FR37: a bare projection left in `whnf_core` is not forced while the other side
+    /// unfolds (`try_unfold_proj_app` forces only applied projections), and `whnf_core_cheap`
+    /// leaves a projection of a structure it cannot reduce as it is.
+    #[test]
+    fn a_cheap_projection_waits_for_a_structure_that_computes_at_length() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let ty = w.mk_sort(LevelId::ZERO);
+        let x = w.open_local(ty, super::super::value::V::NONE);
+        let p = w.intern(super::super::value::Node::new(
+            super::super::value::Tag::Proj,
+            true,
+            0,
+            0,
+            x.0,
+            0,
+        ));
+        assert_eq!(w.unfold_proj_app(p).expect("no error"), None, "not forced");
+        assert_eq!(w.whnf_core_cheap(p).expect("no error"), p);
+        w.close(x);
     }
 
     /// spec 014 FR36: after sixteen unfoldings of one side in a row the other side takes a step,

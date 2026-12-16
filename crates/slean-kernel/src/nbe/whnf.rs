@@ -15,13 +15,16 @@ use crate::tc::{R, reject};
 
 use crate::tc::{nat_bytes, nat_max_size};
 
+/// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
+/// `whnf_core` (spec 014 FR37).
+const PROJ_PROBE: u64 = 1 << 12;
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
-    /// structure of a projection is brought to `whnf`: Lean's `cheap_proj` (only
-    /// `whnf_core`, in definitional equality) is not used, as in nano-lean: it repeats
-    /// work that a memoized full reduction does once.
+    /// structure of a projection is brought to `whnf` (see [`Vk::whnf_core_cheap`] for Lean's
+    /// `cheap_proj`).
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -38,12 +41,49 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(m);
         }
         self.guard()?;
-        let r = self.whnf_core_miss(v)?;
+        let r = self.whnf_core_miss(v, false)?;
         self.memo_mut(v).whnf_core = r;
         Ok(r)
     }
 
-    fn whnf_core_miss(&mut self, v: V) -> R<V> {
+    /// `whnf_core` with Lean's `cheap_proj`, as definitional equality reduces a side it unfolds
+    /// (spec 014 FR37): the structure of a projection is brought to `whnf` only when that takes
+    /// under [`PROJ_PROBE`] steps, else to `whnf_core`, so that a projection of a structure that
+    /// computes at length waits while the other side unfolds. `Prod.fst (orbLabels 4060
+    /// ruR0Arrs) =?= ruQLab`, where `ruQLab` unfolds to the left side, ran a 4,060-node graph
+    /// search for over 9 minutes and 135 GiB (a CFSG certificate, gruszka-verify, Dec 16).
+    /// (Lean's `cheap_proj` always stops at `whnf_core`: here that cost Mathlib 3% more
+    /// instructions, its instances' projections left stuck.) A result is memoized as the full
+    /// one when no structure was left in `whnf_core`.
+    pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        match n.tag {
+            Tag::App | Tag::Proj => {}
+            Tag::FVar => {
+                if self.lctx[n.a as usize].val.is_none() {
+                    return Ok(v);
+                }
+            }
+            _ => return Ok(v),
+        }
+        let m = self.memo(v).whnf_core;
+        if !m.is_none() {
+            return Ok(m);
+        }
+        self.guard()?;
+        let outer = std::mem::replace(&mut self.proj_left, false);
+        let r = self.whnf_core_miss(v, true);
+        let left = self.proj_left;
+        self.proj_left = outer || left;
+        let r = r?;
+        if !left {
+            self.memo_mut(v).whnf_core = r;
+        }
+        Ok(r)
+    }
+
+    /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, not memoized.
+    fn whnf_core_miss(&mut self, v: V, cheap: bool) -> R<V> {
         self.tick()?;
         let (h, _) = self.head(v);
         let hn = self.node(h);
@@ -55,22 +95,43 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 let args = self.args(v);
                 let r = self.apply(val, &args)?;
-                self.whnf_core(r)
+                self.whnf_core_again(r, cheap)
             }
             Tag::Proj => {
-                let x = self.whnf(V(hn.c))?;
+                let s = V(hn.c);
+                let x = if cheap {
+                    // The structure in `whnf` when that takes few steps (an instance's, mostly),
+                    // else only in `whnf_core` (FR37).
+                    match self.probe(PROJ_PROBE, |k| k.whnf(s))? {
+                        Some(x) => x,
+                        None => {
+                            self.proj_left = true;
+                            self.whnf_core_cheap(s)?
+                        }
+                    }
+                } else {
+                    self.whnf(s)?
+                };
                 let Some(f) = self.reduce_proj_core(NameId(hn.a), hn.b, x)? else {
                     return Ok(v);
                 };
                 let args = self.args(v);
                 let r = self.apply(f, &args)?;
-                self.whnf_core(r)
+                self.whnf_core_again(r, cheap)
             }
             Tag::Const => match self.reduce_recursor(v)? {
-                Some(r) => self.whnf_core(r),
+                Some(r) => self.whnf_core_again(r, cheap),
                 None => Ok(v),
             },
             _ => Ok(v),
+        }
+    }
+
+    fn whnf_core_again(&mut self, v: V, cheap: bool) -> R<V> {
+        if cheap {
+            self.whnf_core_cheap(v)
+        } else {
+            self.whnf_core(v)
         }
     }
 
