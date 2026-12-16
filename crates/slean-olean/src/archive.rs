@@ -302,12 +302,69 @@ pub struct Entry {
     pub whole: Option<FileId>,
 }
 
+/// An archive's file, open or closed: shared with [`open_files`], which closes the least recently
+/// opened content-addressed archives' files.
+pub struct FileSlot(std::sync::Mutex<Option<std::fs::File>>);
+
+impl FileSlot {
+    fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, Option<std::fs::File>>> {
+        self.0.lock()
+    }
+}
+
+/// spec 038 FR7: how many content-addressed archives (a region cache entry each, one a module:
+/// thousands for an import) keep their files open at once; the least recently opened is closed
+/// past it, and reopened by its path, its identity checked, when a region is asked of it again.
+/// Each kept its file until each of its regions was mapped, which an import never asks of most
+/// (`import Lean` held 2,419 files open with a warm region cache, past the usual limit of 1,024).
+const OPEN_CAP: usize = 64;
+
+/// The content-addressed archives' files opened most recently, oldest first ([`note_opened`]).
+fn open_files() -> &'static std::sync::Mutex<std::collections::VecDeque<std::sync::Weak<FileSlot>>>
+{
+    static OPEN: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<std::sync::Weak<FileSlot>>>,
+    > = std::sync::OnceLock::new();
+    OPEN.get_or_init(Default::default)
+}
+
+/// Records the content-addressed archive file `slot` as just opened, closing the oldest open ones
+/// past [`OPEN_CAP`] (one in use, its lock held, stays open and is closed when its turn comes
+/// again; the caller may hold `slot`'s own lock).
+fn note_opened(slot: &std::sync::Arc<FileSlot>) {
+    let mut q = open_files().lock().unwrap_or_else(|e| e.into_inner());
+    q.push_back(std::sync::Arc::downgrade(slot));
+    let mut busy = Vec::new();
+    while q.len() > OPEN_CAP {
+        let Some(w) = q.pop_front() else { break };
+        let Some(s) = w.upgrade() else { continue };
+        match s.0.try_lock() {
+            Ok(mut f) => *f = None,
+            Err(_) => busy.push(w),
+        }
+    }
+    for w in busy.into_iter().rev() {
+        q.push_front(w);
+    }
+}
+
+/// How many content-addressed archives' files are open now ([`OPEN_CAP`] bounds it, but for those
+/// in use).
+pub fn open_content_files() -> usize {
+    let q = open_files().lock().unwrap_or_else(|e| e.into_inner());
+    q.iter()
+        .filter_map(|w| w.upgrade())
+        .filter(|s| s.0.try_lock().map(|f| f.is_some()).unwrap_or(true))
+        .count()
+}
+
 /// An open archive: its file (kept open for mapping) and its mapped record and name tables.
 pub struct Archive {
     /// The archive file, open while a region may still be mapped from it: a content-addressed
     /// archive (a region cache entry, one a module: thousands for an import) closes it once each of
-    /// its regions is mapped, and reopens it by `path` if one is asked for again.
-    file: std::sync::Mutex<Option<std::fs::File>>,
+    /// its regions is mapped, or when [`OPEN_CAP`] newer ones are open, and reopens it by `path` if
+    /// a region is asked for again.
+    file: std::sync::Arc<FileSlot>,
     path: PathBuf,
     /// How many regions were mapped from a content-addressed archive.
     mapped: std::sync::atomic::AtomicUsize,
@@ -393,8 +450,12 @@ impl Archive {
                 .ok()?,
             )
         };
+        let file = std::sync::Arc::new(FileSlot(std::sync::Mutex::new(Some(file))));
+        if content {
+            note_opened(&file);
+        }
         Some(Archive {
-            file: std::sync::Mutex::new(Some(file)),
+            file,
             path,
             mapped: std::sync::atomic::AtomicUsize::new(0),
             gone: std::sync::atomic::AtomicBool::new(false),
@@ -439,6 +500,9 @@ impl Archive {
                 return None;
             };
             *file = Some(reopened);
+            if self.content {
+                note_opened(&self.file);
+            }
         }
         f(file.as_ref()?)
     }
@@ -1601,6 +1665,43 @@ mod content_addressed_tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(second.read_at(&e2, 0, 88).is_none());
         assert!(shared_existing(key).is_none());
+    }
+
+    /// spec 038 FR7: content-addressed archives (a region cache entry each, one a module: thousands for
+    /// an import) keep at most [`OPEN_CAP`] files open between them; one closed for newer ones is
+    /// reopened when a region is asked of it.
+    #[test]
+    fn content_addressed_archives_keep_few_files_open() {
+        let root =
+            std::env::temp_dir().join(format!("slean-archive-open-cap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let a = region(5 << 40, 1, 3000);
+        let mut archives = Vec::new();
+        for i in 0..OPEN_CAP * 3 {
+            let d = root.join(i.to_string());
+            std::fs::create_dir_all(&d).unwrap();
+            write_content_addressed(&d, &[("m.olean", &a)]).unwrap();
+            archives.push(Archive::open(&d).unwrap());
+        }
+        // Other tests' archives may be in use (their files open past the cap) meanwhile.
+        assert!(
+            open_content_files() <= OPEN_CAP + 16,
+            "{}",
+            open_content_files()
+        );
+        assert!(archives[0].file.lock().unwrap().is_none());
+        assert!(archives.last().unwrap().file.lock().unwrap().is_some());
+        // The first, closed long ago, reads its region again (reopened).
+        let e = archives[0].find(b"m.olean").unwrap();
+        assert_eq!(archives[0].read_at(&e, 0, 88).unwrap(), a[..88]);
+        assert!(archives[0].file.lock().unwrap().is_some());
+        assert!(
+            open_content_files() <= OPEN_CAP + 16,
+            "{}",
+            open_content_files()
+        );
+        drop(archives);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 017 FR22: an archive reopened once it closed its file (each of its regions mapped) is
