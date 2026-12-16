@@ -288,6 +288,9 @@ pub struct Outputs {
     /// spec 031 FR57: its `.ltar` archive's hash when the archive exists (`computeArtifacts`'
     /// `ltar?`), for the artifact cache.
     pub ltar: Option<Hash>,
+    /// spec 031 FR83: whether its IR is `leanir`'s files (code generation postponed), which a
+    /// module held natively does not hold.
+    pub ir_files: bool,
     /// spec 038 FR2: where the module is held natively (its own `.slean`, or a store holding it) and
     /// its content id; `None` for `.olean` files.
     pub slean: Option<(PathBuf, [u8; 16])>,
@@ -314,6 +317,7 @@ impl Outputs {
             ir: get("r"),
             c: get("c"),
             ltar: get("l"),
+            ir_files: false,
             slean: None,
         })
     }
@@ -478,9 +482,17 @@ impl ExportInfo {
         }
         // spec 038 FR2: a module held natively is read from its one `.slean` (or the store holding
         // it), named in place of each of its files, so that importers' `--setup` keeps Lake's
-        // shape (which parts an import reads) and the traces stay Lake's.
+        // shape (which parts an import reads) and the traces stay Lake's. (spec 031 FR83: not its
+        // IR when that is `leanir`'s files.)
         if let Some((held, _)) = &out.slean {
-            for f in e.arts.iter_mut().chain(e.all_arts.iter_mut()).flatten() {
+            let held_groups = if out.ir_files { 1 } else { usize::MAX };
+            for f in e
+                .arts
+                .iter_mut()
+                .take(held_groups)
+                .chain(e.all_arts.iter_mut().take(held_groups))
+                .flatten()
+            {
                 *f = held.clone();
             }
         }
@@ -511,6 +523,17 @@ struct Done {
     export: Option<ExportInfo>,
     /// The C file's hash, for its object file (spec 031 FR17).
     c: Option<Hash>,
+}
+
+impl Done {
+    /// A module whose job failed after it was elaborated (spec 031 FR83: its `irArts` job).
+    fn failed() -> Done {
+        Done {
+            status: Status::Failed,
+            export: None,
+            c: None,
+        }
+    }
 }
 
 /// spec 031 FR29: how [`Plan::new_with`] fetches the build caches Lake's `extraDep` jobs would.
@@ -2498,14 +2521,17 @@ impl Plan {
             out.push_str(&format!("{}: {}\n", e.level, e.message));
         }
         // The `irArts` job logs the same import warnings, so Lake shows it too (and every job
-        // when verbose); they fail it as they fail the module's.
-        let ir_failed = opts.fails(pre.iter().map(|e| e.level.as_str()));
+        // when verbose); they fail it as they fail the module's. (spec 031 FR83: a postponed
+        // module's `irArts` job runs `leanir` and shows itself.)
+        let postponed = i.is_some_and(|i| self.postponed(i));
+        let ir_failed = !postponed && opts.fails(pre.iter().map(|e| e.level.as_str()));
         let ir_rank = if ir_failed { 0 } else { opts.out_rank() };
         let ir_shown: Vec<&LogEntry> = pre
             .iter()
             .filter(|e| level_rank(&e.level) >= ir_rank)
             .collect();
-        if !ir_shown.is_empty() {
+        if postponed {
+        } else if !ir_shown.is_empty() {
             let caption = format!("{name}:irArts");
             let verb = if ir_failed {
                 self.note_failure(&caption);
@@ -2825,17 +2851,6 @@ impl Plan {
             // `enableArtifactCache`, else the workspace's) is built natively and its modules'
             // outputs saved in the cache (`cache_module`). What the cache holds that Lake would
             // restore still sends a build to Lake (`artifact_cache_unconsulted`).
-            // Lake postpones the code generation of a module under `compiler.postponeCompile`
-            // (Lake.Build.Module, `Module.postponeCompile`): `lean` runs without `-c`, then the
-            // module's `irArts` job runs `leanir` on its `.irsetup.json`, which slean-build does
-            // not.
-            if matches!(
-                p.lib_lean_options(l)
-                    .get(&Name::from_dotted("compiler.postponeCompile")),
-                Some(super::config::OptionValue::Bool(true))
-            ) {
-                bad.push("compiler.postponeCompile".into());
-            }
             // Lake's `extraDep` job of a dependency without a build directory fetches its build
             // cache first (`Package.maybeFetchBuildCache`; `LAKE_NO_CACHE` turns it off): its
             // cloud release under `preferReleaseBuild`, ...
@@ -3454,6 +3469,8 @@ impl Plan {
         }
         let m = &self.modules[i];
         let is_module = self.inputs[i].header.is_module;
+        // spec 031 FR83: no IR or C from `lean` when code generation is postponed.
+        let skip_ir = self.postponed(i);
         let h = |p: &Path| fetch_file_hash(p, rehash, write);
         Ok(Outputs {
             is_module,
@@ -3469,16 +3486,40 @@ impl Plan {
                 None
             },
             ilean: h(&m.ilean)?,
-            ir_sig: if is_module { Some(h(&m.ir_sig)?) } else { None },
-            ir: if is_module { Some(h(&m.ir)?) } else { None },
-            c: Some(h(&m.c)?),
+            ir_sig: if is_module && !skip_ir {
+                Some(h(&m.ir_sig)?)
+            } else {
+                None
+            },
+            ir: if is_module && !skip_ir {
+                Some(h(&m.ir)?)
+            } else {
+                None
+            },
+            c: if skip_ir { None } else { Some(h(&m.c)?) },
             ltar: if m.ltar.exists() {
                 Some(h(&m.ltar)?)
             } else {
                 None
             },
+            ir_files: false,
             slean: None,
         })
+    }
+
+    /// spec 031 FR83: whether module `i`'s code generation is postponed to `leanir`
+    /// (`ModulePreSetup.postponeCompile`: under the module system, `compiler.postponeCompile`
+    /// among its options).
+    fn postponed(&self, i: usize) -> bool {
+        let m = &self.modules[i];
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        self.inputs[i].header.is_module
+            && matches!(
+                p.lib_lean_options(l)
+                    .get(&Name::from_dotted("compiler.postponeCompile")),
+                Some(super::config::OptionValue::Bool(true))
+            )
     }
 
     /// spec 038 FR2: the search-path directories natively held modules are looked up in (and a
@@ -3527,6 +3568,8 @@ impl Plan {
                 .ok_or_else(|| format!("{}: {name} has no {s} part", held.path().display()))
         };
         let h = |p: &Path| fetch_file_hash(p, rehash, write);
+        // spec 031 FR83: a postponed module's `.slean` holds no IR (`leanir` writes files).
+        let skip_ir = self.postponed(i);
         Ok(Outputs {
             is_module,
             olean: part(".olean")?,
@@ -3541,33 +3584,46 @@ impl Plan {
                 None
             },
             ilean: h(&m.ilean)?,
-            ir_sig: if is_module {
+            ir_sig: if is_module && !skip_ir {
                 Some(part(".ir.sig")?)
             } else {
                 None
             },
-            ir: if is_module { Some(part(".ir")?) } else { None },
-            c: Some(h(&m.c)?),
+            ir: if is_module && !skip_ir {
+                Some(part(".ir")?)
+            } else {
+                None
+            },
+            c: if skip_ir { None } else { Some(h(&m.c)?) },
             ltar: if m.ltar.exists() {
                 Some(h(&m.ltar)?)
             } else {
                 None
             },
+            ir_files: false,
             slean: Some((held.path().to_path_buf(), id)),
         })
     }
 
-    /// `Module.checkArtifactsExist`.
+    /// `Module.checkArtifactsExist` (spec 031 FR83: no IR or C files when code generation is
+    /// postponed, `skipIR`).
     fn artifacts_exist(&self, i: usize) -> bool {
         let m = &self.modules[i];
+        let skip_ir = self.postponed(i);
         // spec 038 FR2: a module held natively has its parts in its `.slean` (or a store).
         if self.held(i).is_some() {
-            return m.ilean.exists() && m.c.exists();
+            return m.ilean.exists() && (skip_ir || m.c.exists());
         }
         let is_module = self.inputs[i].header.is_module;
-        let mut files = vec![&m.olean, &m.ilean, &m.c];
+        let mut files = vec![&m.olean, &m.ilean];
+        if !skip_ir {
+            files.push(&m.c);
+        }
         if is_module {
-            files.extend([&m.olean_server, &m.olean_private, &m.ir_sig, &m.ir]);
+            files.extend([&m.olean_server, &m.olean_private]);
+            if !skip_ir {
+                files.extend([&m.ir_sig, &m.ir]);
+            }
         }
         files.iter().all(|f| f.exists())
     }
@@ -4198,6 +4254,9 @@ impl Plan {
                 // up to date by modification time).
                 self.cache_module(i, &out, trace.hash)?;
             }
+            let Some(out) = self.with_ir(i, k + 1, &info, out, done, lean_path, opts)? else {
+                return Ok((Done::failed(), Some(trace.hash)));
+            };
             let export = ExportInfo::new(m, &out, &info)?;
             return Ok((
                 Done {
@@ -4222,24 +4281,27 @@ impl Plan {
             if opts.lake_output {
                 self.lake_report(k, verb, &m.name.to_string(), None, &log, opts);
             }
-            let (out, export) = match cached {
+            let (out, at) = match cached {
                 // (Its other artifacts read where the cache holds them.)
-                Some((out, at)) => {
-                    let export = ExportInfo::new_at(m, &out, &info, &at)?;
-                    if let Ok(mut r) = self.restored_needed.lock() {
-                        r.insert(i, at);
-                    }
-                    (out, export)
-                }
-                None => {
-                    let out = self.outputs(i, false, true)?;
-                    let export = ExportInfo::new(m, &out, &info)?;
-                    (out, export)
-                }
+                Some((out, at)) => (out, Some(at)),
+                None => (self.outputs(i, false, true)?, None),
             };
             if save {
                 self.cache_module(i, &out, trace.hash)?;
             }
+            let Some(out) = self.with_ir(i, k + 1, &info, out, done, lean_path, opts)? else {
+                return Ok((Done::failed(), Some(trace.hash)));
+            };
+            let export = match at {
+                Some(at) => {
+                    let export = ExportInfo::new_at(m, &out, &info, &at)?;
+                    if let Ok(mut r) = self.restored_needed.lock() {
+                        r.insert(i, at);
+                    }
+                    export
+                }
+                None => ExportInfo::new(m, &out, &info)?,
+            };
             return Ok((
                 Done {
                     status: Status::UpToDate,
@@ -4300,7 +4362,6 @@ impl Plan {
         tf.write(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
         self.cache_module(i, &out, trace.hash)?;
-        let export = ExportInfo::new(m, &out, &info)?;
         let k = self.take_index(finished, opts, 2);
         built.fetch_add(1, Ordering::Relaxed);
         if opts.lake_output {
@@ -4322,6 +4383,10 @@ impl Plan {
                 start.elapsed().as_secs_f64()
             );
         }
+        let Some(out) = self.with_ir(i, k + 1, &info, out, done, lean_path, opts)? else {
+            return Ok((Done::failed(), Some(trace.hash)));
+        };
+        let export = ExportInfo::new(m, &out, &info)?;
         Ok((
             Done {
                 status: Status::Built,
@@ -5350,6 +5415,148 @@ impl Plan {
         Ok(hash)
     }
 
+    /// spec 031 FR83: a postponed module's `irArts` job (job `k`) once it is elaborated; any
+    /// other module's outputs as they are.
+    #[allow(clippy::too_many_arguments)]
+    fn with_ir(
+        &self,
+        i: usize,
+        k: usize,
+        info: &ImportInfo,
+        out: Outputs,
+        done: &[OnceLock<Done>],
+        lean_path: &str,
+        opts: &BuildOptions,
+    ) -> Result<Option<Outputs>, String> {
+        if !self.postponed(i) || opts.dry_run {
+            return Ok(Some(out));
+        }
+        self.ir_arts(i, k, info, out, done, lean_path, opts)
+    }
+
+    /// spec 031 FR83: `Module.recBuildIRArts` for a module whose code generation is postponed:
+    /// `leanir` writes its IR and C from its `.irsetup.json` (its setup) once its `.olean` exists,
+    /// unless its `.ir.trace` is up to date (`buildUnlessUpToDate?`: the hash of its `.olean`
+    /// files and its imports' IR signatures). Shows the `irArts` job as job `k` and returns `out`
+    /// with the IR and C, or `None` when the job failed.
+    #[allow(clippy::too_many_arguments)]
+    fn ir_arts(
+        &self,
+        i: usize,
+        k: usize,
+        info: &ImportInfo,
+        mut out: Outputs,
+        done: &[OnceLock<Done>],
+        lean_path: &str,
+        opts: &BuildOptions,
+    ) -> Result<Option<Outputs>, String> {
+        let m = &self.modules[i];
+        let name = m.name.to_string();
+        let caption = format!("{name}:irArts");
+        let t = |p: &Path, h: Hash| BuildTrace::of_hash(h, p.display().to_string());
+        let mut all = BuildTrace::nil(format!("{name}:importAllArts")).mix(t(&m.olean, out.olean));
+        if out.is_module {
+            let missing = |what: &str| {
+                format!("{name}: No {what} generated. Ensure the module system is enabled.")
+            };
+            all = all
+                .mix(t(
+                    &m.olean_server,
+                    out.olean_server.ok_or_else(|| missing("server olean"))?,
+                ))
+                .mix(t(
+                    &m.olean_private,
+                    out.olean_private.ok_or_else(|| missing("private olean"))?,
+                ));
+        }
+        let trace = BuildTrace::nil(format!("{name} (leanir)"))
+            .mix(all)
+            .mix(info.ir_sig_trace.clone());
+        let trace_file = PathBuf::from(format!("{}.trace", m.ir.display()));
+        let saved =
+            TraceFile::read(&trace_file).map_err(|e| format!("{}: {e}", trace_file.display()))?;
+        let pre = self.module_system_warnings(i);
+        let up_to_date = matches!(&saved, Some(Ok(s)) if s.dep_hash == trace.hash) && m.ir.exists();
+        let fail = |log: &[LogEntry], ms: u64| {
+            if opts.lake_output {
+                let mut shown = pre.clone();
+                shown.extend(log.iter().cloned());
+                self.lake_report_job_failed(k, &caption, ms, &shown, opts);
+            }
+        };
+        let (verb, log, ms) = if up_to_date {
+            let log = match saved {
+                Some(Ok(s)) => s.log,
+                _ => Vec::new(),
+            };
+            ("Replayed", log, None)
+        } else if opts.no_build {
+            // `buildAction` under `--no-build`.
+            let log = [LogEntry {
+                level: "error".into(),
+                message: "target is out-of-date and needs to be rebuilt".into(),
+            }];
+            fail(&log, 0);
+            return Err(format!("{caption}: out of date"));
+        } else {
+            let start = Instant::now();
+            let stem = m
+                .setup_file
+                .file_name()
+                .map(|f| f.to_string_lossy().replace(".setup.json", ".irsetup.json"))
+                .unwrap_or_default();
+            let ir_setup = m.setup_file.with_file_name(stem);
+            let setup = self.setup_json(i, info, done);
+            std::fs::write(&ir_setup, super::lean_json::pretty(&setup))
+                .map_err(|e| format!("{}: {e}", ir_setup.display()))?;
+            // `clearIROutputArtifacts`, `clearIROutputHashes`.
+            for f in [&m.ltar, &m.ir_sig, &m.ir, &m.c] {
+                let _ = std::fs::remove_file(f);
+                let _ = std::fs::remove_file(hash_file(f));
+            }
+            for f in [&m.ir, &m.c] {
+                if let Some(dir) = f.parent() {
+                    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
+            }
+            let leanir = self.toolchain.sysroot.join("bin").join("leanir");
+            let args = [ir_setup, m.ir.clone(), m.c.clone()].map(|p| p.display().to_string());
+            let (log, ok) = exe::run_proc_env(
+                &leanir,
+                &args,
+                &[("LEAN_PATH".to_string(), lean_path.to_string())],
+            );
+            let ms = start.elapsed().as_millis() as u64;
+            if !ok {
+                fail(&log, ms);
+                return Ok(None);
+            }
+            let tf = TraceFile {
+                dep_hash: trace.hash,
+                inputs: trace.inputs_json(),
+                outputs: None,
+                log,
+                synthetic: false,
+            };
+            tf.write(&trace_file)
+                .map_err(|e| format!("{}: {e}", trace_file.display()))?;
+            ("Built", tf.log, Some(ms))
+        };
+        // `computeIRArtifacts`.
+        let rehash = opts.rehash || !up_to_date;
+        let h = |p: &Path| fetch_file_hash(p, rehash, !opts.dry_run);
+        out.ir_sig = Some(h(&m.ir_sig)?);
+        out.ir = Some(h(&m.ir)?);
+        out.c = Some(h(&m.c)?);
+        out.ir_files = true;
+        if opts.lake_output {
+            let mut shown = pre;
+            shown.extend(log);
+            self.lake_report_job(k, verb, &caption, ms, &shown, opts);
+        }
+        Ok(Some(out))
+    }
+
     /// spec 015 FR21 (spec 031 DEC-6): the modules whose native code Lake would load as plugins for
     /// module `i` (the `.so` files of its precompiled imports), which a native build does not
     /// build: every transitive import in a library with `precompileModules`, every one in a library
@@ -5462,7 +5669,10 @@ impl Plan {
         };
         args.extend(["-o".into(), out.display().to_string()]);
         args.extend(["-i".into(), m.ilean.display().to_string()]);
-        args.extend(["-c".into(), m.c.display().to_string()]);
+        // spec 031 FR83: a module whose code generation is postponed gets its C from `leanir`.
+        if !self.postponed(i) {
+            args.extend(["-c".into(), m.c.display().to_string()]);
+        }
         args.extend(["--setup".into(), m.setup_file.display().to_string()]);
         args.push("--json".into());
         let mut log = vec![LogEntry {
@@ -6201,7 +6411,22 @@ fn facet_target(ws: &Workspace, t: &str) -> Option<FacetTarget> {
             .ok()
             .filter(|p| p.is_file())
             .and_then(|p| find_module_by_src(ws, &p))
-            .map(|(_, _, n)| n),
+            .map(|(_, _, n)| n)
+            // `resolveTargetInWorkspace`: a module, when no target or package has the name.
+            .or_else(|| {
+                let n = super::config::legal_or_simple_name(base);
+                let named = ws.packages.iter().any(|p| {
+                    p.base_name == n
+                        || p.config.lean_libs.iter().any(|l| l.name == n)
+                        || p.config.lean_exes.iter().any(|e| e.name == n)
+                        || !p.config.described_targets.is_empty()
+                });
+                (facet.is_some()
+                    && !base.contains(['/', '@'])
+                    && !named
+                    && !ws.find_modules(&n).is_empty())
+                .then_some(n)
+            }),
     };
     let target = |find: &dyn Fn(&super::workspace::Package) -> Option<usize>| {
         let (pkg, name) = match base.split_once('/') {
@@ -6217,6 +6442,9 @@ fn facet_target(ws: &Workspace, t: &str) -> Option<FacetTarget> {
     let name_of = |b: &str| b.rsplit('/').next().unwrap_or(b).to_string();
     match (module, facet) {
         (Some(n), None) if !base.starts_with('+') => Some(FacetTarget::Module(n)),
+        // A module's C (`c`, from `irArts`: `leanir`'s when code generation is postponed): the
+        // jobs of its default facet.
+        (Some(n), Some("c" | "irArts")) => Some(FacetTarget::Module(n)),
         (Some(n), Some("o" | "o.export" | "c.o" | "c.o.export")) => {
             Some(FacetTarget::Object(n, true))
         }

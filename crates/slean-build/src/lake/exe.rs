@@ -169,22 +169,43 @@ pub fn cmd_log(cmd: &Path, args: &[String]) -> String {
 /// trimmed) at info level; a nonzero exit adds Lake's error. Returns the log and whether the
 /// command succeeded.
 pub fn run_proc(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
-    run_proc_as(cmd, args, false)
+    run_proc_as(cmd, args, &[], false)
+}
+
+/// spec 031 FR83: `proc` with environment variables, logged before the command as Lake logs them
+/// (`.> LEAN_PATH=… leanir …`).
+pub fn run_proc_env(
+    cmd: &Path,
+    args: &[String],
+    env: &[(String, String)],
+) -> (Vec<LogEntry>, bool) {
+    run_proc_as(cmd, args, env, false)
 }
 
 /// `proc (quiet := true)` (spec 031 FR29: `download`, `untar`): as [`run_proc`], the output of a
 /// command that succeeds logged at trace level.
 pub fn run_proc_quiet(cmd: &Path, args: &[String]) -> (Vec<LogEntry>, bool) {
-    run_proc_as(cmd, args, true)
+    run_proc_as(cmd, args, &[], true)
 }
 
-fn run_proc_as(cmd: &Path, args: &[String], quiet: bool) -> (Vec<LogEntry>, bool) {
+fn run_proc_as(
+    cmd: &Path,
+    args: &[String],
+    env: &[(String, String)],
+    quiet: bool,
+) -> (Vec<LogEntry>, bool) {
+    let vars: String = env.iter().map(|(k, v)| format!("{k}={v} ")).collect();
     let mut log = vec![LogEntry {
         level: "trace".into(),
-        message: cmd_log(cmd, args),
+        message: cmd_log(cmd, args).replacen(".> ", &format!(".> {vars}"), 1),
     }];
     // spec 031 FR22: stopped with the build.
-    let out = match crate::children::output(std::process::Command::new(cmd).args(args), &[]) {
+    let out = match crate::children::output(
+        std::process::Command::new(cmd)
+            .args(args)
+            .envs(env.iter().map(|(k, v)| (k, v))),
+        &[],
+    ) {
         Ok(o) => o,
         Err(e) => {
             log.push(LogEntry {

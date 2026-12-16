@@ -6126,6 +6126,155 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
+    // 78. Postponed code generation natively (spec 031 FR83; Lean's tests/lake/tests/moduleCodegen):
+    // under `compiler.postponeCompile`, `lean` runs without `-c` and each module's `irArts` job runs
+    // `leanir` on its `.irsetup.json`, replayed from its `.ir.trace` while up to date and rebuilt
+    // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
+    // `--no-build`. With `.olean` files (`SLEAN_OLEAN=1`, as the oracle runs Lean's test): stock
+    // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
+    // beside the `.slean`. Each natively (`SLEAN_LOG`).
+    let pp = scratch.join("postponed-native");
+    let _ = std::fs::remove_dir_all(&pp);
+    let mut pp_wrong = Vec::new();
+    let pp_log = pp.join("native.log");
+    let pp_log_arg = format!("lake-native={}", pp_log.to_string_lossy());
+    for side in ["n", "o", "native"] {
+        let d = pp.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"A\"\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(
+            &d.join("A").join("B.lean"),
+            "module\npublic def b : Nat := 2\n",
+        )?;
+        self::write(
+            &d.join("A.lean"),
+            "module\npublic import A.B\npublic def a : Nat := b + 1\n",
+        )?;
+        self::write(
+            &d.join("Main.lean"),
+            "module\nimport A\npublic def main : IO Unit := IO.println (toString a)\n",
+        )?;
+        self::write(&d.join("Ext.lean"), "module\npublic import A\n")?;
+    }
+    let (ppn, ppo, ppd) = (pp.join("n"), pp.join("o"), pp.join("native"));
+    let ir_files = |d: &Path| -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![d.join(".lake").join("build")];
+        while let Some(p) = stack.pop() {
+            for e in std::fs::read_dir(&p).into_iter().flatten().flatten() {
+                let path = e.path();
+                let name = path.to_string_lossy().to_string();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if [".ir", ".ir.sig", ".c", ".irsetup.json", ".ir.trace"]
+                    .iter()
+                    .any(|x| name.ends_with(x))
+                {
+                    out.push(name.replace(&*d.to_string_lossy(), "<ws>"));
+                }
+            }
+        }
+        out.sort();
+        out
+    };
+    let pp_steps: Vec<Vec<&str>> = vec![
+        vec!["build", "A"],
+        vec!["build", "A", "-v"],
+        vec!["rm", ".lake/build/lib/lean/A.ir"],
+        vec!["build", "A", "-v"],
+        vec!["build", "A.B:c", "-v"],
+        vec!["build", "e"],
+        vec!["setup-file", "Ext.lean"],
+        vec!["build", "A", "--no-build"],
+    ];
+    for args in &pp_steps {
+        if args[0] == "rm" {
+            for d in [&ppn, &ppo, &ppd] {
+                let _ = std::fs::remove_file(d.join(args[1]));
+            }
+            continue;
+        }
+        let _ = std::fs::remove_file(&pp_log);
+        let rn = run_in(
+            &ppn,
+            &lake,
+            args,
+            &[
+                native_env[0],
+                ("SLEAN_LOG", pp_log_arg.as_str()),
+                ("SLEAN_OLEAN", "1"),
+            ],
+        )?;
+        let how = std::fs::read_to_string(&pp_log).unwrap_or_default();
+        let ro = run_in(&ppo, &lake, args, &[native_env[0], REFERENCE])?;
+        let (rn, ro) = (without_durations(&rn, &ppn), without_durations(&ro, &ppo));
+        let trace = |d: &Path| {
+            std::fs::read_to_string(d.join(".lake/build/lib/lean/A.ir.trace"))
+                .unwrap_or_default()
+                .replace(&*d.to_string_lossy(), "<ws>")
+        };
+        // (Stock Lake's trace logs its own `leanir`.)
+        let stock_root = reference_lake()?
+            .parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let (tn, to) = (
+            trace(&ppn),
+            as_slean_toolchain(&trace(&ppo), &stock_root, Path::new(native_env[0].1)),
+        );
+        let (fnat, fref) = (ir_files(&ppn), ir_files(&ppo));
+        if rn != ro || tn != to || fnat != fref || !how.contains("native:") {
+            pp_wrong.push(format!(
+                "lake {}: natively {rn:?} {fnat:?} ({}), stock Lake {ro:?} {fref:?}{}",
+                args.join(" "),
+                how.trim(),
+                if tn != to {
+                    format!("\nA.ir.trace natively:\n{tn}\nstock:\n{to}")
+                } else {
+                    String::new()
+                }
+            ));
+        }
+        // Native mode: the same output with `.slean` files (the setup's import paths name the
+        // `.slean` in place of its `.olean` parts, spec 038 FR2, and `leanir`'s IR files).
+        if args[0] != "setup-file" {
+            let rd = run_in(&ppd, &lake, args, &[native_env[0]])?;
+            let rd = Outcome {
+                code: rd.code,
+                out: rd.out.replace(".slean", ".olean"),
+                err: rd.err.replace(".slean", ".olean"),
+            };
+            // (Both name their workspace `<ws>`.)
+            let rd = without_durations(&rd, &ppd);
+            if rd != ro {
+                pp_wrong.push(format!(
+                    "lake {} in native mode: {rd:?}, stock Lake {ro:?}",
+                    args.join(" ")
+                ));
+            }
+        }
+    }
+    let lib = ppd.join(".lake/build/lib/lean");
+    if !(lib.join("A.slean").is_file()
+        && !lib.join("A.olean").exists()
+        && lib.join("A.ir.sig").is_file()
+        && lib.join("A.ir").is_file())
+    {
+        pp_wrong.push(format!(
+            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it: {:?}",
+            ir_files(&ppd)
+        ));
+    }
+    step(
+        78,
+        "postponed code generation natively, as stock Lake (FR83)",
+        pp_wrong.is_empty(),
+        pp_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
