@@ -419,11 +419,22 @@ impl Checker<'_> {
         d: &IndDecl,
         nbe: Option<&mut dyn BlockChecker>,
     ) -> R<(Vec<ConstantInfo>, bool)> {
+        // Lean v4.37 refuses loose bound variables here too (environment.cpp's `add_inductive`).
+        let loose = |tc: &Self, e: ExprId| -> R<()> {
+            if tc.v4_37 && tc.st.expr(e).loose_bvar_range() > 0 {
+                return crate::tc::reject_other(
+                    "type checker does not support loose bound variables, replace them with free variables before invoking it",
+                );
+            }
+            Ok(())
+        };
         for t in &d.types {
             self.check_no_mvar_no_fvar(t.name, t.ty)?;
+            loose(self, t.ty)?;
             self.check_no_nested_aux(t.name, t.ty)?;
             for c in &t.ctors {
                 self.check_no_mvar_no_fvar(c.name, c.ty)?;
+                loose(self, c.ty)?;
                 self.check_no_nested_aux(c.name, c.ty)?;
             }
         }

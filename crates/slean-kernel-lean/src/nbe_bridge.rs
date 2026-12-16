@@ -113,25 +113,29 @@ fn mode_from(kernel: Option<&str>, shadow: bool) -> Option<Mode> {
 /// +96 -> +80 MiB over its 25 edits, for 12-14% less CPU (the same wall time: those runs wait
 /// on the server's round trips).
 ///
-/// spec 036 FR3: on a Lean version whose kernel rules differ from the fast kernel's, the reference
-/// alone. The fast kernel decides definitional equality as the kernels up to v4.36 do (it passed
-/// the GRH and oracle runs on v4.35, kernel-perf), while the reference port follows the version
-/// (`slean_version::V4_37` in this crate: v4.37 eta-expands partially applied structure
-/// constructors, checks proof irrelevance before `whnf_core`, and refuses loose bound variables).
-/// So on v4.37 the fast kernel rejected `tests/elab/12520_1.lean`'s examples, which the reference
-/// accepts, and its acceptance of a declaration v4.37 refuses would stand. `SLEAN_KERNEL=nbe`
-/// still asks for it.
+///
+/// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
+/// slean-kernel's reference port decides, following that version's rules
+/// ([`evaluation_kernel_decides`]).
 fn default_mode() -> Mode {
-    default_mode_for(fast_kernel_rules_match(slean_version::TARGET.minor()))
+    Mode::Nbe
 }
 
-/// Whether the fast kernel's definitional-equality rules are those of Lean 4.`minor`'s kernel.
+/// Whether the evaluation-based kernel's definitional-equality rules are those of Lean
+/// 4.`minor`'s kernel: it decides as the kernels up to v4.36 do (it passed the GRH and oracle runs
+/// on v4.35, kernel-perf). v4.37 eta-expands partially applied structure constructors, checks
+/// proof irrelevance before `whnf_core`, leaves a proof major premise as it is and eta-expands one
+/// only for a recursor eliminating into all universes: there the evaluation-based kernel rejected
+/// `tests/elab/12520_1.lean`'s examples, which v4.37 accepts.
 fn fast_kernel_rules_match(minor: usize) -> bool {
     minor < 37
 }
 
-fn default_mode_for(rules_match: bool) -> Mode {
-    if rules_match { Mode::Nbe } else { Mode::Off }
+/// The evaluation-based kernel decides (spec 036 FR3): the Lean version slean targets has its
+/// rules; otherwise slean-kernel's reference port, which follows that version's
+/// ([`slean_kernel::Checker::v4_37`]).
+fn evaluation_kernel_decides() -> bool {
+    fast_kernel_rules_match(slean_version::TARGET.minor())
 }
 
 /// The fast kernel's verdict on a declaration.
@@ -386,6 +390,22 @@ pub(crate) fn add_checked(
                         census(|| (decl_label(d), "inductive (no answer)".into()));
                         Err(None)
                     }
+                }
+            } else if !evaluation_kernel_decides() {
+                // spec 036 FR3: slean-kernel's reference port, with the target version's rules.
+                DEPTH_LIMIT.with(|c| c.set(None));
+                let usage = PortUse::Decide { unfolds: false };
+                match port_check(env, d, decl_kind(d), None, usage) {
+                    Ok(Port::Accepts(_)) => Ok(env.add(d, false)),
+                    Ok(Port::Rejects(ex)) => Ok(Err(ex)),
+                    Err(why) => match why.strip_prefix("decoding: reject (") {
+                        // The declaration's own checks, made by decoding: its rejection.
+                        Some(m) => Err(Some(m.trim_end_matches(')').to_string())),
+                        None => {
+                            census(|| (decl_label(d), format!("the port: {why}")));
+                            Err(None)
+                        }
+                    },
                 }
             } else {
                 match check_caught(env, d, None) {
@@ -3222,11 +3242,13 @@ fn lean_rejection_or_why(
     port_reject(env, d, kind, None)
 }
 
-/// Lean's kernel's limits for slean-kernel's reference port (spec 014 FR31): its heartbeats, counted
+/// Lean's kernel's rules for slean-kernel's reference port, those of the Lean version slean targets
+/// (spec 036 FR2: v4.37's where they differ), and its limits (spec 014 FR31): its heartbeats, counted
 /// from where this thread's are, to the scope's limit, past which the port stops with a
 /// deterministic timeout, and its recursion depth, to the scope's limit, past which it stops with
 /// `deepRecursion` ([`lean_limits_back`]).
 fn lean_limits(tc: &mut slean_kernel::Checker<'_>) {
+    tc.v4_37 = crate::V4_37;
     tc.ticks = crate::interrupt::ticks() as u64;
     tc.max_ticks = crate::interrupt::heartbeat_budget().unwrap_or(0) as u64;
     tc.max_lean_depth =
@@ -3765,7 +3787,10 @@ fn compare_rejection(env: &Environment, d: &Obj, theirs: &crate::exception::Kern
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
 pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
-    if decl_kind(d) == DeclKind::Inductive {
+    // spec 036 FR3: where its rules are not the target version's, the evaluation-based kernel
+    // decides nothing, speculatively either (v4.37 leaves a proof major premise unreduced: an
+    // acceptance under v4.36's rules would stand).
+    if decl_kind(d) == DeclKind::Inductive || !evaluation_kernel_decides() {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
@@ -3785,7 +3810,7 @@ mod tests {
     fn the_fast_kernel_is_the_default() {
         assert_eq!(mode_from(None, false), None);
         assert_eq!(mode_from(Some(""), false), None);
-        assert_eq!(default_mode_for(true), Mode::Nbe);
+        assert_eq!(default_mode(), Mode::Nbe);
         assert_eq!(mode_from(Some("nbe"), false), Some(Mode::Nbe));
         assert_eq!(mode_from(Some("ref"), false), Some(Mode::Off));
         assert_eq!(mode_from(Some("ref"), true), Some(Mode::Off));
@@ -3798,24 +3823,19 @@ mod tests {
         );
     }
 
-    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the fast
-    /// kernel's (v4.37), the reference kernel alone checks unasked (v4.37's
-    /// tests/elab/12520_1.lean); up to v4.36 the fast kernel is the default.
+    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the
+    /// evaluation-based kernel's (v4.37), slean-kernel's reference port decides, following that
+    /// version's rules (v4.37's tests/elab/12520_1.lean); up to v4.36 the evaluation-based kernel.
     #[test]
-    fn the_reference_alone_is_the_default_where_the_kernel_rules_differ() {
+    fn the_port_decides_where_the_kernel_rules_differ() {
         for minor in 33..=36 {
             assert!(fast_kernel_rules_match(minor), "4.{minor}");
         }
         assert!(!fast_kernel_rules_match(37));
-        assert_eq!(default_mode_for(true), Mode::Nbe);
-        assert_eq!(default_mode_for(false), Mode::Off);
+        assert_eq!(default_mode(), Mode::Nbe);
         assert_eq!(
-            default_mode(),
-            if slean_version::TARGET.minor() < 37 {
-                Mode::Nbe
-            } else {
-                Mode::Off
-            }
+            evaluation_kernel_decides(),
+            slean_version::TARGET.minor() < 37
         );
     }
 

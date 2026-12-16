@@ -287,6 +287,12 @@ pub struct Checker<'a, C = Kernel> {
     pub max_lean_depth: u32,
     /// The check stopped past `max_lean_depth`.
     pub deep: bool,
+    /// Lean v4.37.0's kernel rules where they differ from v4.36's (spec 036 FR2): proof
+    /// irrelevance before `whnf_core`, structure eta against a constructor applied to fewer than
+    /// all its arguments, a recursor's major premise left as it is when a proof and eta-expanded
+    /// only for a recursor eliminating into all universes, an inductive block's types refused
+    /// with loose bound variables.
+    pub v4_37: bool,
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
@@ -440,6 +446,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             lparams: None,
             safety: DefinitionSafety::Safe,
             v4_36_rec_order: false,
+            v4_37: false,
             ticks: 0,
             max_ticks: 0,
             timed_out: false,
@@ -2131,7 +2138,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.is_const_named(self.st.app_head(e_type), induct) {
             return Ok(e);
         }
-        if !large && self.is_prop(e_type)? {
+        if self.v4_37 {
+            // Lean v4.37: eta only for a recursor that eliminates into all universes, one with more
+            // universe parameters than the first type of its block (the major's own type may be a
+            // nested auxiliary one).
+            let first = rec_val.all.first().copied().unwrap_or(induct);
+            self.ensure(first)?;
+            let first_lps = self.find_const(first).map(|c| c.cval().level_params.len());
+            if first_lps == Some(rec_val.cval.level_params.len()) {
+                return Ok(e);
+            }
+        } else if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         Ok(self.expand_eta_struct(e_type, e))
@@ -2234,6 +2251,22 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit) && f.has_eta {
                 major = self.to_cnstr_when_eta(induct, major, cheap_rec, cheap_proj)?;
+            }
+        } else if self.v4_37 {
+            // Lean v4.37.0 (`inductive_reduce_rec`, src/kernel/inductive.h): v4.36's order, a proof
+            // major premise left as it is, then structure eta (v4.37's, [`Self::to_cnstr_when_structure`]).
+            if rec_val.k {
+                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
+            }
+            let mt = self.infer(major)?;
+            if !self.is_prop(mt)? {
+                major = self.whnf_major(major, cheap_rec, cheap_proj)?;
+            }
+            if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
+                && let Some(induct) = self.major_induct(rec_val)
+            {
+                major =
+                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
             }
         } else if self.v4_36_rec_order {
             // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
@@ -2838,6 +2871,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let fv = fv.clone();
             return self.try_eta_struct_renovated(t, s, &fv, f);
         }
+        if self.v4_37 {
+            let fv = fv.clone();
+            return self.try_eta_struct_v4_37(t, s, &fv);
+        }
         if s_args.len() != (fv.num_params + fv.num_fields) as usize {
             return Ok(false);
         }
@@ -2853,6 +2890,42 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let induct = fv.induct;
         for (i, &arg) in s_args.iter().enumerate().skip(np) {
             let proj = self.st.mk_proj(induct, (i - np) as u32, t);
+            if !self.is_def_eq(proj, arg)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Lean v4.37's `try_eta_struct_core` (src/kernel/type_checker.cpp, v4.37.0): for a
+    /// non-recursive structure, also against its constructor applied to fewer than all its
+    /// parameters and fields, both sides then applied to fresh free variables for the missing
+    /// arguments (the binders of the constructor's type, `As -> fields -> I As`, so no `whnf`).
+    fn try_eta_struct_v4_37(&mut self, t: ExprId, s: ExprId, fv: &ConstructorVal) -> R<bool> {
+        if !self.is_non_rec_structure(fv.induct) {
+            return Ok(false);
+        }
+        let t_type = self.infer(t)?;
+        let mut s_type = self.infer(s)?;
+        if !self.is_def_eq(t_type, s_type)? {
+            return Ok(false);
+        }
+        let num_ctor_args = (fv.num_params + fv.num_fields) as usize;
+        let (mut t, mut s) = (t, s);
+        if self.spine(s).1.len() < num_ctor_args {
+            let mut fvars = Vec::new();
+            while let ExprView::Pi(x, d, b, bi) = self.view(s_type) {
+                let v = self.mk_local_decl(x, d, bi);
+                fvars.push(v);
+                s_type = instantiate1(&mut self.st, b, v);
+            }
+            t = self.st.mk_apps(t, &fvars);
+            s = self.st.mk_apps(s, &fvars);
+        }
+        let (_, s_args) = self.spine(s);
+        let np = fv.num_params as usize;
+        for (i, &arg) in s_args.iter().enumerate().skip(np) {
+            let proj = self.st.mk_proj(fv.induct, (i - np) as u32, t);
             if !self.is_def_eq(proj, arg)? {
                 return Ok(false);
             }
@@ -3247,6 +3320,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 return Ok(true);
             }
         }
+        // Lean v4.37: proof irrelevance on the terms themselves, before `whnf_core`.
+        if self.v4_37
+            && let Some(r) = self.is_def_eq_proof_irrel(t, s)?
+        {
+            return Ok(r);
+        }
         let mut t_n = self.whnf_core(t, false, true)?;
         let mut s_n = self.whnf_core(s, false, true)?;
         if (t_n != t || s_n != s)
@@ -3258,7 +3337,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.mvar_head(t_n) || self.mvar_head(s_n) {
             return Self::mvar_decides();
         }
-        if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
+        if !self.v4_37
+            && let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)?
+        {
             return Ok(r);
         }
         if let Some(r) = self.lazy_delta_reduction(&mut t_n, &mut s_n)? {
