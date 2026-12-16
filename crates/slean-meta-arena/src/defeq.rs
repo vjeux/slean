@@ -52,7 +52,13 @@ macro_rules! when_undef {
 /// The deepest nesting of `isExprDefEqAux` before declining (Meta's `maxRecDepth` would throw).
 const MAX_DEPTH: u32 = 400;
 
+/// The stack the engine may use below its outermost question, in bytes: deeper declines
+/// (Lean's would hit `maxRecDepth` about there; the caller's thread stack is not the engine's).
+const STACK_BUDGET: usize = 1 << 20;
+
 thread_local! {
+    /// The address of a local of the outermost question's frame (0: none running).
+    static STACK_BASE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
@@ -177,6 +183,16 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     let _leave = Leave;
     if d > MAX_DEPTH {
         return decline("isDefEq: too deep");
+    }
+    let here = std::ptr::addr_of!(d) as usize;
+    let base = STACK_BASE.with(|b| {
+        if d == 0 {
+            b.set(here);
+        }
+        b.get()
+    });
+    if base.abs_diff(here) > STACK_BUDGET {
+        return decline("isDefEq: the engine's stack budget");
     }
     if crate::tracing() {
         let (a, b) = (chk.pp(t), chk.pp(s));
