@@ -1,4 +1,4 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--stats]`:
+//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--progress SECS] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--db`, the declarations are a slean-db database's: its mapped store, and its proofs loaded
@@ -122,7 +122,7 @@ const CHUNK: usize = 16;
 
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--stats]"
+        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--cold-proofs] [--progress SECS] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -214,10 +214,15 @@ pub fn main(args: &[String]) -> i32 {
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut db_path: Option<PathBuf> = None;
     let mut cold_proofs = false;
+    let mut progress: Option<u64> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--olean" => {}
+            "--progress" => match it.next().and_then(|v| v.parse().ok()) {
+                Some(s) => progress = Some(s),
+                None => return usage("--progress needs a period in seconds"),
+            },
             "-j" | "--threads" => {
                 let Some(v) = it.next() else {
                     return usage("-j needs a value");
@@ -412,7 +417,7 @@ pub fn main(args: &[String]) -> i32 {
             threads,
             only: Some(todo.to_vec()),
             slowest: 10,
-            progress: None,
+            progress,
             keep_going: true,
             theorem_values: values.clone(),
             renovation: None,
