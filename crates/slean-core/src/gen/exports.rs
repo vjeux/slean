@@ -272,9 +272,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_PrivateName, meta_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     imports [
         Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
-        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
     ];
-    phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Init_Data_Option_Coe] meta [];
+    phases runtime [runtime_initialize_Init_Notation] meta [];
     forward [
     ];
     aliases [];

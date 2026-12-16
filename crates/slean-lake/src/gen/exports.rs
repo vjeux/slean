@@ -1901,10 +1901,20 @@ lean_obj::export! {
     module lake_build_key = "Lake.Build.Key";
     initializers runtime_initialize_Lake_Build_Key, meta_initialize_Lake_Build_Key, initialize_Lake_Build_Key;
     imports [
-        Init_Data_Order: runtime_initialize_Init_Data_Order, initialize_Init_Data_Order;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
+        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lake_Util_Name: runtime_initialize_Lake_Util_Name, initialize_Lake_Util_Name;
     ];
-    phases runtime [runtime_initialize_Init_Data_Order, runtime_initialize_Lake_Util_Name] meta [];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lake_Util_Name] meta [];
     forward [
     ];
     aliases [];
@@ -2940,7 +2950,7 @@ lean_obj::export! {
         Lake_Util_String: runtime_initialize_Lake_Util_String, initialize_Lake_Util_String;
         Init_Data_String_Extra: runtime_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
     ];
-    phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_Option_Coe] meta [runtime_initialize_Init_Data_Nat_Fold];
+    phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Extra] meta [runtime_initialize_Init_Data_Nat_Fold];
     forward [
     ];
     aliases [];
@@ -3651,10 +3661,12 @@ lean_obj::export! {
     module lake_cli_error = "Lake.CLI.Error";
     initializers runtime_initialize_Lake_CLI_Error, meta_initialize_Lake_CLI_Error, initialize_Lake_CLI_Error;
     imports [
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Init_System_FilePath] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_System_FilePath] meta [];
     forward [
     ];
     aliases [];
@@ -3812,10 +3824,12 @@ lean_obj::export! {
     module lake_cli_help = "Lake.CLI.Help";
     initializers runtime_initialize_Lake_CLI_Help, meta_initialize_Lake_CLI_Help, initialize_Lake_CLI_Help;
     imports [
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Lake_Version: runtime_initialize_Lake_Version, initialize_Lake_Version;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Lake_Version] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Lake_Version] meta [];
     forward [
     ];
     aliases [];
@@ -4667,16 +4681,17 @@ lean_obj::export! {
     module lake_config_cache = "Lake.Config.Cache";
     initializers runtime_initialize_Lake_Config_Cache, meta_initialize_Lake_Config_Cache, initialize_Lake_Config_Cache;
     imports [
-        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
+        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
         Lake_Util_Git: runtime_initialize_Lake_Util_Git, initialize_Lake_Util_Git;
         Lake_Util_Version: runtime_initialize_Lake_Util_Version, initialize_Lake_Util_Version;
         Lake_Config_Artifact: runtime_initialize_Lake_Config_Artifact, initialize_Lake_Config_Artifact;
         Lake_Config_InstallPath: runtime_initialize_Lake_Config_InstallPath, initialize_Lake_Config_InstallPath;
         Lake_Build_Actions: runtime_initialize_Lake_Build_Actions, initialize_Lake_Build_Actions;
         Lake_Util_Reservoir: runtime_initialize_Lake_Util_Reservoir, initialize_Lake_Util_Reservoir;
-        Init_Data_String_Lemmas: runtime_initialize_Init_Data_String_Lemmas, initialize_Init_Data_String_Lemmas;
+        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
     ];
-    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lake_Util_Git, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Artifact, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Lake_Build_Actions, runtime_initialize_Lake_Util_Reservoir, runtime_initialize_Init_Data_String_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Lake_Util_Git, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Artifact, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Lake_Build_Actions, runtime_initialize_Lake_Util_Reservoir, runtime_initialize_Init_Grind] meta [];
     forward [
     ];
     aliases [];
@@ -9639,7 +9654,7 @@ lean_obj::export! {
         Lean_Data_Name: runtime_initialize_Lean_Data_Name, initialize_Lean_Data_Name;
         Lake_Util_Name: runtime_initialize_Lake_Util_Name, initialize_Lake_Util_Name;
     ];
-    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Lean_Data_Name, runtime_initialize_Lake_Util_Name, runtime_initialize_Init_Data_Option_Coe] meta [];
+    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Lean_Data_Name, runtime_initialize_Lake_Util_Name] meta [];
     forward [
     ];
     aliases [];
@@ -11513,12 +11528,13 @@ lean_obj::export! {
     module lake_reservoir = "Lake.Reservoir";
     initializers runtime_initialize_Lake_Reservoir, meta_initialize_Lake_Reservoir, initialize_Lake_Reservoir;
     imports [
-        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
+        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
         Lake_Util_JsonObject: runtime_initialize_Lake_Util_JsonObject, initialize_Lake_Util_JsonObject;
         Lake_Util_Version: runtime_initialize_Lake_Util_Version, initialize_Lake_Util_Version;
         Lake_Config_Env: runtime_initialize_Lake_Config_Env, initialize_Lake_Config_Env;
     ];
-    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lake_Util_JsonObject, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Env] meta [];
+    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Lake_Util_JsonObject, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Env] meta [];
     forward [
     ];
     aliases [];
@@ -13200,9 +13216,11 @@ lean_obj::export! {
     module lake_util_cycle = "Lake.Util.Cycle";
     initializers runtime_initialize_Lake_Util_Cycle, meta_initialize_Lake_Util_Cycle, initialize_Lake_Util_Cycle;
     imports [
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name] meta [];
     forward [
     ];
     aliases [];
@@ -13952,9 +13970,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lake_Util_Family, meta_initialize_Lake_Util_Family, initialize_Lake_Util_Family;
     imports [
         Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString] meta [runtime_initialize_Init_Data_ToString_Name];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name] meta [runtime_initialize_Init_Data_ToString_Name];
     forward [
     ];
     aliases [];
@@ -14006,11 +14023,13 @@ lean_obj::export! {
     module lake_util_git = "Lake.Util.Git";
     initializers runtime_initialize_Lake_Util_Git, meta_initialize_Lake_Util_Git, initialize_Lake_Util_Git;
     imports [
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Lake_Util_Proc: runtime_initialize_Lake_Util_Proc, initialize_Lake_Util_Proc;
         Lake_Util_String: runtime_initialize_Lake_Util_String, initialize_Lake_Util_String;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Lake_Util_Proc, runtime_initialize_Lake_Util_String] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Lake_Util_Proc, runtime_initialize_Lake_Util_String] meta [];
     forward [
     ];
     aliases [];
@@ -16192,13 +16211,23 @@ lean_obj::export! {
     module lake_util_storeinsts = "Lake.Util.StoreInsts";
     initializers runtime_initialize_Lake_Util_StoreInsts, meta_initialize_Lake_Util_StoreInsts, initialize_Lake_Util_StoreInsts;
     imports [
-        Init_Data_Order: runtime_initialize_Init_Data_Order, initialize_Init_Data_Order;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
+        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lean_Data_NameMap_Basic: runtime_initialize_Lean_Data_NameMap_Basic, initialize_Lean_Data_NameMap_Basic;
         Lake_Util_RBArray: runtime_initialize_Lake_Util_RBArray, initialize_Lake_Util_RBArray;
         Lake_Util_Family: runtime_initialize_Lake_Util_Family, initialize_Lake_Util_Family;
         Lake_Util_Store: runtime_initialize_Lake_Util_Store, initialize_Lake_Util_Store;
     ];
-    phases runtime [runtime_initialize_Init_Data_Order, runtime_initialize_Lean_Data_NameMap_Basic, runtime_initialize_Lake_Util_RBArray, runtime_initialize_Lake_Util_Family, runtime_initialize_Lake_Util_Store] meta [];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lean_Data_NameMap_Basic, runtime_initialize_Lake_Util_RBArray, runtime_initialize_Lake_Util_Family, runtime_initialize_Lake_Util_Store] meta [];
     forward [
     ];
     aliases [];
@@ -16881,9 +16910,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lake_Version, meta_initialize_Lake_Version, initialize_Lake_Version;
     imports [
         Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
+        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_ToString] meta [];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name] meta [];
     forward [
     ];
     aliases [];

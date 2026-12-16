@@ -7769,6 +7769,71 @@ fn search_for_inits(sysroot: &std::path::Path) -> Vec<PathBuf> {
     vec![sysroot.join("lib").join("lean")]
 }
 
+/// spec 002 FR29: the C symbols of the Lean globals Rust code reads, in every crate
+/// (`static X: T = "l_x";`: `import!` statics, generated constants' globals).
+pub(crate) fn rust_read_globals() -> std::collections::HashSet<String> {
+    let mut rust_read = std::collections::HashSet::new();
+    let mut stack = vec![PathBuf::from("crates")];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "target" && n != "tests") {
+                    stack.push(p);
+                }
+                continue;
+            }
+            if p.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&p) else {
+                continue;
+            };
+            for line in text.lines() {
+                let t = line.trim();
+                if !(t.starts_with("static ") || t.starts_with("pub static ")) {
+                    continue;
+                }
+                if let Some((_, rest)) = t.split_once("= \"l_")
+                    && let Some((sym, _)) = rest.split_once('"')
+                {
+                    rust_read.insert(format!("l_{sym}"));
+                }
+            }
+        }
+    }
+    rust_read
+}
+
+/// spec 002 FR29: whether pure Rust needs `module`'s initializer: an `[init]` step of its own
+/// (in all of Init and Std, only Init.Data.Random's), or a global Rust reads. A module whose
+/// initializer only computes constants nothing native reads needs none (its constants are
+/// computed where they are used).
+pub(crate) fn pure_rust_needs_init(
+    search: &[PathBuf],
+    module: &str,
+    rust_read: &std::collections::HashSet<String>,
+) -> bool {
+    let steps = lean_abi_gen::calls::init_schedule(search, module).unwrap_or_default();
+    if steps
+        .iter()
+        .any(|s| matches!(s, lean_abi_gen::calls::Step::Init(_)))
+    {
+        return true;
+    }
+    lean_abi_gen::calls::module_ir(search, module)
+        .map(|ir| {
+            ir.decls.iter().any(|d| {
+                matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
+                    && rust_read.contains(&d.name().mangle("l_"))
+            })
+        })
+        .unwrap_or(true)
+}
+
 /// spec 002 FR29: which Init and Std modules have something to initialize, for the initializer
 /// chains of the export glue. A module's compiled initializer runs its imports' initializers and
 /// then its own steps (`[init]`, `builtin_initialize`, the constants it computes); one with no
@@ -7784,6 +7849,8 @@ struct InitChains {
     /// modules a crate's export glue initializes in Rust (its previous generation's blocks)
     rust: std::collections::BTreeSet<String>,
     search: Vec<PathBuf>,
+    /// the C symbols of Lean globals Rust code reads (`static X: T = "l_x";`, in every crate)
+    rust_read: std::collections::HashSet<String>,
     work: std::cell::RefCell<std::collections::HashMap<String, bool>>,
     reach_memo:
         std::cell::RefCell<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
@@ -7815,14 +7882,20 @@ impl InitChains {
                 }
             }
         }
-        InitChains {
+        let rust_read = rust_read_globals();
+        let chains = InitChains {
             module_of_stem,
             imports,
             rust,
+            rust_read,
             search: search.to_vec(),
             work: Default::default(),
             reach_memo: Default::default(),
+        };
+        if let Ok(path) = std::env::var("SLEAN_INIT_REPORT") {
+            chains.write_report(std::path::Path::new(&path));
         }
+        chains
     }
 
     /// Whether `module`'s compiled initializer has steps of its own (`init_schedule`); an
@@ -7831,11 +7904,105 @@ impl InitChains {
         if let Some(&w) = self.work.borrow().get(module) {
             return w;
         }
+        // Steps of its own (`[init]`, computed constants), or a global Rust reads: a closed term
+        // or a simple ground value is no init step of slean's (Rust computes its own on demand),
+        // but Lean's C initializer stores it, and a Rust reader of the global (a swapped module's
+        // generated constant, an `import!` static) needs it stored first. A compiled reader is
+        // safe either way: its own initializer runs its imports'.
         let w = lean_abi_gen::calls::init_schedule(&self.search, module)
             .map(|s| !s.is_empty())
-            .unwrap_or(true);
+            .unwrap_or(true)
+            || lean_abi_gen::calls::module_ir(&self.search, module)
+                .map(|ir| {
+                    ir.decls.iter().any(|d| {
+                        matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
+                            && self.rust_read.contains(&d.name().mangle("l_"))
+                    })
+                })
+                .unwrap_or(true);
         self.work.borrow_mut().insert(module.to_string(), w);
         w
+    }
+
+    /// Diagnostics (`SLEAN_INIT_REPORT=<file>`): each Init and Std module's `[init]` steps,
+    /// computed constants, and globals Rust reads (hand-written code, generated code).
+    fn write_report(&self, path: &std::path::Path) {
+        use std::fmt::Write as _;
+        let mut hand = std::collections::HashSet::new();
+        let mut stack = vec![PathBuf::from("crates")];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if p.file_name()
+                        .is_some_and(|n| n != "target" && n != "tests" && n != "gen")
+                    {
+                        stack.push(p);
+                    }
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&p) else {
+                    continue;
+                };
+                for line in text.lines() {
+                    let t = line.trim();
+                    if !(t.starts_with("static ") || t.starts_with("pub static ")) {
+                        continue;
+                    }
+                    if let Some((_, rest)) = t.split_once("= \"l_")
+                        && let Some((sym, _)) = rest.split_once('"')
+                    {
+                        hand.insert(format!("l_{sym}"));
+                    }
+                }
+            }
+        }
+        let mut out = String::from(
+            "module\tinit_steps\tconstant_steps\thand_read\tgen_read\trust_initialized\n",
+        );
+        let mut modules: Vec<&String> = self.imports.keys().collect();
+        modules.sort();
+        for m in modules {
+            if !(m == "Init" || m == "Std" || m.starts_with("Init.") || m.starts_with("Std.")) {
+                continue;
+            }
+            let (mut inits, mut consts) = (0, 0);
+            if let Ok(steps) = lean_abi_gen::calls::init_schedule(&self.search, m) {
+                for st in &steps {
+                    match st {
+                        lean_abi_gen::calls::Step::Init(_) => inits += 1,
+                        lean_abi_gen::calls::Step::Constant { .. } => consts += 1,
+                    }
+                }
+            }
+            let (mut h, mut g) = (0, 0);
+            if let Ok(ir) = lean_abi_gen::calls::module_ir(&self.search, m) {
+                for d in &ir.decls {
+                    if !matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
+                    {
+                        continue;
+                    }
+                    let sym = d.name().mangle("l_");
+                    if hand.contains(&sym) {
+                        h += 1;
+                    } else if self.rust_read.contains(&sym) {
+                        g += 1;
+                    }
+                }
+            }
+            let _ = writeln!(
+                out,
+                "{m}\t{inits}\t{consts}\t{h}\t{g}\t{}",
+                self.rust.contains(m)
+            );
+        }
+        let _ = std::fs::write(path, out);
     }
 
     /// `stems` with each call to an Init or Std module that has nothing to initialize replaced
@@ -7977,6 +8144,7 @@ mod tests {
             .map(|(m, v)| (m.to_string(), v))
             .collect(),
             rust: std::collections::BTreeSet::new(),
+            rust_read: Default::default(),
             search: vec![],
             work: std::cell::RefCell::new(
                 [

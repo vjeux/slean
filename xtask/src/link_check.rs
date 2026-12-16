@@ -1531,6 +1531,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map(|m| crate::porting::owner(&m).to_string())
             .unwrap_or_else(|| "(not Lean's)".into())
     };
+    // spec 002 FR29: an initializer of a module pure Rust needs no initializer of (no `[init]`
+    // step, no global Rust reads: its constants are computed where they are used) is not owed;
+    // the pure-Rust glue drops the call (`abi_gen::pure_rust_needs_init`).
+    let mut noop_inits: Vec<(String, String)> = vec![];
+    if init_std {
+        let search = vec![root.join("target/slean-toolchain/lib/lean")];
+        let rust_read = crate::abi_gen::rust_read_globals();
+        let mut needs: BTreeMap<String, bool> = BTreeMap::new();
+        undefined.retain(|s| {
+            let is_init = ["initialize_", "runtime_initialize_", "meta_initialize_"]
+                .iter()
+                .any(|p| s.starts_with(p));
+            let Some(m) = is_init.then(|| module_of(s)).flatten() else {
+                return true;
+            };
+            let need = *needs
+                .entry(m.clone())
+                .or_insert_with(|| crate::abi_gen::pure_rust_needs_init(&search, &m, &rust_read));
+            if !need {
+                noop_inits.push((m, s.clone()));
+            }
+            need
+        });
+    }
     // owner -> module -> symbols
     let mut by_owner: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for s in &undefined {
@@ -1574,6 +1598,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect()
     };
     std::fs::write(tmp.join("unresolved.tsv"), all).map_err(|e| e.to_string())?;
+    if !noop_inits.is_empty() {
+        let modules: BTreeSet<&String> = noop_inits.iter().map(|(m, _)| m).collect();
+        std::fs::write(
+            tmp.join("noop-initializers.tsv"),
+            noop_inits
+                .iter()
+                .map(|(m, s)| format!("{m}\t{s}\n"))
+                .collect::<String>(),
+        )
+        .map_err(|e| e.to_string())?;
+        println!(
+            "\nnot counted: {} initializer calls of {} modules pure Rust needs no initializer of (no [init] step, no global Rust reads; the pure-Rust glue drops them): {}",
+            noop_inits.len(),
+            modules.len(),
+            tmp.join("noop-initializers.tsv").display()
+        );
+    }
     println!(
         "\nall unresolved symbols (owner, module, symbol): {}",
         tmp.join("unresolved.tsv").display()
@@ -2787,6 +2828,7 @@ struct TmpRun {
 /// The reports a run leaves in its directory, copied out before it goes.
 const RUN_REPORTS: &[&str] = &[
     "unresolved.tsv",
+    "noop-initializers.tsv",
     "startup-gap.tsv",
     "discovery.tsv",
     "link-stderr.txt",
