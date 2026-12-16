@@ -2212,6 +2212,41 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
 /// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),
 /// unless `LEAN_SYSROOT` names one.
 fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
+    // `findInstall?` with `LAKE_OVERRIDE_LEAN` (spec 031 FR26): Lean's installation is
+    // `LEAN_SYSROOT`'s (else `LEAN`'s or `PATH`'s `lean --print-prefix`), Lake's stays this one.
+    // (A `lean` that does not answer as Lean's leaves its version unknown: no native build.)
+    if env_var("LAKE_OVERRIDE_LEAN")
+        .as_deref()
+        .and_then(env_to_bool)
+        .unwrap_or(false)
+        && let Some(own) = std::env::current_exe()
+            .ok()
+            .and_then(|e| Some(e.parent()?.parent()?.to_path_buf()))
+    {
+        let lean_sys = match env_var("LEAN_SYSROOT") {
+            Some(s) => PathBuf::from(s),
+            None => {
+                let lean = env_var("LEAN").unwrap_or_else(|| "lean".into());
+                let out = std::process::Command::new(&lean)
+                    .arg("--print-prefix")
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .ok_or_else(|| "toolchain: LAKE_OVERRIDE_LEAN without Lean".to_string())?;
+                PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())
+            }
+        };
+        let mut t = toolchain_at(lean_sys.clone()).unwrap_or_else(|_| Toolchain {
+            lean: lean_sys.join("bin").join("lean"),
+            lake: own.join("bin").join("lake"),
+            sysroot: lean_sys,
+            version: String::new(),
+            githash: String::new(),
+            target: String::new(),
+        });
+        t.lake = own.join("bin").join("lake");
+        return Ok(t);
+    }
     match lake_sysroot() {
         Some(sysroot) => toolchain_at(sysroot).map_err(|e| format!("toolchain: {e}")),
         None => Toolchain::detect(dir).map_err(|e| format!("toolchain: {e}")),
@@ -2220,7 +2255,13 @@ fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
 
 /// The sysroot of [`lake_toolchain`]: `LEAN_SYSROOT`, else the directory above this executable's.
 fn lake_sysroot() -> Option<PathBuf> {
-    if let Some(s) = std::env::var_os("LEAN_SYSROOT") {
+    // (With `LAKE_OVERRIDE_LEAN`, `LEAN_SYSROOT` names Lean's installation, not Lake's: Lake's
+    // loader stays this one's, spec 031 FR26.)
+    let overridden = env_var("LAKE_OVERRIDE_LEAN")
+        .as_deref()
+        .and_then(env_to_bool)
+        .unwrap_or(false);
+    if !overridden && let Some(s) = std::env::var_os("LEAN_SYSROOT") {
         return Some(PathBuf::from(s));
     }
     std::env::current_exe()
@@ -3300,14 +3341,36 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
     if !bin.join(lean_bin).exists() {
         return Err(EnvError::Lake("no lean beside lake"));
     }
-    if env_var("LAKE_OVERRIDE_LEAN")
+    let sys = path_str(bin.parent().ok_or(EnvError::Lake("no sysroot"))?);
+    // `findInstall?`: with `LAKE_OVERRIDE_LEAN`, Lean's installation is `findLeanInstall?`'s
+    // (`LEAN_SYSROOT`, else `LEAN`'s or `PATH`'s `lean --print-prefix`), Lake's stays this one.
+    let overridden = env_var("LAKE_OVERRIDE_LEAN")
         .as_deref()
         .and_then(env_to_bool)
-        .unwrap_or(false)
-    {
-        return Err(EnvError::Lake("LAKE_OVERRIDE_LEAN"));
-    }
-    let sys = path_str(bin.parent().ok_or(EnvError::Lake("no sysroot"))?);
+        .unwrap_or(false);
+    let lean_sys = if overridden {
+        match env_var("LEAN_SYSROOT") {
+            Some(s) => s,
+            None => {
+                let lean = match env_var("LEAN") {
+                    Some(l) if l.trim().is_empty() => {
+                        return Err(EnvError::Lake("LAKE_OVERRIDE_LEAN without Lean"));
+                    }
+                    Some(l) => l,
+                    None => "lean".into(),
+                };
+                let out = std::process::Command::new(&lean)
+                    .arg("--print-prefix")
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .ok_or(EnvError::Lake("LAKE_OVERRIDE_LEAN without Lean"))?;
+                String::from_utf8_lossy(&out.stdout).trim().to_string()
+            }
+        }
+    } else {
+        sys.clone()
+    };
     // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
     if ws.is_some_and(|w| w.root().config.bootstrap) {
         return Err(EnvError::Lake("bootstrap root"));
@@ -3352,9 +3415,10 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
         },
     };
     let bin_dir = join_rel(&sys, "bin");
+    let lean_bin_dir = join_rel(&lean_sys, "bin");
     // `LeanInstall.get`: `ar` and `cc` (`leanCc?` is set only for a custom compiler).
     let ar = env_var("LEAN_AR").unwrap_or_else(|| {
-        let a = join_rel(&bin_dir, "llvm-ar");
+        let a = join_rel(&lean_bin_dir, "llvm-ar");
         if std::path::Path::new(&a).exists() {
             a
         } else {
@@ -3363,7 +3427,7 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
     });
     let lean_cc = match env_var("LEAN_CC") {
         Some(cc) => Some(cc),
-        None if std::path::Path::new(&join_rel(&bin_dir, "clang")).exists() => None,
+        None if std::path::Path::new(&join_rel(&lean_bin_dir, "clang")).exists() => None,
         None => Some(env_var("CC").unwrap_or_else(|| "cc".into())),
     };
     let trim_url = |u: String| u.strip_suffix('/').map(str::to_string).unwrap_or(u);
@@ -3407,8 +3471,8 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
             "LAKE_CACHE_SERVICE",
             env_var("LAKE_CACHE_SERVICE").map(|k| k.trim().to_string()),
         ),
-        ("LEAN", Some(join_rel(&bin_dir, "lean"))),
-        ("LEAN_SYSROOT", Some(sys.clone())),
+        ("LEAN", Some(join_rel(&lean_bin_dir, "lean"))),
+        ("LEAN_SYSROOT", Some(lean_sys.clone())),
         ("LEAN_AR", Some(ar)),
         ("LEAN_CC", lean_cc),
     ];
@@ -3457,14 +3521,33 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
     src_path.push(join_rel(&join_rel(&join_rel(&sys, "src"), "lean"), "lake"));
     src_path.extend(search_path("LEAN_SRC_PATH"));
     let mut path = ws_bin;
+    // `Env.path`: Lake's `bin`, then Lean's when it differs.
     path.push(bin_dir.clone());
+    if lean_bin_dir != bin_dir {
+        path.push(lean_bin_dir.clone());
+    }
     path.extend(search_path("PATH"));
-    let mut shared = vec![lean_lib_dir, join_rel(&sys, "lib")];
+    // `LeanInstall.sharedLibPath`: Lean's.
+    let mut shared = vec![
+        join_rel(&join_rel(&lean_sys, "lib"), "lean"),
+        join_rel(&lean_sys, "lib"),
+    ];
     shared.extend(ws_shared);
     shared.extend(search_path("LD_LIBRARY_PATH"));
+    // `Env.leanGithash`: the override, else Lean's (`lean --githash` when not collocated).
     let githash = env_var("LEAN_GITHASH")
         .filter(|g| !g.is_empty())
-        .unwrap_or_else(|| LEAN_GITHASH.into());
+        .unwrap_or_else(|| {
+            if overridden {
+                std::process::Command::new(join_rel(&lean_bin_dir, "lean"))
+                    .arg("--githash")
+                    .output()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                    .unwrap_or_default()
+            } else {
+                LEAN_GITHASH.into()
+            }
+        });
     let bootstrap = root.is_some_and(|r| r.config.bootstrap);
     vars.push(("LAKE_CACHE_DIR", cache_dir));
     vars.push(("LAKE_ARTIFACT_CACHE", artifact_cache));

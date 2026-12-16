@@ -4993,6 +4993,121 @@ pub fn run(args: &Args) -> Result<(), String> {
         od_wrong.is_empty(),
         od_wrong.join("\n\n"),
     );
+    // 65. `LAKE_OVERRIDE_LEAN` in `lake env` (spec 031 FR26, `findInstall?`): Lean's installation
+    // is `findLeanInstall?`'s (`LEAN_SYSROOT`, else `LEAN`'s `lean --print-prefix`), Lake's stays
+    // the running one's: `LEAN`, `LEAN_SYSROOT`, `LEAN_AR`, `LEAN_CC`, `LEAN_GITHASH` (`lean
+    // --githash`), `PATH` (Lake's `bin`, then Lean's) and the shared library path from Lean's, the
+    // rest from Lake's; in and out of a workspace. Each natively, with stock Lake's output and
+    // exit code, its own installation's directory named as slean's. (The stand-in `lean` is a
+    // copy of `echo`: its answers are its arguments.)
+    let ov = scratch.join("override-lean");
+    let _ = std::fs::remove_dir_all(&ov);
+    let ov_sys = ov.join("sysroot");
+    std::fs::create_dir_all(ov_sys.join("bin")).map_err(|e| e.to_string())?;
+    let echo = ["/bin/echo", "/usr/bin/echo"]
+        .into_iter()
+        .find(|p| Path::new(p).is_file())
+        .ok_or("no echo to stand in for lean")?;
+    std::fs::copy(echo, ov_sys.join("bin/lean")).map_err(|e| e.to_string())?;
+    let ov_ws = ov.join("ws");
+    self::write(&ov_ws.join("lakefile.toml"), "name = \"ov\"\n")?;
+    std::fs::create_dir_all(ov.join("bare")).map_err(|e| e.to_string())?;
+    let ov_log = ov.join("native.log");
+    let ov_log_arg = format!("lake-native={}", ov_log.to_string_lossy());
+    let ov_sys_s = ov_sys.to_string_lossy().into_owned();
+    let ov_lean_s = ov_sys.join("bin/lean").to_string_lossy().into_owned();
+    let stock_home = reference_lake()?
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .ok_or("no stock Lake home")?;
+    let slean_home = lake
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .ok_or("no slean Lake home")?;
+    let mut ov_wrong = Vec::new();
+    for (dir, vars) in [
+        (
+            "bare",
+            vec![
+                ("LAKE_OVERRIDE_LEAN", "true"),
+                ("LEAN_SYSROOT", ov_sys_s.as_str()),
+            ],
+        ),
+        (
+            "ws",
+            vec![
+                ("LAKE_OVERRIDE_LEAN", "true"),
+                ("LEAN_SYSROOT", ov_sys_s.as_str()),
+            ],
+        ),
+        (
+            "bare",
+            vec![("LAKE_OVERRIDE_LEAN", "1"), ("LEAN", ov_lean_s.as_str())],
+        ),
+        (
+            "ws",
+            vec![
+                ("LAKE_OVERRIDE_LEAN", "true"),
+                ("LEAN_SYSROOT", ov_sys_s.as_str()),
+                ("LEAN_GITHASH", "abc"),
+            ],
+        ),
+    ] {
+        let d = ov.join(dir);
+        let _ = std::fs::remove_file(&ov_log);
+        let _ = std::fs::remove_file(d.join("lake-manifest.json"));
+        // (Only the variables named here: `native_env`'s `LEAN_SYSROOT` would be the override.)
+        let mut native_vars = vars.clone();
+        native_vars.push(("SLEAN_LOG", ov_log_arg.as_str()));
+        let mut c = Command::new(&lake);
+        c.arg("env")
+            .current_dir(&d)
+            .env_remove("LEAN_SYSROOT")
+            .env_remove("LEAN");
+        c.envs(native_vars.iter().copied());
+        let n = c.output().map_err(|e| e.to_string())?;
+        let path = std::fs::read_to_string(&ov_log).unwrap_or_default();
+        let _ = std::fs::remove_file(d.join("lake-manifest.json"));
+        let mut c = Command::new(reference_lake()?);
+        c.arg("env")
+            .current_dir(&d)
+            .env_remove("LEAN_SYSROOT")
+            .env_remove("LEAN");
+        c.envs(vars.iter().copied());
+        let o = c.output().map_err(|e| e.to_string())?;
+        let home = |s: &str, from: &Path| {
+            let canon = std::fs::canonicalize(from).unwrap_or_else(|_| from.to_path_buf());
+            s.replace(&canon.to_string_lossy().into_owned(), "<home>")
+                .replace(&from.to_string_lossy().into_owned(), "<home>")
+        };
+        let (n_out, o_out) = (
+            home(&String::from_utf8_lossy(&n.stdout), &slean_home),
+            home(&String::from_utf8_lossy(&o.stdout), &stock_home),
+        );
+        // (Each home's own `ELAN_TOOLCHAIN`-free lines; `LEAN_GITHASH` is Lean's here, the stand-in's.)
+        if (n.status.code(), &n_out) != (o.status.code(), &o_out)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            ov_wrong.push(format!(
+                "{vars:?} lake env in {dir}: {path}native exit {:?}:\n{n_out}{}\nLake's own exit {:?}:\n{o_out}{}",
+                n.status.code(),
+                String::from_utf8_lossy(&n.stderr),
+                o.status.code(),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+    }
+    step(
+        65,
+        "LAKE_OVERRIDE_LEAN in lake env natively, Lean's installation found as stock Lake finds it (FR26)",
+        ov_wrong.is_empty(),
+        ov_wrong.join("\n\n"),
+    );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
