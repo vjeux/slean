@@ -413,9 +413,6 @@ pub(crate) const FORBID: &[&str] = &[
     // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
     // library setup entry a lean-obj-macros `#[c_entry]`.
     "slean-cli",
-    // Lake-compatible builds (Dec 15, vjeux's unsafe cleanup): the AOT build's runtime
-    // initialization is slean-ir's safe `abi::initialize_runtime_module`.
-    "slean-build",
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
     "slean-config",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.

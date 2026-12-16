@@ -28,12 +28,19 @@ mod link_tests {
         assert!(l == l.clone());
     }
 }
+/// spec 037 FR4: prebuilt dependencies from the CDN (every Lean version: slean's `lake` front
+/// end reads `--no-cdn`).
+pub mod cdn;
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
 /// Kept at crate root so `cargo fmt` descends into `src/gen/derived/`.
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
 /// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it.
 pub mod lake_main;
+/// spec 038 FR2: modules held in `.slean` files, as Lake's builds and the CDN see them.
+pub mod slean_files;
+/// The toolchain a workspace builds with: `lean`, its sysroot and its version line.
+pub mod toolchain;
 
 pub mod build;
 pub mod check;

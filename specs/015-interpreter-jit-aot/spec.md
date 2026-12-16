@@ -12,7 +12,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 - **Interpreter mode**: the default; slean-ir interprets IR bodies and calls native code for compiled declarations.
 - **JIT**: on unless `SLEAN_JIT=0`; hot declarations are compiled with Cranelift (FR12: `SLEAN_TUNE=jit-threshold` runs, default 1536, quickly, then again thoroughly after `SLEAN_TUNE=jit-tier2` more, default 16384).
-- **AOT library**: a shared library of compiled modules built by slean-build, always loaded while it is current (no switch turns it off: DEC-4).
+- **AOT library**: a shared library of compiled modules built by `slean build --aot` (slean-driver's `aot.rs`), always loaded while it is current (no switch turns it off: DEC-4).
 
 ## Requirements
 
@@ -61,7 +61,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 | FR4 | xtask `images-aot-check` (every run loads the library `slean build --aot` made); `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
 | FR5 | TODO: a unit test in which two threads use a JIT-loaded constant while another loads it | unit |
 | FR6 | `oracle lean-tests` (tests/pkg/user_attr, with `SLEAN_JIT=1 SLEAN_TUNE=jit-threshold=1`) | integration |
-| FR7 | slean-build `aot::tests::newer_generations_supersede_older_updates` and `aot::tests::edits_go_to_the_overlay_and_the_base_stays`; the touched-file and no-op `slean build` times on Mathlib, AOT on and off (commit of record) | unit, benchmark |
+| FR7 | slean-driver `aot::tests::newer_generations_supersede_older_updates` and `aot::tests::edits_go_to_the_overlay_and_the_base_stays`; the touched-file and no-op `slean build` times on Mathlib, AOT on and off (commit of record) | unit, benchmark |
 | FR8 | slean-ir `jit::aot::tests::overlay_members_interpose_on_the_base` | unit |
 | FR9 | slean-ir `interp::reuse_tests::top_level_calls_on_one_environment_share_an_interpreter`; `oracle lean-tests`; `oracle mathlib-modules --canary` | unit, integration, corpus |
 | FR10 | slean-ir `jit_compiles_hot_code_only`; `interp::jit_native_tests::compiled_code_is_entered_with_boxed_arguments_only`; `interp::jit_native_tests::symbols_without_a_boxed_wrapper_are_entered_only_with_objects`; Mathlib.Analysis.MeanInequalities (segmentation fault when a batch left out a boxed wrapper another held, Dec 12) and Mathlib.CategoryTheory.Bicategory.Adjunction.Mate (one 15,000-instruction batch compiled twice on two threads before, Dec 12); `jit_pile_hot` and `compile_pile_hot` (every function compiled at its first interpreted call, before its callees ran); `oracle lean-tests` with `SLEAN_JIT=1 SLEAN_TUNE=jit-threshold=1`; Mathlib.Algebra.Order.Monoid.Canonical.Basic with `SLEAN_JIT=1 SLEAN_TUNE=jit-threshold=1` (waited forever on its own kernel-checked environment before, Dec 12) | integration, corpus |

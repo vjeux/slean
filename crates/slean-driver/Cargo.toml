@@ -26,7 +26,7 @@ slean-lean = { path = "../slean-lean" }
 slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
-slean-build = { path = "../slean-build" }
+slean-record = { path = "../slean-record" }
 # Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
 slean-olean = { path = "../slean-olean" }
 # spec 038 FR3: `slean export` finds modules held in `.slean` files and stores.

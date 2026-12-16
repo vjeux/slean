@@ -22,7 +22,6 @@ pub const ENGINE_CRATES: &[&str] = &[
     "lean-layout",
     "lean-obj",
     "lean-obj-macros",
-    "slean-build",
     "slean-cadical",
     "slean-cdn",
     "slean-cli",

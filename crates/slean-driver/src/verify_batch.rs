@@ -600,8 +600,8 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
     })));
     link_ports();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
-    slean_build::aot::load_from_env();
-    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    crate::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
     let job = JOB

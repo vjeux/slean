@@ -1107,21 +1107,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-build"
-version = "0.0.0"
-dependencies = [
- "rayon",
- "serde_json",
- "slean-cdn",
- "slean-config",
- "slean-db",
- "slean-ir",
- "slean-olean",
- "slean-panic",
- "slean-record",
-]
-
-[[package]]
 name = "slean-cadical"
 version = "0.0.0"
 dependencies = [
@@ -1201,7 +1186,6 @@ dependencies = [
  "nix",
  "rayon",
  "serde_json",
- "slean-build",
  "slean-cadical",
  "slean-cdn",
  "slean-config",
@@ -1225,6 +1209,7 @@ dependencies = [
  "slean-olean",
  "slean-olean-abi",
  "slean-panic",
+ "slean-record",
  "slean-rt",
  "slean-snapshot-client",
  "slean-term",
@@ -1403,7 +1388,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "serde_json",
- "slean-build",
+ "slean-cdn",
  "slean-config",
  "slean-coverage",
  "slean-db",
@@ -1412,6 +1397,7 @@ dependencies = [
  "slean-lean",
  "slean-leanexport",
  "slean-leanobj",
+ "slean-olean",
  "slean-olean-abi",
  "slean-panic",
  "slean-rt",

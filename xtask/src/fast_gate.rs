@@ -245,7 +245,11 @@ pub const UNIT_TESTS_UNLINKED: &[(&str, &str)] = &[];
 /// Crates whose lib tests link only with features, and those features: slean-rt-core's out-of-line
 /// functions are imports without `abi` (its C ABI), which only a binary linking a runtime defines
 /// (`lean_alloc_object`, `lean_mk_string_unchecked`, ...).
-pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "abi")];
+pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
+    ("slean-rt-core", "abi"),
+    // its lib tests (the AOT library's among them) link Lean's runtime
+    ("slean-driver", "slean-runtime"),
+];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
@@ -520,20 +524,33 @@ mod tests {
 
     /// spec 004 FR2: the touched crates' unit tests run one crate per cargo invocation, so no
     /// crate's features change another's build (positive control: one crate is one run); a crate
-    /// whose lib tests link only with features (slean-rt-core's `abi`) runs with them.
+    /// whose lib tests link only with features (slean-rt-core's `abi`, slean-driver's
+    /// `slean-runtime`) runs with them.
     #[test]
     fn each_crates_unit_tests_run_alone() {
-        let (a, b) = ("slean-driver".to_string(), "slean-ir".to_string());
+        let (a, b) = ("slean-db".to_string(), "slean-ir".to_string());
         assert_eq!(
             lib_test_runs(&[&a, &b]),
             [
-                v(&["test", "--lib", "-p", "slean-driver"]),
+                v(&["test", "--lib", "-p", "slean-db"]),
                 v(&["test", "--lib", "-p", "slean-ir"])
             ]
         );
         assert_eq!(
             lib_test_runs(&[&a]),
-            [v(&["test", "--lib", "-p", "slean-driver"])]
+            [v(&["test", "--lib", "-p", "slean-db"])]
+        );
+        let driver = "slean-driver".to_string();
+        assert_eq!(
+            lib_test_runs(&[&driver]),
+            [v(&[
+                "test",
+                "--lib",
+                "-p",
+                "slean-driver",
+                "--features",
+                "slean-runtime"
+            ])]
         );
         let rt = "slean-rt-core".to_string();
         assert_eq!(

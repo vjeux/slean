@@ -1299,8 +1299,8 @@ fn cdn_fill(opts: &Obj, ws: &Obj) {
         return;
     }
     let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    if let Ok(toolchain) = slean_build::lake::toolchain::Toolchain::detect(&root) {
-        slean_build::lake::cdn::fill_root(&root, &toolchain);
+    if let Ok(toolchain) = crate::toolchain::Toolchain::detect(&root) {
+        crate::cdn::fill_root(&root, &toolchain);
     }
 }
 
@@ -1310,7 +1310,7 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let opts = c.opts().clone();
     // spec 037 FR9: the CDN's assets fetched in the background while the workspace loads.
     let dir = field(&opts, lo::ROOT_DIR).clone();
-    let _prefetch = slean_build::lake::cdn::prefetch(std::path::Path::new(
+    let _prefetch = crate::cdn::prefetch(std::path::Path::new(
         FilePath::cast_ref(&dir).to_string().as_str(),
     ));
     let config = c.load_config()?;

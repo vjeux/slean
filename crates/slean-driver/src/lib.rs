@@ -19,6 +19,10 @@
 
 #![forbid(unsafe_code)]
 
+/// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
+mod aot;
+/// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
+mod build_cli;
 mod export;
 mod gc;
 mod repl;
@@ -195,7 +199,7 @@ pub fn main(ported: &'static str) {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
-    std::hint::black_box(slean_build::record::entry_points());
+    std::hint::black_box(slean_record::entry_points());
     // spec 030 FR2: while recording, a task records into the frame of the query that spawned it.
     if slean_config::log("record").is_some() {
         carry_frames_to_tasks();
@@ -317,14 +321,14 @@ pub fn main(ported: &'static str) {
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_build::cli::main(&rest));
+            std::process::exit(build_cli::main(&rest));
         }
         Some("setup-file") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            std::process::exit(slean_build::cli::setup_file(&rest));
+            std::process::exit(build_cli::setup_file(&rest));
         }
         Some("serve") => {
             let rest: Vec<String> = args[2..]
@@ -332,7 +336,7 @@ pub fn main(ported: &'static str) {
                 .map(|a| a.to_string_lossy().into_owned())
                 .filter(|a| a != "--")
                 .collect();
-            std::process::exit(slean_build::cli::serve(&rest));
+            std::process::exit(build_cli::serve(&rest));
         }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
@@ -378,13 +382,13 @@ pub fn main(ported: &'static str) {
     };
     // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
-    slean_build::aot::load_from_env();
+    crate::aot::load_from_env();
     // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_config::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);
     }
-    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    slean_olean_abi::externs::set_olean_read_hook(crate::aot::note_import);
     match slean_frontend::lean_main_with(&args) {
         Some(code) => {
             // The shell returned without `IO.Process.exit` (a failure before the frontend ran).
@@ -576,7 +580,7 @@ fn check(args: &[String]) -> i32 {
 pub fn carry_frames_to_tasks() -> bool {
     #[cfg(feature = "slean-runtime")]
     {
-        let (capture, enter, exit, release) = slean_build::record::task_context_hooks();
+        let (capture, enter, exit, release) = slean_record::task_context_hooks();
         slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
             capture,
             enter,

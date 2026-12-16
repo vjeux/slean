@@ -318,7 +318,7 @@ unsafe fn mk_compacted_region(
 
 /// Called with the path of each module's main `.olean` as it is read, before any module
 /// initializer runs: slean decides from the imported modules which ahead-of-time libraries to
-/// load (`slean_build::aot::note_import`). Set once at startup.
+/// load (slean-driver's `aot::note_import`). Set once at startup.
 static OLEAN_READ_HOOK: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
 
 /// Sets the hook called with each module's main `.olean` path as it is read.

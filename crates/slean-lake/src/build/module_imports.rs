@@ -3680,7 +3680,7 @@ fn pack_ltar_in(
     // place of its `.olean` and IR files (which it holds), and restored as it.
     let own = matches!(
         crate::build::native_slean::held(m),
-        Some((slean_build::lake::slean_files::Held::Own(_), _, _))
+        Some((crate::slean_files::Held::Own(_), _, _))
     );
     if own {
         args.push("-i".into());
@@ -5482,7 +5482,7 @@ fn native_artifacts_in(
     m: &Obj,
     is_module: bool,
     skip_ir: bool,
-    held: &slean_build::lake::slean_files::Held,
+    held: &crate::slean_files::Held,
     name: &str,
     dirs: &[std::path::PathBuf],
 ) -> Result<Obj, crate::util::elog::Failed> {

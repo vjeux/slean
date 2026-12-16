@@ -9,7 +9,7 @@
 //! goes to `SLEAN_LOG=cdn=<file>`, and any failure leaves the build to build what it must, as stock Lean
 //! does.
 
-use super::toolchain::Toolchain;
+use crate::toolchain::Toolchain;
 use std::path::Path;
 
 /// spec 037 FR4, spec 031 FR84: before slean-lake's `lake build`, `exe` and `test` build, once
@@ -403,9 +403,9 @@ fn fill_from(
     })?;
     notice_fetch(base, &fetcher, &entry);
     let packages = slean_cdn::install::packages(ws)?;
-    // spec 038 FR2: a native build (slean-build's rule, `slean_files::from_env_for`) gets the object
+    // spec 038 FR2: a native build (slean-lake's rule, `slean_files::from_env_for`) gets the object
     // as a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
-    let mode = if super::slean_files::from_env_for(&toolchain.sysroot) {
+    let mode = if crate::slean_files::from_env_for(&toolchain.sysroot) {
         slean_cdn::install::Mode::Store
     } else {
         slean_cdn::install::Mode::Hydrate

@@ -57,7 +57,7 @@ fn dotted(n: &Name) -> String {
 /// spec 015 FR21: whether `module` is one of the imports whose native code stock Lake loads into
 /// this process (a precompiled library's shared library, among its `--setup` plugins) and that
 /// slean's build runs natively without it: `SLEAN_INTERNAL_NATIVE_IMPORTS` names a file of such modules,
-/// which slean-build writes for each module it builds so.
+/// which slean's `lake` writes for each module it builds so.
 fn is_native_import(module: &Name) -> bool {
     static S: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
     let s = S.get_or_init(|| {

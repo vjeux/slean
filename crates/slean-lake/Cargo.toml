@@ -17,7 +17,9 @@ slean-init = { path = "../slean-init" }
 slean-lean = { path = "../slean-lean" }
 slean-version = { path = "../slean-version" }
 slean-panic = { path = "../slean-panic" }
-slean-build = { path = "../slean-build" }
+# spec 037 FR4: prebuilt dependencies from the CDN (src/cdn.rs).
+slean-cdn = { path = "../slean-cdn" }
+slean-olean = { path = "../slean-olean" }
 serde_json = { workspace = true }
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).

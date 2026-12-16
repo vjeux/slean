@@ -524,7 +524,6 @@ Partial ports, counted above as not replaced: Lean.Environment (186 of 392 entry
 | lean-obj | 1 | 122 | 20 | 122 | 0 |
 | lean-obj-macros | — | 21 | 5 | — | — |
 | lean-types | 3 (forbid) | 0 | 0 | 0 | 0 |
-| slean-build | pending | 1 | 0 | 1 | 0 |
 | slean-cli | pending | 4 | 4 | 4 | 0 |
 | slean-compiler | 3 (forbid) | 0 | 0 | 0 | 0 |
 | slean-core | pending | 119 | 108 | 119 | 0 |

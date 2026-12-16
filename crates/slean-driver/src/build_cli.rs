@@ -2,7 +2,7 @@
 //! FR84, DEC-1: slean-lake is the one Lake), plus the AOT library (spec 015).
 
 use crate::aot::AotWorkspace;
-use crate::lake::toolchain::Toolchain;
+use slean_lake::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 

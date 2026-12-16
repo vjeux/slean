@@ -122,7 +122,7 @@ pub fn main() -> ! {
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");
         // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
-        slean_build::lake::cdn::take_no_cdn(&mut utf8);
+        slean_lake::cdn::take_no_cdn(&mut utf8);
         if utf8.len() != given {
             relayed = Some(utf8);
         }
