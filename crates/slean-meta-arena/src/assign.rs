@@ -510,23 +510,29 @@ fn instantiate_forall<C: ArenaCtx>(
     Ok(Some(t))
 }
 
-/// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders.
+/// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders,
+/// when the value checks.
 fn assign_const<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
+    idx: usize,
     mvar: ExprId,
-    ty: ExprId,
     n: usize,
     v: ExprId,
 ) -> R<bool> {
+    let ty = chk.ctx.mctx().decls()[idx].ty;
     let xs = forall_bounded_telescope(chk, ty, n)?;
     if xs.len() != n {
         return Ok(false);
     }
     let v = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
-    check_types_and_assign(chk, mvar, v)
+    match check_assignment(chk, idx, mvar, &[], v)? {
+        Checked::Fail => Ok(false),
+        Checked::Ok(v) => check_types_and_assign(chk, mvar, v),
+    }
 }
 
-/// `processConstApprox mvar args patternVarPrefix v`
+/// `processConstApprox mvar args patternVarPrefix v`: the longest prefix of the pattern
+/// arguments that makes a valid assignment of the constant function, else `assignConst`.
 fn process_const_approx<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     idx: usize,
@@ -541,24 +547,34 @@ fn process_const_approx<C: ArenaCtx>(
         return Ok(false);
     }
     if pattern_prefix == 0 {
-        return assign_const(chk, mvar, ty, args.len(), v);
+        return assign_const(chk, idx, mvar, args.len(), v);
     }
-    let prefix = &args[..pattern_prefix];
-    let Some(ty2) = instantiate_forall(chk, ty, prefix)? else {
+    let mut prefix: Vec<ExprId> = args[..pattern_prefix].to_vec();
+    let Some(ty2) = instantiate_forall(chk, ty, &prefix)? else {
         return decline("processConstApprox: instantiateForall: too many parameters");
     };
     let suffix = args.len() - prefix.len();
     let xs = forall_bounded_telescope(chk, ty2, suffix)?;
     if xs.len() != suffix {
-        return assign_const(chk, mvar, ty, args.len(), v);
+        return assign_const(chk, idx, mvar, args.len(), v);
     }
-    let v1 = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
-    let v2 = match check_assignment(chk, idx, mvar, prefix, v1)? {
-        Checked::Ok(v2) => v2,
-        Checked::Fail => return assign_const(chk, mvar, ty, args.len(), v),
-    };
-    let v3 = mk_lambda_fvars_with_let_deps(chk, prefix, v2)?;
-    check_types_and_assign(chk, mvar, v3)
+    // `go`: on a failure (`cont`), the last argument of the prefix moves into the value.
+    let mut w = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
+    loop {
+        if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
+            let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
+            if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
+                return decline("processConstApprox: isTypeCorrect");
+            }
+            if check_types_and_assign(chk, mvar, w_new)? {
+                return Ok(true);
+            }
+        }
+        let Some(last) = prefix.pop() else {
+            return assign_const(chk, idx, mvar, args.len(), v);
+        };
+        w = mk_lambda_fvars_with_let_deps(chk, &[last], w)?;
+    }
 }
 
 /// `processAssignment mvarApp v`: `mvarApp`'s head an unassigned metavariable.
