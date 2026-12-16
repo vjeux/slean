@@ -1087,10 +1087,19 @@ fn parse_minor(args: &Args) -> Result<slean_version::LeanMinor, String> {
 pub(crate) fn official_toolchain_for(minor: slean_version::LeanMinor) -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan")))?;
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .or_else(|| std::env::var_os("USERPROFILE"))
+                .map(|h| PathBuf::from(h).join(".elan"))
+        })?;
+    let lean_bin = if cfg!(windows) {
+        "bin/lean.exe"
+    } else {
+        "bin/lean"
+    };
     for dir_name in minor.elan_toolchain_dirs() {
         let dir = elan.join("toolchains").join(dir_name);
-        if dir.join("bin/lean").exists() {
+        if dir.join(lean_bin).exists() {
             return Some(dir);
         }
     }
