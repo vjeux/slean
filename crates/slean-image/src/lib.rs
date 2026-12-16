@@ -1788,7 +1788,6 @@ pub unsafe extern "C" fn slean_import_image_save(
     unsafe {
         // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
         let state = init_state::take_pending();
-        let state_raw = state.as_ref().map(lean_obj::ffi::as_raw);
         let saved = (|| {
             if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
                 return None;
@@ -1932,35 +1931,49 @@ pub unsafe extern "C" fn slean_import_image_save(
                 }
                 let t = std::time::Instant::now();
                 // spec 011 FR19: an initializers' state the image cannot take costs the state only,
-                // never the image: saved again without its `[init]` values holding an external
-                // object (their declarations run again on a hit), else without the state
-                let saved = save_image(&path, &fp, env, state_raw, dep_regions(regions))
-                    .or_else(|e| match &state {
-                        Some(s) => {
-                            let stats = slean_config::log("image-stats").is_some();
-                            let mut skip = init_state::skipped();
-                            skip.push(env as usize);
-                            let reduced = init_state::without_refused(s, &skip);
-                            if let Ok((r, n)) = &reduced {
-                                let raw = lean_obj::ffi::as_raw(r);
-                                if save_image(&path, &fp, env, Some(raw), dep_regions(regions)).is_ok() {
-                                    if stats {
-                                        stats!("slean-image: kept the initializers' state without {n} [init] values holding an external object (run again on a hit)");
-                                    }
-                                    return Ok(());
+                // never the image. Its `[init]` values holding an external object are left out
+                // before compacting (their declarations run again on a hit): a compaction refused
+                // on one costs as much as the save (5 s of import Mathlib's 10 s, olean/db), the
+                // walk finding them 0.1 s. A state still refused saves without it.
+                let stats = slean_config::log("image-stats").is_some();
+                let kept: Option<lean_obj::Obj> = match &state {
+                    None => None,
+                    Some(s) => {
+                        let mut skip = init_state::skipped();
+                        skip.push(env as usize);
+                        match init_state::without_refused(s, &skip) {
+                            Ok(None) => Some(s.clone()),
+                            Ok(Some((r, n))) => {
+                                if stats {
+                                    stats!(
+                                        "slean-image: kept the initializers' state without {n} [init] values holding an external object (run again on a hit)"
+                                    );
                                 }
+                                Some(r)
                             }
-                            if stats {
-                                let names = init_state::refused_entries(s, 1 << 20, &skip);
-                                stats!(
-                                    "slean-image: saved without the initializers' state: {e} (entries holding an external object: {}; {})",
-                                    names.join(", "),
-                                    reduced.err().unwrap_or_else(|| "its reduction failed too".into())
-                                );
+                            Err(why) => {
+                                if stats {
+                                    let names = init_state::refused_entries(s, 1 << 20, &skip);
+                                    stats!(
+                                        "slean-image: saved without the initializers' state: entries holding an external object: {}; {why}",
+                                        names.join(", ")
+                                    );
+                                }
+                                None
                             }
-                            save_image(&path, &fp, env, None, dep_regions(regions))
                         }
-                        None => Err(e),
+                    }
+                };
+                let kept_raw = kept.as_ref().map(lean_obj::ffi::as_raw);
+                let saved =
+                    save_image(&path, &fp, env, kept_raw, dep_regions(regions)).or_else(|e| {
+                        if kept.is_none() {
+                            return Err(e);
+                        }
+                        if stats {
+                            stats!("slean-image: saved without the initializers' state: {e}");
+                        }
+                        save_image(&path, &fp, env, None, dep_regions(regions))
                     });
                 if let Err(e) = saved {
                     log_event_pid_why("save-failed", &fp, importer, &e);

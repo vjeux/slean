@@ -764,14 +764,15 @@ pub(crate) fn refused_entries(state: &Obj, budget: usize, skip: &[usize]) -> Vec
 
 /// spec 011 FR19: `state` without its `[init]` values that hold an external object (Mathlib's
 /// `Std.Mutex.new` in Mathlib.Tactic.Linter.Header), their declarations recorded to run again on a
-/// hit ([`take_rerun`]), and how many. Refused (why) when a cell reaches an external object (a
-/// registry holding it), when such a declaration also wrote a cell during the recording (running
-/// it again would write it twice), or when the walk cannot tell. `skip`: as [`reaching_externals`].
-pub(crate) fn without_refused(state: &Obj, skip: &[usize]) -> Result<(Obj, usize), String> {
+/// hit ([`take_rerun`]), and how many: `None` when no value holds one (the state as it is). Refused
+/// (why) when a cell reaches an external object (a registry holding it), when such a declaration
+/// also wrote a cell during the recording (running it again would write it twice), or when the
+/// walk cannot tell. `skip`: as [`reaching_externals`].
+pub(crate) fn without_refused(state: &Obj, skip: &[usize]) -> Result<Option<(Obj, usize)>, String> {
     let hits = reaching_externals(state, 1 << 22, skip)
         .ok_or("the values reach too many objects to find the external ones")?;
     if hits.is_empty() {
-        return Err("no value holds an external object".into());
+        return Ok(None);
     }
     let writers = CELL_WRITERS
         .lock()
@@ -826,7 +827,7 @@ pub(crate) fn without_refused(state: &Obj, skip: &[usize]) -> Result<(Obj, usize
         0,
     )
     .finish();
-    Ok((reduced, n))
+    Ok(Some((reduced, n)))
 }
 
 /// The state the next save keeps, taken (none when the last recording kept nothing).
@@ -1041,6 +1042,22 @@ mod tests {
     /// stored already, and otherwise writes each cell back.
     #[test]
     fn the_initializers_state_names_and_restores_what_they_changed() {
+        // a state of one global holding a plain value
+        let state_of_plain = || {
+            let global = pair(LString::new("l_test_initRef").into_obj(), Obj::boxed(8));
+            let empty = || LArray::<Obj>::from_vec(Vec::new()).into_obj();
+            Obj::new_ctor(
+                0,
+                [
+                    LArray::from_vec(vec![global]).into_obj(),
+                    empty(),
+                    empty(),
+                    empty(),
+                ],
+                0,
+            )
+            .finish()
+        };
         let cell = LeanRef::<Obj>::alloc(Obj::boxed(1));
         SLOT.store(cell.as_obj().addr(), Ordering::SeqCst);
         let slot_addr = &SLOT as *const AtomicUsize as usize;
@@ -1148,6 +1165,8 @@ mod tests {
             refused_entries(&state, 1 << 20, &[]),
             vec!["l_test_initRef".to_string()]
         );
+        // a state whose values hold no external object is kept as it is
+        assert!(without_refused(&state_of_plain(), &[]).unwrap().is_none());
         // within a visit budget too small to reach the external object: nothing named
         assert!(refused_entries(&state, 2, &[]).is_empty());
         // a cell holding one cannot be left out
@@ -1188,7 +1207,7 @@ mod tests {
             refused_entries(&state, 1 << 20, &[]),
             vec!["Test.mutexValue".to_string()]
         );
-        let (reduced, n) = without_refused(&state, &[]).unwrap();
+        let (reduced, n) = without_refused(&state, &[]).unwrap().unwrap();
         assert_eq!(n, 1);
         cell.set(Obj::boxed(1));
         set_loaded(Some(reduced));
