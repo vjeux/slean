@@ -255,6 +255,27 @@ pub const PARAMETRIC_HAND_DERIVED: &[(&str, &str, &[(&str, &str)], &str)] = &[
         ],
         "bool",
     ),
+    (
+        "Std.Tactic.BVDecide.instHashableBVPred.hash",
+        "bv_pred_hash",
+        &[(
+            "x",
+            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred",
+        )],
+        "u64",
+    ),
+    (
+        "Std.Tactic.BVDecide.instReprBVBit.repr",
+        "bv_bit_repr",
+        &[
+            (
+                "x",
+                "lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
+            ),
+            ("prec", "&lean_obj::Nat"),
+        ],
+        "lean_types::init::data::format::basic::Format",
+    ),
 ];
 /// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
 /// scalar's derived default, a scalar constant (spec 016 FR36).

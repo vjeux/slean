@@ -1534,3 +1534,60 @@ pub fn packed_bit_vec_dec_eq(
             Nat::cast_ref(b.bv().as_obj()),
         )
 }
+
+/// spec 002 FR17: Lean's derived `Hashable` of `Std.Tactic.BVDecide.BVPred` (Lean/Elab/Deriving/
+/// Hashable.lean; Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean): the constructor's index, then
+/// each field mixed in, in order: the width `w`, an operand's computed `hashCode` (`instance :
+/// Hashable (BVExpr w)`), `BVBinPred`'s derived hash (its index), the other operand, or
+/// `getLsbD`'s `idx`.
+pub fn bv_pred_hash(
+    p: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
+) -> u64 {
+    use lean_obj::Value as _;
+    let mix = crate::hash_eq::mix_hash;
+    let c = p.as_obj().ctor().expect("a BVPred constructor");
+    // A `BVExpr`'s computed `hashCode`: the word at scalar offset 0 of its constructor object.
+    let hash_code = |e: &lean_obj::Obj| e.ctor().expect("a BVExpr constructor").u64(0);
+    let w = <Nat as Hashable>::hash(Nat::cast_ref(c.field(0)));
+    if c.tag() == 0 {
+        // `bin {w} lhs op rhs`: `op`, an enumeration, is the constructor's one scalar.
+        mix(
+            mix(mix(mix(0, w), hash_code(c.field(1))), u64::from(c.u8(0))),
+            hash_code(c.field(2)),
+        )
+    } else {
+        // `getLsbD {w} expr idx`.
+        mix(
+            mix(mix(1, w), hash_code(c.field(1))),
+            <Nat as Hashable>::hash(Nat::cast_ref(c.field(2))),
+        )
+    }
+}
+
+/// spec 002 FR17: Lean's derived `Repr` of `Std.Tactic.BVDecide.BVBit` (Lean/Elab/Deriving/Repr.lean,
+/// `mkBodyForStruct`): `{ var := …, w := …, idx := … }`, each field `name := ` then its value's
+/// `repr` nested by the length of both, the fields separated by `,` and a line break, in
+/// `Format.bracket "{ " … " }"`; a `Nat`'s and a `Fin`'s `repr` is its decimal text, whatever
+/// the precedence.
+pub fn bv_bit_repr(
+    x: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+    _prec: &Nat,
+) -> Format {
+    use crate::init::data::format::basic::FormatApi;
+    use crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBitApi as _;
+    use lean_obj::Value as _;
+    let field = |f: Format, name: &str, value: &Nat| {
+        app(
+            app(app(f, text(name)), text(" := ")),
+            crate::derive::group(crate::derive::nest(
+                (name.chars().count() + " := ".len()) as i64,
+                text(&value.to_string()),
+            )),
+        )
+    };
+    let comma = |f: Format| app(app(f, text(",")), <Format as FormatApi>::line());
+    let f = field(<Format as FormatApi>::nil(), "var", x.var());
+    let f = field(comma(f), "w", x.w());
+    let f = field(comma(f), "idx", Nat::cast_ref(x.idx().as_obj()));
+    crate::derive::bracket("{ ", f, " }")
+}

@@ -6106,6 +6106,7 @@ fn derived_exports(
             let class_name = match method {
                 "hash" => "Hashable",
                 "beq" => "BEq",
+                "repr" => "Repr",
                 _ => continue,
             };
             let (Some(cp), Some((_, ity))) = (tdb.view_path(class_name), params.first()) else {

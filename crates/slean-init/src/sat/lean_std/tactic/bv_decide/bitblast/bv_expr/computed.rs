@@ -164,3 +164,60 @@ pub fn shift_right_override(m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr 
 pub fn arith_shift_right_override(m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr {
     shift(9, 37, m, n, lhs, rhs)
 }
+
+#[cfg(test)]
+mod derived_tests {
+    use lean_obj::{Nat, Obj, Value as _};
+    use lean_types::init::prelude::Fin;
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVBit, BVBitApi as _, BVPred,
+    };
+
+    fn hc(e: &Obj) -> u64 {
+        e.ctor().expect("a BVExpr").u64(0)
+    }
+
+    /// spec 002 FR17: `BVPred`'s derived `Hashable` mixes, from its constructor's index, the width,
+    /// the operands' computed `hashCode`, `BVBinPred`'s index and `getLsbD`'s `idx`, in field order.
+    #[test]
+    fn bv_preds_hash_their_fields_in_order() {
+        let mix = lean_types::hash_eq::mix_hash;
+        let e1 = super::var_override(Nat::small(8), Nat::small(0)).into_obj();
+        let e2 = super::var_override(Nat::small(8), Nat::small(1)).into_obj();
+        let w = Nat::small(8).into_obj();
+        // `bin {w := 8} e1 .ult e2`: `ult` is BVBinPred's constructor 1, the one scalar byte.
+        let bin = Obj::new_ctor(0, [w.clone(), e1.clone(), e2.clone()], 1)
+            .u8(0, 1)
+            .finish();
+        let bin = BVPred::from_obj(bin);
+        assert_eq!(
+            lean_types::derive_hand::bv_pred_hash(&bin),
+            mix(mix(mix(mix(0, 8), hc(&e1)), 1), hc(&e2))
+        );
+        let get = Obj::new_ctor(1, [w, e1.clone(), Nat::small(3).into_obj()], 0).finish();
+        let get = BVPred::from_obj(get);
+        assert_eq!(
+            lean_types::derive_hand::bv_pred_hash(&get),
+            mix(mix(mix(1, 8), hc(&e1)), 3)
+        );
+    }
+
+    /// spec 002 FR17: `BVBit`'s derived `Repr` is `{ var := …, w := …, idx := … }`, as `#eval`
+    /// shows a structure.
+    #[test]
+    fn bv_bits_repr_as_lean_s_derived_instance() {
+        let b = BVBit::mk(
+            Nat::small(0),
+            Nat::small(8),
+            Fin::from_obj(Nat::small(3).into_obj()),
+        );
+        let f = lean_types::derive_hand::bv_bit_repr(&b, &Nat::small(0));
+        let s = crate::core_data::init::data::format::basic::pretty(
+            f,
+            &Nat::small(120),
+            Nat::small(0),
+            Nat::small(0),
+        );
+        assert_eq!(s.as_str(), "{ var := 0, w := 8, idx := 3 }");
+    }
+}

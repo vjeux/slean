@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 865c8f63ac30e752
+//! ports.txt fingerprint: b981afaf1e4ec76c
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -3414,7 +3414,7 @@ lean_obj::export! {
         l_UInt8_toFloat___boxed = lean_uint8_to_float(u8) -> f64; // UInt8.toFloat (boxed, over its extern symbol)
         l_USize_toFloat___boxed = lean_usize_to_float(usize) -> f64; // USize.toFloat (boxed, over its extern symbol)
     ];
-    aliases [l_instAddFloat, l_instBEqFloat, l_instDivFloat, l_instHomogeneousPowFloat, l_instMaxFloat, l_instMinFloat, l_instMulFloat, l_instNegFloat, l_instReprFloat, l_instSubFloat, l_instToStringFloat];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float_nan "Float.nan" f64, constant l_Float_inf "Float.inf" f64, constant l_instLTFloat "instLTFloat", constant l_instLEFloat "instLEFloat", constant l_instInhabitedFloat "instInhabitedFloat" f64, constant l_instReprAtomFloat "instReprAtomFloat"] meta [];
@@ -3425,9 +3425,20 @@ lean_obj::export! {
         fn l_Float_repr(x0: f64, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Float_repr___boxed;
     }
+    global l_instAddFloat = crate::gen_constants::c_l_instaddfloat;
+    global l_instBEqFloat = crate::gen_constants::c_l_instbeqfloat;
+    global l_instDivFloat = crate::gen_constants::c_l_instdivfloat;
+    global l_instHomogeneousPowFloat = crate::gen_constants::c_l_insthomogeneouspowfloat;
     global l_instLEFloat = crate::gen_constants::c_l_instlefloat;
     global l_instLTFloat = crate::gen_constants::c_l_instltfloat;
+    global l_instMaxFloat = crate::gen_constants::c_l_instmaxfloat;
+    global l_instMinFloat = crate::gen_constants::c_l_instminfloat;
+    global l_instMulFloat = crate::gen_constants::c_l_instmulfloat;
+    global l_instNegFloat = crate::gen_constants::c_l_instnegfloat;
     global l_instReprAtomFloat = crate::gen_constants::c_l_instrepratomfloat;
+    global l_instReprFloat = crate::gen_constants::c_l_instreprfloat;
+    global l_instSubFloat = crate::gen_constants::c_l_instsubfloat;
+    global l_instToStringFloat = crate::gen_constants::c_l_insttostringfloat;
 }
 
 lean_obj::export! {
@@ -3512,7 +3523,7 @@ lean_obj::export! {
         l_UInt8_toFloat32___boxed = lean_uint8_to_float32(u8) -> f32; // UInt8.toFloat32 (boxed, over its extern symbol)
         l_USize_toFloat32___boxed = lean_usize_to_float32(usize) -> f32; // USize.toFloat32 (boxed, over its extern symbol)
     ];
-    aliases [l_instAddFloat32, l_instBEqFloat32, l_instDivFloat32, l_instHomogeneousPowFloat32, l_instMaxFloat32, l_instMinFloat32, l_instMulFloat32, l_instNegFloat32, l_instReprFloat32, l_instSubFloat32, l_instToStringFloat32];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float32_nan "Float32.nan" f32, constant l_Float32_inf "Float32.inf" f32, constant l_instLTFloat32 "instLTFloat32", constant l_instLEFloat32 "instLEFloat32", constant l_instInhabitedFloat32 "instInhabitedFloat32" f32, constant l_instReprAtomFloat32 "instReprAtomFloat32"] meta [];
@@ -3523,9 +3534,20 @@ lean_obj::export! {
         fn l_Float32_repr(x0: f32, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Float32_repr___boxed;
     }
+    global l_instAddFloat32 = crate::gen_constants::c_l_instaddfloat32;
+    global l_instBEqFloat32 = crate::gen_constants::c_l_instbeqfloat32;
+    global l_instDivFloat32 = crate::gen_constants::c_l_instdivfloat32;
+    global l_instHomogeneousPowFloat32 = crate::gen_constants::c_l_insthomogeneouspowfloat32;
     global l_instLEFloat32 = crate::gen_constants::c_l_instlefloat32;
     global l_instLTFloat32 = crate::gen_constants::c_l_instltfloat32;
+    global l_instMaxFloat32 = crate::gen_constants::c_l_instmaxfloat32;
+    global l_instMinFloat32 = crate::gen_constants::c_l_instminfloat32;
+    global l_instMulFloat32 = crate::gen_constants::c_l_instmulfloat32;
+    global l_instNegFloat32 = crate::gen_constants::c_l_instnegfloat32;
     global l_instReprAtomFloat32 = crate::gen_constants::c_l_instrepratomfloat32;
+    global l_instReprFloat32 = crate::gen_constants::c_l_instreprfloat32;
+    global l_instSubFloat32 = crate::gen_constants::c_l_instsubfloat32;
+    global l_instToStringFloat32 = crate::gen_constants::c_l_insttostringfloat32;
 }
 
 lean_obj::export! {
@@ -20725,13 +20747,8 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_instDecidableEqBVPred_decEq___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVPred.decEq (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVUnOp(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVUnOp def (@& TObject, @& TObject) : UInt8
         l_Std_Tactic_BVDecide_instDecidableEqBVUnOp___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVUnOp (boxed)
-        l_Std_Tactic_BVDecide_instHashableBVPred_hash(O) -> u64; // Std.Tactic.BVDecide.instHashableBVPred.hash def (@& Object) : UInt64
-        l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed(O) -> O; // Std.Tactic.BVDecide.instHashableBVPred.hash (boxed)
-        l_Std_Tactic_BVDecide_instReprBVBit_repr(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr def (Object, @& TObject) : TObject
-        l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr (boxed)
-        l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg(O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instReprBVBit];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -20782,6 +20799,17 @@ lean_obj::export! {
         fn l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool;
         boxed l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed;
     }
+    port "Std.Tactic.BVDecide.instHashableBVPred.hash" = crate::derived::std_tactic_bvdecide_inst_hashable_bvpred_hash {
+        fn l_Std_Tactic_BVDecide_instHashableBVPred_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> u64;
+        boxed l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed;
+    }
+    global l_Std_Tactic_BVDecide_instHashableBVPred = crate::derived::std_tactic_bvdecide_inst_hashable_bvpred;
+    port "Std.Tactic.BVDecide.instReprBVBit.repr" = crate::derived::std_tactic_bvdecide_inst_repr_bvbit_repr {
+        fn l_Std_Tactic_BVDecide_instReprBVBit_repr(x0: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed;
+        red_arg l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg(x0);
+    }
+    global l_Std_Tactic_BVDecide_instReprBVBit = crate::derived::std_tactic_bvdecide_inst_repr_bvbit;
     port "Std.Tactic.BVDecide.BVExpr.var._override" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::var_override {
         fn l_Std_Tactic_BVDecide_BVExpr_var___override(x0: lean_obj::Nat, x1: lean_obj::Nat) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr;
     }
@@ -25456,36 +25484,6 @@ lean_obj::export! {
     global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
     global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
     global l_instTransIff = crate::gen_constants::c_l_insttransiff;
-}
-
-lean_obj::export! {
-    pending init_data_float_float_pending;
-    global l_instAddFloat = crate::gen_constants::c_l_instaddfloat;
-    global l_instBEqFloat = crate::gen_constants::c_l_instbeqfloat;
-    global l_instDivFloat = crate::gen_constants::c_l_instdivfloat;
-    global l_instHomogeneousPowFloat = crate::gen_constants::c_l_insthomogeneouspowfloat;
-    global l_instMaxFloat = crate::gen_constants::c_l_instmaxfloat;
-    global l_instMinFloat = crate::gen_constants::c_l_instminfloat;
-    global l_instMulFloat = crate::gen_constants::c_l_instmulfloat;
-    global l_instNegFloat = crate::gen_constants::c_l_instnegfloat;
-    global l_instReprFloat = crate::gen_constants::c_l_instreprfloat;
-    global l_instSubFloat = crate::gen_constants::c_l_instsubfloat;
-    global l_instToStringFloat = crate::gen_constants::c_l_insttostringfloat;
-}
-
-lean_obj::export! {
-    pending init_data_float_float32_pending;
-    global l_instAddFloat32 = crate::gen_constants::c_l_instaddfloat32;
-    global l_instBEqFloat32 = crate::gen_constants::c_l_instbeqfloat32;
-    global l_instDivFloat32 = crate::gen_constants::c_l_instdivfloat32;
-    global l_instHomogeneousPowFloat32 = crate::gen_constants::c_l_insthomogeneouspowfloat32;
-    global l_instMaxFloat32 = crate::gen_constants::c_l_instmaxfloat32;
-    global l_instMinFloat32 = crate::gen_constants::c_l_instminfloat32;
-    global l_instMulFloat32 = crate::gen_constants::c_l_instmulfloat32;
-    global l_instNegFloat32 = crate::gen_constants::c_l_instnegfloat32;
-    global l_instReprFloat32 = crate::gen_constants::c_l_instreprfloat32;
-    global l_instSubFloat32 = crate::gen_constants::c_l_instsubfloat32;
-    global l_instToStringFloat32 = crate::gen_constants::c_l_insttostringfloat32;
 }
 
 lean_obj::export! {
