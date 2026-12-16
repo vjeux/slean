@@ -53,6 +53,13 @@ pub trait InProcess: Sync {
         let _ = (root, lang);
         Err(())
     }
+
+    /// spec 031 FR40: `lake <args>`'s `lake shake` on the workspace loaded in this process: its
+    /// exit code, or `None` for a command line the loader declines.
+    fn shake(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
 }
 
 /// spec 031 FR39: the root package to load (`LakeOptions.mkLoadConfig`).

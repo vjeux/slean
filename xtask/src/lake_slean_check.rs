@@ -46,7 +46,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       build Lake runs after slean described the workspace must refresh its region archive; and
       `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
       `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
-      Lake's own do.
+      Lake's own do; and `lake shake` must report and fix as Lake's own does.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -3628,6 +3628,99 @@ pub fn run(args: &Args) -> Result<(), String> {
         tc_wrong.is_empty(),
         tc_wrong.join("\n\n"),
     );
+    // 42. `lake shake` natively (spec 031 FR40: in this process, inside Lean's `main`), against
+    // Lake's own in a copy of Lake's own test workspace (tests/lake/tests/shake: a module with
+    // unneeded and missing imports), each built first: the report for a module, `--only`,
+    // `--explain`, `--gh-style`, the default targets, `--add-downstream` twice (Lake's error), an
+    // out-of-date source (the check's error), `--force`, and `--fix` (the same rewritten source).
+    let shk_src = repo_root().join("target/lean4/tests/lake/tests/shake");
+    let shk = scratch.join("shake");
+    let _ = std::fs::remove_dir_all(&shk);
+    let mut shk_wrong = Vec::new();
+    if shk_src.join("input").is_dir() {
+        let (n, o) = (shk.join("n"), shk.join("o"));
+        let copy = |dir: &Path| -> Result<(), String> {
+            copy_tree(&shk_src.join("input"), dir)?;
+            for f in ["lakefile.toml", "lean-toolchain"] {
+                if shk_src.join(f).exists() {
+                    std::fs::copy(shk_src.join(f), dir.join(f)).map_err(|e| e.to_string())?;
+                }
+            }
+            Ok(())
+        };
+        copy(&n)?;
+        copy(&o)?;
+        let own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+        run_in(&n, &lake, &["build"], &[native_env[0]])?;
+        run_in(&o, &lake, &["build"], &own)?;
+        let mut case = |label: &str, args: &[&str]| -> Result<(), String> {
+            let rn = run_in(&n, &lake, args, &[native_env[0]])?;
+            let ro = run_in(&o, &lake, args, &own)?;
+            let (os, ns) = (
+                o.to_string_lossy().to_string(),
+                n.to_string_lossy().to_string(),
+            );
+            let same = |s: &str| s.replace(&os, &ns);
+            if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err)) {
+                shk_wrong.push(format!(
+                    "{label}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                    rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
+                ));
+            }
+            Ok(())
+        };
+        case("a module", &["shake", "Main"])?;
+        case("--only", &["shake", "--only", "DepMain"])?;
+        case("--explain", &["shake", "Main", "--explain"])?;
+        case("--gh-style", &["shake", "Main", "--gh-style"])?;
+        case("default targets", &["shake"])?;
+        case(
+            "--add-downstream twice",
+            &[
+                "shake",
+                "Main",
+                "--add-downstream",
+                "X",
+                "--add-public-downstream",
+                "Y",
+            ],
+        )?;
+        let edit = |dir: &Path, add: bool| -> Result<(), String> {
+            let f = dir.join("Lib/B.lean");
+            let text = std::fs::read_to_string(&f).map_err(|e| e.to_string())?;
+            let text = if add {
+                text + "-- edited\n"
+            } else {
+                text.replace("-- edited\n", "")
+            };
+            std::fs::write(&f, text).map_err(|e| e.to_string())
+        };
+        edit(&n, true)?;
+        edit(&o, true)?;
+        case("an out-of-date source", &["shake", "Main"])?;
+        case("--force", &["shake", "Main", "--force"])?;
+        edit(&n, false)?;
+        edit(&o, false)?;
+        run_in(&n, &lake, &["build"], &[native_env[0]])?;
+        run_in(&o, &lake, &["build"], &own)?;
+        case("--fix", &["shake", "--fix", "Main"])?;
+        let read = |d: &Path| std::fs::read_to_string(d.join("Main.lean")).unwrap_or_default();
+        if read(&n) != read(&o) {
+            shk_wrong.push(format!(
+                "--fix: natively\n{}\nLake's own\n{}",
+                read(&n),
+                read(&o)
+            ));
+        }
+    } else {
+        shk_wrong.push(format!("{}: missing", shk_src.display()));
+    }
+    step(
+        42,
+        "lake shake natively, as Lake's own (FR40)",
+        shk_wrong.is_empty(),
+        shk_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
@@ -3837,4 +3930,19 @@ fn stop_check(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(bool, Str
             "lake exit {code:?} after {lake_secs:.1} s (expected 143); its lean ({lean}) still running: {lean_left}; temporary files left: {temps:?}"
         ),
     ))
+}
+
+/// `src`'s files copied under `dst`, directories recursively.
+fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+    for e in std::fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (s, d) = (e.path(), dst.join(e.file_name()));
+        if s.is_dir() {
+            copy_tree(&s, &d)?;
+        } else {
+            std::fs::copy(&s, &d).map_err(|e| format!("{}: {e}", s.display()))?;
+        }
+    }
+    Ok(())
 }

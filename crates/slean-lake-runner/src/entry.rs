@@ -96,8 +96,16 @@ pub struct Invocation {
     /// `-o` (`outputsFile?`) and `--package` (`package?`).
     pub outputs_file: Option<String>,
     pub package: Option<String>,
-    /// `build` or `setup-file`.
+    /// `build`, `setup-file` or `shake`.
     pub command: String,
+    /// spec 031 FR40: `Shake.Args`' bytes as the options set them (`keepImplied`, `keepPrefix`,
+    /// `keepPublic`, `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`), `--only`'s
+    /// modules, and `--add-downstream`/`--add-public-downstream`'s (the module, whether public;
+    /// `shake_twice` when given twice, Lake's error).
+    pub shake_flags: [bool; 9],
+    pub only_mods: Vec<String>,
+    pub add_downstream: Option<(String, bool)>,
+    pub shake_twice: bool,
     /// The command's arguments: `build`'s target specifications, `setup-file`'s file and header.
     pub targets: Vec<String>,
     pub rest: Vec<String>,
@@ -231,6 +239,25 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             "--old" => inv.old_mode = true,
             "-o" => inv.outputs_file = Some(arg(&mut inv.rest)?),
             "--package" => inv.package = Some(arg(&mut inv.rest)?),
+            // spec 031 FR40: `lake shake`'s options (`lakeLongOption`).
+            "--keep-implied" => inv.shake_flags[0] = true,
+            "--keep-prefix" => inv.shake_flags[1] = true,
+            "--keep-public" => inv.shake_flags[2] = true,
+            "--add-public" => inv.shake_flags[3] = true,
+            "--force" => inv.shake_flags[4] = true,
+            "--gh-style" => inv.shake_flags[5] = true,
+            "--explain" => inv.shake_flags[6] = true,
+            "--trace" => inv.shake_flags[7] = true,
+            "--fix" => inv.shake_flags[8] = true,
+            "--only" => inv.only_mods.push(arg(&mut inv.rest)?),
+            o @ ("--add-downstream" | "--add-public-downstream") => {
+                let m = arg(&mut inv.rest)?;
+                if inv.add_downstream.is_some() {
+                    inv.shake_twice = true;
+                } else {
+                    inv.add_downstream = Some((m, o == "--add-public-downstream"));
+                }
+            }
             o if PLAIN_LONG.contains(&o) => {}
             o if o.starts_with('-') && o.len() > 1 => return None,
             _ if command.is_none() => command = Some(a.clone()),
@@ -238,7 +265,7 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
         }
     }
     inv.command = command?;
-    matches!(inv.command.as_str(), "build" | "setup-file").then_some(inv)
+    matches!(inv.command.as_str(), "build" | "setup-file" | "shake").then_some(inv)
 }
 
 /// `Lake.setConfigOpt kvPair`'s split: `key[=value]` (the value empty without one).
@@ -587,6 +614,10 @@ impl slean_build::lake::offer::InProcess for Loader {
         post_update_hooks(args) as i32
     }
 
+    fn shake(&self, args: &[String]) -> Option<i32> {
+        shake_cmd(args).map(|c| c as i32)
+    }
+
     fn config_string(
         &self,
         root: &slean_build::lake::offer::RootLoad,
@@ -712,6 +743,114 @@ fn dep_load_config(load: &slean_build::lake::offer::PackageLoad) -> Option<Obj> 
     )
 }
 
+lean_obj::import! {
+    /// `Lake.Workspace.defaultTargetRoots ws`.
+    fn ws_default_target_roots(ws: &Obj) -> LArray<Obj> = "l_Lake_Workspace_defaultTargetRoots";
+    /// `Lake.Workspace.checkNoBuild ws build` (`BaseIO Bool`).
+    fn ws_check_no_build(erased: Obj, ws: Obj, build: Obj) -> bool = "l_Lake_Workspace_checkNoBuild";
+    /// `Lake.buildSpecs specs`, partially applied (`FetchM`).
+    pap fn build_specs_pap(specs: Obj) -> Closure = "l_Lake_buildSpecs___boxed" / 8;
+    /// `Lake.Workspace.augmentedLeanPath ws`.
+    fn ws_augmented_lean_path(ws: &Obj) -> Obj = "l_Lake_Workspace_augmentedLeanPath";
+    /// `Lake.Workspace.augmentedLeanSrcPath ws`.
+    fn ws_augmented_lean_src_path(ws: &Obj) -> Obj = "l_Lake_Workspace_augmentedLeanSrcPath";
+    /// `Lake.Shake.run args srcSearchPath` (`IO UInt32`).
+    fn shake_run(args: Obj, src: Obj) -> Result<u32, IoError> = "l_Lake_Shake_run";
+    /// `IO.setRef` (`ST.Prim.Ref.set`, the runtime's `put`).
+    fn st_ref_put(r: &Obj, v: Obj) -> Obj = "lean_st_ref_put";
+}
+
+lean_obj::global! {
+    /// `Lean.searchPathRef`.
+    pub static SEARCH_PATH_REF: Obj = "l_Lean_searchPathRef";
+}
+
+/// spec 031 FR40: `lake shake [<module>...]` (Lake/CLI/Main.lean's `lake.shake`) on the workspace
+/// loaded in this process: the modules given (else the default targets' roots), the workspace's
+/// builds checked up to date unless `--force` (`checkNoBuild`), Lean's search path set to the
+/// workspace's, then `Shake.run` with its source search path. Its exit code; `None` for a command
+/// line the loader declines.
+fn shake_cmd(list: &[String]) -> Option<u32> {
+    let inv = parse(list)?;
+    if inv.command != "shake" {
+        return None;
+    }
+    // As Lake processes the options: `-U`'s deprecation, then `--add-downstream` twice.
+    if inv.deprecated_u {
+        let w = "the '-U' shorthand for '--update' is deprecated";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, w), 1, 0);
+    }
+    if inv.shake_twice {
+        return Some(main_error(
+            "at most one of `--add-downstream` and `--add-public-downstream` can be used, and only once",
+        ));
+    }
+    let cfg = load_config(&inv, &inv.rest)?;
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        return Some(1);
+    };
+    let to_name =
+        |s: &str| lean_calls::init::meta::defs::string_to_name(LString::new(s)).into_obj();
+    let mods: Vec<Obj> = if inv.targets.is_empty() {
+        ws_default_target_roots(&ws).iter().cloned().collect()
+    } else {
+        inv.targets.iter().map(|m| to_name(m)).collect()
+    };
+    if mods.is_empty() {
+        return Some(main_error(
+            "no modules specified and there are no applicable default targets",
+        ));
+    }
+    // `Shake.Args`: `mods`, `onlyMods`, `addDownstream?` (an `Import`: `module`, then the bytes
+    // `importAll`, `isExported`, `isMeta`), then its nine bytes.
+    let add_downstream = match &inv.add_downstream {
+        None => none(),
+        Some((m, public)) => some(
+            Obj::new_ctor(0, [to_name(m)], 3)
+                .u8(0, 0)
+                .u8(1, u8::from(*public))
+                .u8(2, 0)
+                .finish(),
+        ),
+    };
+    let only: Vec<Obj> = inv.only_mods.iter().map(|m| to_name(m)).collect();
+    let mut args = Obj::new_ctor(
+        0,
+        [
+            LArray::from_vec(mods).into_obj(),
+            LArray::from_vec(only).into_obj(),
+            add_downstream,
+        ],
+        9,
+    );
+    for (i, f) in inv.shake_flags.iter().enumerate() {
+        args = args.u8(i, u8::from(*f));
+    }
+    let args = args.finish();
+    if !inv.shake_flags[4] {
+        let specs = match parse_target_specs(&ws, &string_list(&[])) {
+            Ok(s) => s,
+            Err(e) => return Some(main_error(cli_error_to_string(e).as_str())),
+        };
+        let build = build_specs_pap(specs.into_obj()).into_obj();
+        if !ws_check_no_build(Obj::boxed(0), ws.clone(), build) {
+            return Some(main_error(
+                "there are out of date oleans; run `lake build` or fetch them from a cache first",
+            ));
+        }
+    }
+    drop(st_ref_put(
+        SEARCH_PATH_REF.get(),
+        ws_augmented_lean_path(&ws),
+    ));
+    match shake_run(args, ws_augmented_lean_src_path(&ws)) {
+        Ok(rc) => Some(rc),
+        Err(e) => Some(main_error(
+            slean_init::system::init::system::io_error::to_string(e).as_str(),
+        )),
+    }
+}
+
 /// spec 031 FR34: `ws.runLakeT do ws.packages.forM (·.runPostUpdateHooks)` (Lake/Load/Resolve.lean)
 /// on the workspace an update's command line `args` loads from its new manifest: each package's
 /// hooks after `<package>: running post-update hooks`, each hook's log replayed. Its exit code.
@@ -792,7 +931,7 @@ impl slean_build::lake::offer::Session for Loaded {
 /// code then. A command line the loader declines goes to Lake's own CLI; a failed load printed its
 /// errors.
 fn load(args: &[String]) -> Result<(String, Loaded), u32> {
-    let Some(inv) = parse(args) else {
+    let Some(inv) = parse(args).filter(|i| i.command != "shake") else {
         return Err(lake_cli(string_list(args)));
     };
     // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).

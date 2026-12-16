@@ -227,6 +227,15 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(code);
     }
+    // spec 031 FR40: `lake shake` reads modules through Lean's environment, inside Lean's `main`.
+    if inv.command.as_deref() == Some("shake") {
+        let Some(lean) = super::offer::loader() else {
+            return Err(Delegated::in_lean());
+        };
+        let code = lean.shake(args).ok_or("shake: options")?;
+        log_native(args);
+        return Ok(code);
+    }
     if inv.command.as_deref() == Some("translate-config") {
         let code = super::translate::run(&mut inv)?;
         log_native(args);
