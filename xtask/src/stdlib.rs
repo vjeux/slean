@@ -2733,38 +2733,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
     let drivers = multicall_drivers(&out, &driver_specs)?;
     let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
-    // spec 031 Step 2B (P3): on the default Lean version Lake is linked compiled from its IR by
-    // slean's AOT backend, as the cold tail compiles Init's and Std's (`cold_tail::build`), its
-    // ported declarations renamed `slean_lean_<symbol>`: slean-lake's ports override it, an
-    // override calls the original where it needs Lake's own (lean-obj-macros `keeps_originals`),
-    // and what slean-lake no longer ports is Lake's. With `--cold-tail-packages …,Lake` Lake is in
-    // that archive already.
-    let lake_in_cold_tail = cold_tail_on(args, minor)
-        && crate::cold_tail::packages(args.value("cold-tail-packages"))
-            .iter()
-            .any(|p| p == "Lake");
-    if minor.is_default() && !lake_in_cold_tail {
-        let pkgs = vec!["Lake".to_string()];
-        // A library `--cold-tail-ir-from` names without Lake (an Init/Std one: elaborator core's
-        // B1) leaves Lake's IR to the stock toolchain's.
-        let ir = args
-            .value("cold-tail-ir-from")
-            .and_then(|d| crate::cold_tail::ir_source(Some(std::path::Path::new(d)), &pkgs).ok());
-        let ir = match ir {
-            Some(ir) => ir,
-            None => crate::cold_tail::ir_source(None, &pkgs)?,
-        };
-        archives.push(crate::cold_tail::build(
-            &out,
-            &ir,
-            &pkgs,
-            Some(&ported),
-            Some(replaced),
-            args.has("cold-tail-trace"),
-            &ar,
-            jobs,
-        )?);
-    }
     // spec 002 FR30 (zero C): the cold tail's archive, linked whole in place of its packages' C
     // archives, which were never made. Its IR is the release's (this Lean version's), unless
     // `--cold-tail-ir-from` names a library.

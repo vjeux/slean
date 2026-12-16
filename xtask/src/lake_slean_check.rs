@@ -1651,10 +1651,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         setup_wrong.join("\n\n"),
     );
     // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by Lake's
-    // own build (`SLEAN_OFF=lake-native`; the native path's fetch is step 35's): the archive's
-    // native binary removed, its other files kept, the build directory marked. On stock Lake
-    // compiled from its IR (the default toolchain) Lake's own `Package.fetchBuildArchive` runs,
-    // then FR18's strip and mark.
+    // build (`SLEAN_OFF=lake-native`, slean-lake's port of `Package.fetchBuildArchive`; the
+    // native path's fetch is step 35's): the archive's native binary removed, its other files
+    // kept, the build directory marked.
     let fr = scratch.join("fr18");
     let fr_dep = fr.join("dep");
     self::write(

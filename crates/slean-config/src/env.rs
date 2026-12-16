@@ -226,10 +226,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
-        "lake-archive",
-        "A dependency's downloaded build archive (spec 031 FR18): whether Lake's own `Package.fetchBuildArchive` ran, and whether the archive it unpacked was stripped of native code and marked.",
-    ),
-    e(
         "lake-native",
         "Each `lake` invocation: run natively (`native: …`) or handed to Lean's Lake (`delegated: …`).",
     ),
