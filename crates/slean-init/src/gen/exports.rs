@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 32c05bc32a3edd1c
+//! ports.txt fingerprint: 6fed7014462fb0d7
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -3015,6 +3015,9 @@ lean_obj::export! {
     port "Float.Model.UnpackedFloat.normalize" = crate::arith::init::data::float::model::unpacked::round::normalize {
         fn l_Float_Model_UnpackedFloat_normalize(x0: &lean_types::init::data::float::model::format::basic::Format, x1: &lean_obj::Int, x2: &lean_obj::Int, x3: u8 as lean_types::init::data::float::model::unpacked::sign::Sign) -> lean_types::init::data::float::model::unpacked::basic::UnpackedFloat;
         boxed l_Float_Model_UnpackedFloat_normalize___boxed;
+    }
+    port "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat._lam_0" = crate::arith::init::data::float::model::unpacked::round::extended_mantissa_inst_hshift_right_nat_lam_0 {
+        fn l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0" = crate::arith::init::data::float::model::unpacked::round::repeat_tr_loop_at_shift_to_exponent {
         fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___at___00Float_Model_UnpackedFloat_shiftToExponent_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
@@ -6960,6 +6963,10 @@ lean_obj::export! {
         fn l_String_Slice_isNat(x0: &lean_types::init::data::string::defs::Slice) -> bool;
         boxed l_String_Slice_isNat___boxed;
     }
+    port "String.Slice.instOrd._lam_0" = crate::core_data::init::data::string::slice::slice_inst_ord_lam_0 {
+        fn l_String_Slice_instOrd___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_String_Slice_instOrd___lam__0___boxed;
+    }
     port "String.Slice.toNat!" = crate::core_data::init::data::string::slice::slice_to_nat_bang {
         fn l_String_Slice_toNat_x21(x0: &lean_types::init::data::string::defs::Slice) -> lean_obj::Nat;
         boxed l_String_Slice_toNat_x21___boxed;
@@ -7278,6 +7285,14 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "instToStringUInt16._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_uint16_lam_0 {
+        fn l_instToStringUInt16___lam__0(x0: u16) -> lean_obj::Obj;
+        boxed l_instToStringUInt16___lam__0___boxed;
+    }
+    port "instToStringUInt32._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_uint32_lam_0 {
+        fn l_instToStringUInt32___lam__0(x0: u32) -> lean_obj::Obj;
+        boxed l_instToStringUInt32___lam__0___boxed;
+    }
     port "instToStringBool._lam_0" = crate::core_data::init::data::to_string::basic::inst_to_string_bool_lam {
         fn l_instToStringBool___lam__0(x0: u8) -> lean_obj::Obj;
         boxed l_instToStringBool___lam__0___boxed;
@@ -9645,6 +9660,10 @@ lean_obj::export! {
         fn l_Lean_Omega_Constraint_isImpossible(x0: &lean_types::init::omega::constraint::Constraint) -> bool;
         boxed l_Lean_Omega_Constraint_isImpossible___boxed;
     }
+    port "Lean.Omega.Constraint.instToString._private_1" = crate::tactics::init::omega::constraint::inst_to_string_private_1 {
+        fn l_Lean_Omega_Constraint_instToString___private__1(x0: &lean_types::init::omega::constraint::Constraint) -> lean_obj::LString;
+        boxed l_Lean_Omega_Constraint_instToString___private__1___boxed;
+    }
     port "Lean.Omega.Constraint.isExact" = crate::tactics::init::omega::constraint::is_exact {
         fn l_Lean_Omega_Constraint_isExact(x0: &lean_types::init::omega::constraint::Constraint) -> bool;
         boxed l_Lean_Omega_Constraint_isExact___boxed;
@@ -9812,6 +9831,9 @@ lean_obj::export! {
     }
     port "Lean.Omega.LinearCombo.mul" = crate::tactics::init::omega::linear_combo::mul {
         fn l_Lean_Omega_LinearCombo_mul(x0: lean_types::init::omega::linear_combo::LinearCombo, x1: lean_types::init::omega::linear_combo::LinearCombo) -> lean_types::init::omega::linear_combo::LinearCombo;
+    }
+    port "Lean.Omega.LinearCombo.instToString._lam_1" = crate::tactics::init::omega::linear_combo::inst_to_string_lam_1 {
+        fn l_Lean_Omega_LinearCombo_instToString___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Omega_LinearCombo_instAdd = crate::gen_constants::c_l_lean_omega_linearcombo_instadd;
     global l_Lean_Omega_LinearCombo_instHMulInt = crate::gen_constants::c_l_lean_omega_linearcombo_insthmulint;
@@ -11725,6 +11747,54 @@ lean_obj::export! {
         fn l_instMonadEIO___aux__11(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> eio lean_obj::Obj;
         boxed l_instMonadEIO___aux__11___boxed;
         red_arg l_instMonadEIO___aux__11___redArg(x3, x4, void) boxed l_instMonadEIO___aux__11___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_1" = crate::system::init::system::io::inst_monad_base_io_map {
+        fn l_instMonadBaseIO___aux__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__1___boxed;
+        red_arg l_instMonadBaseIO___aux__1___redArg(x2, x3, void) boxed l_instMonadBaseIO___aux__1___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_3" = crate::system::init::system::io::inst_monad_base_io_map_const {
+        fn l_instMonadBaseIO___aux__3(x0: _ O, x1: _ O, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__3___boxed;
+        red_arg l_instMonadBaseIO___aux__3___redArg(x2 borrowed, x3, void) boxed l_instMonadBaseIO___aux__3___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_7" = crate::system::init::system::io::inst_monad_base_io_seq {
+        fn l_instMonadBaseIO___aux__7(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__7___boxed;
+        red_arg l_instMonadBaseIO___aux__7___redArg(x2, x3, void) boxed l_instMonadBaseIO___aux__7___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_9" = crate::system::init::system::io::inst_monad_base_io_seq_left {
+        fn l_instMonadBaseIO___aux__9(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__9___boxed;
+        red_arg l_instMonadBaseIO___aux__9___redArg(x2, x3, void) boxed l_instMonadBaseIO___aux__9___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_11" = crate::system::init::system::io::inst_monad_base_io_seq_right {
+        fn l_instMonadBaseIO___aux__11(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__11___boxed;
+        red_arg l_instMonadBaseIO___aux__11___redArg(x2, x3, void) boxed l_instMonadBaseIO___aux__11___redArg___boxed;
+    }
+    port "instMonadBaseIO._aux_13" = crate::system::init::system::io::inst_monad_base_io_bind {
+        fn l_instMonadBaseIO___aux__13(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_instMonadBaseIO___aux__13___boxed;
+        red_arg l_instMonadBaseIO___aux__13___redArg(x2, x3, void) boxed l_instMonadBaseIO___aux__13___redArg___boxed;
+    }
+    port "instMonadAttachBaseIO._aux_3" = crate::system::init::system::io::inst_monad_attach_base_io_attach {
+        fn l_instMonadAttachBaseIO___aux__3(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_types::init::prelude::Subtype<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_instMonadAttachBaseIO___aux__3___boxed;
+        red_arg l_instMonadAttachBaseIO___aux__3___redArg(x1, void) boxed l_instMonadAttachBaseIO___aux__3___redArg___boxed;
+    }
+    port "instMonadFinallyBaseIO._aux_1" = crate::system::init::system::io::inst_monad_finally_base_io_try_finally {
+        fn l_instMonadFinallyBaseIO___aux__1(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_types::Prod<lean_obj::Obj, lean_obj::Obj>;
+        boxed l_instMonadFinallyBaseIO___aux__1___boxed;
+        red_arg l_instMonadFinallyBaseIO___aux__1___redArg(x2, x3, void) boxed l_instMonadFinallyBaseIO___aux__1___redArg___boxed;
+    }
+    port "_private.Init.System.IO.0.IO.eprintAux" = crate::system::init::system::io::eprint_aux {
+        fn lean_io_eprint(x0: lean_obj::LString, x1: void) -> eio ();
+        boxed l___private_Init_System_IO_0__IO_eprintAux___boxed;
+    }
+    port "_private.Init.System.IO.0.IO.eprintlnAux" = crate::system::init::system::io::eprintln_aux {
+        fn lean_io_eprintln(x0: lean_obj::LString, x1: void) -> eio ();
+        boxed l___private_Init_System_IO_0__IO_eprintlnAux___boxed;
     }
     port "IO.print" = crate::system::init::system::io::print {
         fn l_IO_print(x0: _ O, x1: lean_types::init::data::to_string::basic::ToString<lean_obj::Obj>, x2: lean_obj::Obj, x3: void) -> eio ();
