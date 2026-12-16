@@ -34,6 +34,7 @@ slean_core::static_name! {
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     N_SMART_UNFOLDING = "smartUnfolding";
+    N_REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
     N_ACC_REC = "Acc.rec";
     N_WF_REC = "WellFounded.rec";
 }
@@ -170,12 +171,15 @@ struct MetaCtx {
     /// Meta's `beta` and `iota`.
     beta: bool,
     iota: bool,
-    /// Meta's `etaStruct`: 0 `none`, 1 `all`, 2 `notClasses`.
+    /// Meta's `etaStruct` by constructor index: 0 `all`, 1 `notClasses`, 2 `none`.
     eta_struct: u8,
     /// The `smartUnfolding` option, and the local context smart unfolding bodies are decoded
     /// under (they are closed).
     smart_unfolding: bool,
     lctx: lean_types::lean::local_context::LocalContext,
+    /// `backward.whnf.reducibleClassField`: at `reducible`, a class field unfolded goes on
+    /// through its instance's projection (`unfoldDefault`).
+    reducible_class_field: bool,
     /// The checker's constant names as Lean's, and the answers, by name.
     names: RefCell<FxHashMap<NameId, Name>>,
     unfold: RefCell<FxHashMap<NameId, bool>>,
@@ -327,9 +331,6 @@ impl ReduceCtx for MetaCtx {
         e: ExprId,
     ) -> slean_kernel::R<slean_kernel::ctx::Delta> {
         use slean_kernel::ctx::Delta;
-        if !chk.ctx.smart_unfolding {
-            return Ok(Delta::Kernel);
-        }
         let mut args = Vec::new();
         let f = chk.st.app_spine(e, &mut args);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
@@ -360,6 +361,9 @@ impl ReduceCtx for MetaCtx {
             return Ok(Delta::Kernel);
         }
         let name = chk.ctx.name_obj(&chk.st, c);
+        if !chk.ctx.smart_unfolding {
+            return unfold_default(chk, e, &name, &args);
+        }
         let sname = Name::str(name.clone(), lean_obj::LString::new("_sunfold"));
         let aux = slean_env::environment::find(&chk.ctx.env, &sname, false)
             .filter(|ci| matches!(ci.view(), ConstantInfoView::DefnInfo { .. }));
@@ -369,7 +373,7 @@ impl ReduceCtx for MetaCtx {
             {
                 return Ok(Delta::Stop);
             }
-            return Ok(Delta::Kernel);
+            return unfold_default(chk, e, &name, &args);
         };
         if args.is_empty() {
             return Ok(Delta::Stop);
@@ -711,9 +715,9 @@ fn to_ctor_when_structure(
 ) -> slean_kernel::R<ExprId> {
     let iname = chk.ctx.name_obj(&chk.st, induct);
     let eta = match chk.ctx.eta_struct {
-        0 => false,
-        2 => !crate::imports::is_class(&chk.ctx.env, &iname),
-        _ => true,
+        0 => true,
+        1 => !crate::imports::is_class(&chk.ctx.env, &iname),
+        _ => false,
     };
     if !eta || !chk.is_non_rec_structure(induct) {
         return Ok(major);
@@ -816,6 +820,44 @@ fn reduce_quot_rec(
     }
     let r = chk.st.mk_app(args[arg_pos], margs[2]);
     Ok(Some(chk.st.mk_apps(r, &args[major_pos + 1..])))
+}
+
+/// `unfoldDefault` on the checker: the kernel's delta, but at `reducible` with
+/// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
+/// projection, reduced at `instances` (`reduceProj?`), when it reduces.
+fn unfold_default(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    e: ExprId,
+    name: &Name,
+    args: &[ExprId],
+) -> slean_kernel::R<slean_kernel::ctx::Delta> {
+    use crate::basic::TransparencyMode as T;
+    use slean_kernel::ctx::Delta;
+    if args.is_empty()
+        || !chk.ctx.reducible_class_field
+        || chk.ctx.transparency != T::Reducible
+        || !slean_core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), name.clone())
+            .get()
+            .is_some_and(|p| p.from_class())
+    {
+        return Ok(Delta::Kernel);
+    }
+    let Some(unfolded) = chk.unfold_head_definition(e) else {
+        return Ok(Delta::Kernel);
+    };
+    let e1 = head_beta(chk, unfolded);
+    let mut rargs = Vec::new();
+    let f = chk.st.app_spine(e1, &mut rargs);
+    let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
+        return Ok(Delta::To(e1));
+    };
+    let m = chk.ctx.at_matcher;
+    let x = MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x))?;
+    let Some(r) = project_core(chk, x, i) else {
+        return Ok(Delta::To(e1));
+    };
+    let r = chk.st.mk_apps(r, &rargs);
+    Ok(Delta::To(head_beta(chk, r)))
 }
 
 /// `unfoldProjInst? e` on the checker: `e` headed by the class projection `c`, unfolded at
@@ -1175,6 +1217,11 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
             true,
         ),
         lctx: m.lctx().clone(),
+        reducible_class_field: slean_data::data::options::get_bool(
+            &m.inner().options(),
+            N_REDUCIBLE_CLASS_FIELD.get(),
+            true,
+        ),
         names: RefCell::new(FxHashMap::default()),
         unfold: RefCell::new(FxHashMap::default()),
     };
