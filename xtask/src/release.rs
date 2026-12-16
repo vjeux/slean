@@ -829,13 +829,6 @@ fn build(args: &Args) -> Result<(), String> {
             minor.source_tarball_sha256()
         );
     }
-    // spec 035 FR4, DEC-9: mimalloc's header and leantar from their own projects' releases, pinned,
-    // as Lean's build takes them (each the same bytes as that Lean release's own).
-    let wrote = crate::release_src::install_third_party(&stage, &tag.lean, platform)?;
-    eprintln!(
-        "release: {} from their projects' pinned releases",
-        wrote.join(", ")
-    );
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
@@ -4196,7 +4189,9 @@ mod tests {
         let (tc, stock) = (base.join("tc/bin"), base.join("stock/bin"));
         std::fs::create_dir_all(&tc).unwrap();
         std::fs::create_dir_all(&stock).unwrap();
-        for t in ["lean", "lake", "cadical", "clang", "kcheck", "extra"] {
+        for t in [
+            "lean", "lake", "cadical", "clang", "kcheck", "leantar", "leanmake", "extra",
+        ] {
             std::fs::write(tc.join(t), "x").unwrap();
         }
         for t in ["lean", "lake", "cadical", "clang"] {
@@ -4211,6 +4206,10 @@ mod tests {
         assert!(
             without.contains(&format!("lean{exe}")) && without.contains(&format!("kcheck{exe}"))
         );
+        // No helper tool from elsewhere: leantar (slean-leantar) and leanmake are slean's own tools.
+        for t in ["leantar", "leanmake"] {
+            assert!(without.contains(&format!("{t}{exe}")), "{t}: {without:?}");
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 
