@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5951442de890d7d5
+//! ports.txt fingerprint: 66ccf7d288f4ecec
 
 lean_obj::export! {
     module init = "Init";
@@ -4910,8 +4910,6 @@ lean_obj::export! {
         l_Int_ctorElim___redArg___boxed(O, O) -> O; // Int.ctorElim._redArg (boxed)
         l_Int_ctorIdx(O) -> O; // Int.ctorIdx def (@& TObject) : TObject
         l_Int_ctorIdx___boxed(O) -> O; // Int.ctorIdx (boxed)
-        l_Int_instDecidableEq(O, O) -> u8; // Int.instDecidableEq def (@& TObject, @& TObject) : UInt8
-        l_Int_instDecidableEq___boxed(O, O) -> O; // Int.instDecidableEq (boxed)
         l_Int_negOfNat(O) -> O; // Int.negOfNat def (@& TObject) : TObject
         l_Int_negOfNat___boxed(O) -> O; // Int.negOfNat (boxed)
         l_Int_negSucc_elim(O, O, O, O) -> O; // Int.negSucc.elim def (Erased, @& TObject, Erased, TObject) : TObject
@@ -4970,6 +4968,10 @@ lean_obj::export! {
     port "instIntCastInt._lam_0" = crate::arith::init::data::int::basic::inst_int_cast_int_lam {
         fn l_instIntCastInt___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_instIntCastInt___lam__0___boxed;
+    }
+    port "Int.instDecidableEq" = crate::arith::init::data::s_int::basic::int_inst_decidable_eq {
+        fn l_Int_instDecidableEq(x0: &lean_obj::Int, x1: &lean_obj::Int) -> bool;
+        boxed l_Int_instDecidableEq___boxed;
     }
     global l_Int_instAdd = crate::gen_constants::c_l_int_instadd;
     global l_Int_instDvd = crate::gen_constants::c_l_int_instdvd;
@@ -7237,6 +7239,57 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_ord_sint = "Init.Data.Ord.SInt";
+    initializers runtime_initialize_Init_Data_Ord_SInt, meta_initialize_Init_Data_Ord_SInt, initialize_Init_Data_Ord_SInt;
+    imports [
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
+        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Int8.instOrd._lam_0" = crate::arith::init::data::s_int::basic::int8_inst_ord_lam_0 {
+        fn l_Int8_instOrd___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_Int8_instOrd___lam__0___boxed;
+    }
+    port "Int16.instOrd._lam_0" = crate::arith::init::data::s_int::basic::int16_inst_ord_lam_0 {
+        fn l_Int16_instOrd___lam__0(x0: u16, x1: u16) -> u8;
+        boxed l_Int16_instOrd___lam__0___boxed;
+    }
+    port "Int32.instOrd._lam_0" = crate::arith::init::data::s_int::basic::int32_inst_ord_lam_0 {
+        fn l_Int32_instOrd___lam__0(x0: u32, x1: u32) -> u8;
+        boxed l_Int32_instOrd___lam__0___boxed;
+    }
+    port "Int64.instOrd._lam_0" = crate::arith::init::data::s_int::basic::int64_inst_ord_lam_0 {
+        fn l_Int64_instOrd___lam__0(x0: u64, x1: u64) -> u8;
+        boxed l_Int64_instOrd___lam__0___boxed;
+    }
+    port "ISize.instOrd._lam_0" = crate::arith::init::data::s_int::basic::isize_inst_ord_lam_0 {
+        fn l_ISize_instOrd___lam__0(x0: usize, x1: usize) -> u8;
+        boxed l_ISize_instOrd___lam__0___boxed;
+    }
+    global l_ISize_instOrd = crate::gen_constants::c_l_isize_instord;
+    global l_Int16_instOrd = crate::gen_constants::c_l_int16_instord;
+    global l_Int32_instOrd = crate::gen_constants::c_l_int32_instord;
+    global l_Int64_instOrd = crate::gen_constants::c_l_int64_instord;
+    global l_Int8_instOrd = crate::gen_constants::c_l_int8_instord;
+}
+
+lean_obj::export! {
     module init_data_ord_uint = "Init.Data.Ord.UInt";
     initializers runtime_initialize_Init_Data_Ord_UInt, meta_initialize_Init_Data_Ord_UInt, initialize_Init_Data_Ord_UInt;
     imports [
@@ -8620,26 +8673,6 @@ lean_obj::export! {
         l_UInt8_toInt8___boxed(O) -> O; // UInt8.toInt8 (boxed)
         l_USize_toISize(usize) -> usize; // USize.toISize def (USize) : USize
         l_USize_toISize___boxed(O) -> O; // USize.toISize (boxed)
-        l_instDecidableEqISize(usize, usize) -> u8; // instDecidableEqISize def (USize, USize) : UInt8
-        l_instDecidableEqISize___boxed(O, O) -> O; // instDecidableEqISize (boxed)
-        l_instDecidableEqInt16(u16, u16) -> u8; // instDecidableEqInt16 def (UInt16, UInt16) : UInt8
-        l_instDecidableEqInt16___boxed(O, O) -> O; // instDecidableEqInt16 (boxed)
-        l_instDecidableEqInt32(u32, u32) -> u8; // instDecidableEqInt32 def (UInt32, UInt32) : UInt8
-        l_instDecidableEqInt32___boxed(O, O) -> O; // instDecidableEqInt32 (boxed)
-        l_instDecidableEqInt64(u64, u64) -> u8; // instDecidableEqInt64 def (UInt64, UInt64) : UInt8
-        l_instDecidableEqInt64___boxed(O, O) -> O; // instDecidableEqInt64 (boxed)
-        l_instDecidableEqInt8(u8, u8) -> u8; // instDecidableEqInt8 def (UInt8, UInt8) : UInt8
-        l_instDecidableEqInt8___boxed(O, O) -> O; // instDecidableEqInt8 (boxed)
-        l_instMaxISize___lam__0___boxed(O, O) -> O; // instMaxISize._lam_0 (boxed)
-        l_instMaxInt16___lam__0___boxed(O, O) -> O; // instMaxInt16._lam_0 (boxed)
-        l_instMaxInt32___lam__0___boxed(O, O) -> O; // instMaxInt32._lam_0 (boxed)
-        l_instMaxInt64___lam__0___boxed(O, O) -> O; // instMaxInt64._lam_0 (boxed)
-        l_instMaxInt8___lam__0___boxed(O, O) -> O; // instMaxInt8._lam_0 (boxed)
-        l_instMinISize___lam__0___boxed(O, O) -> O; // instMinISize._lam_0 (boxed)
-        l_instMinInt16___lam__0___boxed(O, O) -> O; // instMinInt16._lam_0 (boxed)
-        l_instMinInt32___lam__0___boxed(O, O) -> O; // instMinInt32._lam_0 (boxed)
-        l_instMinInt64___lam__0___boxed(O, O) -> O; // instMinInt64._lam_0 (boxed)
-        l_instMinInt8___lam__0___boxed(O, O) -> O; // instMinInt8._lam_0 (boxed)
     ];
     extern_boxed [
         l_Bool_toISize___boxed = lean_bool_to_isize(u8) -> usize; // Bool.toISize (boxed, over its extern symbol)
@@ -8830,6 +8863,66 @@ lean_obj::export! {
     port "instToStringInt64._lam_0" = crate::arith::init::data::s_int::basic::inst_to_string_int64_lam {
         fn l_instToStringInt64___lam__0(x0: u64) -> lean_obj::Obj;
         boxed l_instToStringInt64___lam__0___boxed;
+    }
+    port "instMaxInt8._lam_0" = crate::arith::init::data::s_int::basic::inst_max_int8_lam_0 {
+        fn l_instMaxInt8___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_instMaxInt8___lam__0___boxed;
+    }
+    port "instMinInt8._lam_0" = crate::arith::init::data::s_int::basic::inst_min_int8_lam_0 {
+        fn l_instMinInt8___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_instMinInt8___lam__0___boxed;
+    }
+    port "instMaxInt16._lam_0" = crate::arith::init::data::s_int::basic::inst_max_int16_lam_0 {
+        fn l_instMaxInt16___lam__0(x0: u16, x1: u16) -> u16;
+        boxed l_instMaxInt16___lam__0___boxed;
+    }
+    port "instMinInt16._lam_0" = crate::arith::init::data::s_int::basic::inst_min_int16_lam_0 {
+        fn l_instMinInt16___lam__0(x0: u16, x1: u16) -> u16;
+        boxed l_instMinInt16___lam__0___boxed;
+    }
+    port "instMaxInt32._lam_0" = crate::arith::init::data::s_int::basic::inst_max_int32_lam_0 {
+        fn l_instMaxInt32___lam__0(x0: u32, x1: u32) -> u32;
+        boxed l_instMaxInt32___lam__0___boxed;
+    }
+    port "instMinInt32._lam_0" = crate::arith::init::data::s_int::basic::inst_min_int32_lam_0 {
+        fn l_instMinInt32___lam__0(x0: u32, x1: u32) -> u32;
+        boxed l_instMinInt32___lam__0___boxed;
+    }
+    port "instMaxInt64._lam_0" = crate::arith::init::data::s_int::basic::inst_max_int64_lam_0 {
+        fn l_instMaxInt64___lam__0(x0: u64, x1: u64) -> u64;
+        boxed l_instMaxInt64___lam__0___boxed;
+    }
+    port "instMinInt64._lam_0" = crate::arith::init::data::s_int::basic::inst_min_int64_lam_0 {
+        fn l_instMinInt64___lam__0(x0: u64, x1: u64) -> u64;
+        boxed l_instMinInt64___lam__0___boxed;
+    }
+    port "instMaxISize._lam_0" = crate::arith::init::data::s_int::basic::inst_max_isize_lam_0 {
+        fn l_instMaxISize___lam__0(x0: usize, x1: usize) -> usize;
+        boxed l_instMaxISize___lam__0___boxed;
+    }
+    port "instMinISize._lam_0" = crate::arith::init::data::s_int::basic::inst_min_isize_lam_0 {
+        fn l_instMinISize___lam__0(x0: usize, x1: usize) -> usize;
+        boxed l_instMinISize___lam__0___boxed;
+    }
+    port "instDecidableEqInt8" = crate::arith::init::data::s_int::basic::inst_decidable_eq_int8 {
+        fn l_instDecidableEqInt8(x0: u8, x1: u8) -> bool;
+        boxed l_instDecidableEqInt8___boxed;
+    }
+    port "instDecidableEqInt16" = crate::arith::init::data::s_int::basic::inst_decidable_eq_int16 {
+        fn l_instDecidableEqInt16(x0: u16, x1: u16) -> bool;
+        boxed l_instDecidableEqInt16___boxed;
+    }
+    port "instDecidableEqInt32" = crate::arith::init::data::s_int::basic::inst_decidable_eq_int32 {
+        fn l_instDecidableEqInt32(x0: u32, x1: u32) -> bool;
+        boxed l_instDecidableEqInt32___boxed;
+    }
+    port "instDecidableEqInt64" = crate::arith::init::data::s_int::basic::inst_decidable_eq_int64 {
+        fn l_instDecidableEqInt64(x0: u64, x1: u64) -> bool;
+        boxed l_instDecidableEqInt64___boxed;
+    }
+    port "instDecidableEqISize" = crate::arith::init::data::s_int::basic::inst_decidable_eq_isize {
+        fn l_instDecidableEqISize(x0: usize, x1: usize) -> bool;
+        boxed l_instDecidableEqISize___boxed;
     }
     global l_ISize_instNeg = crate::gen_constants::c_l_isize_instneg;
     global l_ISize_maxValue: usize = crate::gen_constants::c_l_isize_maxvalue;
@@ -19333,6 +19426,8 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_Const_get(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get def (Erased, Erased, Object, Object, @& Object, TObject, Erased) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_Const_getD(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_Const_getD___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD (boxed)
+        l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg___boxed(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD._redArg (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_Const_getThenInsertIfNew_x3f(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getThenInsertIfNew? def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_getThenInsertIfNew_x3f___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getThenInsertIfNew?._redArg def (Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_get___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get (boxed)
@@ -19490,10 +19585,6 @@ lean_obj::export! {
     port "Std.DHashMap.Internal.computeSize._redArg._lam_0" = crate::core_data::lean_std::data::d_hash_map::internal::defs::compute_size_lam_0 {
         fn l_Std_DHashMap_Internal_computeSize___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_DHashMap_Internal_computeSize___redArg___lam__0___boxed;
-    }
-    port "Std.DHashMap.Internal.Raw₀.Const.getD._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg {
-        fn l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg___boxed;
     }
 }
 
@@ -21921,6 +22012,8 @@ lean_obj::export! {
     forward [
         l_Std_Sat_AIG_toCNF_State_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
         l_Std_Sat_AIG_toCNF_State_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast (boxed)
+        l_Std_Sat_AIG_toCNF_State_cast___redArg(O, O) -> O; // Std.Sat.AIG.toCNF.State.cast._redArg def (@& Object, Object) : Object
+        l_Std_Sat_AIG_toCNF_State_cast___redArg___boxed(O, O) -> O; // Std.Sat.AIG.toCNF.State.cast._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -21940,14 +22033,6 @@ lean_obj::export! {
         fn l_Std_Sat_AIG_toCNF(x0: _ O, x1: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x2: &lean_obj::Obj, x3: lean_types::lean_std::sat::aig::basic::Entrypoint<lean_obj::Obj>) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>;
         boxed l_Std_Sat_AIG_toCNF___boxed;
         red_arg l_Std_Sat_AIG_toCNF___redArg(x1 borrowed, x2 borrowed, x3) boxed l_Std_Sat_AIG_toCNF___redArg___boxed;
-    }
-    port "Std.Sat.AIG.toCNF.State.cast._redArg" = crate::gen_constants::d_l_std_sat_aig_tocnf_state_cast_redarg {
-        fn l_Std_Sat_AIG_toCNF_State_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_Sat_AIG_toCNF_State_cast___redArg___boxed;
-    }
-    port "_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg" = crate::gen_constants::d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg {
-        fn l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg___boxed;
     }
 }
 
@@ -22068,6 +22153,167 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_sync_broadcast = "Std.Sync.Broadcast";
+    initializers runtime_initialize_Std_Sync_Broadcast, meta_initialize_Std_Sync_Broadcast, initialize_Std_Sync_Broadcast;
+    imports [
+        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
+        Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
+        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
+        Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
+        Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
+        Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
+        Std_Data_TreeSet_Slice: runtime_initialize_Std_Data_TreeSet_Slice, initialize_Std_Data_TreeSet_Slice;
+        Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
+        Init_Data_Vector_OfFn: runtime_initialize_Init_Data_Vector_OfFn, initialize_Init_Data_Vector_OfFn;
+        Init_Data_Vector_Range: runtime_initialize_Init_Data_Vector_Range, initialize_Init_Data_Vector_Range;
+        Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
+        Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
+        Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
+    ];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    forward [
+        l_Std_Broadcast_Error_alreadyClosed_elim(O, u8, O, O) -> O; // Std.Broadcast.Error.alreadyClosed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Broadcast_Error_alreadyClosed_elim___boxed(O, O, O, O) -> O; // Std.Broadcast.Error.alreadyClosed.elim (boxed)
+        l_Std_Broadcast_Error_alreadyClosed_elim___redArg(O) -> O; // Std.Broadcast.Error.alreadyClosed.elim._redArg def (@& TObject) : TObject
+        l_Std_Broadcast_Error_alreadyClosed_elim___redArg___boxed(O) -> O; // Std.Broadcast.Error.alreadyClosed.elim._redArg (boxed)
+        l_Std_Broadcast_Error_closed_elim(O, u8, O, O) -> O; // Std.Broadcast.Error.closed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Broadcast_Error_closed_elim___boxed(O, O, O, O) -> O; // Std.Broadcast.Error.closed.elim (boxed)
+        l_Std_Broadcast_Error_closed_elim___redArg(O) -> O; // Std.Broadcast.Error.closed.elim._redArg def (@& TObject) : TObject
+        l_Std_Broadcast_Error_closed_elim___redArg___boxed(O) -> O; // Std.Broadcast.Error.closed.elim._redArg (boxed)
+        l_Std_Broadcast_Error_ctorElim(O, O, u8, O, O) -> O; // Std.Broadcast.Error.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Broadcast_Error_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Broadcast.Error.ctorElim (boxed)
+        l_Std_Broadcast_Error_ctorElim___redArg(O) -> O; // Std.Broadcast.Error.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Broadcast_Error_ctorElim___redArg___boxed(O) -> O; // Std.Broadcast.Error.ctorElim._redArg (boxed)
+        l_Std_Broadcast_Error_notSubscribed_elim(O, u8, O, O) -> O; // Std.Broadcast.Error.notSubscribed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Broadcast_Error_notSubscribed_elim___boxed(O, O, O, O) -> O; // Std.Broadcast.Error.notSubscribed.elim (boxed)
+        l_Std_Broadcast_Error_notSubscribed_elim___redArg(O) -> O; // Std.Broadcast.Error.notSubscribed.elim._redArg def (@& TObject) : TObject
+        l_Std_Broadcast_Error_notSubscribed_elim___redArg___boxed(O) -> O; // Std.Broadcast.Error.notSubscribed.elim._redArg (boxed)
+        l_Std_Broadcast_Error_ofNat(O) -> u8; // Std.Broadcast.Error.ofNat def (@& TObject) : UInt8
+        l_Std_Broadcast_Error_ofNat___boxed(O) -> O; // Std.Broadcast.Error.ofNat (boxed)
+        l_Std_Broadcast_Receiver_forAsync(O, O, O, O) -> O; // Std.Broadcast.Receiver.forAsync def (Erased, Object, Object, TObject, Void) : Object
+        l_Std_Broadcast_Receiver_forAsync___boxed(O, O, O, O, O) -> O; // Std.Broadcast.Receiver.forAsync (boxed)
+        l_Std_Broadcast_Receiver_forAsync___redArg(O, O, O) -> O; // Std.Broadcast.Receiver.forAsync._redArg def (Object, Object, TObject, Void) : Object
+        l_Std_Broadcast_Receiver_forAsync___redArg___boxed(O, O, O, O) -> O; // Std.Broadcast.Receiver.forAsync._redArg (boxed)
+        l_Std_Broadcast_Receiver_instAsyncReadOptionOfInhabited(O, O) -> O; // Std.Broadcast.Receiver.instAsyncReadOptionOfInhabited def (Erased, @& TObject) : Object
+        l_Std_Broadcast_Receiver_instAsyncReadOptionOfInhabited___boxed(O, O) -> O; // Std.Broadcast.Receiver.instAsyncReadOptionOfInhabited (boxed)
+        l_Std_Broadcast_Receiver_instAsyncReadOptionOfInhabited___redArg() -> O; // Std.Broadcast.Receiver.instAsyncReadOptionOfInhabited._redArg def (Void) : Object
+        l_Std_Broadcast_Receiver_instAsyncReadOptionOfInhabited___redArg___boxed(O) -> O; // Std.Broadcast.Receiver.instAsyncReadOptionOfInhabited._redArg (boxed)
+        l_Std_Broadcast_Receiver_instAsyncStreamOptionOfInhabited(O, O) -> O; // Std.Broadcast.Receiver.instAsyncStreamOptionOfInhabited def (Erased, @& TObject) : Object
+        l_Std_Broadcast_Receiver_instAsyncStreamOptionOfInhabited___boxed(O, O) -> O; // Std.Broadcast.Receiver.instAsyncStreamOptionOfInhabited (boxed)
+        l_Std_Broadcast_Receiver_instAsyncStreamOptionOfInhabited___redArg() -> O; // Std.Broadcast.Receiver.instAsyncStreamOptionOfInhabited._redArg def (Void) : Object
+        l_Std_Broadcast_Receiver_instAsyncStreamOptionOfInhabited___redArg___boxed(O) -> O; // Std.Broadcast.Receiver.instAsyncStreamOptionOfInhabited._redArg (boxed)
+        l_Std_Broadcast_Receiver_instAsyncWriteOfInhabited(O, O) -> O; // Std.Broadcast.Receiver.instAsyncWriteOfInhabited def (Erased, @& TObject) : Object
+        l_Std_Broadcast_Receiver_instAsyncWriteOfInhabited___boxed(O, O) -> O; // Std.Broadcast.Receiver.instAsyncWriteOfInhabited (boxed)
+        l_Std_Broadcast_Receiver_instAsyncWriteOfInhabited___redArg() -> O; // Std.Broadcast.Receiver.instAsyncWriteOfInhabited._redArg def (Void) : Object
+        l_Std_Broadcast_Receiver_instAsyncWriteOfInhabited___redArg___boxed(O) -> O; // Std.Broadcast.Receiver.instAsyncWriteOfInhabited._redArg (boxed)
+        l_Std_Broadcast_Receiver_recv(O, O, O) -> O; // Std.Broadcast.Receiver.recv def (Erased, @& TObject, Object, Void) : Object
+        l_Std_Broadcast_Receiver_recvSelector(O, O, O) -> O; // Std.Broadcast.Receiver.recvSelector def (Erased, @& TObject, Object) : Object
+        l_Std_Broadcast_Receiver_recvSelector___boxed(O, O, O) -> O; // Std.Broadcast.Receiver.recvSelector (boxed)
+        l_Std_Broadcast_Receiver_recvSelector___redArg(O) -> O; // Std.Broadcast.Receiver.recvSelector._redArg def (Object) : Object
+        l_Std_Broadcast_Receiver_recv___boxed(O, O, O, O) -> O; // Std.Broadcast.Receiver.recv (boxed)
+        l_Std_Broadcast_Receiver_recv___redArg(O) -> O; // Std.Broadcast.Receiver.recv._redArg def (Object, Void) : TObject
+        l_Std_Broadcast_Receiver_recv___redArg___boxed(O, O) -> O; // Std.Broadcast.Receiver.recv._redArg (boxed)
+        l_Std_Broadcast_Receiver_tryRecv(O, O) -> O; // Std.Broadcast.Receiver.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_Broadcast_Receiver_tryRecv___boxed(O, O, O) -> O; // Std.Broadcast.Receiver.tryRecv (boxed)
+        l_Std_Broadcast_Receiver_tryRecv___redArg(O) -> O; // Std.Broadcast.Receiver.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_Broadcast_Receiver_tryRecv___redArg___boxed(O, O) -> O; // Std.Broadcast.Receiver.tryRecv._redArg (boxed)
+        l_Std_Broadcast_Receiver_unsubscribe(O, O) -> O; // Std.Broadcast.Receiver.unsubscribe def (Erased, Object, Void) : Object
+        l_Std_Broadcast_Receiver_unsubscribe___boxed(O, O, O) -> O; // Std.Broadcast.Receiver.unsubscribe (boxed)
+        l_Std_Broadcast_Receiver_unsubscribe___redArg(O) -> O; // Std.Broadcast.Receiver.unsubscribe._redArg def (Object, Void) : Object
+        l_Std_Broadcast_Receiver_unsubscribe___redArg___boxed(O, O) -> O; // Std.Broadcast.Receiver.unsubscribe._redArg (boxed)
+        l_Std_Broadcast_Sync_Receiver_forIn(O, O, O, O, O, O, O, O, O) -> O; // Std.Broadcast.Sync.Receiver.forIn def (Erased, Erased, Erased, TObject, Object, TObject, Object, TObject, TObject) : TObject
+        l_Std_Broadcast_Sync_Receiver_forIn___redArg(O, O, O, O, O, O) -> O; // Std.Broadcast.Sync.Receiver.forIn._redArg def (TObject, Object, TObject, Object, TObject, TObject) : TObject
+        l_Std_Broadcast_Sync_Receiver_instForInOfInhabitedOfMonadOfMonadLiftTBaseIO(O, O, O, O, O) -> O; // Std.Broadcast.Sync.Receiver.instForInOfInhabitedOfMonadOfMonadLiftTBaseIO def (Erased, Erased, TObject, Object, TObject) : TObject
+        l_Std_Broadcast_Sync_Receiver_instForInOfInhabitedOfMonadOfMonadLiftTBaseIO___redArg(O, O, O) -> O; // Std.Broadcast.Sync.Receiver.instForInOfInhabitedOfMonadOfMonadLiftTBaseIO._redArg def (TObject, Object, TObject) : TObject
+        l_Std_Broadcast_Sync_Receiver_recv(O, O, O) -> O; // Std.Broadcast.Sync.Receiver.recv def (Erased, @& TObject, Object, Void) : TObject
+        l_Std_Broadcast_Sync_Receiver_recv___boxed(O, O, O, O) -> O; // Std.Broadcast.Sync.Receiver.recv (boxed)
+        l_Std_Broadcast_Sync_Receiver_recv___redArg(O) -> O; // Std.Broadcast.Sync.Receiver.recv._redArg def (Object, Void) : TObject
+        l_Std_Broadcast_Sync_Receiver_recv___redArg___boxed(O, O) -> O; // Std.Broadcast.Sync.Receiver.recv._redArg (boxed)
+        l_Std_Broadcast_Sync_Receiver_tryRecv(O, O) -> O; // Std.Broadcast.Sync.Receiver.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_Broadcast_Sync_Receiver_tryRecv___boxed(O, O, O) -> O; // Std.Broadcast.Sync.Receiver.tryRecv (boxed)
+        l_Std_Broadcast_Sync_Receiver_tryRecv___redArg(O) -> O; // Std.Broadcast.Sync.Receiver.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_Broadcast_Sync_Receiver_tryRecv___redArg___boxed(O, O) -> O; // Std.Broadcast.Sync.Receiver.tryRecv._redArg (boxed)
+        l_Std_Broadcast_Sync_new(O, O, O) -> O; // Std.Broadcast.Sync.new def (Erased, TObject, Erased, Void) : Object
+        l_Std_Broadcast_Sync_new___boxed(O, O, O, O) -> O; // Std.Broadcast.Sync.new (boxed)
+        l_Std_Broadcast_Sync_new___redArg(O) -> O; // Std.Broadcast.Sync.new._redArg def (TObject, Void) : Object
+        l_Std_Broadcast_Sync_new___redArg___boxed(O, O) -> O; // Std.Broadcast.Sync.new._redArg (boxed)
+        l_Std_Broadcast_Sync_send(O, O, O) -> O; // Std.Broadcast.Sync.send def (Erased, Object, TObject, Void) : Object
+        l_Std_Broadcast_Sync_send___boxed(O, O, O, O) -> O; // Std.Broadcast.Sync.send (boxed)
+        l_Std_Broadcast_Sync_send___redArg(O, O) -> O; // Std.Broadcast.Sync.send._redArg def (Object, TObject, Void) : Object
+        l_Std_Broadcast_Sync_send___redArg___boxed(O, O, O) -> O; // Std.Broadcast.Sync.send._redArg (boxed)
+        l_Std_Broadcast_Sync_trySend(O, O, O) -> O; // Std.Broadcast.Sync.trySend def (Erased, Object, TObject, Void) : TObject
+        l_Std_Broadcast_Sync_trySend___boxed(O, O, O, O) -> O; // Std.Broadcast.Sync.trySend (boxed)
+        l_Std_Broadcast_Sync_trySend___redArg(O, O) -> O; // Std.Broadcast.Sync.trySend._redArg def (Object, TObject, Void) : TObject
+        l_Std_Broadcast_Sync_trySend___redArg___boxed(O, O, O) -> O; // Std.Broadcast.Sync.trySend._redArg (boxed)
+        l_Std_Broadcast_close(O, O) -> O; // Std.Broadcast.close def (Erased, Object, Void) : Object
+        l_Std_Broadcast_close___boxed(O, O, O) -> O; // Std.Broadcast.close (boxed)
+        l_Std_Broadcast_close___redArg(O) -> O; // Std.Broadcast.close._redArg def (Object, Void) : Object
+        l_Std_Broadcast_close___redArg___boxed(O, O) -> O; // Std.Broadcast.close._redArg (boxed)
+        l_Std_Broadcast_instDecidableEqError(u8, u8) -> u8; // Std.Broadcast.instDecidableEqError def (UInt8, UInt8) : UInt8
+        l_Std_Broadcast_instDecidableEqError___boxed(O, O) -> O; // Std.Broadcast.instDecidableEqError (boxed)
+        l_Std_Broadcast_new(O, O, O) -> O; // Std.Broadcast.new def (Erased, TObject, Erased, Void) : Object
+        l_Std_Broadcast_new___boxed(O, O, O, O) -> O; // Std.Broadcast.new (boxed)
+        l_Std_Broadcast_new___redArg(O) -> O; // Std.Broadcast.new._redArg def (TObject, Void) : Object
+        l_Std_Broadcast_new___redArg___boxed(O, O) -> O; // Std.Broadcast.new._redArg (boxed)
+        l_Std_Broadcast_send(O, O, O) -> O; // Std.Broadcast.send def (Erased, Object, TObject, Void) : Object
+        l_Std_Broadcast_send___boxed(O, O, O, O) -> O; // Std.Broadcast.send (boxed)
+        l_Std_Broadcast_send___redArg(O, O) -> O; // Std.Broadcast.send._redArg def (Object, TObject, Void) : Object
+        l_Std_Broadcast_send___redArg___boxed(O, O, O) -> O; // Std.Broadcast.send._redArg (boxed)
+        l_Std_Broadcast_subscribe(O, O) -> O; // Std.Broadcast.subscribe def (Erased, Object, Void) : Object
+        l_Std_Broadcast_subscribe___boxed(O, O, O) -> O; // Std.Broadcast.subscribe (boxed)
+        l_Std_Broadcast_subscribe___redArg(O) -> O; // Std.Broadcast.subscribe._redArg def (Object, Void) : Object
+        l_Std_Broadcast_subscribe___redArg___boxed(O, O) -> O; // Std.Broadcast.subscribe._redArg (boxed)
+        l_Std_Broadcast_trySend(O, O, O) -> O; // Std.Broadcast.trySend def (Erased, Object, TObject, Void) : TObject
+        l_Std_Broadcast_trySend___boxed(O, O, O, O) -> O; // Std.Broadcast.trySend (boxed)
+        l_Std_Broadcast_trySend___redArg(O, O) -> O; // Std.Broadcast.trySend._redArg def (Object, TObject, Void) : TObject
+        l_Std_Broadcast_trySend___redArg___boxed(O, O, O) -> O; // Std.Broadcast.trySend._redArg (boxed)
+        l_Std_instInhabitedSlot_default(O) -> O; // Std.instInhabitedSlot.default def (Erased) : Object
+        l_Std_instInhabitedSlot_default___redArg() -> O; // Std.instInhabitedSlot.default._redArg def (Void) : Object
+        l_Std_instInhabitedSlot_default___redArg___boxed(O) -> O; // Std.instInhabitedSlot.default._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l___private_Std_Sync_Broadcast_0__Std_Bounded_new___auto__1 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1", constant l_Std_Broadcast_new___auto__1 "Std.Broadcast.new._auto_1", constant l_Std_Broadcast_Sync_new___auto__3 "Std.Broadcast.Sync.new._auto_3"];
+    port "Std.Broadcast.instHashableError.hash" = crate::derived::std_broadcast_inst_hashable_error_hash {
+        fn l_Std_Broadcast_instHashableError_hash(x0: u8 as lean_types::lean_std::sync::broadcast::Error) -> u64;
+        boxed l_Std_Broadcast_instHashableError_hash___boxed;
+    }
+    global l_Std_Broadcast_instHashableError = crate::derived::std_broadcast_inst_hashable_error;
+    port "Std.Broadcast.instReprError.repr" = crate::derived::std_broadcast_inst_repr_error_repr {
+        fn l_Std_Broadcast_instReprError_repr(x0: u8 as lean_types::lean_std::sync::broadcast::Error, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Broadcast_instReprError_repr___boxed;
+    }
+    global l_Std_Broadcast_instReprError = crate::derived::std_broadcast_inst_repr_error;
+    port "Std.instToStringBroadcastError._lam_0" = crate::system::lean_std::sync::broadcast::inst_to_string_broadcast_error_lam_0 {
+        fn l_Std_instToStringBroadcastError___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Std_instToStringBroadcastError___lam__0___boxed;
+    }
+    port "Std.instMonadLiftBroadcastIO._lam_0" = crate::system::lean_std::sync::broadcast::inst_monad_lift_broadcast_io_lam_0 {
+        fn l_Std_instMonadLiftBroadcastIO___lam__0(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_instMonadLiftBroadcastIO___lam__0___boxed;
+    }
+    global l_Std_instMonadLiftBroadcastIO = crate::gen_constants::c_l_std_instmonadliftbroadcastio;
+    global l_Std_instToStringBroadcastError = crate::gen_constants::c_l_std_insttostringbroadcasterror;
+    global l_Std_Broadcast_Sync_new___auto__3 = crate::gen_constants::c_l_std_broadcast_sync_new_auto_3;
+    global l_Std_Broadcast_new___auto__1 = crate::gen_constants::c_l_std_broadcast_new_auto_1;
+    global l___private_Std_Sync_Broadcast_0__Std_Bounded_new___auto__1 = crate::gen_constants::c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1;
+}
+
+lean_obj::export! {
     module std_sync_cancellationcontext = "Std.Sync.CancellationContext";
     initializers runtime_initialize_Std_Sync_CancellationContext, meta_initialize_Std_Sync_CancellationContext, initialize_Std_Sync_CancellationContext;
     imports [
@@ -22176,6 +22422,10 @@ lean_obj::export! {
         boxed l_Std_instReprCancellationReason_repr___boxed;
     }
     global l_Std_instReprCancellationReason = crate::derived::std_inst_repr_cancellation_reason;
+    port "Std.instToStringCancellationReason._lam_0" = crate::system::lean_std::sync::cancellation::inst_to_string_cancellation_reason_lam_0 {
+        fn l_Std_instToStringCancellationReason___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_instToStringCancellationReason___lam__0___boxed;
+    }
     global l_Std_instToStringCancellationReason = crate::gen_constants::c_l_std_insttostringcancellationreason;
 }
 
@@ -24453,6 +24703,14 @@ lean_obj::export! {
     port "Std.Time.instInhabitedDateTime._private_1._lam_0" = crate::system::lean_std::time::instances::inst_inhabited_date_time_private_1_lam_0 {
         fn l_Std_Time_instInhabitedDateTime___private__1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Std.Time.DateTime.instHAddDuration._lam_0" = crate::system::lean_std::time::instances::date_time_inst_hadd_duration_lam_0 {
+        fn l_Std_Time_DateTime_instHAddDuration___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_DateTime_instHAddDuration___lam__0___boxed;
+    }
+    port "Std.Time.DateTime.instHSubDuration_1._lam_0" = crate::system::lean_std::time::instances::date_time_inst_hsub_duration_1_lam_0 {
+        fn l_Std_Time_DateTime_instHSubDuration__1___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_DateTime_instHSubDuration__1___lam__0___boxed;
+    }
     port "Std.Time.DateTime.instHSubDuration._lam_0" = crate::system::lean_std::time::instances::date_time_inst_hsub_duration_lam_0 {
         fn l_Std_Time_DateTime_instHSubDuration___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_DateTime_instHSubDuration___lam__0___boxed;
@@ -24638,6 +24896,13 @@ lean_obj::export! {
     port "Std.Time.PlainDateTime.subWeeks" = crate::system::lean_std::time::calendar::plain_date_time_sub_weeks {
         fn l_Std_Time_PlainDateTime_subWeeks(x0: lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
         boxed l_Std_Time_PlainDateTime_subWeeks___boxed;
+    }
+    port "Std.Time.PlainDateTime.instHAddDuration._lam_0" = crate::system::lean_std::time::instances::plain_date_time_inst_hadd_duration_lam_0 {
+        fn l_Std_Time_PlainDateTime_instHAddDuration___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_PlainDateTime_instHAddDuration___lam__0___boxed;
+    }
+    port "Std.Time.PlainDateTime.instHSubDuration._lam_0" = crate::system::lean_std::time::instances::plain_date_time_inst_hsub_duration_lam_0 {
+        fn l_Std_Time_PlainDateTime_instHSubDuration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Std.Time.instOrdPlainDateTime._lam_0" = crate::system::lean_std::time::instances::inst_ord_plain_date_time_lam_0 {
         fn l_Std_Time_instOrdPlainDateTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
@@ -25096,6 +25361,13 @@ lean_obj::export! {
     }
     port "Std.Time.Duration.ofSeconds" = crate::system::lean_std::time::calendar::duration_of_seconds {
         fn l_Std_Time_Duration_ofSeconds(x0: lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+    }
+    port "Std.Time.instReprDuration_1._lam_0" = crate::system::lean_std::time::instances::inst_repr_duration_1_lam_0 {
+        fn l_Std_Time_instReprDuration__1___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instReprDuration__1___lam__0___boxed;
+    }
+    port "Std.Time.instToStringDuration._lam_0" = crate::system::lean_std::time::instances::inst_to_string_duration_lam_0 {
+        fn l_Std_Time_instToStringDuration___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Std.Time.Duration.instHAddPlainTime._lam_0" = crate::system::lean_std::time::instances::duration_inst_hadd_plain_time_lam_0 {
         fn l_Std_Time_Duration_instHAddPlainTime___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
@@ -27096,6 +27368,14 @@ lean_obj::export! {
         fn l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> lean_types::lean_std::time::zoned::zone_rules::LocalTimeType;
         boxed l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime___boxed;
     }
+    port "Std.Time.Database.WindowsDb.inst._lam_0" = crate::system::lean_std::time::zone_db::windows_db_inst_lam_0 {
+        fn l_Std_Time_Database_WindowsDb_inst___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_Time_Database_WindowsDb_inst___lam__0___boxed;
+    }
+    port "Std.Time.Database.WindowsDb.inst._lam_1" = crate::system::lean_std::time::zone_db::windows_db_inst_lam_1 {
+        fn l_Std_Time_Database_WindowsDb_inst___lam__1(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Std_Time_Database_WindowsDb_inst___lam__1___boxed;
+    }
     global l_Std_Time_Database_WindowsDb_default = crate::gen_constants::c_l_std_time_database_windowsdb_default;
     global l_Std_Time_Database_WindowsDb_inst = crate::gen_constants::c_l_std_time_database_windowsdb_inst;
     global l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1 = crate::gen_constants::c_l_std_time_database_windows_getzonerules_closed_3_boxed_const_1;
@@ -27496,5 +27776,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init, init_binderpredicates, init_cbvsimproc, init_coe, init_control_basic, init_control_do, init_control_except, init_control_id, init_control_lawful_basic, init_control_option, init_control_reader, init_control_state, init_control_stateref, init_conv, init_core, init_data_ac, init_data_array_basic, init_data_array_basicaux, init_data_array_insertionsort, init_data_array_lemmas, init_data_array_qsort_basic, init_data_array_range, init_data_array_set, init_data_array_sort_basic, init_data_array_subarray, init_data_array_subarray_split, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_basic, init_data_bytearray_extra, init_data_bytearray_lex, init_data_char_basic, init_data_char_lemmas, init_data_char_ordinal, init_data_dyadic_basic, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_float_natives, init_data_float_float, init_data_float_float32_natives, init_data_float_float32, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_floatarray_basic, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_package, init_data_int_pow, init_data_int_repr, init_data_iterators_consumers, init_data_iterators_consumers_collect, init_data_iterators_consumers_loop, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_list_impl, init_data_list_sort_basic, init_data_list_sort_impl, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_ofscientific, init_data_option_basic, init_data_option_coe, init_data_ord_array, init_data_ord_basic, init_data_ord_uint, init_data_order, init_data_order_factories, init_data_order_packagefactories, init_data_random, init_data_range_basic, init_data_range_polymorphic_char, init_data_range_polymorphic_fin, init_data_range_polymorphic_iterators, init_data_range_polymorphic_lemmas, init_data_range_polymorphic_sint, init_data_range_polymorphic_uint, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_sint_package, init_data_slice_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_lemmas, init_data_string_lemmas_decode, init_data_string_length, init_data_string_modify, init_data_string_orderinstances, init_data_string_pattern_pred, init_data_string_pattern_string, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_subslice, init_data_string_substring, init_data_string_takedrop, init_data_tostring, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_macro, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_data_uint_package, init_data_vector_basic, init_data_vector_lemmas, init_data_vector_offn, init_data_vector_range, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_grindinstances_ring_int, init_internal_order_basic, init_meta, init_meta_defs, init_metatypes, init_notation, init_notationextra, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_rcases, init_sharecommon, init_simproc, init_sym_dsimp_dsimprocdsl, init_sym_simp_simprocdsl, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_tacticsextra, init_task, init_try, init_util, init_wf, init_wfextrinsicfix, init_while, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_dtreemap_internal_operations, std_data_dtreemap_internal_queries, std_data_hashmap_basic, std_data_hashset_basic, std_data_treemap_basic, std_data_treeset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_cancellationcontext, std_sync_cancellationtoken, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_internal_assignment, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules, std_wp_tactic];
+    entry_points [init, init_binderpredicates, init_cbvsimproc, init_coe, init_control_basic, init_control_do, init_control_except, init_control_id, init_control_lawful_basic, init_control_option, init_control_reader, init_control_state, init_control_stateref, init_conv, init_core, init_data_ac, init_data_array_basic, init_data_array_basicaux, init_data_array_insertionsort, init_data_array_lemmas, init_data_array_qsort_basic, init_data_array_range, init_data_array_set, init_data_array_sort_basic, init_data_array_subarray, init_data_array_subarray_split, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_basic, init_data_bytearray_extra, init_data_bytearray_lex, init_data_char_basic, init_data_char_lemmas, init_data_char_ordinal, init_data_dyadic_basic, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_float_natives, init_data_float_float, init_data_float_float32_natives, init_data_float_float32, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_floatarray_basic, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_package, init_data_int_pow, init_data_int_repr, init_data_iterators_consumers, init_data_iterators_consumers_collect, init_data_iterators_consumers_loop, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_list_impl, init_data_list_sort_basic, init_data_list_sort_impl, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_ofscientific, init_data_option_basic, init_data_option_coe, init_data_ord_array, init_data_ord_basic, init_data_ord_sint, init_data_ord_uint, init_data_order, init_data_order_factories, init_data_order_packagefactories, init_data_random, init_data_range_basic, init_data_range_polymorphic_char, init_data_range_polymorphic_fin, init_data_range_polymorphic_iterators, init_data_range_polymorphic_lemmas, init_data_range_polymorphic_sint, init_data_range_polymorphic_uint, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_sint_package, init_data_slice_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_lemmas, init_data_string_lemmas_decode, init_data_string_length, init_data_string_modify, init_data_string_orderinstances, init_data_string_pattern_pred, init_data_string_pattern_string, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_subslice, init_data_string_substring, init_data_string_takedrop, init_data_tostring, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_macro, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_data_uint_package, init_data_vector_basic, init_data_vector_lemmas, init_data_vector_offn, init_data_vector_range, init_dynamic, init_getelem, init_grind, init_grind_ac, init_grind_annotated, init_grind_attr, init_grind_cases, init_grind_config, init_grind_ext, init_grind_fieldnormnum, init_grind_homo, init_grind_homo_bitvec, init_grind_homo_extra, init_grind_homo_fin, init_grind_homo_isize, init_grind_homo_int16, init_grind_homo_int32, init_grind_homo_int64, init_grind_homo_int8, init_grind_homo_uint16, init_grind_homo_uint32, init_grind_homo_uint64, init_grind_homo_uint8, init_grind_homo_usize, init_grind_injective, init_grind_interactive, init_grind_lemmas, init_grind_lint, init_grind_module, init_grind_module_basic, init_grind_module_envelope, init_grind_module_natmodulenorm, init_grind_module_ofnatmodule, init_grind_norm, init_grind_offset, init_grind_order, init_grind_ordered, init_grind_ordered_field, init_grind_ordered_int, init_grind_ordered_linarith, init_grind_ordered_module, init_grind_ordered_order, init_grind_ordered_rat, init_grind_ordered_ring, init_grind_pp, init_grind_propagator, init_grind_ring, init_grind_ring_basic, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_envelope, init_grind_ring_field, init_grind_ring_fieldsolver, init_grind_ring_intsolver, init_grind_ring_ofscientific, init_grind_tactics, init_grind_toint, init_grind_util, init_grindinstances_ring_int, init_internal_order_basic, init_meta, init_meta_defs, init_metatypes, init_notation, init_notationextra, init_omega, init_omega_coeffs, init_omega_constraint, init_omega_int, init_omega_intlist, init_omega_linearcombo, init_omega_logic, init_prelude, init_rcases, init_sharecommon, init_simproc, init_sym_dsimp_dsimprocdsl, init_sym_simp_simprocdsl, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_tactics, init_tacticsextra, init_task, init_try, init_util, init_wf, init_wfextrinsicfix, init_while, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_dtreemap_internal_operations, std_data_dtreemap_internal_queries, std_data_hashmap_basic, std_data_hashset_basic, std_data_treemap_basic, std_data_treeset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_broadcast, std_sync_cancellationcontext, std_sync_cancellationtoken, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_basic, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_internal_assignment, std_tactic_bvdecide_lrat_parser, std_tactic_do, std_tactic_do_proofmode, std_tactic_do_syntax, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules, std_wp_tactic];
 }

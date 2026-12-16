@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c0b23e47cd2f8790
+//! ports.txt fingerprint: fbef8ddebb696a8d
 
 lean_obj::export! {
     module lean = "Lean";
@@ -15517,6 +15517,9 @@ lean_obj::export! {
     port "Lean.modToFilePath" = crate::util::path::mod_to_file_path {
         fn l_Lean_modToFilePath(x0: &lean_types::init::system::file_path::FilePath, x1: lean_types::init::prelude::Name, x2: &lean_obj::LString) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lean_modToFilePath___boxed;
+    }
+    port "Lean.forEachModuleInDir._redArg" = crate::util::path::for_each_module_in_dir_red_arg {
+        fn l_Lean_forEachModuleInDir___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.SearchPath.findRootWithExt" = crate::util::path::find_root_with_ext {
         fn l_Lean_SearchPath_findRootWithExt(x0: lean_types::List<lean_types::init::system::file_path::FilePath>, x1: &lean_obj::LString, x2: &lean_types::init::prelude::Name, x3: void) -> eio lean_types::Option<lean_types::init::system::file_path::FilePath>;

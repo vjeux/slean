@@ -215,21 +215,3 @@ pub mod init {
         }
     }
 }
-pub mod lean_std {
-    pub mod tactic {
-        pub mod bv_decide {
-            pub mod bitblast {
-                pub mod bv_expr {
-                    pub mod basic {
-                        lean_obj::own_global! {
-                            /// `Std.Tactic.BVDecide.BVExpr.instInhabitedPackedBitVec`
-                            pub static INST_INHABITED_PACKED_BIT_VEC: lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> = crate::exports::std_tactic_bvdecide_bitblast_bvexpr_basic::l_Std_Tactic_BVDecide_BVExpr_instInhabitedPackedBitVec;
-                            /// `Std.Tactic.BVDecide.instToStringBVBit`
-                            pub static INST_TO_STRING_BV_BIT: lean_types::init::data::to_string::basic::ToString<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit> = crate::exports::std_tactic_bvdecide_bitblast_bvexpr_basic::l_Std_Tactic_BVDecide_instToStringBVBit;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
