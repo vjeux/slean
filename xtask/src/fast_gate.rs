@@ -586,7 +586,7 @@ mod tests {
     #[test]
     fn changes_are_tested_by_their_risk() {
         assert_eq!(
-            tier(&v(&["specs/004-gates/spec.md", "perf/startup.txt"])),
+            tier(&v(&["specs/004-gates/spec.md", "perf/startup-gate.txt"])),
             Tier::Docs
         );
         assert_eq!(tier(&v(&["xtask/src/oracle.rs"])), Tier::Tool);

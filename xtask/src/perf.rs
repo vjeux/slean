@@ -109,7 +109,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR18: perf numbers come from the LTO (release) build; the gates' no-LTO `gate`
     // build is for correctness, not for perf claims.
     if let Some(s) = &a.slean
-        && crate::startup::baseline_for(s) == crate::startup::GATE_BASELINE
+        && crate::startup::gate_build(s)
     {
         eprintln!(
             "perf: WARNING: {} is a no-LTO gate build: build with `cargo xtask slean --lto` for numbers cited under the 2% rule",

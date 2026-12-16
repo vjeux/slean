@@ -818,7 +818,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         let core = !matches!(fast_tier, Some(crate::fast_gate::Tier::Local { .. }));
         // spec 004 FR2: startup is part of the gate: `lean` on an empty file against main's count
-        // (perf/startup.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
+        // (perf/startup-gate.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
         if let Some(b) = bin.as_ref().filter(|_| core) {
             let t = std::time::Instant::now();

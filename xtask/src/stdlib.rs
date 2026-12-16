@@ -867,7 +867,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             "spec 017 FR9: `leanchecker Init.Data.Nat.Basic` with the new toolchain: {st}"
         ));
     }
-    // The profile the toolchain was built with: the startup check picks its baseline by it.
+    // The profile the toolchain was built with: the startup check judges only a gate build.
     std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
         .map_err(|e| e.to_string())?;
     util::write_build_stamp(&toolchain, &util::repo_root(), "all-rust")?;

@@ -1,5 +1,5 @@
 //! `cargo xtask startup [--slean BIN] [--write]`: `lean` on an empty file, its retired
-//! user-space instructions, against main's count in `perf/startup.txt` (spec 004 FR2: the landing
+//! user-space instructions, against main's count in `perf/startup-gate.txt` (spec 004 FR2: the landing
 //! gate fails over +5%, Dec 10: a tenfold startup regression passed every gate, which checks
 //! pass/fail only).
 
@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
-      warm-up runs (the import image), against main's count in perf/startup.txt; fails over +5%
-      (the landing gate runs the same check). --write records the count in perf/startup.txt.
-      Then `import Lean` with SLEAN_IMAGES=0 against perf/import(-gate).txt, failing over +10%;
-      --write-import records that count alone. BIN defaults to
-      target/slean-toolchain/bin/lean.
+      warm-up runs (the import image), against main's count in perf/startup-gate.txt; fails over
+      +5% (the landing gate runs the same check). --write records the count there. Then `import
+      Lean` with SLEAN_IMAGES=0 against perf/import-gate.txt, failing over +10%; --write-import
+      records that count alone. The baselines are the gate build's (the no-LTO `gate` profile the
+      gates and the lander build): another build's counts are reported, not judged, and not
+      written. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// spec 004 FR2: the environment of the empty-file runs: a warm-up run saves the import image in
@@ -22,9 +23,6 @@ pub const STARTUP_ENV: &[(&str, &str)] = &[("SLEAN_DEBUG", "image-sync")];
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
-
-/// The baseline file, relative to the repository root.
-pub const BASELINE: &str = "perf/startup.txt";
 
 /// `slean` itself when it sits in a toolchain (`<bin>/../lib/lean`), else a toolchain made for it
 /// next to it: a hard link (or copy) of the binary in `bin/`, with the reference toolchain's
@@ -99,10 +97,10 @@ pub fn read_baseline(text: &str) -> Option<u64> {
 /// growth.
 #[cfg(test)]
 pub fn verdict(measured: u64, baseline: Option<u64>) -> Result<String, String> {
-    verdict_in(measured, baseline, BASELINE)
+    verdict_in(measured, baseline, GATE_BASELINE)
 }
 
-/// [`verdict`] against the baseline file `name` (the gate profile's or the LTO build's).
+/// [`verdict`] against the baseline file `name`.
 pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<String, String> {
     let Some(b) = baseline else {
         return Ok(format!(
@@ -128,15 +126,22 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
 /// The landing gate's check: `slean` on an empty file against the baseline under `root`, then
 /// `import Lean` without import images against its own baseline (spec 004 FR2).
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
-    let name = baseline_for(slean);
-    let baseline = std::fs::read_to_string(root.join(name))
-        .ok()
-        .and_then(|t| read_baseline(&t));
+    // The baselines are the gate build's: another build's counts are only reported.
+    let gate = gate_build(slean);
+    let read = |name: &str| {
+        std::fs::read_to_string(root.join(name))
+            .ok()
+            .and_then(|t| read_baseline(&t))
+            .filter(|_| gate)
+    };
+    let (name, iname) = if gate {
+        (GATE_BASELINE, IMPORT_GATE_BASELINE)
+    } else {
+        ("a gate build's", "a gate build's")
+    };
+    let baseline = read(GATE_BASELINE);
     let empty = remeasured(|| measure(slean), |m| verdict_in(m, baseline, name))?;
-    let iname = import_baseline_for(slean);
-    let ibase = std::fs::read_to_string(root.join(iname))
-        .ok()
-        .and_then(|t| read_baseline(&t));
+    let ibase = read(IMPORT_GATE_BASELINE);
     let import = remeasured(
         || measure_import(slean),
         |m| import_verdict(m, ibase, iname),
@@ -168,18 +173,8 @@ fn remeasured(
 /// The allowed growth of an image-less `import Lean` over main's count, in percent.
 pub const ALLOWED_IMPORT_PERCENT: f64 = 10.0;
 
-/// The image-less `import Lean` baselines (spec 004 FR2), by profile like the empty file's.
-pub const IMPORT_BASELINE: &str = "perf/import.txt";
+/// The image-less `import Lean` baseline (spec 004 FR2), the gate build's like the empty file's.
 pub const IMPORT_GATE_BASELINE: &str = "perf/import-gate.txt";
-
-/// The image-less import baseline for a toolchain's `lean`, by its profile.
-pub fn import_baseline_for(slean: &Path) -> &'static str {
-    if baseline_for(slean) == GATE_BASELINE {
-        IMPORT_GATE_BASELINE
-    } else {
-        IMPORT_BASELINE
-    }
-}
 
 /// spec 004 FR2: the fewest retired user-space instructions of `lean` on a file holding `import
 /// Lean` with import images off (`SLEAN_IMAGES=0`), over 2 runs after a warm-up: the import path
@@ -248,19 +243,15 @@ pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Resul
 /// The no-LTO `gate` profile's baseline (spec 004 FR18): the gates and the lander build without LTO.
 pub const GATE_BASELINE: &str = "perf/startup-gate.txt";
 
-/// The baseline for a toolchain's `lean`: by the profile it was built with (`slean-profile.txt`
-/// in the toolchain, written by `cargo xtask slean`), the gate's or the LTO build's.
-pub fn baseline_for(slean: &Path) -> &'static str {
-    let profile = slean
+/// Whether a toolchain's `lean` is a gate build, by the profile it was built with
+/// (`slean-profile.txt` in the toolchain, written by `cargo xtask slean`): the build the baselines
+/// are recorded with.
+pub fn gate_build(slean: &Path) -> bool {
+    slean
         .parent()
         .and_then(|b| b.parent())
         .and_then(|tc| std::fs::read_to_string(tc.join("slean-profile.txt")).ok())
-        .unwrap_or_default();
-    if profile.trim() == "gate" {
-        GATE_BASELINE
-    } else {
-        BASELINE
-    }
+        .is_some_and(|p| p.trim() == "gate")
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -274,6 +265,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             || root.join("target/slean-toolchain/bin/lean"),
             PathBuf::from,
         );
+    let writing = args.iter().any(|a| a == "--write" || a == "--write-import");
+    if writing && !gate_build(&slean) {
+        return Err(format!(
+            "startup: {} is not a gate build: the baselines are the gate profile's (`cargo xtask slean`'s default build, not --lto)",
+            slean.display()
+        ));
+    }
     if args.iter().any(|a| a == "--write-import") {
         // spec 004 FR2: records the image-less `import Lean` count alone (the empty file's
         // baseline is the gate's cap, re-recorded only by its owners' decision).
@@ -284,7 +282,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let path = root.join(import_baseline_for(&slean));
+        let path = root.join(IMPORT_GATE_BASELINE);
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
@@ -298,7 +296,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "startup: image-less import {} G recorded in {}",
             n as f64 / 1e9,
-            import_baseline_for(&slean)
+            IMPORT_GATE_BASELINE
         );
         return Ok(());
     }
@@ -310,7 +308,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .output()
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let path = root.join(baseline_for(&slean));
+        let path = root.join(GATE_BASELINE);
         if let Some(d) = path.parent() {
             std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
@@ -324,7 +322,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "startup: {} G recorded in {}",
             n as f64 / 1e9,
-            baseline_for(&slean)
+            GATE_BASELINE
         );
         return Ok(());
     }
