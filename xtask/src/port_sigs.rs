@@ -509,6 +509,12 @@ pub(crate) fn runtime_lean_h_exports() -> &'static BTreeSet<String> {
     })
 }
 
+/// [`runtime_c_symbols`], read once.
+fn runtime_symbols() -> &'static BTreeSet<String> {
+    static SYMS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    SYMS.get_or_init(runtime_c_symbols)
+}
+
 /// spec 016 FR46, spec 002 FR30: the C symbols slean's runtime crates define: slean-rt-core's
 /// `lean.h` exports ([`runtime_lean_h_exports`]), its `extern "C"` functions and `export_name`s, and
 /// slean-rt-std's `native fn` exports. A generated constant may call any of them.
@@ -703,9 +709,10 @@ pub(crate) fn skeleton_parts(
             })
             // A C symbol the original's wrapper references: a linkable function, not one of
             // lean.h's `static inline` ones (`lean_uint8_to_uint64`), which only the original's
-            // compiled wrapper has; or one of those the runtime exports as a symbol
-            // (slean-rt-core's `lean_h_exports`: `lean_thunk_get_own`, `lean_mk_thunk`, ...).
-            && (undefined.contains(&c) || runtime_lean_h_exports().contains(&c))
+            // compiled wrapper has; or one the runtime defines as a symbol (slean-rt-core's
+            // `lean_h_exports`: `lean_thunk_get_own`, `lean_mk_thunk`, ...; its other C entries:
+            // `lean_uint64_mix_hash`).
+            && (undefined.contains(&c) || runtime_symbols().contains(&c))
         {
             let ps: Option<Vec<(&'static str, bool)>> = d
                 .params()

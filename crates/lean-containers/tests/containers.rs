@@ -609,3 +609,52 @@ fn the_empty_rb_map_is_box_0() {
     });
     assert!(bad.is_err(), "box(1) read as an RB tree");
 }
+
+/// The tree's shape as `(size key left right)`, `.` for a leaf (the keys boxed scalars).
+fn tree_shape(t: &Obj) -> String {
+    match t.ctor() {
+        None => ".".to_string(),
+        Some(c) => format!(
+            "({} {} {} {})",
+            c.field(0).unbox().expect("a size"),
+            c.field(1).unbox().expect("a key"),
+            tree_shape(c.field(3)),
+            tree_shape(c.field(4))
+        ),
+    }
+}
+
+/// spec 002 FR29, spec 017 FR3: `Impl.filter` keeps the bindings its predicate holds for in the
+/// tree Lean v4.36.0 builds (`link`/`link2` of the filtered subtrees): the shapes below are
+/// stock Lean's for `TreeMap.ofList ((List.range 20).map fun i => ((i * 7) % 20, i))` and its
+/// `filter`s (`lean --run`, the tree printed as `(size key left right)`).
+#[test]
+fn tree_map_filter_links_as_lean() {
+    use lean_containers::tree_map::raw;
+    let cmp = |a: &Obj, b: &Obj| a.unbox().cmp(&b.unbox());
+    let m = (0..20usize).fold(raw::empty(), |m, i| {
+        raw::insert(&cmp, m, Obj::boxed((i * 7) % 20), Obj::boxed(i))
+    });
+    assert_eq!(
+        tree_shape(&m),
+        "(20 7 (7 3 (3 1 (1 0 . .) (1 2 . .)) (3 5 (1 4 . .) (1 6 . .))) (12 14 (6 11 (3 9 \
+         (1 8 . .) (1 10 . .)) (2 12 . (1 13 . .))) (5 16 (1 15 . .) (3 18 (1 17 . .) \
+         (1 19 . .)))))"
+    );
+    let filter = |keep: fn(usize) -> bool| {
+        tree_shape(&raw::filter(m.clone(), |k, _| keep(k.unbox().unwrap())))
+    };
+    assert_eq!(
+        filter(|k| k % 3 != 0),
+        "(13 7 (4 2 (1 1 . .) (2 4 . (1 5 . .))) (8 14 (4 11 (2 8 . (1 10 . .)) (1 13 . .)) \
+         (3 17 (1 16 . .) (1 19 . .))))"
+    );
+    assert_eq!(
+        filter(|k| k < 4 || k > 15),
+        "(8 3 (3 1 (1 0 . .) (1 2 . .)) (4 18 (2 17 (1 16 . .) .) (1 19 . .)))"
+    );
+    assert_eq!(filter(|k| k == 10), "(1 10 . .)");
+    assert_eq!(filter(|_| false), ".");
+    // The map itself is shared, so unchanged.
+    assert_eq!(raw::size(&m), 20);
+}

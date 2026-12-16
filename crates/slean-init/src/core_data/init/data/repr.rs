@@ -222,3 +222,90 @@ pub fn repr_str(inst: Repr<Obj>, a: Obj) -> LString {
     let w = crate::core_data::init::data::format::basic::def_width();
     crate::core_data::init::data::format::basic::pretty(f, &w, Nat::small(0), Nat::small(0))
 }
+
+// ---- spec 002 FR28: Repr functions slean's Rust calls ----
+
+/// `Bool.repr b prec`: `"true"` or `"false"`.
+pub fn bool_repr(b: bool, _prec: &Nat) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::text(LString::new(if b { "true" } else { "false" }))
+}
+
+/// `repr a` (`reprPrec a 0`) with a `Repr` instance (its one field, `reprPrec`).
+fn repr_with(inst: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::Closure::cast_ref(inst).apply2(a, Nat::small(0).into_obj())
+}
+
+lean_obj::import! {
+    pap fn p_prod_repr_boxed() -> lean_obj::closure::Closure = "l_Prod_repr___boxed" / 6;
+}
+
+/// `instReprTupleOfRepr : [Repr α] → ReprTuple α`: `reprTuple a xs := repr a :: xs`.
+pub fn inst_repr_tuple_of_repr(
+    inst: lean_types::init::data::repr::Repr<lean_obj::Obj>,
+) -> lean_types::init::data::repr::ReprTuple<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_fn_with(vec![inst.into_obj()], 2, |c, mut a| {
+        let xs = a.pop().expect("xs");
+        let x = a.pop().expect("a");
+        lean_obj::Obj::new_ctor(1, [repr_with(&c[0], x), xs], 0).finish()
+    });
+    lean_types::init::data::repr::ReprTuple::from_obj(f.into_obj())
+}
+
+/// `Prod.repr (a, b) prec`: `Format.bracket "(" (Format.joinSep (reprTuple b [repr a]).reverse
+/// ("," ++ Format.line)) ")"`.
+pub fn prod_repr(
+    repr_a: lean_types::init::data::repr::Repr<lean_obj::Obj>,
+    tuple_b: lean_types::init::data::repr::ReprTuple<lean_obj::Obj>,
+    p: lean_types::Prod<lean_obj::Obj, lean_obj::Obj>,
+    _prec: &Nat,
+) -> lean_types::init::data::format::basic::Format {
+    use crate::core_data::init::data::format::basic::bracket;
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::{List, ListApi as _, ProdApi as _};
+    let first = repr_with(repr_a.as_obj(), p.fst().clone());
+    let init = lean_obj::Obj::new_ctor(1, [first, lean_obj::Obj::boxed(0)], 0).finish();
+    let parts =
+        lean_obj::closure::Closure::cast_ref(tuple_b.as_obj()).apply2(p.snd().clone(), init);
+    let parts: Vec<Format> = List::<Format>::from_obj(parts).iter().cloned().collect();
+    let sep = Format::append(Format::text(LString::new(",")), Format::line());
+    let mut it = parts.into_iter().rev();
+    let body = match it.next() {
+        None => Format::nil(),
+        Some(first) => it.fold(first, |acc, f| {
+            Format::append(Format::append(acc, sep.clone()), f)
+        }),
+    };
+    bracket(LString::new("("), body, LString::new(")"))
+}
+
+/// `instReprProdOfReprTuple : [Repr α] [ReprTuple β] → Repr (α × β)`: `⟨Prod.repr⟩`, the partial
+/// application compiled code builds.
+pub fn inst_repr_prod_of_repr_tuple(
+    repr_a: lean_types::init::data::repr::Repr<lean_obj::Obj>,
+    tuple_b: lean_types::init::data::repr::ReprTuple<lean_obj::Obj>,
+) -> lean_types::init::data::repr::Repr<lean_types::Prod<lean_obj::Obj, lean_obj::Obj>> {
+    let e = || lean_obj::Obj::boxed(0);
+    let f = p_prod_repr_boxed().apply(vec![e(), e(), repr_a.into_obj(), tuple_b.into_obj()]);
+    lean_types::init::data::repr::Repr::from_obj(f)
+}
+
+/// `instReprNat`'s `reprPrec n _` (`_lam_0`): `Format.text (Nat.repr n)`.
+pub fn inst_repr_nat_lam(n: Obj, _prec: &Obj) -> Obj {
+    Format::text(nat_repr_fast(Nat::from_obj(n))).into_obj()
+}
+
+/// `List.mapTR.loop` specialized to `Nat.reprArray`'s `(·.toUSize.repr)` (`spec_0`):
+/// `acc.reverse ++ as.map (·.toUSize.repr)`, a number's decimal digits modulo `2^64`.
+pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
+    use lean_types::List;
+    let usize_repr = |n: &Obj| {
+        let n = Nat::cast_ref(n);
+        let v = n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0]));
+        LString::new(&v.to_string()).into_obj()
+    };
+    let mut out: Vec<Obj> = List::<Obj>::cast_ref(&acc).iter().cloned().collect();
+    out.reverse();
+    out.extend(List::<Obj>::cast_ref(&xs).iter().map(usize_repr));
+    List::from_vec(out).into_obj()
+}

@@ -3086,3 +3086,887 @@ fn derived_option_beq_compares_through_its_elements_instance() {
     assert!(!beq(inst(), some(3), none()));
     assert!(!beq(inst(), none(), some(3)));
 }
+
+// ---- spec 002 FR28/FR29: the Init and Std functions slean's Rust calls, ported. The expected
+// values are stock Lean v4.36.0's (`lean --run`). ----
+
+/// A closure of two boxed numbers comparing them with `f` (a `Bool`).
+fn nat_rel(f: fn(usize, usize) -> bool) -> lean_obj::Obj {
+    lean_obj::closure::Closure::from_fn(2, move |a| {
+        lean_obj::Obj::boxed(f(a[0].unbox().unwrap(), a[1].unbox().unwrap()) as usize)
+    })
+    .into_obj()
+}
+
+fn nats(xs: &[usize]) -> lean_obj::Obj {
+    LArray::from_vec(xs.iter().map(|&x| lean_obj::Obj::boxed(x)).collect()).into_obj()
+}
+
+fn unboxed(a: lean_obj::Obj) -> Vec<usize> {
+    LArray::<lean_obj::Obj>::from_obj(a)
+        .iter()
+        .map(|x| x.unbox().unwrap())
+        .collect()
+}
+
+/// spec 002 FR29: `Array.qsort` sorts as Lean's quicksort does: the same median-of-three
+/// partitions (so the same order of equivalent elements), bounds clamped to the array.
+#[test]
+fn array_qsort_sorts_as_lean_does() {
+    use slean_init::core_data::init::data::array::q_sort::basic::array_qsort_red_arg as qsort;
+    let lt = || nat_rel(|a, b| a < b);
+    let n = |x: usize| lean_obj::Obj::boxed(x);
+    let xs = [5, 3, 9, 1, 5, 7, 2, 8, 6, 4, 0];
+    assert_eq!(
+        unboxed(qsort(nats(&xs), lt(), n(0), n(10))),
+        [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9]
+    );
+    assert_eq!(
+        unboxed(qsort(nats(&xs), lt(), n(2), n(6))),
+        [5, 3, 1, 2, 5, 7, 9, 8, 6, 4, 0]
+    );
+    assert_eq!(
+        unboxed(qsort(nats(&[]), lt(), n(0), n(0))),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(10), n(20))),
+        [4, 3, 2, 1]
+    );
+    assert_eq!(
+        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(1), n(100))),
+        [4, 1, 2, 3]
+    );
+    // Equivalent elements (keys 10 * k + tag, compared by k) end in Lean's order.
+    let by_key = nat_rel(|a, b| a / 10 < b / 10);
+    assert_eq!(
+        unboxed(qsort(nats(&[30, 11, 32, 13, 24]), by_key, n(0), n(4))),
+        [13, 11, 24, 30, 32]
+    );
+}
+
+/// spec 002 FR29: `Array.compareLex` orders arrays lexicographically, a prefix first.
+#[test]
+fn array_compare_lex_orders_as_lean_does() {
+    use slean_init::core_data::init::data::ord::array::array_compare_lex_go_red_arg as go;
+    let cmp = || {
+        lean_obj::closure::Closure::from_fn(2, |a| {
+            let (x, y) = (a[0].unbox().unwrap(), a[1].unbox().unwrap());
+            lean_obj::Obj::boxed((x.cmp(&y) as i8 + 1) as usize)
+        })
+        .into_obj()
+    };
+    let c = |a: &[usize], b: &[usize]| go(cmp(), &nats(a), &nats(b), lean_obj::Obj::boxed(0));
+    // `Ordering`: lt 0, eq 1, gt 2.
+    assert_eq!(c(&[1, 2, 3], &[1, 2, 4]), 0);
+    assert_eq!(c(&[1, 2], &[1, 2, 0]), 0);
+    assert_eq!(c(&[1, 2, 0], &[1, 2]), 2);
+    assert_eq!(c(&[1, 2], &[1, 2]), 1);
+    assert_eq!(c(&[2], &[1, 9]), 2);
+}
+
+/// spec 002 FR29: `ByteArray.toList`, `String.capitalize`, `List.flatMapTR.go`.
+#[test]
+fn byte_lists_capitalization_and_flat_maps_are_leans() {
+    use slean_init::core_data::init::data::byte_array::basic::byte_array_to_list;
+    use slean_init::core_data::init::data::list::r#impl::list_flat_map_tr_go;
+    use slean_init::core_data::init::data::string::modify::string_capitalize_impl;
+    let bs = lean_types::ByteArray::from_obj(LByteArray::from_slice(&[0, 1, 255, 128]).into_obj());
+    let l: Vec<u8> = byte_array_to_list(&bs).iter().map(|b| b.get()).collect();
+    assert_eq!(l, [0, 1, 255, 128]);
+    for (x, want) in [
+        ("orange", "Orange"),
+        ("ORANGE", "ORANGE"),
+        ("", ""),
+        ("éa", "éa"),
+        ("a", "A"),
+        ("1x", "1x"),
+    ] {
+        assert_eq!(string_capitalize_impl(s(x)).as_str(), want);
+    }
+    // `[2, 3, 2].flatMap List.range`.
+    let range = lean_obj::closure::Closure::from_fn(1, |a| {
+        let n = a[0].unbox().unwrap();
+        lean_types::List::from_vec((0..n).map(lean_obj::Obj::boxed).collect()).into_obj()
+    });
+    let xs = lean_types::List::from_vec([2, 3, 2].map(lean_obj::Obj::boxed).to_vec());
+    let r = list_flat_map_tr_go(range.into_obj(), xs, LArray::from_vec(vec![]));
+    let r: Vec<usize> = r.iter().map(|x| x.unbox().unwrap()).collect();
+    assert_eq!(r, [0, 1, 0, 1, 2, 0, 1]);
+}
+
+/// spec 002 FR29: `Float.ofScientific`/`Float32.ofScientific` and `Float.ofNat`/`Float32.ofNat`
+/// give stock Lean's bits: exact fast cases, the model's correctly rounded slow cases (ties to
+/// even), overflow to `+∞`, subnormals, underflow to `+0`, and the range checks.
+#[test]
+fn of_scientific_rounds_as_lean_does() {
+    use slean_init::core_data::init::data::of_scientific as o;
+    let big = |s: &str| {
+        // A number from its decimal digits.
+        s.bytes().fold(Nat::small(0), |acc, d| {
+            acc.mul(&Nat::small(10))
+                .add(&Nat::small((d - b'0') as usize))
+        })
+    };
+    let cases: [(&str, bool, usize, u64, u32); 15] = [
+        ("0", false, 0, 0, 0),
+        ("1", false, 0, 4607182418800017408, 1065353216),
+        ("15", true, 1, 4609434218613702656, 1069547520),
+        ("123456789", true, 4, 4668012723080132769, 1178658487),
+        ("1", true, 400, 0, 0),
+        (
+            "17976931348623157",
+            false,
+            292,
+            9218868437227405311,
+            2139095040,
+        ),
+        (
+            "17976931348623159",
+            false,
+            292,
+            9218868437227405312,
+            2139095040,
+        ),
+        ("2", false, 308, 9218868437227405312, 2139095040),
+        ("5", true, 324, 1, 0),
+        ("3", true, 324, 1, 0),
+        ("24703282292062328", true, 340, 1, 0),
+        (
+            "9007199254740993",
+            false,
+            0,
+            4845873199050653696,
+            1509949440,
+        ),
+        ("123", false, 2049, 9218868437227405312, 2139095040),
+        ("1", true, 5000, 0, 0),
+        (
+            "12345678901234567890123456789",
+            true,
+            10,
+            4877717327635671425,
+            1569263752,
+        ),
+    ];
+    for (m, s, e, f64_bits, f32_bits) in cases {
+        let d = o::float_of_scientific(big(m), s, Nat::small(e));
+        let f = o::float32_of_scientific(big(m), s, Nat::small(e));
+        assert_eq!(
+            (d.to_bits(), f.to_bits()),
+            (f64_bits, f32_bits),
+            "{m} {s} {e}"
+        );
+    }
+    let pow2 = |k: usize| Nat::small(2).pow(&Nat::small(k));
+    let nats: [(Nat, u64, u32); 6] = [
+        (Nat::small(0), 0, 0),
+        (Nat::small(1), 4607182418800017408, 1065353216),
+        (Nat::small(16777217), 4715268810125344768, 1266679808),
+        (big("9007199254740993"), 4845873199050653696, 1509949440),
+        (pow2(1024), 9218868437227405312, 2139095040),
+        (pow2(128), 5183643171103440896, 2139095040),
+    ];
+    for (n, f64_bits, f32_bits) in nats {
+        let (d, f) = (o::float_of_nat(n.clone()), o::float32_of_nat(n));
+        assert_eq!((d.to_bits(), f.to_bits()), (f64_bits, f32_bits));
+    }
+}
+
+/// spec 002 FR29: `Subarray.get` and `Subarray.drop` (`#[10, ..., 15][1:5]`).
+#[test]
+fn subarrays_drop_and_get_as_lean_does() {
+    use slean_init::core_data::init::data::array::subarray::split::subarray_drop_red_arg;
+    use slean_init::core_data::init::data::array::subarray::subarray_get_red_arg;
+    let n = |x: usize| lean_obj::Obj::boxed(x);
+    let sub =
+        || lean_obj::Obj::new_ctor(0, [nats(&[10, 11, 12, 13, 14, 15]), n(1), n(5)], 0).finish();
+    let elems = |s: &lean_obj::Obj| {
+        let c = s.ctor().unwrap();
+        let (a, b) = (c.field(1).unbox().unwrap(), c.field(2).unbox().unwrap());
+        (a..b)
+            .map(|i| subarray_get_red_arg(s, &n(i - a)).unbox().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(elems(&subarray_drop_red_arg(sub(), &n(2))), [13, 14]);
+    assert_eq!(
+        elems(&subarray_drop_red_arg(sub(), &n(10))),
+        Vec::<usize>::new()
+    );
+    assert_eq!(subarray_get_red_arg(&sub(), &n(2)).unbox(), Some(13));
+}
+
+/// spec 002 FR29: `Std.TreeMap`/`Std.TreeSet`'s `isEmpty` and `toList` (in key order).
+#[test]
+fn tree_maps_and_sets_list_as_lean_does() {
+    use lean_containers::tree_map::raw;
+    use slean_init::core_data::lean_std::data::tree_map::basic as tm;
+    use slean_init::core_data::lean_std::data::tree_set::basic as ts;
+    let cmp = |a: &lean_obj::Obj, b: &lean_obj::Obj| a.unbox().cmp(&b.unbox());
+    let m = (0..20usize).fold(raw::empty(), |m, i| {
+        raw::insert(
+            &cmp,
+            m,
+            lean_obj::Obj::boxed((i * 7) % 20),
+            lean_obj::Obj::boxed(i),
+        )
+    });
+    let unit = lean_obj::Obj::boxed(0);
+    let tmap = |o: lean_obj::Obj| lean_types::lean_std::data::tree_map::basic::TreeMap::from_obj(o);
+    let l: Vec<(usize, usize)> = tm::tree_map_to_list(&unit, tmap(m.clone()))
+        .iter()
+        .map(|p| (p.fst().unbox().unwrap(), p.snd().unbox().unwrap()))
+        .collect();
+    let want: Vec<(usize, usize)> = (0..20).map(|k| (k, (k * 3) % 20)).collect();
+    assert_eq!(l, want);
+    assert!(!tm::tree_map_is_empty(&unit, &tmap(m)));
+    assert!(tm::tree_map_is_empty(&unit, &tmap(raw::empty())));
+    let s = [5usize, 1, 4, 1, 3].iter().fold(raw::empty(), |s, &k| {
+        raw::insert(&cmp, s, lean_obj::Obj::boxed(k), lean_obj::Obj::boxed(0))
+    });
+    let tset = |o: lean_obj::Obj| lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(o);
+    let l: Vec<usize> = ts::tree_set_to_list(&unit, tset(s.clone()))
+        .iter()
+        .map(|k| k.unbox().unwrap())
+        .collect();
+    assert_eq!(l, [1, 3, 4, 5]);
+    assert!(!ts::tree_set_is_empty(&unit, &tset(s)));
+}
+
+/// spec 002 FR29: `mapMonoMImp.go` (`Array.mapMonoM`'s implementation) stores `f`'s results from
+/// index `i` on, and returns the array itself when every result is pointer-equal to its element.
+#[test]
+fn map_mono_m_keeps_unchanged_elements() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use slean_init::core_data::init::data::array::basic_aux::map_mono_m_imp_go;
+    // The identity monad: `pure a = a`, `bind x f = f x`.
+    let id_monad = || {
+        let id_map =
+            Closure::from_fn(4, |a| Closure::cast_ref(&a[2]).apply1(a[3].clone())).into_obj();
+        let id_pure = Closure::from_fn(2, |a| a[1].clone()).into_obj();
+        let id_bind =
+            Closure::from_fn(4, |a| Closure::cast_ref(&a[3]).apply1(a[2].clone())).into_obj();
+        let functor = Obj::new_ctor(0, [id_map.clone(), id_map], 0).finish();
+        let seq = Closure::from_fn(4, |_| Obj::boxed(0)).into_obj();
+        let app = Obj::new_ctor(0, [functor, id_pure, seq.clone(), seq.clone(), seq], 0).finish();
+        lean_types::init::prelude::Monad::from_obj(Obj::new_ctor(0, [app, id_bind], 0).finish())
+    };
+    // Odd numbers times ten, even ones returned as they are.
+    let f = || {
+        Closure::from_fn(1, |a| {
+            let n = a[0].unbox().unwrap();
+            if n % 2 == 0 {
+                a[0].clone()
+            } else {
+                Obj::boxed(n * 10)
+            }
+        })
+        .into_obj()
+    };
+    let go = |i: usize, xs: Obj, f: Obj| {
+        map_mono_m_imp_go(id_monad(), f, Nat::small(i), LArray::from_obj(xs))
+    };
+    assert_eq!(unboxed(go(0, nats(&[1, 2, 3, 4]), f())), [10, 2, 30, 4]);
+    assert_eq!(unboxed(go(2, nats(&[1, 2, 3, 4]), f())), [1, 2, 30, 4]);
+    let evens = nats(&[2, 4, 6]);
+    assert!(go(0, evens.clone(), f()).ptr_eq(&evens));
+}
+
+// ---- spec 002 FR28/FR29: more Init functions slean's Rust calls, ported. Expected values are
+// stock Lean v4.36.0's (`lean --run`) where they are not plain arithmetic. ----
+
+/// The identity monad's dictionary: `pure a = a`, `bind x f = f x`.
+fn id_monad_obj() -> lean_obj::Obj {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    let id_map = Closure::from_fn(4, |a| Closure::cast_ref(&a[2]).apply1(a[3].clone())).into_obj();
+    let id_pure = Closure::from_fn(2, |a| a[1].clone()).into_obj();
+    let id_bind = Closure::from_fn(4, |a| Closure::cast_ref(&a[3]).apply1(a[2].clone())).into_obj();
+    let functor = Obj::new_ctor(0, [id_map.clone(), id_map], 0).finish();
+    let seq = Closure::from_fn(4, |_| Obj::boxed(0)).into_obj();
+    let app = Obj::new_ctor(0, [functor, id_pure, seq.clone(), seq.clone(), seq], 0).finish();
+    Obj::new_ctor(0, [app, id_bind], 0).finish()
+}
+
+/// spec 002 FR29: Init.Prelude's `id`, `Function.const`/`comp`, `EStateM.get`, `ReaderT.read`,
+/// `liftM`, `instMonadLiftT`, `modify`, `List.map`, `Option.map`, the decidable equalities and
+/// `Macro.withFreshMacroScope`.
+#[test]
+fn prelude_functions_compute_as_lean_does() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{
+        ContextApi as _, Monad, MonadLiftT, MonadState, ResultView, StateApi as _,
+    };
+    let n = |x: usize| Obj::boxed(x);
+    let succ = || Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 1)).into_obj();
+    let double = || Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() * 2)).into_obj();
+    assert_eq!(p::id(&n(7)).unbox(), Some(7));
+    assert_eq!(p::function_const(&n(1), &n(2)).unbox(), Some(1));
+    // `(succ ∘ double) 5 = 11`.
+    assert_eq!(p::function_comp(succ(), double(), n(5)).unbox(), Some(11));
+    match p::estate_m_get(n(3)).view() {
+        ResultView::Ok { a0, a1 } => assert_eq!((a0.unbox(), a1.unbox()), (Some(3), Some(3))),
+        _ => panic!("EStateM.get: not ok"),
+    }
+    assert_eq!(
+        p::reader_t_read(Monad::from_obj(id_monad_obj()), &n(9)).unbox(),
+        Some(9)
+    );
+    let lift = MonadLiftT::from_obj(
+        Closure::from_fn(2, |a| Obj::boxed(a[1].unbox().unwrap() + 100)).into_obj(),
+    );
+    assert_eq!(p::lift_m(lift, n(1)).unbox(), Some(101));
+    let lift_id = p::inst_monad_lift_t();
+    assert_eq!(
+        Closure::cast_ref(lift_id.as_obj())
+            .apply2(Obj::boxed(0), n(4))
+            .unbox(),
+        Some(4)
+    );
+    // `modify f` through a `MonadState` whose `modifyGet` runs on the state 20.
+    let modify_get = Closure::from_fn(2, |a| {
+        let p = Closure::cast_ref(&a[1]).apply1(Obj::boxed(20));
+        let c = p.ctor().unwrap();
+        // `(PUnit.unit, f 20)`: the new state.
+        c.field(1).clone()
+    })
+    .into_obj();
+    let st = MonadState::from_obj(Obj::new_ctor(0, [n(0), n(0), modify_get], 0).finish());
+    assert_eq!(p::modify(st, succ()).unbox(), Some(21));
+    let l = p::list_map(double(), List::from_vec(vec![n(1), n(2), n(3)]));
+    assert_eq!(
+        l.iter().map(|x| x.unbox().unwrap()).collect::<Vec<_>>(),
+        [2, 4, 6]
+    );
+    assert_eq!(
+        p::option_map(succ(), lean_types::Option::some(n(1)))
+            .get()
+            .map(|x| x.unbox()),
+        Some(Some(2))
+    );
+    assert!(
+        p::option_map(succ(), lean_types::Option::none())
+            .get()
+            .is_none()
+    );
+    assert!(p::bool_dec_eq(true, true) && !p::bool_dec_eq(true, false));
+    assert!(p::inst_decidable_eq_string(&s("ab"), &s("ab")));
+    assert!(!p::inst_decidable_eq_string(&s("ab"), &s("abc")));
+    let raw = |i: usize| lean_types::init::prelude::PosRaw::from_obj(Nat::small(i).into_obj());
+    assert!(
+        p::inst_decidable_eq_raw(&raw(3), &raw(3)) && !p::inst_decidable_eq_raw(&raw(3), &raw(4))
+    );
+    // `withFreshMacroScope x`: `x` sees the state's macro scope (5) as `currMacroScope`, and the
+    // state goes on with 6.
+    let ctx = lean_types::init::prelude::Context::from_obj(
+        Obj::new_ctor(
+            0,
+            [
+                n(0),
+                Name::anonymous().into_obj(),
+                n(1),
+                n(0),
+                n(512),
+                Obj::boxed(0),
+            ],
+            0,
+        )
+        .finish(),
+    );
+    let st = lean_types::init::prelude::State::from_obj(
+        Obj::new_ctor(0, [n(5), Obj::boxed(0), Obj::boxed(0)], 0).finish(),
+    );
+    let x = Closure::from_fn(2, |a| {
+        let ctx = lean_types::init::prelude::Context::cast_ref(&a[0]);
+        Obj::new_ctor(
+            0,
+            [ctx.curr_macro_scope().clone().into_obj(), a[1].clone()],
+            0,
+        )
+        .finish()
+    })
+    .into_obj();
+    match p::macro_with_fresh_macro_scope(x, &ctx, st).view() {
+        ResultView::Ok { a0, a1 } => {
+            assert_eq!(a0.unbox(), Some(5));
+            assert_eq!(a1.macro_scope().to_small(), Some(6));
+        }
+        _ => panic!("withFreshMacroScope: not ok"),
+    }
+}
+
+/// spec 002 FR29: the coercion chain's instances apply the instance they wrap; `Option`'s,
+/// `Ord`'s, `ToString UInt8`'s and `Array`'s functions.
+#[test]
+fn coercions_options_orders_and_arrays_compute_as_lean_does() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use slean_init::core_data::init::coe;
+    use slean_init::core_data::init::data::array::basic as ab;
+    use slean_init::core_data::init::data::option::basic as ob;
+    use slean_init::core_data::init::data::ord::basic as ord;
+    let n = |x: usize| Obj::boxed(x);
+    let succ = || Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 1)).into_obj();
+    let c = coe::inst_coe_tc_of_coe_1(lean_types::init::coe::Coe::from_obj(succ()));
+    let c = coe::inst_coe_otc_of_coe_tc(c);
+    let c = coe::inst_coe_htc_of_coe_otc(c);
+    let c = coe::inst_coe_htct_of_coe_htc(c);
+    assert_eq!(
+        Closure::cast_ref(c.as_obj()).apply1(n(41)).unbox(),
+        Some(42)
+    );
+    let some = |x: usize| lean_types::Option::some(n(x));
+    assert!(ob::option_is_some(&some(1)) && !ob::option_is_some(&lean_types::Option::none()));
+    let f = || {
+        Closure::from_fn(1, |a| {
+            lean_types::Option::some(Obj::boxed(a[0].unbox().unwrap() * 3)).into_obj()
+        })
+        .into_obj()
+    };
+    assert_eq!(
+        ob::option_bind(some(2), f()).get().map(|x| x.unbox()),
+        Some(Some(6))
+    );
+    assert!(
+        ob::option_bind(lean_types::Option::none(), f())
+            .get()
+            .is_none()
+    );
+    let handle =
+        || Closure::from_fn(1, |_| lean_types::Option::some(Obj::boxed(0)).into_obj()).into_obj();
+    assert_eq!(
+        ob::option_try_catch(&some(4), handle())
+            .get()
+            .map(|x| x.unbox()),
+        Some(Some(4))
+    );
+    assert_eq!(
+        ob::option_try_catch(&lean_types::Option::none(), handle())
+            .get()
+            .map(|x| x.unbox()),
+        Some(Some(0))
+    );
+    // `compareLex`, `lexOrd` (`compare (1, 2) (1, 3) = .lt`, stock Lean).
+    let cmp = || {
+        Closure::from_fn(2, |a| {
+            let (x, y) = (a[0].unbox().unwrap(), a[1].unbox().unwrap());
+            Obj::boxed((x.cmp(&y) as i8 + 1) as usize)
+        })
+        .into_obj()
+    };
+    let parity = || {
+        Closure::from_fn(2, |a| {
+            Obj::boxed(
+                ((a[0].unbox().unwrap() % 2).cmp(&(a[1].unbox().unwrap() % 2)) as i8 + 1) as usize,
+            )
+        })
+        .into_obj()
+    };
+    assert_eq!(ord::compare_lex(parity(), cmp(), n(3), n(5)), 0);
+    assert_eq!(ord::compare_lex(parity(), cmp(), n(4), n(1)), 0);
+    let lex = ord::lex_ord(
+        lean_types::init::data::ord::basic::Ord::from_obj(cmp()),
+        lean_types::init::data::ord::basic::Ord::from_obj(cmp()),
+    );
+    let pair = |a: usize, b: usize| lean_types::Prod::<Obj, Obj>::new(n(a), n(b)).into_obj();
+    let c = |x: Obj, y: Obj| Closure::cast_ref(lex.as_obj()).apply2(x, y).unbox();
+    assert_eq!(c(pair(1, 2), pair(1, 3)), Some(0));
+    assert_eq!(c(pair(2, 0), pair(1, 9)), Some(2));
+    assert_eq!(c(pair(1, 2), pair(1, 2)), Some(1));
+    assert_eq!(
+        LString::from_obj(
+            slean_init::core_data::init::data::to_string::basic::inst_to_string_uint8_lam(255)
+        )
+        .as_str(),
+        "255"
+    );
+    // Arrays: `map`, `singleton`, `isEqvAux` (from the last element down), `instBEq`.
+    let arr = |xs: &[usize]| LArray::from_vec(xs.iter().map(|&x| n(x)).collect());
+    let m = ab::array_map(succ(), arr(&[1, 2, 3]));
+    assert_eq!(
+        m.iter().map(|x| x.unbox().unwrap()).collect::<Vec<_>>(),
+        [2, 3, 4]
+    );
+    assert_eq!(
+        ab::array_singleton(n(8))
+            .iter()
+            .map(|x| x.unbox().unwrap())
+            .collect::<Vec<_>>(),
+        [8]
+    );
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    let eq = Closure::from_fn(2, move |a| {
+        log.lock().unwrap().push(a[0].unbox().unwrap());
+        Obj::boxed((a[0].unbox() == a[1].unbox()) as usize)
+    })
+    .into_obj();
+    assert!(ab::array_is_eqv_aux(
+        &arr(&[1, 2, 3]),
+        &arr(&[1, 2, 3]),
+        eq,
+        Nat::small(3)
+    ));
+    assert_eq!(*seen.lock().unwrap(), [3, 2, 1]);
+    let beq =
+        || Closure::from_fn(2, |a| Obj::boxed((a[0].unbox() == a[1].unbox()) as usize)).into_obj();
+    let inst = ab::array_inst_beq(lean_types::init::prelude::BEq::from_obj(beq()));
+    let b = |x: &[usize], y: &[usize]| {
+        Closure::cast_ref(inst.as_obj())
+            .apply2(arr(x).into_obj(), arr(y).into_obj())
+            .unbox()
+    };
+    assert_eq!(
+        (b(&[1, 2], &[1, 2]), b(&[1, 2], &[1, 3]), b(&[1], &[1, 1])),
+        (Some(1), Some(0), Some(0))
+    );
+}
+
+/// spec 002 FR29: `Bool.repr`, `Prod.repr` (through `instReprTupleOfRepr` and
+/// `instReprProdOfReprTuple`), `Std.Format.joinSep` and `instToFormatArray`, printed as stock
+/// Lean prints them: `(1, 2, 3)`, `#[1, 2, 3]`, `#[]`, `1, 2, 3`.
+#[test]
+fn reprs_and_formats_print_as_lean_does() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::data::format::basic::{Format, FormatApi as _, ToFormat};
+    use slean_init::core_data::init::data::format::basic::{join_sep, pretty};
+    use slean_init::core_data::init::data::format::instances::inst_to_format_array;
+    use slean_init::core_data::init::data::repr as r;
+    let show = |f: Format| {
+        pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
+            .as_str()
+            .to_string()
+    };
+    assert_eq!(show(r::bool_repr(true, &Nat::small(0))), "true");
+    assert_eq!(show(r::bool_repr(false, &Nat::small(0))), "false");
+    let nat_repr = || {
+        Closure::from_fn(2, |a| {
+            Format::text(LString::new(&a[0].unbox().unwrap().to_string())).into_obj()
+        })
+        .into_obj()
+    };
+    let repr_nat = || lean_types::init::data::repr::Repr::from_obj(nat_repr());
+    let tuple = r::inst_repr_tuple_of_repr(repr_nat());
+    let inner = r::inst_repr_prod_of_repr_tuple(repr_nat(), tuple.clone());
+    let _ = inner;
+    // `(1, 2, 3)`: `Prod.repr` over `1` and the tuple `(2, 3)`.
+    let tuple23 = {
+        // `ReprTuple (Nat × Nat)` (`Prod.reprTuple`): `reprTuple (a, b) xs = repr b :: repr a :: xs`.
+        let f = Closure::from_fn(2, |a| {
+            let p = lean_types::Prod::<Obj, Obj>::cast_ref(&a[0]);
+            let t =
+                |x: &Obj| Format::text(LString::new(&x.unbox().unwrap().to_string())).into_obj();
+            let xs = Obj::new_ctor(1, [t(p.fst()), a[1].clone()], 0).finish();
+            Obj::new_ctor(1, [t(p.snd()), xs], 0).finish()
+        });
+        lean_types::init::data::repr::ReprTuple::from_obj(f.into_obj())
+    };
+    let n = |x: usize| Obj::boxed(x);
+    let p123 = lean_types::Prod::new(
+        n(1),
+        lean_types::Prod::<Obj, Obj>::new(n(2), n(3)).into_obj(),
+    );
+    assert_eq!(
+        show(r::prod_repr(repr_nat(), tuple23, p123, &Nat::small(0))),
+        "(1, 2, 3)"
+    );
+    let p23 = lean_types::Prod::new(n(2), n(3));
+    assert_eq!(
+        show(r::prod_repr(repr_nat(), tuple, p23, &Nat::small(0))),
+        "(2, 3)"
+    );
+    let to_format = || {
+        ToFormat::from_obj(
+            Closure::from_fn(1, |a| {
+                Format::text(LString::new(&a[0].unbox().unwrap().to_string())).into_obj()
+            })
+            .into_obj(),
+        )
+    };
+    let l = |xs: &[usize]| List::from_vec(xs.iter().map(|&x| n(x)).collect());
+    assert_eq!(
+        show(join_sep(
+            to_format(),
+            l(&[1, 2, 3]),
+            Format::text(LString::new(", "))
+        )),
+        "1, 2, 3"
+    );
+    assert_eq!(
+        show(join_sep(
+            to_format(),
+            l(&[]),
+            Format::text(LString::new(", "))
+        )),
+        ""
+    );
+    let arr_fmt = inst_to_format_array(to_format());
+    let fa = |xs: &[usize]| {
+        let a = LArray::from_vec(xs.iter().map(|&x| n(x)).collect());
+        show(Format::from_obj(
+            Closure::cast_ref(arr_fmt.as_obj()).apply1(a.into_obj()),
+        ))
+    };
+    assert_eq!(fa(&[1, 2, 3]), "#[1, 2, 3]");
+    assert_eq!(fa(&[]), "#[]");
+}
+
+/// spec 002 FR29: `List.mapTR`, `String.Slice`'s `beq`, `Pos.get!`, `Pos.next!` and `pos!` (an
+/// invalid offset: the panic and the start), `Lean.isIdRest`, the `Quote` coercion instance and
+/// `ReaderT`'s `Alternative` (over `Option`).
+#[test]
+fn lists_slices_identifiers_and_readers_compute_as_lean_does() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::data::string::defs::{Slice, SliceApi as _, SlicePos, StringPos};
+    use slean_init::core_data::init::data::list::basic as lb;
+    use slean_init::core_data::init::data::string::slice as sl;
+    let n = |x: usize| Obj::boxed(x);
+    let double = || Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() * 2)).into_obj();
+    let l = |xs: &[usize]| List::from_vec(xs.iter().map(|&x| n(x)).collect());
+    let v = |l: List<Obj>| l.iter().map(|x| x.unbox().unwrap()).collect::<Vec<_>>();
+    assert_eq!(v(lb::list_map_tr(double(), l(&[1, 2, 3]))), [2, 4, 6]);
+    assert_eq!(
+        v(lb::list_map_tr_loop(double(), l(&[3]), l(&[2, 1]))),
+        [1, 2, 6]
+    );
+    let spos = |i: usize| StringPos::from_obj(Nat::small(i).into_obj());
+    let slice = |t: &str, b: usize, e: usize| Slice::mk(s(t), spos(b), spos(e));
+    assert!(sl::slice_beq(&slice("xaby", 1, 3), &slice("ab", 0, 2)));
+    assert!(!sl::slice_beq(&slice("xaby", 1, 3), &slice("ac", 0, 2)));
+    let pos = |i: usize| SlicePos::from_obj(Nat::small(i).into_obj());
+    let ab = slice("aéb", 0, 4);
+    assert_eq!(sl::slice_pos_get_bang(&ab, &pos(1)), 'é');
+    assert_eq!(sl::slice_pos_get_bang(&ab, &pos(4)), 'A');
+    assert_eq!(
+        sl::slice_pos_next_bang(&ab, &pos(1)).as_obj().unbox(),
+        Some(3)
+    );
+    assert_eq!(
+        sl::slice_pos_next_bang(&ab, &pos(4)).as_obj().unbox(),
+        Some(0)
+    );
+    let raw = |i: usize| lean_types::init::prelude::PosRaw::from_obj(Nat::small(i).into_obj());
+    assert_eq!(sl::slice_pos_bang(&ab, &raw(1)).as_obj().unbox(), Some(1));
+    assert_eq!(sl::slice_pos_bang(&ab, &raw(2)).as_obj().unbox(), Some(0));
+    assert_eq!(sl::slice_pos_bang(&ab, &raw(4)).as_obj().unbox(), Some(4));
+    use slean_init::core_data::init::data::to_string::name::is_id_rest;
+    assert!(
+        is_id_rest('a')
+            && is_id_rest('9')
+            && is_id_rest('\'')
+            && is_id_rest('?')
+            && is_id_rest('α')
+    );
+    assert!(is_id_rest('₁') && !is_id_rest('λ') && !is_id_rest('.') && !is_id_rest(' '));
+    // `Quote` through a coercion: `coe (quote a)`.
+    let quote = lean_types::init::meta::defs::Quote::from_obj(double());
+    let coe = lean_types::init::coe::CoeHTCT::from_obj(
+        Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 1)).into_obj(),
+    );
+    let q = slean_init::core_data::init::meta::defs::inst_quote_of_coe_htct(
+        &Name::anonymous(),
+        &Name::anonymous(),
+        quote,
+        coe,
+    );
+    assert_eq!(Closure::cast_ref(q.as_obj()).apply1(n(5)).unbox(), Some(11));
+    // `Alternative (ReaderT ρ Option)`: `failure r = none`, `(fun _ => none) <|> (fun _ r => some r)`
+    // at 5 is `some 5`.
+    let none = || Obj::boxed(0);
+    let some = |x: Obj| Obj::new_ctor(1, [x], 0).finish();
+    let opt_failure = Closure::from_fn(1, |_| Obj::boxed(0)).into_obj();
+    let opt_or_else = Closure::from_fn(3, |a| {
+        if a[1].unbox() == Some(0) {
+            Closure::cast_ref(&a[2]).apply1(Obj::boxed(0))
+        } else {
+            a[1].clone()
+        }
+    })
+    .into_obj();
+    let alt = lean_types::init::control::basic::Alternative::from_obj(
+        Obj::new_ctor(0, [Obj::boxed(0), opt_failure, opt_or_else], 0).finish(),
+    );
+    let ra = slean_init::core_data::init::control::reader::reader_t_inst_alternative_of_monad(
+        alt,
+        lean_types::init::prelude::Monad::from_obj(id_monad_obj()),
+    );
+    let c = ra.as_obj().ctor().unwrap();
+    assert_eq!(
+        Closure::cast_ref(c.field(1))
+            .apply2(Obj::boxed(0), n(5))
+            .unbox(),
+        Some(0)
+    );
+    let x1 = Closure::from_fn(1, |_| Obj::boxed(0)).into_obj();
+    let x2 = Closure::from_fn(2, move |a| Obj::new_ctor(1, [a[1].clone()], 0).finish()).into_obj();
+    let r = Closure::cast_ref(c.field(2)).apply(vec![Obj::boxed(0), x1, x2, n(5)]);
+    assert_eq!(r.ctor().map(|c| c.field(0).unbox()), Some(Some(5)));
+    let _ = (none(), some(n(0)));
+}
+
+/// spec 002 FR28/FR29: the compiled lambdas the generated instances close over (un-translated by
+/// 4a9355ac7), ported from their instances' source: `Hashable`, `Ord`, `ToString`, `Max`/`Min`,
+/// `Option`'s monad and alternative, `String.Pos.Raw` arithmetic, `Repr Nat`, `Functor List`.
+#[test]
+fn instance_lambdas_compute_as_their_instances_do() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use slean_init::core_data::init::data::{
+        bool as b, hashable as h, list::control as lc, option::basic as o, ord::basic as ord,
+        repr as r, string::pos_raw as pr, to_string::basic as tb, to_string::extra as te,
+    };
+    use slean_init::core_data::init::prelude as pl;
+    let n = |x: usize| Obj::boxed(x);
+    // Hashable: `true` 11, `false` 13, `Int.ofNat 5` 10, `Int.negSucc 2` (-3) 5, `()` 11.
+    assert_eq!(
+        (h::inst_hashable_bool_lam(1), h::inst_hashable_bool_lam(0)),
+        (11, 13)
+    );
+    let int = |v: i64| lean_obj::Int::from_i64(v).into_obj();
+    assert_eq!(h::inst_hashable_int_lam(&int(5)), 10);
+    assert_eq!(h::inst_hashable_int_lam(&int(-3)), 5);
+    assert_eq!(h::inst_hashable_int_lam(&int(-1)), 1);
+    assert_eq!(h::inst_hashable_punit_lam(n(0)), 11);
+    assert_eq!(h::inst_hashable_uint64_lam(u64::MAX), u64::MAX);
+    // Ord: `Ordering` indices.
+    assert_eq!(
+        (
+            ord::inst_ord_char_lam(97, 98),
+            ord::inst_ord_char_lam(98, 98)
+        ),
+        (0, 1)
+    );
+    assert_eq!(ord::inst_ord_int_lam(&int(-1), &int(2)), 0);
+    assert_eq!(ord::inst_ord_int_lam(&int(7), &int(-7)), 2);
+    assert_eq!(ord::inst_ord_ordering_lam(2).unbox(), Some(2));
+    // Max/Min.
+    assert_eq!(
+        (b::bool_inst_max_lam(0, 1), b::bool_inst_min_lam(1, 0)),
+        (1, 0)
+    );
+    assert_eq!(
+        (pl::inst_max_uint32_lam(3, 9), pl::inst_min_uint32_lam(3, 9)),
+        (9, 3)
+    );
+    // ToString.
+    let st = |o: Obj| LString::from_obj(o).as_str().to_string();
+    assert_eq!(st(tb::inst_to_string_char_lam('é' as u32)), "é");
+    assert_eq!(st(tb::inst_to_string_punit_lam(n(0))), "()");
+    assert_eq!(
+        st(tb::inst_to_string_uint64_lam(u64::MAX)),
+        "18446744073709551615"
+    );
+    assert_eq!(st(tb::inst_to_string_usize_lam(42)), "42");
+    let uint8_to_string = Closure::from_fn(1, |a| {
+        LString::new(&a[0].unbox().unwrap().to_string()).into_obj()
+    });
+    let bs = LByteArray::from_slice(&[1, 2, 3]).into_obj();
+    assert_eq!(
+        st(te::inst_to_string_byte_array_lam(
+            uint8_to_string.into_obj(),
+            &bs
+        )),
+        "[1, 2, 3]"
+    );
+    // Option: `pure`, `seq`, `seqLeft`, `seqRight`, `orElse`, `failure`, `mapConst`, `throw`.
+    let some = |x: Obj| Obj::new_ctor(1, [x], 0).finish();
+    let val = |o: &Obj| o.ctor().map(|c| c.field(0).unbox().unwrap());
+    let thunk = |r: Option<usize>| {
+        Closure::from_fn(1, move |_| match r {
+            Some(v) => Obj::new_ctor(1, [Obj::boxed(v)], 0).finish(),
+            None => Obj::boxed(0),
+        })
+        .into_obj()
+    };
+    let succ = Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 1)).into_obj();
+    assert_eq!(val(&o::inst_monad_option_pure_lam(n(5))), Some(5));
+    assert_eq!(
+        val(&o::inst_monad_option_seq_lam(some(succ), thunk(Some(4)))),
+        Some(5)
+    );
+    assert_eq!(
+        val(&o::inst_monad_option_seq_lam(n(0), thunk(Some(4)))),
+        None
+    );
+    assert_eq!(
+        val(&o::inst_monad_option_seq_left_lam(&some(n(1)), thunk(None))),
+        None
+    );
+    assert_eq!(
+        val(&o::inst_monad_option_seq_left_lam(
+            &some(n(1)),
+            thunk(Some(9))
+        )),
+        Some(1)
+    );
+    assert_eq!(
+        val(&o::inst_monad_option_seq_right_lam(
+            &some(n(1)),
+            thunk(Some(9))
+        )),
+        Some(9)
+    );
+    assert_eq!(
+        val(&o::inst_alternative_option_or_else_lam(
+            &n(0),
+            thunk(Some(2))
+        )),
+        Some(2)
+    );
+    assert_eq!(
+        val(&o::inst_alternative_option_or_else_lam(
+            &some(n(3)),
+            thunk(Some(2))
+        )),
+        Some(3)
+    );
+    assert_eq!(o::inst_alternative_option_failure_lam().unbox(), Some(0));
+    assert_eq!(
+        val(&o::inst_functor_option_map_const_lam(n(7), some(n(1)))),
+        Some(7)
+    );
+    assert_eq!(
+        o::inst_monad_except_of_unit_option_throw_lam(n(0)).unbox(),
+        Some(0)
+    );
+    // `String.Pos.Raw` arithmetic: `'é'` is 2 bytes, `'€'` 3, `'😀'` 4; `"héllo"` 6.
+    let nat = |o: Obj| Nat::from_obj(o).to_small().unwrap();
+    assert_eq!(nat(pr::inst_hadd_raw_char_lam(&n(3), 'é' as u32)), 5);
+    assert_eq!(nat(pr::inst_hadd_char_raw_lam('€' as u32, &n(1))), 4);
+    assert_eq!(nat(pr::inst_hsub_raw_char_lam(&n(10), '😀' as u32)), 6);
+    assert_eq!(nat(pr::inst_hsub_raw_char_lam(&n(1), '😀' as u32)), 0);
+    let hello = s("héllo").into_obj();
+    assert_eq!(nat(pr::inst_hadd_raw_string_lam(&n(1), &hello)), 7);
+    assert_eq!(nat(pr::inst_hadd_string_raw_lam(&hello, &n(2))), 8);
+    assert_eq!(nat(pr::inst_hsub_raw_string_lam(&n(9), &hello)), 3);
+    // `Repr Nat`, `Nat.reprArray`'s loop, `Functor List`'s `mapConst`.
+    let text = |o: Obj| {
+        let f = lean_types::init::data::format::basic::Format::from_obj(o);
+        slean_init::core_data::init::data::format::basic::pretty(
+            f,
+            &Nat::small(120),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .as_str()
+        .to_string()
+    };
+    assert_eq!(text(r::inst_repr_nat_lam(n(42), &n(0))), "42");
+    let l = |xs: Vec<Obj>| List::from_vec(xs).into_obj();
+    let out = r::list_map_tr_loop_usize_repr_spec(l(vec![n(3), n(20)]), l(vec![s("x").into_obj()]));
+    let out: Vec<String> = List::<Obj>::from_obj(out)
+        .iter()
+        .map(|x| LString::cast_ref(x).as_str().to_string())
+        .collect();
+    assert_eq!(out, ["x", "3", "20"]);
+    let k = lc::list_inst_functor_map_const_lam(n(7), l(vec![n(1), n(2), n(3)]));
+    let k: Vec<usize> = List::<Obj>::from_obj(k)
+        .iter()
+        .map(|x| x.unbox().unwrap())
+        .collect();
+    assert_eq!(k, [7, 7, 7]);
+}

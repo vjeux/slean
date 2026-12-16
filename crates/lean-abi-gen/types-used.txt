@@ -9,6 +9,10 @@ Bind
 BitVec
 ByteArray.Iterator
 Coe
+CoeHTC
+CoeHTCT
+CoeOTC
+CoeTC
 CoeOut
 EStateM.Result
 EmptyCollection

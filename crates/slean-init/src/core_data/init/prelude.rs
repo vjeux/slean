@@ -1503,3 +1503,121 @@ pub fn e_state_m_bind(x: lean_obj::Obj, f: lean_obj::Obj, s: lean_obj::Obj) -> E
         Err(r) => r,
     })
 }
+
+// ---- spec 002 FR28: the prelude functions slean's Rust calls (until now through forwarders) ----
+
+/// `id a`.
+pub fn id(a: &lean_obj::Obj) -> lean_obj::Obj {
+    a.clone()
+}
+
+/// `Function.const β a b`: `a`.
+pub fn function_const(a: &lean_obj::Obj, _b: &lean_obj::Obj) -> lean_obj::Obj {
+    a.clone()
+}
+
+/// `Function.comp f g x`: `f (g x)`.
+pub fn function_comp(f: lean_obj::Obj, g: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    let gx = Closure::cast_ref(&g).apply1(x);
+    Closure::cast_ref(&f).apply1(gx)
+}
+
+/// `EStateM.get s`: `Result.ok s s`.
+pub fn estate_m_get(s: lean_obj::Obj) -> EStateResult<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> {
+    EStateResult::ok(s.clone(), s)
+}
+
+/// `ReaderT.read r`: `pure r` in the base monad.
+pub fn reader_t_read(monad: Monad<lean_obj::Obj>, r: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    let pure = monad.to_applicative().to_pure().pure().clone();
+    Closure::cast_ref(&pure).apply2(lean_obj::Obj::boxed(0), r.clone())
+}
+
+/// `liftM x` (`monadLift`): the `MonadLiftT` instance (its one field, `monadLift`) applied.
+pub fn lift_m(
+    inst: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    Closure::cast_ref(inst.as_obj()).apply2(lean_obj::Obj::boxed(0), x)
+}
+
+/// `instMonadLiftT m`: `⟨fun x => x⟩`.
+pub fn inst_monad_lift_t() -> lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj> {
+    use lean_obj::closure::Closure;
+    let lift = Closure::from_fn(2, |mut a| a.pop().expect("x"));
+    lean_types::init::prelude::MonadLiftT::from_obj(lift.into_obj())
+}
+
+/// `modify f`: `modifyGet fun s => (PUnit.unit, f s)`.
+pub fn modify(
+    inst: lean_types::init::prelude::MonadState<lean_obj::Obj>,
+    f: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::MonadStateApi as _;
+    use lean_types::{Prod, ProdApi as _};
+    let k = Closure::from_fn_with(vec![f], 1, |c, mut a| {
+        let fs = Closure::cast_ref(&c[0]).apply1(a.pop().expect("s"));
+        Prod::<lean_obj::Obj, lean_obj::Obj>::new(lean_obj::Obj::boxed(0), fs).into_obj()
+    });
+    Closure::cast_ref(inst.modify_get()).apply2(lean_obj::Obj::boxed(0), k.into_obj())
+}
+
+/// `List.map f as`.
+pub fn list_map(f: lean_obj::Obj, xs: List<lean_obj::Obj>) -> List<lean_obj::Obj> {
+    use lean_obj::closure::Closure;
+    let f = Closure::cast_ref(&f);
+    List::from_vec(xs.iter().map(|x| f.apply1(x.clone())).collect())
+}
+
+/// `Option.map f o`.
+pub fn option_map(f: lean_obj::Obj, o: LOption<lean_obj::Obj>) -> LOption<lean_obj::Obj> {
+    use lean_obj::closure::Closure;
+    match o.get() {
+        Some(a) => LOption::some(Closure::cast_ref(&f).apply1(a.clone())),
+        None => LOption::none(),
+    }
+}
+
+/// `Bool.decEq a b`.
+pub fn bool_dec_eq(a: bool, b: bool) -> bool {
+    a == b
+}
+
+/// `instDecidableEqString a b` (`String.decEq`).
+pub fn inst_decidable_eq_string(a: &LString, b: &LString) -> bool {
+    a.as_bytes() == b.as_bytes()
+}
+
+/// `instDecidableEqRaw a b`: `String.Pos.Raw`'s equality, of the byte indices.
+pub fn inst_decidable_eq_raw(a: &PosRaw, b: &PosRaw) -> bool {
+    a.byte_idx() == b.byte_idx()
+}
+
+/// `Lean.Macro.withFreshMacroScope x`: `x` run with the state's `macroScope` as the context's
+/// `currMacroScope`, the state's then incremented.
+pub fn macro_with_fresh_macro_scope(
+    x: lean_obj::Obj,
+    ctx: &MacroContext,
+    st: MacroState,
+) -> EStateResult<MacroException, MacroState, lean_obj::Obj> {
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::StateApi as _;
+    let fresh = st.macro_scope().clone();
+    let st = st.with_macro_scope(fresh.add(&Nat::small(1)));
+    let ctx = ctx.clone().with_curr_macro_scope(fresh);
+    EStateResult::from_obj(Closure::cast_ref(&x).apply2(ctx.into_obj(), st.into_obj()))
+}
+
+/// `instMaxUInt32`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+pub fn inst_max_uint32_lam(x: u32, y: u32) -> u32 {
+    if x <= y { y } else { x }
+}
+
+/// `instMinUInt32`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+pub fn inst_min_uint32_lam(x: u32, y: u32) -> u32 {
+    if x <= y { x } else { y }
+}

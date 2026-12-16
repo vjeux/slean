@@ -30,3 +30,34 @@ pub fn inst_to_format_pos_raw_lam(p: lean_obj::Obj) -> lean_obj::Obj {
     let digits = crate::core_data::init::data::repr::nat_repr_fast(lean_obj::Nat::from_obj(p));
     Format::text(digits).into_obj()
 }
+
+/// `List.format xs`: `"[]"`, or the elements' formats in a `sbracket`, `,` and a line between
+/// them.
+fn list_format(
+    inst: lean_types::init::data::format::basic::ToFormat<lean_obj::Obj>,
+    xs: lean_types::List<lean_obj::Obj>,
+) -> Format {
+    use crate::core_data::init::data::format::basic::{join_sep, sbracket};
+    use lean_types::ListApi as _;
+    if xs.is_nil() {
+        return Format::text(LString::new("[]"));
+    }
+    let sep = Format::append(Format::text(LString::new(",")), Format::line());
+    sbracket(join_sep(inst, xs, sep))
+}
+
+/// `instance [ToFormat α] : ToFormat (Array α)`: `format a := "#" ++ format a.toList` (a
+/// `ToFormat` is its `format`).
+pub fn inst_to_format_array(
+    inst: lean_types::init::data::format::basic::ToFormat<lean_obj::Obj>,
+) -> lean_types::init::data::format::basic::ToFormat<lean_obj::LArray<lean_obj::Obj>> {
+    use lean_types::ListApi as _;
+    use lean_types::init::data::format::basic::ToFormat;
+    let f = lean_obj::closure::Closure::from_fn_with(vec![inst.into_obj()], 1, |c, mut a| {
+        let arr = lean_obj::LArray::<lean_obj::Obj>::from_obj(a.pop().expect("an array"));
+        let list = lean_types::List::from_vec(arr.iter().cloned().collect());
+        let inst = ToFormat::<lean_obj::Obj>::cast_ref(&c[0]).clone();
+        Format::append(Format::text(LString::new("#")), list_format(inst, list)).into_obj()
+    });
+    ToFormat::from_obj(f.into_obj())
+}

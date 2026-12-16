@@ -25,3 +25,30 @@ pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
 pub fn string_is_empty_impl(s: LString) -> bool {
     s.as_bytes().is_empty()
 }
+
+// ---- The compiled lambdas of the `String.Pos.Raw`/`Slice` arithmetic instances
+// (Init/Data/String/Defs.lean), untyped as compiled lambdas are: a raw position is its byte index
+// (a `Nat`), a slice's size is `endExclusive - startInclusive`. ----
+
+/// A slice's `utf8ByteSize`.
+fn slice_size(s: &lean_obj::Obj) -> Nat {
+    let s = Slice::cast_ref(s);
+    let start = Nat::cast_ref(s.start_inclusive().as_obj());
+    let end = Nat::cast_ref(s.end_exclusive().as_obj());
+    end.sub(start)
+}
+
+/// `String.instHAddRawSlice`'s `p + s` (`_lam_0`): `⟨p.byteIdx + s.utf8ByteSize⟩`.
+pub fn inst_hadd_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
+    Nat::cast_ref(p).add(&slice_size(s)).into_obj()
+}
+
+/// `String.instHAddSliceRaw`'s `s + p` (`_lam_0`): `⟨s.utf8ByteSize + p.byteIdx⟩`.
+pub fn inst_hadd_slice_raw_lam(s: &lean_obj::Obj, p: &lean_obj::Obj) -> lean_obj::Obj {
+    slice_size(s).add(Nat::cast_ref(p)).into_obj()
+}
+
+/// `String.instHSubRawSlice`'s `p - s` (`_lam_0`): `⟨p.byteIdx - s.utf8ByteSize⟩`.
+pub fn inst_hsub_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
+    Nat::cast_ref(p).sub(&slice_size(s)).into_obj()
+}

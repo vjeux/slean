@@ -1273,6 +1273,172 @@ Std.DTreeMap.Internal.Impl.Const.get? = core_data::lean_std::data::d_tree_map::i
 Std.DTreeMap.Internal.Impl.forInStep = core_data::lean_std::data::d_tree_map::internal::queries::impl_for_in_step
 # Std.Data.DHashMap.Internal.AssocList.Basic's `getD` (perf-meta, for frontend)
 Std.DHashMap.Internal.AssocList.getD = core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_get_d
+
+# -- core_data: the Init and Std functions slean's Rust calls (spec 002 FR28: a pure-Rust link) --
+# Init.Prelude (Init/Prelude.lean)
+id = core_data::init::prelude::id
+Function.const = core_data::init::prelude::function_const
+Function.comp = core_data::init::prelude::function_comp
+EStateM.get = core_data::init::prelude::estate_m_get
+ReaderT.read = core_data::init::prelude::reader_t_read
+liftM = core_data::init::prelude::lift_m
+instMonadLiftT = core_data::init::prelude::inst_monad_lift_t
+modify = core_data::init::prelude::modify
+List.map = core_data::init::prelude::list_map
+Option.map = core_data::init::prelude::option_map
+Bool.decEq = core_data::init::prelude::bool_dec_eq
+instDecidableEqString = core_data::init::prelude::inst_decidable_eq_string
+instDecidableEqRaw = core_data::init::prelude::inst_decidable_eq_raw
+Lean.Macro.withFreshMacroScope = core_data::init::prelude::macro_with_fresh_macro_scope
+
+# Init.Coe (Init/Coe.lean)
+instCoeTCOfCoe_1 = core_data::init::coe::inst_coe_tc_of_coe_1
+instCoeOTCOfCoeTC = core_data::init::coe::inst_coe_otc_of_coe_tc
+instCoeHTCOfCoeOTC = core_data::init::coe::inst_coe_htc_of_coe_otc
+instCoeHTCTOfCoeHTC = core_data::init::coe::inst_coe_htct_of_coe_htc
+
+# Init.Control.State (Init/Control/State.lean)
+instMonadStateOfStateTOfMonad = core_data::init::control::state::inst_monad_state_of_state_t_of_monad
+
+# Init.Data.Option.Basic (Init/Data/Option/Basic.lean)
+Option.isSome = core_data::init::data::option::basic::option_is_some
+Option.bind = core_data::init::data::option::basic::option_bind
+Option.tryCatch = core_data::init::data::option::basic::option_try_catch
+
+# Init.Data.Ord.Basic (Init/Data/Ord/Basic.lean)
+compareLex = core_data::init::data::ord::basic::compare_lex
+lexOrd = core_data::init::data::ord::basic::lex_ord
+
+# Init.Data.ToString.Basic (Init/Data/ToString/Basic.lean)
+instToStringUInt8._lam_0 = core_data::init::data::to_string::basic::inst_to_string_uint8_lam
+
+# Init.Control.Reader (Init/Control/Reader.lean)
+ReaderT.instAlternativeOfMonad = core_data::init::control::reader::reader_t_inst_alternative_of_monad
+
+# Init.Data.Array.Basic (Init/Data/Array/Basic.lean)
+Array.map = core_data::init::data::array::basic::array_map
+Array.singleton = core_data::init::data::array::basic::array_singleton
+Array.isEqvAux = core_data::init::data::array::basic::array_is_eqv_aux
+Array.instBEq = core_data::init::data::array::basic::array_inst_beq
+Array.instBEq._redArg._lam_0 = core_data::init::data::array::basic::array_inst_beq_lam
+
+# Init.Data.Format.Basic (Init/Data/Format/Basic.lean)
+Std.Format.joinSep = core_data::init::data::format::basic::join_sep
+
+# Init.Data.Format.Instances (Init/Data/Format/Instances.lean)
+instToFormatArray = core_data::init::data::format::instances::inst_to_format_array
+
+# Init.Data.List.Basic (Init/Data/List/Basic.lean)
+List.mapTR = core_data::init::data::list::basic::list_map_tr
+List.mapTR.loop = core_data::init::data::list::basic::list_map_tr_loop
+
+# Init.Data.Repr (Init/Data/Repr.lean)
+Bool.repr = core_data::init::data::repr::bool_repr
+Prod.repr = core_data::init::data::repr::prod_repr
+instReprTupleOfRepr = core_data::init::data::repr::inst_repr_tuple_of_repr
+instReprProdOfReprTuple = core_data::init::data::repr::inst_repr_prod_of_repr_tuple
+
+# Init.Data.String.Basic (Init/Data/String/Basic.lean)
+String.Slice.Pos.get! = core_data::init::data::string::slice::slice_pos_get_bang
+String.Slice.Pos.next! = core_data::init::data::string::slice::slice_pos_next_bang
+String.Slice.pos! = core_data::init::data::string::slice::slice_pos_bang
+
+# Init.Data.String.Slice (Init/Data/String/Slice.lean)
+String.Slice.beq = core_data::init::data::string::slice::slice_beq
+String.Slice.toString = core_data::init::data::string::basic::string_slice_copy
+
+# Init.Meta.Defs (Init/Meta/Defs.lean)
+Lean.isIdRest = core_data::init::data::to_string::name::is_id_rest
+Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil = core_data::init::meta::defs::inst_quote_of_coe_htct
+
+# -- core_data: compiled lambdas the generated instances close over (spec 002 FR28; un-translated by 4a9355ac7), ported from their instances' source --
+Bool.instMax._lam_0 = core_data::init::data::bool::bool_inst_max_lam
+Bool.instMin._lam_0 = core_data::init::data::bool::bool_inst_min_lam
+instHashableBool._lam_0 = core_data::init::data::hashable::inst_hashable_bool_lam
+instHashableInt._lam_0 = core_data::init::data::hashable::inst_hashable_int_lam
+instHashablePEmpty._lam_0 = core_data::init::data::hashable::inst_hashable_pempty_lam
+instHashablePUnit._lam_0 = core_data::init::data::hashable::inst_hashable_punit_lam
+instHashableUInt64._lam_0 = core_data::init::data::hashable::inst_hashable_uint64_lam
+List.instFunctor._lam_0 = core_data::init::data::list::control::list_inst_functor_map_const_lam
+instAlternativeOption._lam_0 = core_data::init::data::option::basic::inst_alternative_option_failure_lam
+instAlternativeOption._lam_1 = core_data::init::data::option::basic::inst_alternative_option_or_else_lam
+instFunctorOption._lam_0 = core_data::init::data::option::basic::inst_functor_option_map_const_lam
+instMonadExceptOfUnitOption._lam_0 = core_data::init::data::option::basic::inst_monad_except_of_unit_option_throw_lam
+instMonadOption._lam_0 = core_data::init::data::option::basic::inst_monad_option_pure_lam
+instMonadOption._lam_1 = core_data::init::data::option::basic::inst_monad_option_seq_lam
+instMonadOption._lam_2 = core_data::init::data::option::basic::inst_monad_option_seq_left_lam
+instMonadOption._lam_3 = core_data::init::data::option::basic::inst_monad_option_seq_right_lam
+instOrdChar._lam_0 = core_data::init::data::ord::basic::inst_ord_char_lam
+instOrdInt._lam_0 = core_data::init::data::ord::basic::inst_ord_int_lam
+instOrdOrdering._lam_0 = core_data::init::data::ord::basic::inst_ord_ordering_lam
+List.mapTR.loop._at_._private.Init.Data.Repr.0.Nat.reprArray.spec_0 = core_data::init::data::repr::list_map_tr_loop_usize_repr_spec
+instReprNat._lam_0 = core_data::init::data::repr::inst_repr_nat_lam
+String.instHAddRawSlice._lam_0 = core_data::init::data::string::defs::inst_hadd_raw_slice_lam
+String.instHAddSliceRaw._lam_0 = core_data::init::data::string::defs::inst_hadd_slice_raw_lam
+String.instHSubRawSlice._lam_0 = core_data::init::data::string::defs::inst_hsub_raw_slice_lam
+String.instHAddCharRaw._lam_0 = core_data::init::data::string::pos_raw::inst_hadd_char_raw_lam
+String.instHAddRawChar._lam_0 = core_data::init::data::string::pos_raw::inst_hadd_raw_char_lam
+String.instHSubRawChar._lam_0 = core_data::init::data::string::pos_raw::inst_hsub_raw_char_lam
+String.instHAddRaw._lam_0 = core_data::init::data::string::pos_raw::inst_hadd_string_raw_lam
+String.instHAddRaw_1._lam_0 = core_data::init::data::string::pos_raw::inst_hadd_raw_string_lam
+String.instHSubRaw._lam_0 = core_data::init::data::string::pos_raw::inst_hsub_raw_string_lam
+String.Slice.instHAppend._lam_0 = core_data::init::data::string::slice::slice_inst_happend_lam
+String.Slice.instToFormat._lam_0 = core_data::init::data::string::slice::slice_inst_to_format_lam
+instToStringChar._lam_0 = core_data::init::data::to_string::basic::inst_to_string_char_lam
+instToStringPUnit._lam_0 = core_data::init::data::to_string::basic::inst_to_string_punit_lam
+instToStringUInt64._lam_0 = core_data::init::data::to_string::basic::inst_to_string_uint64_lam
+instToStringUSize._lam_0 = core_data::init::data::to_string::basic::inst_to_string_usize_lam
+instToStringByteArray._lam_0 = core_data::init::data::to_string::extra::inst_to_string_byte_array_lam
+Lean.TSyntax.instCoeIdentTerm._lam_0 = core_data::init::meta::defs::tsyntax_inst_coe_ident_term_lam
+Lean.instQuoteStringStrLitKind._lam_0 = core_data::init::meta::defs::inst_quote_string_lam
+instMaxUInt32._lam_0 = core_data::init::prelude::inst_max_uint32_lam
+instMinUInt32._lam_0 = core_data::init::prelude::inst_min_uint32_lam
+
+# Init.Data.Array.BasicAux (Init/Data/Array/BasicAux.lean)
+_private.Init.Data.Array.BasicAux.0.mapMonoMImp.go = core_data::init::data::array::basic_aux::map_mono_m_imp_go
+
+# Init.Data.Array.QSort.Basic (Init/Data/Array/QSort/Basic.lean)
+Array.qsort._redArg = core_data::init::data::array::q_sort::basic::array_qsort_red_arg
+
+# Init.Data.Array.Subarray (Init/Data/Array/Subarray.lean)
+Subarray.get._redArg = core_data::init::data::array::subarray::subarray_get_red_arg
+
+# Init.Data.Array.Subarray.Split (Init/Data/Array/Subarray/Split.lean)
+Subarray.drop._redArg = core_data::init::data::array::subarray::split::subarray_drop_red_arg
+
+# Init.Data.ByteArray.Basic (Init/Data/ByteArray/Basic.lean)
+ByteArray.toList = core_data::init::data::byte_array::basic::byte_array_to_list
+
+# Init.Data.List.Impl (Init/Data/List/Impl.lean)
+_private.Init.Data.List.Impl.0.List.flatMapTR.go = core_data::init::data::list::r#impl::list_flat_map_tr_go
+
+# Init.Data.OfScientific (Init/Data/OfScientific.lean)
+Float.ofScientific = core_data::init::data::of_scientific::float_of_scientific
+Float.ofNat = core_data::init::data::of_scientific::float_of_nat
+Float32.ofScientific = core_data::init::data::of_scientific::float32_of_scientific
+Float32.ofNat = core_data::init::data::of_scientific::float32_of_nat
+
+# Init.Data.Ord.Array (Init/Data/Ord/Array.lean)
+Array.compareLex.go._redArg = core_data::init::data::ord::array::array_compare_lex_go_red_arg
+
+# Init.Data.String.Length (Init/Data/String/Length.lean): `String.length`'s boxed form, over the
+# runtime's `lean_string_length` (spec 016 FR35)
+Init.Data.String.Length = module
+
+# Init.Data.String.Modify (Init/Data/String/Modify.lean)
+String.Internal.capitalizeImpl = core_data::init::data::string::modify::string_capitalize_impl
+
+# Std.Data.DTreeMap.Internal.Operations (Std/Data/DTreeMap/Internal/Operations.lean)
+Std.DTreeMap.Internal.Impl.filter._redArg = core_data::lean_std::data::d_tree_map::internal::operations::impl_filter_red_arg
+
+# Std.Data.TreeMap.Basic (Std/Data/TreeMap/Basic.lean)
+Std.TreeMap.isEmpty = core_data::lean_std::data::tree_map::basic::tree_map_is_empty
+Std.TreeMap.toList = core_data::lean_std::data::tree_map::basic::tree_map_to_list
+
+# Std.Data.TreeSet.Basic (Std/Data/TreeSet/Basic.lean)
+Std.TreeSet.isEmpty = core_data::lean_std::data::tree_set::basic::tree_set_is_empty
+Std.TreeSet.toList = core_data::lean_std::data::tree_set::basic::tree_set_to_list
+
 # ---- arith (perf-kernel): Init.Data.{Nat,Int,Fin,UInt,SInt,BitVec,Rat,Float}.* ----
 # Init.Data.BitVec.Basic
 BitVec.abs = arith::init::data::bit_vec::basic::abs
@@ -2184,7 +2350,6 @@ StateT.instMonad._redArg._lam_0 = gen_constants::d_l_statet_instmonad_redarg_lam
 StateT.instMonad._redArg._lam_9 = gen_constants::d_l_statet_instmonad_redarg_lam_9
 StateT.instMonadExceptOf._redArg._lam_2 = gen_constants::d_l_statet_instmonadexceptof_redarg_lam_2
 StateT.instMonadExceptOf._redArg._lam_3 = gen_constants::d_l_statet_instmonadexceptof_redarg_lam_3
-instMonadStateOfStateTOfMonad._redArg = gen_constants::d_l_instmonadstateofstatetofmonad_redarg
 StateT.instMonad._redArg._lam_1 = gen_constants::d_l_statet_instmonad_redarg_lam_1
 StateRefT'.instAlternativeOfMonad._redArg._lam_0 = gen_constants::d_l_statereft_x27_instalternativeofmonad_redarg_lam_0
 StateRefT'.instAlternativeOfMonad._redArg._lam_1 = gen_constants::d_l_statereft_x27_instalternativeofmonad_redarg_lam_1
@@ -2210,12 +2375,37 @@ Array.insertIdx._auto_1 = gen_constants::c_l_array_insertidx_auto_1
 Array.swapAt._auto_1 = gen_constants::c_l_array_swapat_auto_1
 Array.swap._auto_1 = gen_constants::c_l_array_swap_auto_1
 Array.swap._auto_3 = gen_constants::c_l_array_swap_auto_3
+Array.qpartition._auto_1 = gen_constants::c_l_array_qpartition_auto_1
+Array.qpartition._auto_3 = gen_constants::c_l_array_qpartition_auto_3
+Array.qpartition._auto_5 = gen_constants::c_l_array_qpartition_auto_5
+Array.qsort._auto_1 = gen_constants::c_l_array_qsort_auto_1
+_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_2
+_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_4
+_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_6
+_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_2
+_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_4
+_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6 = gen_constants::c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_6
+Array.toSubarray._redArg = gen_constants::d_l_array_tosubarray_redarg
 BitVec.nil = gen_constants::c_l_bitvec_nil
 BitVec.toHex._boxed_const_1 = gen_constants::c_l_bitvec_tohex_boxed_const_1
 Bool.instLE = gen_constants::c_l_bool_instle
 Bool.instLT = gen_constants::c_l_bool_instlt
 Bool.instMax = gen_constants::c_l_bool_instmax
 Bool.instMin = gen_constants::c_l_bool_instmin
+# pending (generated constants, off until their landing gate): ByteArray.instAppend = gen_constants::c_l_bytearray_instappend
+# pending (generated constants, off until their landing gate): ByteArray.instBEq = gen_constants::c_l_bytearray_instbeq
+ByteArray.instEmptyCollection = gen_constants::c_l_bytearray_instemptycollection
+# pending (generated constants, off until their landing gate): ByteArray.instGetElemNatUInt8LtSize = gen_constants::c_l_bytearray_instgetelemnatuint8ltsize
+# pending (generated constants, off until their landing gate): ByteArray.instGetElemUSizeUInt8LtNatValToFinSize = gen_constants::c_l_bytearray_instgetelemusizeuint8ltnatvaltofinsize
+# pending (generated constants, off until their landing gate): ByteArray.instHashable = gen_constants::c_l_bytearray_insthashable
+ByteArray.instInhabited = gen_constants::c_l_bytearray_instinhabited
+ByteArray.instInhabitedIterator = gen_constants::c_l_bytearray_instinhabitediterator
+ByteArray.instInhabitedIterator.default = gen_constants::c_l_bytearray_instinhabitediterator_default
+# pending (generated constants, off until their landing gate): ByteArray.instSizeOfIterator = gen_constants::c_l_bytearray_instsizeofiterator
+ByteArray.get._auto_1 = gen_constants::c_l_bytearray_get_auto_1
+ByteArray.set._auto_1 = gen_constants::c_l_bytearray_set_auto_1
+ByteArray.uget._auto_1 = gen_constants::c_l_bytearray_uget_auto_1
+ByteArray.uset._auto_1 = gen_constants::c_l_bytearray_uset_auto_1
 Float.Model.inf = gen_constants::c_l_float_model_inf
 Float.Model.instAdd = gen_constants::c_l_float_model_instadd
 Float.Model.instBEq = gen_constants::c_l_float_model_instbeq
@@ -2332,6 +2522,44 @@ _private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9 = gen_const
 _private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5 = gen_constants::c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5
 Nat.Internal.Linear.fixedVar = gen_constants::c_l_nat_internal_linear_fixedvar
 Nat.Internal.Linear.hugeFuel = gen_constants::c_l_nat_internal_linear_hugefuel
+Float32.exactlyRepresentablePowersOfTen = gen_constants::c_l_float32_exactlyrepresentablepowersoften
+Float.exactlyRepresentablePowersOfTen = gen_constants::c_l_float_exactlyrepresentablepowersoften
+# pending (generated constants, off until their landing gate): instOfScientificFloat = gen_constants::c_l_instofscientificfloat
+# pending (generated constants, off until their landing gate): instOfScientificFloat32 = gen_constants::c_l_instofscientificfloat32
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_1 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_1
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_10 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_10
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_11 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_11
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_2 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_2
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_3 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_3
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_4 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_4
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_5 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_5
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_6 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_6
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_7 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_7
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_8 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_8
+Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_9 = gen_constants::c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_9
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_1 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_1
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_10 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_10
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_11 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_11
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_12 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_12
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_13 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_13
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_14 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_14
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_15 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_15
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_16 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_16
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_17 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_17
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_18 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_18
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_19 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_19
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_2 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_2
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_20 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_20
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_21 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_21
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_22 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_22
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_23 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_23
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_3 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_3
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_4 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_4
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_5 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_5
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_6 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_6
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_7 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_7
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_8 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_8
+Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_9 = gen_constants::c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_9
 instAlternativeOption = gen_constants::c_l_instalternativeoption
 instFunctorOption = gen_constants::c_l_instfunctoroption
 instMonadExceptOfUnitOption = gen_constants::c_l_instmonadexceptofunitoption
@@ -3230,7 +3458,6 @@ tacticGet_elem_tactic_extensible = gen_constants::c_l_tacticget_elem_tactic_exte
 tacticGet_elem_tactic_trivial = gen_constants::c_l_tacticget_elem_tactic_trivial
 Lean.Parser.Tactic.tacticNext_=>_ = gen_constants::c_l_lean_parser_tactic_tacticnext_x3d_x3e
 Std.DHashMap.Internal.Raw₀.Const.getD._redArg = gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg
-Std.DTreeMap.Internal.Impl.filter._redArg = gen_constants::d_l_std_dtreemap_internal_impl_filter_redarg
 Std.DTreeMap.Internal.Impl.link._redArg = gen_constants::d_l_std_dtreemap_internal_impl_link_redarg
 Std.DTreeMap.Internal.Impl.insertMin._redArg = gen_constants::d_l_std_dtreemap_internal_impl_insertmin_redarg
 Std.DTreeMap.Internal.Impl.insertMax._redArg = gen_constants::d_l_std_dtreemap_internal_impl_insertmax_redarg

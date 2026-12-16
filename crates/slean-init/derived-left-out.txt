@@ -2,6 +2,8 @@
 # kernel values have no Rust translation (closures, recursors, platform paths), and their
 # instance objects (spec 002 FR17): spec 016 FR46 generates them from their IR, closures over
 # the lambdas lean-derive writes.
+ByteArray.instInhabitedIterator
+ByteArray.instInhabitedIterator.default
 IO.FS.instInhabitedStream
 IO.FS.instInhabitedStream.default
 Lean.Macro.instInhabitedMethods

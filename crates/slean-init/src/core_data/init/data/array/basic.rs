@@ -45,7 +45,7 @@ pub fn array_repr(inst: Repr<Obj>, xs: LArray<Obj>) -> Format {
 
 /// A `Monad` instance's `pure` and `bind`, called as compiled code calls them (the erased type
 /// arguments boxed).
-struct Ops {
+pub(crate) struct Ops {
     inst: Obj,
 }
 
@@ -56,16 +56,26 @@ impl Ops {
         }
     }
 
+    /// The operations of the `Monad` instance `inst`.
+    pub(crate) fn from_obj(inst: Obj) -> Ops {
+        Ops { inst }
+    }
+
+    /// The `Monad` instance.
+    pub(crate) fn inst(&self) -> &Obj {
+        &self.inst
+    }
+
     fn monad(&self) -> &Monad<Obj> {
         Monad::cast_ref(&self.inst)
     }
 
-    fn pure(&self, a: Obj) -> Obj {
+    pub(crate) fn pure(&self, a: Obj) -> Obj {
         let p = self.monad().to_applicative().to_pure().pure();
         Closure::cast_ref(p).apply2(Obj::boxed(0), a)
     }
 
-    fn bind(&self, x: Obj, k: Closure) -> Obj {
+    pub(crate) fn bind(&self, x: Obj, k: Closure) -> Obj {
         let b = self.monad().to_bind().bind();
         Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
     }
@@ -367,4 +377,60 @@ pub fn list_foldl_append_list_spec_red_arg(acc: Obj, bs: Obj) -> Obj {
 /// `Array.appendList._redArg as bs`.
 pub fn array_append_list_red_arg(xs: Obj, bs: Obj) -> Obj {
     array_append_list(LArray::from_obj(xs), lean_types::List::from_obj(bs)).into_obj()
+}
+
+// ---- spec 002 FR28: Array functions slean's Rust calls ----
+
+/// `Array.map f as`: `f` applied to each element, in order (in place when `as` is exclusive).
+pub fn array_map(f: Obj, xs: LArray<Obj>) -> LArray<Obj> {
+    let f = Closure::cast_ref(&f);
+    let mut xs = xs;
+    {
+        let mut m = xs.make_mut();
+        for i in 0..m.len() {
+            let x = m.take(i);
+            m.set(i, f.apply1(x));
+        }
+    }
+    xs
+}
+
+/// `Array.singleton v`: `#[v]`.
+pub fn array_singleton(v: Obj) -> LArray<Obj> {
+    LArray::from_vec(vec![v])
+}
+
+/// `Array.isEqvAux xs ys p i`: `p xs[j] ys[j]` for every `j < i`, from `j = i - 1` down, stopping
+/// at the first `false`.
+pub fn array_is_eqv_aux(xs: &LArray<Obj>, ys: &LArray<Obj>, p: Obj, i: Nat) -> bool {
+    let p = Closure::cast_ref(&p);
+    let i = i
+        .to_small()
+        .unwrap_or(usize::MAX)
+        .min(xs.len())
+        .min(ys.len());
+    (0..i).rev().all(|j| {
+        p.apply2(xs.as_slice()[j].clone(), ys.as_slice()[j].clone())
+            .unbox()
+            == Some(1)
+    })
+}
+
+/// `Array.instBEq._redArg._lam_0 beq xs ys` (`fun xs ys => isEqv xs ys BEq.beq`): equal sizes
+/// and equal elements.
+pub fn array_inst_beq_lam(beq: Obj, xs: &Obj, ys: &Obj) -> u8 {
+    let (xs, ys) = (LArray::<Obj>::cast_ref(xs), LArray::<Obj>::cast_ref(ys));
+    (xs.len() == ys.len() && array_is_eqv_aux(xs, ys, beq, Nat::small(xs.len()))) as u8
+}
+
+lean_obj::import! {
+    pap fn p_inst_beq_lam_boxed() -> Closure = "l_Array_instBEq___redArg___lam__0___boxed" / 3;
+}
+
+/// `instance [BEq α] : BEq (Array α) := ⟨fun xs ys => isEqv xs ys BEq.beq⟩` (a `BEq` is its
+/// `beq`).
+pub fn array_inst_beq(
+    beq: lean_types::init::prelude::BEq<Obj>,
+) -> lean_types::init::prelude::BEq<LArray<Obj>> {
+    lean_types::init::prelude::BEq::from_obj(p_inst_beq_lam_boxed().apply1(beq.into_obj()))
 }

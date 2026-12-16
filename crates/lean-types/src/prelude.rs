@@ -5,7 +5,11 @@
 pub use crate::containers::{BoxedApi as _, ListApi as _, OptionApi as _, ProdApi as _};
 pub use crate::expr_data::ExprDataApi as _;
 pub use crate::generated::init::coe::CoeApi as _;
+pub use crate::generated::init::coe::CoeHTCApi as _;
+pub use crate::generated::init::coe::CoeHTCTApi as _;
+pub use crate::generated::init::coe::CoeOTCApi as _;
 pub use crate::generated::init::coe::CoeOutApi as _;
+pub use crate::generated::init::coe::CoeTCApi as _;
 pub use crate::generated::init::control::basic::AlternativeApi as _;
 pub use crate::generated::init::control::basic::ForMApi as _;
 pub use crate::generated::init::control::basic::MonadControlApi as _;

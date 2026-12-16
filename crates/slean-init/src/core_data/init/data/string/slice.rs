@@ -190,3 +190,75 @@ pub fn subslice_bang(
         ),
     ))
 }
+
+// ---- spec 002 FR28: slice functions slean's Rust calls ----
+
+/// `String.Slice.Pos.get! pos` (Init/Data/String/Basic.lean): the character at `pos`; at the end,
+/// the panic and `'A'` (`Char`'s default).
+pub fn slice_pos_get_bang(s: &Slice, p: &SlicePos) -> char {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i < b.len() {
+        return char_at(b, i);
+    }
+    let d = lean_obj::lean_h::panic_fn_borrowed(
+        &lean_obj::Obj::boxed('A' as usize),
+        LString::new(
+            "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1111:29: Cannot retrieve \
+             character at end position",
+        ),
+    );
+    d.unbox()
+        .and_then(|c| char::from_u32(c as u32))
+        .unwrap_or('A')
+}
+
+/// `String.Slice.Pos.next! pos` (Init/Data/String/Basic.lean): the position after its character;
+/// at the end, the panic and the start (`s.Pos`'s default).
+pub fn slice_pos_next_bang(s: &Slice, p: &SlicePos) -> SlicePos {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i < b.len() {
+        return SlicePos::from_obj(pos(next_off(b, i)));
+    }
+    SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
+        &pos(0),
+        LString::new(
+            "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:1498:29: Cannot advance the \
+             end position",
+        ),
+    ))
+}
+
+/// `String.Slice.pos! s off` (Init/Data/String/Basic.lean): `off` when it starts a character of
+/// `s` or is its end, else the panic and the start.
+pub fn slice_pos_bang(s: &Slice, off: &lean_types::init::prelude::PosRaw) -> SlicePos {
+    if pos_raw_is_valid_for_slice(s, off) {
+        return SlicePos::from_obj(off.as_obj().clone());
+    }
+    SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
+        &pos(0),
+        LString::new(
+            "PANIC at String.Slice.pos! Init.Data.String.Basic:1586:4: Offset is not at a valid \
+             UTF-8 character boundary",
+        ),
+    ))
+}
+
+/// `String.Slice.beq s₁ s₂`: the same bytes (`Internal.memcmpSlice` over equal sizes).
+pub fn slice_beq(a: &Slice, b: &Slice) -> bool {
+    bytes(a) == bytes(b)
+}
+
+/// `String.Slice.instHAppend`'s `s ++ t` (`_lam_0`): the string with the slice's text appended.
+pub fn slice_inst_happend_lam(s: lean_obj::Obj, t: &lean_obj::Obj) -> lean_obj::Obj {
+    let text = crate::core_data::init::data::string::basic::string_slice_copy(Slice::cast_ref(t));
+    LString::from_obj(s).append(text.as_str()).into_obj()
+}
+
+/// `String.Slice.instToFormat`'s `format s` (`_lam_0`): `Format.text s.copy`.
+pub fn slice_inst_to_format_lam(s: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let text = crate::core_data::init::data::string::basic::string_slice_copy(Slice::cast_ref(s));
+    Format::text(text).into_obj()
+}

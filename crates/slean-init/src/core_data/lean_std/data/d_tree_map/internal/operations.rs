@@ -4,7 +4,8 @@
 //! closure itself.
 
 use lean_containers::tree_map::raw;
-use lean_obj::Obj;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
 use lean_types::init::data::ord::basic::Ord;
 use lean_types::lean_std::data::d_tree_map::internal::def::Impl;
 use lean_types::lean_std::data::d_tree_map::internal::operations::{RawView, SizedBalancedTree};
@@ -44,4 +45,12 @@ pub fn impl_max_view_bang(
     r: Impl<Obj, Obj>,
 ) -> RawView<Obj, Obj> {
     raw_view(raw::max_view(k, v, l.into_obj(), r.into_obj()))
+}
+
+/// `Std.DTreeMap.Internal.Impl.filter f t` (`_redArg`): the bindings for which `f k v` holds, in a
+/// tree linked as Lean's (`link`/`link2` of the filtered subtrees, `f` asked of each node before
+/// its subtrees).
+pub fn impl_filter_red_arg(f: Obj, t: Obj) -> Obj {
+    let f = Closure::from_obj(f);
+    raw::filter(t, |k, v| f.apply2(k.clone(), v.clone()).unbox() == Some(1))
 }

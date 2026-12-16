@@ -40,3 +40,62 @@ pub fn inst_ord_nat_lam(a: &Obj, b: &Obj) -> u8 {
         GT
     }
 }
+
+/// `compareLex cmp₁ cmp₂ a b`: `cmp₁ a b`, then `cmp₂ a b` on a tie (`Ordering`: `lt` 0, `eq` 1,
+/// `gt` 2).
+pub fn compare_lex(cmp1: Obj, cmp2: Obj, a: Obj, b: Obj) -> u8 {
+    let r = Closure::cast_ref(&cmp1)
+        .apply2(a.clone(), b.clone())
+        .unbox()
+        .expect("an Ordering") as u8;
+    if r == 1 {
+        Closure::cast_ref(&cmp2)
+            .apply2(a, b)
+            .unbox()
+            .expect("an Ordering") as u8
+    } else {
+        r
+    }
+}
+
+lean_obj::import! {
+    pap fn p_compare_on_boxed() -> Closure = "l_compareOn___boxed" / 6;
+    pap fn p_compare_lex_boxed() -> Closure = "l_compareLex___boxed" / 6;
+}
+
+/// `lexOrd : Ord (α × β)`: `compareLex (compareOn Prod.fst) (compareOn Prod.snd)`, as the
+/// partial applications compiled code builds (an `Ord` is its `compare`).
+pub fn lex_ord(ord1: Ord<Obj>, ord2: Ord<Obj>) -> Ord<lean_types::Prod<Obj, Obj>> {
+    use lean_types::{Prod, ProdApi as _};
+    let fst = Closure::from_fn(1, |a| Prod::<Obj, Obj>::cast_ref(&a[0]).fst().clone());
+    let snd = Closure::from_fn(1, |a| Prod::<Obj, Obj>::cast_ref(&a[0]).snd().clone());
+    let e = || Obj::boxed(0);
+    let c1 = p_compare_on_boxed().apply(vec![e(), e(), ord1.into_obj(), fst.into_obj()]);
+    let c2 = p_compare_on_boxed().apply(vec![e(), e(), ord2.into_obj(), snd.into_obj()]);
+    Ord::from_obj(p_compare_lex_boxed().apply(vec![e(), e(), c1, c2]))
+}
+
+/// `Ordering`'s index (`lt` 0, `eq` 1, `gt` 2) of a comparison.
+fn ordering_index(o: std::cmp::Ordering) -> u8 {
+    match o {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}
+
+/// `instOrdChar`'s `compare` (`_lam_0`): the code points compared.
+pub fn inst_ord_char_lam(x: u32, y: u32) -> u8 {
+    ordering_index(x.cmp(&y))
+}
+
+/// `instOrdInt`'s `compare` (`_lam_0`).
+pub fn inst_ord_int_lam(x: &Obj, y: &Obj) -> u8 {
+    ordering_index(lean_obj::Int::cast_ref(x).cmp(lean_obj::Int::cast_ref(y)))
+}
+
+/// `instOrdOrdering`'s `compareOn Ordering.toCtorIdx` key (`_lam_0`): the constructor's index as
+/// a `Nat`.
+pub fn inst_ord_ordering_lam(x: u8) -> Obj {
+    Nat::small(x as usize).into_obj()
+}

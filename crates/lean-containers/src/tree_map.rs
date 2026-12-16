@@ -283,6 +283,90 @@ fn glue(l: Obj, r: Obj) -> Obj {
     }
 }
 
+/// `insertMin! k v t`: the tree `⟨k, v⟩ ++ t` (`k` below every key of `t`).
+fn insert_min(k: Obj, v: Obj, t: Obj) -> Obj {
+    if is_leaf(&t) {
+        return singleton(k, v);
+    }
+    let mut t = take(t);
+    let l = insert_min(k, v, t.l);
+    balance_l(&mut t.cell, t.k, t.v, l, t.r)
+}
+
+/// `insertMax! k v t`: the tree `t ++ ⟨k, v⟩` (`k` above every key of `t`).
+fn insert_max(k: Obj, v: Obj, t: Obj) -> Obj {
+    if is_leaf(&t) {
+        return singleton(k, v);
+    }
+    let mut t = take(t);
+    let r = insert_max(k, v, t.r);
+    balance_r(&mut t.cell, t.k, t.v, t.l, r)
+}
+
+/// `link! k v l r` (Operations.lean): the tree `l ++ ⟨k, v⟩ ++ r` (the keys of `l` below `k`,
+/// those of `r` above it), linked into the larger side's spine when the sizes are too far apart.
+fn link(k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
+    if is_leaf(&l) {
+        return insert_min(k, v, r);
+    }
+    if is_leaf(&r) {
+        return insert_max(k, v, l);
+    }
+    let (szl, szr) = (size(&l), size(&r));
+    if DELTA * szl < szr {
+        let mut r = take(r);
+        let rl = link(k, v, l, r.l);
+        balance_l(&mut r.cell, r.k, r.v, rl, r.r)
+    } else if DELTA * szr < szl {
+        let mut l = take(l);
+        let lr = link(k, v, l.r, r);
+        balance_r(&mut l.cell, l.k, l.v, l.l, lr)
+    } else {
+        inner(szl + 1 + szr, k, v, l, r)
+    }
+}
+
+/// `link2! l r` (Operations.lean): the tree `l ++ r` (the keys of `l` below those of `r`).
+fn link2(l: Obj, r: Obj) -> Obj {
+    if is_leaf(&l) {
+        return r;
+    }
+    if is_leaf(&r) {
+        return l;
+    }
+    let (szl, szr) = (size(&l), size(&r));
+    if DELTA * szl < szr {
+        let mut r = take(r);
+        let rl = link2(l, r.l);
+        balance_l(&mut r.cell, r.k, r.v, rl, r.r)
+    } else if DELTA * szr < szl {
+        let mut l = take(l);
+        let lr = link2(l.r, r);
+        balance_r(&mut l.cell, l.k, l.v, l.l, lr)
+    } else {
+        glue(l, r)
+    }
+}
+
+/// `Impl.filter f t` (Operations.lean): the bindings `keep` holds for, `keep` asked of a node
+/// before its subtrees are filtered, the node then linked between them (`link`) or dropped
+/// (`link2`).
+fn filter_aux(keep: &mut impl FnMut(&Obj, &Obj) -> bool, t: Obj) -> Obj {
+    if is_leaf(&t) {
+        return t;
+    }
+    let (_, k, v, _, _) = node(&t);
+    let keep_node = keep(k, v);
+    let t = take(t);
+    let l = filter_aux(keep, t.l);
+    let r = filter_aux(keep, t.r);
+    if keep_node {
+        link(t.k, t.v, l, r)
+    } else {
+        link2(l, r)
+    }
+}
+
 /// `Impl.erase k t`.
 fn erase_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: &K, t: Obj) -> Obj {
     if is_leaf(&t) {
@@ -474,6 +558,10 @@ pub mod raw {
     /// `maxView! k v l r`: the largest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
     pub fn max_view(k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
         super::max_view(&mut None, k, v, l, r)
+    }
+    /// `Impl.filter f t`: the bindings `keep` holds for, in the tree Lean's `filter` builds.
+    pub fn filter(t: Obj, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> Obj {
+        filter_aux(&mut keep, t)
     }
     /// `min?`'s key: the leftmost node's, in O(log n) (a fold for the first key visits every
     /// node).

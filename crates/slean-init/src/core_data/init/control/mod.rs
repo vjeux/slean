@@ -5,5 +5,6 @@ pub(crate) mod dict;
 pub mod except;
 pub mod id;
 pub mod option;
+pub mod reader;
 pub mod state;
 pub mod state_ref;

@@ -1,0 +1,27 @@
+//! Init/Data/Array/Subarray.lean (Lean 4, Apache 2.0) (spec 002 FR29). A `Subarray` (a
+//! one-field `Std.Slice` of `Std.Slice.Internal.SubarrayData`) is its `SubarrayData`:
+//! constructor 0 with `array`, `start` and `stop`.
+
+pub mod split;
+
+use lean_obj::{LArray, Nat, Obj, Value};
+
+/// A subarray's `array`, `start` and `stop`, borrowed.
+pub(crate) fn parts(s: &Obj) -> (&Obj, usize, usize) {
+    let c = s
+        .ctor()
+        .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+        .unwrap_or_else(|| panic!("Subarray: not a subarray: {s:?}"));
+    let idx = |o: &Obj| Nat::cast_ref(o).to_small().expect("a subarray bound");
+    (c.field(0), idx(c.field(1)), idx(c.field(2)))
+}
+
+/// `Subarray.get s i` (`_redArg`, both borrowed): `s.array[s.start + i]`.
+pub fn subarray_get_red_arg(s: &Obj, i: &Obj) -> Obj {
+    let (array, start, _) = parts(s);
+    let i = Nat::cast_ref(i).to_small().unwrap_or(usize::MAX);
+    LArray::<Obj>::cast_ref(array)
+        .get(start.saturating_add(i))
+        .unwrap_or_else(|| panic!("Subarray.get: index {i} out of bounds"))
+        .clone()
+}

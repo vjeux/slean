@@ -2130,3 +2130,28 @@ mod tests {
         }});
     }
 }
+
+/// `instance [Quote α k] [CoeHTCT (TSyntax k) (TSyntax [k'])] : Quote α k'`: `⟨fun a => quote a⟩`,
+/// the quotation coerced (`coe (quote a)`; a `Quote` is its `quote`, a `CoeHTCT` its `coe`).
+pub fn inst_quote_of_coe_htct(
+    _k: &Name,
+    _k2: &Name,
+    quote: lean_types::init::meta::defs::Quote<lean_obj::Obj>,
+    coe: lean_types::init::coe::CoeHTCT<TSyntax, TSyntax>,
+) -> lean_types::init::meta::defs::Quote<lean_obj::Obj> {
+    let f = Closure::from_fn_with(vec![quote.into_obj(), coe.into_obj()], 1, |c, mut a| {
+        let q = Closure::cast_ref(&c[0]).apply1(a.pop().expect("a"));
+        Closure::cast_ref(&c[1]).apply1(q)
+    });
+    lean_types::init::meta::defs::Quote::from_obj(f.into_obj())
+}
+
+/// `Lean.TSyntax.instCoeIdentTerm`'s coercion (`_lam_0`): the identifier itself.
+pub fn tsyntax_inst_coe_ident_term_lam(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// `Lean.instQuoteStringStrLitKind`'s `quote s` (`_lam_0`): `Syntax.mkStrLit s`.
+pub fn inst_quote_string_lam(val: lean_obj::Obj) -> lean_obj::Obj {
+    syntax_mk_str_lit(LString::from_obj(val), SourceInfo::none()).into_obj()
+}

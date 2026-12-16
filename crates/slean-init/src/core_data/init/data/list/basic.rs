@@ -64,3 +64,18 @@ pub fn list_range_loop(n: Nat, acc: List<Nat>) -> List<Nat> {
 pub fn list_range(n: Nat) -> List<Nat> {
     list_range_loop(n, List::nil())
 }
+
+/// `List.mapTR.loop f as acc`: `acc.reverse ++ as.map f`, `f` applied in order.
+pub fn list_map_tr_loop(f: Obj, xs: List<Obj>, acc: List<Obj>) -> List<Obj> {
+    let f = Closure::cast_ref(&f);
+    let mut out: Vec<Obj> = acc.iter().cloned().collect();
+    out.reverse();
+    out.extend(xs.iter().map(|x| f.apply1(x.clone())));
+    List::from_vec(out)
+}
+
+/// `List.mapTR f as` (`List.map`'s tail-recursive implementation): `as.map f`.
+pub fn list_map_tr(f: Obj, xs: List<Obj>) -> List<Obj> {
+    let f = Closure::cast_ref(&f);
+    List::from_vec(xs.iter().map(|x| f.apply1(x.clone())).collect())
+}

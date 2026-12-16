@@ -77,6 +77,11 @@ pub fn inst_to_string_uint32_lam_0(n: u32) -> LString {
     crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize))
 }
 
+/// `instToStringUInt8._lam_0 n`: `Nat.repr n.toNat` (decimal).
+pub fn inst_to_string_uint8_lam(n: u8) -> Obj {
+    crate::core_data::init::data::repr::nat_repr_fast(Nat::small(n as usize)).into_obj()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,4 +96,25 @@ mod tests {
         assert_eq!(inst_to_string_uint32_lam_0(7).as_str(), "7");
         assert_eq!(inst_to_string_uint32_lam_0(u32::MAX).as_str(), "4294967295");
     }
+}
+
+/// `instToStringChar`'s `toString c` (`_lam_0`): `String.singleton c`.
+pub fn inst_to_string_char_lam(c: u32) -> Obj {
+    let c = char::from_u32(c).unwrap_or('A');
+    LString::new("").push(c).into_obj()
+}
+
+/// `instToStringPUnit`'s `toString ()` (`_lam_0`): `"()"`.
+pub fn inst_to_string_punit_lam(_u: Obj) -> Obj {
+    LString::new("()").into_obj()
+}
+
+/// `instToStringUInt64`'s `toString n` (`_lam_0`): the decimal digits.
+pub fn inst_to_string_uint64_lam(n: u64) -> Obj {
+    LString::new(&n.to_string()).into_obj()
+}
+
+/// `instToStringUSize`'s `toString n` (`_lam_0`): the decimal digits.
+pub fn inst_to_string_usize_lam(n: usize) -> Obj {
+    LString::new(&n.to_string()).into_obj()
 }

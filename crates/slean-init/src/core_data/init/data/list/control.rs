@@ -150,3 +150,10 @@ pub fn list_for_in_prime_loop_lam(pure: Obj, inst: Obj, f: Obj, rest: &Obj, step
         (false, b) => for_in_loop(Monad::from_obj(inst), f, List::cast_ref(rest), b),
     }
 }
+
+/// `List.instFunctor`'s `mapConst a l` (`_lam_0`): `l.map (Function.const _ a)`, `a` once per
+/// element.
+pub fn list_inst_functor_map_const_lam(a: Obj, l: Obj) -> Obj {
+    let n = List::<Obj>::cast_ref(&l).len();
+    List::from_vec(vec![a; n]).into_obj()
+}

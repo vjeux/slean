@@ -35,7 +35,7 @@ lean_obj::import! {
     fn tactic_as_task_prime(m: &mut TacticM<'_>, t: Obj) -> Result<Obj, Exception> = "l_Lean_Elab_Tactic_TacticM_asTask_x27"(_, t, m..8);
     /// `List.forM as f` (Init's, generic).
     fn list_for_m(inst: Obj, xs: Obj, f: Obj) -> Obj = "l_List_forM"(_, inst, _, xs, f);
-    pap fn id_pap(e: Obj) -> Closure = "l_id" / 2;
+    pap fn id_pap(e: Obj) -> Closure = "l_id___boxed" / 2;
 }
 
 fn list(o: Obj) -> lean_types::List<Obj> {

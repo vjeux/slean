@@ -7,6 +7,7 @@ pub mod defs;
 pub mod extra;
 pub mod find_pos;
 pub mod iterate;
+pub mod modify;
 pub mod pattern;
 pub mod pos_raw;
 pub mod search;

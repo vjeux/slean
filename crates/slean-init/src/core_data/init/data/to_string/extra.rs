@@ -14,3 +14,11 @@ pub fn list_to_string(inst: ToString<Obj>, l: List<Obj>) -> LString {
         .collect();
     LString::new(&format!("[{}]", parts.join(", ")))
 }
+
+/// `instToStringByteArray`'s `toString bs` (`_lam_0`, over the closed `ToString UInt8`
+/// instance): `bs.toList.toString`, `[1, 2, 3]`.
+pub fn inst_to_string_byte_array_lam(inst: Obj, bs: &Obj) -> Obj {
+    let bytes = lean_obj::LByteArray::cast_ref(bs).as_slice();
+    let l = List::from_vec(bytes.iter().map(|&b| Obj::boxed(b as usize)).collect());
+    list_to_string(ToString::from_obj(inst), l).into_obj()
+}

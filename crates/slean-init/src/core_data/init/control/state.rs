@@ -381,3 +381,17 @@ pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj, s: Obj
     let attached = app_e1(&attach, app1(&x, s));
     Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, attached])
 }
+
+/// `instance [Monad m] : MonadStateOf σ (StateT σ m) := ⟨StateT.get, StateT.set, StateT.modifyGet⟩`
+/// (each a partial application over the base monad's dictionary, as compiled).
+pub fn inst_monad_state_of_state_t_of_monad(
+    monad: Monad<Obj>,
+) -> lean_types::init::prelude::MonadStateOf<Obj> {
+    let m = monad.into_obj();
+    let get = pap(p_get(), vec![erased(), erased(), m.clone()]);
+    let set = pap(p_set_boxed(), vec![erased(), erased(), m.clone()]);
+    let modify_get = pap(p_modify_get(), vec![erased(), erased(), m]);
+    lean_types::init::prelude::MonadStateOf::from_obj(
+        Obj::new_ctor(0, [get, set, modify_get], 0).finish(),
+    )
+}

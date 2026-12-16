@@ -6,6 +6,7 @@ pub mod byte_array;
 pub mod format;
 pub mod hashable;
 pub mod list;
+pub mod of_scientific;
 pub mod option;
 pub mod ord;
 pub mod random;

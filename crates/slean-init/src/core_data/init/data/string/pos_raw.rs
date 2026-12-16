@@ -1,6 +1,7 @@
 //! Init/Data/String/PosRaw.lean (Lean 4, Apache 2.0): the exported `String.Pos.Raw` subtraction
 //! and minimum (spec 002 FR29).
 
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 
 /// `String.Pos.Internal.subImpl p q` (`lean_string_pos_sub`): the truncated difference.
@@ -11,4 +12,53 @@ pub fn string_pos_sub_impl(p: PosRaw, q: PosRaw) -> PosRaw {
 /// `String.Pos.Raw.Internal.minImpl p q` (`lean_string_pos_min`).
 pub fn string_pos_min_impl(p: PosRaw, q: PosRaw) -> PosRaw {
     if p.byte_idx() <= q.byte_idx() { p } else { q }
+}
+
+// ---- The compiled lambdas of the `String.Pos.Raw` arithmetic instances
+// (Init/Data/String/PosRaw.lean), untyped as compiled lambdas are: a raw position is its byte
+// index (a `Nat`). ----
+
+/// `Char.utf8Size c`: 1 to 4 bytes by the code point's range.
+fn utf8_size(c: u32) -> Nat {
+    Nat::small(match c {
+        0..=127 => 1,
+        128..=2047 => 2,
+        2048..=65535 => 3,
+        _ => 4,
+    })
+}
+
+/// `s.utf8ByteSize` of a string.
+fn byte_size(s: &Obj) -> Nat {
+    Nat::small(LString::cast_ref(s).as_bytes().len())
+}
+
+/// `String.instHAddCharRaw`'s `c + p` (`_lam_0`): `⟨c.utf8Size + p.byteIdx⟩`.
+pub fn inst_hadd_char_raw_lam(c: u32, p: &Obj) -> Obj {
+    utf8_size(c).add(Nat::cast_ref(p)).into_obj()
+}
+
+/// `String.instHAddRawChar`'s `p + c` (`_lam_0`): `⟨p.byteIdx + c.utf8Size⟩`.
+pub fn inst_hadd_raw_char_lam(p: &Obj, c: u32) -> Obj {
+    Nat::cast_ref(p).add(&utf8_size(c)).into_obj()
+}
+
+/// `String.instHSubRawChar`'s `p - c` (`_lam_0`): `⟨p.byteIdx - c.utf8Size⟩`.
+pub fn inst_hsub_raw_char_lam(p: &Obj, c: u32) -> Obj {
+    Nat::cast_ref(p).sub(&utf8_size(c)).into_obj()
+}
+
+/// `String.instHAddRaw`'s `s + p` (`_lam_0`): `⟨s.utf8ByteSize + p.byteIdx⟩`.
+pub fn inst_hadd_string_raw_lam(s: &Obj, p: &Obj) -> Obj {
+    byte_size(s).add(Nat::cast_ref(p)).into_obj()
+}
+
+/// `String.instHAddRaw_1`'s `p + s` (`_lam_0`): `⟨p.byteIdx + s.utf8ByteSize⟩`.
+pub fn inst_hadd_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
+    Nat::cast_ref(p).add(&byte_size(s)).into_obj()
+}
+
+/// `String.instHSubRaw`'s `p - s` (`_lam_0`): `⟨p.byteIdx - s.utf8ByteSize⟩`.
+pub fn inst_hsub_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
+    Nat::cast_ref(p).sub(&byte_size(s)).into_obj()
 }

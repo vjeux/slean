@@ -983,3 +983,14 @@ pub fn be_lam_12(
     let is = cons(work_item(f, indent, tags), is);
     be_obj(w, inst, mpf, dict::app1(&gs_with, is))
 }
+
+/// `Std.Format.joinSep xs sep`: the elements' formats, `sep` between them (`nil` for none).
+pub fn join_sep(inst: ToFormat<lean_obj::Obj>, xs: List<lean_obj::Obj>, sep: Format) -> Format {
+    let mut it = xs.iter();
+    let Some(first) = it.next() else {
+        return Format::nil();
+    };
+    it.fold(format_with(&inst, first), |acc, x| {
+        Format::append(Format::append(acc, sep.clone()), format_with(&inst, x))
+    })
+}
