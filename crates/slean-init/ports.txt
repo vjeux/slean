@@ -2100,6 +2100,13 @@ Std.Tactic.BVDecide.BVExpr.shiftLeft._override = sat::lean_std::tactic::bv_decid
 Std.Tactic.BVDecide.BVExpr.shiftRight._override = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::shift_right_override
 Std.Tactic.BVDecide.BVExpr.arithShiftRight._override = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::arith_shift_right_override
 Std.Tactic.BVDecide.BVPred.bitblast = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::bitblast
+# BVExpr.Basic's other declarations compiled code calls (the module is swapped: perf-jit, Dec 15).
+Std.Tactic.BVDecide.BVBinOp.toString = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::to_string_bv_bin_op
+Std.Tactic.BVDecide.BVBinPred.toString = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::to_string_bv_bin_pred
+Std.Tactic.BVDecide.BVUnOp.toString = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::to_string_bv_un_op
+Std.Tactic.BVDecide.BVPred.toString = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::to_string_bv_pred
+Std.Tactic.BVDecide.instToStringBVBit._lam_0 = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_to_string_bv_bit_lam_0
+Std.Sat.AIG.empty = sat::lean_std::sat::aig::basic::aig_empty_with
 Std.Sat.AIG.toCNF.State.empty = sat::lean_std::sat::aig::cnf::empty
 Std.Sat.AIG.toCNF' = sat::lean_std::sat::aig::cnf::to_cnf_prime
 Std.Sat.AIG.toCNF = sat::lean_std::sat::aig::cnf::to_cnf

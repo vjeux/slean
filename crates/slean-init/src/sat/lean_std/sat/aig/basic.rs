@@ -23,6 +23,12 @@ pub fn aig_empty<T: Value>() -> AIG<T> {
     )
 }
 
+/// `AIG.empty` as compiled code calls it (`Std.Sat.AIG.empty`, its type erased and its instances
+/// borrowed and not used).
+pub fn aig_empty_with(_hashable: &Hashable<Obj>, _dec_eq: &Obj) -> AIG<Obj> {
+    aig_empty()
+}
+
 /// `toGraphviz.invEdgeStyle isInv`.
 fn inv_edge_style(is_inv: bool) -> &'static str {
     if is_inv {

@@ -319,3 +319,31 @@ pub fn packed_bit_vec_hash(p: &PackedBitVec) -> u64 {
 pub fn packed_bit_vec_eq(a: &PackedBitVec, b: &PackedBitVec) -> bool {
     a.w() == b.w() && a.bv().to_fin().val() == b.bv().to_fin().val()
 }
+
+// The declarations compiled code calls, exported (ports.txt): the module is swapped (IR's
+// `BVExpr` constructors are Rust), so its functions are defined here.
+
+/// `BVBinOp.toString`.
+pub fn to_string_bv_bin_op(op: BVBinOp) -> lean_obj::LString {
+    lean_obj::LString::new(bin_op_to_string(op))
+}
+
+/// `BVBinPred.toString`.
+pub fn to_string_bv_bin_pred(op: BVBinPred) -> lean_obj::LString {
+    lean_obj::LString::new(bin_pred_to_string(op))
+}
+
+/// `BVUnOp.toString`.
+pub fn to_string_bv_un_op(op: BVUnOp) -> lean_obj::LString {
+    lean_obj::LString::new(&un_op_to_string(&op))
+}
+
+/// `BVPred.toString`.
+pub fn to_string_bv_pred(p: BVPred) -> lean_obj::LString {
+    lean_obj::LString::new(&bv_pred_to_string(&p))
+}
+
+/// `instToStringBVBit`'s `toString` (`instToStringBVBit._lam_0`): `x{var}[{idx}]`.
+pub fn inst_to_string_bv_bit_lam_0(b: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::LString::new(&bv_bit_to_string(BVBit::cast_ref(&b))).into_obj()
+}
