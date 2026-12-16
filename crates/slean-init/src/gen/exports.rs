@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 185cb7e4ce107973
+//! ports.txt fingerprint: 00c522cab565cb77
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -13453,6 +13453,247 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_internal_order_basic = "Std.Internal.Order.Basic";
+    initializers runtime_initialize_Std_Internal_Order_Basic, meta_initialize_Std_Internal_Order_Basic, initialize_Std_Internal_Order_Basic;
+    imports [
+        Init_Internal_Order: runtime_initialize_Init_Internal_Order, initialize_Init_Internal_Order;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Init_Internal_Order, runtime_initialize_Init_Classical] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Order_term_u22a4];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Internal_Order_instPartialOrderProp "Std.Internal.Order.instPartialOrderProp", constant l_Std_Internal_Order_instCompleteLatticeProp "Std.Internal.Order.instCompleteLatticeProp"] meta [constant l_Lean_Order_term_u2a05___x2c__ "Lean.Order.«term⨅_,_»", constant l_Lean_Order_term_u2a06___x2c__ "Lean.Order.«term⨆_,_»"];
+    global l_Std_Internal_Order_instCompleteLatticeProp = crate::gen_constants::c_l_std_internal_order_instcompletelatticeprop;
+    global l_Std_Internal_Order_instPartialOrderProp = crate::gen_constants::c_l_std_internal_order_instpartialorderprop;
+    global l_Lean_Order_term_u2a05___x2c__ = crate::gen_constants::c_l_lean_order_term_u2a05_x2c;
+    global l_Lean_Order_term_u2a06___x2c__ = crate::gen_constants::c_l_lean_order_term_u2a06_x2c;
+}
+
+lean_obj::export! {
+    module std_internal_order_frameclosure = "Std.Internal.Order.FrameClosure";
+    initializers runtime_initialize_Std_Internal_Order_FrameClosure, meta_initialize_Std_Internal_Order_FrameClosure, initialize_Std_Internal_Order_FrameClosure;
+    imports [
+        Std_Internal_Order_OfProp: runtime_initialize_Std_Internal_Order_OfProp, initialize_Std_Internal_Order_OfProp;
+        Std_Internal_Order_PreservesSup: runtime_initialize_Std_Internal_Order_PreservesSup, initialize_Std_Internal_Order_PreservesSup;
+        Std_Internal_Order_PredTrans: runtime_initialize_Std_Internal_Order_PredTrans, initialize_Std_Internal_Order_PredTrans;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_OfProp, runtime_initialize_Std_Internal_Order_PreservesSup, runtime_initialize_Std_Internal_Order_PredTrans] meta [];
+    forward [
+        l_Lean_Order_FrameOp_ignore(O, O, O, O) -> O; // Lean.Order.FrameOp.ignore def (Erased, Erased, @& TObject, @& TObject) : TObject
+        l_Lean_Order_FrameOp_ignore___boxed(O, O, O, O) -> O; // Lean.Order.FrameOp.ignore (boxed)
+        l_Lean_Order_FrameOp_ignore___redArg(O) -> O; // Lean.Order.FrameOp.ignore._redArg def (@& TObject) : TObject
+        l_Lean_Order_FrameOp_ignore___redArg___boxed(O) -> O; // Lean.Order.FrameOp.ignore._redArg (boxed)
+        l_Lean_Order_FrameOp_pointwise(O, O, O, O, O, O, O) -> O; // Lean.Order.FrameOp.pointwise def (Erased, Erased, Erased, TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Order_FrameOp_pointwise___redArg(O, O, O, O) -> O; // Lean.Order.FrameOp.pointwise._redArg def (TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Order_FrameOp_prod(O, O, O, O, O, O, O) -> O; // Lean.Order.FrameOp.prod def (Erased, Erased, Erased, TObject, TObject, TObject, Object) : Object
+        l_Lean_Order_FrameOp_prod___redArg(O, O, O, O) -> O; // Lean.Order.FrameOp.prod._redArg def (TObject, TObject, TObject, Object) : Object
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_heyting = "Std.Internal.Order.Heyting";
+    initializers runtime_initialize_Std_Internal_Order_Heyting, meta_initialize_Std_Internal_Order_Heyting, initialize_Std_Internal_Order_Heyting;
+    imports [
+        Std_Internal_Order_OfProp: runtime_initialize_Std_Internal_Order_OfProp, initialize_Std_Internal_Order_OfProp;
+        Std_Internal_Order_PreservesSup: runtime_initialize_Std_Internal_Order_PreservesSup, initialize_Std_Internal_Order_PreservesSup;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_OfProp, runtime_initialize_Std_Internal_Order_PreservesSup, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_lemmas = "Std.Internal.Order.Lemmas";
+    initializers runtime_initialize_Std_Internal_Order_Lemmas, meta_initialize_Std_Internal_Order_Lemmas, initialize_Std_Internal_Order_Lemmas;
+    imports [
+        Std_Internal_Order_Basic: runtime_initialize_Std_Internal_Order_Basic, initialize_Std_Internal_Order_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical, runtime_initialize_Init_TacticsExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_ofprop = "Std.Internal.Order.OfProp";
+    initializers runtime_initialize_Std_Internal_Order_OfProp, meta_initialize_Std_Internal_Order_OfProp, initialize_Std_Internal_Order_OfProp;
+    imports [
+        Std_Internal_Order_Lemmas: runtime_initialize_Std_Internal_Order_Lemmas, initialize_Std_Internal_Order_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_predtrans = "Std.Internal.Order.PredTrans";
+    initializers runtime_initialize_Std_Internal_Order_PredTrans, meta_initialize_Std_Internal_Order_PredTrans, initialize_Std_Internal_Order_PredTrans;
+    imports [
+        Std_Internal_Order_Basic: runtime_initialize_Std_Internal_Order_Basic, initialize_Std_Internal_Order_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Basic] meta [];
+    forward [
+        l_Lean_Order_PredTrans_bind(O, O, O, O, O, O) -> O; // Lean.Order.PredTrans.bind def (Erased, Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_bind___redArg(O, O) -> O; // Lean.Order.PredTrans.bind._redArg def (TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_get(O, O, O) -> O; // Lean.Order.PredTrans.get def (Erased, Erased, Erased) : TObject
+        l_Lean_Order_PredTrans_get___redArg() -> O; // Lean.Order.PredTrans.get._redArg def (Void) : TObject
+        l_Lean_Order_PredTrans_get___redArg___boxed(O) -> O; // Lean.Order.PredTrans.get._redArg (boxed)
+        l_Lean_Order_PredTrans_instCCPO(O, O, O, O) -> O; // Lean.Order.PredTrans.instCCPO def (Erased, Erased, Erased, Tagged) : Tagged
+        l_Lean_Order_PredTrans_instCCPO___redArg() -> O; // Lean.Order.PredTrans.instCCPO._redArg def (Void) : Tagged
+        l_Lean_Order_PredTrans_instCCPO___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instCCPO._redArg (boxed)
+        l_Lean_Order_PredTrans_instMonad(O, O) -> O; // Lean.Order.PredTrans.instMonad def (Erased, Erased) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfForall(O, O, O, O, O) -> O; // Lean.Order.PredTrans.instMonadExceptOfForall def (Erased, Erased, Erased, Erased, Object) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfForall___redArg(O) -> O; // Lean.Order.PredTrans.instMonadExceptOfForall._redArg def (Object) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfProdForall(O, O, O) -> O; // Lean.Order.PredTrans.instMonadExceptOfProdForall def (Erased, Erased, Erased) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfProdForall__1(O, O, O, O, O) -> O; // Lean.Order.PredTrans.instMonadExceptOfProdForall_1 def (Erased, Erased, Erased, Erased, Object) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfProdForall__1___redArg(O) -> O; // Lean.Order.PredTrans.instMonadExceptOfProdForall_1._redArg def (Object) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfProdForall___redArg() -> O; // Lean.Order.PredTrans.instMonadExceptOfProdForall._redArg def (Void) : Object
+        l_Lean_Order_PredTrans_instMonadExceptOfProdForall___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instMonadExceptOfProdForall._redArg (boxed)
+        l_Lean_Order_PredTrans_instMonadLiftForall(O, O, O) -> O; // Lean.Order.PredTrans.instMonadLiftForall def (Erased, Erased, Erased) : TObject
+        l_Lean_Order_PredTrans_instMonadLiftForall___redArg() -> O; // Lean.Order.PredTrans.instMonadLiftForall._redArg def (Void) : TObject
+        l_Lean_Order_PredTrans_instMonadLiftForall___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instMonadLiftForall._redArg (boxed)
+        l_Lean_Order_PredTrans_instMonadReaderOfForall(O, O, O) -> O; // Lean.Order.PredTrans.instMonadReaderOfForall def (Erased, Erased, Erased) : TObject
+        l_Lean_Order_PredTrans_instMonadReaderOfForall___redArg() -> O; // Lean.Order.PredTrans.instMonadReaderOfForall._redArg def (Void) : TObject
+        l_Lean_Order_PredTrans_instMonadReaderOfForall___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instMonadReaderOfForall._redArg (boxed)
+        l_Lean_Order_PredTrans_instMonadStateOfForall(O, O, O) -> O; // Lean.Order.PredTrans.instMonadStateOfForall def (Erased, Erased, Erased) : Object
+        l_Lean_Order_PredTrans_instMonadStateOfForall___redArg() -> O; // Lean.Order.PredTrans.instMonadStateOfForall._redArg def (Void) : Object
+        l_Lean_Order_PredTrans_instMonadStateOfForall___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instMonadStateOfForall._redArg (boxed)
+        l_Lean_Order_PredTrans_instMonad___redArg() -> O; // Lean.Order.PredTrans.instMonad._redArg def (Void) : Object
+        l_Lean_Order_PredTrans_instMonad___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instMonad._redArg (boxed)
+        l_Lean_Order_PredTrans_instPartialOrder(O, O, O, O) -> O; // Lean.Order.PredTrans.instPartialOrder def (Erased, Erased, Erased, Tagged) : Tagged
+        l_Lean_Order_PredTrans_instPartialOrder___redArg() -> O; // Lean.Order.PredTrans.instPartialOrder._redArg def (Void) : Tagged
+        l_Lean_Order_PredTrans_instPartialOrder___redArg___boxed(O) -> O; // Lean.Order.PredTrans.instPartialOrder._redArg (boxed)
+        l_Lean_Order_PredTrans_liftArg(O, O, O, O, O) -> O; // Lean.Order.PredTrans.liftArg def (Erased, Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_liftArg___redArg(O) -> O; // Lean.Order.PredTrans.liftArg._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_liftExcept(O, O, O, O, O) -> O; // Lean.Order.PredTrans.liftExcept def (Erased, Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_liftExcept___redArg(O) -> O; // Lean.Order.PredTrans.liftExcept._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_modifyGet(O, O, O, O, O) -> O; // Lean.Order.PredTrans.modifyGet def (Erased, Erased, Erased, Erased, Object) : TObject
+        l_Lean_Order_PredTrans_modifyGet___redArg(O) -> O; // Lean.Order.PredTrans.modifyGet._redArg def (Object) : TObject
+        l_Lean_Order_PredTrans_popArg(O, O, O, O, O, O) -> O; // Lean.Order.PredTrans.popArg def (Erased, Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_popArg___redArg(O, O) -> O; // Lean.Order.PredTrans.popArg._redArg def (TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_popExcept(O, O, O, O, O, O) -> O; // Lean.Order.PredTrans.popExcept def (Erased, Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_popExcept___redArg(O, O) -> O; // Lean.Order.PredTrans.popExcept._redArg def (TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_pure(O, O, O, O) -> O; // Lean.Order.PredTrans.pure def (Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_pure___redArg(O) -> O; // Lean.Order.PredTrans.pure._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_pushArg(O, O, O, O, O) -> O; // Lean.Order.PredTrans.pushArg def (Erased, Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_pushArg___redArg(O) -> O; // Lean.Order.PredTrans.pushArg._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_pushArg___redArg___lam__1(O, O, O, O) -> O; // Lean.Order.PredTrans.pushArg._redArg._lam_1 def (TObject, TObject, TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_pushExceptT(O, O, O, O, O) -> O; // Lean.Order.PredTrans.pushExceptT def (Erased, Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_pushExceptT___redArg(O) -> O; // Lean.Order.PredTrans.pushExceptT._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_pushExceptT___redArg___lam__0(O, O, O) -> O; // Lean.Order.PredTrans.pushExceptT._redArg._lam_0 def (TObject, TObject, Object) : TObject
+        l_Lean_Order_PredTrans_pushOptionT(O, O, O, O) -> O; // Lean.Order.PredTrans.pushOptionT def (Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_pushOptionT___redArg(O) -> O; // Lean.Order.PredTrans.pushOptionT._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_pushOptionT___redArg___lam__0(O, O, O) -> O; // Lean.Order.PredTrans.pushOptionT._redArg._lam_0 def (TObject, TObject, Object) : TObject
+        l_Lean_Order_PredTrans_set(O, O, O, O) -> O; // Lean.Order.PredTrans.set def (Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_set___redArg(O) -> O; // Lean.Order.PredTrans.set._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_throw(O, O, O, O, O) -> O; // Lean.Order.PredTrans.throw def (Erased, Erased, Erased, Erased, TObject) : TObject
+        l_Lean_Order_PredTrans_throw___redArg(O) -> O; // Lean.Order.PredTrans.throw._redArg def (TObject) : TObject
+        l_Lean_Order_PredTrans_tryCatch(O, O, O, O, O, O) -> O; // Lean.Order.PredTrans.tryCatch def (Erased, Erased, Erased, Erased, TObject, TObject) : TObject
+        l_Lean_Order_PredTrans_tryCatch___redArg(O, O) -> O; // Lean.Order.PredTrans.tryCatch._redArg def (TObject, TObject) : TObject
+        l_Lean_Order_pushExcept(O, O, O, O, O, O) -> O; // Lean.Order.pushExcept def (Erased, Erased, Erased, TObject, TObject, Object) : TObject
+        l_Lean_Order_pushExcept___redArg(O, O, O) -> O; // Lean.Order.pushExcept._redArg def (TObject, TObject, Object) : TObject
+        l_Lean_Order_pushOption(O, O, O, O, O) -> O; // Lean.Order.pushOption def (Erased, Erased, TObject, TObject, TObject) : TObject
+        l_Lean_Order_pushOption___redArg(O, O, O) -> O; // Lean.Order.pushOption._redArg def (TObject, TObject, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_preservessup = "Std.Internal.Order.PreservesSup";
+    initializers runtime_initialize_Std_Internal_Order_PreservesSup, meta_initialize_Std_Internal_Order_PreservesSup, initialize_Std_Internal_Order_PreservesSup;
+    imports [
+        Std_Internal_Order_Product: runtime_initialize_Std_Internal_Order_Product, initialize_Std_Internal_Order_Product;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Product] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_product = "Std.Internal.Order.Product";
+    initializers runtime_initialize_Std_Internal_Order_Product, meta_initialize_Std_Internal_Order_Product, initialize_Std_Internal_Order_Product;
+    imports [
+        Std_Internal_Order_Prop: runtime_initialize_Std_Internal_Order_Prop, initialize_Std_Internal_Order_Prop;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Prop, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical, runtime_initialize_Init_TacticsExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_order_prop = "Std.Internal.Order.Prop";
+    initializers runtime_initialize_Std_Internal_Order_Prop, meta_initialize_Std_Internal_Order_Prop, initialize_Std_Internal_Order_Prop;
+    imports [
+        Std_Internal_Order_Lemmas: runtime_initialize_Std_Internal_Order_Lemmas, initialize_Std_Internal_Order_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Classical: runtime_initialize_Init_Classical, initialize_Init_Classical;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Order_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Classical] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_internal_parsec = "Std.Internal.Parsec";
+    initializers runtime_initialize_Std_Internal_Parsec, meta_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
+    imports [
+        Std_Internal_Parsec_Basic: runtime_initialize_Std_Internal_Parsec_Basic, initialize_Std_Internal_Parsec_Basic;
+        Std_Internal_Parsec_String: runtime_initialize_Std_Internal_Parsec_String, initialize_Std_Internal_Parsec_String;
+        Std_Internal_Parsec_ByteArray: runtime_initialize_Std_Internal_Parsec_ByteArray, initialize_Std_Internal_Parsec_ByteArray;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Parsec_Basic, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Std_Internal_Parsec_ByteArray] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module std_internal_parsec_basic = "Std.Internal.Parsec.Basic";
     initializers runtime_initialize_Std_Internal_Parsec_Basic, meta_initialize_Std_Internal_Parsec_Basic, initialize_Std_Internal_Parsec_Basic;
     imports [
@@ -13721,6 +13962,73 @@ lean_obj::export! {
         fn l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5(x0: &lean_obj::Obj, x1: _ O) -> u32;
         boxed l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5___boxed;
     }
+}
+
+lean_obj::export! {
+    module std_internal_uv_system = "Std.Internal.UV.System";
+    initializers runtime_initialize_Std_Internal_UV_System, meta_initialize_Std_Internal_UV_System, initialize_Std_Internal_UV_System;
+    imports [
+        Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Std_Net: runtime_initialize_Std_Net, initialize_Std_Net;
+    ];
+    phases runtime [runtime_initialize_Init_System_Promise, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Net] meta [];
+    forward [
+        l_Std_Internal_UV_System_instReprCPUInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr def (Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprCPUInfo.repr._redArg def (Object) : TObject
+        l_Std_Internal_UV_System_instReprCPUTimes_repr(O, O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr def (@& Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr (boxed)
+        l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr._redArg def (@& Object) : TObject
+        l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed(O) -> O; // Std.Internal.UV.System.instReprCPUTimes.repr._redArg (boxed)
+        l_Std_Internal_UV_System_instReprGroupInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr def (Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprGroupInfo.repr._redArg def (Object) : TObject
+        l_Std_Internal_UV_System_instReprPasswdInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr def (Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprPasswdInfo.repr._redArg def (Object) : TObject
+        l_Std_Internal_UV_System_instReprRUsage_repr(O, O) -> O; // Std.Internal.UV.System.instReprRUsage.repr def (@& Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprRUsage_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprRUsage.repr (boxed)
+        l_Std_Internal_UV_System_instReprRUsage_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprRUsage.repr._redArg def (@& Object) : TObject
+        l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed(O) -> O; // Std.Internal.UV.System.instReprRUsage.repr._redArg (boxed)
+        l_Std_Internal_UV_System_instReprUnameInfo_repr(O, O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr def (Object, @& TObject) : TObject
+        l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed(O, O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr (boxed)
+        l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg(O) -> O; // Std.Internal.UV.System.instReprUnameInfo.repr._redArg def (Object) : TObject
+    ];
+    extern_boxed [
+        l_Std_Internal_UV_System_availableMemory___boxed = lean_uv_get_available_memory(void) -> O; // Std.Internal.UV.System.availableMemory (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_chdir___boxed = lean_uv_chdir(O borrowed, void) -> O; // Std.Internal.UV.System.chdir (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_constrainedMemory___boxed = lean_uv_get_constrained_memory(void) -> O; // Std.Internal.UV.System.constrainedMemory (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_cpuInfo___boxed = lean_uv_cpu_info(void) -> O; // Std.Internal.UV.System.cpuInfo (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_cwd___boxed = lean_uv_cwd(void) -> O; // Std.Internal.UV.System.cwd (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_exePath___boxed = lean_uv_exepath(void) -> O; // Std.Internal.UV.System.exePath (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_freeMemory___boxed = lean_uv_get_free_memory(void) -> O; // Std.Internal.UV.System.freeMemory (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_getProcessTitle___boxed = lean_uv_get_process_title(void) -> O; // Std.Internal.UV.System.getProcessTitle (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_getrusage___boxed = lean_uv_getrusage(void) -> O; // Std.Internal.UV.System.getrusage (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_hrtime___boxed = lean_uv_hrtime(void) -> O; // Std.Internal.UV.System.hrtime (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osEnviron___boxed = lean_uv_os_environ(void) -> O; // Std.Internal.UV.System.osEnviron (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetGroup___boxed = lean_uv_os_get_group(u64, void) -> O; // Std.Internal.UV.System.osGetGroup (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetHostname___boxed = lean_uv_os_gethostname(void) -> O; // Std.Internal.UV.System.osGetHostname (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetPasswd___boxed = lean_uv_os_get_passwd(void) -> O; // Std.Internal.UV.System.osGetPasswd (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetPid___boxed = lean_uv_os_getpid(void) -> O; // Std.Internal.UV.System.osGetPid (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetPpid___boxed = lean_uv_os_getppid(void) -> O; // Std.Internal.UV.System.osGetPpid (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetPriority___boxed = lean_uv_os_getpriority(u64, void) -> O; // Std.Internal.UV.System.osGetPriority (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osGetenv___boxed = lean_uv_os_getenv(O borrowed, void) -> O; // Std.Internal.UV.System.osGetenv (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osHomedir___boxed = lean_uv_os_homedir(void) -> O; // Std.Internal.UV.System.osHomedir (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osSetPriority___boxed = lean_uv_os_setpriority(u64, u64, void) -> O; // Std.Internal.UV.System.osSetPriority (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osSetenv___boxed = lean_uv_os_setenv(O borrowed, O borrowed, void) -> O; // Std.Internal.UV.System.osSetenv (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osTmpdir___boxed = lean_uv_os_tmpdir(void) -> O; // Std.Internal.UV.System.osTmpdir (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osUname___boxed = lean_uv_os_uname(void) -> O; // Std.Internal.UV.System.osUname (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_osUnsetenv___boxed = lean_uv_os_unsetenv(O borrowed, void) -> O; // Std.Internal.UV.System.osUnsetenv (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_random___boxed = lean_uv_random(u64, void) -> O; // Std.Internal.UV.System.random (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_setProcessTitle___boxed = lean_uv_set_process_title(O borrowed, void) -> O; // Std.Internal.UV.System.setProcessTitle (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_totalMemory___boxed = lean_uv_get_total_memory(void) -> O; // Std.Internal.UV.System.totalMemory (boxed, over its extern symbol)
+        l_Std_Internal_UV_System_uptime___boxed = lean_uv_uptime(void) -> O; // Std.Internal.UV.System.uptime (boxed, over its extern symbol)
+    ];
+    aliases [l_Std_Internal_UV_System_instInhabitedCPUInfo, l_Std_Internal_UV_System_instInhabitedCPUInfo_default, l_Std_Internal_UV_System_instInhabitedCPUTimes, l_Std_Internal_UV_System_instInhabitedCPUTimes_default, l_Std_Internal_UV_System_instInhabitedGroupInfo, l_Std_Internal_UV_System_instInhabitedGroupInfo_default, l_Std_Internal_UV_System_instInhabitedPasswdInfo, l_Std_Internal_UV_System_instInhabitedPasswdInfo_default, l_Std_Internal_UV_System_instInhabitedRUsage, l_Std_Internal_UV_System_instInhabitedRUsage_default, l_Std_Internal_UV_System_instInhabitedUnameInfo, l_Std_Internal_UV_System_instInhabitedUnameInfo_default, l_Std_Internal_UV_System_instReprCPUInfo, l_Std_Internal_UV_System_instReprCPUTimes, l_Std_Internal_UV_System_instReprGroupInfo, l_Std_Internal_UV_System_instReprPasswdInfo, l_Std_Internal_UV_System_instReprRUsage, l_Std_Internal_UV_System_instReprUnameInfo];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -14036,6 +14344,278 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_sync_basic = "Std.Sync.Basic";
+    initializers runtime_initialize_Std_Sync_Basic, meta_initialize_Std_Sync_Basic, initialize_Std_Sync_Basic;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_sync_channel = "Std.Sync.Channel";
+    initializers runtime_initialize_Std_Sync_Channel, meta_initialize_Std_Sync_Channel, initialize_Std_Sync_Channel;
+    imports [
+        Init_Data_Queue: runtime_initialize_Init_Data_Queue, initialize_Init_Data_Queue;
+        Std_Sync_Mutex: runtime_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
+        Std_Async_IO: runtime_initialize_Std_Async_IO, initialize_Std_Async_IO;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Option_BasicAux: runtime_initialize_Init_Data_Option_BasicAux, initialize_Init_Data_Option_BasicAux;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Queue, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Std_Async_IO, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Option_BasicAux, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Std_Channel_Sync_instForInOfInhabitedOfMonadOfMonadLiftTBaseIO(O, O, O, O, O) -> O; // Std.Channel.Sync.instForInOfInhabitedOfMonadOfMonadLiftTBaseIO def (Erased, Erased, TObject, Object, TObject) : TObject
+        l_Std_Channel_Sync_instForInOfInhabitedOfMonadOfMonadLiftTBaseIO___redArg(O, O, O) -> O; // Std.Channel.Sync.instForInOfInhabitedOfMonadOfMonadLiftTBaseIO._redArg def (TObject, Object, TObject) : TObject
+        l_Std_Channel_Sync_new(O, O) -> O; // Std.Channel.Sync.new def (Erased, TObject, Void) : Object
+        l_Std_Channel_Sync_new___boxed(O, O, O) -> O; // Std.Channel.Sync.new (boxed)
+        l_Std_Channel_Sync_new___redArg(O) -> O; // Std.Channel.Sync.new._redArg def (TObject, Void) : Object
+        l_Std_Channel_Sync_new___redArg___boxed(O, O) -> O; // Std.Channel.Sync.new._redArg (boxed)
+        l_Std_Channel_Sync_recv(O, O, O) -> O; // Std.Channel.Sync.recv def (Erased, TObject, Object, Void) : TObject
+        l_Std_Channel_Sync_recv___boxed(O, O, O, O) -> O; // Std.Channel.Sync.recv (boxed)
+        l_Std_Channel_Sync_recv___redArg(O, O) -> O; // Std.Channel.Sync.recv._redArg def (TObject, Object, Void) : TObject
+        l_Std_Channel_Sync_recv___redArg___boxed(O, O, O) -> O; // Std.Channel.Sync.recv._redArg (boxed)
+        l_Std_Channel_Sync_send(O, O, O) -> O; // Std.Channel.Sync.send def (Erased, Object, TObject, Void) : Tagged
+        l_Std_Channel_Sync_send___boxed(O, O, O, O) -> O; // Std.Channel.Sync.send (boxed)
+        l_Std_Channel_Sync_send___redArg(O, O) -> O; // Std.Channel.Sync.send._redArg def (Object, TObject, Void) : Tagged
+        l_Std_Channel_Sync_send___redArg___boxed(O, O, O) -> O; // Std.Channel.Sync.send._redArg (boxed)
+        l_Std_Channel_Sync_tryRecv(O, O) -> O; // Std.Channel.Sync.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_Channel_Sync_tryRecv___boxed(O, O, O) -> O; // Std.Channel.Sync.tryRecv (boxed)
+        l_Std_Channel_Sync_tryRecv___redArg(O) -> O; // Std.Channel.Sync.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_Channel_Sync_tryRecv___redArg___boxed(O, O) -> O; // Std.Channel.Sync.tryRecv._redArg (boxed)
+        l_Std_Channel_Sync_trySend(O, O, O) -> u8; // Std.Channel.Sync.trySend def (Erased, Object, TObject, Void) : UInt8
+        l_Std_Channel_Sync_trySend___boxed(O, O, O, O) -> O; // Std.Channel.Sync.trySend (boxed)
+        l_Std_Channel_Sync_trySend___redArg(O, O) -> u8; // Std.Channel.Sync.trySend._redArg def (Object, TObject, Void) : UInt8
+        l_Std_Channel_Sync_trySend___redArg___boxed(O, O, O) -> O; // Std.Channel.Sync.trySend._redArg (boxed)
+        l_Std_Channel_forAsync(O, O, O, O, O) -> O; // Std.Channel.forAsync def (Erased, TObject, Object, Object, TObject, Void) : Object
+        l_Std_Channel_forAsync___boxed(O, O, O, O, O, O) -> O; // Std.Channel.forAsync (boxed)
+        l_Std_Channel_forAsync___redArg(O, O, O, O) -> O; // Std.Channel.forAsync._redArg def (TObject, Object, Object, TObject, Void) : Object
+        l_Std_Channel_forAsync___redArg___boxed(O, O, O, O, O) -> O; // Std.Channel.forAsync._redArg (boxed)
+        l_Std_Channel_instAsyncReadOfInhabited(O, O) -> O; // Std.Channel.instAsyncReadOfInhabited def (Erased, TObject) : Object
+        l_Std_Channel_instAsyncReadOfInhabited___redArg(O) -> O; // Std.Channel.instAsyncReadOfInhabited._redArg def (TObject) : Object
+        l_Std_Channel_instAsyncStreamOfInhabited(O, O) -> O; // Std.Channel.instAsyncStreamOfInhabited def (Erased, TObject) : Object
+        l_Std_Channel_instAsyncStreamOfInhabited___redArg(O) -> O; // Std.Channel.instAsyncStreamOfInhabited._redArg def (TObject) : Object
+        l_Std_Channel_instAsyncWriteOfInhabited(O, O) -> O; // Std.Channel.instAsyncWriteOfInhabited def (Erased, @& TObject) : Object
+        l_Std_Channel_instAsyncWriteOfInhabited___boxed(O, O) -> O; // Std.Channel.instAsyncWriteOfInhabited (boxed)
+        l_Std_Channel_instAsyncWriteOfInhabited___redArg() -> O; // Std.Channel.instAsyncWriteOfInhabited._redArg def (Void) : Object
+        l_Std_Channel_instAsyncWriteOfInhabited___redArg___boxed(O) -> O; // Std.Channel.instAsyncWriteOfInhabited._redArg (boxed)
+        l_Std_Channel_new(O, O) -> O; // Std.Channel.new def (Erased, TObject, Void) : Object
+        l_Std_Channel_new___boxed(O, O, O) -> O; // Std.Channel.new (boxed)
+        l_Std_Channel_new___redArg(O) -> O; // Std.Channel.new._redArg def (TObject, Void) : Object
+        l_Std_Channel_new___redArg___boxed(O, O) -> O; // Std.Channel.new._redArg (boxed)
+        l_Std_Channel_recv(O, O, O) -> O; // Std.Channel.recv def (Erased, TObject, Object, Void) : Object
+        l_Std_Channel_recvSelector(O, O, O) -> O; // Std.Channel.recvSelector def (Erased, TObject, Object) : Object
+        l_Std_Channel_recvSelector___redArg(O, O) -> O; // Std.Channel.recvSelector._redArg def (TObject, Object) : Object
+        l_Std_Channel_recv___boxed(O, O, O, O) -> O; // Std.Channel.recv (boxed)
+        l_Std_Channel_send(O, O, O) -> O; // Std.Channel.send def (Erased, Object, TObject, Void) : Object
+        l_Std_Channel_send___boxed(O, O, O, O) -> O; // Std.Channel.send (boxed)
+        l_Std_Channel_send___redArg(O, O) -> O; // Std.Channel.send._redArg def (Object, TObject, Void) : Object
+        l_Std_Channel_send___redArg___boxed(O, O, O) -> O; // Std.Channel.send._redArg (boxed)
+        l_Std_Channel_sync(O, O) -> O; // Std.Channel.sync def (Erased, @& Object) : Object
+        l_Std_Channel_sync___boxed(O, O) -> O; // Std.Channel.sync (boxed)
+        l_Std_Channel_sync___redArg(O) -> O; // Std.Channel.sync._redArg def (@& Object) : Object
+        l_Std_Channel_sync___redArg___boxed(O) -> O; // Std.Channel.sync._redArg (boxed)
+        l_Std_Channel_tryRecv(O, O) -> O; // Std.Channel.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_Channel_tryRecv___boxed(O, O, O) -> O; // Std.Channel.tryRecv (boxed)
+        l_Std_Channel_tryRecv___redArg(O) -> O; // Std.Channel.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_Channel_tryRecv___redArg___boxed(O, O) -> O; // Std.Channel.tryRecv._redArg (boxed)
+        l_Std_Channel_trySend(O, O, O) -> u8; // Std.Channel.trySend def (Erased, Object, TObject, Void) : UInt8
+        l_Std_Channel_trySend___boxed(O, O, O, O) -> O; // Std.Channel.trySend (boxed)
+        l_Std_Channel_trySend___redArg(O, O) -> u8; // Std.Channel.trySend._redArg def (Object, TObject, Void) : UInt8
+        l_Std_Channel_trySend___redArg___boxed(O, O, O) -> O; // Std.Channel.trySend._redArg (boxed)
+        l_Std_CloseableChannel_Error_alreadyClosed_elim(O, u8, O, O) -> O; // Std.CloseableChannel.Error.alreadyClosed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_CloseableChannel_Error_alreadyClosed_elim___boxed(O, O, O, O) -> O; // Std.CloseableChannel.Error.alreadyClosed.elim (boxed)
+        l_Std_CloseableChannel_Error_alreadyClosed_elim___redArg(O) -> O; // Std.CloseableChannel.Error.alreadyClosed.elim._redArg def (@& TObject) : TObject
+        l_Std_CloseableChannel_Error_alreadyClosed_elim___redArg___boxed(O) -> O; // Std.CloseableChannel.Error.alreadyClosed.elim._redArg (boxed)
+        l_Std_CloseableChannel_Error_closed_elim(O, u8, O, O) -> O; // Std.CloseableChannel.Error.closed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_CloseableChannel_Error_closed_elim___boxed(O, O, O, O) -> O; // Std.CloseableChannel.Error.closed.elim (boxed)
+        l_Std_CloseableChannel_Error_closed_elim___redArg(O) -> O; // Std.CloseableChannel.Error.closed.elim._redArg def (@& TObject) : TObject
+        l_Std_CloseableChannel_Error_closed_elim___redArg___boxed(O) -> O; // Std.CloseableChannel.Error.closed.elim._redArg (boxed)
+        l_Std_CloseableChannel_Error_ctorElim(O, O, u8, O, O) -> O; // Std.CloseableChannel.Error.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_CloseableChannel_Error_ctorElim___boxed(O, O, O, O, O) -> O; // Std.CloseableChannel.Error.ctorElim (boxed)
+        l_Std_CloseableChannel_Error_ctorElim___redArg(O) -> O; // Std.CloseableChannel.Error.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_CloseableChannel_Error_ctorElim___redArg___boxed(O) -> O; // Std.CloseableChannel.Error.ctorElim._redArg (boxed)
+        l_Std_CloseableChannel_Error_ofNat(O) -> u8; // Std.CloseableChannel.Error.ofNat def (@& TObject) : UInt8
+        l_Std_CloseableChannel_Error_ofNat___boxed(O) -> O; // Std.CloseableChannel.Error.ofNat (boxed)
+        l_Std_CloseableChannel_Flavors_bounded_elim(O, O, O, O, O) -> O; // Std.CloseableChannel.Flavors.bounded.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_bounded_elim___redArg(O, O) -> O; // Std.CloseableChannel.Flavors.bounded.elim._redArg def (Object, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_ctorElim(O, O, O, O, O, O) -> O; // Std.CloseableChannel.Flavors.ctorElim def (Erased, Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_ctorElim___boxed(O, O, O, O, O, O) -> O; // Std.CloseableChannel.Flavors.ctorElim (boxed)
+        l_Std_CloseableChannel_Flavors_ctorElim___redArg(O, O) -> O; // Std.CloseableChannel.Flavors.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_unbounded_elim(O, O, O, O, O) -> O; // Std.CloseableChannel.Flavors.unbounded.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_unbounded_elim___redArg(O, O) -> O; // Std.CloseableChannel.Flavors.unbounded.elim._redArg def (Object, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_zero_elim(O, O, O, O, O) -> O; // Std.CloseableChannel.Flavors.zero.elim def (Erased, Erased, Object, Erased, TObject) : TObject
+        l_Std_CloseableChannel_Flavors_zero_elim___redArg(O, O) -> O; // Std.CloseableChannel.Flavors.zero.elim._redArg def (Object, TObject) : TObject
+        l_Std_CloseableChannel_Sync_close(O, O) -> O; // Std.CloseableChannel.Sync.close def (Erased, Object, Void) : Object
+        l_Std_CloseableChannel_Sync_close___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.close (boxed)
+        l_Std_CloseableChannel_Sync_close___redArg(O) -> O; // Std.CloseableChannel.Sync.close._redArg def (Object, Void) : Object
+        l_Std_CloseableChannel_Sync_close___redArg___boxed(O, O) -> O; // Std.CloseableChannel.Sync.close._redArg (boxed)
+        l_Std_CloseableChannel_Sync_instForInOfMonadOfMonadLiftTBaseIO(O, O, O, O) -> O; // Std.CloseableChannel.Sync.instForInOfMonadOfMonadLiftTBaseIO def (Erased, Erased, Object, TObject) : TObject
+        l_Std_CloseableChannel_Sync_instForInOfMonadOfMonadLiftTBaseIO___redArg(O, O) -> O; // Std.CloseableChannel.Sync.instForInOfMonadOfMonadLiftTBaseIO._redArg def (Object, TObject) : TObject
+        l_Std_CloseableChannel_Sync_isClosed(O, O) -> u8; // Std.CloseableChannel.Sync.isClosed def (Erased, Object, Void) : UInt8
+        l_Std_CloseableChannel_Sync_isClosed___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.isClosed (boxed)
+        l_Std_CloseableChannel_Sync_isClosed___redArg(O) -> u8; // Std.CloseableChannel.Sync.isClosed._redArg def (Object, Void) : UInt8
+        l_Std_CloseableChannel_Sync_isClosed___redArg___boxed(O, O) -> O; // Std.CloseableChannel.Sync.isClosed._redArg (boxed)
+        l_Std_CloseableChannel_Sync_new(O, O) -> O; // Std.CloseableChannel.Sync.new def (Erased, TObject, Void) : Object
+        l_Std_CloseableChannel_Sync_new___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.new (boxed)
+        l_Std_CloseableChannel_Sync_new___redArg(O) -> O; // Std.CloseableChannel.Sync.new._redArg def (TObject, Void) : Object
+        l_Std_CloseableChannel_Sync_new___redArg___boxed(O, O) -> O; // Std.CloseableChannel.Sync.new._redArg (boxed)
+        l_Std_CloseableChannel_Sync_recv(O, O) -> O; // Std.CloseableChannel.Sync.recv def (Erased, Object, Void) : TObject
+        l_Std_CloseableChannel_Sync_recv___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.recv (boxed)
+        l_Std_CloseableChannel_Sync_recv___redArg(O) -> O; // Std.CloseableChannel.Sync.recv._redArg def (Object, Void) : TObject
+        l_Std_CloseableChannel_Sync_recv___redArg___boxed(O, O) -> O; // Std.CloseableChannel.Sync.recv._redArg (boxed)
+        l_Std_CloseableChannel_Sync_send(O, O, O) -> O; // Std.CloseableChannel.Sync.send def (Erased, Object, TObject, Void) : Object
+        l_Std_CloseableChannel_Sync_send___boxed(O, O, O, O) -> O; // Std.CloseableChannel.Sync.send (boxed)
+        l_Std_CloseableChannel_Sync_send___redArg(O, O) -> O; // Std.CloseableChannel.Sync.send._redArg def (Object, TObject, Void) : Object
+        l_Std_CloseableChannel_Sync_send___redArg___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.send._redArg (boxed)
+        l_Std_CloseableChannel_Sync_tryRecv(O, O) -> O; // Std.CloseableChannel.Sync.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_CloseableChannel_Sync_tryRecv___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.tryRecv (boxed)
+        l_Std_CloseableChannel_Sync_tryRecv___redArg(O) -> O; // Std.CloseableChannel.Sync.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_CloseableChannel_Sync_tryRecv___redArg___boxed(O, O) -> O; // Std.CloseableChannel.Sync.tryRecv._redArg (boxed)
+        l_Std_CloseableChannel_Sync_trySend(O, O, O) -> u8; // Std.CloseableChannel.Sync.trySend def (Erased, Object, TObject, Void) : UInt8
+        l_Std_CloseableChannel_Sync_trySend___boxed(O, O, O, O) -> O; // Std.CloseableChannel.Sync.trySend (boxed)
+        l_Std_CloseableChannel_Sync_trySend___redArg(O, O) -> u8; // Std.CloseableChannel.Sync.trySend._redArg def (Object, TObject, Void) : UInt8
+        l_Std_CloseableChannel_Sync_trySend___redArg___boxed(O, O, O) -> O; // Std.CloseableChannel.Sync.trySend._redArg (boxed)
+        l_Std_CloseableChannel_close(O, O) -> O; // Std.CloseableChannel.close def (Erased, Object, Void) : Object
+        l_Std_CloseableChannel_close___boxed(O, O, O) -> O; // Std.CloseableChannel.close (boxed)
+        l_Std_CloseableChannel_close___redArg(O) -> O; // Std.CloseableChannel.close._redArg def (Object, Void) : Object
+        l_Std_CloseableChannel_close___redArg___boxed(O, O) -> O; // Std.CloseableChannel.close._redArg (boxed)
+        l_Std_CloseableChannel_forAsync(O, O, O, O) -> O; // Std.CloseableChannel.forAsync def (Erased, Object, Object, TObject, Void) : Object
+        l_Std_CloseableChannel_forAsync___boxed(O, O, O, O, O) -> O; // Std.CloseableChannel.forAsync (boxed)
+        l_Std_CloseableChannel_forAsync___redArg(O, O, O) -> O; // Std.CloseableChannel.forAsync._redArg def (Object, Object, TObject, Void) : Object
+        l_Std_CloseableChannel_forAsync___redArg___boxed(O, O, O, O) -> O; // Std.CloseableChannel.forAsync._redArg (boxed)
+        l_Std_CloseableChannel_instAsyncReadOptionOfInhabited(O, O) -> O; // Std.CloseableChannel.instAsyncReadOptionOfInhabited def (Erased, @& TObject) : Object
+        l_Std_CloseableChannel_instAsyncReadOptionOfInhabited___boxed(O, O) -> O; // Std.CloseableChannel.instAsyncReadOptionOfInhabited (boxed)
+        l_Std_CloseableChannel_instAsyncReadOptionOfInhabited___redArg() -> O; // Std.CloseableChannel.instAsyncReadOptionOfInhabited._redArg def (Void) : Object
+        l_Std_CloseableChannel_instAsyncReadOptionOfInhabited___redArg___boxed(O) -> O; // Std.CloseableChannel.instAsyncReadOptionOfInhabited._redArg (boxed)
+        l_Std_CloseableChannel_instAsyncStreamOptionOfInhabited(O, O) -> O; // Std.CloseableChannel.instAsyncStreamOptionOfInhabited def (Erased, @& TObject) : Object
+        l_Std_CloseableChannel_instAsyncStreamOptionOfInhabited___boxed(O, O) -> O; // Std.CloseableChannel.instAsyncStreamOptionOfInhabited (boxed)
+        l_Std_CloseableChannel_instAsyncStreamOptionOfInhabited___redArg() -> O; // Std.CloseableChannel.instAsyncStreamOptionOfInhabited._redArg def (Void) : Object
+        l_Std_CloseableChannel_instAsyncStreamOptionOfInhabited___redArg___boxed(O) -> O; // Std.CloseableChannel.instAsyncStreamOptionOfInhabited._redArg (boxed)
+        l_Std_CloseableChannel_instAsyncWriteOfInhabited(O, O) -> O; // Std.CloseableChannel.instAsyncWriteOfInhabited def (Erased, @& TObject) : Object
+        l_Std_CloseableChannel_instAsyncWriteOfInhabited___boxed(O, O) -> O; // Std.CloseableChannel.instAsyncWriteOfInhabited (boxed)
+        l_Std_CloseableChannel_instAsyncWriteOfInhabited___redArg() -> O; // Std.CloseableChannel.instAsyncWriteOfInhabited._redArg def (Void) : Object
+        l_Std_CloseableChannel_instAsyncWriteOfInhabited___redArg___boxed(O) -> O; // Std.CloseableChannel.instAsyncWriteOfInhabited._redArg (boxed)
+        l_Std_CloseableChannel_instDecidableEqError(u8, u8) -> u8; // Std.CloseableChannel.instDecidableEqError def (UInt8, UInt8) : UInt8
+        l_Std_CloseableChannel_instDecidableEqError___boxed(O, O) -> O; // Std.CloseableChannel.instDecidableEqError (boxed)
+        l_Std_CloseableChannel_instHashableError_hash(u8) -> u64; // Std.CloseableChannel.instHashableError.hash def (UInt8) : UInt64
+        l_Std_CloseableChannel_instHashableError_hash___boxed(O) -> O; // Std.CloseableChannel.instHashableError.hash (boxed)
+        l_Std_CloseableChannel_instReprError_repr(u8, O) -> O; // Std.CloseableChannel.instReprError.repr def (UInt8, @& TObject) : TObject
+        l_Std_CloseableChannel_instReprError_repr___boxed(O, O) -> O; // Std.CloseableChannel.instReprError.repr (boxed)
+        l_Std_CloseableChannel_isClosed(O, O) -> u8; // Std.CloseableChannel.isClosed def (Erased, Object, Void) : UInt8
+        l_Std_CloseableChannel_isClosed___boxed(O, O, O) -> O; // Std.CloseableChannel.isClosed (boxed)
+        l_Std_CloseableChannel_isClosed___redArg(O) -> u8; // Std.CloseableChannel.isClosed._redArg def (Object, Void) : UInt8
+        l_Std_CloseableChannel_isClosed___redArg___boxed(O, O) -> O; // Std.CloseableChannel.isClosed._redArg (boxed)
+        l_Std_CloseableChannel_new(O, O) -> O; // Std.CloseableChannel.new def (Erased, TObject, Void) : Object
+        l_Std_CloseableChannel_new___boxed(O, O, O) -> O; // Std.CloseableChannel.new (boxed)
+        l_Std_CloseableChannel_new___redArg(O) -> O; // Std.CloseableChannel.new._redArg def (TObject, Void) : Object
+        l_Std_CloseableChannel_new___redArg___boxed(O, O) -> O; // Std.CloseableChannel.new._redArg (boxed)
+        l_Std_CloseableChannel_recv(O, O) -> O; // Std.CloseableChannel.recv def (Erased, Object, Void) : Object
+        l_Std_CloseableChannel_recvSelector(O, O) -> O; // Std.CloseableChannel.recvSelector def (Erased, Object) : Object
+        l_Std_CloseableChannel_recvSelector___redArg(O) -> O; // Std.CloseableChannel.recvSelector._redArg def (Object) : Object
+        l_Std_CloseableChannel_recv___boxed(O, O, O) -> O; // Std.CloseableChannel.recv (boxed)
+        l_Std_CloseableChannel_send(O, O, O) -> O; // Std.CloseableChannel.send def (Erased, Object, TObject, Void) : Object
+        l_Std_CloseableChannel_send___boxed(O, O, O, O) -> O; // Std.CloseableChannel.send (boxed)
+        l_Std_CloseableChannel_send___redArg(O, O) -> O; // Std.CloseableChannel.send._redArg def (Object, TObject, Void) : Object
+        l_Std_CloseableChannel_send___redArg___boxed(O, O, O) -> O; // Std.CloseableChannel.send._redArg (boxed)
+        l_Std_CloseableChannel_sync(O, O) -> O; // Std.CloseableChannel.sync def (Erased, @& Object) : Object
+        l_Std_CloseableChannel_sync___boxed(O, O) -> O; // Std.CloseableChannel.sync (boxed)
+        l_Std_CloseableChannel_sync___redArg(O) -> O; // Std.CloseableChannel.sync._redArg def (@& Object) : Object
+        l_Std_CloseableChannel_sync___redArg___boxed(O) -> O; // Std.CloseableChannel.sync._redArg (boxed)
+        l_Std_CloseableChannel_tryRecv(O, O) -> O; // Std.CloseableChannel.tryRecv def (Erased, Object, Void) : TObject
+        l_Std_CloseableChannel_tryRecv___boxed(O, O, O) -> O; // Std.CloseableChannel.tryRecv (boxed)
+        l_Std_CloseableChannel_tryRecv___redArg(O) -> O; // Std.CloseableChannel.tryRecv._redArg def (Object, Void) : TObject
+        l_Std_CloseableChannel_tryRecv___redArg___boxed(O, O) -> O; // Std.CloseableChannel.tryRecv._redArg (boxed)
+        l_Std_CloseableChannel_trySend(O, O, O) -> u8; // Std.CloseableChannel.trySend def (Erased, Object, TObject, Void) : UInt8
+        l_Std_CloseableChannel_trySend___boxed(O, O, O, O) -> O; // Std.CloseableChannel.trySend (boxed)
+        l_Std_CloseableChannel_trySend___redArg(O, O) -> u8; // Std.CloseableChannel.trySend._redArg def (Object, TObject, Void) : UInt8
+        l_Std_CloseableChannel_trySend___redArg___boxed(O, O, O) -> O; // Std.CloseableChannel.trySend._redArg (boxed)
+    ];
+    aliases [l_Std_CloseableChannel_instHashableError, l_Std_CloseableChannel_instMonadLiftEIOErrorIO, l_Std_CloseableChannel_instReprError, l_Std_CloseableChannel_instToStringError];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "panic._at_.Std.Channel.send.spec_0" = crate::gen_constants::d_l_panic_at_00std_channel_send_spec_0 {
+        fn l_panic___at___00Std_Channel_send_spec__0(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_panic___at___00Std_Channel_send_spec__0___boxed;
+    }
+    port "Std.CloseableChannel.instMonadLiftEIOErrorIO._lam_0" = crate::gen_constants::d_l_std_closeablechannel_instmonadlifteioerrorio_lam_0 {
+        fn l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0(x0: _ O, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_CloseableChannel_instMonadLiftEIOErrorIO___lam__0___boxed;
+    }
+    port "Std.CloseableChannel.instToStringError._lam_0" = crate::gen_constants::d_l_std_closeablechannel_insttostringerror_lam_0 {
+        fn l_Std_CloseableChannel_instToStringError___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Std_CloseableChannel_instToStringError___lam__0___boxed;
+    }
+    port "Std.Channel.recv._redArg" = crate::gen_constants::d_l_std_channel_recv_redarg {
+        fn l_Std_Channel_recv___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_Channel_recv___redArg___boxed;
+    }
+    port "Std.Channel.recv._redArg._lam_0" = crate::gen_constants::d_l_std_channel_recv_redarg_lam_0 {
+        fn l_Std_Channel_recv___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_Channel_recv___redArg___lam__0___boxed;
+    }
+    port "Std.CloseableChannel.recv._redArg" = crate::gen_constants::d_l_std_closeablechannel_recv_redarg {
+        fn l_Std_CloseableChannel_recv___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Std_CloseableChannel_recv___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.recv._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_zero_recv_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_recv___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_recv___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.recv._redArg._lam_1" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_zero_recv_redarg_lam_1 {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_recv___redArg___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_recv___redArg___lam__1___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.tryRecv'._at_._private.Std.Sync.Channel.0.Std.CloseableChannel.Zero.tryRecv.spec_0._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_zero_tryrecv_x27_at_00_private_std_sync_channel_0_std_closeablechannel_zero_tryrecv_spec_0_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_tryRecv_spec__0___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Zero_tryRecv_spec__0___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.recv._redArg._lam_0" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_unbounded_recv_redarg_lam_0 {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg___lam__0___boxed;
+    }
+    port "Std.Mutex.atomically._at_._private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.trySend.spec_1._redArg" = crate::gen_constants::d_l_std_mutex_atomically_at_00_private_std_sync_channel_0_std_closeablechannel_unbounded_trysend_spec_1_redarg {
+        fn l_Std_Mutex_atomically___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_trySend_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Std_Mutex_atomically___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_trySend_spec__1___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.recv._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_unbounded_recv_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.recv._redArg._lam_1" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_unbounded_recv_redarg_lam_1 {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_recv___redArg___lam__1___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.tryRecv'._at_._private.Std.Sync.Channel.0.Std.CloseableChannel.Unbounded.tryRecv.spec_0._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_unbounded_tryrecv_x27_at_00_private_std_sync_channel_0_std_closeablechannel_unbounded_tryrecv_spec_0_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_tryRecv_spec__0___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Unbounded_tryRecv_spec__0___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.recv._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_bounded_recv_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.recv._redArg._lam_1" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_bounded_recv_redarg_lam_1 {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg___lam__1___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.tryRecv'._at_._private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.tryRecv.spec_0._redArg" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_bounded_tryrecv_x27_at_00_private_std_sync_channel_0_std_closeablechannel_bounded_tryrecv_spec_0_redarg {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_tryRecv_spec__0___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_tryRecv_x27___at___00__private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_tryRecv_spec__0___redArg___boxed;
+    }
+    port "_private.Std.Sync.Channel.0.Std.CloseableChannel.Bounded.recv._redArg._lam_0" = crate::gen_constants::d_l_private_std_sync_channel_0_std_closeablechannel_bounded_recv_redarg_lam_0 {
+        fn l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Std_Sync_Channel_0__Std_CloseableChannel_Bounded_recv___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
     module std_sync_mutex = "Std.Sync.Mutex";
     initializers runtime_initialize_Std_Sync_Mutex, meta_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
     imports [
@@ -14249,6 +14829,44 @@ lean_obj::export! {
         fn l_Std_Tactic_BVDecide_LRAT_dumpLRATProof(x0: &lean_types::init::system::file_path::FilePath, x1: &lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<lean_obj::LArray<lean_obj::Int>, lean_obj::Nat>>, x2: bool, x3: void) -> eio ();
         boxed l_Std_Tactic_BVDecide_LRAT_dumpLRATProof___boxed;
     }
+}
+
+lean_obj::export! {
+    module std_time = "Std.Time";
+    initializers runtime_initialize_Std_Time, meta_initialize_Std_Time, initialize_Std_Time;
+    imports [
+        Std_Time_Time: runtime_initialize_Std_Time_Time, initialize_Std_Time_Time;
+        Std_Time_Date: runtime_initialize_Std_Time_Date, initialize_Std_Time_Date;
+        Std_Time_Zoned: runtime_initialize_Std_Time_Zoned, initialize_Std_Time_Zoned;
+        Std_Time_Format: runtime_initialize_Std_Time_Format, initialize_Std_Time_Format;
+        Std_Time_DateTime: runtime_initialize_Std_Time_DateTime, initialize_Std_Time_DateTime;
+        Std_Time_Notation: runtime_initialize_Std_Time_Notation, initialize_Std_Time_Notation;
+        Std_Time_Duration: runtime_initialize_Std_Time_Duration, initialize_Std_Time_Duration;
+        Std_Time_Zoned_Database: runtime_initialize_Std_Time_Zoned_Database, initialize_Std_Time_Zoned_Database;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time, runtime_initialize_Std_Time_Date, runtime_initialize_Std_Time_Zoned, runtime_initialize_Std_Time_Format, runtime_initialize_Std_Time_DateTime, runtime_initialize_Std_Time_Notation, runtime_initialize_Std_Time_Duration, runtime_initialize_Std_Time_Zoned_Database] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_date = "Std.Time.Date";
+    initializers runtime_initialize_Std_Time_Date, meta_initialize_Std_Time_Date, initialize_Std_Time_Date;
+    imports [
+        Std_Time_Date_Basic: runtime_initialize_Std_Time_Date_Basic, initialize_Std_Time_Date_Basic;
+        Std_Time_Date_PlainDate: runtime_initialize_Std_Time_Date_PlainDate, initialize_Std_Time_Date_PlainDate;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date_Basic, runtime_initialize_Std_Time_Date_PlainDate] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -14721,14 +15339,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Time_Date_Basic, runtime_initialize_Std_Time_Date_Unit_Month, runtime_initialize_Std_Time_Date_Unit_Year] meta [];
     forward [
-        l_Std_Time_PlainDate_addDays(O, O) -> O; // Std.Time.PlainDate.addDays def (Object, @& TObject) : Object
-        l_Std_Time_PlainDate_addDays___boxed(O, O) -> O; // Std.Time.PlainDate.addDays (boxed)
         l_Std_Time_PlainDate_addMonthsClip(O, O) -> O; // Std.Time.PlainDate.addMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_addMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDate.addMonthsClip (boxed)
         l_Std_Time_PlainDate_addMonthsRollOver(O, O) -> O; // Std.Time.PlainDate.addMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_addMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDate.addMonthsRollOver (boxed)
-        l_Std_Time_PlainDate_addWeeks(O, O) -> O; // Std.Time.PlainDate.addWeeks def (Object, @& TObject) : Object
-        l_Std_Time_PlainDate_addWeeks___boxed(O, O) -> O; // Std.Time.PlainDate.addWeeks (boxed)
         l_Std_Time_PlainDate_addYearsClip(O, O) -> O; // Std.Time.PlainDate.addYearsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_addYearsClip___boxed(O, O) -> O; // Std.Time.PlainDate.addYearsClip (boxed)
         l_Std_Time_PlainDate_addYearsRollOver(O, O) -> O; // Std.Time.PlainDate.addYearsRollOver def (Object, @& TObject) : Object
@@ -14753,14 +15367,10 @@ lean_obj::export! {
         l_Std_Time_PlainDate_rollOver___boxed(O, O, O) -> O; // Std.Time.PlainDate.rollOver (boxed)
         l_Std_Time_PlainDate_startOfWeekBasedYear(O, u8, O) -> O; // Std.Time.PlainDate.startOfWeekBasedYear def (TObject, UInt8, @& TObject) : Object
         l_Std_Time_PlainDate_startOfWeekBasedYear___boxed(O, O, O) -> O; // Std.Time.PlainDate.startOfWeekBasedYear (boxed)
-        l_Std_Time_PlainDate_subDays(O, O) -> O; // Std.Time.PlainDate.subDays def (Object, @& TObject) : Object
-        l_Std_Time_PlainDate_subDays___boxed(O, O) -> O; // Std.Time.PlainDate.subDays (boxed)
         l_Std_Time_PlainDate_subMonthsClip(O, O) -> O; // Std.Time.PlainDate.subMonthsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_subMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDate.subMonthsClip (boxed)
         l_Std_Time_PlainDate_subMonthsRollOver(O, O) -> O; // Std.Time.PlainDate.subMonthsRollOver def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_subMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDate.subMonthsRollOver (boxed)
-        l_Std_Time_PlainDate_subWeeks(O, O) -> O; // Std.Time.PlainDate.subWeeks def (Object, @& TObject) : Object
-        l_Std_Time_PlainDate_subWeeks___boxed(O, O) -> O; // Std.Time.PlainDate.subWeeks (boxed)
         l_Std_Time_PlainDate_subYearsClip(O, O) -> O; // Std.Time.PlainDate.subYearsClip def (Object, @& TObject) : Object
         l_Std_Time_PlainDate_subYearsClip___boxed(O, O) -> O; // Std.Time.PlainDate.subYearsClip (boxed)
         l_Std_Time_PlainDate_subYearsRollOver(O, O) -> O; // Std.Time.PlainDate.subYearsRollOver def (Object, @& TObject) : Object
@@ -14800,6 +15410,22 @@ lean_obj::export! {
         fn l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday) -> lean_obj::Obj;
         boxed l___private_Std_Time_Date_PlainDate_0__Std_Time_PlainDate_localizedDayOfWeek___boxed;
     }
+    port "Std.Time.PlainDate.addDays" = crate::system::lean_std::time::calendar::plain_date_add_days {
+        fn l_Std_Time_PlainDate_addDays(x0: lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date::plain_date::PlainDate;
+        boxed l_Std_Time_PlainDate_addDays___boxed;
+    }
+    port "Std.Time.PlainDate.subDays" = crate::system::lean_std::time::calendar::plain_date_sub_days {
+        fn l_Std_Time_PlainDate_subDays(x0: lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date::plain_date::PlainDate;
+        boxed l_Std_Time_PlainDate_subDays___boxed;
+    }
+    port "Std.Time.PlainDate.addWeeks" = crate::system::lean_std::time::calendar::plain_date_add_weeks {
+        fn l_Std_Time_PlainDate_addWeeks(x0: lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date::plain_date::PlainDate;
+        boxed l_Std_Time_PlainDate_addWeeks___boxed;
+    }
+    port "Std.Time.PlainDate.subWeeks" = crate::system::lean_std::time::calendar::plain_date_sub_weeks {
+        fn l_Std_Time_PlainDate_subWeeks(x0: lean_types::lean_std::time::date::plain_date::PlainDate, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date::plain_date::PlainDate;
+        boxed l_Std_Time_PlainDate_subWeeks___boxed;
+    }
     global l_Std_Time_PlainDate_instHAddOffset = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset;
     global l_Std_Time_PlainDate_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindate_insthaddoffset_1;
     global l_Std_Time_PlainDate_instHSubOffset = crate::gen_constants::c_l_std_time_plaindate_insthsuboffset;
@@ -14819,6 +15445,27 @@ lean_obj::export! {
         fn l_Std_Time_instOrdPlainDate___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instOrdPlainDate___lam__2___boxed;
     }
+}
+
+lean_obj::export! {
+    module std_time_date_unit_basic = "Std.Time.Date.Unit.Basic";
+    initializers runtime_initialize_Std_Time_Date_Unit_Basic, meta_initialize_Std_Time_Date_Unit_Basic, initialize_Std_Time_Date_Unit_Basic;
+    imports [
+        Std_Time_Date_Unit_Year: runtime_initialize_Std_Time_Date_Unit_Year, initialize_Std_Time_Date_Unit_Year;
+        Std_Time_Date_Unit_Weekday: runtime_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
+        Std_Time_Date_Unit_Week: runtime_initialize_Std_Time_Date_Unit_Week, initialize_Std_Time_Date_Unit_Week;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date_Unit_Year, runtime_initialize_Std_Time_Date_Unit_Weekday, runtime_initialize_Std_Time_Date_Unit_Week] meta [];
+    forward [
+        l_Std_Time_Day_Offset_ofWeeks(O) -> O; // Std.Time.Day.Offset.ofWeeks def (@& TObject) : TObject
+        l_Std_Time_Day_Offset_ofWeeks___boxed(O) -> O; // Std.Time.Day.Offset.ofWeeks (boxed)
+        l_Std_Time_Day_Offset_toWeeks(O) -> O; // Std.Time.Day.Offset.toWeeks def (@& TObject) : TObject
+        l_Std_Time_Day_Offset_toWeeks___boxed(O) -> O; // Std.Time.Day.Offset.toWeeks (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -14906,7 +15553,6 @@ lean_obj::export! {
         l_Std_Time_Day_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Day.instDecidableLtOrdinal (boxed)
         l_Std_Time_Day_instOfNatOffset(O) -> O; // Std.Time.Day.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Day_instOfNatOrdinal(O) -> O; // Std.Time.Day.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Day_instOrdOrdinal___aux__1___boxed(O, O) -> O; // Std.Time.Day.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Day_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Day_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Day.instReprOrdinal._lam_0 (boxed)
     ];
@@ -14916,6 +15562,10 @@ lean_obj::export! {
     port "Std.Time.Day.instToStringOffset._aux_1" = crate::system::lean_std::time::units::day_offset_to_string {
         fn l_Std_Time_Day_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Day_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Day.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::day_ordinal_compare {
+        fn l_Std_Time_Day_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Day_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Day_instAddOffset = crate::gen_constants::c_l_std_time_day_instaddoffset;
     global l_Std_Time_Day_instNegOffset = crate::gen_constants::c_l_std_time_day_instnegoffset;
@@ -14979,7 +15629,6 @@ lean_obj::export! {
         l_Std_Time_Month_instOfNatOffset(O) -> O; // Std.Time.Month.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Month_instOfNatOrdinal(O) -> O; // Std.Time.Month.instOfNatOrdinal def (TObject) : TObject
         l_Std_Time_Month_instOfNatQuarter(O) -> O; // Std.Time.Month.instOfNatQuarter def (TObject) : TObject
-        l_Std_Time_Month_instOrdOrdinal___aux__1___boxed(O, O) -> O; // Std.Time.Month.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Month_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Month_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Month.instReprOrdinal._lam_0 (boxed)
     ];
@@ -14993,6 +15642,10 @@ lean_obj::export! {
     port "Std.Time.Month.Ordinal.days" = crate::system::lean_std::time::units::month_ordinal_days {
         fn l_Std_Time_Month_Ordinal_days(x0: bool, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_Month_Ordinal_days___boxed;
+    }
+    port "Std.Time.Month.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::month_ordinal_compare {
+        fn l_Std_Time_Month_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Month_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Month_instAddOffset = crate::gen_constants::c_l_std_time_month_instaddoffset;
     global l_Std_Time_Month_instDivOffset = crate::gen_constants::c_l_std_time_month_instdivoffset;
@@ -15090,6 +15743,81 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_time_date_unit_weekday = "Std.Time.Date.Unit.Weekday";
+    initializers runtime_initialize_Std_Time_Date_Unit_Weekday, meta_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
+    imports [
+        Std_Time_Date_Unit_Day: runtime_initialize_Std_Time_Date_Unit_Day, initialize_Std_Time_Date_Unit_Day;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date_Unit_Day] meta [];
+    forward [
+        l_Std_Time_Weekday_ctorElim(O, O, u8, O, O) -> O; // Std.Time.Weekday.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Weekday.ctorElim (boxed)
+        l_Std_Time_Weekday_ctorElim___redArg(O) -> O; // Std.Time.Weekday.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_ctorElim___redArg___boxed(O) -> O; // Std.Time.Weekday.ctorElim._redArg (boxed)
+        l_Std_Time_Weekday_friday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.friday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_friday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.friday.elim (boxed)
+        l_Std_Time_Weekday_friday_elim___redArg(O) -> O; // Std.Time.Weekday.friday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_friday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.friday.elim._redArg (boxed)
+        l_Std_Time_Weekday_instDecidableEqOrdinal(O, O) -> u8; // Std.Time.Weekday.instDecidableEqOrdinal def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Weekday_instDecidableEqOrdinal___boxed(O, O) -> O; // Std.Time.Weekday.instDecidableEqOrdinal (boxed)
+        l_Std_Time_Weekday_instDecidableLeOrdinal(O, O) -> u8; // Std.Time.Weekday.instDecidableLeOrdinal def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Weekday_instDecidableLeOrdinal___boxed(O, O) -> O; // Std.Time.Weekday.instDecidableLeOrdinal (boxed)
+        l_Std_Time_Weekday_instDecidableLtOrdinal(O, O) -> u8; // Std.Time.Weekday.instDecidableLtOrdinal def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Weekday_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Weekday.instDecidableLtOrdinal (boxed)
+        l_Std_Time_Weekday_instOfNatOrdinal(O) -> O; // Std.Time.Weekday.instOfNatOrdinal def (TObject) : TObject
+        l_Std_Time_Weekday_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Weekday.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Weekday_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Weekday.instReprOrdinal._lam_0 (boxed)
+        l_Std_Time_Weekday_isWeekend(u8) -> u8; // Std.Time.Weekday.isWeekend def (UInt8) : UInt8
+        l_Std_Time_Weekday_isWeekend___boxed(O) -> O; // Std.Time.Weekday.isWeekend (boxed)
+        l_Std_Time_Weekday_monday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.monday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_monday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.monday.elim (boxed)
+        l_Std_Time_Weekday_monday_elim___redArg(O) -> O; // Std.Time.Weekday.monday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_monday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.monday.elim._redArg (boxed)
+        l_Std_Time_Weekday_next(u8) -> u8; // Std.Time.Weekday.next def (UInt8) : UInt8
+        l_Std_Time_Weekday_next___boxed(O) -> O; // Std.Time.Weekday.next (boxed)
+        l_Std_Time_Weekday_ofNat(O) -> u8; // Std.Time.Weekday.ofNat def (@& TObject) : UInt8
+        l_Std_Time_Weekday_ofNat___boxed(O) -> O; // Std.Time.Weekday.ofNat (boxed)
+        l_Std_Time_Weekday_ofNat_x21(O) -> u8; // Std.Time.Weekday.ofNat! def (@& TObject) : UInt8
+        l_Std_Time_Weekday_ofNat_x21___boxed(O) -> O; // Std.Time.Weekday.ofNat! (boxed)
+        l_Std_Time_Weekday_ofNat_x3f(O) -> O; // Std.Time.Weekday.ofNat? def (@& TObject) : TObject
+        l_Std_Time_Weekday_ofNat_x3f___boxed(O) -> O; // Std.Time.Weekday.ofNat? (boxed)
+        l_Std_Time_Weekday_ofOrdinal(O) -> u8; // Std.Time.Weekday.ofOrdinal def (@& TObject) : UInt8
+        l_Std_Time_Weekday_ofOrdinal___boxed(O) -> O; // Std.Time.Weekday.ofOrdinal (boxed)
+        l_Std_Time_Weekday_saturday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.saturday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_saturday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.saturday.elim (boxed)
+        l_Std_Time_Weekday_saturday_elim___redArg(O) -> O; // Std.Time.Weekday.saturday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_saturday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.saturday.elim._redArg (boxed)
+        l_Std_Time_Weekday_sunday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.sunday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_sunday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.sunday.elim (boxed)
+        l_Std_Time_Weekday_sunday_elim___redArg(O) -> O; // Std.Time.Weekday.sunday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_sunday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.sunday.elim._redArg (boxed)
+        l_Std_Time_Weekday_thursday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.thursday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_thursday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.thursday.elim (boxed)
+        l_Std_Time_Weekday_thursday_elim___redArg(O) -> O; // Std.Time.Weekday.thursday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_thursday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.thursday.elim._redArg (boxed)
+        l_Std_Time_Weekday_toNat(u8) -> O; // Std.Time.Weekday.toNat def (UInt8) : TObject
+        l_Std_Time_Weekday_toNat___boxed(O) -> O; // Std.Time.Weekday.toNat (boxed)
+        l_Std_Time_Weekday_toOrdinal(u8) -> O; // Std.Time.Weekday.toOrdinal def (UInt8) : TObject
+        l_Std_Time_Weekday_toOrdinal___boxed(O) -> O; // Std.Time.Weekday.toOrdinal (boxed)
+        l_Std_Time_Weekday_tuesday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.tuesday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_tuesday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.tuesday.elim (boxed)
+        l_Std_Time_Weekday_tuesday_elim___redArg(O) -> O; // Std.Time.Weekday.tuesday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_tuesday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.tuesday.elim._redArg (boxed)
+        l_Std_Time_Weekday_wednesday_elim(O, u8, O, O) -> O; // Std.Time.Weekday.wednesday.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Weekday_wednesday_elim___boxed(O, O, O, O) -> O; // Std.Time.Weekday.wednesday.elim (boxed)
+        l_Std_Time_Weekday_wednesday_elim___redArg(O) -> O; // Std.Time.Weekday.wednesday.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Weekday_wednesday_elim___redArg___boxed(O) -> O; // Std.Time.Weekday.wednesday.elim._redArg (boxed)
+        l_Std_Time_instDecidableEqWeekday(u8, u8) -> u8; // Std.Time.instDecidableEqWeekday def (UInt8, UInt8) : UInt8
+        l_Std_Time_instDecidableEqWeekday___boxed(O, O) -> O; // Std.Time.instDecidableEqWeekday (boxed)
+        l_Std_Time_instReprWeekday_repr(u8, O) -> O; // Std.Time.instReprWeekday.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprWeekday_repr___boxed(O, O) -> O; // Std.Time.instReprWeekday.repr (boxed)
+    ];
+    aliases [l_Std_Time_Weekday_instOrd, l_Std_Time_Weekday_instOrdOrdinal, l_Std_Time_Weekday_instReprOrdinal, l_Std_Time_instReprWeekday];
+    globals [l_Std_Time_Weekday_instInhabitedOrdinal, l_Std_Time_Weekday_instLEOrdinal, l_Std_Time_Weekday_instLTOrdinal];
+    scalar_globals [l_Std_Time_instInhabitedWeekday: u8, l_Std_Time_instInhabitedWeekday_default: u8];
+}
+
+lean_obj::export! {
     module std_time_date_unit_year = "Std.Time.Date.Unit.Year";
     initializers runtime_initialize_Std_Time_Date_Unit_Year, meta_initialize_Std_Time_Date_Unit_Year, initialize_Std_Time_Date_Unit_Year;
     imports [
@@ -15131,7 +15859,6 @@ lean_obj::export! {
         l_Std_Time_Year_instDecidableLtOffset(O, O) -> u8; // Std.Time.Year.instDecidableLtOffset def (@& TObject, @& TObject) : UInt8
         l_Std_Time_Year_instDecidableLtOffset___boxed(O, O) -> O; // Std.Time.Year.instDecidableLtOffset (boxed)
         l_Std_Time_Year_instOfNatOffset(O) -> O; // Std.Time.Year.instOfNatOffset def (TObject) : TObject
-        l_Std_Time_Year_instOrdOffset___aux__1___boxed(O, O) -> O; // Std.Time.Year.instOrdOffset._aux_1 (boxed)
     ];
     aliases [l_Std_Time_Year_instReprEra, l_Std_Time_Year_instReprOffset];
     globals [l_Std_Time_Year_instInhabitedOffset, l_Std_Time_Year_instLEOffset, l_Std_Time_Year_instLTOffset, l_Std_Time_Year_instInhabitedOffset___aux__1];
@@ -15143,6 +15870,10 @@ lean_obj::export! {
     port "Std.Time.Year.instToStringOffset._aux_1" = crate::system::lean_std::time::units::year_offset_to_string {
         fn l_Std_Time_Year_instToStringOffset___aux__1(x0: &lean_obj::Int) -> lean_obj::LString;
         boxed l_Std_Time_Year_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Year.instOrdOffset._aux_1" = crate::system::lean_std::time::calendar::year_offset_compare {
+        fn l_Std_Time_Year_instOrdOffset___aux__1(x0: &lean_obj::Int, x1: &lean_obj::Int) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Year_instOrdOffset___aux__1___boxed;
     }
     global l_Std_Time_Year_instAddOffset = crate::gen_constants::c_l_std_time_year_instaddoffset;
     global l_Std_Time_Year_instNegOffset = crate::gen_constants::c_l_std_time_year_instnegoffset;
@@ -15157,6 +15888,324 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_time_date_validdate = "Std.Time.Date.ValidDate";
+    initializers runtime_initialize_Std_Time_Date_ValidDate, meta_initialize_Std_Time_Date_ValidDate, initialize_Std_Time_Date_ValidDate;
+    imports [
+        Std_Time_Date_Unit_Month: runtime_initialize_Std_Time_Date_Unit_Month, initialize_Std_Time_Date_Unit_Month;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date_Unit_Month, runtime_initialize_Init_Data_Bool] meta [];
+    forward [
+        l_Std_Time_ValidDate_dayOfYear(u8, O) -> O; // Std.Time.ValidDate.dayOfYear def (UInt8, @& Object) : TObject
+        l_Std_Time_ValidDate_dayOfYear___boxed(O, O) -> O; // Std.Time.ValidDate.dayOfYear (boxed)
+        l_Std_Time_ValidDate_ofOrdinal(u8, O) -> O; // Std.Time.ValidDate.ofOrdinal def (UInt8, @& TObject) : Object
+        l_Std_Time_ValidDate_ofOrdinal___boxed(O, O) -> O; // Std.Time.ValidDate.ofOrdinal (boxed)
+        l_Std_Time_instDecidableEqValidDate(u8, O, O) -> u8; // Std.Time.instDecidableEqValidDate def (UInt8, Object, Object) : UInt8
+        l_Std_Time_instDecidableEqValidDate___boxed(O, O, O) -> O; // Std.Time.instDecidableEqValidDate (boxed)
+        l_Std_Time_instDecidableEqValidDate___redArg(O, O) -> u8; // Std.Time.instDecidableEqValidDate._redArg def (Object, Object) : UInt8
+        l_Std_Time_instDecidableEqValidDate___redArg___boxed(O, O) -> O; // Std.Time.instDecidableEqValidDate._redArg (boxed)
+        l_Std_Time_instInhabitedValidDate(u8) -> O; // Std.Time.instInhabitedValidDate def (UInt8) : Object
+        l_Std_Time_instInhabitedValidDate___boxed(O) -> O; // Std.Time.instInhabitedValidDate (boxed)
+        l_Std_Time_instInhabitedValidDate___redArg() -> O; // Std.Time.instInhabitedValidDate._redArg def (Void) : Object
+        l_Std_Time_instInhabitedValidDate___redArg___boxed(O) -> O; // Std.Time.instInhabitedValidDate._redArg (boxed)
+        l_Std_Time_instOrdValidDate(u8) -> O; // Std.Time.instOrdValidDate def (UInt8) : Object
+        l_Std_Time_instOrdValidDate___boxed(O) -> O; // Std.Time.instOrdValidDate (boxed)
+        l_Std_Time_instOrdValidDate___redArg() -> O; // Std.Time.instOrdValidDate._redArg def (Void) : Object
+        l_Std_Time_instOrdValidDate___redArg___boxed(O) -> O; // Std.Time.instOrdValidDate._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_datetime = "Std.Time.DateTime";
+    initializers runtime_initialize_Std_Time_DateTime, meta_initialize_Std_Time_DateTime, initialize_Std_Time_DateTime;
+    imports [
+        Std_Time_Zoned_ZoneRules: runtime_initialize_Std_Time_Zoned_ZoneRules, initialize_Std_Time_Zoned_ZoneRules;
+        Std_Time_DateTime_PlainDateTime: runtime_initialize_Std_Time_DateTime_PlainDateTime, initialize_Std_Time_DateTime_PlainDateTime;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned_ZoneRules, runtime_initialize_Std_Time_DateTime_PlainDateTime] meta [];
+    forward [
+        l_Std_Time_DateTime_addDays(O, O) -> O; // Std.Time.DateTime.addDays def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addDays___boxed(O, O) -> O; // Std.Time.DateTime.addDays (boxed)
+        l_Std_Time_DateTime_addHours(O, O) -> O; // Std.Time.DateTime.addHours def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addHours___boxed(O, O) -> O; // Std.Time.DateTime.addHours (boxed)
+        l_Std_Time_DateTime_addMilliseconds(O, O) -> O; // Std.Time.DateTime.addMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.DateTime.addMilliseconds (boxed)
+        l_Std_Time_DateTime_addMinutes(O, O) -> O; // Std.Time.DateTime.addMinutes def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addMinutes___boxed(O, O) -> O; // Std.Time.DateTime.addMinutes (boxed)
+        l_Std_Time_DateTime_addMonthsClip(O, O) -> O; // Std.Time.DateTime.addMonthsClip def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addMonthsClip___boxed(O, O) -> O; // Std.Time.DateTime.addMonthsClip (boxed)
+        l_Std_Time_DateTime_addMonthsRollOver(O, O) -> O; // Std.Time.DateTime.addMonthsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addMonthsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.addMonthsRollOver (boxed)
+        l_Std_Time_DateTime_addNanoseconds(O, O) -> O; // Std.Time.DateTime.addNanoseconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.DateTime.addNanoseconds (boxed)
+        l_Std_Time_DateTime_addSeconds(O, O) -> O; // Std.Time.DateTime.addSeconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addSeconds___boxed(O, O) -> O; // Std.Time.DateTime.addSeconds (boxed)
+        l_Std_Time_DateTime_addWeeks(O, O) -> O; // Std.Time.DateTime.addWeeks def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addWeeks___boxed(O, O) -> O; // Std.Time.DateTime.addWeeks (boxed)
+        l_Std_Time_DateTime_addYearsClip(O, O) -> O; // Std.Time.DateTime.addYearsClip def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addYearsClip___boxed(O, O) -> O; // Std.Time.DateTime.addYearsClip (boxed)
+        l_Std_Time_DateTime_addYearsRollOver(O, O) -> O; // Std.Time.DateTime.addYearsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_addYearsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.addYearsRollOver (boxed)
+        l_Std_Time_DateTime_alignedWeekOfMonth(O) -> O; // Std.Time.DateTime.alignedWeekOfMonth def (@& Object) : TObject
+        l_Std_Time_DateTime_alignedWeekOfMonth___boxed(O) -> O; // Std.Time.DateTime.alignedWeekOfMonth (boxed)
+        l_Std_Time_DateTime_convertZoneRules(O, O) -> O; // Std.Time.DateTime.convertZoneRules def (Object, Object) : Object
+        l_Std_Time_DateTime_day(O) -> O; // Std.Time.DateTime.day def (@& Object) : TObject
+        l_Std_Time_DateTime_dayOfYear(O) -> O; // Std.Time.DateTime.dayOfYear def (@& Object) : TObject
+        l_Std_Time_DateTime_dayOfYear___boxed(O) -> O; // Std.Time.DateTime.dayOfYear (boxed)
+        l_Std_Time_DateTime_day___boxed(O) -> O; // Std.Time.DateTime.day (boxed)
+        l_Std_Time_DateTime_era(O) -> u8; // Std.Time.DateTime.era def (@& Object) : UInt8
+        l_Std_Time_DateTime_era___boxed(O) -> O; // Std.Time.DateTime.era (boxed)
+        l_Std_Time_DateTime_hour(O) -> O; // Std.Time.DateTime.hour def (@& Object) : TObject
+        l_Std_Time_DateTime_hour___boxed(O) -> O; // Std.Time.DateTime.hour (boxed)
+        l_Std_Time_DateTime_inLeapYear(O) -> u8; // Std.Time.DateTime.inLeapYear def (@& Object) : UInt8
+        l_Std_Time_DateTime_inLeapYear___boxed(O) -> O; // Std.Time.DateTime.inLeapYear (boxed)
+        l_Std_Time_DateTime_millisecond(O) -> O; // Std.Time.DateTime.millisecond def (@& Object) : TObject
+        l_Std_Time_DateTime_millisecond___boxed(O) -> O; // Std.Time.DateTime.millisecond (boxed)
+        l_Std_Time_DateTime_minute(O) -> O; // Std.Time.DateTime.minute def (@& Object) : TObject
+        l_Std_Time_DateTime_minute___boxed(O) -> O; // Std.Time.DateTime.minute (boxed)
+        l_Std_Time_DateTime_month(O) -> O; // Std.Time.DateTime.month def (@& Object) : TObject
+        l_Std_Time_DateTime_month___boxed(O) -> O; // Std.Time.DateTime.month (boxed)
+        l_Std_Time_DateTime_nanosecond(O) -> O; // Std.Time.DateTime.nanosecond def (@& Object) : TObject
+        l_Std_Time_DateTime_nanosecond___boxed(O) -> O; // Std.Time.DateTime.nanosecond (boxed)
+        l_Std_Time_DateTime_ofEpochDay(O, O, O) -> O; // Std.Time.DateTime.ofEpochDay def (@& TObject, Object, Object) : Object
+        l_Std_Time_DateTime_ofEpochDay___boxed(O, O, O) -> O; // Std.Time.DateTime.ofEpochDay (boxed)
+        l_Std_Time_DateTime_ofPlainDateTime(O, O) -> O; // Std.Time.DateTime.ofPlainDateTime def (Object, Object) : Object
+        l_Std_Time_DateTime_ofPlainDateTimeWithZone(O, O) -> O; // Std.Time.DateTime.ofPlainDateTimeWithZone def (Object, @& Object) : Object
+        l_Std_Time_DateTime_ofPlainDateTimeWithZone___boxed(O, O) -> O; // Std.Time.DateTime.ofPlainDateTimeWithZone (boxed)
+        l_Std_Time_DateTime_ofTimestamp(O, O) -> O; // Std.Time.DateTime.ofTimestamp def (Object, Object) : Object
+        l_Std_Time_DateTime_ofTimestampWithZone(O, O) -> O; // Std.Time.DateTime.ofTimestampWithZone def (Object, @& Object) : Object
+        l_Std_Time_DateTime_ofTimestampWithZone___boxed(O, O) -> O; // Std.Time.DateTime.ofTimestampWithZone (boxed)
+        l_Std_Time_DateTime_offset(O) -> O; // Std.Time.DateTime.offset def (@& Object) : TObject
+        l_Std_Time_DateTime_offset___boxed(O) -> O; // Std.Time.DateTime.offset (boxed)
+        l_Std_Time_DateTime_quarter(O) -> O; // Std.Time.DateTime.quarter def (@& Object) : TObject
+        l_Std_Time_DateTime_quarter___boxed(O) -> O; // Std.Time.DateTime.quarter (boxed)
+        l_Std_Time_DateTime_second(O) -> O; // Std.Time.DateTime.second def (@& Object) : TObject
+        l_Std_Time_DateTime_second___boxed(O) -> O; // Std.Time.DateTime.second (boxed)
+        l_Std_Time_DateTime_subDays(O, O) -> O; // Std.Time.DateTime.subDays def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subDays___boxed(O, O) -> O; // Std.Time.DateTime.subDays (boxed)
+        l_Std_Time_DateTime_subHours(O, O) -> O; // Std.Time.DateTime.subHours def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subHours___boxed(O, O) -> O; // Std.Time.DateTime.subHours (boxed)
+        l_Std_Time_DateTime_subMilliseconds(O, O) -> O; // Std.Time.DateTime.subMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.DateTime.subMilliseconds (boxed)
+        l_Std_Time_DateTime_subMinutes(O, O) -> O; // Std.Time.DateTime.subMinutes def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subMinutes___boxed(O, O) -> O; // Std.Time.DateTime.subMinutes (boxed)
+        l_Std_Time_DateTime_subMonthsClip(O, O) -> O; // Std.Time.DateTime.subMonthsClip def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subMonthsClip___boxed(O, O) -> O; // Std.Time.DateTime.subMonthsClip (boxed)
+        l_Std_Time_DateTime_subMonthsRollOver(O, O) -> O; // Std.Time.DateTime.subMonthsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subMonthsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.subMonthsRollOver (boxed)
+        l_Std_Time_DateTime_subNanoseconds(O, O) -> O; // Std.Time.DateTime.subNanoseconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.DateTime.subNanoseconds (boxed)
+        l_Std_Time_DateTime_subSeconds(O, O) -> O; // Std.Time.DateTime.subSeconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subSeconds___boxed(O, O) -> O; // Std.Time.DateTime.subSeconds (boxed)
+        l_Std_Time_DateTime_subWeeks(O, O) -> O; // Std.Time.DateTime.subWeeks def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subWeeks___boxed(O, O) -> O; // Std.Time.DateTime.subWeeks (boxed)
+        l_Std_Time_DateTime_subYearsClip(O, O) -> O; // Std.Time.DateTime.subYearsClip def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subYearsClip___boxed(O, O) -> O; // Std.Time.DateTime.subYearsClip (boxed)
+        l_Std_Time_DateTime_subYearsRollOver(O, O) -> O; // Std.Time.DateTime.subYearsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_subYearsRollOver___boxed(O, O) -> O; // Std.Time.DateTime.subYearsRollOver (boxed)
+        l_Std_Time_DateTime_time(O) -> O; // Std.Time.DateTime.time def (@& Object) : Object
+        l_Std_Time_DateTime_time___boxed(O) -> O; // Std.Time.DateTime.time (boxed)
+        l_Std_Time_DateTime_toEpochDay(O) -> O; // Std.Time.DateTime.toEpochDay def (@& Object) : TObject
+        l_Std_Time_DateTime_toEpochDay___boxed(O) -> O; // Std.Time.DateTime.toEpochDay (boxed)
+        l_Std_Time_DateTime_toPlainDateTime(O) -> O; // Std.Time.DateTime.toPlainDateTime def (@& Object) : Object
+        l_Std_Time_DateTime_toPlainDateTime___boxed(O) -> O; // Std.Time.DateTime.toPlainDateTime (boxed)
+        l_Std_Time_DateTime_toTimestamp(O) -> O; // Std.Time.DateTime.toTimestamp def (@& Object) : Object
+        l_Std_Time_DateTime_toTimestamp___boxed(O) -> O; // Std.Time.DateTime.toTimestamp (boxed)
+        l_Std_Time_DateTime_weekOfMonth(O, u8) -> O; // Std.Time.DateTime.weekOfMonth def (@& Object, UInt8) : TObject
+        l_Std_Time_DateTime_weekOfMonth___boxed(O, O) -> O; // Std.Time.DateTime.weekOfMonth (boxed)
+        l_Std_Time_DateTime_weekOfYear(O, u8, O) -> O; // Std.Time.DateTime.weekOfYear def (@& Object, UInt8, @& TObject) : TObject
+        l_Std_Time_DateTime_weekOfYear___boxed(O, O, O) -> O; // Std.Time.DateTime.weekOfYear (boxed)
+        l_Std_Time_DateTime_weekYear(O, u8, O) -> O; // Std.Time.DateTime.weekYear def (@& Object, UInt8, @& TObject) : TObject
+        l_Std_Time_DateTime_weekYear___boxed(O, O, O) -> O; // Std.Time.DateTime.weekYear (boxed)
+        l_Std_Time_DateTime_weekday(O) -> u8; // Std.Time.DateTime.weekday def (@& Object) : UInt8
+        l_Std_Time_DateTime_weekday___boxed(O) -> O; // Std.Time.DateTime.weekday (boxed)
+        l_Std_Time_DateTime_withDaysClip(O, O) -> O; // Std.Time.DateTime.withDaysClip def (Object, TObject) : Object
+        l_Std_Time_DateTime_withDaysRollOver(O, O) -> O; // Std.Time.DateTime.withDaysRollOver def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_withDaysRollOver___boxed(O, O) -> O; // Std.Time.DateTime.withDaysRollOver (boxed)
+        l_Std_Time_DateTime_withHours(O, O) -> O; // Std.Time.DateTime.withHours def (Object, TObject) : Object
+        l_Std_Time_DateTime_withMilliseconds(O, O) -> O; // Std.Time.DateTime.withMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_DateTime_withMilliseconds___boxed(O, O) -> O; // Std.Time.DateTime.withMilliseconds (boxed)
+        l_Std_Time_DateTime_withMinutes(O, O) -> O; // Std.Time.DateTime.withMinutes def (Object, TObject) : Object
+        l_Std_Time_DateTime_withMonthClip(O, O) -> O; // Std.Time.DateTime.withMonthClip def (Object, TObject) : Object
+        l_Std_Time_DateTime_withMonthRollOver(O, O) -> O; // Std.Time.DateTime.withMonthRollOver def (Object, TObject) : Object
+        l_Std_Time_DateTime_withNanoseconds(O, O) -> O; // Std.Time.DateTime.withNanoseconds def (Object, TObject) : Object
+        l_Std_Time_DateTime_withSeconds(O, O) -> O; // Std.Time.DateTime.withSeconds def (Object, TObject) : Object
+        l_Std_Time_DateTime_withWeekday(O, u8) -> O; // Std.Time.DateTime.withWeekday def (Object, UInt8) : Object
+        l_Std_Time_DateTime_withWeekday___boxed(O, O) -> O; // Std.Time.DateTime.withWeekday (boxed)
+        l_Std_Time_DateTime_withYearClip(O, O) -> O; // Std.Time.DateTime.withYearClip def (Object, TObject) : Object
+        l_Std_Time_DateTime_withYearRollOver(O, O) -> O; // Std.Time.DateTime.withYearRollOver def (Object, TObject) : Object
+        l_Std_Time_DateTime_year(O) -> O; // Std.Time.DateTime.year def (@& Object) : TObject
+        l_Std_Time_DateTime_year___boxed(O) -> O; // Std.Time.DateTime.year (boxed)
+    ];
+    aliases [l_Std_Time_DateTime_instHAddDuration, l_Std_Time_DateTime_instHAddOffset, l_Std_Time_DateTime_instHAddOffset__1, l_Std_Time_DateTime_instHAddOffset__2, l_Std_Time_DateTime_instHAddOffset__3, l_Std_Time_DateTime_instHAddOffset__4, l_Std_Time_DateTime_instHAddOffset__5, l_Std_Time_DateTime_instHAddOffset__6, l_Std_Time_DateTime_instHSubDuration, l_Std_Time_DateTime_instHSubDuration__1, l_Std_Time_DateTime_instHSubOffset, l_Std_Time_DateTime_instHSubOffset__1, l_Std_Time_DateTime_instHSubOffset__2, l_Std_Time_DateTime_instHSubOffset__3, l_Std_Time_DateTime_instHSubOffset__4, l_Std_Time_DateTime_instHSubOffset__5, l_Std_Time_DateTime_instHSubOffset__6];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedDateTime___private__1 "Std.Time.instInhabitedDateTime._private_1", constant l_Std_Time_instInhabitedDateTime "Std.Time.instInhabitedDateTime"] meta [];
+    global l_Std_Time_instInhabitedDateTime = crate::gen_constants::c_l_std_time_instinhabiteddatetime;
+    global l_Std_Time_instInhabitedDateTime___private__1 = crate::gen_constants::c_l_std_time_instinhabiteddatetime_private_1;
+    port "Std.Time.instInhabitedDateTime._private_1._lam_0" = crate::gen_constants::d_l_std_time_instinhabiteddatetime_private_1_lam_0 {
+        fn l_Std_Time_instInhabitedDateTime___private__1___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Time.DateTime.instHSubDuration._lam_0" = crate::gen_constants::d_l_std_time_datetime_insthsubduration_lam_0 {
+        fn l_Std_Time_DateTime_instHSubDuration___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_DateTime_instHSubDuration___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_datetime_plaindatetime = "Std.Time.DateTime.PlainDateTime";
+    initializers runtime_initialize_Std_Time_DateTime_PlainDateTime, meta_initialize_Std_Time_DateTime_PlainDateTime, initialize_Std_Time_DateTime_PlainDateTime;
+    imports [
+        Std_Time_DateTime_WallTime: runtime_initialize_Std_Time_DateTime_WallTime, initialize_Std_Time_DateTime_WallTime;
+    ];
+    phases runtime [runtime_initialize_Std_Time_DateTime_WallTime] meta [];
+    forward [
+        l_Std_Time_PlainDateTime_addDays(O, O) -> O; // Std.Time.PlainDateTime.addDays def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addDays___boxed(O, O) -> O; // Std.Time.PlainDateTime.addDays (boxed)
+        l_Std_Time_PlainDateTime_addHours(O, O) -> O; // Std.Time.PlainDateTime.addHours def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addHours___boxed(O, O) -> O; // Std.Time.PlainDateTime.addHours (boxed)
+        l_Std_Time_PlainDateTime_addMilliseconds(O, O) -> O; // Std.Time.PlainDateTime.addMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMilliseconds (boxed)
+        l_Std_Time_PlainDateTime_addMinutes(O, O) -> O; // Std.Time.PlainDateTime.addMinutes def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addMinutes___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMinutes (boxed)
+        l_Std_Time_PlainDateTime_addMonthsClip(O, O) -> O; // Std.Time.PlainDateTime.addMonthsClip def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMonthsClip (boxed)
+        l_Std_Time_PlainDateTime_addMonthsRollOver(O, O) -> O; // Std.Time.PlainDateTime.addMonthsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.addMonthsRollOver (boxed)
+        l_Std_Time_PlainDateTime_addNanoseconds(O, O) -> O; // Std.Time.PlainDateTime.addNanoseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addNanoseconds (boxed)
+        l_Std_Time_PlainDateTime_addSeconds(O, O) -> O; // Std.Time.PlainDateTime.addSeconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addSeconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.addSeconds (boxed)
+        l_Std_Time_PlainDateTime_addWeeks(O, O) -> O; // Std.Time.PlainDateTime.addWeeks def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addWeeks___boxed(O, O) -> O; // Std.Time.PlainDateTime.addWeeks (boxed)
+        l_Std_Time_PlainDateTime_addYearsClip(O, O) -> O; // Std.Time.PlainDateTime.addYearsClip def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addYearsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.addYearsClip (boxed)
+        l_Std_Time_PlainDateTime_addYearsRollOver(O, O) -> O; // Std.Time.PlainDateTime.addYearsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_addYearsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.addYearsRollOver (boxed)
+        l_Std_Time_PlainDateTime_alignedWeekOfMonth(O) -> O; // Std.Time.PlainDateTime.alignedWeekOfMonth def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_alignedWeekOfMonth___boxed(O) -> O; // Std.Time.PlainDateTime.alignedWeekOfMonth (boxed)
+        l_Std_Time_PlainDateTime_atDate(O, O) -> O; // Std.Time.PlainDateTime.atDate def (Object, Object) : Object
+        l_Std_Time_PlainDateTime_atTime(O, O) -> O; // Std.Time.PlainDateTime.atTime def (Object, Object) : Object
+        l_Std_Time_PlainDateTime_day(O) -> O; // Std.Time.PlainDateTime.day def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_dayOfYear(O) -> O; // Std.Time.PlainDateTime.dayOfYear def (Object) : TObject
+        l_Std_Time_PlainDateTime_day___boxed(O) -> O; // Std.Time.PlainDateTime.day (boxed)
+        l_Std_Time_PlainDateTime_era(O) -> u8; // Std.Time.PlainDateTime.era def (@& Object) : UInt8
+        l_Std_Time_PlainDateTime_era___boxed(O) -> O; // Std.Time.PlainDateTime.era (boxed)
+        l_Std_Time_PlainDateTime_hour(O) -> O; // Std.Time.PlainDateTime.hour def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_hour___boxed(O) -> O; // Std.Time.PlainDateTime.hour (boxed)
+        l_Std_Time_PlainDateTime_inLeapYear(O) -> u8; // Std.Time.PlainDateTime.inLeapYear def (@& Object) : UInt8
+        l_Std_Time_PlainDateTime_inLeapYear___boxed(O) -> O; // Std.Time.PlainDateTime.inLeapYear (boxed)
+        l_Std_Time_PlainDateTime_millisecond(O) -> O; // Std.Time.PlainDateTime.millisecond def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_millisecond___boxed(O) -> O; // Std.Time.PlainDateTime.millisecond (boxed)
+        l_Std_Time_PlainDateTime_minute(O) -> O; // Std.Time.PlainDateTime.minute def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_minute___boxed(O) -> O; // Std.Time.PlainDateTime.minute (boxed)
+        l_Std_Time_PlainDateTime_month(O) -> O; // Std.Time.PlainDateTime.month def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_month___boxed(O) -> O; // Std.Time.PlainDateTime.month (boxed)
+        l_Std_Time_PlainDateTime_nanosecond(O) -> O; // Std.Time.PlainDateTime.nanosecond def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_nanosecond___boxed(O) -> O; // Std.Time.PlainDateTime.nanosecond (boxed)
+        l_Std_Time_PlainDateTime_ofEpochDay(O, O) -> O; // Std.Time.PlainDateTime.ofEpochDay def (@& TObject, Object) : Object
+        l_Std_Time_PlainDateTime_ofEpochDay___boxed(O, O) -> O; // Std.Time.PlainDateTime.ofEpochDay (boxed)
+        l_Std_Time_PlainDateTime_ofPlainDate(O) -> O; // Std.Time.PlainDateTime.ofPlainDate def (Object) : Object
+        l_Std_Time_PlainDateTime_ofWallTime(O) -> O; // Std.Time.PlainDateTime.ofWallTime def (Object) : Object
+        l_Std_Time_PlainDateTime_quarter(O) -> O; // Std.Time.PlainDateTime.quarter def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_quarter___boxed(O) -> O; // Std.Time.PlainDateTime.quarter (boxed)
+        l_Std_Time_PlainDateTime_second(O) -> O; // Std.Time.PlainDateTime.second def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_second___boxed(O) -> O; // Std.Time.PlainDateTime.second (boxed)
+        l_Std_Time_PlainDateTime_subDays(O, O) -> O; // Std.Time.PlainDateTime.subDays def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subDays___boxed(O, O) -> O; // Std.Time.PlainDateTime.subDays (boxed)
+        l_Std_Time_PlainDateTime_subHours(O, O) -> O; // Std.Time.PlainDateTime.subHours def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subHours___boxed(O, O) -> O; // Std.Time.PlainDateTime.subHours (boxed)
+        l_Std_Time_PlainDateTime_subMilliseconds(O, O) -> O; // Std.Time.PlainDateTime.subMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMilliseconds (boxed)
+        l_Std_Time_PlainDateTime_subMinutes(O, O) -> O; // Std.Time.PlainDateTime.subMinutes def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subMinutes___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMinutes (boxed)
+        l_Std_Time_PlainDateTime_subMonthsClip(O, O) -> O; // Std.Time.PlainDateTime.subMonthsClip def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subMonthsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMonthsClip (boxed)
+        l_Std_Time_PlainDateTime_subMonthsRollOver(O, O) -> O; // Std.Time.PlainDateTime.subMonthsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subMonthsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.subMonthsRollOver (boxed)
+        l_Std_Time_PlainDateTime_subNanoseconds(O, O) -> O; // Std.Time.PlainDateTime.subNanoseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subNanoseconds (boxed)
+        l_Std_Time_PlainDateTime_subSeconds(O, O) -> O; // Std.Time.PlainDateTime.subSeconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subSeconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.subSeconds (boxed)
+        l_Std_Time_PlainDateTime_subWeeks(O, O) -> O; // Std.Time.PlainDateTime.subWeeks def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subWeeks___boxed(O, O) -> O; // Std.Time.PlainDateTime.subWeeks (boxed)
+        l_Std_Time_PlainDateTime_subYearsClip(O, O) -> O; // Std.Time.PlainDateTime.subYearsClip def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subYearsClip___boxed(O, O) -> O; // Std.Time.PlainDateTime.subYearsClip (boxed)
+        l_Std_Time_PlainDateTime_subYearsRollOver(O, O) -> O; // Std.Time.PlainDateTime.subYearsRollOver def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_subYearsRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.subYearsRollOver (boxed)
+        l_Std_Time_PlainDateTime_toEpochDay(O) -> O; // Std.Time.PlainDateTime.toEpochDay def (Object) : TObject
+        l_Std_Time_PlainDateTime_toPlainDate(O) -> O; // Std.Time.PlainDateTime.toPlainDate def (@& Object) : Object
+        l_Std_Time_PlainDateTime_toPlainDate___boxed(O) -> O; // Std.Time.PlainDateTime.toPlainDate (boxed)
+        l_Std_Time_PlainDateTime_toPlainTime(O) -> O; // Std.Time.PlainDateTime.toPlainTime def (@& Object) : Object
+        l_Std_Time_PlainDateTime_toPlainTime___boxed(O) -> O; // Std.Time.PlainDateTime.toPlainTime (boxed)
+        l_Std_Time_PlainDateTime_toWallTime(O) -> O; // Std.Time.PlainDateTime.toWallTime def (Object) : Object
+        l_Std_Time_PlainDateTime_weekOfMonth(O, u8) -> O; // Std.Time.PlainDateTime.weekOfMonth def (Object, UInt8) : TObject
+        l_Std_Time_PlainDateTime_weekOfMonth___boxed(O, O) -> O; // Std.Time.PlainDateTime.weekOfMonth (boxed)
+        l_Std_Time_PlainDateTime_weekOfYear(O, u8, O) -> O; // Std.Time.PlainDateTime.weekOfYear def (Object, UInt8, @& TObject) : TObject
+        l_Std_Time_PlainDateTime_weekOfYear___boxed(O, O, O) -> O; // Std.Time.PlainDateTime.weekOfYear (boxed)
+        l_Std_Time_PlainDateTime_weekYear(O, u8, O) -> O; // Std.Time.PlainDateTime.weekYear def (Object, UInt8, @& TObject) : TObject
+        l_Std_Time_PlainDateTime_weekYear___boxed(O, O, O) -> O; // Std.Time.PlainDateTime.weekYear (boxed)
+        l_Std_Time_PlainDateTime_weekday(O) -> u8; // Std.Time.PlainDateTime.weekday def (Object) : UInt8
+        l_Std_Time_PlainDateTime_weekday___boxed(O) -> O; // Std.Time.PlainDateTime.weekday (boxed)
+        l_Std_Time_PlainDateTime_withDaysClip(O, O) -> O; // Std.Time.PlainDateTime.withDaysClip def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withDaysRollOver(O, O) -> O; // Std.Time.PlainDateTime.withDaysRollOver def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_withDaysRollOver___boxed(O, O) -> O; // Std.Time.PlainDateTime.withDaysRollOver (boxed)
+        l_Std_Time_PlainDateTime_withHours(O, O) -> O; // Std.Time.PlainDateTime.withHours def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withMilliseconds(O, O) -> O; // Std.Time.PlainDateTime.withMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainDateTime_withMilliseconds___boxed(O, O) -> O; // Std.Time.PlainDateTime.withMilliseconds (boxed)
+        l_Std_Time_PlainDateTime_withMinutes(O, O) -> O; // Std.Time.PlainDateTime.withMinutes def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withMonthClip(O, O) -> O; // Std.Time.PlainDateTime.withMonthClip def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withMonthRollOver(O, O) -> O; // Std.Time.PlainDateTime.withMonthRollOver def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withNanoseconds(O, O) -> O; // Std.Time.PlainDateTime.withNanoseconds def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withSeconds(O, O) -> O; // Std.Time.PlainDateTime.withSeconds def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withWeekday(O, u8) -> O; // Std.Time.PlainDateTime.withWeekday def (Object, UInt8) : Object
+        l_Std_Time_PlainDateTime_withWeekday___boxed(O, O) -> O; // Std.Time.PlainDateTime.withWeekday (boxed)
+        l_Std_Time_PlainDateTime_withYearClip(O, O) -> O; // Std.Time.PlainDateTime.withYearClip def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_withYearRollOver(O, O) -> O; // Std.Time.PlainDateTime.withYearRollOver def (Object, TObject) : Object
+        l_Std_Time_PlainDateTime_year(O) -> O; // Std.Time.PlainDateTime.year def (@& Object) : TObject
+        l_Std_Time_PlainDateTime_year___boxed(O) -> O; // Std.Time.PlainDateTime.year (boxed)
+        l_Std_Time_PlainDate_atTime(O, O) -> O; // Std.Time.PlainDate.atTime def (Object, Object) : Object
+        l_Std_Time_PlainDate_ofWallTime(O) -> O; // Std.Time.PlainDate.ofWallTime def (@& Object) : Object
+        l_Std_Time_PlainDate_ofWallTime___boxed(O) -> O; // Std.Time.PlainDate.ofWallTime (boxed)
+        l_Std_Time_PlainDate_toWallTime(O) -> O; // Std.Time.PlainDate.toWallTime def (Object) : Object
+        l_Std_Time_PlainTime_atDate(O, O) -> O; // Std.Time.PlainTime.atDate def (Object, Object) : Object
+        l_Std_Time_PlainTime_ofWallTime(O) -> O; // Std.Time.PlainTime.ofWallTime def (@& Object) : Object
+        l_Std_Time_PlainTime_ofWallTime___boxed(O) -> O; // Std.Time.PlainTime.ofWallTime (boxed)
+        l_Std_Time_PlainTime_toWallTime(O) -> O; // Std.Time.PlainTime.toWallTime def (@& Object) : Object
+        l_Std_Time_PlainTime_toWallTime___boxed(O) -> O; // Std.Time.PlainTime.toWallTime (boxed)
+        l_Std_Time_instDecidableEqPlainDateTime(O, O) -> u8; // Std.Time.instDecidableEqPlainDateTime def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqPlainDateTime___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDateTime (boxed)
+        l_Std_Time_instDecidableEqPlainDateTime_decEq(O, O) -> u8; // Std.Time.instDecidableEqPlainDateTime.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqPlainDateTime_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainDateTime.decEq (boxed)
+        l_Std_Time_instReprPlainDateTime_repr(O, O) -> O; // Std.Time.instReprPlainDateTime.repr def (Object, @& TObject) : TObject
+        l_Std_Time_instReprPlainDateTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainDateTime.repr (boxed)
+        l_Std_Time_instReprPlainDateTime_repr___redArg(O) -> O; // Std.Time.instReprPlainDateTime.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Std_Time_PlainDateTime_instHAddDuration, l_Std_Time_PlainDateTime_instHAddOffset, l_Std_Time_PlainDateTime_instHAddOffset__1, l_Std_Time_PlainDateTime_instHAddOffset__2, l_Std_Time_PlainDateTime_instHAddOffset__3, l_Std_Time_PlainDateTime_instHAddOffset__4, l_Std_Time_PlainDateTime_instHAddOffset__5, l_Std_Time_PlainDateTime_instHAddOffset__6, l_Std_Time_PlainDateTime_instHSubDuration, l_Std_Time_PlainDateTime_instHSubOffset, l_Std_Time_PlainDateTime_instHSubOffset__1, l_Std_Time_PlainDateTime_instHSubOffset__2, l_Std_Time_PlainDateTime_instHSubOffset__3, l_Std_Time_PlainDateTime_instHSubOffset__4, l_Std_Time_PlainDateTime_instHSubOffset__5, l_Std_Time_PlainDateTime_instHSubOffset__6, l_Std_Time_PlainDate_instHSubDuration, l_Std_Time_instReprPlainDateTime];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedPlainDateTime_default "Std.Time.instInhabitedPlainDateTime.default", constant l_Std_Time_instInhabitedPlainDateTime "Std.Time.instInhabitedPlainDateTime", constant l_Std_Time_instOrdPlainDateTime "Std.Time.instOrdPlainDateTime"] meta [];
+    global l_Std_Time_instInhabitedPlainDateTime = crate::gen_constants::c_l_std_time_instinhabitedplaindatetime;
+    global l_Std_Time_instInhabitedPlainDateTime_default = crate::gen_constants::c_l_std_time_instinhabitedplaindatetime_default;
+    global l_Std_Time_instOrdPlainDateTime = crate::gen_constants::c_l_std_time_instordplaindatetime;
+    port "Std.Time.instOrdPlainDateTime._lam_0" = crate::gen_constants::d_l_std_time_instordplaindatetime_lam_0 {
+        fn l_Std_Time_instOrdPlainDateTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDateTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdPlainDateTime._lam_1" = crate::gen_constants::d_l_std_time_instordplaindatetime_lam_1 {
+        fn l_Std_Time_instOrdPlainDateTime___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainDateTime___lam__1___boxed;
+    }
+    port "Std.Time.PlainDate.instHSubDuration._lam_0" = crate::gen_constants::d_l_std_time_plaindate_insthsubduration_lam_0 {
+        fn l_Std_Time_PlainDate_instHSubDuration___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+}
+
+lean_obj::export! {
     module std_time_datetime_timestamp = "Std.Time.DateTime.Timestamp";
     initializers runtime_initialize_Std_Time_DateTime_Timestamp, meta_initialize_Std_Time_DateTime_Timestamp, initialize_Std_Time_DateTime_Timestamp;
     imports [
@@ -15166,22 +16215,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Std_Time_Duration, runtime_initialize_Std_Time_DateTime_WallTime] meta [];
     forward [
-        l_Std_Time_Timestamp_addDays(O, O) -> O; // Std.Time.Timestamp.addDays def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addDays___boxed(O, O) -> O; // Std.Time.Timestamp.addDays (boxed)
-        l_Std_Time_Timestamp_addDuration(O, O) -> O; // Std.Time.Timestamp.addDuration def (@& Object, @& Object) : Object
-        l_Std_Time_Timestamp_addDuration___boxed(O, O) -> O; // Std.Time.Timestamp.addDuration (boxed)
-        l_Std_Time_Timestamp_addHours(O, O) -> O; // Std.Time.Timestamp.addHours def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addHours___boxed(O, O) -> O; // Std.Time.Timestamp.addHours (boxed)
-        l_Std_Time_Timestamp_addMilliseconds(O, O) -> O; // Std.Time.Timestamp.addMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addMilliseconds___boxed(O, O) -> O; // Std.Time.Timestamp.addMilliseconds (boxed)
-        l_Std_Time_Timestamp_addMinutes(O, O) -> O; // Std.Time.Timestamp.addMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addMinutes___boxed(O, O) -> O; // Std.Time.Timestamp.addMinutes (boxed)
-        l_Std_Time_Timestamp_addNanoseconds(O, O) -> O; // Std.Time.Timestamp.addNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addNanoseconds___boxed(O, O) -> O; // Std.Time.Timestamp.addNanoseconds (boxed)
-        l_Std_Time_Timestamp_addSeconds(O, O) -> O; // Std.Time.Timestamp.addSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addSeconds___boxed(O, O) -> O; // Std.Time.Timestamp.addSeconds (boxed)
-        l_Std_Time_Timestamp_addWeeks(O, O) -> O; // Std.Time.Timestamp.addWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_addWeeks___boxed(O, O) -> O; // Std.Time.Timestamp.addWeeks (boxed)
         l_Std_Time_Timestamp_instOfNat(O) -> O; // Std.Time.Timestamp.instOfNat def (TObject) : Object
         l_Std_Time_Timestamp_ofDurationSinceUnixEpoch(O) -> O; // Std.Time.Timestamp.ofDurationSinceUnixEpoch def (@& Object) : Object
         l_Std_Time_Timestamp_ofDurationSinceUnixEpoch___boxed(O) -> O; // Std.Time.Timestamp.ofDurationSinceUnixEpoch (boxed)
@@ -15192,22 +16225,6 @@ lean_obj::export! {
         l_Std_Time_Timestamp_ofSecondsSinceUnixEpoch(O) -> O; // Std.Time.Timestamp.ofSecondsSinceUnixEpoch def (TObject) : Object
         l_Std_Time_Timestamp_since(O) -> O; // Std.Time.Timestamp.since def (@& Object, Void) : Object
         l_Std_Time_Timestamp_since___boxed(O, O) -> O; // Std.Time.Timestamp.since (boxed)
-        l_Std_Time_Timestamp_subDays(O, O) -> O; // Std.Time.Timestamp.subDays def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subDays___boxed(O, O) -> O; // Std.Time.Timestamp.subDays (boxed)
-        l_Std_Time_Timestamp_subDuration(O, O) -> O; // Std.Time.Timestamp.subDuration def (@& Object, @& Object) : Object
-        l_Std_Time_Timestamp_subDuration___boxed(O, O) -> O; // Std.Time.Timestamp.subDuration (boxed)
-        l_Std_Time_Timestamp_subHours(O, O) -> O; // Std.Time.Timestamp.subHours def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subHours___boxed(O, O) -> O; // Std.Time.Timestamp.subHours (boxed)
-        l_Std_Time_Timestamp_subMilliseconds(O, O) -> O; // Std.Time.Timestamp.subMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subMilliseconds___boxed(O, O) -> O; // Std.Time.Timestamp.subMilliseconds (boxed)
-        l_Std_Time_Timestamp_subMinutes(O, O) -> O; // Std.Time.Timestamp.subMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subMinutes___boxed(O, O) -> O; // Std.Time.Timestamp.subMinutes (boxed)
-        l_Std_Time_Timestamp_subNanoseconds(O, O) -> O; // Std.Time.Timestamp.subNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subNanoseconds___boxed(O, O) -> O; // Std.Time.Timestamp.subNanoseconds (boxed)
-        l_Std_Time_Timestamp_subSeconds(O, O) -> O; // Std.Time.Timestamp.subSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subSeconds___boxed(O, O) -> O; // Std.Time.Timestamp.subSeconds (boxed)
-        l_Std_Time_Timestamp_subWeeks(O, O) -> O; // Std.Time.Timestamp.subWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_Timestamp_subWeeks___boxed(O, O) -> O; // Std.Time.Timestamp.subWeeks (boxed)
         l_Std_Time_Timestamp_toDaysSinceUnixEpoch(O) -> O; // Std.Time.Timestamp.toDaysSinceUnixEpoch def (@& Object) : TObject
         l_Std_Time_Timestamp_toDaysSinceUnixEpoch___boxed(O) -> O; // Std.Time.Timestamp.toDaysSinceUnixEpoch (boxed)
         l_Std_Time_Timestamp_toDurationSinceUnixEpoch(O) -> O; // Std.Time.Timestamp.toDurationSinceUnixEpoch def (@& Object) : Object
@@ -15242,6 +16259,70 @@ lean_obj::export! {
     port "Std.Time.instToStringTimestamp._lam_0" = crate::system::lean_std::time::units::timestamp_to_string {
         fn l_Std_Time_instToStringTimestamp___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringTimestamp___lam__0___boxed;
+    }
+    port "Std.Time.Timestamp.addNanoseconds" = crate::system::lean_std::time::calendar::timestamp_add_nanoseconds {
+        fn l_Std_Time_Timestamp_addNanoseconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addNanoseconds___boxed;
+    }
+    port "Std.Time.Timestamp.addMilliseconds" = crate::system::lean_std::time::calendar::timestamp_add_milliseconds {
+        fn l_Std_Time_Timestamp_addMilliseconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addMilliseconds___boxed;
+    }
+    port "Std.Time.Timestamp.addSeconds" = crate::system::lean_std::time::calendar::timestamp_add_seconds {
+        fn l_Std_Time_Timestamp_addSeconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addSeconds___boxed;
+    }
+    port "Std.Time.Timestamp.addMinutes" = crate::system::lean_std::time::calendar::timestamp_add_minutes {
+        fn l_Std_Time_Timestamp_addMinutes(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addMinutes___boxed;
+    }
+    port "Std.Time.Timestamp.addHours" = crate::system::lean_std::time::calendar::timestamp_add_hours {
+        fn l_Std_Time_Timestamp_addHours(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addHours___boxed;
+    }
+    port "Std.Time.Timestamp.addDays" = crate::system::lean_std::time::calendar::timestamp_add_days {
+        fn l_Std_Time_Timestamp_addDays(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addDays___boxed;
+    }
+    port "Std.Time.Timestamp.addWeeks" = crate::system::lean_std::time::calendar::timestamp_add_weeks {
+        fn l_Std_Time_Timestamp_addWeeks(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addWeeks___boxed;
+    }
+    port "Std.Time.Timestamp.addDuration" = crate::system::lean_std::time::calendar::timestamp_add_duration {
+        fn l_Std_Time_Timestamp_addDuration(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_addDuration___boxed;
+    }
+    port "Std.Time.Timestamp.subNanoseconds" = crate::system::lean_std::time::calendar::timestamp_sub_nanoseconds {
+        fn l_Std_Time_Timestamp_subNanoseconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subNanoseconds___boxed;
+    }
+    port "Std.Time.Timestamp.subMilliseconds" = crate::system::lean_std::time::calendar::timestamp_sub_milliseconds {
+        fn l_Std_Time_Timestamp_subMilliseconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subMilliseconds___boxed;
+    }
+    port "Std.Time.Timestamp.subSeconds" = crate::system::lean_std::time::calendar::timestamp_sub_seconds {
+        fn l_Std_Time_Timestamp_subSeconds(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subSeconds___boxed;
+    }
+    port "Std.Time.Timestamp.subMinutes" = crate::system::lean_std::time::calendar::timestamp_sub_minutes {
+        fn l_Std_Time_Timestamp_subMinutes(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subMinutes___boxed;
+    }
+    port "Std.Time.Timestamp.subHours" = crate::system::lean_std::time::calendar::timestamp_sub_hours {
+        fn l_Std_Time_Timestamp_subHours(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subHours___boxed;
+    }
+    port "Std.Time.Timestamp.subDays" = crate::system::lean_std::time::calendar::timestamp_sub_days {
+        fn l_Std_Time_Timestamp_subDays(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subDays___boxed;
+    }
+    port "Std.Time.Timestamp.subWeeks" = crate::system::lean_std::time::calendar::timestamp_sub_weeks {
+        fn l_Std_Time_Timestamp_subWeeks(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subWeeks___boxed;
+    }
+    port "Std.Time.Timestamp.subDuration" = crate::system::lean_std::time::calendar::timestamp_sub_duration {
+        fn l_Std_Time_Timestamp_subDuration(x0: &lean_types::lean_std::time::date_time::timestamp::Timestamp, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::timestamp::Timestamp;
+        boxed l_Std_Time_Timestamp_subDuration___boxed;
     }
     global l_Std_Time_Timestamp_instHAddDuration = crate::gen_constants::c_l_std_time_timestamp_insthaddduration;
     global l_Std_Time_Timestamp_instHAddOffset = crate::gen_constants::c_l_std_time_timestamp_insthaddoffset;
@@ -15290,22 +16371,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Std_Time_Duration] meta [];
     forward [
-        l_Std_Time_WallTime_addDays(O, O) -> O; // Std.Time.WallTime.addDays def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addDays___boxed(O, O) -> O; // Std.Time.WallTime.addDays (boxed)
-        l_Std_Time_WallTime_addDuration(O, O) -> O; // Std.Time.WallTime.addDuration def (@& Object, @& Object) : Object
-        l_Std_Time_WallTime_addDuration___boxed(O, O) -> O; // Std.Time.WallTime.addDuration (boxed)
-        l_Std_Time_WallTime_addHours(O, O) -> O; // Std.Time.WallTime.addHours def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addHours___boxed(O, O) -> O; // Std.Time.WallTime.addHours (boxed)
-        l_Std_Time_WallTime_addMilliseconds(O, O) -> O; // Std.Time.WallTime.addMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.WallTime.addMilliseconds (boxed)
-        l_Std_Time_WallTime_addMinutes(O, O) -> O; // Std.Time.WallTime.addMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addMinutes___boxed(O, O) -> O; // Std.Time.WallTime.addMinutes (boxed)
-        l_Std_Time_WallTime_addNanoseconds(O, O) -> O; // Std.Time.WallTime.addNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.WallTime.addNanoseconds (boxed)
-        l_Std_Time_WallTime_addSeconds(O, O) -> O; // Std.Time.WallTime.addSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addSeconds___boxed(O, O) -> O; // Std.Time.WallTime.addSeconds (boxed)
-        l_Std_Time_WallTime_addWeeks(O, O) -> O; // Std.Time.WallTime.addWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_addWeeks___boxed(O, O) -> O; // Std.Time.WallTime.addWeeks (boxed)
         l_Std_Time_WallTime_instOfNat(O) -> O; // Std.Time.WallTime.instOfNat def (TObject) : Object
         l_Std_Time_WallTime_ofDuration(O) -> O; // Std.Time.WallTime.ofDuration def (@& Object) : Object
         l_Std_Time_WallTime_ofDuration___boxed(O) -> O; // Std.Time.WallTime.ofDuration (boxed)
@@ -15314,22 +16379,6 @@ lean_obj::export! {
         l_Std_Time_WallTime_ofNanoseconds(O) -> O; // Std.Time.WallTime.ofNanoseconds def (@& TObject) : Object
         l_Std_Time_WallTime_ofNanoseconds___boxed(O) -> O; // Std.Time.WallTime.ofNanoseconds (boxed)
         l_Std_Time_WallTime_ofSeconds(O) -> O; // Std.Time.WallTime.ofSeconds def (TObject) : Object
-        l_Std_Time_WallTime_subDays(O, O) -> O; // Std.Time.WallTime.subDays def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subDays___boxed(O, O) -> O; // Std.Time.WallTime.subDays (boxed)
-        l_Std_Time_WallTime_subDuration(O, O) -> O; // Std.Time.WallTime.subDuration def (@& Object, @& Object) : Object
-        l_Std_Time_WallTime_subDuration___boxed(O, O) -> O; // Std.Time.WallTime.subDuration (boxed)
-        l_Std_Time_WallTime_subHours(O, O) -> O; // Std.Time.WallTime.subHours def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subHours___boxed(O, O) -> O; // Std.Time.WallTime.subHours (boxed)
-        l_Std_Time_WallTime_subMilliseconds(O, O) -> O; // Std.Time.WallTime.subMilliseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.WallTime.subMilliseconds (boxed)
-        l_Std_Time_WallTime_subMinutes(O, O) -> O; // Std.Time.WallTime.subMinutes def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subMinutes___boxed(O, O) -> O; // Std.Time.WallTime.subMinutes (boxed)
-        l_Std_Time_WallTime_subNanoseconds(O, O) -> O; // Std.Time.WallTime.subNanoseconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.WallTime.subNanoseconds (boxed)
-        l_Std_Time_WallTime_subSeconds(O, O) -> O; // Std.Time.WallTime.subSeconds def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subSeconds___boxed(O, O) -> O; // Std.Time.WallTime.subSeconds (boxed)
-        l_Std_Time_WallTime_subWeeks(O, O) -> O; // Std.Time.WallTime.subWeeks def (@& Object, @& TObject) : Object
-        l_Std_Time_WallTime_subWeeks___boxed(O, O) -> O; // Std.Time.WallTime.subWeeks (boxed)
         l_Std_Time_WallTime_toDays(O) -> O; // Std.Time.WallTime.toDays def (@& Object) : TObject
         l_Std_Time_WallTime_toDays___boxed(O) -> O; // Std.Time.WallTime.toDays (boxed)
         l_Std_Time_WallTime_toDuration(O) -> O; // Std.Time.WallTime.toDuration def (@& Object) : Object
@@ -15361,6 +16410,70 @@ lean_obj::export! {
     port "Std.Time.instToStringWallTime._lam_0" = crate::system::lean_std::time::units::wall_time_to_string {
         fn l_Std_Time_instToStringWallTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_instToStringWallTime___lam__0___boxed;
+    }
+    port "Std.Time.WallTime.addNanoseconds" = crate::system::lean_std::time::calendar::wall_time_add_nanoseconds {
+        fn l_Std_Time_WallTime_addNanoseconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addNanoseconds___boxed;
+    }
+    port "Std.Time.WallTime.addMilliseconds" = crate::system::lean_std::time::calendar::wall_time_add_milliseconds {
+        fn l_Std_Time_WallTime_addMilliseconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addMilliseconds___boxed;
+    }
+    port "Std.Time.WallTime.addSeconds" = crate::system::lean_std::time::calendar::wall_time_add_seconds {
+        fn l_Std_Time_WallTime_addSeconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addSeconds___boxed;
+    }
+    port "Std.Time.WallTime.addMinutes" = crate::system::lean_std::time::calendar::wall_time_add_minutes {
+        fn l_Std_Time_WallTime_addMinutes(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addMinutes___boxed;
+    }
+    port "Std.Time.WallTime.addHours" = crate::system::lean_std::time::calendar::wall_time_add_hours {
+        fn l_Std_Time_WallTime_addHours(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addHours___boxed;
+    }
+    port "Std.Time.WallTime.addDays" = crate::system::lean_std::time::calendar::wall_time_add_days {
+        fn l_Std_Time_WallTime_addDays(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addDays___boxed;
+    }
+    port "Std.Time.WallTime.addWeeks" = crate::system::lean_std::time::calendar::wall_time_add_weeks {
+        fn l_Std_Time_WallTime_addWeeks(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addWeeks___boxed;
+    }
+    port "Std.Time.WallTime.addDuration" = crate::system::lean_std::time::calendar::wall_time_add_duration {
+        fn l_Std_Time_WallTime_addDuration(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_addDuration___boxed;
+    }
+    port "Std.Time.WallTime.subNanoseconds" = crate::system::lean_std::time::calendar::wall_time_sub_nanoseconds {
+        fn l_Std_Time_WallTime_subNanoseconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subNanoseconds___boxed;
+    }
+    port "Std.Time.WallTime.subMilliseconds" = crate::system::lean_std::time::calendar::wall_time_sub_milliseconds {
+        fn l_Std_Time_WallTime_subMilliseconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subMilliseconds___boxed;
+    }
+    port "Std.Time.WallTime.subSeconds" = crate::system::lean_std::time::calendar::wall_time_sub_seconds {
+        fn l_Std_Time_WallTime_subSeconds(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subSeconds___boxed;
+    }
+    port "Std.Time.WallTime.subMinutes" = crate::system::lean_std::time::calendar::wall_time_sub_minutes {
+        fn l_Std_Time_WallTime_subMinutes(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subMinutes___boxed;
+    }
+    port "Std.Time.WallTime.subHours" = crate::system::lean_std::time::calendar::wall_time_sub_hours {
+        fn l_Std_Time_WallTime_subHours(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subHours___boxed;
+    }
+    port "Std.Time.WallTime.subDays" = crate::system::lean_std::time::calendar::wall_time_sub_days {
+        fn l_Std_Time_WallTime_subDays(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subDays___boxed;
+    }
+    port "Std.Time.WallTime.subWeeks" = crate::system::lean_std::time::calendar::wall_time_sub_weeks {
+        fn l_Std_Time_WallTime_subWeeks(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subWeeks___boxed;
+    }
+    port "Std.Time.WallTime.subDuration" = crate::system::lean_std::time::calendar::wall_time_sub_duration {
+        fn l_Std_Time_WallTime_subDuration(x0: &lean_types::lean_std::time::date_time::wall_time::WallTime, x1: &lean_types::lean_std::time::duration::Duration) -> lean_types::lean_std::time::date_time::wall_time::WallTime;
+        boxed l_Std_Time_WallTime_subDuration___boxed;
     }
     global l_Std_Time_WallTime_instHAddDuration = crate::gen_constants::c_l_std_time_walltime_insthaddduration;
     global l_Std_Time_WallTime_instHAddOffset = crate::gen_constants::c_l_std_time_walltime_insthaddoffset;
@@ -15397,6 +16510,121 @@ lean_obj::export! {
     port "Std.Time.WallTime.instHSubDuration_1._lam_0" = crate::gen_constants::d_l_std_time_walltime_insthsubduration_1_lam_0 {
         fn l_Std_Time_WallTime_instHSubDuration__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Time_WallTime_instHSubDuration__1___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_duration = "Std.Time.Duration";
+    initializers runtime_initialize_Std_Time_Duration, meta_initialize_Std_Time_Duration, initialize_Std_Time_Duration;
+    imports [
+        Std_Time_Date: runtime_initialize_Std_Time_Date, initialize_Std_Time_Date;
+        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Length] meta [];
+    forward [
+        l_Std_Time_Duration_add(O, O) -> O; // Std.Time.Duration.add def (@& Object, @& Object) : Object
+        l_Std_Time_Duration_addDays(O, O) -> O; // Std.Time.Duration.addDays def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addDays___boxed(O, O) -> O; // Std.Time.Duration.addDays (boxed)
+        l_Std_Time_Duration_addHours(O, O) -> O; // Std.Time.Duration.addHours def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addHours___boxed(O, O) -> O; // Std.Time.Duration.addHours (boxed)
+        l_Std_Time_Duration_addMilliseconds(O, O) -> O; // Std.Time.Duration.addMilliseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addMilliseconds___boxed(O, O) -> O; // Std.Time.Duration.addMilliseconds (boxed)
+        l_Std_Time_Duration_addMinutes(O, O) -> O; // Std.Time.Duration.addMinutes def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addMinutes___boxed(O, O) -> O; // Std.Time.Duration.addMinutes (boxed)
+        l_Std_Time_Duration_addNanoseconds(O, O) -> O; // Std.Time.Duration.addNanoseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addNanoseconds___boxed(O, O) -> O; // Std.Time.Duration.addNanoseconds (boxed)
+        l_Std_Time_Duration_addSeconds(O, O) -> O; // Std.Time.Duration.addSeconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addSeconds___boxed(O, O) -> O; // Std.Time.Duration.addSeconds (boxed)
+        l_Std_Time_Duration_addWeeks(O, O) -> O; // Std.Time.Duration.addWeeks def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_addWeeks___boxed(O, O) -> O; // Std.Time.Duration.addWeeks (boxed)
+        l_Std_Time_Duration_add___boxed(O, O) -> O; // Std.Time.Duration.add (boxed)
+        l_Std_Time_Duration_fromComponents(O, O) -> O; // Std.Time.Duration.fromComponents def (@& TObject, @& TObject) : Object
+        l_Std_Time_Duration_fromComponents___boxed(O, O) -> O; // Std.Time.Duration.fromComponents (boxed)
+        l_Std_Time_Duration_instDecidableLe(O, O) -> u8; // Std.Time.Duration.instDecidableLe def (@& Object, @& Object) : UInt8
+        l_Std_Time_Duration_instDecidableLe___boxed(O, O) -> O; // Std.Time.Duration.instDecidableLe (boxed)
+        l_Std_Time_Duration_instDecidableLt(O, O) -> u8; // Std.Time.Duration.instDecidableLt def (@& Object, @& Object) : UInt8
+        l_Std_Time_Duration_instDecidableLt___boxed(O, O) -> O; // Std.Time.Duration.instDecidableLt (boxed)
+        l_Std_Time_Duration_isZero(O) -> u8; // Std.Time.Duration.isZero def (@& Object) : UInt8
+        l_Std_Time_Duration_isZero___boxed(O) -> O; // Std.Time.Duration.isZero (boxed)
+        l_Std_Time_Duration_neg(O) -> O; // Std.Time.Duration.neg def (Object) : Object
+        l_Std_Time_Duration_ofMillisecond(O) -> O; // Std.Time.Duration.ofMillisecond def (@& TObject) : Object
+        l_Std_Time_Duration_ofMillisecond___boxed(O) -> O; // Std.Time.Duration.ofMillisecond (boxed)
+        l_Std_Time_Duration_ofSeconds(O) -> O; // Std.Time.Duration.ofSeconds def (TObject) : Object
+        l_Std_Time_Duration_sub(O, O) -> O; // Std.Time.Duration.sub def (@& Object, @& Object) : Object
+        l_Std_Time_Duration_subDays(O, O) -> O; // Std.Time.Duration.subDays def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subDays___boxed(O, O) -> O; // Std.Time.Duration.subDays (boxed)
+        l_Std_Time_Duration_subHours(O, O) -> O; // Std.Time.Duration.subHours def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subHours___boxed(O, O) -> O; // Std.Time.Duration.subHours (boxed)
+        l_Std_Time_Duration_subMilliseconds(O, O) -> O; // Std.Time.Duration.subMilliseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subMilliseconds___boxed(O, O) -> O; // Std.Time.Duration.subMilliseconds (boxed)
+        l_Std_Time_Duration_subMinutes(O, O) -> O; // Std.Time.Duration.subMinutes def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subMinutes___boxed(O, O) -> O; // Std.Time.Duration.subMinutes (boxed)
+        l_Std_Time_Duration_subNanoseconds(O, O) -> O; // Std.Time.Duration.subNanoseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subNanoseconds___boxed(O, O) -> O; // Std.Time.Duration.subNanoseconds (boxed)
+        l_Std_Time_Duration_subSeconds(O, O) -> O; // Std.Time.Duration.subSeconds def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subSeconds___boxed(O, O) -> O; // Std.Time.Duration.subSeconds (boxed)
+        l_Std_Time_Duration_subWeeks(O, O) -> O; // Std.Time.Duration.subWeeks def (@& Object, @& TObject) : Object
+        l_Std_Time_Duration_subWeeks___boxed(O, O) -> O; // Std.Time.Duration.subWeeks (boxed)
+        l_Std_Time_Duration_sub___boxed(O, O) -> O; // Std.Time.Duration.sub (boxed)
+        l_Std_Time_Duration_toDays(O) -> O; // Std.Time.Duration.toDays def (@& Object) : TObject
+        l_Std_Time_Duration_toDays___boxed(O) -> O; // Std.Time.Duration.toDays (boxed)
+        l_Std_Time_Duration_toMilliseconds(O) -> O; // Std.Time.Duration.toMilliseconds def (@& Object) : TObject
+        l_Std_Time_Duration_toMilliseconds___boxed(O) -> O; // Std.Time.Duration.toMilliseconds (boxed)
+        l_Std_Time_Duration_toMinutes(O) -> O; // Std.Time.Duration.toMinutes def (@& Object) : TObject
+        l_Std_Time_Duration_toMinutes___boxed(O) -> O; // Std.Time.Duration.toMinutes (boxed)
+        l_Std_Time_Duration_toNanoseconds(O) -> O; // Std.Time.Duration.toNanoseconds def (@& Object) : TObject
+        l_Std_Time_Duration_toNanoseconds___boxed(O) -> O; // Std.Time.Duration.toNanoseconds (boxed)
+        l_Std_Time_Duration_toSeconds(O) -> O; // Std.Time.Duration.toSeconds def (@& Object) : TObject
+        l_Std_Time_Duration_toSeconds___boxed(O) -> O; // Std.Time.Duration.toSeconds (boxed)
+        l_Std_Time_instDecidableEqDuration(O, O) -> u8; // Std.Time.instDecidableEqDuration def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqDuration___boxed(O, O) -> O; // Std.Time.instDecidableEqDuration (boxed)
+        l_Std_Time_instDecidableEqDuration_decEq(O, O) -> u8; // Std.Time.instDecidableEqDuration.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqDuration_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqDuration.decEq (boxed)
+        l_Std_Time_instOfNatDuration(O) -> O; // Std.Time.instOfNatDuration def (TObject) : Object
+        l_Std_Time_instReprDuration_repr(O, O) -> O; // Std.Time.instReprDuration.repr def (Object, @& TObject) : TObject
+        l_Std_Time_instReprDuration_repr___boxed(O, O) -> O; // Std.Time.instReprDuration.repr (boxed)
+        l_Std_Time_instReprDuration_repr___redArg(O) -> O; // Std.Time.instReprDuration.repr._redArg def (Object) : TObject
+        l_Std_Time_instToStringDuration_leftPad(O, O) -> O; // Std.Time.instToStringDuration.leftPad def (@& TObject, @& Object) : Object
+        l_Std_Time_instToStringDuration_leftPad___boxed(O, O) -> O; // Std.Time.instToStringDuration.leftPad (boxed)
+    ];
+    aliases [l_Std_Time_Duration_instCoeOffset, l_Std_Time_Duration_instCoeOffset__1, l_Std_Time_Duration_instCoeOffset__2, l_Std_Time_Duration_instCoeOffset__3, l_Std_Time_Duration_instCoeOffset__4, l_Std_Time_Duration_instCoeOffset__5, l_Std_Time_Duration_instHAdd, l_Std_Time_Duration_instHAddOffset, l_Std_Time_Duration_instHAddOffset__1, l_Std_Time_Duration_instHAddOffset__2, l_Std_Time_Duration_instHAddOffset__3, l_Std_Time_Duration_instHAddOffset__4, l_Std_Time_Duration_instHAddOffset__5, l_Std_Time_Duration_instHAddOffset__6, l_Std_Time_Duration_instHAddPlainTime, l_Std_Time_Duration_instHMulInt, l_Std_Time_Duration_instHMulInt__1, l_Std_Time_Duration_instHSub, l_Std_Time_Duration_instHSubOffset, l_Std_Time_Duration_instHSubOffset__1, l_Std_Time_Duration_instHSubOffset__2, l_Std_Time_Duration_instHSubOffset__3, l_Std_Time_Duration_instHSubOffset__4, l_Std_Time_Duration_instHSubOffset__5, l_Std_Time_Duration_instHSubOffset__6, l_Std_Time_Duration_instHSubPlainTime, l_Std_Time_instOrdDuration, l_Std_Time_instReprDuration, l_Std_Time_instReprDuration__1, l_Std_Time_instToStringDuration];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedDuration "Std.Time.instInhabitedDuration", constant l_Std_Time_Duration_instLE "Std.Time.Duration.instLE", constant l_Std_Time_Duration_instLT "Std.Time.Duration.instLT"] meta [];
+    port "Std.Time.Duration.ofNanoseconds" = crate::system::lean_std::time::duration::of_nanoseconds {
+        fn l_Std_Time_Duration_ofNanoseconds(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_types::lean_std::time::duration::Duration;
+        boxed l_Std_Time_Duration_ofNanoseconds___boxed;
+    }
+    global l_Std_Time_Duration_instLE = crate::gen_constants::c_l_std_time_duration_instle;
+    global l_Std_Time_Duration_instLT = crate::gen_constants::c_l_std_time_duration_instlt;
+    global l_Std_Time_instInhabitedDuration = crate::gen_constants::c_l_std_time_instinhabitedduration;
+    port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Std.Time.instToStringDuration.leftPad.spec_0" = crate::gen_constants::d_l_private_init_data_nat_basic_0_nat_repeattr_loop_at_00std_time_insttostringduration_leftpad_spec_0 {
+        fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___at___00Std_Time_instToStringDuration_leftPad_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Time.Duration.instHAddPlainTime._lam_0" = crate::gen_constants::d_l_std_time_duration_insthaddplaintime_lam_0 {
+        fn l_Std_Time_Duration_instHAddPlainTime___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHAddPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHMulInt_1._lam_0" = crate::gen_constants::d_l_std_time_duration_insthmulint_1_lam_0 {
+        fn l_Std_Time_Duration_instHMulInt__1___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHMulInt__1___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHMulInt._lam_0" = crate::gen_constants::d_l_std_time_duration_insthmulint_lam_0 {
+        fn l_Std_Time_Duration_instHMulInt___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHMulInt___lam__0___boxed;
+    }
+    port "Std.Time.Duration.instHSubPlainTime._lam_0" = crate::gen_constants::d_l_std_time_duration_insthsubplaintime_lam_0 {
+        fn l_Std_Time_Duration_instHSubPlainTime___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_Duration_instHSubPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdDuration._lam_0" = crate::gen_constants::d_l_std_time_instordduration_lam_0 {
+        fn l_Std_Time_instOrdDuration___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdDuration___lam__0___boxed;
+    }
+    port "Std.Time.instOrdDuration._lam_1" = crate::gen_constants::d_l_std_time_instordduration_lam_1 {
+        fn l_Std_Time_instOrdDuration___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdDuration___lam__1___boxed;
     }
 }
 
@@ -15644,6 +16872,940 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module std_time_format_dateformat = "Std.Time.Format.DateFormat";
+    initializers runtime_initialize_Std_Time_Format_DateFormat, meta_initialize_Std_Time_Format_DateFormat, initialize_Std_Time_Format_DateFormat;
+    imports [
+        Init_Data_Vector_Extract: runtime_initialize_Init_Data_Vector_Extract, initialize_Init_Data_Vector_Extract;
+        Std_Time_Date_Unit_Weekday: runtime_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Vector_Extract, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
+    forward [
+        l_Std_Time_instReprDayPeriodSymbols_repr(O, O) -> O; // Std.Time.instReprDayPeriodSymbols.repr def (Object, @& TObject) : TObject
+        l_Std_Time_instReprDayPeriodSymbols_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriodSymbols.repr (boxed)
+        l_Std_Time_instReprDayPeriodSymbols_repr___redArg(O) -> O; // Std.Time.instReprDayPeriodSymbols.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Std_Time_DateFormatSymbols_enUS, l_Std_Time_instInhabitedDayPeriodSymbols, l_Std_Time_instInhabitedDayPeriodSymbols_default, l_Std_Time_instReprDayPeriodSymbols];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_DateFormat_enUS "Std.Time.DateFormat.enUS"] meta [];
+    global l_Std_Time_DateFormat_enUS = crate::gen_constants::c_l_std_time_dateformat_enus;
+}
+
+lean_obj::export! {
+    module std_time_format_modifier = "Std.Time.Format.Modifier";
+    initializers runtime_initialize_Std_Time_Format_Modifier, meta_initialize_Std_Time_Format_Modifier, initialize_Std_Time_Format_Modifier;
+    imports [
+        Std_Time_Zoned: runtime_initialize_Std_Time_Zoned, initialize_Std_Time_Zoned;
+        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned, runtime_initialize_Init_Data_String_Search] meta [];
+    forward [
+        l_Std_Time_DayPeriod_am_elim(O, u8, O, O) -> O; // Std.Time.DayPeriod.am.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_DayPeriod_am_elim___boxed(O, O, O, O) -> O; // Std.Time.DayPeriod.am.elim (boxed)
+        l_Std_Time_DayPeriod_am_elim___redArg(O) -> O; // Std.Time.DayPeriod.am.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_DayPeriod_am_elim___redArg___boxed(O) -> O; // Std.Time.DayPeriod.am.elim._redArg (boxed)
+        l_Std_Time_DayPeriod_ctorElim(O, O, u8, O, O) -> O; // Std.Time.DayPeriod.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_DayPeriod_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.DayPeriod.ctorElim (boxed)
+        l_Std_Time_DayPeriod_ctorElim___redArg(O) -> O; // Std.Time.DayPeriod.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_DayPeriod_ctorElim___redArg___boxed(O) -> O; // Std.Time.DayPeriod.ctorElim._redArg (boxed)
+        l_Std_Time_DayPeriod_midnight_elim(O, u8, O, O) -> O; // Std.Time.DayPeriod.midnight.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_DayPeriod_midnight_elim___boxed(O, O, O, O) -> O; // Std.Time.DayPeriod.midnight.elim (boxed)
+        l_Std_Time_DayPeriod_midnight_elim___redArg(O) -> O; // Std.Time.DayPeriod.midnight.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_DayPeriod_midnight_elim___redArg___boxed(O) -> O; // Std.Time.DayPeriod.midnight.elim._redArg (boxed)
+        l_Std_Time_DayPeriod_noon_elim(O, u8, O, O) -> O; // Std.Time.DayPeriod.noon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_DayPeriod_noon_elim___boxed(O, O, O, O) -> O; // Std.Time.DayPeriod.noon.elim (boxed)
+        l_Std_Time_DayPeriod_noon_elim___redArg(O) -> O; // Std.Time.DayPeriod.noon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_DayPeriod_noon_elim___redArg___boxed(O) -> O; // Std.Time.DayPeriod.noon.elim._redArg (boxed)
+        l_Std_Time_DayPeriod_pm_elim(O, u8, O, O) -> O; // Std.Time.DayPeriod.pm.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_DayPeriod_pm_elim___boxed(O, O, O, O) -> O; // Std.Time.DayPeriod.pm.elim (boxed)
+        l_Std_Time_DayPeriod_pm_elim___redArg(O) -> O; // Std.Time.DayPeriod.pm.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_DayPeriod_pm_elim___redArg___boxed(O) -> O; // Std.Time.DayPeriod.pm.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_afternoon_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.afternoon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_afternoon_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.afternoon.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_afternoon_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.afternoon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_afternoon_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.afternoon.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_ctorElim(O, O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.ctorElim (boxed)
+        l_Std_Time_ExtendedDayPeriod_ctorElim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_ctorElim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.ctorElim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_evening_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.evening.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_evening_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.evening.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_evening_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.evening.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_evening_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.evening.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_midnight_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.midnight.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_midnight_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.midnight.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_midnight_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.midnight.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_midnight_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.midnight.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_morning_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.morning.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_morning_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.morning.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_morning_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.morning.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_morning_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.morning.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_night_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.night.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_night_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.night.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_night_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.night.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_night_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.night.elim._redArg (boxed)
+        l_Std_Time_ExtendedDayPeriod_noon_elim(O, u8, O, O) -> O; // Std.Time.ExtendedDayPeriod.noon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_noon_elim___boxed(O, O, O, O) -> O; // Std.Time.ExtendedDayPeriod.noon.elim (boxed)
+        l_Std_Time_ExtendedDayPeriod_noon_elim___redArg(O) -> O; // Std.Time.ExtendedDayPeriod.noon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ExtendedDayPeriod_noon_elim___redArg___boxed(O) -> O; // Std.Time.ExtendedDayPeriod.noon.elim._redArg (boxed)
+        l_Std_Time_Fraction_classify(O) -> O; // Std.Time.Fraction.classify def (TObject) : TObject
+        l_Std_Time_Fraction_ctorElim(O, O, O, O, O) -> O; // Std.Time.Fraction.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_Time_Fraction_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Fraction.ctorElim (boxed)
+        l_Std_Time_Fraction_ctorElim___redArg(O, O) -> O; // Std.Time.Fraction.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Fraction_nano_elim(O, O, O, O) -> O; // Std.Time.Fraction.nano.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Fraction_nano_elim___redArg(O, O) -> O; // Std.Time.Fraction.nano.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Fraction_truncated_elim(O, O, O, O) -> O; // Std.Time.Fraction.truncated.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Fraction_truncated_elim___redArg(O, O) -> O; // Std.Time.Fraction.truncated.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Modifier_A_elim(O, O, O, O) -> O; // Std.Time.Modifier.A.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_A_elim___redArg(O, O) -> O; // Std.Time.Modifier.A.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_B_elim(O, O, O, O) -> O; // Std.Time.Modifier.B.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_B_elim___redArg(O, O) -> O; // Std.Time.Modifier.B.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_D_elim(O, O, O, O) -> O; // Std.Time.Modifier.D.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_D_elim___redArg(O, O) -> O; // Std.Time.Modifier.D.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_E_elim(O, O, O, O) -> O; // Std.Time.Modifier.E.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_E_elim___redArg(O, O) -> O; // Std.Time.Modifier.E.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_F_elim(O, O, O, O) -> O; // Std.Time.Modifier.F.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_F_elim___redArg(O, O) -> O; // Std.Time.Modifier.F.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_G_elim(O, O, O, O) -> O; // Std.Time.Modifier.G.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_G_elim___redArg(O, O) -> O; // Std.Time.Modifier.G.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_H_elim(O, O, O, O) -> O; // Std.Time.Modifier.H.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_H_elim___redArg(O, O) -> O; // Std.Time.Modifier.H.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_K_elim(O, O, O, O) -> O; // Std.Time.Modifier.K.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_K_elim___redArg(O, O) -> O; // Std.Time.Modifier.K.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_L_elim(O, O, O, O) -> O; // Std.Time.Modifier.L.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_L_elim___redArg(O, O) -> O; // Std.Time.Modifier.L.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_M_elim(O, O, O, O) -> O; // Std.Time.Modifier.M.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_M_elim___redArg(O, O) -> O; // Std.Time.Modifier.M.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_N_elim(O, O, O, O) -> O; // Std.Time.Modifier.N.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_N_elim___redArg(O, O) -> O; // Std.Time.Modifier.N.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_O_elim(O, O, O, O) -> O; // Std.Time.Modifier.O.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_O_elim___redArg(O, O) -> O; // Std.Time.Modifier.O.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_Q_elim(O, O, O, O) -> O; // Std.Time.Modifier.Q.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_Q_elim___redArg(O, O) -> O; // Std.Time.Modifier.Q.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_S_elim(O, O, O, O) -> O; // Std.Time.Modifier.S.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_S_elim___redArg(O, O) -> O; // Std.Time.Modifier.S.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_V_elim(O, O, O, O) -> O; // Std.Time.Modifier.V.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_V_elim___redArg(O, O) -> O; // Std.Time.Modifier.V.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_W_elim(O, O, O, O) -> O; // Std.Time.Modifier.W.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_W_elim___redArg(O, O) -> O; // Std.Time.Modifier.W.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_X_elim(O, O, O, O) -> O; // Std.Time.Modifier.X.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_X_elim___redArg(O, O) -> O; // Std.Time.Modifier.X.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_Y_elim(O, O, O, O) -> O; // Std.Time.Modifier.Y.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_Y_elim___redArg(O, O) -> O; // Std.Time.Modifier.Y.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_Z_elim(O, O, O, O) -> O; // Std.Time.Modifier.Z.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_Z_elim___redArg(O, O) -> O; // Std.Time.Modifier.Z.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_a_elim(O, O, O, O) -> O; // Std.Time.Modifier.a.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_a_elim___redArg(O, O) -> O; // Std.Time.Modifier.a.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_b_elim(O, O, O, O) -> O; // Std.Time.Modifier.b.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_b_elim___redArg(O, O) -> O; // Std.Time.Modifier.b.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_c_elim(O, O, O, O) -> O; // Std.Time.Modifier.c.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_c_elim___redArg(O, O) -> O; // Std.Time.Modifier.c.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_ctorElim(O, O, O, O, O) -> O; // Std.Time.Modifier.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Modifier.ctorElim (boxed)
+        l_Std_Time_Modifier_ctorElim___redArg(O, O) -> O; // Std.Time.Modifier.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_d_elim(O, O, O, O) -> O; // Std.Time.Modifier.d.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_d_elim___redArg(O, O) -> O; // Std.Time.Modifier.d.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_e_elim(O, O, O, O) -> O; // Std.Time.Modifier.e.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_e_elim___redArg(O, O) -> O; // Std.Time.Modifier.e.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_h_elim(O, O, O, O) -> O; // Std.Time.Modifier.h.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_h_elim___redArg(O, O) -> O; // Std.Time.Modifier.h.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_k_elim(O, O, O, O) -> O; // Std.Time.Modifier.k.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_k_elim___redArg(O, O) -> O; // Std.Time.Modifier.k.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_m_elim(O, O, O, O) -> O; // Std.Time.Modifier.m.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_m_elim___redArg(O, O) -> O; // Std.Time.Modifier.m.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_n_elim(O, O, O, O) -> O; // Std.Time.Modifier.n.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_n_elim___redArg(O, O) -> O; // Std.Time.Modifier.n.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_q_elim(O, O, O, O) -> O; // Std.Time.Modifier.q.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_q_elim___redArg(O, O) -> O; // Std.Time.Modifier.q.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_s_elim(O, O, O, O) -> O; // Std.Time.Modifier.s.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_s_elim___redArg(O, O) -> O; // Std.Time.Modifier.s.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_u_elim(O, O, O, O) -> O; // Std.Time.Modifier.u.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_u_elim___redArg(O, O) -> O; // Std.Time.Modifier.u.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_v_elim(O, O, O, O) -> O; // Std.Time.Modifier.v.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_v_elim___redArg(O, O) -> O; // Std.Time.Modifier.v.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_w_elim(O, O, O, O) -> O; // Std.Time.Modifier.w.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_w_elim___redArg(O, O) -> O; // Std.Time.Modifier.w.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_x_elim(O, O, O, O) -> O; // Std.Time.Modifier.x.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_x_elim___redArg(O, O) -> O; // Std.Time.Modifier.x.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_y_elim(O, O, O, O) -> O; // Std.Time.Modifier.y.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_y_elim___redArg(O, O) -> O; // Std.Time.Modifier.y.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Modifier_z_elim(O, O, O, O) -> O; // Std.Time.Modifier.z.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Modifier_z_elim___redArg(O, O) -> O; // Std.Time.Modifier.z.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_OffsetO_classify(O) -> O; // Std.Time.OffsetO.classify def (@& TObject) : TObject
+        l_Std_Time_OffsetO_classify___boxed(O) -> O; // Std.Time.OffsetO.classify (boxed)
+        l_Std_Time_OffsetO_ctorElim(O, O, u8, O, O) -> O; // Std.Time.OffsetO.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetO_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.OffsetO.ctorElim (boxed)
+        l_Std_Time_OffsetO_ctorElim___redArg(O) -> O; // Std.Time.OffsetO.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetO_ctorElim___redArg___boxed(O) -> O; // Std.Time.OffsetO.ctorElim._redArg (boxed)
+        l_Std_Time_OffsetO_full_elim(O, u8, O, O) -> O; // Std.Time.OffsetO.full.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetO_full_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetO.full.elim (boxed)
+        l_Std_Time_OffsetO_full_elim___redArg(O) -> O; // Std.Time.OffsetO.full.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetO_full_elim___redArg___boxed(O) -> O; // Std.Time.OffsetO.full.elim._redArg (boxed)
+        l_Std_Time_OffsetO_short_elim(O, u8, O, O) -> O; // Std.Time.OffsetO.short.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetO_short_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetO.short.elim (boxed)
+        l_Std_Time_OffsetO_short_elim___redArg(O) -> O; // Std.Time.OffsetO.short.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetO_short_elim___redArg___boxed(O) -> O; // Std.Time.OffsetO.short.elim._redArg (boxed)
+        l_Std_Time_OffsetX_classify(O) -> O; // Std.Time.OffsetX.classify def (@& TObject) : TObject
+        l_Std_Time_OffsetX_classify___boxed(O) -> O; // Std.Time.OffsetX.classify (boxed)
+        l_Std_Time_OffsetX_ctorElim(O, O, u8, O, O) -> O; // Std.Time.OffsetX.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.OffsetX.ctorElim (boxed)
+        l_Std_Time_OffsetX_ctorElim___redArg(O) -> O; // Std.Time.OffsetX.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_ctorElim___redArg___boxed(O) -> O; // Std.Time.OffsetX.ctorElim._redArg (boxed)
+        l_Std_Time_OffsetX_hourMinuteColon_elim(O, u8, O, O) -> O; // Std.Time.OffsetX.hourMinuteColon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteColon_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetX.hourMinuteColon.elim (boxed)
+        l_Std_Time_OffsetX_hourMinuteColon_elim___redArg(O) -> O; // Std.Time.OffsetX.hourMinuteColon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteColon_elim___redArg___boxed(O) -> O; // Std.Time.OffsetX.hourMinuteColon.elim._redArg (boxed)
+        l_Std_Time_OffsetX_hourMinuteSecondColon_elim(O, u8, O, O) -> O; // Std.Time.OffsetX.hourMinuteSecondColon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteSecondColon_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetX.hourMinuteSecondColon.elim (boxed)
+        l_Std_Time_OffsetX_hourMinuteSecondColon_elim___redArg(O) -> O; // Std.Time.OffsetX.hourMinuteSecondColon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteSecondColon_elim___redArg___boxed(O) -> O; // Std.Time.OffsetX.hourMinuteSecondColon.elim._redArg (boxed)
+        l_Std_Time_OffsetX_hourMinuteSecond_elim(O, u8, O, O) -> O; // Std.Time.OffsetX.hourMinuteSecond.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteSecond_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetX.hourMinuteSecond.elim (boxed)
+        l_Std_Time_OffsetX_hourMinuteSecond_elim___redArg(O) -> O; // Std.Time.OffsetX.hourMinuteSecond.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinuteSecond_elim___redArg___boxed(O) -> O; // Std.Time.OffsetX.hourMinuteSecond.elim._redArg (boxed)
+        l_Std_Time_OffsetX_hourMinute_elim(O, u8, O, O) -> O; // Std.Time.OffsetX.hourMinute.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinute_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetX.hourMinute.elim (boxed)
+        l_Std_Time_OffsetX_hourMinute_elim___redArg(O) -> O; // Std.Time.OffsetX.hourMinute.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_hourMinute_elim___redArg___boxed(O) -> O; // Std.Time.OffsetX.hourMinute.elim._redArg (boxed)
+        l_Std_Time_OffsetX_hour_elim(O, u8, O, O) -> O; // Std.Time.OffsetX.hour.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetX_hour_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetX.hour.elim (boxed)
+        l_Std_Time_OffsetX_hour_elim___redArg(O) -> O; // Std.Time.OffsetX.hour.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetX_hour_elim___redArg___boxed(O) -> O; // Std.Time.OffsetX.hour.elim._redArg (boxed)
+        l_Std_Time_OffsetZ_classify(O) -> O; // Std.Time.OffsetZ.classify def (@& TObject) : TObject
+        l_Std_Time_OffsetZ_classify___boxed(O) -> O; // Std.Time.OffsetZ.classify (boxed)
+        l_Std_Time_OffsetZ_ctorElim(O, O, u8, O, O) -> O; // Std.Time.OffsetZ.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetZ_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.OffsetZ.ctorElim (boxed)
+        l_Std_Time_OffsetZ_ctorElim___redArg(O) -> O; // Std.Time.OffsetZ.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetZ_ctorElim___redArg___boxed(O) -> O; // Std.Time.OffsetZ.ctorElim._redArg (boxed)
+        l_Std_Time_OffsetZ_full_elim(O, u8, O, O) -> O; // Std.Time.OffsetZ.full.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetZ_full_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetZ.full.elim (boxed)
+        l_Std_Time_OffsetZ_full_elim___redArg(O) -> O; // Std.Time.OffsetZ.full.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetZ_full_elim___redArg___boxed(O) -> O; // Std.Time.OffsetZ.full.elim._redArg (boxed)
+        l_Std_Time_OffsetZ_hourMinuteSecondColon_elim(O, u8, O, O) -> O; // Std.Time.OffsetZ.hourMinuteSecondColon.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetZ_hourMinuteSecondColon_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetZ.hourMinuteSecondColon.elim (boxed)
+        l_Std_Time_OffsetZ_hourMinuteSecondColon_elim___redArg(O) -> O; // Std.Time.OffsetZ.hourMinuteSecondColon.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetZ_hourMinuteSecondColon_elim___redArg___boxed(O) -> O; // Std.Time.OffsetZ.hourMinuteSecondColon.elim._redArg (boxed)
+        l_Std_Time_OffsetZ_hourMinute_elim(O, u8, O, O) -> O; // Std.Time.OffsetZ.hourMinute.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_OffsetZ_hourMinute_elim___boxed(O, O, O, O) -> O; // Std.Time.OffsetZ.hourMinute.elim (boxed)
+        l_Std_Time_OffsetZ_hourMinute_elim___redArg(O) -> O; // Std.Time.OffsetZ.hourMinute.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_OffsetZ_hourMinute_elim___redArg___boxed(O) -> O; // Std.Time.OffsetZ.hourMinute.elim._redArg (boxed)
+        l_Std_Time_Text_classify(O) -> O; // Std.Time.Text.classify def (@& TObject) : TObject
+        l_Std_Time_Text_classify___boxed(O) -> O; // Std.Time.Text.classify (boxed)
+        l_Std_Time_Text_ctorElim(O, O, u8, O, O) -> O; // Std.Time.Text.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Text_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Text.ctorElim (boxed)
+        l_Std_Time_Text_ctorElim___redArg(O) -> O; // Std.Time.Text.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_Text_ctorElim___redArg___boxed(O) -> O; // Std.Time.Text.ctorElim._redArg (boxed)
+        l_Std_Time_Text_full_elim(O, u8, O, O) -> O; // Std.Time.Text.full.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Text_full_elim___boxed(O, O, O, O) -> O; // Std.Time.Text.full.elim (boxed)
+        l_Std_Time_Text_full_elim___redArg(O) -> O; // Std.Time.Text.full.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Text_full_elim___redArg___boxed(O) -> O; // Std.Time.Text.full.elim._redArg (boxed)
+        l_Std_Time_Text_narrow_elim(O, u8, O, O) -> O; // Std.Time.Text.narrow.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Text_narrow_elim___boxed(O, O, O, O) -> O; // Std.Time.Text.narrow.elim (boxed)
+        l_Std_Time_Text_narrow_elim___redArg(O) -> O; // Std.Time.Text.narrow.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Text_narrow_elim___redArg___boxed(O) -> O; // Std.Time.Text.narrow.elim._redArg (boxed)
+        l_Std_Time_Text_short_elim(O, u8, O, O) -> O; // Std.Time.Text.short.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Text_short_elim___boxed(O, O, O, O) -> O; // Std.Time.Text.short.elim (boxed)
+        l_Std_Time_Text_short_elim___redArg(O) -> O; // Std.Time.Text.short.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Text_short_elim___redArg___boxed(O) -> O; // Std.Time.Text.short.elim._redArg (boxed)
+        l_Std_Time_Text_twoLetterShort_elim(O, u8, O, O) -> O; // Std.Time.Text.twoLetterShort.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_Text_twoLetterShort_elim___boxed(O, O, O, O) -> O; // Std.Time.Text.twoLetterShort.elim (boxed)
+        l_Std_Time_Text_twoLetterShort_elim___redArg(O) -> O; // Std.Time.Text.twoLetterShort.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_Text_twoLetterShort_elim___redArg___boxed(O) -> O; // Std.Time.Text.twoLetterShort.elim._redArg (boxed)
+        l_Std_Time_Year_any_elim(O, O, O, O) -> O; // Std.Time.Year.any.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Year_any_elim___redArg(O, O) -> O; // Std.Time.Year.any.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Year_classify(O) -> O; // Std.Time.Year.classify def (TObject) : TObject
+        l_Std_Time_Year_ctorElim(O, O, O, O, O) -> O; // Std.Time.Year.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
+        l_Std_Time_Year_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Year.ctorElim (boxed)
+        l_Std_Time_Year_ctorElim___redArg(O, O) -> O; // Std.Time.Year.ctorElim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Year_extended_elim(O, O, O, O) -> O; // Std.Time.Year.extended.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Year_extended_elim___redArg(O, O) -> O; // Std.Time.Year.extended.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Year_fourDigit_elim(O, O, O, O) -> O; // Std.Time.Year.fourDigit.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Year_fourDigit_elim___redArg(O, O) -> O; // Std.Time.Year.fourDigit.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Year_twoDigit_elim(O, O, O, O) -> O; // Std.Time.Year.twoDigit.elim def (Erased, TObject, Erased, TObject) : TObject
+        l_Std_Time_Year_twoDigit_elim___redArg(O, O) -> O; // Std.Time.Year.twoDigit.elim._redArg def (TObject, TObject) : TObject
+        l_Std_Time_ZoneId_classify(O) -> O; // Std.Time.ZoneId.classify def (@& TObject) : TObject
+        l_Std_Time_ZoneId_classify___boxed(O) -> O; // Std.Time.ZoneId.classify (boxed)
+        l_Std_Time_ZoneId_ctorElim(O, O, u8, O, O) -> O; // Std.Time.ZoneId.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneId_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.ZoneId.ctorElim (boxed)
+        l_Std_Time_ZoneId_ctorElim___redArg(O) -> O; // Std.Time.ZoneId.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneId_ctorElim___redArg___boxed(O) -> O; // Std.Time.ZoneId.ctorElim._redArg (boxed)
+        l_Std_Time_ZoneId_full_elim(O, u8, O, O) -> O; // Std.Time.ZoneId.full.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneId_full_elim___boxed(O, O, O, O) -> O; // Std.Time.ZoneId.full.elim (boxed)
+        l_Std_Time_ZoneId_full_elim___redArg(O) -> O; // Std.Time.ZoneId.full.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneId_full_elim___redArg___boxed(O) -> O; // Std.Time.ZoneId.full.elim._redArg (boxed)
+        l_Std_Time_ZoneId_short_elim(O, u8, O, O) -> O; // Std.Time.ZoneId.short.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneId_short_elim___boxed(O, O, O, O) -> O; // Std.Time.ZoneId.short.elim (boxed)
+        l_Std_Time_ZoneId_short_elim___redArg(O) -> O; // Std.Time.ZoneId.short.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneId_short_elim___redArg___boxed(O) -> O; // Std.Time.ZoneId.short.elim._redArg (boxed)
+        l_Std_Time_ZoneId_unknown_elim(O, u8, O, O) -> O; // Std.Time.ZoneId.unknown.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneId_unknown_elim___boxed(O, O, O, O) -> O; // Std.Time.ZoneId.unknown.elim (boxed)
+        l_Std_Time_ZoneId_unknown_elim___redArg(O) -> O; // Std.Time.ZoneId.unknown.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneId_unknown_elim___redArg___boxed(O) -> O; // Std.Time.ZoneId.unknown.elim._redArg (boxed)
+        l_Std_Time_ZoneName_classify(u32, O) -> O; // Std.Time.ZoneName.classify def (UInt32, @& TObject) : TObject
+        l_Std_Time_ZoneName_classify___boxed(O, O) -> O; // Std.Time.ZoneName.classify (boxed)
+        l_Std_Time_ZoneName_ctorElim(O, O, u8, O, O) -> O; // Std.Time.ZoneName.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneName_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.ZoneName.ctorElim (boxed)
+        l_Std_Time_ZoneName_ctorElim___redArg(O) -> O; // Std.Time.ZoneName.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneName_ctorElim___redArg___boxed(O) -> O; // Std.Time.ZoneName.ctorElim._redArg (boxed)
+        l_Std_Time_ZoneName_full_elim(O, u8, O, O) -> O; // Std.Time.ZoneName.full.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneName_full_elim___boxed(O, O, O, O) -> O; // Std.Time.ZoneName.full.elim (boxed)
+        l_Std_Time_ZoneName_full_elim___redArg(O) -> O; // Std.Time.ZoneName.full.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneName_full_elim___redArg___boxed(O) -> O; // Std.Time.ZoneName.full.elim._redArg (boxed)
+        l_Std_Time_ZoneName_short_elim(O, u8, O, O) -> O; // Std.Time.ZoneName.short.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_ZoneName_short_elim___boxed(O, O, O, O) -> O; // Std.Time.ZoneName.short.elim (boxed)
+        l_Std_Time_ZoneName_short_elim___redArg(O) -> O; // Std.Time.ZoneName.short.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_ZoneName_short_elim___redArg___boxed(O) -> O; // Std.Time.ZoneName.short.elim._redArg (boxed)
+        l_Std_Time_classifyNumberText(O) -> O; // Std.Time.classifyNumberText def (TObject) : TObject
+        l_Std_Time_instReprDayPeriod_repr(u8, O) -> O; // Std.Time.instReprDayPeriod.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprDayPeriod.repr (boxed)
+        l_Std_Time_instReprExtendedDayPeriod_repr(u8, O) -> O; // Std.Time.instReprExtendedDayPeriod.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprExtendedDayPeriod_repr___boxed(O, O) -> O; // Std.Time.instReprExtendedDayPeriod.repr (boxed)
+        l_Std_Time_instReprFraction_repr(O, O) -> O; // Std.Time.instReprFraction.repr def (TObject, @& TObject) : TObject
+        l_Std_Time_instReprFraction_repr___boxed(O, O) -> O; // Std.Time.instReprFraction.repr (boxed)
+        l_Std_Time_instReprModifier_repr(O, O) -> O; // Std.Time.instReprModifier.repr def (Object, @& TObject) : TObject
+        l_Std_Time_instReprModifier_repr___boxed(O, O) -> O; // Std.Time.instReprModifier.repr (boxed)
+        l_Std_Time_instReprNumber_repr(O, O) -> O; // Std.Time.instReprNumber.repr def (TObject, @& TObject) : TObject
+        l_Std_Time_instReprNumber_repr___boxed(O, O) -> O; // Std.Time.instReprNumber.repr (boxed)
+        l_Std_Time_instReprNumber_repr___redArg(O) -> O; // Std.Time.instReprNumber.repr._redArg def (TObject) : TObject
+        l_Std_Time_instReprOffsetO_repr(u8, O) -> O; // Std.Time.instReprOffsetO.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprOffsetO_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetO.repr (boxed)
+        l_Std_Time_instReprOffsetX_repr(u8, O) -> O; // Std.Time.instReprOffsetX.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprOffsetX_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetX.repr (boxed)
+        l_Std_Time_instReprOffsetZ_repr(u8, O) -> O; // Std.Time.instReprOffsetZ.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprOffsetZ_repr___boxed(O, O) -> O; // Std.Time.instReprOffsetZ.repr (boxed)
+        l_Std_Time_instReprText_repr(u8, O) -> O; // Std.Time.instReprText.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprText_repr___boxed(O, O) -> O; // Std.Time.instReprText.repr (boxed)
+        l_Std_Time_instReprYear_repr(O, O) -> O; // Std.Time.instReprYear.repr def (TObject, @& TObject) : TObject
+        l_Std_Time_instReprYear_repr___boxed(O, O) -> O; // Std.Time.instReprYear.repr (boxed)
+        l_Std_Time_instReprZoneId_repr(u8, O) -> O; // Std.Time.instReprZoneId.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprZoneId_repr___boxed(O, O) -> O; // Std.Time.instReprZoneId.repr (boxed)
+        l_Std_Time_instReprZoneName_repr(u8, O) -> O; // Std.Time.instReprZoneName.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprZoneName_repr___boxed(O, O) -> O; // Std.Time.instReprZoneName.repr (boxed)
+        l_Std_Time_parseModifier(O) -> O; // Std.Time.parseModifier def (Object) : Object
+    ];
+    aliases [l_Std_Time_instInhabitedModifier, l_Std_Time_instInhabitedModifier_default, l_Std_Time_instReprDayPeriod, l_Std_Time_instReprExtendedDayPeriod, l_Std_Time_instReprFraction, l_Std_Time_instReprModifier, l_Std_Time_instReprNumber, l_Std_Time_instReprOffsetO, l_Std_Time_instReprOffsetX, l_Std_Time_instReprOffsetZ, l_Std_Time_instReprText, l_Std_Time_instReprYear, l_Std_Time_instReprZoneId, l_Std_Time_instReprZoneName];
+    globals [l_Std_Time_instInhabitedFraction, l_Std_Time_instInhabitedFraction_default, l_Std_Time_instInhabitedNumber, l_Std_Time_instInhabitedNumber_default, l_Std_Time_instInhabitedYear, l_Std_Time_instInhabitedYear_default];
+    scalar_globals [l_Std_Time_instInhabitedDayPeriod: u8, l_Std_Time_instInhabitedDayPeriod_default: u8, l_Std_Time_instInhabitedExtendedDayPeriod: u8, l_Std_Time_instInhabitedExtendedDayPeriod_default: u8, l_Std_Time_instInhabitedOffsetO: u8, l_Std_Time_instInhabitedOffsetO_default: u8, l_Std_Time_instInhabitedOffsetX: u8, l_Std_Time_instInhabitedOffsetX_default: u8, l_Std_Time_instInhabitedOffsetZ: u8, l_Std_Time_instInhabitedOffsetZ_default: u8, l_Std_Time_instInhabitedText: u8, l_Std_Time_instInhabitedText_default: u8, l_Std_Time_instInhabitedZoneId: u8, l_Std_Time_instInhabitedZoneId_default: u8, l_Std_Time_instInhabitedZoneName: u8, l_Std_Time_instInhabitedZoneName_default: u8];
+}
+
+lean_obj::export! {
+    module std_time_internal = "Std.Time.Internal";
+    initializers runtime_initialize_Std_Time_Internal, meta_initialize_Std_Time_Internal, initialize_Std_Time_Internal;
+    imports [
+        Std_Time_Internal_Bounded: runtime_initialize_Std_Time_Internal_Bounded, initialize_Std_Time_Internal_Bounded;
+        Std_Time_Internal_UnitVal: runtime_initialize_Std_Time_Internal_UnitVal, initialize_Std_Time_Internal_UnitVal;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Internal_Bounded, runtime_initialize_Std_Time_Internal_UnitVal] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_internal_bounded = "Std.Time.Internal.Bounded";
+    initializers runtime_initialize_Std_Time_Internal_Bounded, meta_initialize_Std_Time_Internal_Bounded, initialize_Std_Time_Internal_Bounded;
+    imports [
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Order_Ord: runtime_initialize_Init_Data_Order_Ord, initialize_Init_Data_Order_Ord;
+        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Order_Ord, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Omega, runtime_initialize_Init_Ext] meta [];
+    forward [
+        l_Std_Time_Internal_Bounded_LE_abs(O, O) -> O; // Std.Time.Internal.Bounded.LE.abs def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_abs___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.abs (boxed)
+        l_Std_Time_Internal_Bounded_LE_abs___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.abs._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_abs___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.abs._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_add(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.add def (@& TObject, @& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_addBounds(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addBounds def (@& TObject, @& TObject, @& TObject, @& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_addBounds___boxed(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addBounds (boxed)
+        l_Std_Time_Internal_Bounded_LE_addBounds___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.addBounds._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_addBounds___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.addBounds._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_addProven(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addProven def (@& TObject, @& TObject, @& TObject, @& TObject, Erased, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_addProven___boxed(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addProven (boxed)
+        l_Std_Time_Internal_Bounded_LE_addProven___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.addProven._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_addProven___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.addProven._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_addTop(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addTop def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_addTop___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.addTop (boxed)
+        l_Std_Time_Internal_Bounded_LE_addTop___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.addTop._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_addTop___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.addTop._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_add___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.add (boxed)
+        l_Std_Time_Internal_Bounded_LE_add___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.add._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_add___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.add._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_byEmod(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.byEmod def (@& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_byEmod___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.byEmod (boxed)
+        l_Std_Time_Internal_Bounded_LE_byEmod___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.byEmod._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_byEmod___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.byEmod._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_byMod(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.byMod def (@& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_byMod___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.byMod (boxed)
+        l_Std_Time_Internal_Bounded_LE_byMod___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.byMod._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_byMod___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.byMod._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_clip(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.clip def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_clip___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.clip (boxed)
+        l_Std_Time_Internal_Bounded_LE_clip___redArg(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.clip._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_clip___redArg___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.clip._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_ediv(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ediv def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_ediv___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ediv (boxed)
+        l_Std_Time_Internal_Bounded_LE_ediv___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.ediv._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ediv___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.ediv._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_emod(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.emod def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_emod___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.emod (boxed)
+        l_Std_Time_Internal_Bounded_LE_emod___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.emod._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_emod___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.emod._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_eq(O) -> O; // Std.Time.Internal.Bounded.LE.eq def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_eq___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.eq (boxed)
+        l_Std_Time_Internal_Bounded_LE_exact(O) -> O; // Std.Time.Internal.Bounded.LE.exact def (TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_expand(O, O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expand def (@& TObject, @& TObject, @& TObject, @& TObject, @& TObject, Erased, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_expandBottom(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expandBottom def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_expandBottom___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expandBottom (boxed)
+        l_Std_Time_Internal_Bounded_LE_expandBottom___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.expandBottom._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_expandBottom___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.expandBottom._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_expandTop(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expandTop def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_expandTop___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expandTop (boxed)
+        l_Std_Time_Internal_Bounded_LE_expandTop___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.expandTop._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_expandTop___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.expandTop._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_expand___boxed(O, O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.expand (boxed)
+        l_Std_Time_Internal_Bounded_LE_expand___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.expand._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_expand___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.expand._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_instInhabitedHAddIntCast(O, O) -> O; // Std.Time.Internal.Bounded.LE.instInhabitedHAddIntCast def (@& TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_instInhabitedHAddIntCast___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.instInhabitedHAddIntCast (boxed)
+        l_Std_Time_Internal_Bounded_LE_instOfNatHAddIntCast(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.instOfNatHAddIntCast def (@& TObject, TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_instOfNatHAddIntCast___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.instOfNatHAddIntCast (boxed)
+        l_Std_Time_Internal_Bounded_LE_max(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.max def (@& TObject, @& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_max___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.max (boxed)
+        l_Std_Time_Internal_Bounded_LE_max___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.max._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_max___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.max._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_mk(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mk def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_mk___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mk (boxed)
+        l_Std_Time_Internal_Bounded_LE_mk___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.mk._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_mk___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.mk._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_mod(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mod def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_mod___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mod (boxed)
+        l_Std_Time_Internal_Bounded_LE_mod___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.mod._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_mod___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.mod._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_mul__neg(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_neg def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_mul__neg___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_neg (boxed)
+        l_Std_Time_Internal_Bounded_LE_mul__neg___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_neg._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_mul__neg___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_neg._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_mul__pos(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_pos def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_mul__pos___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_pos (boxed)
+        l_Std_Time_Internal_Bounded_LE_mul__pos___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_pos._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_mul__pos___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.mul_pos._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_neg(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.neg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_neg___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.neg (boxed)
+        l_Std_Time_Internal_Bounded_LE_neg___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.neg._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_neg___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.neg._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofFin(O, O) -> O; // Std.Time.Internal.Bounded.LE.ofFin def (@& TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofFin___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.ofFin (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofFin___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.ofFin._redArg def (TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofFin_x27(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofFin' def (@& TObject, TObject, TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofFin_x27___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofFin' (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofFin_x27___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.ofFin'._redArg def (TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofInt(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofInt def (@& TObject, @& TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofInt___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofInt (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofNat(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat def (@& TObject, TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNatWrapping(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNatWrapping def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNatWrapping___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNatWrapping (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofNatWrapping___redArg(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNatWrapping._redArg def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNatWrapping___redArg___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNatWrapping._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofNat___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofNat___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.ofNat._redArg def (TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNat_x27(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat' def (@& TObject, @& TObject, TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNat_x27___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat' (boxed)
+        l_Std_Time_Internal_Bounded_LE_ofNat_x27___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.ofNat'._redArg def (TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNat_x3f(O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat? def (@& TObject, TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_ofNat_x3f___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.ofNat? (boxed)
+        l_Std_Time_Internal_Bounded_LE_sub(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.sub def (@& TObject, @& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_subBottom(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.subBottom def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_subBottom___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.subBottom (boxed)
+        l_Std_Time_Internal_Bounded_LE_subBottom___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.subBottom._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_subBottom___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.subBottom._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_subBounds(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.subBounds def (@& TObject, @& TObject, @& TObject, @& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_subBounds___boxed(O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.subBounds (boxed)
+        l_Std_Time_Internal_Bounded_LE_subBounds___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.subBounds._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_subBounds___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.subBounds._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_sub___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.sub (boxed)
+        l_Std_Time_Internal_Bounded_LE_sub___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.sub._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_sub___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.sub._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_succ(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.succ def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_succ___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.succ (boxed)
+        l_Std_Time_Internal_Bounded_LE_succ___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.succ._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_succ___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.succ._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_toFin(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toFin def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_toFin___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toFin (boxed)
+        l_Std_Time_Internal_Bounded_LE_toFin___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.toFin._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toFin___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.toFin._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_toInt(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toInt def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toInt___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toInt (boxed)
+        l_Std_Time_Internal_Bounded_LE_toInt___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.toInt._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toInt___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.toInt._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_toNat(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toNat def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toNat___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toNat (boxed)
+        l_Std_Time_Internal_Bounded_LE_toNat___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.toNat._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toNat___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.toNat._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_toNat_x27(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toNat' def (@& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_toNat_x27___boxed(O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.toNat' (boxed)
+        l_Std_Time_Internal_Bounded_LE_toNat_x27___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.toNat'._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_toNat_x27___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.toNat'._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncate(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncate def (@& TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncateBottom(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncateBottom def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncateBottom___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncateBottom (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncateBottom___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.truncateBottom._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncateBottom___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.truncateBottom._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncateTop(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncateTop def (@& TObject, @& TObject, @& TObject, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncateTop___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncateTop (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncateTop___redArg(O) -> O; // Std.Time.Internal.Bounded.LE.truncateTop._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncateTop___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.LE.truncateTop._redArg (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncate___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.LE.truncate (boxed)
+        l_Std_Time_Internal_Bounded_LE_truncate___redArg(O, O) -> O; // Std.Time.Internal.Bounded.LE.truncate._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_LE_truncate___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.LE.truncate._redArg (boxed)
+        l_Std_Time_Internal_Bounded_cast(O, O, O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.cast def (Erased, @& TObject, @& TObject, @& TObject, @& TObject, Erased, Erased, @& TObject) : TObject
+        l_Std_Time_Internal_Bounded_cast___boxed(O, O, O, O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.cast (boxed)
+        l_Std_Time_Internal_Bounded_cast___redArg(O) -> O; // Std.Time.Internal.Bounded.cast._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_cast___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.cast._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instDecidableEq(O, O, O, O, O) -> u8; // Std.Time.Internal.Bounded.instDecidableEq def (Erased, @& TObject, @& TObject, @& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_Bounded_instDecidableEq___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.instDecidableEq (boxed)
+        l_Std_Time_Internal_Bounded_instDecidableEq___redArg(O, O) -> u8; // Std.Time.Internal.Bounded.instDecidableEq._redArg def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_Bounded_instDecidableEq___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.instDecidableEq._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instDecidableLe(O, O, O, O, O) -> u8; // Std.Time.Internal.Bounded.instDecidableLe def (Erased, @& TObject, @& TObject, @& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_Bounded_instDecidableLe___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.instDecidableLe (boxed)
+        l_Std_Time_Internal_Bounded_instDecidableLe___redArg(O, O) -> u8; // Std.Time.Internal.Bounded.instDecidableLe._redArg def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_Bounded_instDecidableLe___redArg___boxed(O, O) -> O; // Std.Time.Internal.Bounded.instDecidableLe._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instLE(O, O, O) -> O; // Std.Time.Internal.Bounded.instLE def (Erased, @& TObject, @& TObject) : Tagged
+        l_Std_Time_Internal_Bounded_instLE___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instLE (boxed)
+        l_Std_Time_Internal_Bounded_instLE___redArg() -> O; // Std.Time.Internal.Bounded.instLE._redArg def (Void) : Tagged
+        l_Std_Time_Internal_Bounded_instLE___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instLE._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instLT(O, O, O) -> O; // Std.Time.Internal.Bounded.instLT def (Erased, @& TObject, @& TObject) : Tagged
+        l_Std_Time_Internal_Bounded_instLT___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instLT (boxed)
+        l_Std_Time_Internal_Bounded_instLT___redArg() -> O; // Std.Time.Internal.Bounded.instLT._redArg def (Void) : Tagged
+        l_Std_Time_Internal_Bounded_instLT___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instLT._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instOrd(O, O, O) -> O; // Std.Time.Internal.Bounded.instOrd def (Erased, @& TObject, @& TObject) : Object
+        l_Std_Time_Internal_Bounded_instOrd___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instOrd (boxed)
+        l_Std_Time_Internal_Bounded_instOrd___redArg() -> O; // Std.Time.Internal.Bounded.instOrd._redArg def (Void) : Object
+        l_Std_Time_Internal_Bounded_instOrd___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instOrd._redArg (boxed)
+        l_Std_Time_Internal_Bounded_instRepr(O, O, O) -> O; // Std.Time.Internal.Bounded.instRepr def (Erased, @& TObject, @& TObject) : Object
+        l_Std_Time_Internal_Bounded_instRepr___boxed(O, O, O) -> O; // Std.Time.Internal.Bounded.instRepr (boxed)
+        l_Std_Time_Internal_Bounded_instRepr___redArg() -> O; // Std.Time.Internal.Bounded.instRepr._redArg def (Void) : Object
+        l_Std_Time_Internal_Bounded_instRepr___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.instRepr._redArg (boxed)
+        l_Std_Time_Internal_Bounded_mk(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.mk def (@& TObject, @& TObject, Erased, @& TObject, Erased) : TObject
+        l_Std_Time_Internal_Bounded_mk___boxed(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.mk (boxed)
+        l_Std_Time_Internal_Bounded_mk___redArg(O) -> O; // Std.Time.Internal.Bounded.mk._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_Bounded_mk___redArg___boxed(O) -> O; // Std.Time.Internal.Bounded.mk._redArg (boxed)
+        l_Std_Time_Internal_Bounded_ofInt_x3f(O, O, O, O, O) -> O; // Std.Time.Internal.Bounded.ofInt? def (Erased, TObject, TObject, Object, TObject) : TObject
+        l_Std_Time_Internal_Bounded_ofInt_x3f___redArg(O, O, O, O) -> O; // Std.Time.Internal.Bounded.ofInt?._redArg def (TObject, TObject, Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_internal_unitval = "Std.Time.Internal.UnitVal";
+    initializers runtime_initialize_Std_Time_Internal_UnitVal, meta_initialize_Std_Time_Internal_UnitVal, initialize_Std_Time_Internal_UnitVal;
+    imports [
+        Init_Data_Order_Ord: runtime_initialize_Init_Data_Order_Ord, initialize_Init_Data_Order_Ord;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Order_Ord, runtime_initialize_Init_Data_Rat_Basic] meta [];
+    forward [
+        l_Std_Time_Internal_UnitVal_abs(O, O) -> O; // Std.Time.Internal.UnitVal.abs def (@& Object, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_abs___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.abs (boxed)
+        l_Std_Time_Internal_UnitVal_abs___redArg(O) -> O; // Std.Time.Internal.UnitVal.abs._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_abs___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.abs._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_add(O, O, O) -> O; // Std.Time.Internal.UnitVal.add def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_add___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.add (boxed)
+        l_Std_Time_Internal_UnitVal_add___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.add._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_add___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.add._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_cast(O, O, O, O) -> O; // Std.Time.Internal.UnitVal.cast def (@& Object, @& Object, Erased, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_cast___boxed(O, O, O, O) -> O; // Std.Time.Internal.UnitVal.cast (boxed)
+        l_Std_Time_Internal_UnitVal_cast___redArg(O) -> O; // Std.Time.Internal.UnitVal.cast._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_cast___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.cast._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_convert(O, O, O) -> O; // Std.Time.Internal.UnitVal.convert def (@& Object, Object, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_convert___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.convert (boxed)
+        l_Std_Time_Internal_UnitVal_div(O, O, O) -> O; // Std.Time.Internal.UnitVal.div def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_div___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.div (boxed)
+        l_Std_Time_Internal_UnitVal_div___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.div._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_div___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.div._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_ediv(O, O, O) -> O; // Std.Time.Internal.UnitVal.ediv def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_ediv___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.ediv (boxed)
+        l_Std_Time_Internal_UnitVal_ediv___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.ediv._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_ediv___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.ediv._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_instAdd(O) -> O; // Std.Time.Internal.UnitVal.instAdd def (Object) : Object
+        l_Std_Time_Internal_UnitVal_instLT(O) -> O; // Std.Time.Internal.UnitVal.instLT def (@& Object) : Tagged
+        l_Std_Time_Internal_UnitVal_instLT___boxed(O) -> O; // Std.Time.Internal.UnitVal.instLT (boxed)
+        l_Std_Time_Internal_UnitVal_instLT___redArg() -> O; // Std.Time.Internal.UnitVal.instLT._redArg def (Void) : Tagged
+        l_Std_Time_Internal_UnitVal_instLT___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.instLT._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_instNeg(O) -> O; // Std.Time.Internal.UnitVal.instNeg def (@& Object) : Object
+        l_Std_Time_Internal_UnitVal_instNeg___boxed(O) -> O; // Std.Time.Internal.UnitVal.instNeg (boxed)
+        l_Std_Time_Internal_UnitVal_instNeg___redArg() -> O; // Std.Time.Internal.UnitVal.instNeg._redArg def (Void) : Object
+        l_Std_Time_Internal_UnitVal_instNeg___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.instNeg._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_instOfNat(O, O) -> O; // Std.Time.Internal.UnitVal.instOfNat def (@& Object, TObject) : TObject
+        l_Std_Time_Internal_UnitVal_instOfNat___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.instOfNat (boxed)
+        l_Std_Time_Internal_UnitVal_instOfNat___redArg(O) -> O; // Std.Time.Internal.UnitVal.instOfNat._redArg def (TObject) : TObject
+        l_Std_Time_Internal_UnitVal_instRepr(O) -> O; // Std.Time.Internal.UnitVal.instRepr def (@& Object) : Object
+        l_Std_Time_Internal_UnitVal_instRepr___boxed(O) -> O; // Std.Time.Internal.UnitVal.instRepr (boxed)
+        l_Std_Time_Internal_UnitVal_instRepr___redArg() -> O; // Std.Time.Internal.UnitVal.instRepr._redArg def (Void) : Object
+        l_Std_Time_Internal_UnitVal_instRepr___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.instRepr._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_instSub(O) -> O; // Std.Time.Internal.UnitVal.instSub def (Object) : Object
+        l_Std_Time_Internal_UnitVal_instToString(O) -> O; // Std.Time.Internal.UnitVal.instToString def (@& Object) : Object
+        l_Std_Time_Internal_UnitVal_instToString___boxed(O) -> O; // Std.Time.Internal.UnitVal.instToString (boxed)
+        l_Std_Time_Internal_UnitVal_instToString___redArg() -> O; // Std.Time.Internal.UnitVal.instToString._redArg def (Void) : Object
+        l_Std_Time_Internal_UnitVal_instToString___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.instToString._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_mul(O, O, O) -> O; // Std.Time.Internal.UnitVal.mul def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_mul___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.mul (boxed)
+        l_Std_Time_Internal_UnitVal_mul___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.mul._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_mul___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.mul._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_ofNat(O, O) -> O; // Std.Time.Internal.UnitVal.ofNat def (@& Object, TObject) : TObject
+        l_Std_Time_Internal_UnitVal_ofNat___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.ofNat (boxed)
+        l_Std_Time_Internal_UnitVal_ofNat___redArg(O) -> O; // Std.Time.Internal.UnitVal.ofNat._redArg def (TObject) : TObject
+        l_Std_Time_Internal_UnitVal_sub(O, O, O) -> O; // Std.Time.Internal.UnitVal.sub def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_sub___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.sub (boxed)
+        l_Std_Time_Internal_UnitVal_sub___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.sub._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_sub___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.sub._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_tdiv(O, O, O) -> O; // Std.Time.Internal.UnitVal.tdiv def (@& Object, @& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_tdiv___boxed(O, O, O) -> O; // Std.Time.Internal.UnitVal.tdiv (boxed)
+        l_Std_Time_Internal_UnitVal_tdiv___redArg(O, O) -> O; // Std.Time.Internal.UnitVal.tdiv._redArg def (@& TObject, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_tdiv___redArg___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.tdiv._redArg (boxed)
+        l_Std_Time_Internal_UnitVal_toInt(O, O) -> O; // Std.Time.Internal.UnitVal.toInt def (@& Object, @& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_toInt___boxed(O, O) -> O; // Std.Time.Internal.UnitVal.toInt (boxed)
+        l_Std_Time_Internal_UnitVal_toInt___redArg(O) -> O; // Std.Time.Internal.UnitVal.toInt._redArg def (@& TObject) : TObject
+        l_Std_Time_Internal_UnitVal_toInt___redArg___boxed(O) -> O; // Std.Time.Internal.UnitVal.toInt._redArg (boxed)
+        l_Std_Time_Internal_instDecidableEqUnitVal(O, O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal def (@& Object, @& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableEqUnitVal___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal (boxed)
+        l_Std_Time_Internal_instDecidableEqUnitVal___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal._redArg def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableEqUnitVal___redArg___boxed(O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal._redArg (boxed)
+        l_Std_Time_Internal_instDecidableEqUnitVal_decEq(O, O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal.decEq def (@& Object, @& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal.decEq (boxed)
+        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableEqUnitVal.decEq._redArg def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg___boxed(O, O) -> O; // Std.Time.Internal.instDecidableEqUnitVal.decEq._redArg (boxed)
+        l_Std_Time_Internal_instDecidableLeUnitVal(O, O, O) -> u8; // Std.Time.Internal.instDecidableLeUnitVal def (@& Object, @& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableLeUnitVal___boxed(O, O, O) -> O; // Std.Time.Internal.instDecidableLeUnitVal (boxed)
+        l_Std_Time_Internal_instDecidableLeUnitVal___redArg(O, O) -> u8; // Std.Time.Internal.instDecidableLeUnitVal._redArg def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_Internal_instDecidableLeUnitVal___redArg___boxed(O, O) -> O; // Std.Time.Internal.instDecidableLeUnitVal._redArg (boxed)
+        l_Std_Time_Internal_instInhabitedUnitVal(O) -> O; // Std.Time.Internal.instInhabitedUnitVal def (@& Object) : TObject
+        l_Std_Time_Internal_instInhabitedUnitVal___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal (boxed)
+        l_Std_Time_Internal_instInhabitedUnitVal___redArg() -> O; // Std.Time.Internal.instInhabitedUnitVal._redArg def (Void) : TObject
+        l_Std_Time_Internal_instInhabitedUnitVal___redArg___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal._redArg (boxed)
+        l_Std_Time_Internal_instInhabitedUnitVal_default(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default def (@& Object) : TObject
+        l_Std_Time_Internal_instInhabitedUnitVal_default___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default (boxed)
+        l_Std_Time_Internal_instInhabitedUnitVal_default___redArg() -> O; // Std.Time.Internal.instInhabitedUnitVal.default._redArg def (Void) : TObject
+        l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed(O) -> O; // Std.Time.Internal.instInhabitedUnitVal.default._redArg (boxed)
+        l_Std_Time_Internal_instLEUnitVal(O) -> O; // Std.Time.Internal.instLEUnitVal def (@& Object) : Tagged
+        l_Std_Time_Internal_instLEUnitVal___boxed(O) -> O; // Std.Time.Internal.instLEUnitVal (boxed)
+        l_Std_Time_Internal_instLEUnitVal___redArg() -> O; // Std.Time.Internal.instLEUnitVal._redArg def (Void) : Tagged
+        l_Std_Time_Internal_instLEUnitVal___redArg___boxed(O) -> O; // Std.Time.Internal.instLEUnitVal._redArg (boxed)
+        l_Std_Time_Internal_instOrdUnitVal(O) -> O; // Std.Time.Internal.instOrdUnitVal def (@& Object) : Object
+        l_Std_Time_Internal_instOrdUnitVal___boxed(O) -> O; // Std.Time.Internal.instOrdUnitVal (boxed)
+        l_Std_Time_Internal_instOrdUnitVal___redArg() -> O; // Std.Time.Internal.instOrdUnitVal._redArg def (Void) : Object
+        l_Std_Time_Internal_instOrdUnitVal___redArg___boxed(O) -> O; // Std.Time.Internal.instOrdUnitVal._redArg (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Time.Internal.instOrdUnitVal._redArg._lam_0" = crate::gen_constants::d_l_std_time_internal_instordunitval_redarg_lam_0 {
+        fn l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Std_Time_Internal_instOrdUnitVal___redArg___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_notation = "Std.Time.Notation";
+    initializers runtime_initialize_Std_Time_Notation, meta_initialize_Std_Time_Notation, initialize_Std_Time_Notation;
+    imports [
+        Std_Time_Format: runtime_initialize_Std_Time_Format, initialize_Std_Time_Format;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Format] meta [runtime_initialize_Std_Time_Format];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_notation_spec = "Std.Time.Notation.Spec";
+    initializers runtime_initialize_Std_Time_Notation_Spec, meta_initialize_Std_Time_Notation_Spec, initialize_Std_Time_Notation_Spec;
+    imports [
+        Std_Time_Format_Basic: runtime_initialize_Std_Time_Format_Basic, initialize_Std_Time_Format_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Format_Basic] meta [runtime_initialize_Std_Time_Format_Basic];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_time = "Std.Time.Time";
+    initializers runtime_initialize_Std_Time_Time, meta_initialize_Std_Time_Time, initialize_Std_Time_Time;
+    imports [
+        Std_Time_Time_Basic: runtime_initialize_Std_Time_Time_Basic, initialize_Std_Time_Time_Basic;
+        Std_Time_Time_HourMarker: runtime_initialize_Std_Time_Time_HourMarker, initialize_Std_Time_Time_HourMarker;
+        Std_Time_Time_PlainTime: runtime_initialize_Std_Time_Time_PlainTime, initialize_Std_Time_Time_PlainTime;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time_Basic, runtime_initialize_Std_Time_Time_HourMarker, runtime_initialize_Std_Time_Time_PlainTime] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_time_basic = "Std.Time.Time.Basic";
+    initializers runtime_initialize_Std_Time_Time_Basic, meta_initialize_Std_Time_Time_Basic, initialize_Std_Time_Time_Basic;
+    imports [
+        Std_Time_Time_Unit_Basic: runtime_initialize_Std_Time_Time_Unit_Basic, initialize_Std_Time_Time_Unit_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time_Unit_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_time_hourmarker = "Std.Time.Time.HourMarker";
+    initializers runtime_initialize_Std_Time_Time_HourMarker, meta_initialize_Std_Time_Time_HourMarker, initialize_Std_Time_Time_HourMarker;
+    imports [
+        Std_Time_Time_Basic: runtime_initialize_Std_Time_Time_Basic, initialize_Std_Time_Time_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time_Basic] meta [];
+    forward [
+        l_Std_Time_HourMarker_am_elim(O, u8, O, O) -> O; // Std.Time.HourMarker.am.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_HourMarker_am_elim___boxed(O, O, O, O) -> O; // Std.Time.HourMarker.am.elim (boxed)
+        l_Std_Time_HourMarker_am_elim___redArg(O) -> O; // Std.Time.HourMarker.am.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_HourMarker_am_elim___redArg___boxed(O) -> O; // Std.Time.HourMarker.am.elim._redArg (boxed)
+        l_Std_Time_HourMarker_ctorElim(O, O, u8, O, O) -> O; // Std.Time.HourMarker.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_HourMarker_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.HourMarker.ctorElim (boxed)
+        l_Std_Time_HourMarker_ctorElim___redArg(O) -> O; // Std.Time.HourMarker.ctorElim._redArg def (@& TObject) : TObject
+        l_Std_Time_HourMarker_ctorElim___redArg___boxed(O) -> O; // Std.Time.HourMarker.ctorElim._redArg (boxed)
+        l_Std_Time_HourMarker_ofNat(O) -> u8; // Std.Time.HourMarker.ofNat def (@& TObject) : UInt8
+        l_Std_Time_HourMarker_ofNat___boxed(O) -> O; // Std.Time.HourMarker.ofNat (boxed)
+        l_Std_Time_HourMarker_ofOrdinal(O) -> u8; // Std.Time.HourMarker.ofOrdinal def (@& TObject) : UInt8
+        l_Std_Time_HourMarker_ofOrdinal___boxed(O) -> O; // Std.Time.HourMarker.ofOrdinal (boxed)
+        l_Std_Time_HourMarker_pm_elim(O, u8, O, O) -> O; // Std.Time.HourMarker.pm.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Std_Time_HourMarker_pm_elim___boxed(O, O, O, O) -> O; // Std.Time.HourMarker.pm.elim (boxed)
+        l_Std_Time_HourMarker_pm_elim___redArg(O) -> O; // Std.Time.HourMarker.pm.elim._redArg def (@& TObject) : TObject
+        l_Std_Time_HourMarker_pm_elim___redArg___boxed(O) -> O; // Std.Time.HourMarker.pm.elim._redArg (boxed)
+        l_Std_Time_HourMarker_toAbsolute(u8, O) -> O; // Std.Time.HourMarker.toAbsolute def (UInt8, @& TObject) : TObject
+        l_Std_Time_HourMarker_toAbsolute___boxed(O, O) -> O; // Std.Time.HourMarker.toAbsolute (boxed)
+        l_Std_Time_HourMarker_toRelative(O) -> O; // Std.Time.HourMarker.toRelative def (TObject) : Object
+        l_Std_Time_instDecidableEqHourMarker(u8, u8) -> u8; // Std.Time.instDecidableEqHourMarker def (UInt8, UInt8) : UInt8
+        l_Std_Time_instDecidableEqHourMarker___boxed(O, O) -> O; // Std.Time.instDecidableEqHourMarker (boxed)
+        l_Std_Time_instReprHourMarker_repr(u8, O) -> O; // Std.Time.instReprHourMarker.repr def (UInt8, @& TObject) : TObject
+        l_Std_Time_instReprHourMarker_repr___boxed(O, O) -> O; // Std.Time.instReprHourMarker.repr (boxed)
+    ];
+    aliases [l_Std_Time_instOrdHourMarker, l_Std_Time_instReprHourMarker];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Time.instOrdHourMarker._lam_0" = crate::gen_constants::d_l_std_time_instordhourmarker_lam_0 {
+        fn l_Std_Time_instOrdHourMarker___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_Std_Time_instOrdHourMarker___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_time_plaintime = "Std.Time.Time.PlainTime";
+    initializers runtime_initialize_Std_Time_Time_PlainTime, meta_initialize_Std_Time_Time_PlainTime, initialize_Std_Time_Time_PlainTime;
+    imports [
+        Std_Time_Time_Basic: runtime_initialize_Std_Time_Time_Basic, initialize_Std_Time_Time_Basic;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time_Basic] meta [];
+    forward [
+        l_Std_Time_PlainTime_addHours(O, O) -> O; // Std.Time.PlainTime.addHours def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_addHours___boxed(O, O) -> O; // Std.Time.PlainTime.addHours (boxed)
+        l_Std_Time_PlainTime_addMilliseconds(O, O) -> O; // Std.Time.PlainTime.addMilliseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_addMilliseconds___boxed(O, O) -> O; // Std.Time.PlainTime.addMilliseconds (boxed)
+        l_Std_Time_PlainTime_addMinutes(O, O) -> O; // Std.Time.PlainTime.addMinutes def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_addMinutes___boxed(O, O) -> O; // Std.Time.PlainTime.addMinutes (boxed)
+        l_Std_Time_PlainTime_addNanoseconds(O, O) -> O; // Std.Time.PlainTime.addNanoseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_addNanoseconds___boxed(O, O) -> O; // Std.Time.PlainTime.addNanoseconds (boxed)
+        l_Std_Time_PlainTime_addSeconds(O, O) -> O; // Std.Time.PlainTime.addSeconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_addSeconds___boxed(O, O) -> O; // Std.Time.PlainTime.addSeconds (boxed)
+        l_Std_Time_PlainTime_millisecond(O) -> O; // Std.Time.PlainTime.millisecond def (@& Object) : TObject
+        l_Std_Time_PlainTime_millisecond___boxed(O) -> O; // Std.Time.PlainTime.millisecond (boxed)
+        l_Std_Time_PlainTime_ofHourMinuteSeconds(O, O, O) -> O; // Std.Time.PlainTime.ofHourMinuteSeconds def (TObject, TObject, TObject) : Object
+        l_Std_Time_PlainTime_ofHourMinuteSecondsNano(O, O, O, O) -> O; // Std.Time.PlainTime.ofHourMinuteSecondsNano def (TObject, TObject, TObject, TObject) : Object
+        l_Std_Time_PlainTime_ofHours(O) -> O; // Std.Time.PlainTime.ofHours def (@& TObject) : Object
+        l_Std_Time_PlainTime_ofHours___boxed(O) -> O; // Std.Time.PlainTime.ofHours (boxed)
+        l_Std_Time_PlainTime_ofMilliseconds(O) -> O; // Std.Time.PlainTime.ofMilliseconds def (@& TObject) : Object
+        l_Std_Time_PlainTime_ofMilliseconds___boxed(O) -> O; // Std.Time.PlainTime.ofMilliseconds (boxed)
+        l_Std_Time_PlainTime_ofMinutes(O) -> O; // Std.Time.PlainTime.ofMinutes def (@& TObject) : Object
+        l_Std_Time_PlainTime_ofMinutes___boxed(O) -> O; // Std.Time.PlainTime.ofMinutes (boxed)
+        l_Std_Time_PlainTime_ofNanoseconds(O) -> O; // Std.Time.PlainTime.ofNanoseconds def (@& TObject) : Object
+        l_Std_Time_PlainTime_ofNanoseconds___boxed(O) -> O; // Std.Time.PlainTime.ofNanoseconds (boxed)
+        l_Std_Time_PlainTime_ofSeconds(O) -> O; // Std.Time.PlainTime.ofSeconds def (@& TObject) : Object
+        l_Std_Time_PlainTime_ofSeconds___boxed(O) -> O; // Std.Time.PlainTime.ofSeconds (boxed)
+        l_Std_Time_PlainTime_subHours(O, O) -> O; // Std.Time.PlainTime.subHours def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_subHours___boxed(O, O) -> O; // Std.Time.PlainTime.subHours (boxed)
+        l_Std_Time_PlainTime_subMilliseconds(O, O) -> O; // Std.Time.PlainTime.subMilliseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_subMilliseconds___boxed(O, O) -> O; // Std.Time.PlainTime.subMilliseconds (boxed)
+        l_Std_Time_PlainTime_subMinutes(O, O) -> O; // Std.Time.PlainTime.subMinutes def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_subMinutes___boxed(O, O) -> O; // Std.Time.PlainTime.subMinutes (boxed)
+        l_Std_Time_PlainTime_subNanoseconds(O, O) -> O; // Std.Time.PlainTime.subNanoseconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_subNanoseconds___boxed(O, O) -> O; // Std.Time.PlainTime.subNanoseconds (boxed)
+        l_Std_Time_PlainTime_subSeconds(O, O) -> O; // Std.Time.PlainTime.subSeconds def (@& Object, @& TObject) : Object
+        l_Std_Time_PlainTime_subSeconds___boxed(O, O) -> O; // Std.Time.PlainTime.subSeconds (boxed)
+        l_Std_Time_PlainTime_toHours(O) -> O; // Std.Time.PlainTime.toHours def (@& Object) : TObject
+        l_Std_Time_PlainTime_toHours___boxed(O) -> O; // Std.Time.PlainTime.toHours (boxed)
+        l_Std_Time_PlainTime_toMilliseconds(O) -> O; // Std.Time.PlainTime.toMilliseconds def (@& Object) : TObject
+        l_Std_Time_PlainTime_toMilliseconds___boxed(O) -> O; // Std.Time.PlainTime.toMilliseconds (boxed)
+        l_Std_Time_PlainTime_toMinutes(O) -> O; // Std.Time.PlainTime.toMinutes def (@& Object) : TObject
+        l_Std_Time_PlainTime_toMinutes___boxed(O) -> O; // Std.Time.PlainTime.toMinutes (boxed)
+        l_Std_Time_PlainTime_toNanoseconds(O) -> O; // Std.Time.PlainTime.toNanoseconds def (@& Object) : TObject
+        l_Std_Time_PlainTime_toNanoseconds___boxed(O) -> O; // Std.Time.PlainTime.toNanoseconds (boxed)
+        l_Std_Time_PlainTime_toSeconds(O) -> O; // Std.Time.PlainTime.toSeconds def (@& Object) : TObject
+        l_Std_Time_PlainTime_toSeconds___boxed(O) -> O; // Std.Time.PlainTime.toSeconds (boxed)
+        l_Std_Time_PlainTime_withHours(O, O) -> O; // Std.Time.PlainTime.withHours def (Object, TObject) : Object
+        l_Std_Time_PlainTime_withMilliseconds(O, O) -> O; // Std.Time.PlainTime.withMilliseconds def (Object, @& TObject) : Object
+        l_Std_Time_PlainTime_withMilliseconds___boxed(O, O) -> O; // Std.Time.PlainTime.withMilliseconds (boxed)
+        l_Std_Time_PlainTime_withMinutes(O, O) -> O; // Std.Time.PlainTime.withMinutes def (Object, TObject) : Object
+        l_Std_Time_PlainTime_withNanoseconds(O, O) -> O; // Std.Time.PlainTime.withNanoseconds def (Object, TObject) : Object
+        l_Std_Time_PlainTime_withSeconds(O, O) -> O; // Std.Time.PlainTime.withSeconds def (Object, TObject) : Object
+        l_Std_Time_instDecidableEqPlainTime(O, O) -> u8; // Std.Time.instDecidableEqPlainTime def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqPlainTime___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainTime (boxed)
+        l_Std_Time_instDecidableEqPlainTime_decEq(O, O) -> u8; // Std.Time.instDecidableEqPlainTime.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqPlainTime_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqPlainTime.decEq (boxed)
+        l_Std_Time_instReprPlainTime_repr(O, O) -> O; // Std.Time.instReprPlainTime.repr def (@& Object, @& TObject) : TObject
+        l_Std_Time_instReprPlainTime_repr___boxed(O, O) -> O; // Std.Time.instReprPlainTime.repr (boxed)
+        l_Std_Time_instReprPlainTime_repr___redArg(O) -> O; // Std.Time.instReprPlainTime.repr._redArg def (@& Object) : TObject
+        l_Std_Time_instReprPlainTime_repr___redArg___boxed(O) -> O; // Std.Time.instReprPlainTime.repr._redArg (boxed)
+    ];
+    aliases [l_Std_Time_PlainTime_instHAddOffset, l_Std_Time_PlainTime_instHAddOffset__1, l_Std_Time_PlainTime_instHAddOffset__2, l_Std_Time_PlainTime_instHAddOffset__3, l_Std_Time_PlainTime_instHAddOffset__4, l_Std_Time_PlainTime_instHSubOffset, l_Std_Time_PlainTime_instHSubOffset__1, l_Std_Time_PlainTime_instHSubOffset__2, l_Std_Time_PlainTime_instHSubOffset__3, l_Std_Time_PlainTime_instHSubOffset__4, l_Std_Time_instOrdPlainTime, l_Std_Time_instReprPlainTime];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_instInhabitedPlainTime "Std.Time.instInhabitedPlainTime", constant l_Std_Time_PlainTime_midnight "Std.Time.PlainTime.midnight"] meta [];
+    global l_Std_Time_PlainTime_midnight = crate::gen_constants::c_l_std_time_plaintime_midnight;
+    global l_Std_Time_instInhabitedPlainTime = crate::gen_constants::c_l_std_time_instinhabitedplaintime;
+    port "Std.Time.instOrdPlainTime._lam_0" = crate::gen_constants::d_l_std_time_instordplaintime_lam_0 {
+        fn l_Std_Time_instOrdPlainTime___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__0___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_1" = crate::gen_constants::d_l_std_time_instordplaintime_lam_1 {
+        fn l_Std_Time_instOrdPlainTime___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__1___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_2" = crate::gen_constants::d_l_std_time_instordplaintime_lam_2 {
+        fn l_Std_Time_instOrdPlainTime___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__2___boxed;
+    }
+    port "Std.Time.instOrdPlainTime._lam_3" = crate::gen_constants::d_l_std_time_instordplaintime_lam_3 {
+        fn l_Std_Time_instOrdPlainTime___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_instOrdPlainTime___lam__3___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_time_unit_basic = "Std.Time.Time.Unit.Basic";
+    initializers runtime_initialize_Std_Time_Time_Unit_Basic, meta_initialize_Std_Time_Time_Unit_Basic, initialize_Std_Time_Time_Unit_Basic;
+    imports [
+        Std_Time_Time_Unit_Hour: runtime_initialize_Std_Time_Time_Unit_Hour, initialize_Std_Time_Time_Unit_Hour;
+        Std_Time_Time_Unit_Millisecond: runtime_initialize_Std_Time_Time_Unit_Millisecond, initialize_Std_Time_Time_Unit_Millisecond;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time_Unit_Hour, runtime_initialize_Std_Time_Time_Unit_Millisecond] meta [];
+    forward [
+        l_Std_Time_Hour_Offset_ofMilliseconds(O) -> O; // Std.Time.Hour.Offset.ofMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_ofMilliseconds___boxed(O) -> O; // Std.Time.Hour.Offset.ofMilliseconds (boxed)
+        l_Std_Time_Hour_Offset_ofMinutes(O) -> O; // Std.Time.Hour.Offset.ofMinutes def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_ofMinutes___boxed(O) -> O; // Std.Time.Hour.Offset.ofMinutes (boxed)
+        l_Std_Time_Hour_Offset_ofNanoseconds(O) -> O; // Std.Time.Hour.Offset.ofNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_ofNanoseconds___boxed(O) -> O; // Std.Time.Hour.Offset.ofNanoseconds (boxed)
+        l_Std_Time_Hour_Offset_ofSeconds(O) -> O; // Std.Time.Hour.Offset.ofSeconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_ofSeconds___boxed(O) -> O; // Std.Time.Hour.Offset.ofSeconds (boxed)
+        l_Std_Time_Hour_Offset_toMilliseconds(O) -> O; // Std.Time.Hour.Offset.toMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_toMilliseconds___boxed(O) -> O; // Std.Time.Hour.Offset.toMilliseconds (boxed)
+        l_Std_Time_Hour_Offset_toMinutes(O) -> O; // Std.Time.Hour.Offset.toMinutes def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_toMinutes___boxed(O) -> O; // Std.Time.Hour.Offset.toMinutes (boxed)
+        l_Std_Time_Hour_Offset_toNanoseconds(O) -> O; // Std.Time.Hour.Offset.toNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Hour.Offset.toNanoseconds (boxed)
+        l_Std_Time_Hour_Offset_toSeconds(O) -> O; // Std.Time.Hour.Offset.toSeconds def (@& TObject) : TObject
+        l_Std_Time_Hour_Offset_toSeconds___boxed(O) -> O; // Std.Time.Hour.Offset.toSeconds (boxed)
+        l_Std_Time_Millisecond_Offset_ofHours(O) -> O; // Std.Time.Millisecond.Offset.ofHours def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_ofHours___boxed(O) -> O; // Std.Time.Millisecond.Offset.ofHours (boxed)
+        l_Std_Time_Millisecond_Offset_ofMinutes(O) -> O; // Std.Time.Millisecond.Offset.ofMinutes def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_ofMinutes___boxed(O) -> O; // Std.Time.Millisecond.Offset.ofMinutes (boxed)
+        l_Std_Time_Millisecond_Offset_ofNanoseconds(O) -> O; // Std.Time.Millisecond.Offset.ofNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_ofNanoseconds___boxed(O) -> O; // Std.Time.Millisecond.Offset.ofNanoseconds (boxed)
+        l_Std_Time_Millisecond_Offset_ofSeconds(O) -> O; // Std.Time.Millisecond.Offset.ofSeconds def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_ofSeconds___boxed(O) -> O; // Std.Time.Millisecond.Offset.ofSeconds (boxed)
+        l_Std_Time_Millisecond_Offset_toHours(O) -> O; // Std.Time.Millisecond.Offset.toHours def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_toHours___boxed(O) -> O; // Std.Time.Millisecond.Offset.toHours (boxed)
+        l_Std_Time_Millisecond_Offset_toMinutes(O) -> O; // Std.Time.Millisecond.Offset.toMinutes def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_toMinutes___boxed(O) -> O; // Std.Time.Millisecond.Offset.toMinutes (boxed)
+        l_Std_Time_Millisecond_Offset_toNanoseconds(O) -> O; // Std.Time.Millisecond.Offset.toNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Millisecond.Offset.toNanoseconds (boxed)
+        l_Std_Time_Millisecond_Offset_toSeconds(O) -> O; // Std.Time.Millisecond.Offset.toSeconds def (@& TObject) : TObject
+        l_Std_Time_Millisecond_Offset_toSeconds___boxed(O) -> O; // Std.Time.Millisecond.Offset.toSeconds (boxed)
+        l_Std_Time_Minute_Offset_ofHours(O) -> O; // Std.Time.Minute.Offset.ofHours def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_ofHours___boxed(O) -> O; // Std.Time.Minute.Offset.ofHours (boxed)
+        l_Std_Time_Minute_Offset_ofMilliseconds(O) -> O; // Std.Time.Minute.Offset.ofMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_ofMilliseconds___boxed(O) -> O; // Std.Time.Minute.Offset.ofMilliseconds (boxed)
+        l_Std_Time_Minute_Offset_ofNanoseconds(O) -> O; // Std.Time.Minute.Offset.ofNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_ofNanoseconds___boxed(O) -> O; // Std.Time.Minute.Offset.ofNanoseconds (boxed)
+        l_Std_Time_Minute_Offset_ofSeconds(O) -> O; // Std.Time.Minute.Offset.ofSeconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_ofSeconds___boxed(O) -> O; // Std.Time.Minute.Offset.ofSeconds (boxed)
+        l_Std_Time_Minute_Offset_toHours(O) -> O; // Std.Time.Minute.Offset.toHours def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_toHours___boxed(O) -> O; // Std.Time.Minute.Offset.toHours (boxed)
+        l_Std_Time_Minute_Offset_toMilliseconds(O) -> O; // Std.Time.Minute.Offset.toMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_toMilliseconds___boxed(O) -> O; // Std.Time.Minute.Offset.toMilliseconds (boxed)
+        l_Std_Time_Minute_Offset_toNanoseconds(O) -> O; // Std.Time.Minute.Offset.toNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Minute.Offset.toNanoseconds (boxed)
+        l_Std_Time_Minute_Offset_toSeconds(O) -> O; // Std.Time.Minute.Offset.toSeconds def (@& TObject) : TObject
+        l_Std_Time_Minute_Offset_toSeconds___boxed(O) -> O; // Std.Time.Minute.Offset.toSeconds (boxed)
+        l_Std_Time_Nanosecond_Offset_ofHours(O) -> O; // Std.Time.Nanosecond.Offset.ofHours def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_ofHours___boxed(O) -> O; // Std.Time.Nanosecond.Offset.ofHours (boxed)
+        l_Std_Time_Nanosecond_Offset_ofMilliseconds(O) -> O; // Std.Time.Nanosecond.Offset.ofMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_ofMilliseconds___boxed(O) -> O; // Std.Time.Nanosecond.Offset.ofMilliseconds (boxed)
+        l_Std_Time_Nanosecond_Offset_ofMinutes(O) -> O; // Std.Time.Nanosecond.Offset.ofMinutes def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_ofMinutes___boxed(O) -> O; // Std.Time.Nanosecond.Offset.ofMinutes (boxed)
+        l_Std_Time_Nanosecond_Offset_ofSeconds(O) -> O; // Std.Time.Nanosecond.Offset.ofSeconds def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_ofSeconds___boxed(O) -> O; // Std.Time.Nanosecond.Offset.ofSeconds (boxed)
+        l_Std_Time_Nanosecond_Offset_toHours(O) -> O; // Std.Time.Nanosecond.Offset.toHours def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_toHours___boxed(O) -> O; // Std.Time.Nanosecond.Offset.toHours (boxed)
+        l_Std_Time_Nanosecond_Offset_toMilliseconds(O) -> O; // Std.Time.Nanosecond.Offset.toMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_toMilliseconds___boxed(O) -> O; // Std.Time.Nanosecond.Offset.toMilliseconds (boxed)
+        l_Std_Time_Nanosecond_Offset_toMinutes(O) -> O; // Std.Time.Nanosecond.Offset.toMinutes def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_toMinutes___boxed(O) -> O; // Std.Time.Nanosecond.Offset.toMinutes (boxed)
+        l_Std_Time_Nanosecond_Offset_toSeconds(O) -> O; // Std.Time.Nanosecond.Offset.toSeconds def (@& TObject) : TObject
+        l_Std_Time_Nanosecond_Offset_toSeconds___boxed(O) -> O; // Std.Time.Nanosecond.Offset.toSeconds (boxed)
+        l_Std_Time_Second_Offset_ofHours(O) -> O; // Std.Time.Second.Offset.ofHours def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_ofHours___boxed(O) -> O; // Std.Time.Second.Offset.ofHours (boxed)
+        l_Std_Time_Second_Offset_ofMilliseconds(O) -> O; // Std.Time.Second.Offset.ofMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_ofMilliseconds___boxed(O) -> O; // Std.Time.Second.Offset.ofMilliseconds (boxed)
+        l_Std_Time_Second_Offset_ofMinutes(O) -> O; // Std.Time.Second.Offset.ofMinutes def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_ofMinutes___boxed(O) -> O; // Std.Time.Second.Offset.ofMinutes (boxed)
+        l_Std_Time_Second_Offset_ofNanoseconds(O) -> O; // Std.Time.Second.Offset.ofNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_ofNanoseconds___boxed(O) -> O; // Std.Time.Second.Offset.ofNanoseconds (boxed)
+        l_Std_Time_Second_Offset_toHours(O) -> O; // Std.Time.Second.Offset.toHours def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_toHours___boxed(O) -> O; // Std.Time.Second.Offset.toHours (boxed)
+        l_Std_Time_Second_Offset_toMilliseconds(O) -> O; // Std.Time.Second.Offset.toMilliseconds def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_toMilliseconds___boxed(O) -> O; // Std.Time.Second.Offset.toMilliseconds (boxed)
+        l_Std_Time_Second_Offset_toMinutes(O) -> O; // Std.Time.Second.Offset.toMinutes def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_toMinutes___boxed(O) -> O; // Std.Time.Second.Offset.toMinutes (boxed)
+        l_Std_Time_Second_Offset_toNanoseconds(O) -> O; // Std.Time.Second.Offset.toNanoseconds def (@& TObject) : TObject
+        l_Std_Time_Second_Offset_toNanoseconds___boxed(O) -> O; // Std.Time.Second.Offset.toNanoseconds (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module std_time_time_unit_hour = "Std.Time.Time.Unit.Hour";
     initializers runtime_initialize_Std_Time_Time_Unit_Hour, meta_initialize_Std_Time_Time_Unit_Hour, initialize_Std_Time_Time_Unit_Hour;
     imports [
@@ -15681,7 +17843,6 @@ lean_obj::export! {
         l_Std_Time_Hour_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Hour.instDecidableLtOrdinal (boxed)
         l_Std_Time_Hour_instOfNatOffset(O) -> O; // Std.Time.Hour.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Hour_instOfNatOrdinal(O) -> O; // Std.Time.Hour.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Hour_instOrdOrdinal___aux__1___boxed(O, O) -> O; // Std.Time.Hour.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Hour_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Hour_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Hour.instReprOrdinal._lam_0 (boxed)
     ];
@@ -15691,6 +17852,10 @@ lean_obj::export! {
     port "Std.Time.Hour.instToStringOffset._aux_1" = crate::system::lean_std::time::units::hour_offset_to_string {
         fn l_Std_Time_Hour_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Hour_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Hour.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::hour_ordinal_compare {
+        fn l_Std_Time_Hour_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Hour_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Hour_instAddOffset = crate::gen_constants::c_l_std_time_hour_instaddoffset;
     global l_Std_Time_Hour_instNegOffset = crate::gen_constants::c_l_std_time_hour_instnegoffset;
@@ -15786,7 +17951,6 @@ lean_obj::export! {
         l_Std_Time_Minute_instDecidableLtOrdinal___boxed(O, O) -> O; // Std.Time.Minute.instDecidableLtOrdinal (boxed)
         l_Std_Time_Minute_instOfNatOffset(O) -> O; // Std.Time.Minute.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Minute_instOfNatOrdinal(O) -> O; // Std.Time.Minute.instOfNatOrdinal def (TObject) : TObject
-        l_Std_Time_Minute_instOrdOrdinal___aux__1___boxed(O, O) -> O; // Std.Time.Minute.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Minute_instReprOrdinal___lam__0(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 def (@& TObject, @& TObject) : TObject
         l_Std_Time_Minute_instReprOrdinal___lam__0___boxed(O, O) -> O; // Std.Time.Minute.instReprOrdinal._lam_0 (boxed)
     ];
@@ -15796,6 +17960,10 @@ lean_obj::export! {
     port "Std.Time.Minute.instToStringOffset._aux_1" = crate::system::lean_std::time::units::minute_offset_to_string {
         fn l_Std_Time_Minute_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Minute_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Minute.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::minute_ordinal_compare {
+        fn l_Std_Time_Minute_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Minute_instOrdOrdinal___aux__1___boxed;
     }
     global l_Std_Time_Minute_instAddOffset = crate::gen_constants::c_l_std_time_minute_instaddoffset;
     global l_Std_Time_Minute_instNegOffset = crate::gen_constants::c_l_std_time_minute_instnegoffset;
@@ -15854,8 +18022,6 @@ lean_obj::export! {
         l_Std_Time_Nanosecond_instOfNatOffset(O) -> O; // Std.Time.Nanosecond.instOfNatOffset def (TObject) : TObject
         l_Std_Time_Nanosecond_instOfNatOrdinal(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal def (@& TObject) : TObject
         l_Std_Time_Nanosecond_instOfNatOrdinal___boxed(O) -> O; // Std.Time.Nanosecond.instOfNatOrdinal (boxed)
-        l_Std_Time_Nanosecond_instOrdOrdinal___aux__1___boxed(O, O) -> O; // Std.Time.Nanosecond.instOrdOrdinal._aux_1 (boxed)
-        l_Std_Time_Nanosecond_instOrdSpan___aux__1___boxed(O, O) -> O; // Std.Time.Nanosecond.instOrdSpan._aux_1 (boxed)
     ];
     aliases [l_Std_Time_Nanosecond_Ordinal_instReprOfDay, l_Std_Time_Nanosecond_instReprOffset, l_Std_Time_Nanosecond_instReprOrdinal, l_Std_Time_Nanosecond_instReprSpan];
     globals [l_Std_Time_Nanosecond_Ordinal_instInhabitedOfDay, l_Std_Time_Nanosecond_Ordinal_instLEOfDay, l_Std_Time_Nanosecond_Ordinal_instLTOfDay, l_Std_Time_Nanosecond_instInhabitedOffset, l_Std_Time_Nanosecond_instInhabitedOrdinal, l_Std_Time_Nanosecond_instInhabitedSpan, l_Std_Time_Nanosecond_instLEOffset, l_Std_Time_Nanosecond_instLEOrdinal, l_Std_Time_Nanosecond_instLESpan, l_Std_Time_Nanosecond_instLTOffset, l_Std_Time_Nanosecond_instLTOrdinal, l_Std_Time_Nanosecond_instLTSpan, l_Std_Time_Nanosecond_instInhabitedOffset___aux__1];
@@ -15863,6 +18029,14 @@ lean_obj::export! {
     port "Std.Time.Nanosecond.instToStringOffset._aux_1" = crate::system::lean_std::time::units::nanosecond_offset_to_string {
         fn l_Std_Time_Nanosecond_instToStringOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> lean_obj::LString;
         boxed l_Std_Time_Nanosecond_instToStringOffset___aux__1___boxed;
+    }
+    port "Std.Time.Nanosecond.instOrdOrdinal._aux_1" = crate::system::lean_std::time::calendar::nanosecond_ordinal_compare {
+        fn l_Std_Time_Nanosecond_instOrdOrdinal___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Nanosecond_instOrdOrdinal___aux__1___boxed;
+    }
+    port "Std.Time.Nanosecond.instOrdSpan._aux_1" = crate::system::lean_std::time::calendar::nanosecond_span_compare {
+        fn l_Std_Time_Nanosecond_instOrdSpan___aux__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Nanosecond_instOrdSpan___aux__1___boxed;
     }
     global l_Std_Time_Nanosecond_Ordinal_instOrdOfDay = crate::gen_constants::c_l_std_time_nanosecond_ordinal_instordofday;
     global l_Std_Time_Nanosecond_instAddOffset = crate::gen_constants::c_l_std_time_nanosecond_instaddoffset;
@@ -15930,7 +18104,6 @@ lean_obj::export! {
         l_Std_Time_Second_instLTOrdinal___redArg() -> O; // Std.Time.Second.instLTOrdinal._redArg def (Void) : Tagged
         l_Std_Time_Second_instLTOrdinal___redArg___boxed(O) -> O; // Std.Time.Second.instLTOrdinal._redArg (boxed)
         l_Std_Time_Second_instOfNatOffset(O) -> O; // Std.Time.Second.instOfNatOffset def (TObject) : TObject
-        l_Std_Time_Second_instOrdOffset___aux__1___boxed(O, O) -> O; // Std.Time.Second.instOrdOffset._aux_1 (boxed)
         l_Std_Time_Second_instOrdOrdinal(u8) -> O; // Std.Time.Second.instOrdOrdinal def (UInt8) : Object
         l_Std_Time_Second_instOrdOrdinal___aux__1___boxed(O, O, O) -> O; // Std.Time.Second.instOrdOrdinal._aux_1 (boxed)
         l_Std_Time_Second_instOrdOrdinal___boxed(O) -> O; // Std.Time.Second.instOrdOrdinal (boxed)
@@ -15953,11 +18126,221 @@ lean_obj::export! {
         boxed l_Std_Time_Second_instToStringOrdinal___boxed;
         red_arg l_Std_Time_Second_instToStringOrdinal___redArg(void) boxed l_Std_Time_Second_instToStringOrdinal___redArg___boxed;
     }
+    port "Std.Time.Second.instOrdOffset._aux_1" = crate::system::lean_std::time::calendar::second_offset_compare {
+        fn l_Std_Time_Second_instOrdOffset___aux__1(x0: &lean_types::lean_std::time::internal::unit_val::UnitVal, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> u8 as lean_types::init::data::ord::basic::Ordering;
+        boxed l_Std_Time_Second_instOrdOffset___aux__1___boxed;
+    }
     global l_Std_Time_Second_instAddOffset = crate::gen_constants::c_l_std_time_second_instaddoffset;
     global l_Std_Time_Second_instNegOffset = crate::gen_constants::c_l_std_time_second_instnegoffset;
     global l_Std_Time_Second_instOrdOffset = crate::gen_constants::c_l_std_time_second_instordoffset;
     global l_Std_Time_Second_instSubOffset = crate::gen_constants::c_l_std_time_second_instsuboffset;
     global l_Std_Time_Second_instToStringOffset = crate::gen_constants::c_l_std_time_second_insttostringoffset;
+}
+
+lean_obj::export! {
+    module std_time_zoned = "Std.Time.Zoned";
+    initializers runtime_initialize_Std_Time_Zoned, meta_initialize_Std_Time_Zoned, initialize_Std_Time_Zoned;
+    imports [
+        Std_Time_Zoned_ZoneRules: runtime_initialize_Std_Time_Zoned_ZoneRules, initialize_Std_Time_Zoned_ZoneRules;
+        Std_Time_Zoned_Database: runtime_initialize_Std_Time_Zoned_Database, initialize_Std_Time_Zoned_Database;
+        Std_Time_DateTime: runtime_initialize_Std_Time_DateTime, initialize_Std_Time_DateTime;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned_ZoneRules, runtime_initialize_Std_Time_Zoned_Database, runtime_initialize_Std_Time_DateTime] meta [];
+    forward [
+        l_Std_Time_DateTime_now() -> O; // Std.Time.DateTime.now def (Void) : Object
+        l_Std_Time_DateTime_nowAt(O) -> O; // Std.Time.DateTime.nowAt def (Object, Void) : Object
+        l_Std_Time_DateTime_nowAt___boxed(O, O) -> O; // Std.Time.DateTime.nowAt (boxed)
+        l_Std_Time_DateTime_now___boxed(O) -> O; // Std.Time.DateTime.now (boxed)
+        l_Std_Time_DateTime_of(O, O) -> O; // Std.Time.DateTime.of def (Object, Object, Void) : Object
+        l_Std_Time_DateTime_ofLocalDate(O, O) -> O; // Std.Time.DateTime.ofLocalDate def (Object, Object) : Object
+        l_Std_Time_DateTime_ofLocalDateWithZone(O, O) -> O; // Std.Time.DateTime.ofLocalDateWithZone def (Object, @& Object) : Object
+        l_Std_Time_DateTime_ofLocalDateWithZone___boxed(O, O) -> O; // Std.Time.DateTime.ofLocalDateWithZone (boxed)
+        l_Std_Time_DateTime_of___boxed(O, O, O) -> O; // Std.Time.DateTime.of (boxed)
+        l_Std_Time_DateTime_toPlainDate(O) -> O; // Std.Time.DateTime.toPlainDate def (@& Object) : Object
+        l_Std_Time_DateTime_toPlainDate___boxed(O) -> O; // Std.Time.DateTime.toPlainDate (boxed)
+        l_Std_Time_DateTime_toPlainTime(O) -> O; // Std.Time.DateTime.toPlainTime def (@& Object) : Object
+        l_Std_Time_DateTime_toPlainTime___boxed(O) -> O; // Std.Time.DateTime.toPlainTime (boxed)
+        l_Std_Time_PlainDateTime_now() -> O; // Std.Time.PlainDateTime.now def (Void) : Object
+        l_Std_Time_PlainDateTime_now___boxed(O) -> O; // Std.Time.PlainDateTime.now (boxed)
+        l_Std_Time_PlainDateTime_toTimestamp(O, O) -> O; // Std.Time.PlainDateTime.toTimestamp def (Object, Object) : Object
+        l_Std_Time_PlainDateTime_toTimestampWithZone(O, O) -> O; // Std.Time.PlainDateTime.toTimestampWithZone def (Object, @& Object) : Object
+        l_Std_Time_PlainDateTime_toTimestampWithZone___boxed(O, O) -> O; // Std.Time.PlainDateTime.toTimestampWithZone (boxed)
+        l_Std_Time_PlainDate_now() -> O; // Std.Time.PlainDate.now def (Void) : Object
+        l_Std_Time_PlainDate_now___boxed(O) -> O; // Std.Time.PlainDate.now (boxed)
+        l_Std_Time_PlainDate_toTimestamp(O, O) -> O; // Std.Time.PlainDate.toTimestamp def (Object, Object) : Object
+        l_Std_Time_PlainDate_toTimestampWithZone(O, O) -> O; // Std.Time.PlainDate.toTimestampWithZone def (Object, @& Object) : Object
+        l_Std_Time_PlainDate_toTimestampWithZone___boxed(O, O) -> O; // Std.Time.PlainDate.toTimestampWithZone (boxed)
+        l_Std_Time_PlainTime_now() -> O; // Std.Time.PlainTime.now def (Void) : Object
+        l_Std_Time_PlainTime_now___boxed(O) -> O; // Std.Time.PlainTime.now (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_zoned_database = "Std.Time.Zoned.Database";
+    initializers runtime_initialize_Std_Time_Zoned_Database, meta_initialize_Std_Time_Zoned_Database, initialize_Std_Time_Zoned_Database;
+    imports [
+        Std_Time_Zoned_Database_Basic: runtime_initialize_Std_Time_Zoned_Database_Basic, initialize_Std_Time_Zoned_Database_Basic;
+        Std_Time_Zoned_Database_TZdb: runtime_initialize_Std_Time_Zoned_Database_TZdb, initialize_Std_Time_Zoned_Database_TZdb;
+        Std_Time_Zoned_Database_Windows: runtime_initialize_Std_Time_Zoned_Database_Windows, initialize_Std_Time_Zoned_Database_Windows;
+        Std_Time_DateTime: runtime_initialize_Std_Time_DateTime, initialize_Std_Time_DateTime;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned_Database_Basic, runtime_initialize_Std_Time_Zoned_Database_TZdb, runtime_initialize_Std_Time_Zoned_Database_Windows, runtime_initialize_Std_Time_DateTime, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+        l_Std_Time_Database_defaultGetLocalZoneRules() -> O; // Std.Time.Database.defaultGetLocalZoneRules def (Void) : Object
+        l_Std_Time_Database_defaultGetLocalZoneRules___boxed(O) -> O; // Std.Time.Database.defaultGetLocalZoneRules (boxed)
+        l_Std_Time_Database_defaultGetZoneRules(O) -> O; // Std.Time.Database.defaultGetZoneRules def (Object, Void) : Object
+        l_Std_Time_Database_defaultGetZoneRules___boxed(O, O) -> O; // Std.Time.Database.defaultGetZoneRules (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_zoned_database_basic = "Std.Time.Zoned.Database.Basic";
+    initializers runtime_initialize_Std_Time_Zoned_Database_Basic, meta_initialize_Std_Time_Zoned_Database_Basic, initialize_Std_Time_Zoned_Database_Basic;
+    imports [
+        Std_Time_Zoned_ZoneRules: runtime_initialize_Std_Time_Zoned_ZoneRules, initialize_Std_Time_Zoned_ZoneRules;
+        Std_Time_Zoned_Database_TzIf: runtime_initialize_Std_Time_Zoned_Database_TzIf, initialize_Std_Time_Zoned_Database_TzIf;
+        Std_Time_Zoned_Database_PosixTz: runtime_initialize_Std_Time_Zoned_Database_PosixTz, initialize_Std_Time_Zoned_Database_PosixTz;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned_ZoneRules, runtime_initialize_Std_Time_Zoned_Database_TzIf, runtime_initialize_Std_Time_Zoned_Database_PosixTz] meta [];
+    forward [
+        l_Std_Time_TimeZone_convertLocalTimeType(O, O, O) -> O; // Std.Time.TimeZone.convertLocalTimeType def (@& TObject, @& Object, Object) : TObject
+        l_Std_Time_TimeZone_convertLocalTimeType___boxed(O, O, O) -> O; // Std.Time.TimeZone.convertLocalTimeType (boxed)
+        l_Std_Time_TimeZone_convertTZif(O, O) -> O; // Std.Time.TimeZone.convertTZif def (Object, Object) : Object
+        l_Std_Time_TimeZone_convertTZifV1(O, O) -> O; // Std.Time.TimeZone.convertTZifV1 def (@& Object, Object) : Object
+        l_Std_Time_TimeZone_convertTZifV1___boxed(O, O) -> O; // Std.Time.TimeZone.convertTZifV1 (boxed)
+        l_Std_Time_TimeZone_convertTZifV2(O, O) -> O; // Std.Time.TimeZone.convertTZifV2 def (Object, Object) : Object
+        l_Std_Time_TimeZone_convertTransition(O, O, O) -> O; // Std.Time.TimeZone.convertTransition def (@& Object, @& TObject, @& Object) : TObject
+        l_Std_Time_TimeZone_convertTransition___boxed(O, O, O) -> O; // Std.Time.TimeZone.convertTransition (boxed)
+        l_Std_Time_TimeZone_convertUt(u8) -> u8; // Std.Time.TimeZone.convertUt def (UInt8) : UInt8
+        l_Std_Time_TimeZone_convertUt___boxed(O) -> O; // Std.Time.TimeZone.convertUt (boxed)
+        l_Std_Time_TimeZone_convertWall(u8) -> u8; // Std.Time.TimeZone.convertWall def (UInt8) : UInt8
+        l_Std_Time_TimeZone_convertWall___boxed(O) -> O; // Std.Time.TimeZone.convertWall (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_zoned_database_posixtz = "Std.Time.Zoned.Database.PosixTz";
+    initializers runtime_initialize_Std_Time_Zoned_Database_PosixTz, meta_initialize_Std_Time_Zoned_Database_PosixTz, initialize_Std_Time_Zoned_Database_PosixTz;
+    imports [
+        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
+        Std_Time_Zoned_ZoneRules: runtime_initialize_Std_Time_Zoned_ZoneRules, initialize_Std_Time_Zoned_ZoneRules;
+    ];
+    phases runtime [runtime_initialize_Std_Internal_Parsec, runtime_initialize_Std_Time_Zoned_ZoneRules] meta [];
+    forward [
+        l_Std_Time_TimeZone_parsePosixTz(O, u8) -> O; // Std.Time.TimeZone.parsePosixTz def (Object, UInt8) : Object
+        l_Std_Time_TimeZone_parsePosixTz___boxed(O, O) -> O; // Std.Time.TimeZone.parsePosixTz (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName___closed__0___boxed__const__1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName._closed_0._boxed_const_1" box u32 60, constant l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_parsePosixTzP___closed__0___boxed__const__1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.parsePosixTzP._closed_0._boxed_const_1" box u32 44] meta [];
+    global l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_parsePosixTzP___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_parseposixtzp_closed_0_boxed_const_1;
+    global l___private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_closed_0_boxed_const_1;
+    port "instBEqOption.beq._at_._private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName.spec_0" = crate::gen_constants::d_l_instbeqoption_beq_at_00_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_spec_0 {
+        fn l_instBEqOption_beq___at___00__private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_instBEqOption_beq___at___00__private_Std_Time_Zoned_Database_PosixTz_0__Std_Time_TimeZone_posixParseName_spec__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    module std_time_zoned_database_tzdb = "Std.Time.Zoned.Database.TZdb";
+    initializers runtime_initialize_Std_Time_Zoned_Database_TZdb, meta_initialize_Std_Time_Zoned_Database_TZdb, initialize_Std_Time_Zoned_Database_TZdb;
+    imports [
+        Std_Time_Zoned_Database_Basic: runtime_initialize_Std_Time_Zoned_Database_Basic, initialize_Std_Time_Zoned_Database_Basic;
+        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Zoned_Database_Basic, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    forward [
+        l_Std_Time_Database_TZdb_TZSpec_ctorElim(O, O, O, O, O) -> O; // Std.Time.Database.TZdb.TZSpec.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Time_Database_TZdb_TZSpec_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.Database.TZdb.TZSpec.ctorElim (boxed)
+        l_Std_Time_Database_TZdb_TZSpec_ctorElim___redArg(O, O) -> O; // Std.Time.Database.TZdb.TZSpec.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Database_TZdb_TZSpec_filePath_elim(O, O, O, O) -> O; // Std.Time.Database.TZdb.TZSpec.filePath.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Database_TZdb_TZSpec_filePath_elim___redArg(O, O) -> O; // Std.Time.Database.TZdb.TZSpec.filePath.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Database_TZdb_TZSpec_zoneId_elim(O, O, O, O) -> O; // Std.Time.Database.TZdb.TZSpec.zoneId.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_Database_TZdb_TZSpec_zoneId_elim___redArg(O, O) -> O; // Std.Time.Database.TZdb.TZSpec.zoneId.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_Database_TZdb_findInPaths(O, O) -> O; // Std.Time.Database.TZdb.findInPaths def (@& Object, Object, Void) : Object
+        l_Std_Time_Database_TZdb_findInPaths___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.findInPaths (boxed)
+        l_Std_Time_Database_TZdb_getLocalZoneRules(O) -> O; // Std.Time.Database.TZdb.getLocalZoneRules def (Object, Void) : Object
+        l_Std_Time_Database_TZdb_getLocalZoneRules___boxed(O, O) -> O; // Std.Time.Database.TZdb.getLocalZoneRules (boxed)
+        l_Std_Time_Database_TZdb_getZoneRules(O, O) -> O; // Std.Time.Database.TZdb.getZoneRules def (Object, Object, Void) : Object
+        l_Std_Time_Database_TZdb_getZoneRules___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.getZoneRules (boxed)
+        l_Std_Time_Database_TZdb_idFromPath(O) -> O; // Std.Time.Database.TZdb.idFromPath def (Object) : TObject
+        l_Std_Time_Database_TZdb_instBEqTZSpec_beq(O, O) -> u8; // Std.Time.Database.TZdb.instBEqTZSpec.beq def (@& Object, @& Object) : UInt8
+        l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed(O, O) -> O; // Std.Time.Database.TZdb.instBEqTZSpec.beq (boxed)
+        l_Std_Time_Database_TZdb_instReprTZSpec_repr(O, O) -> O; // Std.Time.Database.TZdb.instReprTZSpec.repr def (Object, @& TObject) : TObject
+        l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed(O, O) -> O; // Std.Time.Database.TZdb.instReprTZSpec.repr (boxed)
+        l_Std_Time_Database_TZdb_localRules(O) -> O; // Std.Time.Database.TZdb.localRules def (Object, Void) : Object
+        l_Std_Time_Database_TZdb_localRules___boxed(O, O) -> O; // Std.Time.Database.TZdb.localRules (boxed)
+        l_Std_Time_Database_TZdb_parseTZIfFromDisk(O, O) -> O; // Std.Time.Database.TZdb.parseTZIfFromDisk def (@& Object, Object, Void) : Object
+        l_Std_Time_Database_TZdb_parseTZIfFromDisk___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.parseTZIfFromDisk (boxed)
+        l_Std_Time_Database_TZdb_parseTZValue(O) -> O; // Std.Time.Database.TZdb.parseTZValue def (Object) : TObject
+        l_Std_Time_Database_TZdb_parseTZif(O, O) -> O; // Std.Time.Database.TZdb.parseTZif def (Object, Object) : Object
+        l_Std_Time_Database_TZdb_readRulesFromDisk(O, O) -> O; // Std.Time.Database.TZdb.readRulesFromDisk def (Object, Object, Void) : Object
+        l_Std_Time_Database_TZdb_readRulesFromDisk___boxed(O, O, O) -> O; // Std.Time.Database.TZdb.readRulesFromDisk (boxed)
+        l_Std_Time_Database_TZdb_resolveLocalPath(O) -> O; // Std.Time.Database.TZdb.resolveLocalPath def (@& Object, Void) : Object
+        l_Std_Time_Database_TZdb_resolveLocalPath___boxed(O, O) -> O; // Std.Time.Database.TZdb.resolveLocalPath (boxed)
+        l_Std_Time_Database_TZdb_resolveZonesPaths(O) -> O; // Std.Time.Database.TZdb.resolveZonesPaths def (Object, Void) : Object
+        l_Std_Time_Database_TZdb_resolveZonesPaths___boxed(O, O) -> O; // Std.Time.Database.TZdb.resolveZonesPaths (boxed)
+    ];
+    aliases [l_Std_Time_Database_TZdb_default, l_Std_Time_Database_TZdb_inst, l_Std_Time_Database_TZdb_instBEqTZSpec, l_Std_Time_Database_TZdb_instReprTZSpec];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module std_time_zoned_database_tzif = "Std.Time.Zoned.Database.TzIf";
+    initializers runtime_initialize_Std_Time_Zoned_Database_TzIf, meta_initialize_Std_Time_Zoned_Database_TzIf, initialize_Std_Time_Zoned_Database_TzIf;
+    imports [
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
+        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
+        Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    forward [
+        l_Std_Time_TimeZone_TZif_instReprHeader_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr def (@& Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr._redArg def (@& Object) : TObject
+        l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.TZif.instReprHeader.repr._redArg (boxed)
+        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprLeapSecond.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr def (@& Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr._redArg def (@& Object) : TObject
+        l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.TZif.instReprLocalTimeType.repr._redArg (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV1.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZifV2.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_TZif_instReprTZif_repr(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed(O, O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr (boxed)
+        l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg(O) -> O; // Std.Time.TimeZone.TZif.instReprTZif.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_TZif_parse(O) -> O; // Std.Time.TimeZone.TZif.parse def (Object) : Object
+    ];
+    aliases [l_Std_Time_TimeZone_TZif_instInhabitedHeader, l_Std_Time_TimeZone_TZif_instInhabitedHeader_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1, l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2, l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default, l_Std_Time_TimeZone_TZif_instInhabitedTZif_default, l_Std_Time_TimeZone_TZif_instReprHeader, l_Std_Time_TimeZone_TZif_instReprLeapSecond, l_Std_Time_TimeZone_TZif_instReprLocalTimeType, l_Std_Time_TimeZone_TZif_instReprTZif, l_Std_Time_TimeZone_TZif_instReprTZifV1, l_Std_Time_TimeZone_TZif_instReprTZifV2];
+    globals [l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond, l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType, l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default];
+    scalar_globals [];
+    port "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0" = crate::gen_constants::d_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0 {
+        fn l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0(x0: lean_obj::Obj) -> u32;
+        boxed l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -15985,6 +18368,117 @@ lean_obj::export! {
         boxed l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime___boxed;
     }
     global l_Std_Time_Database_WindowsDb_inst = crate::gen_constants::c_l_std_time_database_windowsdb_inst;
+}
+
+lean_obj::export! {
+    module std_time_zoned_recurringrule = "Std.Time.Zoned.RecurringRule";
+    initializers runtime_initialize_Std_Time_Zoned_RecurringRule, meta_initialize_Std_Time_Zoned_RecurringRule, initialize_Std_Time_Zoned_RecurringRule;
+    imports [
+        Std_Time_Date_Unit_Month: runtime_initialize_Std_Time_Date_Unit_Month, initialize_Std_Time_Date_Unit_Month;
+        Std_Time_Date_Unit_Week: runtime_initialize_Std_Time_Date_Unit_Week, initialize_Std_Time_Date_Unit_Week;
+        Std_Time_Date_Unit_Weekday: runtime_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
+        Std_Time_Zoned_TimeZone: runtime_initialize_Std_Time_Zoned_TimeZone, initialize_Std_Time_Zoned_TimeZone;
+        Std_Time_Date: runtime_initialize_Std_Time_Date, initialize_Std_Time_Date;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Date_Unit_Month, runtime_initialize_Std_Time_Date_Unit_Week, runtime_initialize_Std_Time_Date_Unit_Weekday, runtime_initialize_Std_Time_Zoned_TimeZone, runtime_initialize_Std_Time_Date] meta [];
+    forward [
+        l_Std_Time_TimeZone_TransitionSpec_ctorElim(O, O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.ctorElim (boxed)
+        l_Std_Time_TimeZone_TransitionSpec_ctorElim___redArg(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.ctorElim._redArg def (Object, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_julian0_elim(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.julian0.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_julian0_elim___redArg(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.julian0.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_julian_elim(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.julian.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_julian_elim___redArg(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.julian.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_mwd_elim(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.mwd.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_mwd_elim___redArg(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.mwd.elim._redArg def (Object, TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayJulian(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayJulian def (TObject, @& TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayJulian0(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayJulian0 def (TObject, @& TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayJulian0___boxed(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayJulian0 (boxed)
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayJulian___boxed(O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayJulian (boxed)
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayMWD(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayMWD def (TObject, TObject, @& TObject, @& TObject) : TObject
+        l_Std_Time_TimeZone_TransitionSpec_toEpochDayMWD___boxed(O, O, O, O) -> O; // Std.Time.TimeZone.TransitionSpec.toEpochDayMWD (boxed)
+        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprDaylightSavingRule.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_instReprRecurringRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_instReprRecurringRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprRecurringRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprRecurringRule.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_instReprTransitionRule_repr(O, O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr (boxed)
+        l_Std_Time_TimeZone_instReprTransitionRule_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprTransitionRule.repr._redArg def (Object) : TObject
+        l_Std_Time_TimeZone_instReprTransitionSpec_repr(O, O) -> O; // Std.Time.TimeZone.instReprTransitionSpec.repr def (Object, @& TObject) : TObject
+        l_Std_Time_TimeZone_instReprTransitionSpec_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprTransitionSpec.repr (boxed)
+    ];
+    aliases [l_Std_Time_TimeZone_instReprDaylightSavingRule, l_Std_Time_TimeZone_instReprRecurringRule, l_Std_Time_TimeZone_instReprTransitionRule, l_Std_Time_TimeZone_instReprTransitionSpec];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Std.Time.TimeZone.TransitionSpec.toEpochDay" = crate::system::lean_std::time::zoned::transition_spec_to_epoch_day {
+        fn l_Std_Time_TimeZone_TransitionSpec_toEpochDay(x0: lean_types::lean_std::time::zoned::recurring_rule::TransitionSpec, x1: lean_obj::Int) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+    }
+}
+
+lean_obj::export! {
+    module std_time_zoned_timezone = "Std.Time.Zoned.TimeZone";
+    initializers runtime_initialize_Std_Time_Zoned_TimeZone, meta_initialize_Std_Time_Zoned_TimeZone, initialize_Std_Time_Zoned_TimeZone;
+    imports [
+        Std_Time_Time: runtime_initialize_Std_Time_Time, initialize_Std_Time_Time;
+        Std_Time_DateTime_Timestamp: runtime_initialize_Std_Time_DateTime_Timestamp, initialize_Std_Time_DateTime_Timestamp;
+    ];
+    phases runtime [runtime_initialize_Std_Time_Time, runtime_initialize_Std_Time_DateTime_Timestamp] meta [];
+    forward [
+        l_Std_Time_TimeZone_Offset_ofHours(O) -> O; // Std.Time.TimeZone.Offset.ofHours def (@& TObject) : TObject
+        l_Std_Time_TimeZone_Offset_ofHoursAndMinutes(O, O) -> O; // Std.Time.TimeZone.Offset.ofHoursAndMinutes def (@& TObject, @& TObject) : TObject
+        l_Std_Time_TimeZone_Offset_ofHoursAndMinutes___boxed(O, O) -> O; // Std.Time.TimeZone.Offset.ofHoursAndMinutes (boxed)
+        l_Std_Time_TimeZone_Offset_ofHours___boxed(O) -> O; // Std.Time.TimeZone.Offset.ofHours (boxed)
+        l_Std_Time_TimeZone_instDecidableEqOffset(O, O) -> u8; // Std.Time.TimeZone.instDecidableEqOffset def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_TimeZone_instDecidableEqOffset___boxed(O, O) -> O; // Std.Time.TimeZone.instDecidableEqOffset (boxed)
+        l_Std_Time_TimeZone_instDecidableEqOffset_decEq(O, O) -> u8; // Std.Time.TimeZone.instDecidableEqOffset.decEq def (@& TObject, @& TObject) : UInt8
+        l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed(O, O) -> O; // Std.Time.TimeZone.instDecidableEqOffset.decEq (boxed)
+        l_Std_Time_TimeZone_instReprOffset_repr(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr def (@& TObject, @& TObject) : TObject
+        l_Std_Time_TimeZone_instReprOffset_repr___boxed(O, O) -> O; // Std.Time.TimeZone.instReprOffset.repr (boxed)
+        l_Std_Time_TimeZone_instReprOffset_repr___redArg(O) -> O; // Std.Time.TimeZone.instReprOffset.repr._redArg def (@& TObject) : TObject
+        l_Std_Time_TimeZone_instReprOffset_repr___redArg___boxed(O) -> O; // Std.Time.TimeZone.instReprOffset.repr._redArg (boxed)
+        l_Std_Time_TimeZone_ofHours(O, O, O, u8) -> O; // Std.Time.TimeZone.ofHours def (Object, Object, @& TObject, UInt8) : Object
+        l_Std_Time_TimeZone_ofHours___boxed(O, O, O, O) -> O; // Std.Time.TimeZone.ofHours (boxed)
+        l_Std_Time_TimeZone_ofSeconds(O, O, O, u8) -> O; // Std.Time.TimeZone.ofSeconds def (Object, Object, TObject, UInt8) : Object
+        l_Std_Time_TimeZone_ofSeconds___boxed(O, O, O, O) -> O; // Std.Time.TimeZone.ofSeconds (boxed)
+        l_Std_Time_TimeZone_toSeconds(O) -> O; // Std.Time.TimeZone.toSeconds def (@& Object) : TObject
+        l_Std_Time_TimeZone_toSeconds___boxed(O) -> O; // Std.Time.TimeZone.toSeconds (boxed)
+        l_Std_Time_Timestamp_ofWallTime(O, O) -> O; // Std.Time.Timestamp.ofWallTime def (@& Object, @& TObject) : Object
+        l_Std_Time_Timestamp_ofWallTime___boxed(O, O) -> O; // Std.Time.Timestamp.ofWallTime (boxed)
+        l_Std_Time_Timestamp_toWallTime(O, O) -> O; // Std.Time.Timestamp.toWallTime def (@& Object, @& TObject) : Object
+        l_Std_Time_Timestamp_toWallTime___boxed(O, O) -> O; // Std.Time.Timestamp.toWallTime (boxed)
+        l_Std_Time_WallTime_ofTimestamp(O, O) -> O; // Std.Time.WallTime.ofTimestamp def (@& Object, @& TObject) : Object
+        l_Std_Time_WallTime_ofTimestamp___boxed(O, O) -> O; // Std.Time.WallTime.ofTimestamp (boxed)
+        l_Std_Time_WallTime_toTimestamp(O, O) -> O; // Std.Time.WallTime.toTimestamp def (@& Object, @& TObject) : Object
+        l_Std_Time_WallTime_toTimestamp___boxed(O, O) -> O; // Std.Time.WallTime.toTimestamp (boxed)
+        l_Std_Time_instDecidableEqTimeZone(O, O) -> u8; // Std.Time.instDecidableEqTimeZone def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqTimeZone___boxed(O, O) -> O; // Std.Time.instDecidableEqTimeZone (boxed)
+        l_Std_Time_instDecidableEqTimeZone_decEq(O, O) -> u8; // Std.Time.instDecidableEqTimeZone.decEq def (@& Object, @& Object) : UInt8
+        l_Std_Time_instDecidableEqTimeZone_decEq___boxed(O, O) -> O; // Std.Time.instDecidableEqTimeZone.decEq (boxed)
+        l_Std_Time_instReprTimeZone_repr(O, O) -> O; // Std.Time.instReprTimeZone.repr def (Object, @& TObject) : TObject
+        l_Std_Time_instReprTimeZone_repr___boxed(O, O) -> O; // Std.Time.instReprTimeZone.repr (boxed)
+        l_Std_Time_instReprTimeZone_repr___redArg(O) -> O; // Std.Time.instReprTimeZone.repr._redArg def (Object) : TObject
+    ];
+    aliases [l_Std_Time_TimeZone_instOrdOffset, l_Std_Time_TimeZone_instReprOffset, l_Std_Time_instReprTimeZone];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Std_Time_TimeZone_instInhabitedOffset "Std.Time.TimeZone.instInhabitedOffset", constant l_Std_Time_TimeZone_Offset_zero "Std.Time.TimeZone.Offset.zero", constant l_Std_Time_instInhabitedTimeZone_default "Std.Time.instInhabitedTimeZone.default", constant l_Std_Time_instInhabitedTimeZone "Std.Time.instInhabitedTimeZone", constant l_Std_Time_TimeZone_UTC "Std.Time.TimeZone.UTC", constant l_Std_Time_TimeZone_GMT "Std.Time.TimeZone.GMT"] meta [];
+    port "Std.Time.TimeZone.Offset.toIsoString" = crate::system::lean_std::time::zoned::offset_to_iso_string {
+        fn l_Std_Time_TimeZone_Offset_toIsoString(x0: lean_types::lean_std::time::zoned::time_zone::Offset, x1: bool) -> lean_obj::LString;
+        boxed l_Std_Time_TimeZone_Offset_toIsoString___boxed;
+    }
+    global l_Std_Time_TimeZone_GMT = crate::gen_constants::c_l_std_time_timezone_gmt;
+    global l_Std_Time_TimeZone_Offset_zero = crate::gen_constants::c_l_std_time_timezone_offset_zero;
+    global l_Std_Time_TimeZone_UTC = crate::gen_constants::c_l_std_time_timezone_utc;
+    global l_Std_Time_TimeZone_instInhabitedOffset = crate::gen_constants::c_l_std_time_timezone_instinhabitedoffset;
+    global l_Std_Time_instInhabitedTimeZone = crate::gen_constants::c_l_std_time_instinhabitedtimezone;
+    global l_Std_Time_instInhabitedTimeZone_default = crate::gen_constants::c_l_std_time_instinhabitedtimezone_default;
+    port "Std.Time.TimeZone.instOrdOffset._lam_0" = crate::gen_constants::d_l_std_time_timezone_instordoffset_lam_0 {
+        fn l_Std_Time_TimeZone_instOrdOffset___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_Time_TimeZone_instOrdOffset___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -16139,6 +18633,79 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending std_internal_order_basic_pending;
+    global l_Lean_Order_term_u22a4 = crate::gen_constants::c_l_lean_order_term_u22a4;
+}
+
+lean_obj::export! {
+    pending std_internal_uv_system_pending;
+    global l_Std_Internal_UV_System_instInhabitedCPUInfo = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo;
+    global l_Std_Internal_UV_System_instInhabitedCPUInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_cpuinfo_default;
+    port "Std.Internal.UV.System.instReprCPUInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_cpuinfo_repr {
+        fn l_Std_Internal_UV_System_instReprCPUInfo_repr(x0: lean_types::lean_std::internal::uv::system::CPUInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprCPUInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprCPUInfo = crate::derived::std_internal_uv_system_inst_repr_cpuinfo;
+    global l_Std_Internal_UV_System_instInhabitedCPUTimes = crate::derived::std_internal_uv_system_inst_inhabited_cputimes;
+    global l_Std_Internal_UV_System_instInhabitedCPUTimes_default = crate::derived::std_internal_uv_system_inst_inhabited_cputimes_default;
+    port "Std.Internal.UV.System.instReprCPUTimes.repr" = crate::derived::std_internal_uv_system_inst_repr_cputimes_repr {
+        fn l_Std_Internal_UV_System_instReprCPUTimes_repr(x0: &lean_types::lean_std::internal::uv::system::CPUTimes, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprCPUTimes_repr___redArg___boxed;
+    }
+    global l_Std_Internal_UV_System_instReprCPUTimes = crate::derived::std_internal_uv_system_inst_repr_cputimes;
+    global l_Std_Internal_UV_System_instInhabitedGroupInfo = crate::derived::std_internal_uv_system_inst_inhabited_group_info;
+    global l_Std_Internal_UV_System_instInhabitedGroupInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_group_info_default;
+    port "Std.Internal.UV.System.instReprGroupInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_group_info_repr {
+        fn l_Std_Internal_UV_System_instReprGroupInfo_repr(x0: lean_types::lean_std::internal::uv::system::GroupInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprGroupInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprGroupInfo = crate::derived::std_internal_uv_system_inst_repr_group_info;
+    global l_Std_Internal_UV_System_instInhabitedPasswdInfo = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info;
+    global l_Std_Internal_UV_System_instInhabitedPasswdInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_passwd_info_default;
+    port "Std.Internal.UV.System.instReprPasswdInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_passwd_info_repr {
+        fn l_Std_Internal_UV_System_instReprPasswdInfo_repr(x0: lean_types::lean_std::internal::uv::system::PasswdInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprPasswdInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprPasswdInfo = crate::derived::std_internal_uv_system_inst_repr_passwd_info;
+    global l_Std_Internal_UV_System_instInhabitedRUsage = crate::derived::std_internal_uv_system_inst_inhabited_rusage;
+    global l_Std_Internal_UV_System_instInhabitedRUsage_default = crate::derived::std_internal_uv_system_inst_inhabited_rusage_default;
+    port "Std.Internal.UV.System.instReprRUsage.repr" = crate::derived::std_internal_uv_system_inst_repr_rusage_repr {
+        fn l_Std_Internal_UV_System_instReprRUsage_repr(x0: &lean_types::lean_std::internal::uv::system::RUsage, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprRUsage_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprRUsage_repr___redArg(x0 borrowed) boxed l_Std_Internal_UV_System_instReprRUsage_repr___redArg___boxed;
+    }
+    global l_Std_Internal_UV_System_instReprRUsage = crate::derived::std_internal_uv_system_inst_repr_rusage;
+    global l_Std_Internal_UV_System_instInhabitedUnameInfo = crate::derived::std_internal_uv_system_inst_inhabited_uname_info;
+    global l_Std_Internal_UV_System_instInhabitedUnameInfo_default = crate::derived::std_internal_uv_system_inst_inhabited_uname_info_default;
+    port "Std.Internal.UV.System.instReprUnameInfo.repr" = crate::derived::std_internal_uv_system_inst_repr_uname_info_repr {
+        fn l_Std_Internal_UV_System_instReprUnameInfo_repr(x0: lean_types::lean_std::internal::uv::system::UnameInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed;
+        red_arg l_Std_Internal_UV_System_instReprUnameInfo_repr___redArg(x0);
+    }
+    global l_Std_Internal_UV_System_instReprUnameInfo = crate::derived::std_internal_uv_system_inst_repr_uname_info;
+}
+
+lean_obj::export! {
+    pending std_sync_channel_pending;
+    port "Std.CloseableChannel.instHashableError.hash" = crate::derived::std_closeable_channel_inst_hashable_error_hash {
+        fn l_Std_CloseableChannel_instHashableError_hash(x0: u8 as lean_types::lean_std::sync::channel::Error) -> u64;
+        boxed l_Std_CloseableChannel_instHashableError_hash___boxed;
+    }
+    global l_Std_CloseableChannel_instHashableError = crate::derived::std_closeable_channel_inst_hashable_error;
+    port "Std.CloseableChannel.instReprError.repr" = crate::derived::std_closeable_channel_inst_repr_error_repr {
+        fn l_Std_CloseableChannel_instReprError_repr(x0: u8 as lean_types::lean_std::sync::channel::Error, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_CloseableChannel_instReprError_repr___boxed;
+    }
+    global l_Std_CloseableChannel_instReprError = crate::derived::std_closeable_channel_inst_repr_error;
+    global l_Std_CloseableChannel_instMonadLiftEIOErrorIO = crate::gen_constants::c_l_std_closeablechannel_instmonadlifteioerrorio;
+    global l_Std_CloseableChannel_instToStringError = crate::gen_constants::c_l_std_closeablechannel_insttostringerror;
+}
+
+lean_obj::export! {
     pending std_time_date_unit_day_pending;
     global l_Std_Time_Day_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_day_instinhabitedordinal;
     global l_Std_Time_Day_instLEOffset = crate::gen_constants::c_l_std_time_day_instleoffset;
@@ -16189,12 +18756,244 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending std_time_date_unit_weekday_pending;
+    global l_Std_Time_instInhabitedWeekday: u8 = crate::derived::std_time_inst_inhabited_weekday;
+    global l_Std_Time_instInhabitedWeekday_default: u8 = crate::derived::std_time_inst_inhabited_weekday_default;
+    port "Std.Time.instReprWeekday.repr" = crate::derived::std_time_inst_repr_weekday_repr {
+        fn l_Std_Time_instReprWeekday_repr(x0: u8 as lean_types::lean_std::time::date::unit::weekday::Weekday, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprWeekday_repr___boxed;
+    }
+    global l_Std_Time_instReprWeekday = crate::derived::std_time_inst_repr_weekday;
+    global l_Std_Time_Weekday_instInhabitedOrdinal = crate::gen_constants::c_l_std_time_weekday_instinhabitedordinal;
+    global l_Std_Time_Weekday_instLEOrdinal = crate::gen_constants::c_l_std_time_weekday_instleordinal;
+    global l_Std_Time_Weekday_instLTOrdinal = crate::gen_constants::c_l_std_time_weekday_instltordinal;
+    global l_Std_Time_Weekday_instOrd = crate::gen_constants::c_l_std_time_weekday_instord;
+    global l_Std_Time_Weekday_instOrdOrdinal = crate::gen_constants::c_l_std_time_weekday_instordordinal;
+}
+
+lean_obj::export! {
     pending std_time_date_unit_year_pending;
     global l_Std_Time_Year_instInhabitedEra: u8 = crate::derived::std_time_year_inst_inhabited_era;
     global l_Std_Time_Year_instInhabitedEra_default: u8 = crate::derived::std_time_year_inst_inhabited_era_default;
     global l_Std_Time_Year_instReprEra = crate::derived::std_time_year_inst_repr_era;
     global l_Std_Time_Year_instLEOffset = crate::gen_constants::c_l_std_time_year_instleoffset;
     global l_Std_Time_Year_instLTOffset = crate::gen_constants::c_l_std_time_year_instltoffset;
+}
+
+lean_obj::export! {
+    pending std_time_datetime_pending;
+    global l_Std_Time_DateTime_instHAddDuration = crate::gen_constants::c_l_std_time_datetime_insthaddduration;
+    global l_Std_Time_DateTime_instHAddOffset = crate::gen_constants::c_l_std_time_datetime_insthaddoffset;
+    global l_Std_Time_DateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_1;
+    global l_Std_Time_DateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_2;
+    global l_Std_Time_DateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_3;
+    global l_Std_Time_DateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_4;
+    global l_Std_Time_DateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_5;
+    global l_Std_Time_DateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthaddoffset_6;
+    global l_Std_Time_DateTime_instHSubDuration = crate::gen_constants::c_l_std_time_datetime_insthsubduration;
+    global l_Std_Time_DateTime_instHSubDuration__1 = crate::gen_constants::c_l_std_time_datetime_insthsubduration_1;
+    global l_Std_Time_DateTime_instHSubOffset = crate::gen_constants::c_l_std_time_datetime_insthsuboffset;
+    global l_Std_Time_DateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_1;
+    global l_Std_Time_DateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_2;
+    global l_Std_Time_DateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_3;
+    global l_Std_Time_DateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_4;
+    global l_Std_Time_DateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_5;
+    global l_Std_Time_DateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_datetime_insthsuboffset_6;
+}
+
+lean_obj::export! {
+    pending std_time_datetime_plaindatetime_pending;
+    global l_Std_Time_PlainDateTime_instHAddDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthaddduration;
+    global l_Std_Time_PlainDateTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset;
+    global l_Std_Time_PlainDateTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_1;
+    global l_Std_Time_PlainDateTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_2;
+    global l_Std_Time_PlainDateTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_3;
+    global l_Std_Time_PlainDateTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_4;
+    global l_Std_Time_PlainDateTime_instHAddOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_5;
+    global l_Std_Time_PlainDateTime_instHAddOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthaddoffset_6;
+    global l_Std_Time_PlainDateTime_instHSubDuration = crate::gen_constants::c_l_std_time_plaindatetime_insthsubduration;
+    global l_Std_Time_PlainDateTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset;
+    global l_Std_Time_PlainDateTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_1;
+    global l_Std_Time_PlainDateTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_2;
+    global l_Std_Time_PlainDateTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_3;
+    global l_Std_Time_PlainDateTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_4;
+    global l_Std_Time_PlainDateTime_instHSubOffset__5 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_5;
+    global l_Std_Time_PlainDateTime_instHSubOffset__6 = crate::gen_constants::c_l_std_time_plaindatetime_insthsuboffset_6;
+    global l_Std_Time_PlainDate_instHSubDuration = crate::gen_constants::c_l_std_time_plaindate_insthsubduration;
+}
+
+lean_obj::export! {
+    pending std_time_duration_pending;
+    global l_Std_Time_Duration_instCoeOffset = crate::gen_constants::c_l_std_time_duration_instcoeoffset;
+    global l_Std_Time_Duration_instCoeOffset__1 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_1;
+    global l_Std_Time_Duration_instCoeOffset__2 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_2;
+    global l_Std_Time_Duration_instCoeOffset__3 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_3;
+    global l_Std_Time_Duration_instCoeOffset__4 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_4;
+    global l_Std_Time_Duration_instCoeOffset__5 = crate::gen_constants::c_l_std_time_duration_instcoeoffset_5;
+    global l_Std_Time_Duration_instHAdd = crate::gen_constants::c_l_std_time_duration_insthadd;
+    global l_Std_Time_Duration_instHAddOffset = crate::gen_constants::c_l_std_time_duration_insthaddoffset;
+    global l_Std_Time_Duration_instHAddOffset__1 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_1;
+    global l_Std_Time_Duration_instHAddOffset__2 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_2;
+    global l_Std_Time_Duration_instHAddOffset__3 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_3;
+    global l_Std_Time_Duration_instHAddOffset__4 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_4;
+    global l_Std_Time_Duration_instHAddOffset__5 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_5;
+    global l_Std_Time_Duration_instHAddOffset__6 = crate::gen_constants::c_l_std_time_duration_insthaddoffset_6;
+    global l_Std_Time_Duration_instHAddPlainTime = crate::gen_constants::c_l_std_time_duration_insthaddplaintime;
+    global l_Std_Time_Duration_instHMulInt = crate::gen_constants::c_l_std_time_duration_insthmulint;
+    global l_Std_Time_Duration_instHMulInt__1 = crate::gen_constants::c_l_std_time_duration_insthmulint_1;
+    global l_Std_Time_Duration_instHSub = crate::gen_constants::c_l_std_time_duration_insthsub;
+    global l_Std_Time_Duration_instHSubOffset = crate::gen_constants::c_l_std_time_duration_insthsuboffset;
+    global l_Std_Time_Duration_instHSubOffset__1 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_1;
+    global l_Std_Time_Duration_instHSubOffset__2 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_2;
+    global l_Std_Time_Duration_instHSubOffset__3 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_3;
+    global l_Std_Time_Duration_instHSubOffset__4 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_4;
+    global l_Std_Time_Duration_instHSubOffset__5 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_5;
+    global l_Std_Time_Duration_instHSubOffset__6 = crate::gen_constants::c_l_std_time_duration_insthsuboffset_6;
+    global l_Std_Time_Duration_instHSubPlainTime = crate::gen_constants::c_l_std_time_duration_insthsubplaintime;
+    global l_Std_Time_instOrdDuration = crate::gen_constants::c_l_std_time_instordduration;
+    global l_Std_Time_instReprDuration__1 = crate::gen_constants::c_l_std_time_instreprduration_1;
+    global l_Std_Time_instToStringDuration = crate::gen_constants::c_l_std_time_insttostringduration;
+}
+
+lean_obj::export! {
+    pending std_time_format_dateformat_pending;
+    global l_Std_Time_instInhabitedDayPeriodSymbols = crate::derived::std_time_inst_inhabited_day_period_symbols;
+    global l_Std_Time_instInhabitedDayPeriodSymbols_default = crate::derived::std_time_inst_inhabited_day_period_symbols_default;
+    port "Std.Time.instReprDayPeriodSymbols.repr" = crate::derived::std_time_inst_repr_day_period_symbols_repr {
+        fn l_Std_Time_instReprDayPeriodSymbols_repr(x0: lean_types::lean_std::time::format::date_format::DayPeriodSymbols, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprDayPeriodSymbols_repr___boxed;
+        red_arg l_Std_Time_instReprDayPeriodSymbols_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprDayPeriodSymbols = crate::derived::std_time_inst_repr_day_period_symbols;
+    global l_Std_Time_DateFormatSymbols_enUS = crate::gen_constants::c_l_std_time_dateformatsymbols_enus;
+}
+
+lean_obj::export! {
+    pending std_time_format_modifier_pending;
+    global l_Std_Time_instInhabitedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_day_period;
+    global l_Std_Time_instInhabitedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_day_period_default;
+    port "Std.Time.instReprDayPeriod.repr" = crate::derived::std_time_inst_repr_day_period_repr {
+        fn l_Std_Time_instReprDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::DayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprDayPeriod_repr___boxed;
+    }
+    global l_Std_Time_instReprDayPeriod = crate::derived::std_time_inst_repr_day_period;
+    global l_Std_Time_instInhabitedExtendedDayPeriod: u8 = crate::derived::std_time_inst_inhabited_extended_day_period;
+    global l_Std_Time_instInhabitedExtendedDayPeriod_default: u8 = crate::derived::std_time_inst_inhabited_extended_day_period_default;
+    port "Std.Time.instReprExtendedDayPeriod.repr" = crate::derived::std_time_inst_repr_extended_day_period_repr {
+        fn l_Std_Time_instReprExtendedDayPeriod_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ExtendedDayPeriod, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprExtendedDayPeriod_repr___boxed;
+    }
+    global l_Std_Time_instReprExtendedDayPeriod = crate::derived::std_time_inst_repr_extended_day_period;
+    global l_Std_Time_instInhabitedFraction = crate::derived::std_time_inst_inhabited_fraction;
+    global l_Std_Time_instInhabitedFraction_default = crate::derived::std_time_inst_inhabited_fraction_default;
+    port "Std.Time.instReprFraction.repr" = crate::derived::std_time_inst_repr_fraction_repr {
+        fn l_Std_Time_instReprFraction_repr(x0: lean_types::lean_std::time::format::modifier::Fraction, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprFraction_repr___boxed;
+    }
+    global l_Std_Time_instReprFraction = crate::derived::std_time_inst_repr_fraction;
+    global l_Std_Time_instInhabitedModifier = crate::derived::std_time_inst_inhabited_modifier;
+    global l_Std_Time_instInhabitedModifier_default = crate::derived::std_time_inst_inhabited_modifier_default;
+    port "Std.Time.instReprModifier.repr" = crate::derived::std_time_inst_repr_modifier_repr {
+        fn l_Std_Time_instReprModifier_repr(x0: lean_types::lean_std::time::format::modifier::Modifier, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprModifier_repr___boxed;
+    }
+    global l_Std_Time_instReprModifier = crate::derived::std_time_inst_repr_modifier;
+    global l_Std_Time_instInhabitedNumber = crate::derived::std_time_inst_inhabited_number;
+    global l_Std_Time_instInhabitedNumber_default = crate::derived::std_time_inst_inhabited_number_default;
+    port "Std.Time.instReprNumber.repr" = crate::derived::std_time_inst_repr_number_repr {
+        fn l_Std_Time_instReprNumber_repr(x0: lean_types::lean_std::time::format::modifier::Number, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprNumber_repr___boxed;
+        red_arg l_Std_Time_instReprNumber_repr___redArg(x0);
+    }
+    global l_Std_Time_instReprNumber = crate::derived::std_time_inst_repr_number;
+    global l_Std_Time_instInhabitedOffsetO: u8 = crate::derived::std_time_inst_inhabited_offset_o;
+    global l_Std_Time_instInhabitedOffsetO_default: u8 = crate::derived::std_time_inst_inhabited_offset_o_default;
+    port "Std.Time.instReprOffsetO.repr" = crate::derived::std_time_inst_repr_offset_o_repr {
+        fn l_Std_Time_instReprOffsetO_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetO, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetO_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetO = crate::derived::std_time_inst_repr_offset_o;
+    global l_Std_Time_instInhabitedOffsetX: u8 = crate::derived::std_time_inst_inhabited_offset_x;
+    global l_Std_Time_instInhabitedOffsetX_default: u8 = crate::derived::std_time_inst_inhabited_offset_x_default;
+    port "Std.Time.instReprOffsetX.repr" = crate::derived::std_time_inst_repr_offset_x_repr {
+        fn l_Std_Time_instReprOffsetX_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetX, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetX_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetX = crate::derived::std_time_inst_repr_offset_x;
+    global l_Std_Time_instInhabitedOffsetZ: u8 = crate::derived::std_time_inst_inhabited_offset_z;
+    global l_Std_Time_instInhabitedOffsetZ_default: u8 = crate::derived::std_time_inst_inhabited_offset_z_default;
+    port "Std.Time.instReprOffsetZ.repr" = crate::derived::std_time_inst_repr_offset_z_repr {
+        fn l_Std_Time_instReprOffsetZ_repr(x0: u8 as lean_types::lean_std::time::format::modifier::OffsetZ, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprOffsetZ_repr___boxed;
+    }
+    global l_Std_Time_instReprOffsetZ = crate::derived::std_time_inst_repr_offset_z;
+    global l_Std_Time_instInhabitedText: u8 = crate::derived::std_time_inst_inhabited_text;
+    global l_Std_Time_instInhabitedText_default: u8 = crate::derived::std_time_inst_inhabited_text_default;
+    port "Std.Time.instReprText.repr" = crate::derived::std_time_inst_repr_text_repr {
+        fn l_Std_Time_instReprText_repr(x0: u8 as lean_types::lean_std::time::format::modifier::Text, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprText_repr___boxed;
+    }
+    global l_Std_Time_instReprText = crate::derived::std_time_inst_repr_text;
+    global l_Std_Time_instInhabitedYear = crate::derived::std_time_inst_inhabited_year;
+    global l_Std_Time_instInhabitedYear_default = crate::derived::std_time_inst_inhabited_year_default;
+    port "Std.Time.instReprYear.repr" = crate::derived::std_time_inst_repr_year_repr {
+        fn l_Std_Time_instReprYear_repr(x0: lean_types::lean_std::time::format::modifier::Year, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprYear_repr___boxed;
+    }
+    global l_Std_Time_instReprYear = crate::derived::std_time_inst_repr_year;
+    global l_Std_Time_instInhabitedZoneId: u8 = crate::derived::std_time_inst_inhabited_zone_id;
+    global l_Std_Time_instInhabitedZoneId_default: u8 = crate::derived::std_time_inst_inhabited_zone_id_default;
+    port "Std.Time.instReprZoneId.repr" = crate::derived::std_time_inst_repr_zone_id_repr {
+        fn l_Std_Time_instReprZoneId_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprZoneId_repr___boxed;
+    }
+    global l_Std_Time_instReprZoneId = crate::derived::std_time_inst_repr_zone_id;
+    global l_Std_Time_instInhabitedZoneName: u8 = crate::derived::std_time_inst_inhabited_zone_name;
+    global l_Std_Time_instInhabitedZoneName_default: u8 = crate::derived::std_time_inst_inhabited_zone_name_default;
+    port "Std.Time.instReprZoneName.repr" = crate::derived::std_time_inst_repr_zone_name_repr {
+        fn l_Std_Time_instReprZoneName_repr(x0: u8 as lean_types::lean_std::time::format::modifier::ZoneName, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprZoneName_repr___boxed;
+    }
+    global l_Std_Time_instReprZoneName = crate::derived::std_time_inst_repr_zone_name;
+}
+
+lean_obj::export! {
+    pending std_time_internal_unitval_pending;
+    port "Std.Time.Internal.instDecidableEqUnitVal.decEq" = crate::derived::std_time_internal_inst_decidable_eq_unit_val_dec_eq {
+        fn l_Std_Time_Internal_instDecidableEqUnitVal_decEq(x0: &lean_types::init::data::rat::basic::Rat, x1: &lean_types::lean_std::time::internal::unit_val::UnitVal, x2: &lean_types::lean_std::time::internal::unit_val::UnitVal) -> bool;
+        boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___boxed;
+        red_arg l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg(x1 borrowed, x2 borrowed) boxed l_Std_Time_Internal_instDecidableEqUnitVal_decEq___redArg___boxed;
+    }
+    port "Std.Time.Internal.instInhabitedUnitVal.default" = crate::derived::std_time_internal_inst_inhabited_unit_val_default {
+        fn l_Std_Time_Internal_instInhabitedUnitVal_default(x0: &lean_types::init::data::rat::basic::Rat) -> lean_types::lean_std::time::internal::unit_val::UnitVal;
+        boxed l_Std_Time_Internal_instInhabitedUnitVal_default___boxed;
+        red_arg l_Std_Time_Internal_instInhabitedUnitVal_default___redArg(void) boxed l_Std_Time_Internal_instInhabitedUnitVal_default___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending std_time_time_hourmarker_pending;
+    port "Std.Time.instReprHourMarker.repr" = crate::derived::std_time_inst_repr_hour_marker_repr {
+        fn l_Std_Time_instReprHourMarker_repr(x0: u8 as lean_types::lean_std::time::time::hour_marker::HourMarker, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_instReprHourMarker_repr___boxed;
+    }
+    global l_Std_Time_instReprHourMarker = crate::derived::std_time_inst_repr_hour_marker;
+    global l_Std_Time_instOrdHourMarker = crate::gen_constants::c_l_std_time_instordhourmarker;
+}
+
+lean_obj::export! {
+    pending std_time_time_plaintime_pending;
+    global l_Std_Time_PlainTime_instHAddOffset = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset;
+    global l_Std_Time_PlainTime_instHAddOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_1;
+    global l_Std_Time_PlainTime_instHAddOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_2;
+    global l_Std_Time_PlainTime_instHAddOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_3;
+    global l_Std_Time_PlainTime_instHAddOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthaddoffset_4;
+    global l_Std_Time_PlainTime_instHSubOffset = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset;
+    global l_Std_Time_PlainTime_instHSubOffset__1 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_1;
+    global l_Std_Time_PlainTime_instHSubOffset__2 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_2;
+    global l_Std_Time_PlainTime_instHSubOffset__3 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_3;
+    global l_Std_Time_PlainTime_instHSubOffset__4 = crate::gen_constants::c_l_std_time_plaintime_insthsuboffset_4;
+    global l_Std_Time_instOrdPlainTime = crate::gen_constants::c_l_std_time_instordplaintime;
 }
 
 lean_obj::export! {
@@ -16246,10 +19045,92 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending std_time_zoned_database_tzdb_pending;
+    port "Std.Time.Database.TZdb.instBEqTZSpec.beq" = crate::derived::std_time_database_tzdb_inst_beq_tzspec_beq {
+        fn l_Std_Time_Database_TZdb_instBEqTZSpec_beq(x0: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec) -> bool;
+        boxed l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed;
+    }
+    global l_Std_Time_Database_TZdb_instBEqTZSpec = crate::derived::std_time_database_tzdb_inst_beq_tzspec;
+    port "Std.Time.Database.TZdb.instReprTZSpec.repr" = crate::derived::std_time_database_tzdb_inst_repr_tzspec_repr {
+        fn l_Std_Time_Database_TZdb_instReprTZSpec_repr(x0: lean_types::lean_std::time::zoned::database::t_zdb::TZSpec, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_Database_TZdb_instReprTZSpec_repr___boxed;
+    }
+    global l_Std_Time_Database_TZdb_instReprTZSpec = crate::derived::std_time_database_tzdb_inst_repr_tzspec;
+    global l_Std_Time_Database_TZdb_default = crate::gen_constants::c_l_std_time_database_tzdb_default;
+    global l_Std_Time_Database_TZdb_inst = crate::gen_constants::c_l_std_time_database_tzdb_inst;
+}
+
+lean_obj::export! {
+    pending std_time_zoned_database_tzif_pending;
+    global l_Std_Time_TimeZone_TZif_instInhabitedHeader = crate::derived::std_time_time_zone_tzif_inst_inhabited_header;
+    global l_Std_Time_TimeZone_TZif_instInhabitedHeader_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_header_default;
+    port "Std.Time.TimeZone.TZif.instReprHeader.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_header_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprHeader_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::Header, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprHeader_repr___redArg___boxed;
+    }
+    global l_Std_Time_TimeZone_TZif_instReprHeader = crate::derived::std_time_time_zone_tzif_inst_repr_header;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_leap_second_default;
+    port "Std.Time.TimeZone.TZif.instReprLeapSecond.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::LeapSecond, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprLeapSecond_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprLeapSecond = crate::derived::std_time_time_zone_tzif_inst_repr_leap_second;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type;
+    global l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_local_time_type_default;
+    port "Std.Time.TimeZone.TZif.instReprLocalTimeType.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr(x0: &lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg(x0 borrowed) boxed l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___redArg___boxed;
+    }
+    global l_Std_Time_TimeZone_TZif_instReprLocalTimeType = crate::derived::std_time_time_zone_tzif_inst_repr_local_time_type;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZif = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZif_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_default;
+    port "Std.Time.TimeZone.TZif.instReprTZif.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZif_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZif, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZif_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZif_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZif = crate::derived::std_time_time_zone_tzif_inst_repr_tzif;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v1_default;
+    port "Std.Time.TimeZone.TZif.instReprTZifV1.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZifV1_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV1, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZifV1 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v1;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2 = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2;
+    global l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default = crate::derived::std_time_time_zone_tzif_inst_inhabited_tzif_v2_default;
+    port "Std.Time.TimeZone.TZif.instReprTZifV2.repr" = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2_repr {
+        fn l_Std_Time_TimeZone_TZif_instReprTZifV2_repr(x0: lean_types::lean_std::time::zoned::database::tz_if::TZifV2, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___boxed;
+        red_arg l_Std_Time_TimeZone_TZif_instReprTZifV2_repr___redArg(x0);
+    }
+    global l_Std_Time_TimeZone_TZif_instReprTZifV2 = crate::derived::std_time_time_zone_tzif_inst_repr_tzif_v2;
+    global l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1 = crate::gen_constants::c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1;
+}
+
+lean_obj::export! {
     pending std_time_zoned_database_windows_pending;
     global l_Std_Time_Database_WindowsDb_default = crate::gen_constants::c_l_std_time_database_windowsdb_default;
 }
 
 lean_obj::export! {
-    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_year, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_format, std_time_format_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned_database_windows, std_time_zoned_zonerules];
+    pending std_time_zoned_timezone_pending;
+    port "Std.Time.instDecidableEqTimeZone.decEq" = crate::derived::std_time_inst_decidable_eq_time_zone_dec_eq {
+        fn l_Std_Time_instDecidableEqTimeZone_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool;
+        boxed l_Std_Time_instDecidableEqTimeZone_decEq___boxed;
+    }
+    port "Std.Time.TimeZone.instDecidableEqOffset.decEq" = crate::derived::std_time_time_zone_inst_decidable_eq_offset_dec_eq {
+        fn l_Std_Time_TimeZone_instDecidableEqOffset_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::Offset, x1: &lean_types::lean_std::time::zoned::time_zone::Offset) -> bool;
+        boxed l_Std_Time_TimeZone_instDecidableEqOffset_decEq___boxed;
+    }
+    global l_Std_Time_TimeZone_instOrdOffset = crate::gen_constants::c_l_std_time_timezone_instordoffset;
+}
+
+lean_obj::export! {
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
 }

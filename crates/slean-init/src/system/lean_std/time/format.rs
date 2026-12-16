@@ -425,12 +425,12 @@ const MIN_DAYS: i64 = 1;
 // Monday to 7 for Sunday)
 
 /// `Year.Offset.isLeap`.
-fn is_leap(y: i64) -> bool {
+pub(crate) fn is_leap(y: i64) -> bool {
     y.rem_euclid(4) == 0 && (y.rem_euclid(100) != 0 || y.rem_euclid(400) == 0)
 }
 
 /// `Month.Ordinal.days`.
-fn days_in_month(leap: bool, m: i64) -> i64 {
+pub(crate) fn days_in_month(leap: bool, m: i64) -> i64 {
     match m {
         2 => {
             if leap {
@@ -445,7 +445,7 @@ fn days_in_month(leap: bool, m: i64) -> i64 {
 }
 
 /// `PlainDate.toEpochDay` (Lean's `tdiv`, truncating, is Rust's `/`).
-fn to_epoch_day(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn to_epoch_day(y: i64, m: i64, d: i64) -> i64 {
     let y = if m > 2 { y } else { y - 1 };
     let era = (if y >= 0 { y } else { y - 399 }) / 400;
     let yoe = y - era * 400;
@@ -460,7 +460,7 @@ fn wrap(v: i64, lo: i64, hi: i64) -> i64 {
 }
 
 /// `PlainDate.weekday`'s ordinal.
-fn weekday(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn weekday(y: i64, m: i64, d: i64) -> i64 {
     let days = to_epoch_day(y, m, d);
     let res = if days >= -4 {
         (days + 4).rem_euclid(7)

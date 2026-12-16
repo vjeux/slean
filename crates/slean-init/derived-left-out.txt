@@ -14,6 +14,10 @@ Std.Time.TimeZone.instInhabitedZoneRules
 Std.Time.TimeZone.instInhabitedZoneRules.default
 Std.Time.instInhabitedFormatConfig
 Std.Time.instInhabitedFormatConfig.default
+Std.Time.instInhabitedPlainDateTime
+Std.Time.instInhabitedPlainDateTime.default
+Std.Time.instInhabitedTimeZone
+Std.Time.instInhabitedTimeZone.default
 Std.Time.instInhabitedTimestamp
 Std.Time.instInhabitedTimestamp.default
 Std.Time.instInhabitedWallTime
