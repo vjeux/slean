@@ -266,7 +266,10 @@ pub fn named_in_workspace(root: &Path, views: &Views) -> Result<FxHashSet<String
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel.ends_with("/target") || rel == "crates/lean-types/src/gen" {
+            if rel.ends_with("/target")
+                || rel == "crates/lean-types/src/gen"
+                || rel == "crates/lean-types/compat"
+            {
                 continue;
             }
             if p.is_dir() {
@@ -302,7 +305,10 @@ pub fn withs_in_workspace(root: &Path) -> Result<Vec<String>, String> {
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel.ends_with("/target") || rel == "crates/lean-types/src/gen" {
+            if rel.ends_with("/target")
+                || rel == "crates/lean-types/src/gen"
+                || rel == "crates/lean-types/compat"
+            {
                 continue;
             }
             if p.is_dir() {

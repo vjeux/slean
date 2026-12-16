@@ -498,6 +498,9 @@ macro_rules! if_else_ge_4_34 {
 /// Declare `lean-types`'s non-default generated `generated` and `prelude` modules under
 /// `target/lean-abi/<minor>/lean-types/`. Default `v4.36.0` keeps its literal `#[path = "gen/mod.rs"]`
 /// in `crates/lean-types/src/lib.rs` so `rustfmt` and IDEs continue to see the checked-in tree.
+/// Declare `lean-types`'s non-default generated `generated` and `prelude` modules from checked-in
+/// deduplicated overlays (`crates/lean-types/compat/v4_3X.rs` & `prelude_v4_3X.rs`, zero
+/// `target/lean-abi/<V>/lean-types` needed at build time, spec 036 FR2).
 #[cfg(not(any(
     feature = "lean_4_33",
     feature = "lean_4_34",
@@ -512,10 +515,16 @@ macro_rules! lean_types_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_types_non_default_abi_mods {
     () => {
-        #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
-        #[path = "../../../target/lean-abi/4.33/lean-types/gen/mod.rs"]
+        #[allow(
+            clippy::all,
+            non_camel_case_types,
+            non_snake_case,
+            unused_attributes,
+            unused_imports
+        )]
+        #[path = "../compat/v4_33.rs"]
         pub mod generated;
-        #[path = "../../../target/lean-abi/4.33/lean-types/prelude.rs"]
+        #[path = "../compat/prelude_v4_33.rs"]
         pub mod prelude;
     };
 }
@@ -523,10 +532,16 @@ macro_rules! lean_types_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_types_non_default_abi_mods {
     () => {
-        #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
-        #[path = "../../../target/lean-abi/4.34/lean-types/gen/mod.rs"]
+        #[allow(
+            clippy::all,
+            non_camel_case_types,
+            non_snake_case,
+            unused_attributes,
+            unused_imports
+        )]
+        #[path = "../compat/v4_34.rs"]
         pub mod generated;
-        #[path = "../../../target/lean-abi/4.34/lean-types/prelude.rs"]
+        #[path = "../compat/prelude_v4_34.rs"]
         pub mod prelude;
     };
 }
@@ -534,10 +549,16 @@ macro_rules! lean_types_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_types_non_default_abi_mods {
     () => {
-        #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
-        #[path = "../../../target/lean-abi/4.35/lean-types/gen/mod.rs"]
+        #[allow(
+            clippy::all,
+            non_camel_case_types,
+            non_snake_case,
+            unused_attributes,
+            unused_imports
+        )]
+        #[path = "../compat/v4_35.rs"]
         pub mod generated;
-        #[path = "../../../target/lean-abi/4.35/lean-types/prelude.rs"]
+        #[path = "../compat/prelude_v4_35.rs"]
         pub mod prelude;
     };
 }
@@ -545,10 +566,16 @@ macro_rules! lean_types_non_default_abi_mods {
 #[macro_export]
 macro_rules! lean_types_non_default_abi_mods {
     () => {
-        #[allow(clippy::all, non_camel_case_types, non_snake_case, unused_imports)]
-        #[path = "../../../target/lean-abi/4.37/lean-types/gen/mod.rs"]
+        #[allow(
+            clippy::all,
+            non_camel_case_types,
+            non_snake_case,
+            unused_attributes,
+            unused_imports
+        )]
+        #[path = "../compat/v4_37.rs"]
         pub mod generated;
-        #[path = "../../../target/lean-abi/4.37/lean-types/prelude.rs"]
+        #[path = "../compat/prelude_v4_37.rs"]
         pub mod prelude;
     };
 }
