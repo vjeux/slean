@@ -2216,6 +2216,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     let (cx6, cx6_path) = cx_run(&cx_native)?;
     let cx6_setup =
         std::fs::read_to_string(cx_root.join(".lake/build/ir/R.setup.json")).unwrap_or_default();
+    // A no-op after Lake's own build there (veil's, whose lean-cvc5 is a downloaded release): native,
+    // rebuilding nothing, with Lake's own no-op output.
+    let (cx7, _) = cx_run(&cx_own)?;
+    let (cx8, cx8_path) = cx_run(&cx_native)?;
+    let (cx9, _) = cx_run(&cx_own)?;
     step(
         50,
         "a precompiled library whose code needs C: importers built natively, loading Lake's library",
@@ -2233,9 +2238,12 @@ pub fn run(args: &Args) -> Result<(), String> {
             && cx5.code == 0
             && cx6.code == 0
             && cx6_path.starts_with("native:")
-            && !cx6_setup.contains(".so"),
+            && !cx6_setup.contains(".so")
+            && cx7.code == 0
+            && cx8_path.starts_with("native:")
+            && (cx8.code, &cx8.out, &cx8.err) == (cx9.code, &cx9.out, &cx9.err),
         format!(
-            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}",
+            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}\nits no-op after Lake's own build (exit {}): {cx8_path}\n{}{}\nLake's own no-op (exit {}):\n{}{}",
             cx1.code,
             cx1.out,
             cx1.err,
@@ -2250,7 +2258,13 @@ pub fn run(args: &Args) -> Result<(), String> {
             cx4.err,
             cx6.code,
             cx6.out,
-            cx6.err
+            cx6.err,
+            cx8.code,
+            cx8.out,
+            cx8.err,
+            cx9.code,
+            cx9.out,
+            cx9.err
         ),
     );
     // 51. `lake test` and `lake lint` natively (spec 031 FR30): a library test driver built as
@@ -2932,6 +2946,70 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake cache stage, unstage and add natively, as Lake's own (FR31)",
         cs_wrong.is_empty(),
         cs_wrong.join("\n\n"),
+    );
+    // 55. `lake serve` natively (spec 031 FR36): `lean --server` run with the root package's
+    // `moreGlobalServerArgs` and the arguments after `--` (an option Lean does not know makes the
+    // server say so and exit, showing what it was given), and with none (the server sees its
+    // input closed); natively, with Lake's own output and exit code. (The environment it gets is
+    // `lake env`'s, checked there.)
+    let sv = scratch.join("serve");
+    let mut sv_wrong = Vec::new();
+    let sv_log = sv.join("native.log");
+    let sv_log_arg = format!("lake-native={}", sv_log.to_string_lossy());
+    for (case, config, cmd) in [
+        (
+            "server arguments",
+            "name = \"sv\"\nmoreGlobalServerArgs = [\"--bogus-global\"]\n\n[[lean_lib]]\nname = \"Sv\"\n",
+            &["serve", "--", "--bogus-sub"][..],
+        ),
+        (
+            "plain",
+            "name = \"sv\"\n\n[[lean_lib]]\nname = \"Sv\"\n",
+            &["serve"],
+        ),
+    ] {
+        let d = sv.join(case.replace(' ', "-"));
+        self::write(&d.join("lakefile.toml"), config)?;
+        self::write(&d.join("Sv.lean"), "def sv := 1\n")?;
+        let _ = std::fs::remove_file(&sv_log);
+        let native = run_in(
+            &d,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", sv_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&sv_log).unwrap_or_default();
+        // The same start for Lake's own: no manifest (each creates it, saying so).
+        let _ = std::fs::remove_file(d.join("lake-manifest.json"));
+        let own = run_in(
+            &d,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            sv_wrong.push(format!(
+                "{case} (lake {}): {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        55,
+        "lake serve natively, as Lake's own (FR36)",
+        sv_wrong.is_empty(),
+        sv_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

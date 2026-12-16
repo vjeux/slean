@@ -155,6 +155,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.command.as_deref() == Some("cache") {
         return lake_cache(&mut inv, args);
     }
+    if inv.command.as_deref() == Some("serve") {
+        return lake_serve(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -576,14 +579,14 @@ fn lake_cache_files(
         }
         ("unstage", [staging, pkg @ ..]) if pkg.len() <= 1 && package.is_none() => {
             let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache unstage")?;
-            if manifest_missing && !ws.root().config.requires.is_empty() {
-                return Err("cache unstage: no manifest".into());
-            }
             let scope = scope_of(&ws, pkg.first())?;
             let staging = PathBuf::from(staging);
             let entries = load_map(&staging.join("outputs.jsonl"))
                 .map_err(|e| format!("cache unstage: {e}"))?;
             let descrs = output_descrs(&entries).map_err(|e| format!("cache unstage: {e}"))?;
+            if manifest_missing {
+                create_manifest(&root, ws.root())?;
+            }
             log_native(args);
             let art_dir = cache.join("artifacts");
             std::fs::create_dir_all(&art_dir).map_err(|e| format!("cache unstage: {e}"))?;
@@ -624,12 +627,12 @@ fn lake_cache_files(
         }
         ("add", [mappings]) => {
             let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache add")?;
-            if manifest_missing && !ws.root().config.requires.is_empty() {
-                return Err("cache add: no manifest".into());
-            }
             let scope = scope_of(&ws, package.as_ref())?;
             let entries =
                 load_map(&PathBuf::from(mappings)).map_err(|e| format!("cache add: {e}"))?;
+            if manifest_missing {
+                create_manifest(&root, ws.root())?;
+            }
             log_native(args);
             write_map(&cache, &scope, &entries, overwrite.unwrap_or(true))
                 .map_err(|e| format!("cache add: {e}"))?;
@@ -673,9 +676,6 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
         return Err(format!("{cmd}: arguments").into());
     }
     let (ws, _, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
-    if manifest_missing && !ws.root().config.requires.is_empty() {
-        return Err(format!("{cmd}: no manifest").into());
-    }
     let root = ws.root();
     let code = match cmd.as_str() {
         "check-build" => i32::from(root.config.default_targets.is_empty()),
@@ -697,6 +697,12 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
                 }
                 out
             };
+            // `lake clean`'s `loadWorkspace` creates a missing manifest, as Lake says (the check
+            // commands load the root package alone: `loadPackage`).
+            if manifest_missing {
+                let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+                create_manifest(&dir, root)?;
+            }
             for p in pkgs {
                 let dir = p.build_dir();
                 if let Err(e) = std::fs::remove_dir_all(&dir)
@@ -712,17 +718,10 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     Ok(code)
 }
 
-/// `lake test` and `lake lint` (Lake/CLI/Main.lean, `Package.test`/`Package.lint` in
-/// Lake/CLI/Actions.lean): the root package's driver (`pkg/driver` or `driver`,
-/// `Package.resolveDriver`) run natively when it is an executable (built as `lake exe` builds it,
-/// then run with the driver's configured arguments and those after `--`) or, for `test`, a library
-/// (built as `lake build` builds it, Lake's output on standard output, no summary when it
-/// succeeds). Anything else goes to Lake, which reports it: no driver, a script (a
-/// `lakefile.lean` package's), arguments before `--`, `lint`'s builtin linting.
-fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, Delegated> {
-    let what = if lint { "lint" } else { "test" };
-    // `subArgs`: what follows `--`, which the command line's leading options may have read
-    // already (`lake test -- a b`), else among the command's arguments (`lake test -v -- a b`).
+/// Lake's `subArgs`: what follows `--`, which the command line's leading options may have read
+/// already (`lake test -- a b`), else among the command's arguments (`lake test -v -- a b`); the
+/// arguments before it stay the command's.
+fn take_sub_args(inv: &mut Invocation) -> Vec<String> {
     let (before, sub_args) = if let Some(i) = inv.opts.other.iter().position(|o| o == "--") {
         inv.opts.other.remove(i);
         (Vec::new(), std::mem::take(&mut inv.args))
@@ -733,6 +732,58 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
         }
     };
     inv.args = before;
+    sub_args
+}
+
+/// `lake serve [-- args]` natively (spec 031 FR36, Lake/CLI/Serve.lean `serve`): the workspace
+/// loaded (a `lakefile.toml` workspace, or a `lakefile.lean` one whose load a build recorded),
+/// then the toolchain's `lean --server` run with its augmented environment
+/// (`Workspace.augmentedEnvVars`, what `lake env` prints), the root package's
+/// `moreGlobalServerArgs` and the arguments after `--`: its exit code. A workspace Lake would
+/// fail to load (it then falls back to plain `lean --server`, warning), or load with its own
+/// messages, goes to Lake.
+fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let sub_args = take_sub_args(inv);
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // `noArgsRem`: Lake reports them.
+    if !inv.args.is_empty() {
+        return Err("serve: arguments before --".into());
+    }
+    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "serve")?;
+    let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
+    // `loadWorkspace`: a missing manifest created, as Lake says.
+    if manifest_missing {
+        let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+        create_manifest(&dir, ws.root())?;
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("serve: {e}"))?;
+    let lean = exe
+        .with_file_name(if cfg!(windows) { "lean.exe" } else { "lean" })
+        .to_string_lossy()
+        .into_owned();
+    let mut server_args = vec!["--server".to_string()];
+    server_args.extend(ws.root().config.more_global_server_args.iter().cloned());
+    server_args.extend(sub_args);
+    log_native(args);
+    Ok(spawn_with_env(&lean, &server_args, &vars))
+}
+
+/// `lake test` and `lake lint` (Lake/CLI/Main.lean, `Package.test`/`Package.lint` in
+/// Lake/CLI/Actions.lean): the root package's driver (`pkg/driver` or `driver`,
+/// `Package.resolveDriver`) run natively when it is an executable (built as `lake exe` builds it,
+/// then run with the driver's configured arguments and those after `--`) or, for `test`, a library
+/// (built as `lake build` builds it, Lake's output on standard output, no summary when it
+/// succeeds). Anything else goes to Lake, which reports it: no driver, a script (a
+/// `lakefile.lean` package's), arguments before `--`, `lint`'s builtin linting.
+fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, Delegated> {
+    let what = if lint { "lint" } else { "test" };
+    let sub_args = take_sub_args(inv);
     inv.process_options().map_err(|_| "arguments")?;
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());

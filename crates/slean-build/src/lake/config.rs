@@ -320,6 +320,8 @@ pub struct PackageConfig {
     /// `lintDriverArgs`: what `lake test` and `lake lint` run (`Package.test`, `Package.lint`).
     pub test_driver: String,
     pub test_driver_args: Vec<String>,
+    /// `moreGlobalServerArgs` (`moreServerArgs`): what `lake serve` adds to `lean --server`.
+    pub more_global_server_args: Vec<String>,
     pub lint_driver: String,
     pub lint_driver_args: Vec<String>,
     /// `builtinLint?`: whether `lake lint` runs Lake's builtin linting (Lake's, not native).

@@ -686,7 +686,12 @@ impl D {
                         p.lint_driver_args = a;
                     }
                 }
-                "moreGlobalServerArgs" | "moreServerArgs" | "keywords" => {
+                "moreGlobalServerArgs" | "moreServerArgs" => {
+                    if let Ok(a) = self.strings(v) {
+                        p.more_global_server_args = a;
+                    }
+                }
+                "keywords" => {
                     let _ = self.strings(v);
                 }
                 "releaseRepo" | "releaseRepo?" => {
@@ -1200,6 +1205,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         build_archive: None,
         test_driver: String::new(),
         test_driver_args: Vec::new(),
+        more_global_server_args: Vec::new(),
         builtin_lint: None,
         lint_driver: String::new(),
         lint_driver_args: Vec::new(),
