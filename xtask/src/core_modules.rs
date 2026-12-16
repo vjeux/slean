@@ -100,7 +100,59 @@ fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, Stri
     let y = crate::bootstrap::slean_image(slean, name)?;
     slean_olean::equiv::equivalent(&x, &y)
         .map(|e| e.proofs_differ.len())
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            let e = e.to_string();
+            // spec 040 FR63: which names, when the names are what differs.
+            match module_names(&x).zip(module_names(&y)) {
+                Some((a, b)) if e.contains("names") => format!("{e}: {}", name_difference(&a, &b)),
+                _ => e,
+            }
+        })
+}
+
+/// A module's declaration names, in its order.
+fn module_names(img: &slean_olean::image::Image) -> Option<Vec<String>> {
+    let m = slean_olean::module::ModuleData::read(img, img.root()).ok()?;
+    m.const_names
+        .iter()
+        .map(|&p| img.name_string(p).ok())
+        .collect()
+}
+
+/// spec 040 FR63: how two modules' declaration names differ: the names only one side has (a
+/// few of each), or, when both have the same names, the first place their orders part.
+pub fn name_difference(stock: &[String], ours: &[String]) -> String {
+    let (a, b): (
+        std::collections::BTreeSet<&String>,
+        std::collections::BTreeSet<&String>,
+    ) = (stock.iter().collect(), ours.iter().collect());
+    let few = |v: Vec<&&String>| {
+        v.iter()
+            .take(4)
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let (only_a, only_b): (Vec<&&String>, Vec<&&String>) =
+        (a.difference(&b).collect(), b.difference(&a).collect());
+    if only_a.is_empty() && only_b.is_empty() {
+        return match stock.iter().zip(ours).position(|(p, q)| p != q) {
+            Some(i) => format!(
+                "the same {} names in another order (first at #{i}: the release's {} where this has {})",
+                stock.len(),
+                stock[i],
+                ours[i]
+            ),
+            None => "the same names in the same order".into(),
+        };
+    }
+    format!(
+        "{} name(s) only in the release ({}), {} only here ({})",
+        only_a.len(),
+        few(only_a.clone()),
+        only_b.len(),
+        few(only_b.clone())
+    )
 }
 
 /// The report line of a check, and whether it passed.
@@ -212,6 +264,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR63: a names difference says which names only one side has, or where the same
+    /// names part order (positive control: identical lists).
+    #[test]
+    fn name_differences_are_named() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            name_difference(&v(&["a", "b", "c"]), &v(&["a", "c", "b"])),
+            "the same 3 names in another order (first at #1: the release's b where this has c)"
+        );
+        assert_eq!(
+            name_difference(&v(&["a", "b._hyg.12"]), &v(&["a", "b._hyg.13"])),
+            "1 name(s) only in the release (b._hyg.12), 1 only here (b._hyg.13)"
+        );
+        assert_eq!(
+            name_difference(&v(&["a"]), &v(&["a"])),
+            "the same names in the same order"
+        );
+    }
 
     /// spec 040 FR63: every stock module is judged against the toolchain's own module file
     /// (missing ones named), the toolchain's extra modules are named, and the check passes only
