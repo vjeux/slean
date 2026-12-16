@@ -128,11 +128,22 @@ fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
     Ok(st.success())
 }
 
-/// Checks out `rev` (detached; generated and build outputs stay) and builds its toolchain.
+/// Checks out `rev` (detached; generated and build outputs stay) and builds its toolchain:
+/// `xtask slean`, after `xtask stdlib` in a tree that still has it (spec 004 FR6: main deleted it
+/// with the C compile path, Dec 16; a bisection still builds older commits).
 fn build(root: &Path, rev: &str) -> Result<bool, String> {
     git(root, &["checkout", "-q", "-f", "--detach", rev])?;
     git(root, &["clean", "-fdq", "--", "crates", "xtask", "specs"])?;
-    Ok(xtask(root, &["stdlib"])? && xtask(root, &["slean"])?)
+    let main_rs = std::fs::read_to_string(root.join("xtask/src/main.rs")).unwrap_or_default();
+    if has_task(&main_rs, "stdlib") && !xtask(root, &["stdlib"])? {
+        return Ok(false);
+    }
+    xtask(root, &["slean"])
+}
+
+/// Whether xtask's `main.rs` (its text) dispatches task `name`.
+pub fn has_task(main_rs: &str, name: &str) -> bool {
+    main_rs.contains(&format!("Some(\"{name}\") =>"))
 }
 
 /// The failing items of a plain landing-gate report (fail, timeout or error).
@@ -2193,6 +2204,16 @@ mod tests {
         assert!(
             a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
         );
+    }
+
+    /// spec 004 FR6: a commit's toolchain builds with the tasks its own xtask has: `stdlib` only
+    /// where it still exists (positive control: `slean` is found).
+    #[test]
+    fn older_commits_build_with_their_own_tasks() {
+        let old = "        Some(\"stdlib\") => stdlib::run(args),\n        Some(\"slean\") => stdlib::build_slean(args),\n";
+        let new = "        Some(\"slean\") => stdlib::build_slean(args),\n";
+        assert!(super::has_task(old, "stdlib") && super::has_task(old, "slean"));
+        assert!(!super::has_task(new, "stdlib") && super::has_task(new, "slean"));
     }
 
     /// spec 004 FR6: the lean-tests line gives the tests' own verdict, apart from a startup
