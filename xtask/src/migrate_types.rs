@@ -47,6 +47,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!("{m}: {e}");
             }
         }
+        use std::sync::atomic::Ordering::Relaxed;
+        for why in ELIMS_KEPT.lock().map(|k| k.clone()).unwrap_or_default() {
+            println!("keeps abi-gen's eliminators: {why}");
+        }
+        println!(
+            "migrate-types-to-macro --check: the derive defines {} eliminators of {} types; {} types \
+             keep abi-gen's (skip(Elim))",
+            ELIMS_COVERED.load(Relaxed),
+            ELIM_TYPES_COVERED.load(Relaxed),
+            ELIM_TYPES_KEPT.load(Relaxed)
+        );
         println!(
             "migrate-types-to-macro --check: {} of {} modules migrate as they are",
             modules.len() - failed,
@@ -150,7 +161,100 @@ pub fn derived_exports_of_migrated<'a>(
 /// argument is borrowed.
 type Existing = BTreeMap<String, Vec<bool>>;
 
-fn existing_derived(module: &str) -> Result<Existing, String> {
+/// The eliminators among them, by declaration: the arms of a `lean_elim!` table per constructor
+/// tag (`None`: the default arm), each the values passed to the continuation (`o0`, `s u8 0`,
+/// `b u64 u64 8`, `u 0`) or `k`/`unreachable`; `None` for a straight-line translation.
+type ElimTables = BTreeMap<String, Option<Vec<(Option<usize>, Vec<String>)>>>;
+
+/// A `lean_elim!` invocation's declaration, argument borrows and arms.
+fn parse_elim_macro(tokens: proc_macro2::TokenStream) -> Option<(String, Vec<bool>, ElimArms)> {
+    let text = tokens.to_string();
+    let doc = text.split("\"").nth(1)?;
+    let decl = doc.trim().strip_prefix('`')?.split('`').next()?.to_string();
+    let sig_start = text.find("pub fn")?;
+    let params_start = sig_start + text[sig_start..].find('(')?;
+    let params_end = params_start + text[params_start..].find(')')?;
+    let borrows = text[params_start + 1..params_end]
+        .split(',')
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| {
+            p.split(':')
+                .nth(1)
+                .is_some_and(|t| t.trim().starts_with('&'))
+        })
+        .collect();
+    // The `case` line after the signature (the doc names `case` too).
+    let arms_start = params_end + text[params_end..].find("case")?;
+    let arms_text = &text[arms_start..];
+    let arms_text = &arms_text[arms_text.find(';')? + 1..];
+    let mut arms = Vec::new();
+    let mut rest = arms_text.trim();
+    while !rest.is_empty() {
+        let (tag, after) = rest.split_once("=>")?;
+        let tag = tag.trim();
+        let tag = if tag == "_" {
+            None
+        } else {
+            Some(tag.parse().ok()?)
+        };
+        let after = after.trim_start();
+        let (vals, next) = if let Some(r) = after.strip_prefix('(') {
+            let mut depth = 1;
+            let mut end = 0;
+            for (i, ch) in r.char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = i;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let inner = &r[..end];
+            let vals: Vec<String> = if inner.contains('[') {
+                inner
+                    .split('[')
+                    .skip(1)
+                    .map(|v| {
+                        v.split(']')
+                            .next()
+                            .unwrap_or_default()
+                            .split_whitespace()
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    })
+                    .collect()
+            } else {
+                inner
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+                    .map(|v| format!("o {v}"))
+                    .collect()
+            };
+            (vals, &r[end + 1..])
+        } else {
+            let word: String = after
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            let n = word.len();
+            (vec![word], &after[n..])
+        };
+        arms.push((tag, vals));
+        rest = next.trim_start().trim_start_matches(',').trim_start();
+    }
+    Some((decl, borrows, arms))
+}
+
+/// The arms of one eliminator table.
+type ElimArms = Vec<(Option<usize>, Vec<String>)>;
+
+fn existing_derived(module: &str) -> Result<(Existing, ElimTables), String> {
     let name: String = module
         .chars()
         .map(|c| {
@@ -162,8 +266,9 @@ fn existing_derived(module: &str) -> Result<Existing, String> {
         })
         .collect();
     let mut out = Existing::new();
+    let mut elims = ElimTables::new();
     let Ok(rd) = std::fs::read_dir("crates") else {
-        return Ok(out);
+        return Ok((out, elims));
     };
     for e in rd.flatten() {
         let p = e.path().join(format!("src/gen/derived/{name}.rs"));
@@ -190,7 +295,23 @@ fn existing_derived(module: &str) -> Result<Existing, String> {
             }
         }
         for it in items {
-            let syn::Item::Fn(f) = it else { continue };
+            let f = match it {
+                syn::Item::Fn(f) => f,
+                syn::Item::Macro(m)
+                    if m.mac
+                        .path
+                        .segments
+                        .last()
+                        .is_some_and(|s| s.ident == "lean_elim") =>
+                {
+                    if let Some((decl, borrows, arms)) = parse_elim_macro(m.mac.tokens.clone()) {
+                        out.insert(decl.clone(), borrows);
+                        elims.insert(decl, Some(arms));
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
             let doc = doc_text(&f.attrs);
             let Some(decl) = doc.strip_prefix('`').and_then(|d| d.split('`').next()) else {
                 continue;
@@ -201,16 +322,23 @@ fn existing_derived(module: &str) -> Result<Existing, String> {
                 .iter()
                 .map(|a| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_))))
                 .collect();
+            if decl.ends_with(".elim") || decl.ends_with(".ctorElim") {
+                elims.insert(decl.to_string(), None);
+            }
             out.insert(decl.to_string(), borrows);
         }
     }
-    Ok(out)
+    Ok((out, elims))
 }
 
 /// The item's text with the `#[lean(..)]` export options its derived instances need to export
 /// what abi-gen's derived pass exported (`existing`): an instance's own name, how a method takes
 /// its value, a class left to its crate (not exported there), an instance that is no constant.
-fn with_export_overrides(item: String, existing: &Existing) -> Result<String, String> {
+fn with_export_overrides(
+    item: String,
+    existing: &Existing,
+    elim_tables: &ElimTables,
+) -> Result<String, String> {
     const CLASSES: &[(&str, &str)] = &[
         ("BEq", "beq"),
         ("Hashable", "hash"),
@@ -308,15 +436,78 @@ fn with_export_overrides(item: String, existing: &Existing) -> Result<String, St
             ));
         }
     }
+    // The eliminators: abi-gen's must all be there with the derive's arguments (an indexed
+    // family's take its indices too), take the value as the derive's do (else `borrowed(Elim)`)
+    // and pass the continuation the constructors' fields as the derive's table does (else they
+    // stay abi-gen's: `skip(Elim)`).
+    let is_elim = |d: &str| d.ends_with(".elim") || d.ends_with(".ctorElim");
+    let ours: Vec<&lean_export_abi::derived::DerivedExport> =
+        first.iter().filter(|e| is_elim(&e.lean)).collect();
+    if !ours.is_empty() {
+        let table = elim_table(&parse(&item)?)?;
+        let value_borrowed = |e: &lean_export_abi::derived::DerivedExport| {
+            // The value: `x_2` of `.elim`, `x_3` of `.ctorElim` (after its index).
+            let i = usize::from(e.lean.ends_with(".ctorElim"));
+            existing.get(&e.lean).and_then(|b| b.get(i).copied())
+        };
+        let enumeration = ours
+            .iter()
+            .all(|e| e.body.to_string().contains("as_obj (x_"));
+        // An indexed family's take its indices too: those stay abi-gen's.
+        let fits = ours.iter().all(|e| {
+            existing
+                .get(&e.lean)
+                .is_some_and(|b| b.len() == e.sig.inputs.len())
+                && match elim_tables.get(&e.lean) {
+                    // A straight-line translation: an enumeration's returns its continuation; an
+                    // inductive's is the same function with its `case` folded (its constructors'
+                    // fields alike), which the tables above check the derive's rule against.
+                    Some(None) => true,
+                    Some(Some(arms)) => !enumeration && arms_match(arms, &table),
+                    None => false,
+                }
+        });
+        use std::sync::atomic::Ordering::Relaxed;
+        if !fits {
+            // Why, for `--check`'s worklist: the first eliminator that differs.
+            for e in &ours {
+                let why = match (existing.get(&e.lean), elim_tables.get(&e.lean)) {
+                    (None, _) => "abi-gen writes no such function".to_string(),
+                    (Some(b), _) if b.len() != e.sig.inputs.len() => {
+                        format!("abi-gen's takes {} arguments (an indexed family)", b.len())
+                    }
+                    (_, Some(Some(arms))) if enumeration || !arms_match(arms, &table) => {
+                        format!("abi-gen's table {arms:?}, the derive's {table:?}")
+                    }
+                    _ => continue,
+                };
+                if let Ok(mut kept) = ELIMS_KEPT.lock() {
+                    kept.push(format!("{}: {why}", e.lean));
+                }
+                break;
+            }
+        }
+        if !fits {
+            opts.push("skip(Elim)".to_string());
+            ELIM_TYPES_KEPT.fetch_add(1, Relaxed);
+        } else {
+            if !enumeration && ours.iter().any(|e| value_borrowed(e) == Some(true)) {
+                opts.push("borrowed(Elim)".to_string());
+            }
+            ELIMS_COVERED.fetch_add(ours.len(), Relaxed);
+            ELIM_TYPES_COVERED.fetch_add(1, Relaxed);
+        }
+    }
     if opts.is_empty() {
         return Ok(item);
     }
-    // After the `#[derive(..)]` line.
+    // After the `#[derive(..)]` line, else after the macro's.
     let line = format!("#[lean({})]\n", opts.join(", "));
     let at = item
         .find("#[derive(")
+        .or_else(|| item.find("#[lean_obj::lean_enum("))
         .and_then(|i| item[i..].find('\n').map(|j| i + j + 1))
-        .ok_or("an item with exports has a derive")?;
+        .ok_or("an item with exports has a derive or a macro")?;
     let out = format!("{}{line}{}", &item[..at], &item[at..]);
     // The options must give abi-gen's exports exactly.
     for e in exports(&out)? {
@@ -338,6 +529,50 @@ fn with_export_overrides(item: String, existing: &Existing) -> Result<String, St
         }
     }
     Ok(out)
+}
+
+/// `--check`'s counts of the eliminators the derive defines and of the types that keep abi-gen's.
+static ELIMS_COVERED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ELIM_TYPES_COVERED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ELIM_TYPES_KEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static ELIMS_KEPT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// The values the derive's eliminators pass each constructor's continuation, by tag, as
+/// [`ElimTables`] spells them (`k` for a nullary constructor).
+fn elim_table(item: &syn::Item) -> Result<Vec<Vec<String>>, String> {
+    use lean_export_abi::derived::{ElimVal, elim_vals};
+    let syn::Item::Enum(e) = item else {
+        return Ok(Vec::new());
+    };
+    e.variants
+        .iter()
+        .map(|v| {
+            let vals = elim_vals(&v.fields).map_err(|e| e.to_string())?;
+            Ok(if vals.is_empty() {
+                vec!["k".to_string()]
+            } else {
+                vals.iter()
+                    .map(|v| match v {
+                        ElimVal::Obj(i) => format!("o {i}"),
+                        ElimVal::Small(acc, off) => format!("s {acc} {off}"),
+                        ElimVal::Boxed(t, off) => format!("b {t} {t} {off}"),
+                        ElimVal::USize(i) => format!("u {i}"),
+                    })
+                    .collect()
+            })
+        })
+        .collect()
+}
+
+/// Whether a `lean_elim!` table's arms give every tag the derive's values.
+fn arms_match(arms: &[(Option<usize>, Vec<String>)], ours: &[Vec<String>]) -> bool {
+    ours.iter().enumerate().all(|(tag, vals)| {
+        let arm = arms
+            .iter()
+            .find(|(t, _)| *t == Some(tag))
+            .or_else(|| arms.iter().find(|(t, _)| t.is_none()));
+        arm.is_some_and(|(_, v)| v == vals)
+    })
 }
 
 /// A field's place in a generated view.
@@ -1108,7 +1343,7 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
         std::fs::read_to_string(&gen_file).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let src = Source::new(text);
-    let existing = existing_derived(module)?;
+    let (existing, elim_tables) = existing_derived(module)?;
     let pre = format!("crate::{rel}::");
     let mut tys: Vec<Ty> = Vec::new();
     // Each kind marker: its type parameters, derives, and source (kept whole for a type whose
@@ -1302,7 +1537,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     tr.field,
                     ty_text(&tr.ty, &pre)
                 );
-                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
+                let _ = writeln!(
+                    body,
+                    "{}",
+                    with_export_overrides(item, &existing, &elim_tables)?
+                );
             }
             Ty::Struct(s) => {
                 count += 1;
@@ -1412,7 +1651,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{g} {{\n{fields}}}\n",
                     s.name
                 );
-                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
+                let _ = writeln!(
+                    body,
+                    "{}",
+                    with_export_overrides(item, &existing, &elim_tables)?
+                );
                 tests.push_str(&struct_test(s, &pre));
             }
             Ty::Inductive(d) => {
@@ -1549,7 +1792,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     "#[lean_obj::lean_enum({opts})]\n{derives}pub enum {}{g} {{\n{variants}}}\n",
                     d.name
                 );
-                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
+                let _ = writeln!(
+                    body,
+                    "{}",
+                    with_export_overrides(item, &existing, &elim_tables)?
+                );
                 tests.push_str(&inductive_test(d, &pre));
             }
             Ty::Enum(e) => {
@@ -1591,7 +1838,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     "#[lean_obj::lean_enum({:?})]\n{derives}pub enum {} {{\n{variants}}}\n",
                     e.lean, e.name
                 );
-                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
+                let _ = writeln!(
+                    body,
+                    "{}",
+                    with_export_overrides(item, &existing, &elim_tables)?
+                );
                 tests.push_str(&enum_test(e));
             }
         }

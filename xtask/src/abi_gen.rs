@@ -6807,6 +6807,24 @@ fn derived_exports(
         if !seen.insert(decl.clone()) {
             continue;
         }
+        // An eliminator the derive defines in lean-types (spec 016 FR69): its crate's section
+        // names the module.
+        if let Some((rel, true)) = covered.get(&decl)
+            && let Some(module) = tdb.module_of(&decl)
+            && let Some(c) = owners
+                .get(&module)
+                .cloned()
+                .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            && let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c)
+        {
+            derived_lines
+                .entry(c)
+                .or_default()
+                .entry(format!("derived ::lean_types::{rel}"))
+                .or_default()
+                .push(decl.clone());
+            continue;
+        }
         let aux = aux_module.get(&decl).cloned();
         if emitted.contains(&decl)
             || hand_ported.contains(&decl)

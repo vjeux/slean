@@ -193,12 +193,16 @@ impl Parse for ItemHead {
     }
 }
 
-/// `Lean.instBEqMessageSeverity.beq` → `lean_inst_beq_message_severity_beq`.
+/// `Lean.instBEqMessageSeverity.beq` → `lean_inst_beq_message_severity_beq`; a character
+/// outside ASCII is its code point (`cooper₁` → `cooper_u2081`, apart from `cooper`).
 pub fn snake(decl: &str) -> String {
     let mut s = String::new();
     let mut prev_lower = false;
     for c in decl.chars() {
-        if c.is_ascii_alphanumeric() {
+        if !c.is_ascii() {
+            s.push_str(&format!("_u{:x}_", c as u32));
+            prev_lower = false;
+        } else if c.is_ascii_alphanumeric() {
             if c.is_ascii_uppercase() {
                 if prev_lower {
                     s.push('_');
@@ -245,10 +249,9 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         return Ok(Vec::new());
     };
     let head: ItemHead = head.parse_args()?;
-    // Parametric types and one-field structures keep abi-gen's functions (FR69's later steps).
-    if !generics.params.is_empty() || head.trivial {
-        return Ok(Vec::new());
-    }
+    // Parametric types and one-field structures keep abi-gen's instances (FR69's later steps);
+    // a parametric type's eliminators are the derive's (its parameters are erased).
+    let instances = generics.params.is_empty() && !head.trivial;
     // An enumeration: an enum of nullary constructors not marked an inductive or a structure.
     let enum_repr = match enumeration {
         Some(Some(n)) if !head.inductive && !head.structure => Some(if n < 1 << 8 {
@@ -280,7 +283,7 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
     };
     let mut out = Vec::new();
     for (_, class, method) in derives {
-        if o.skip.iter().any(|c| c == class) {
+        if !instances || o.skip.iter().any(|c| c == class) {
             continue;
         }
         let inst =
@@ -310,7 +313,281 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         };
         cx.emit(&mut out);
     }
+    // The eliminators Lean generates for a type of several constructors (`T.c.elim`,
+    // `T.ctorElim`: `Lean.Meta.Constructions.CtorElim`), unless `skip(Elim)`.
+    if let syn::Item::Enum(e) = item
+        && e.variants.len() > 1
+        && !head.structure
+        && !o.skip.iter().any(|c| c == "Elim")
+    {
+        elims(
+            &head.lean,
+            enum_repr.is_some(),
+            o.borrowed.iter().any(|c| c == "Elim"),
+            e,
+            &mut out,
+        )?;
+    }
     Ok(out)
+}
+
+/// `name` with `suffix` appended, before a hygienic name's macro scopes (`._@.`), as Lean's
+/// `Name.append` keeps them last.
+fn scoped(name: &str, suffix: &str) -> String {
+    match name.find("._@.") {
+        Some(i) => format!("{}.{suffix}{}", &name[..i], &name[i..]),
+        None => format!("{name}.{suffix}"),
+    }
+}
+
+/// `OfFormatWithInfos` → `ofFormatWithInfos`.
+fn lower_first(v: &str) -> String {
+    let mut cs = v.chars();
+    match cs.next() {
+        Some(c) => c.to_lowercase().chain(cs).collect(),
+        None => String::new(),
+    }
+}
+
+/// One stored field as an eliminator passes it to its continuation: an object field, a scalar
+/// boxed as a scalar (`acc`, offset), a scalar boxed in an object (`Boxed<T>`), a `USize` slot.
+#[derive(Debug, PartialEq)]
+pub enum ElimVal {
+    Obj(usize),
+    Small(&'static str, usize),
+    Boxed(&'static str, usize),
+    USize(usize),
+}
+
+/// The Lean constructor (last component) a variant is (`#[lean("..")]`, else its name with a lower
+/// case first letter), as `#[lean_enum]` reads it.
+fn variant_short(v: &syn::Variant) -> syn::Result<String> {
+    let mut short = None;
+    for a in v.attrs.iter().filter(|a| a.path().is_ident("lean")) {
+        a.parse_args_with(|input: ParseStream| {
+            while !input.is_empty() {
+                if input.peek(LitStr) {
+                    short = Some(input.parse::<LitStr>()?.value());
+                } else {
+                    // `fn = name`.
+                    input.parse::<Token![fn]>()?;
+                    input.parse::<Token![=]>()?;
+                    let _: Ident = input.parse()?;
+                }
+                if !input.is_empty() {
+                    input.parse::<Token![,]>()?;
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(short.unwrap_or_else(|| lower_first(&v.ident.to_string())))
+}
+
+/// The values an eliminator passes for a variant's stored fields, in Lean's order: each field's
+/// place by lean-layout, from its type as `#[lean_struct]` reads it (`#[lean(scalar = R)]` for an
+/// enumeration).
+pub fn elim_vals(fields: &syn::Fields) -> syn::Result<Vec<ElimVal>> {
+    use lean_layout::{FieldKind, Place};
+    let mut kinds = Vec::new();
+    let mut boxing = Vec::new();
+    for f in fields.iter() {
+        let mut scalar = None;
+        for a in f.attrs.iter().filter(|a| a.path().is_ident("lean")) {
+            a.parse_args_with(|input: ParseStream| {
+                while !input.is_empty() {
+                    if input.peek(LitStr) {
+                        input.parse::<LitStr>()?;
+                    } else {
+                        let _k: Ident = input.parse()?;
+                        input.parse::<Token![=]>()?;
+                        scalar = Some(input.parse::<Ident>()?.to_string());
+                    }
+                    if !input.is_empty() {
+                        input.parse::<Token![,]>()?;
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        let ty = match &f.ty {
+            syn::Type::Path(p) if p.qself.is_none() => p
+                .path
+                .get_ident()
+                .map(|i| i.to_string())
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        let (kind, b): (FieldKind, Option<(bool, &'static str)>) =
+            match scalar.as_deref().unwrap_or(ty.as_str()) {
+                "bool" | "u8" | "i8" => (FieldKind::Scalar(1), Some((false, "u8"))),
+                "u16" | "i16" => (FieldKind::Scalar(2), Some((false, "u16"))),
+                "u32" | "i32" => (FieldKind::Scalar(4), Some((false, "u32"))),
+                "f32" => (FieldKind::Scalar(4), Some((true, "f32"))),
+                "u64" | "i64" => (FieldKind::Scalar(8), Some((true, "u64"))),
+                "f64" => (FieldKind::Scalar(8), Some((true, "f64"))),
+                "usize" | "isize" => (FieldKind::USize, None),
+                _ => (FieldKind::Object, None),
+            };
+        kinds.push(kind);
+        boxing.push(b);
+    }
+    let l = lean_layout::layout(&kinds).map_err(|e| syn::Error::new(Span::call_site(), e))?;
+    Ok(l.places
+        .iter()
+        .zip(boxing)
+        .map(|(p, b)| match (p, b) {
+            (Place::Object(i), _) => ElimVal::Obj(*i),
+            (Place::USize { index, .. }, _) => ElimVal::USize(*index),
+            (Place::Scalar { offset, .. }, Some((true, t))) => ElimVal::Boxed(t, *offset),
+            (Place::Scalar { offset, .. }, Some((false, acc))) => ElimVal::Small(acc, *offset),
+            (Place::Scalar { offset, .. }, None) => ElimVal::Small("u8", *offset),
+        })
+        .collect())
+}
+
+/// The eliminators of `e` (Lean name `lean`): `T.c.elim` per constructor and `T.ctorElim`, as
+/// Lean's IR has them. An enumeration's return their continuation (`k`, borrowed); an
+/// inductive's case on the value (owned, or borrowed with `borrowed(Elim)`) and apply the
+/// continuation (owned) to the constructor's fields, a nullary constructor's being `k` itself.
+/// Each is generic over the runtime, then over its arguments' types, as abi-gen's were.
+fn elims(
+    lean: &str,
+    enumeration: bool,
+    borrowed: bool,
+    e: &syn::ItemEnum,
+    out: &mut Vec<DerivedExport>,
+) -> syn::Result<()> {
+    let value = quote!(::lean_obj::Value);
+    let obj = quote!(::lean_obj::Obj);
+    let mut arms = TokenStream::new();
+    let mut shorts = Vec::new();
+    for (tag, v) in e.variants.iter().enumerate() {
+        shorts.push(variant_short(v)?);
+        if enumeration {
+            continue;
+        }
+        let vals = elim_vals(&v.fields)?;
+        let lit = proc_macro2::Literal::usize_unsuffixed;
+        let arm = if vals.is_empty() {
+            quote!(k)
+        } else {
+            let args = vals.iter().map(|val| match val {
+                ElimVal::Obj(i) => {
+                    let i = lit(*i);
+                    quote!(x.ctor().expect("a constructor").field(#i).clone())
+                }
+                ElimVal::Small(acc, off) => {
+                    let (acc, off) = (Ident::new(acc, Span::call_site()), lit(*off));
+                    quote!(#obj::boxed(x.ctor().expect("a constructor").#acc(#off) as usize))
+                }
+                ElimVal::Boxed(t, off) => {
+                    let (t, off) = (Ident::new(t, Span::call_site()), lit(*off));
+                    quote!(#value::into_obj(<::lean_types::Boxed<#t> as ::lean_types::BoxedApi<#t>>::new(
+                        x.ctor().expect("a constructor").#t(#off),
+                    )))
+                }
+                ElimVal::USize(i) => {
+                    let i = lit(*i);
+                    quote!(#value::into_obj(
+                        <::lean_types::Boxed<usize> as ::lean_types::BoxedApi<usize>>::new(
+                            x.ctor().expect("a constructor").usize(#i),
+                        )
+                    ))
+                }
+            });
+            quote!(<::lean_obj::closure::Closure as #value>::cast_ref(&k).apply(vec![#(#args),*]))
+        };
+        let tag = proc_macro2::Literal::usize_unsuffixed(tag);
+        arms.extend(quote!(#tag => #arm,));
+    }
+    let case = |x: &Ident, k: &Ident| {
+        let hold = if borrowed {
+            quote!(let x: &#obj = #value::as_obj(#x);)
+        } else {
+            quote!(let x: #obj = #value::into_obj(#x);)
+        };
+        quote!({
+            #hold
+            let k: #obj = #value::into_obj(#k);
+            match x.unbox().unwrap_or_else(|| usize::from(x.tag().expect("an object"))) {
+                #arms
+                _ => unreachable!("a constructor of the type"),
+            }
+        })
+    };
+    let push = |out: &mut Vec<DerivedExport>,
+                decl: String,
+                sig: syn::Signature,
+                extra: usize,
+                body: TokenStream| {
+        let rust = sig.ident.clone();
+        out.push(DerivedExport {
+            lean: decl.clone(),
+            kind: DerivedKind::Fn { rust, extra },
+            sig,
+            args: ExportArgs {
+                lean: decl.clone(),
+                ..ExportArgs::default()
+            },
+            body,
+            doc: format!("`{decl}`: an eliminator (spec 016 FR69)."),
+        });
+    };
+    let t2 = if borrowed { quote!(&A2) } else { quote!(A2) };
+    let t3 = if borrowed { quote!(&A3) } else { quote!(A3) };
+    for short in &shorts {
+        let decl = scoped(lean, &format!("{short}.elim"));
+        let f = format_ident!("{}", snake(&decl));
+        if enumeration {
+            push(
+                out,
+                decl,
+                syn::parse_quote!(fn #f<R, A2, A4: #value>(_x_2: A2, x_4: &A4) -> #obj),
+                2,
+                quote!({ #value::as_obj(x_4).clone() }),
+            );
+        } else {
+            let (x, k) = (format_ident!("x_2"), format_ident!("x_4"));
+            push(
+                out,
+                decl,
+                syn::parse_quote!(fn #f<R, A2: #value, A4: #value>(x_2: #t2, x_4: A4) -> #obj),
+                2,
+                case(&x, &k),
+            );
+        }
+    }
+    let decl = scoped(lean, "ctorElim");
+    // `T.ctor.elim` (a constructor named `ctor`) takes `T.ctorElim`'s Rust name.
+    let f = if shorts.iter().any(|s| s == "ctor") {
+        format_ident!("{}_idx", snake(&decl))
+    } else {
+        format_ident!("{}", snake(&decl))
+    };
+    if enumeration {
+        push(
+            out,
+            decl,
+            syn::parse_quote!(
+                fn #f<R, A2: #value, A3, A5: #value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> #obj
+            ),
+            3,
+            quote!({ #value::as_obj(x_5).clone() }),
+        );
+    } else {
+        let (x, k) = (format_ident!("x_3"), format_ident!("x_5"));
+        push(
+            out,
+            decl,
+            syn::parse_quote!(
+                fn #f<R, A2: #value, A3: #value, A5: #value>(_x_2: &A2, x_3: #t3, x_5: A5) -> #obj
+            ),
+            3,
+            case(&x, &k),
+        );
+    }
+    Ok(())
 }
 
 struct Cx<'a> {
@@ -699,8 +976,19 @@ mod tests {
                 "Lean.instBEqMessageSeverity",
                 "Lean.instInhabitedMessageSeverity.default",
                 "Lean.instInhabitedMessageSeverity",
+                "Lean.MessageSeverity.information.elim",
+                "Lean.MessageSeverity.warning.elim",
+                "Lean.MessageSeverity.error.elim",
+                "Lean.MessageSeverity.ctorElim",
             ]
         );
+        // An enumeration's eliminators return their continuation.
+        let sig = &e[11].sig;
+        assert_eq!(
+            quote::quote!(#sig).to_string().replace(' ', ""),
+            "fnlean_message_severity_ctor_elim<R,A2:::lean_obj::Value,A3,A5:::lean_obj::Value>(_x_2:&A2,_x_3:A3,x_5:&A5)->::lean_obj::Obj"
+        );
+        assert!(matches!(e[11].kind, DerivedKind::Fn { extra: 3, .. }));
         let beq = &e[4];
         assert!(
             matches!(&beq.kind, DerivedKind::Fn { rust, extra: 0 } if rust == "lean_inst_beq_message_severity_beq")
@@ -728,8 +1016,74 @@ mod tests {
         assert!(matches!(e[7].kind, DerivedKind::Fn { .. }));
     }
 
+    /// spec 016 FR69: an inductive's eliminators case on the value and apply the continuation to
+    /// the constructor's stored fields in Lean's order, objects and scalars boxed as Lean's IR
+    /// boxes them; a nullary constructor's arm is the continuation itself; `borrowed(Elim)`
+    /// borrows the value, `skip(Elim)` leaves them out.
+    #[test]
+    fn an_inductive_s_eliminators_apply_the_continuation_to_its_fields() {
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lean.Foo")]
+            pub enum Foo {
+                Leaf,
+                Node { size: u64, flag: bool, left: Foo, #[lean(scalar = u8)] sev: MessageSeverity, idx: usize },
+                #[lean("ofNat")]
+                Nat(lean_obj::Nat),
+            }
+        };
+        let e = exports(&item).unwrap();
+        let names: Vec<&str> = e.iter().map(|x| x.lean.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Lean.Foo.leaf.elim",
+                "Lean.Foo.node.elim",
+                "Lean.Foo.ofNat.elim",
+                "Lean.Foo.ctorElim"
+            ]
+        );
+        let body = e[1].body.to_string().replace(' ', "");
+        assert!(body.contains("0=>k,"), "{body}");
+        // `left` is object 0, `idx` USize slot 0, then the scalars past it: `size` 8 bytes at 8,
+        // `flag` and `sev` bytes 16 and 17.
+        assert!(
+            body.contains(
+                "1=><::lean_obj::closure::Closureas::lean_obj::Value>::cast_ref(&k).apply(vec![::lean_obj::Value::into_obj(<::lean_types::Boxed<u64>as::lean_types::BoxedApi<u64>>::new(x.ctor().expect(\"aconstructor\").u64(8),)),::lean_obj::Obj::boxed(x.ctor().expect(\"aconstructor\").u8(16)asusize),x.ctor().expect(\"aconstructor\").field(0).clone(),::lean_obj::Obj::boxed(x.ctor().expect(\"aconstructor\").u8(17)asusize),::lean_obj::Value::into_obj(<::lean_types::Boxed<usize>as::lean_types::BoxedApi<usize>>::new(x.ctor().expect(\"aconstructor\").usize(0),))])"
+            ),
+            "{body}"
+        );
+        assert!(
+            body.contains("letx:::lean_obj::Obj=::lean_obj::Value::into_obj(x_2);"),
+            "{body}"
+        );
+        let sig = &e[3].sig;
+        assert_eq!(
+            quote::quote!(#sig).to_string().replace(' ', ""),
+            "fnlean_foo_ctor_elim<R,A2:::lean_obj::Value,A3:::lean_obj::Value,A5:::lean_obj::Value>(_x_2:&A2,x_3:A3,x_5:A5)->::lean_obj::Obj"
+        );
+        let borrowed: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lean.Foo")]
+            #[lean(borrowed(Elim))]
+            pub enum Foo { Leaf, Nat(lean_obj::Nat) }
+        };
+        let e = exports(&borrowed).unwrap();
+        assert!(
+            e[0].body
+                .to_string()
+                .replace(' ', "")
+                .contains("letx:&::lean_obj::Obj=::lean_obj::Value::as_obj(x_2);")
+        );
+        let skipped: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lean.Foo")]
+            #[lean(skip(Elim))]
+            pub enum Foo { Leaf, Nat(lean_obj::Nat) }
+        };
+        assert!(exports(&skipped).unwrap().is_empty());
+    }
+
     /// spec 016 FR69: an object's comparison borrows its arguments; the overrides name the
-    /// instance and change how a method takes its value; a parametric type exports nothing yet.
+    /// instance and change how a method takes its value; a parametric type's instances stay
+    /// abi-gen's for now, its eliminators are the derive's.
     #[test]
     fn overrides_and_parametric_types() {
         let item: syn::Item = syn::parse_quote! {
@@ -750,6 +1104,24 @@ mod tests {
             pub struct BaseMessage<T0> { data: T0 }
         };
         assert!(exports(&generic).unwrap().is_empty());
+        let generic_enum: syn::Item = syn::parse_quote! {
+            #[lean_enum("Lean.Except")]
+            #[derive(LeanBEq)]
+            pub enum Except<T0, T1> { Error(T0), Ok(T1) }
+        };
+        let names: Vec<String> = exports(&generic_enum)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.lean)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Lean.Except.error.elim",
+                "Lean.Except.ok.elim",
+                "Lean.Except.ctorElim"
+            ]
+        );
         assert_eq!(
             snake("Lean.instBEqMessageSeverity.beq"),
             "lean_inst_beq_message_severity_beq"

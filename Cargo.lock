@@ -739,6 +739,7 @@ dependencies = [
 name = "lean-export-abi"
 version = "0.0.0"
 dependencies = [
+ "lean-layout",
  "proc-macro2",
  "quote",
  "syn",
