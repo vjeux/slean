@@ -1363,11 +1363,25 @@ thread_local! {
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
 static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
 
+/// The stores of the checks that load theorems' values (a rejection checked again, [`check`]),
+/// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
+/// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
+static KNOWNS_THEOREMS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
-    let mut known = free.unwrap_or_else(|| Known::new(false));
+    with_known_in(&KNOWNS, false, f)
+}
+
+/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`.
+fn with_known_in<T>(
+    pool: &Mutex<Vec<Known>>,
+    theorems: bool,
+    f: impl FnOnce(&mut Known) -> T,
+) -> T {
+    let free = pool.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let mut known = free.unwrap_or_else(|| Known::new(theorems));
     let r = f(&mut known);
     if known.too_big() {
         if let Some(t) = log_all() {
@@ -1378,7 +1392,7 @@ fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
             ));
         }
     } else {
-        KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).push(known);
+        pool.lock().unwrap_or_else(|e| e.into_inner()).push(known);
     }
     r
 }
@@ -1448,7 +1462,9 @@ pub fn check(env: &Environment, d: &Obj) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => check_with(&mut Known::new(true), env, d, kind),
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
+            check_with(known, env, d, kind)
+        }),
         v => v,
     }
 }
@@ -2383,15 +2399,7 @@ fn reset_for(known: &mut Known, env: &Environment) {
     // holds without asking the environment for it, so an environment of other imports (another
     // `importModules` or `mkEmptyEnvironment`: the REPL, a program's own environments) starts
     // afresh (spec 014 FR15).
-    let imports = env.imports_identity();
-    if !known
-        .imports
-        .as_ref()
-        .is_some_and(|i| i.get().ptr_eq(&imports))
-    {
-        *known = Known::new(known.theorems);
-        known.imports = Some(lean_obj::Shared::new(imports));
-    }
+    adopt_imports(known, env.imports_identity());
     // This file's constants the last check decoded go ([`Dec::bring`]): the environment of this
     // one may hold others under their names, which are loaded when needed.
     if !known.locals.is_empty() {
@@ -2401,6 +2409,21 @@ fn reset_for(known: &mut Known, env: &Environment) {
             }
         }
         known.builtins = false;
+    }
+}
+
+/// `known` for an environment of `imports` (`Environment::imports_identity`): as it is for its
+/// own imports, afresh for others. A new store takes them as its own (spec 014 FR15): making
+/// another one for it dropped the new one's tables, a store made and dropped for nothing each
+/// time a store was made (14 of a Mathlib-heavy file's 24, perf-daemon).
+fn adopt_imports(known: &mut Known, imports: Obj) {
+    match &known.imports {
+        Some(i) if i.get().ptr_eq(&imports) => {}
+        None => known.imports = Some(lean_obj::Shared::new(imports)),
+        Some(_) => {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(imports));
+        }
     }
 }
 
@@ -3327,5 +3350,19 @@ mod tests {
             .keep
             .extend((0..=KEPT_MAX).map(|_| lean_obj::Shared::new(Obj::boxed(0))));
         assert!(known.too_big());
+    }
+
+    /// spec 014 FR15: a new store takes the imports of its first check as its own, not made
+    /// again for them; a store meeting other imports starts afresh.
+    #[test]
+    fn a_new_store_serves_its_first_imports_as_it_is() {
+        let mut known = Known::new(false);
+        known.next_serial = 5;
+        adopt_imports(&mut known, Obj::boxed(1));
+        assert_eq!(known.next_serial, 5, "the new store is kept");
+        adopt_imports(&mut known, Obj::boxed(1));
+        assert_eq!(known.next_serial, 5, "the same imports");
+        adopt_imports(&mut known, Obj::boxed(2));
+        assert_eq!(known.next_serial, 0, "other imports: afresh");
     }
 }

@@ -20,6 +20,10 @@ const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
 /// zeroed.
 pub(crate) struct Chunked<T: Copy> {
     chunks: Box<[AtomicPtr<T>]>,
+    /// One past the last slot of `chunks` that may hold a chunk: what [`Drop`] scans. Scanning all
+    /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
+    /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
+    used: AtomicUsize,
     /// The chunks point into memory owned elsewhere (a mapped file): never freed here.
     mapped: bool,
     /// Null, or one zeroed block holding the first `region_chunks` chunks
@@ -57,6 +61,7 @@ impl<T: Copy> Chunked<T> {
     pub(crate) fn new() -> Self {
         Chunked {
             chunks: null_table(MAX_CHUNKS),
+            used: AtomicUsize::new(0),
             mapped: false,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
@@ -77,6 +82,7 @@ impl<T: Copy> Chunked<T> {
         }
         Chunked {
             chunks: v,
+            used: AtomicUsize::new((len as usize).div_ceil(CHUNK)),
             mapped: true,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
@@ -138,6 +144,7 @@ impl<T: Copy> Chunked<T> {
             return;
         }
         self.region_chunks.store(k, Ordering::Release);
+        self.used.fetch_max(k, Ordering::AcqRel);
         for (i, cell) in self.chunks.iter().take(k).enumerate() {
             // A chunk allocated already stays where it is (outside the block).
             let _ = cell.compare_exchange(
@@ -210,7 +217,11 @@ impl<T: Copy> Chunked<T> {
             }
             match cell.compare_exchange(ptr::null_mut(), fresh, Ordering::AcqRel, Ordering::Acquire)
             {
-                Ok(_) => c = fresh,
+                Ok(_) => {
+                    self.used
+                        .fetch_max((i >> CHUNK_BITS) as usize + 1, Ordering::AcqRel);
+                    c = fresh
+                }
                 Err(existing) => {
                     // SAFETY: `fresh` was allocated above with this layout.
                     unsafe { alloc::dealloc(fresh as *mut u8, Self::layout()) };
@@ -271,7 +282,8 @@ impl<T: Copy> Drop for Chunked<T> {
         if self.mapped {
             return;
         }
-        for c in self.chunks.iter() {
+        let used = *self.used.get_mut();
+        for c in self.chunks[..used].iter() {
             let p = c.load(Ordering::Acquire);
             if !p.is_null() && !self.in_region(p) {
                 // SAFETY: allocated by `slot` with this layout.
@@ -331,6 +343,52 @@ mod tests {
     }
 
     /// spec 014 FR8: a table of chunk pointers is allocated zeroed, not written, so it takes memory
+    /// spec 014 FR8: dropping a table reads only the chunk slots it used: 400 tables with one
+    /// chunk each fault fewer than 4 pages each in their drop (reading all 32,768 slots faulted
+    /// the table's 64 pages, perf-daemon's Mathlib-heavy file).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn dropping_a_table_reads_only_the_slots_it_used() {
+        if std::env::var_os("SLEAN_INTERNAL_TERM_TABLE_PROBE").is_none() {
+            let name = "chunked::tests::dropping_a_table_reads_only_the_slots_it_used";
+            let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
+                .args(["--exact", name, "--test-threads=1", "--nocapture"])
+                .env("SLEAN_INTERNAL_TERM_TABLE_PROBE", "1")
+                .output()
+                .expect("run the probe");
+            assert!(
+                out.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
+        fn minor_faults() -> u64 {
+            let stat = std::fs::read_to_string("/proc/self/stat").expect("stat");
+            // The fields after the command's closing parenthesis; minflt is the 10th field.
+            let rest = &stat[stat.rfind(')').expect("comm") + 2..];
+            rest.split_whitespace()
+                .nth(7)
+                .and_then(|s| s.parse().ok())
+                .expect("minflt")
+        }
+        let tables: Vec<Chunked<u64>> = (0..400)
+            .map(|i| {
+                let t = Chunked::new();
+                t.write(i, 1);
+                t
+            })
+            .collect();
+        let before = minor_faults();
+        drop(tables);
+        let faults = minor_faults() - before;
+        assert!(
+            faults < 400 * 4,
+            "dropping 400 tables faulted {faults} pages"
+        );
+    }
+
     /// only where a chunk pointer is stored: 1,600 tables (each kind of 200 stores; 400 MiB if
     /// written) leave the resident set within 64 MiB.
     #[cfg(target_os = "linux")]
