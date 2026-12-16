@@ -89,7 +89,7 @@ fn a_negative_natural_number_literal_is_the_references() {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
     };
-    let reference = run(&lean, NEGATIVE_LITERAL, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(NEGATIVE_LITERAL);
     let nbe = run(&lean, NEGATIVE_LITERAL, &[("SLEAN_KERNEL", "nbe".into())]);
     assert!(!nbe.contains("disagreement"), "{nbe}");
     assert_eq!(nbe, reference);
@@ -99,7 +99,7 @@ fn a_negative_natural_number_literal_is_the_references() {
 /// and logs no disagreement.
 fn the_references_output(file: &str) -> Option<String> {
     let lean = lean()?;
-    let reference = run(&lean, file, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(file);
     let nbe = run(&lean, file, &[("SLEAN_KERNEL", "nbe".into())]);
     assert!(!nbe.contains("disagreement"), "{nbe}");
     assert_eq!(nbe, reference);
@@ -152,7 +152,7 @@ fn unsafe_and_partial_declarations_are_the_fast_kernels() {
         UNSAFE_BLOCKS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, UNSAFE_BLOCKS, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(UNSAFE_BLOCKS);
     assert_eq!(nbe, reference);
     assert!(
         nbe.contains("true") && nbe.contains("seven' does not depend"),
@@ -184,11 +184,7 @@ fn unchecked_inductive_blocks_are_the_fast_kernels() {
         UNCHECKED_INDUCTIVES,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(
-        &lean,
-        UNCHECKED_INDUCTIVES,
-        &[("SLEAN_KERNEL", "ref".into())],
-    );
+    let reference = expected(UNCHECKED_INDUCTIVES);
     assert_eq!(nbe, reference);
     assert!(
         nbe.contains("Color.green") && nbe.contains("Tree.rec_1"),
@@ -229,7 +225,7 @@ fn kernel_queries_are_the_fast_kernels() {
         QUERIES,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
     );
-    let reference = run(&lean, QUERIES, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(QUERIES);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("Nat → Nat") && nbe.contains("true"), "{nbe}");
     let both = run(
@@ -277,7 +273,7 @@ fn rejections_are_reported_as_the_reference_reports_them() {
         EXCEPTIONS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", census.display()))],
     );
-    let reference = run(&lean, EXCEPTIONS, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(EXCEPTIONS);
     assert_eq!(nbe, reference);
     assert!(
         nbe.contains("function expected") && nbe.contains("invalid return type"),
@@ -315,9 +311,9 @@ fn an_environment_of_other_imports_starts_afresh() {
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.36.0's `type_checker.cpp` has it
 /// too): `Bool.true` is the constant of no universe levels. An export that declares a
-/// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: the reference kernel's
-/// shortcut for proofs by reflection compared the names alone (and so takes `Bool.true.{0}` for
-/// `Bool.true.{1}`, which proves `False`).
+/// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: a kernel whose shortcut
+/// for proofs by reflection compared the names alone (as the reference kernel's did) takes
+/// `Bool.true.{0}` for `Bool.true.{1}`, which proves `False`; leanchecker's kernel refuses it.
 #[test]
 fn a_bool_true_with_levels_is_not_bool_true() {
     let Some(lean) = lean() else {
@@ -333,7 +329,6 @@ fn a_bool_true_with_levels_is_not_bool_true() {
     let out = Command::new(&checker)
         .arg("--from-export")
         .arg(data("kernel_bool_true_levels.ndjson"))
-        .env("SLEAN_KERNEL", "ref")
         .env("PATH", path)
         .output()
         .expect("run leanchecker");
@@ -364,7 +359,7 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
         ANONYMOUS_NAME,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, ANONYMOUS_NAME, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(ANONYMOUS_NAME);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("expected identifier"), "{nbe}");
     for n in ["after_the_anonymous_one", "names_the_anonymous_one"] {
@@ -492,14 +487,33 @@ fn data(name: &str) -> PathBuf {
 }
 
 /// `lean`'s output on the test file, with `env` set.
+/// The output Lean's test suite expects of its test at `path`: its `.expected.out`, else none.
+fn lean_test_expected(path: &std::path::Path) -> String {
+    let mut p = path.as_os_str().to_owned();
+    p.push(".expected.out");
+    std::fs::read_to_string(p).unwrap_or_default()
+}
+
+/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.36.0's, run
+/// as [`run`] runs slean (from the file's directory, on its name), with the test's environment.
+fn expected(file: &str) -> String {
+    let p = data(file).with_extension("expected");
+    std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
 fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
     run_path(lean, &data(file), env)
 }
 
-/// `lean`'s output on the file at `path`, with `env` set.
+/// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
+/// (so its messages name the file as Lean's expected outputs do).
 fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
     let mut c = Command::new(lean);
-    c.arg(path);
+    if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
+        c.current_dir(dir).arg(name);
+    } else {
+        c.arg(path);
+    }
     for (k, v) in env {
         c.env(k, v);
     }
@@ -523,7 +537,7 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
         eprintln!("skipped: no {}", path.display());
         return;
     }
-    let reference = run_path(&lean, &path, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = lean_test_expected(&path);
     // Every `#guard_msgs` of the test passes: nothing is printed.
     assert!(reference.trim().is_empty(), "{reference}");
     let nbe = run_path(&lean, &path, &[("SLEAN_KERNEL", "nbe".into())]);
@@ -551,7 +565,7 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
             eprintln!("skipped: no {}", path.display());
             continue;
         }
-        let reference = run_path(&lean, &path, &[("SLEAN_KERNEL", "ref".into())]);
+        let reference = lean_test_expected(&path);
         for par in ["1", "0"] {
             let log = std::env::temp_dir().join(format!(
                 "slean-fast-kernel-structures-{}-{par}.log",
@@ -645,7 +659,7 @@ fn the_fast_kernel_checks_add_decl() {
     ] {
         assert!(text.contains(line), "no `{line}` in the log:\n{text}");
     }
-    let ref_out = run(&lean, ADD_DECL, &[("SLEAN_KERNEL", "ref".into())]);
+    let ref_out = expected(ADD_DECL);
     let reference = kernel_errors(&ref_out);
     assert_eq!(
         reference.len(),
@@ -808,7 +822,7 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         HEARTBEATS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, HEARTBEATS, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(HEARTBEATS);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("(kernel) deterministic timeout"), "{nbe}");
     assert!(nbe.contains("'fib_small' has type"), "{nbe}");
@@ -842,8 +856,15 @@ fn diagnostics_count_unfoldings_as_lean_does() {
         DIAGNOSTICS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, DIAGNOSTICS, &[("SLEAN_KERNEL", "ref".into())]);
-    assert_eq!(nbe, reference);
+    // The kernel's counters and messages, as Lean prints them (its elaborator's `[reduction]`
+    // counters are slean-meta's).
+    let kernel = |s: &str| -> Vec<String> {
+        s.lines()
+            .filter(|l| !l.contains("[reduction]"))
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(kernel(&nbe), kernel(&expected(DIAGNOSTICS)), "{nbe}");
     for line in [
         "[kernel] OfNat.ofNat ↦ 86",
         "[kernel] Nat.rec ↦ 80",
@@ -879,7 +900,7 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
         BIG_PROJECTIONS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, BIG_PROJECTIONS, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(BIG_PROJECTIONS);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("(P.mk 7 9).4294967297"), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
@@ -916,7 +937,7 @@ fn an_inductive_blocks_rejection_holds_its_declared_types() {
         EXCEPTION_ENV,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, EXCEPTION_ENV, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(EXCEPTION_ENV);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("Nat.succ (E2 → Nat)"), "{nbe}");
     assert!(nbe.contains("Nat.succ (E3 → Nat)"), "{nbe}");
@@ -949,14 +970,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
             ("SLEAN_LOG", format!("fast-kernel-all={}", log.display())),
         ],
     );
-    let reference = run(
-        &lean,
-        NAT_SIZE,
-        &[
-            ("LEAN_NAT_MAX_SIZE", "16".into()),
-            ("SLEAN_KERNEL", "ref".into()),
-        ],
-    );
+    let reference = expected(NAT_SIZE);
     assert_eq!(nbe, reference);
     for line in [
         "18446744073709551616",
@@ -992,7 +1006,7 @@ fn a_declaration_near_the_recursion_limit_is_the_ports() {
         DEPTH,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = run(&lean, DEPTH, &[("SLEAN_KERNEL", "ref".into())]);
+    let reference = expected(DEPTH);
     assert_eq!(nbe, reference);
     assert!(nbe.contains("(kernel) deep recursion detected"), "{nbe}");
     assert!(
