@@ -1761,6 +1761,20 @@ UInt64.modn = arith::init::data::u_int::basic::u_int64_modn
 USize.modn = arith::init::data::u_int::basic::u_size_modn
 USize.pow = arith::init::data::u_int::basic::u_size_pow
 instMinUSize._lam_0 = arith::init::data::u_int::basic::inst_min_usize_lam
+# Init.Data.Float.Float and Float32: the constants their swap computes, which reach Float.Model's
+# private closed terms in compiled code (perf-jit, Dec 16), and `repr`.
+# owns: Init.Data.Float.Float
+# owns: Init.Data.Float.Float32
+Float.nan = arith::init::data::float::float::nan
+Float.inf = arith::init::data::float::float::inf
+instInhabitedFloat = arith::init::data::float::float::inst_inhabited_float
+Float.repr = arith::init::data::float::float::repr
+Float.abs = arith::init::data::float::float::abs
+Float32.nan = arith::init::data::float::float32::nan
+Float32.inf = arith::init::data::float::float32::inf
+instInhabitedFloat32 = arith::init::data::float::float32::inst_inhabited_float32
+Float32.repr = arith::init::data::float::float32::repr
+Float32.abs = arith::init::data::float::float32::abs
 # Init.Data.UInt.BasicAux
 UInt8.toFin = arith::init::data::u_int::basic_aux::u_int8_to_fin
 UInt8.ofNatClamp = arith::init::data::u_int::basic_aux::u_int8_of_nat_clamp
@@ -4210,7 +4224,6 @@ Std.Internal.Parsec.instToStringError = gen_constants::c_l_std_internal_parsec_i
 Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat = gen_constants::c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat
 Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw = gen_constants::c_l_std_internal_parsec_string_instinputsigmastringposcharraw
 Std.Sat.AIG.Cache.empty._auto_1 = gen_constants::c_l_std_sat_aig_cache_empty_auto_1
-Std.Sat.AIG.empty._redArg = gen_constants::d_l_std_sat_aig_empty_redarg
 Std.Sat.AIG.toCNF.State.cast._redArg = gen_constants::d_l_std_sat_aig_tocnf_state_cast_redarg
 _private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg = gen_constants::d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg
 Std.instToStringCancellationReason = gen_constants::c_l_std_insttostringcancellationreason
