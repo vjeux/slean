@@ -1,7 +1,8 @@
 import Lean
 /-!
-spec 027 FR15: the Step 3 shadows (`SLEAN_DEBUG=whnf-core-shadow` and `whnf-shadow`) redo each
-outermost `whnfCore` and `whnf` on the reference checker under Meta's context and only count: a
+spec 027 FR15: the Step 3 shadows (`SLEAN_DEBUG=whnf-core-shadow`, `whnf-shadow` and
+`defeq-shadow`) redo each outermost `whnfCore`, `whnf` and `isDefEq` on the reference checker
+under Meta's context and only count: a
 file elaborates to the same messages with and without them. The file reduces matchers, auxiliary
 recursors, structural recursion, this file's constants, projections under `isDefEq`, `let`
 variables and instance projections. (The reference ignores the variable.)
@@ -52,6 +53,6 @@ def run (dbg : Option String) (file : System.FilePath) : IO String := do
   let file := dir / "Shadowed.lean"
   IO.FS.writeFile file src
   let plain ← run none file
-  let shadowed ← run (some "whnf-core-shadow,whnf-shadow") file
+  let shadowed ← run (some "whnf-core-shadow,whnf-shadow,defeq-shadow") file
   IO.print plain
   IO.println (if plain == shadowed then "same" else s!"differs:\n{shadowed}")
