@@ -3010,6 +3010,103 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
+    // 56. Lake's usage, version and help natively (spec 031 FR41): `lake`, `lake --version`, `lake
+    // -h`, `lake help` and `lake help <cmd>` for every command Lake has help for (and one it has
+    // not), `lake <cmd> --help` and `lake <cmd> -h` with leading options; each natively, with
+    // Lake's own output and exit code.
+    let hp = scratch.join("help");
+    std::fs::create_dir_all(&hp).map_err(|e| e.to_string())?;
+    let mut hp_wrong = Vec::new();
+    let hp_log = hp.join("native.log");
+    let hp_log_arg = format!("lake-native={}", hp_log.to_string_lossy());
+    let mut hp_cases: Vec<Vec<String>> = [
+        &[][..],
+        &["--version"],
+        &["-h"],
+        &["--help"],
+        &["help"],
+        &["help", "bogus"],
+        &["-v", "help", "exe"],
+        &["build", "--help"],
+        &["cache", "-h"],
+        &["--quiet", "test", "--help"],
+    ]
+    .iter()
+    .map(|c| c.iter().map(|s| s.to_string()).collect())
+    .collect();
+    for cmd in [
+        "new",
+        "init",
+        "build",
+        "check-build",
+        "query",
+        "update",
+        "upgrade",
+        "pack",
+        "unpack",
+        "upload",
+        "cache",
+        "test",
+        "check-test",
+        "lint",
+        "check-lint",
+        "clean",
+        "shake",
+        "comparator",
+        "check",
+        "script",
+        "scripts",
+        "run",
+        "serve",
+        "env",
+        "exe",
+        "exec",
+        "samply",
+        "lean",
+        "translate-config",
+    ] {
+        hp_cases.push(vec!["help".to_string(), cmd.to_string()]);
+    }
+    for case in &hp_cases {
+        let cmd: Vec<&str> = case.iter().map(String::as_str).collect();
+        let _ = std::fs::remove_file(&hp_log);
+        let native = run_in(
+            &hp,
+            &lake,
+            &cmd,
+            &[native_env[0], ("SLEAN_LOG", hp_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&hp_log).unwrap_or_default();
+        let own = run_in(
+            &hp,
+            &lake,
+            &cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            hp_wrong.push(format!(
+                "lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        56,
+        "lake's usage, version and help natively, as Lake's own (FR41)",
+        hp_wrong.is_empty(),
+        hp_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

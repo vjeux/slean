@@ -117,7 +117,30 @@ pub fn try_lake(args: &[String]) -> Lake {
 
 /// The native run's exit code, or why the invocation goes to Lean's Lake.
 fn try_native(args: &[String]) -> Result<i32, Delegated> {
+    // spec 031 FR41: Lake's usage and version (`lake`, `lake --version`), and the help `lake help
+    // [cmd]` and a `-h`/`--help` among the leading options print (Lake/CLI/Main.lean's `lake`).
+    if args.is_empty() || args == ["--version"] {
+        let text = if args.is_empty() {
+            super::help::usage()
+        } else {
+            super::help::ui_version_string()
+        };
+        println!("{text}");
+        log_native(args);
+        return Ok(0);
+    }
     let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
+    if inv.opts.wants_help || inv.command.as_deref() == Some("help") {
+        let text = match (inv.command.as_deref(), inv.opts.wants_help) {
+            (None, _) => super::help::usage(),
+            (Some(cmd), true) => super::help::help(cmd),
+            // `lake.help`: the help of its first argument (`takeArgD ""`), the rest unread.
+            (Some(_), false) => super::help::help(inv.args.first().map_or("", |a| a.as_str())),
+        };
+        println!("{text}");
+        log_native(args);
+        return Ok(0);
+    }
     if inv.command.as_deref() == Some("env")
         && inv.opts.other.is_empty()
         && !inv.opts.wants_help

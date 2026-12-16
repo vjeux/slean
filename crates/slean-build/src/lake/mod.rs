@@ -14,6 +14,7 @@ pub mod describe_cache;
 pub mod exe;
 #[cfg(unix)]
 pub mod fork_server;
+pub mod help;
 /// spec 030 FR29: no fork-server off Unix (no `fork`): every module job runs in a fresh process.
 #[cfg(not(unix))]
 pub mod fork_server {
