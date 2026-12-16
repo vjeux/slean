@@ -111,6 +111,7 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
 /// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
 #[allow(unreachable_code)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
+    slean_version::if_4_35! { if true { return held_4_35_solvers_check_q(g); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
     slean_version::if_ge_4_37! {
         return crate::solvers_v437::solvers_check_q(g);
@@ -676,3 +677,12 @@ pub fn default_action_lam(
         .call(m, vec![goal])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Solvers.check?` on v4.35: its compiled original.
+        fn held_4_35_solvers_check_q(g: & mut GoalM < '_ >) -> Res < LOption < LArray < Nat > > > = "l_Lean_Meta_Grind_Solvers_check_x3f"(g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

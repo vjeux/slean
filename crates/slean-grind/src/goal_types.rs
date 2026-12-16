@@ -453,6 +453,7 @@ fn push_new_fact_el(g: &mut GoalM<'_>, el: lean_types::lean::meta::tactic::grind
 
 /// `pushEqCore lhs rhs proof isHEq`: an equality queued for processing (checked in debug mode).
 pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_push_eq_core(g, lhs, rhs, proof, is_heq).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if grind_ctx(g).debug() {
         if !already_internalized(g, &lhs)? {
             return throw_error(
@@ -1088,3 +1089,12 @@ pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
 pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
     inst_inhabited_goal_m_red_arg()
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.pushEqCore` on v4.35: its compiled original.
+        fn held_4_35_push_eq_core(g: & mut GoalM < '_ >, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_pushEqCore"(lhs, rhs, proof, is_heq, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

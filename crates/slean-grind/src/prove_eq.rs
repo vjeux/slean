@@ -305,6 +305,7 @@ fn try_abstract(g: &mut GoalM<'_>, lhs0: Expr, rhs0: Expr) -> Res<Option<Expr>> 
 /// `proveEq? lhs rhs abstract`: a proof of `lhs = rhs` from congruence closure and propagation,
 /// leaving the goal unchanged.
 pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> Res<LOption<Expr>> {
+    slean_version::if_4_35! { if true { return held_4_35_prove_eq_q(g, lhs, rhs, abstract_); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (l2, r2) = (lhs.clone(), rhs.clone());
     trace(g, CLS.get(), |_| {
         Ok(m!("(", l2.clone(), ") = (", r2.clone(), ")"))
@@ -339,6 +340,7 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
 
 /// `proveHEq? lhs rhs`: as `proveEq?`, for `lhs ≍ rhs`.
 pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>> {
+    slean_version::if_4_35! { if true { return held_4_35_prove_heq_q(g, lhs, rhs); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if crate::goal_types::already_internalized(g, &lhs)? && already_internalized(g, &rhs)? {
         if crate::goal_types::is_eqv(g, &lhs, &rhs)? {
             return Ok(LOption::some(crate::proof::mk_heq_proof(g, lhs, rhs)?));
@@ -355,3 +357,14 @@ pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>
         Ok(LOption::some(crate::proof::mk_heq_proof(g, lhs, rhs)?))
     })
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.proveEq?` on v4.35: its compiled original.
+        fn held_4_35_prove_eq_q(g: & mut GoalM < '_ >, lhs: Expr, rhs: Expr, abstract_: bool) -> Res < LOption < Expr > > = "l_Lean_Meta_Grind_proveEq_x3f"(lhs, rhs, abstract_, g..10);
+        /// `Lean.Meta.Grind.proveHEq?` on v4.35: its compiled original.
+        fn held_4_35_prove_heq_q(g: & mut GoalM < '_ >, lhs: Expr, rhs: Expr) -> Res < LOption < Expr > > = "l_Lean_Meta_Grind_proveHEq_x3f"(lhs, rhs, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

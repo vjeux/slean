@@ -218,6 +218,7 @@ pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> 
 /// `processInv e inst a` (private): for `e = a⁻¹`, `a * a⁻¹ = 1` when `a` is a numeral, otherwise
 /// `if a = 0 then a⁻¹ = 0 else a * a⁻¹ = 1`.
 pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_process_inv(m, e, inst, a).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !is_inv_inst(m, inst)? {
         return Ok(());
     }
@@ -391,6 +392,7 @@ pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 
 /// `internalize e parent?`: the ring solver's internalization hook.
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_internalize(g, e, parent).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // v4.37 holds CommRing's ports and its solver extension's registration (ports-compat.txt), so
     // this port does not run there (no `if_ge_4_37!` dispatch needed).
     if !config(g).ring() {
@@ -524,3 +526,14 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
         Ok(())
     }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.internalize` on v4.35: its compiled original.
+        fn held_4_35_internalize(g: & mut GoalM < '_ >, e: Expr, parent: LOption < Expr >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_internalize"(e, parent, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processInv` on v4.35: its compiled original.
+        fn held_4_35_process_inv(m: & mut RingM < '_ >, e: Expr, inst: & Expr, a: Expr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize_0__Lean_Meta_Grind_Arith_CommRing_processInv"(e, inst, a, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

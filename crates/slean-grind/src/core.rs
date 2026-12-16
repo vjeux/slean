@@ -160,6 +160,7 @@ pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 
 /// `isCongrRelevant parent` (private): an application other than a match condition, or an arrow.
 pub fn is_congr_relevant(parent: &Expr) -> bool {
+    slean_version::if_4_35! { if true { return held_4_35_is_congr_relevant(parent); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     match parent.view() {
         ExprView::App { .. } => !crate::util::is_match_cond(parent),
         ExprView::ForallE { body, .. } => body.loose_bvar_range() == 0,
@@ -471,6 +472,7 @@ fn add_eq_go(
 /// into the larger, interpreted values and constructors kept as roots), with the conflicts it
 /// reveals (`True = False`, distinct values, constructors).
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_add_eq_step(g, lhs, rhs, proof, is_heq).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // v4.37's re-read `rhsRoot` and `mergeTerms … heqProofs` are gated in `add_eq_go`
     // (`if_else_ge_4_37!`).
     let lhs_node = get_enode(g, &lhs)?;
@@ -717,6 +719,7 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `addEqCore lhs rhs proof isHEq` (private).
 pub fn add_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_add_eq_core(g, lhs, rhs, proof, is_heq).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     add_eq_step(g, lhs, rhs, proof, is_heq)?;
     process_to_do(g)
 }
@@ -831,6 +834,7 @@ fn go_eq(
 
 /// `add fact proof generation`: a fact asserted after the queue is drained.
 pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_add(g, fact, proof, generation).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if expr_is_true(&fact) {
         return Ok(());
     }
@@ -1203,3 +1207,18 @@ pub fn get_fun_with_given_domain_q(lams: &lean_obj::LArray<Expr>, d: &Expr) -> L
     }
     LOption::none()
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.add` on v4.35: its compiled original.
+        fn held_4_35_add(g: & mut GoalM < '_ >, fact: Expr, proof: Expr, generation: Nat) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_add"(fact, proof, generation, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqCore` on v4.35: its compiled original.
+        fn held_4_35_add_eq_core(g: & mut GoalM < '_ >, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqCore"(lhs, rhs, proof, is_heq, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.addEqStep` on v4.35: its compiled original.
+        fn held_4_35_add_eq_step(g: & mut GoalM < '_ >, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_addEqStep"(lhs, rhs, proof, is_heq, g..10);
+        /// `_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.isCongrRelevant` on v4.35: its compiled original.
+        fn held_4_35_is_congr_relevant(parent: & Expr) -> bool = "l___private_Lean_Meta_Tactic_Grind_Core_0__Lean_Meta_Grind_isCongrRelevant"(parent);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

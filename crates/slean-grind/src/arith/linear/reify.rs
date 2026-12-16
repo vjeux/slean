@@ -366,6 +366,7 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
 /// or `OfNatModule.toQ`.
 pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
+    slean_version::if_4_35! { if true { return held_4_35_is_forbidden_parent(parent); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let Some(p) = parent.get() else {
         return true;
     };
@@ -523,3 +524,12 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
 
 #[allow(dead_code)]
 fn _n(_: Name) {}
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent` on v4.35: its compiled original.
+        fn held_4_35_is_forbidden_parent(parent: LOption < Expr >) -> bool = "l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize_0__Lean_Meta_Grind_Arith_Linear_isForbiddenParent"(parent);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

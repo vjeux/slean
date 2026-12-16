@@ -283,6 +283,7 @@ pub fn entry_of_nat_module_prime(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<
 /// `ofNatModule e`: `e`'s preprocessed image in the envelope (internalized under the int-module
 /// virtual parent) and the proof `toQ e = e'`, cached.
 pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
+    slean_version::if_4_35! { if true { return held_4_35_of_nat_module(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if let Some(r) = term_map(&get_nat_struct(m)?).find(&ExprPtr::mk(e.clone())) {
         return Ok(r.clone());
     }
@@ -447,3 +448,12 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
 pub fn entry_norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<()> {
     norm_nat_module_diseq(m, a, b)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.Linear.ofNatModule` on v4.35: its compiled original.
+        fn held_4_35_of_nat_module(m: & mut OfNatModuleM < '_ >, e: Expr) -> Res < Prod < Expr , Expr > > = "l_Lean_Meta_Grind_Arith_Linear_ofNatModule"(e, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

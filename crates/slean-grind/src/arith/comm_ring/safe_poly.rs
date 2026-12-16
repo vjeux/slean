@@ -71,6 +71,7 @@ pub fn expr_to_poly_m_q(
     m: &mut RingM<'_>,
     e: lean_types::init::grind::ring::comm_solver::Expr,
 ) -> Res<LOption<Poly>> {
+    slean_version::if_4_35! { if true { return held_4_35_expr_to_poly_m_q(m, e); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let cfg = poly_config(m)?;
     let r = sym_poly::to_poly_q(crate::handles::sym(goal(m)), &cfg, &e)?;
     Ok(LOption::from_option(r))
@@ -78,12 +79,14 @@ pub fn expr_to_poly_m_q(
 
 /// `Poly.mulConstM p k`.
 pub fn poly_mul_const_m(m: &mut RingM<'_>, p: Poly, k: &Int) -> Res<Poly> {
+    slean_version::if_4_35! { if true { return held_4_35_poly_mul_const_m(m, p, k); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let cfg = poly_config(m)?;
     Ok(sym_poly::mul_const(&cfg, k, p))
 }
 
 /// `Poly.mulMonM p k m`.
 pub fn poly_mul_mon_m(m: &mut RingM<'_>, p: Poly, k: &Int, mon: Mon) -> Res<Poly> {
+    slean_version::if_4_35! { if true { return held_4_35_poly_mul_mon_m(m, p, k, mon); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let cfg = poly_config(m)?;
     Ok(sym_poly::mul_mon(&cfg, k, mon, p))
 }
@@ -327,3 +330,16 @@ pub fn entry_poly_simp_m_q(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<LOption
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     poly_simp_m_q(m, &p1, &p2)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Grind.CommRing.Expr.toPolyM?` on v4.35: its compiled original.
+        fn held_4_35_expr_to_poly_m_q(m: & mut RingM < '_ >, e: lean_types :: init :: grind :: ring :: comm_solver :: Expr) -> Res < LOption < Poly > > = "l_Lean_Grind_CommRing_Expr_toPolyM_x3f"(e, m..11);
+        /// `Lean.Grind.CommRing.Poly.mulConstM` on v4.35: its compiled original.
+        fn held_4_35_poly_mul_const_m(m: & mut RingM < '_ >, p: Poly, k: & Int) -> Res < Poly > = "l_Lean_Grind_CommRing_Poly_mulConstM"(p, k, m..11);
+        /// `Lean.Grind.CommRing.Poly.mulMonM` on v4.35: its compiled original.
+        fn held_4_35_poly_mul_mon_m(m: & mut RingM < '_ >, p: Poly, k: & Int, mon: Mon) -> Res < Poly > = "l_Lean_Grind_CommRing_Poly_mulMonM"(p, k, mon, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

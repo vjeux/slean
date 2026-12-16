@@ -26,6 +26,7 @@ use slean_core::rt::message::indent_expr;
 
 /// `NonCommRingM.getRing`.
 pub fn nc_get_ring(m: &mut NonCommRingM<'_>) -> Res<Ring> {
+    slean_version::if_4_35! { if true { return held_4_35_nc_get_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().ring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_rings().get(i) {
@@ -78,6 +79,7 @@ pub fn set_term_non_comm_ring_id(m: &mut NonCommRingM<'_>, e: Expr) -> Res<()> {
 
 /// `NonCommSemiringM.getSemiring`.
 pub fn nc_get_semiring(m: &mut NonCommSemiringM<'_>) -> Res<Semiring> {
+    slean_version::if_4_35! { if true { return held_4_35_nc_get_semiring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.nc_semirings().get(i) {
@@ -194,3 +196,14 @@ pub fn entry_nc_modify_semiring_state(m: &mut NonCommSemiringM<'_>, f: lean_obj:
     });
     Ok(())
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.NonCommRingM.getRing` on v4.35: its compiled original.
+        fn held_4_35_nc_get_ring(m: & mut NonCommRingM < '_ >) -> Res < Ring > = "l_Lean_Meta_Grind_Arith_CommRing_NonCommRingM_getRing"(m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.getSemiring` on v4.35: its compiled original.
+        fn held_4_35_nc_get_semiring(m: & mut NonCommSemiringM < '_ >) -> Res < Semiring > = "l_Lean_Meta_Grind_Arith_CommRing_NonCommSemiringM_getSemiring"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

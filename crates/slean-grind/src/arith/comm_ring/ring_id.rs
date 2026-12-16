@@ -33,6 +33,7 @@ fn id_of(
 
 /// `getCommRingId? type`.
 pub fn get_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
+    slean_version::if_4_35! { if true { return held_4_35_get_comm_ring_id(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     id_of(g, ty, |r| match r {
         ClassifyResultView::CommRing { id } => Some(id),
         _ => None,
@@ -41,6 +42,7 @@ pub fn get_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 
 /// `getNonCommRingId? type`.
 pub fn get_non_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
+    slean_version::if_4_35! { if true { return held_4_35_get_non_comm_ring_id(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     id_of(g, ty, |r| match r {
         ClassifyResultView::NonCommRing { id } => Some(id),
         _ => None,
@@ -49,6 +51,7 @@ pub fn get_non_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 
 /// `getCommSemiringId? type`.
 pub fn get_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
+    slean_version::if_4_35! { if true { return held_4_35_get_comm_semiring_id(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     id_of(g, ty, |r| match r {
         ClassifyResultView::CommSemiring { id } => Some(id),
         _ => None,
@@ -57,8 +60,24 @@ pub fn get_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
 
 /// `getNonCommSemiringId? type`.
 pub fn get_non_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res {
+    slean_version::if_4_35! { if true { return held_4_35_get_non_comm_semiring_id(g, ty); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     id_of(g, ty, |r| match r {
         ClassifyResultView::NonCommSemiring { id } => Some(id),
         _ => None,
     })
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.getCommRingId?` on v4.35: its compiled original.
+        fn held_4_35_get_comm_ring_id(g: & mut GoalM < '_ >, ty: Expr) -> Res = "l_Lean_Meta_Grind_Arith_CommRing_getCommRingId_x3f"(ty, g..10);
+        /// `Lean.Meta.Grind.Arith.CommRing.getCommSemiringId?` on v4.35: its compiled original.
+        fn held_4_35_get_comm_semiring_id(g: & mut GoalM < '_ >, ty: Expr) -> Res = "l_Lean_Meta_Grind_Arith_CommRing_getCommSemiringId_x3f"(ty, g..10);
+        /// `Lean.Meta.Grind.Arith.CommRing.getNonCommRingId?` on v4.35: its compiled original.
+        fn held_4_35_get_non_comm_ring_id(g: & mut GoalM < '_ >, ty: Expr) -> Res = "l_Lean_Meta_Grind_Arith_CommRing_getNonCommRingId_x3f"(ty, g..10);
+        /// `Lean.Meta.Grind.Arith.CommRing.getNonCommSemiringId?` on v4.35: its compiled original.
+        fn held_4_35_get_non_comm_semiring_id(g: & mut GoalM < '_ >, ty: Expr) -> Res = "l_Lean_Meta_Grind_Arith_CommRing_getNonCommSemiringId_x3f"(ty, g..10);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

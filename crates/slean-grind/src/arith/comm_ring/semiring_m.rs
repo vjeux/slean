@@ -29,6 +29,7 @@ pub fn get_semiring_id(m: &mut SemiringM<'_>) -> Res<Nat> {
 
 /// `SemiringM.getCommSemiring`.
 pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
+    slean_version::if_4_35! { if true { return held_4_35_get_comm_semiring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let i = m.ctx().semiring_id().to_small().unwrap_or(usize::MAX);
     match s.semirings().get(i) {
@@ -42,6 +43,7 @@ pub fn get_comm_semiring(m: &mut SemiringM<'_>) -> Res<CommSemiring> {
 
 /// `SemiringM.getCommRing`: the ring of the semiring's envelope.
 pub fn get_comm_ring(m: &mut SemiringM<'_>) -> Res<CommRing> {
+    slean_version::if_4_35! { if true { return held_4_35_get_comm_ring(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = slean_sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
     let ring_id = get_comm_semiring(m)?.ring_id().clone();
     match ring_id.to_small().and_then(|i| s.rings().get(i)) {
@@ -250,3 +252,14 @@ pub fn entry_denote_as_ring_expr_go(
 ) -> Res<Expr> {
     denote_as_ring_expr_go(m, &gen_, &e)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommRing` on v4.35: its compiled original.
+        fn held_4_35_get_comm_ring(m: & mut SemiringM < '_ >) -> Res < CommRing > = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommRing"(m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.SemiringM.getCommSemiring` on v4.35: its compiled original.
+        fn held_4_35_get_comm_semiring(m: & mut SemiringM < '_ >) -> Res < CommSemiring > = "l_Lean_Meta_Grind_Arith_CommRing_SemiringM_getCommSemiring"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

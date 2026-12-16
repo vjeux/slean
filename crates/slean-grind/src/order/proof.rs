@@ -84,6 +84,7 @@ fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, super::order_m::Comp
 
 /// `mkLePreorderPrefix declName`.
 pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_preorder_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (c, s) = head(m, &decl_name)?;
     Ok(app_n(
         c,
@@ -97,6 +98,7 @@ pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 
 /// `mkLePartialPrefix declName`.
 pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_partial_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (c, s) = head(m, &decl_name)?;
     let p = get_bang(s.is_partial_inst_q())?;
     Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), p]))
@@ -104,6 +106,7 @@ pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 
 /// `mkLeLtPrefix declName`.
 pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_lt_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (c, s) = head(m, &decl_name)?;
     let lt = get_bang(s.lt_inst_q())?;
     let lawful = get_bang(s.lawful_order_lt_inst_q())?;
@@ -115,6 +118,7 @@ pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 
 /// `mkLeLtPreorderPrefix declName`.
 pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_lt_preorder_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
     Ok(Expr::app(h, s.is_preorder_inst().clone()))
@@ -122,6 +126,7 @@ pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr
 
 /// `mkLeLtLinearPrefix declName`.
 pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_lt_linear_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
     Ok(Expr::app(h, get_bang(s.is_linear_pre_inst_q())?))
@@ -129,6 +134,7 @@ pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> 
 
 /// `mkLeLinearPrefix declName`.
 pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_le_linear_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let (c, s) = head(m, &decl_name)?;
     let lin = get_bang(s.is_linear_pre_inst_q())?;
     Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), lin]))
@@ -136,6 +142,7 @@ pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 
 /// `mkOrdRingPrefix declName`.
 pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_ord_ring_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     let h = mk_le_lt_preorder_prefix(m, decl_name)?;
     Ok(app_n(
@@ -149,6 +156,7 @@ pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 
 /// `mkLinearOrdRingPrefix declName`.
 pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_linear_ord_ring_prefix(m, decl_name); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s = get_order(m)?;
     let h = mk_le_lt_linear_prefix(m, decl_name)?;
     Ok(app_n(
@@ -596,6 +604,7 @@ pub fn mk_eq_proof_of_le_of_le_offset(
     h1: Expr,
     h2: Expr,
 ) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_eq_proof_of_le_of_le_offset(m, u, v, h1, h2); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let h = mk_le_partial_prefix(m, EQ_OF_LE_OF_LE_0.get().clone())?;
     let s = get_order(m)?;
     let h = Expr::app(h, get_bang(s.ring_inst_q())?);
@@ -616,3 +625,28 @@ pub fn mk_eq_proof_of_le_of_le(
         mk_eq_proof_of_le_of_le_core(m, u, v, h1, h2)
     }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Order.mkEqProofOfLeOfLeOffset` on v4.35: its compiled original.
+        fn held_4_35_mk_eq_proof_of_le_of_le_offset(m: & mut OrderM < '_ >, u: Expr, v: Expr, h1: Expr, h2: Expr) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkEqProofOfLeOfLeOffset"(u, v, h1, h2, m..11);
+        /// `Lean.Meta.Grind.Order.mkLeLinearPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_linear_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkLeLinearPrefix"(decl_name, m..11);
+        /// `Lean.Meta.Grind.Order.mkLeLtLinearPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_lt_linear_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkLeLtLinearPrefix"(decl_name, m..11);
+        /// `Lean.Meta.Grind.Order.mkLePreorderPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_preorder_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkLePreorderPrefix"(decl_name, m..11);
+        /// `Lean.Meta.Grind.Order.mkLinearOrdRingPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_linear_ord_ring_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkLinearOrdRingPrefix"(decl_name, m..11);
+        /// `Lean.Meta.Grind.Order.mkOrdRingPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_ord_ring_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l_Lean_Meta_Grind_Order_mkOrdRingPrefix"(decl_name, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_lt_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkLeLtPrefix"(decl_name, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPreorderPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_lt_preorder_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkLeLtPreorderPrefix"(decl_name, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLePartialPrefix` on v4.35: its compiled original.
+        fn held_4_35_mk_le_partial_prefix(m: & mut OrderM < '_ >, decl_name: Name) -> Res < Expr > = "l___private_Lean_Meta_Tactic_Grind_Order_Proof_0__Lean_Meta_Grind_Order_mkLePartialPrefix"(decl_name, m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

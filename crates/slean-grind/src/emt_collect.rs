@@ -779,6 +779,7 @@ pub fn mk_ematch_theorem_using_singleton_patterns(
     sym_prios: SymbolPriorities,
     show_info: bool,
 ) -> Res<LArray<EMatchTheorem>> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_ematch_theorem_using_singleton_patterns(m, origin, level_params, proof, min_prio, sym_prios, show_info); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let ty = crate::emt_eq::entry_infer_ematch_proof_type(m, proof.clone(), false)?;
     m.with_reducible(|m| {
         m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
@@ -837,6 +838,7 @@ pub fn mk_ematch_theorem_with_kind_q(
     show_info: bool,
     min_indexable: bool,
 ) -> Res<LOption<EMatchTheorem>> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_ematch_theorem_with_kind_q(m, origin, level_params, proof, kind, sym_prios, ground_patterns, show_info, min_indexable); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     match kind.view() {
         EMatchTheoremKindView::EqLhs { r#gen } => {
             let t = crate::emt_eq::mk_ematch_eq_theorem_core(
@@ -1047,3 +1049,14 @@ pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool)
     let pat = crate::e_match_theorem::detect_offsets(m, &pat)?;
     crate::util::fold_projs(m, pat)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.mkEMatchTheoremUsingSingletonPatterns` on v4.35: its compiled original.
+        fn held_4_35_mk_ematch_theorem_using_singleton_patterns(m: & mut MetaM < '_ >, origin: Origin, level_params: LArray < Name >, proof: Expr, min_prio: Nat, sym_prios: SymbolPriorities, show_info: bool) -> Res < LArray < EMatchTheorem > > = "l_Lean_Meta_Grind_mkEMatchTheoremUsingSingletonPatterns"(origin, level_params, proof, min_prio, sym_prios, show_info, m..4);
+        /// `Lean.Meta.Grind.mkEMatchTheoremWithKind?` on v4.35: its compiled original.
+        fn held_4_35_mk_ematch_theorem_with_kind_q(m: & mut MetaM < '_ >, origin: Origin, level_params: LArray < Name >, proof: Expr, kind: EMatchTheoremKind, sym_prios: SymbolPriorities, ground_patterns: bool, show_info: bool, min_indexable: bool) -> Res < LOption < EMatchTheorem > > = "l_Lean_Meta_Grind_mkEMatchTheoremWithKind_x3f"(origin, level_params, proof, kind, sym_prios, ground_patterns, show_info, min_indexable, m..4);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

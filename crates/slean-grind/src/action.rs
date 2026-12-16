@@ -356,6 +356,7 @@ pub fn entry_solver_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
+    slean_version::if_4_35! { if true { return held_4_35_entry_solver_action(m, check, mk_tac, goal, kna, kp); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // v4.37's change is gated in `solver_action` (`if_else_ge_4_37!`).
     solver_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
@@ -1176,3 +1177,12 @@ pub fn check_tactic(
     }
     Ok(r)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Action.solverAction` on v4.35: its compiled original.
+        fn held_4_35_entry_solver_action(m: & mut GrindM < '_ >, check: Obj, mk_tac: Obj, goal: Goal, kna: Obj, kp: Obj) -> Res < ActionResult > = "l_Lean_Meta_Grind_Action_solverAction"(check, mk_tac, goal, kna, kp, m..9);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

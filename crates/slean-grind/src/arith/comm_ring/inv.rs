@@ -40,6 +40,7 @@ fn private(name: &str) -> String {
 
 /// `checkVars` (private): `varMap` and `vars` agree.
 pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_vars(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let s =
         crate::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?).clone();
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
@@ -112,6 +113,7 @@ pub fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
 
 /// `checkBasis` (private).
 pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_basis(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let basis = get_comm_ring_state(m)?.basis().clone();
     for c in basis.iter() {
         check_poly(m, c.p())?;
@@ -121,6 +123,7 @@ pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkQueue` (private).
 pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_queue(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let queue = get_comm_ring_state(m)?.queue().clone();
     let cs = queue.foldl(Vec::new(), |mut v, c| {
         v.push(c.clone());
@@ -134,6 +137,7 @@ pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkDiseqs` (private).
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_diseqs(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
     for i in 0..PersistentArrayExt::size(&diseqs) {
         if let Some(c) = diseqs.get(i).cloned() {
@@ -172,3 +176,18 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     }
     Ok(())
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkBasis` on v4.35: its compiled original.
+        fn held_4_35_check_basis(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv_0__Lean_Meta_Grind_Arith_CommRing_checkBasis"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs` on v4.35: its compiled original.
+        fn held_4_35_check_diseqs(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv_0__Lean_Meta_Grind_Arith_CommRing_checkDiseqs"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkQueue` on v4.35: its compiled original.
+        fn held_4_35_check_queue(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv_0__Lean_Meta_Grind_Arith_CommRing_checkQueue"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.0.Lean.Meta.Grind.Arith.CommRing.checkVars` on v4.35: its compiled original.
+        fn held_4_35_check_vars(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv_0__Lean_Meta_Grind_Arith_CommRing_checkVars"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

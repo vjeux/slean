@@ -241,6 +241,7 @@ pub fn in_same_non_comm_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res
 
 /// `mkEqCnstr p h`: a new equation with the next id, its sugar the polynomial's degree.
 pub fn mk_eq_cnstr(m: &mut RingM<'_>, p: Poly, h: EqCnstrProof) -> Res<EqCnstr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_eq_cnstr(m, p, h); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let id = get_comm_ring_state(m)?.next_id().clone();
     let sugar = poly_degree(&p);
     modify_comm_ring_state(m, |s| {
@@ -298,6 +299,7 @@ fn to_semiring_expr_q(
 /// `Mon.findSimp? k m`: an equation of the basis whose leading monomial divides `m` (and, with
 /// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
+    slean_version::if_4_35! { if true { return held_4_35_mon_find_simp_q(m, k, mon); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let check_coeff = check_coeff_dvd(m)?;
@@ -363,6 +365,7 @@ pub fn poly_derivation_simplify_num_eq0(
     m: &mut RingM<'_>,
     d: PolyDerivation,
 ) -> Res<PolyDerivation> {
+    slean_version::if_4_35! { if true { return held_4_35_poly_derivation_simplify_num_eq0(m, d); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let Some(num_eq0) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() else {
         return Ok(d);
     };
@@ -437,6 +440,7 @@ pub fn simplify_with_exhaustively(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -
 
 /// `EqCnstr.simplifyUsingNumEq0 c`.
 pub fn simplify_using_num_eq0(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
+    slean_version::if_4_35! { if true { return held_4_35_simplify_using_num_eq0(m, c); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let Some(c2) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() else {
         return Ok(c);
     };
@@ -475,6 +479,7 @@ pub fn eq_cnstr_simplify(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
 /// `EqCnstr.checkConstant c`: `true` when `c.p` is a constant, which is then trivial, a
 /// contradiction, or the new constant equation `numEq0?`.
 pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_eq_cnstr_check_constant(m, c); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let n = match c.p().view() {
         PolyView::Num { k } => k.clone(),
         _ => return Ok(false),
@@ -566,6 +571,7 @@ pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
 
 /// `addToBasisCore c`.
 pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_add_to_basis_core(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     trace_lazy!(goal(m), CLS_DEBUG_BASIS.get(), m!(eq_denote(m, &c)?));
     modify_comm_ring_state(m, move |s| {
         let basis = add_sorted(c, s.basis().clone());
@@ -576,6 +582,7 @@ pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 
 /// `EqCnstr.addToQueue c`: queues a non-constant equation of acceptable degree.
 pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_add_to_queue(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if check_max_steps(goal(m))? {
         return Ok(());
     }
@@ -604,6 +611,7 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 /// `EqCnstr.superposeWith c`: the S-polynomials of `c` with the equations of the basis whose
 /// leading monomials share a variable with `c`'s, queued.
 pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_superpose_with(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if check_max_steps(goal(m))? {
         return Ok(());
     }
@@ -706,6 +714,7 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
 /// `EqCnstr.simplifyBasis c`: every equation of the basis that `c` rewrites is removed and
 /// queued in its rewritten form (with `checkCoeffDvd` set).
 pub fn simplify_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_simplify_basis(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     with_check_coeff_dvd(m, |m| {
         trace_lazy!(
             goal(m),
@@ -785,6 +794,7 @@ pub fn add_to_basis_after_simp(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 
 /// `checkNumEq0Updated` (private): after `numEq0?` changed, the basis goes back to the queue.
 pub fn check_num_eq0_updated(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_num_eq0_updated(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if get_comm_ring_state(m)?.num_eq0_updated() {
         let basis = get_comm_ring_state(m)?.basis().clone();
         modify_comm_ring_state(m, |s| s.with_num_eq0_updated(false).with_basis(List::nil()));
@@ -843,6 +853,7 @@ pub fn diseq_cnstr_check_constant(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<bool>
 
 /// `DiseqCnstr.simplify c`: `lhs - rhs` simplified by the basis with `checkCoeffDvd` set.
 pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
+    slean_version::if_4_35! { if true { return held_4_35_diseq_cnstr_simplify(m, c); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     with_check_coeff_dvd(m, |m| {
         let d = poly_derivation_simplify(m, c.d().clone())?;
         Ok(c.with_d(d))
@@ -851,6 +862,7 @@ pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr>
 
 /// `saveDiseq c`.
 pub fn save_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_save_diseq(m, c).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
     modify_comm_ring_state(m, move |s| {
         let ds = PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs())
@@ -1247,6 +1259,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `needCheck` (private): the queue is not empty or the basis changed since the last check.
 pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_need_check(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if !is_queue_empty(m)? {
         return Ok(true);
     }
@@ -1255,6 +1268,7 @@ pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
 
 /// `checkDiseqs` (private): the stored disequalities simplified again by the new basis.
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
+    slean_version::if_4_35! { if true { return held_4_35_check_diseqs(m).map(drop); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
     modify_comm_ring_state(m, |s| {
         s.with_diseqs(PersistentArray::<DiseqCnstr>::empty().into_obj())
@@ -1309,6 +1323,7 @@ struct PropState {
 /// `propagateEqs` (private): equalities between terms (variables and reified terms) whose
 /// polynomials simplify to the same normal form.
 pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
+    slean_version::if_4_35! { if true { return held_4_35_propagate_eqs(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     if crate::goal_types::is_inconsistent(goal(m))? {
         return Ok(false);
     }
@@ -1566,3 +1581,40 @@ fn check_result_index(r: CheckResult) -> usize {
         CheckResult::Closed => 3,
     }
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Grind.CommRing.Mon.findSimp?` on v4.35: its compiled original.
+        fn held_4_35_mon_find_simp_q(m: & mut RingM < '_ >, k: & Int, mon: & Mon) -> Res < LOption < EqCnstr > > = "l_Lean_Grind_CommRing_Mon_findSimp_x3f"(k, mon, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.DiseqCnstr.simplify` on v4.35: its compiled original.
+        fn held_4_35_diseq_cnstr_simplify(m: & mut RingM < '_ >, c: DiseqCnstr) -> Res < DiseqCnstr > = "l_Lean_Meta_Grind_Arith_CommRing_DiseqCnstr_simplify"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.addToQueue` on v4.35: its compiled original.
+        fn held_4_35_add_to_queue(m: & mut RingM < '_ >, c: EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_addToQueue"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant` on v4.35: its compiled original.
+        fn held_4_35_eq_cnstr_check_constant(m: & mut RingM < '_ >, c: EqCnstr) -> Res < bool > = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_checkConstant"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyBasis` on v4.35: its compiled original.
+        fn held_4_35_simplify_basis(m: & mut RingM < '_ >, c: EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_simplifyBasis"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyUsingNumEq0` on v4.35: its compiled original.
+        fn held_4_35_simplify_using_num_eq0(m: & mut RingM < '_ >, c: EqCnstr) -> Res < EqCnstr > = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_simplifyUsingNumEq0"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.EqCnstr.superposeWith` on v4.35: its compiled original.
+        fn held_4_35_superpose_with(m: & mut RingM < '_ >, c: EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_superposeWith"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplifyNumEq0` on v4.35: its compiled original.
+        fn held_4_35_poly_derivation_simplify_num_eq0(m: & mut RingM < '_ >, d: PolyDerivation) -> Res < PolyDerivation > = "l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_simplifyNumEq0"(d, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.addToBasisCore` on v4.35: its compiled original.
+        fn held_4_35_add_to_basis_core(m: & mut RingM < '_ >, c: EqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_addToBasisCore"(c, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.mkEqCnstr` on v4.35: its compiled original.
+        fn held_4_35_mk_eq_cnstr(m: & mut RingM < '_ >, p: Poly, h: EqCnstrProof) -> Res < EqCnstr > = "l_Lean_Meta_Grind_Arith_CommRing_mkEqCnstr"(p, h, m..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.saveDiseq` on v4.35: its compiled original.
+        fn held_4_35_save_diseq(m: & mut RingM < '_ >, c: DiseqCnstr) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_Arith_CommRing_saveDiseq"(c, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs` on v4.35: its compiled original.
+        fn held_4_35_check_diseqs(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr_0__Lean_Meta_Grind_Arith_CommRing_checkDiseqs"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.checkNumEq0Updated` on v4.35: its compiled original.
+        fn held_4_35_check_num_eq0_updated(m: & mut RingM < '_ >) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr_0__Lean_Meta_Grind_Arith_CommRing_checkNumEq0Updated"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.needCheck` on v4.35: its compiled original.
+        fn held_4_35_need_check(m: & mut RingM < '_ >) -> Res < bool > = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr_0__Lean_Meta_Grind_Arith_CommRing_needCheck"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs` on v4.35: its compiled original.
+        fn held_4_35_propagate_eqs(m: & mut RingM < '_ >) -> Res < bool > = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr_0__Lean_Meta_Grind_Arith_CommRing_propagateEqs"(m..11);
+    }
+}
+// ---- end of port-drift --route v4.35 ----

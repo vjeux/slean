@@ -416,6 +416,7 @@ pub fn get_semiring_id_of(m: &mut RingM<'_>) -> Res<Nat> {
 
 /// `getSemiringOf` (private).
 pub fn get_semiring_of(m: &mut RingM<'_>) -> Res<CommSemiring> {
+    slean_version::if_4_35! { if true { return held_4_35_get_semiring_of(m); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let id = get_semiring_id_of(m)?;
     semiring_m_run(m.inner_mut(), id, get_comm_semiring)
 }
@@ -720,6 +721,7 @@ fn mk_let_of_map(
 /// expressions as `let`s over `h`, their variables renamed densely, and the variable context
 /// bound when used.
 pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_context(pm, h); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
     // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let st = pm.inner_mut().with_state(|s| s.clone());
@@ -799,6 +801,7 @@ fn vars_at(all: &PersistentArray<Expr>, xs: &LArray<Nat>) -> Res<LArray<Expr>> {
 
 /// `mkSemiringContext h` (private): the semiring declarations as `let`s, as `mkContext`.
 pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_semiring_context(pm, h); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let Some(sctx) = pm.ctx().sctx_q().get().cloned() else {
         return Ok(h);
     };
@@ -1282,6 +1285,7 @@ pub fn mk_eq_iff_proof(
 
 /// `mkTermEqProof e e'`: `e.denote ctx = e'.denote ctx` when both normalize alike.
 pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_term_eq_proof(m, e, e2); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
     let vars =
@@ -1452,6 +1456,7 @@ pub fn mk_non_comm_eq_iff_proof(
 
 /// `mkNonCommTermEqProof e e'`.
 pub fn mk_non_comm_term_eq_proof(n: &mut NonCommRingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Expr> {
+    slean_version::if_4_35! { if true { return held_4_35_mk_non_comm_term_eq_proof(n, e, e2); } } // port-drift --route: held on v4.35 (ports-compat.txt)
     let ring = nc_get_ring(n)?;
     let vars = nc_get_ring_state(n)?.vars().clone();
     let zero = RingExpr::num(Int::from_i64(0));
@@ -1515,3 +1520,20 @@ fn to_s_context_expr_prime<'a, A: slean_sym::arith::monad::ArithM<'a>>(
     };
     slean_sym::arith::to_expr::mk_context(d.meta(), semiring.r#type(), &zero, &vs)
 }
+
+// ---- port-drift --route v4.35: the compiled originals of this file's ports held there ----
+slean_version::if_4_35! {
+    lean_obj::import! {
+        /// `Lean.Meta.Grind.Arith.CommRing.mkNonCommTermEqProof` on v4.35: its compiled original.
+        fn held_4_35_mk_non_comm_term_eq_proof(n: & mut NonCommRingM < '_ >, e: RingExpr, e2: RingExpr) -> Res < Expr > = "l_Lean_Meta_Grind_Arith_CommRing_mkNonCommTermEqProof"(e, e2, n..11);
+        /// `Lean.Meta.Grind.Arith.CommRing.mkTermEqProof` on v4.35: its compiled original.
+        fn held_4_35_mk_term_eq_proof(m: & mut RingM < '_ >, e: RingExpr, e2: RingExpr) -> Res < Expr > = "l_Lean_Meta_Grind_Arith_CommRing_mkTermEqProof"(e, e2, m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.getSemiringOf` on v4.35: its compiled original.
+        fn held_4_35_get_semiring_of(m: & mut RingM < '_ >) -> Res < CommSemiring > = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof_0__Lean_Meta_Grind_Arith_CommRing_getSemiringOf"(m..11);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkContext` on v4.35: its compiled original.
+        fn held_4_35_mk_context(pm: & mut PM < '_ >, h: & Expr) -> Res < Expr > = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof_0__Lean_Meta_Grind_Arith_CommRing_mkContext"(h, pm..13);
+        /// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkSemiringContext` on v4.35: its compiled original.
+        fn held_4_35_mk_semiring_context(pm: & mut PM < '_ >, h: Expr) -> Res < Expr > = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof_0__Lean_Meta_Grind_Arith_CommRing_mkSemiringContext"(h, pm..13);
+    }
+}
+// ---- end of port-drift --route v4.35 ----
