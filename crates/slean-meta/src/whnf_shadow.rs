@@ -57,11 +57,25 @@ fn samples_enabled() -> bool {
     *ON.get_or_init(|| slean_config::debug("whnf-shadow-samples"))
 }
 
-/// Which reduction a shadow redoes.
+/// Whether the `isDefEq` shadow runs (`SLEAN_DEBUG=defeq-shadow`, Step 3 Phase 3.1.d).
+pub fn defeq_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("defeq-shadow"))
+}
+
+/// Which call a shadow redoes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
     Whnf = 0,
     WhnfCore = 1,
+    DefEq = 2,
+    DefEqMVars = 3,
+}
+
+/// What a shadowed call answered: a term, or (`isDefEq`, with its right-hand side) a verdict.
+enum Want<'a> {
+    Term(&'a Expr),
+    Bool(&'a Expr, bool),
 }
 
 thread_local! {
@@ -69,10 +83,14 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 2]> =
-    std::sync::Mutex::new([Stats::new("whnf"), Stats::new("whnfCore")]);
+static STATS: std::sync::Mutex<[Stats; 4]> = std::sync::Mutex::new([
+    Stats::new("whnf"),
+    Stats::new("whnfCore"),
+    Stats::new("isDefEq"),
+    Stats::new("isDefEq(mvars)"),
+]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 2]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 4]) -> T) -> T {
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -168,6 +186,8 @@ struct MetaCtx {
     at_matcher: bool,
     /// How a projection's structure is reduced (Meta's `proj`).
     proj: ProjMode,
+    /// The unassigned metavariables' types.
+    mvar_types: Vec<(ExprId, ExprId)>,
     /// Meta's `beta` and `iota`.
     beta: bool,
     iota: bool,
@@ -259,6 +279,19 @@ impl MetaCtx {
 impl ReduceCtx for MetaCtx {
     const FOREIGN_FVARS: bool = true;
     const KERNEL_RECURSORS: bool = false;
+    const MVARS: bool = true;
+
+    /// Assigned metavariables were decoded as their values: the ones left are unassigned.
+    fn mvar_value(&mut self, _st: &mut Local<'_>, _m: ExprId) -> Option<ExprId> {
+        None
+    }
+
+    fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        self.mvar_types
+            .iter()
+            .find(|(k, _)| *k == m)
+            .map(|(_, t)| *t)
+    }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
         self.fvars.get((fv.0 & !FOREIGN_FVAR) as usize).copied()
@@ -1155,12 +1188,73 @@ fn shadowed(
     let obj_ns = t0.elapsed().as_nanos() as u64;
     if let Ok(out) = &r {
         // Nothing the shadow reads is a read of the elaboration (slean-record, spec 030).
-        slean_record::unrecorded(|| shadow(m, class, &input, out, obj_ns));
+        slean_record::unrecorded(|| shadow(m, class, &input, Want::Term(out), obj_ns));
     }
     r
 }
 
-fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
+/// `isExprDefEq t s`, shadowed (Step 3 Phase 3.1.d): `f` is the real call. The outermost call
+/// on terms without metavariables is redone on the checker's `is_def_eq` and its verdict
+/// compared; with metavariables (assignments, postponement) it is not shadowed yet.
+pub fn is_def_eq(
+    m: &mut MetaM<'_>,
+    t: Expr,
+    s: Expr,
+    f: impl FnOnce(&mut MetaM<'_>, Expr, Expr) -> crate::imports::MetaResult<bool>,
+) -> crate::imports::MetaResult<bool> {
+    if !defeq_enabled() {
+        return f(m, t, s);
+    }
+    let d = DEPTH.with(|d| {
+        let v = d.get();
+        d.set(v + 1);
+        v
+    });
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    let _leave = Leave;
+    if d > 0 {
+        return f(m, t, s);
+    }
+    // With metavariables, the verdict is compared on the metavariable context before the call
+    // (assigned ones decoded as their values); a question an unassigned one decides declines.
+    let mvars = t.has_expr_mvar() || t.has_level_mvar() || s.has_expr_mvar() || s.has_level_mvar();
+    let class = if mvars {
+        Class::DefEqMVars
+    } else {
+        Class::DefEq
+    };
+    let before = mvars.then(|| m.mctx());
+    let (ti, si) = (t.clone(), s.clone());
+    let t0 = std::time::Instant::now();
+    let r = f(m, t, s);
+    let obj_ns = t0.elapsed().as_nanos() as u64;
+    if let Ok(b) = &r {
+        let b = *b;
+        slean_record::unrecorded(|| {
+            shadow_at(m, class, &ti, Want::Bool(&si, b), obj_ns, before.clone())
+        });
+    }
+    r
+}
+
+fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
+    shadow_at(m, class, input, want, obj_ns, None)
+}
+
+/// [`shadow`], metavariables read from `mctx` (the context before the call) when given.
+fn shadow_at(
+    m: &MetaM<'_>,
+    class: Class,
+    input: &Expr,
+    want: Want<'_>,
+    obj_ns: u64,
+    mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+) {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -1202,6 +1296,7 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         env: m.with_env_ref(|e| e.clone()),
         transparency: cfg.transparency(),
         at_matcher,
+        mvar_types: Vec::new(),
         proj: match proj {
             PK::No => ProjMode::No,
             PK::Yes => ProjMode::WhnfCore,
@@ -1226,6 +1321,7 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
         unfold: RefCell::new(FxHashMap::default()),
     };
     let lctx = m.lctx().clone();
+    let mctx = mctx.unwrap_or_else(|| m.mctx());
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
     // checked yet) is decoded from Meta's.
@@ -1237,21 +1333,55 @@ fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, out: &Expr, obj_ns: u64) {
     let outcome = slean_kernel_lean::nbe_bridge::with_meta_checker(&kenv, &fallback, ctx, |chk| {
         let t0 = std::time::Instant::now();
         let mut dec = Dec::new(&lctx);
+        dec.mctx = Some(mctx.clone());
         let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
             return Outcome::Skipped;
         };
-        let Some(rid) = dec.expr(&mut chk.st, out.as_obj()) else {
+        let other = match &want {
+            Want::Term(out) | Want::Bool(out, _) => out,
+        };
+        let Some(rid) = dec.expr(&mut chk.st, other.as_obj()) else {
             return Outcome::Skipped;
         };
         let Some(decls) = dec.decls(&mut chk.st) else {
             return Outcome::Skipped;
         };
         chk.ctx.fvars = decls;
+        chk.ctx.mvar_types = std::mem::take(&mut dec.mvar_types);
         let decode_ns = t0.elapsed().as_nanos() as u64;
         let t1 = std::time::Instant::now();
+        if let Want::Bool(_, real) = want {
+            let res = chk.is_def_eq(id, rid);
+            let native_ns = t1.elapsed().as_nanos() as u64;
+            // With unassigned metavariables a `false` is no verdict: Meta may assign them (the
+            // checker does not), so only a `true` reached without assigning is compared.
+            let res = match res {
+                Ok(false) if class == Class::DefEqMVars => {
+                    return Outcome::Declined { decode_ns };
+                }
+                r => r,
+            };
+            return match res {
+                Ok(b) if b == real => Outcome::Agree {
+                    decode_ns,
+                    native_ns,
+                },
+                Ok(b) => Outcome::Differ {
+                    decode_ns,
+                    sample: samples.then(|| {
+                        format!(
+                            "IN {} =?= {} | REAL {real} | NATIVE {b}",
+                            clip(chk.pp(id)),
+                            clip(chk.pp(rid))
+                        )
+                    }),
+                },
+                Err(_) => Outcome::Declined { decode_ns },
+            };
+        }
         let res = match class {
             Class::Whnf => chk.whnf(id),
-            Class::WhnfCore => chk.whnf_core(id, false, false),
+            Class::WhnfCore | Class::DefEq | Class::DefEqMVars => chk.whnf_core(id, false, false),
         };
         let native_ns = t1.elapsed().as_nanos() as u64;
         match res {
@@ -1437,6 +1567,10 @@ struct Dec<'l> {
     fvar_objs: Vec<Obj>,
     /// Universe parameters replaced while decoding (a definition's value at its levels).
     lsubst: Vec<(Name, LevelId)>,
+    /// The metavariable context: an assigned metavariable is decoded as its value (read, never
+    /// written back), an unassigned one as itself, its type kept for [`MetaCtx::mvar_type`].
+    mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
+    mvar_types: Vec<(ExprId, ExprId)>,
 }
 
 impl<'l> Dec<'l> {
@@ -1449,6 +1583,8 @@ impl<'l> Dec<'l> {
             fvars: FxHashMap::default(),
             fvar_objs: Vec::new(),
             lsubst: Vec::new(),
+            mctx: None,
+            mvar_types: Vec::new(),
         }
     }
 
@@ -1496,7 +1632,19 @@ impl<'l> Dec<'l> {
                 }
                 TLevelView::Param(self.name(st, a0.as_obj()))
             }
-            LevelView::Mvar { a0 } => TLevelView::MVar(self.name(st, a0.as_obj())),
+            LevelView::Mvar { a0 } => {
+                let assigned = self.mctx.as_ref().and_then(|mctx| {
+                    use lean_containers::PersistentHashMapExt as _;
+                    use lean_types::lean::metavar_context::MetavarContextApi as _;
+                    mctx.l_assignment().find(a0).cloned()
+                });
+                if let Some(v) = assigned {
+                    let id = self.level(st, &v);
+                    self.levels.insert(l.as_obj().addr(), id);
+                    return id;
+                }
+                TLevelView::MVar(self.name(st, a0.as_obj()))
+            }
         };
         let id = st.intern_level(v);
         self.levels.insert(l.as_obj().addr(), id);
@@ -1564,7 +1712,30 @@ impl<'l> Dec<'l> {
                     let k = self.fvar(fvar_id.as_obj())?;
                     TExprView::FVar(FVarId(FOREIGN_FVAR | k))
                 }
-                ExprView::Mvar { mvar_id } => TExprView::MVar(self.name(st, mvar_id.as_obj())),
+                ExprView::Mvar { mvar_id } => {
+                    let mctx = self.mctx.clone();
+                    if let Some(mctx) = &mctx {
+                        if let Some(v) = crate::meta_basic::mctx_expr_assignment(mctx, mvar_id) {
+                            let id = self.expr(st, v.as_obj())?;
+                            self.exprs.insert(o.addr(), id);
+                            done.push(id);
+                            continue;
+                        }
+                        let m = TExprView::MVar(self.name(st, mvar_id.as_obj()));
+                        let mid = st.intern_expr(m);
+                        if let Some(d) = crate::meta_basic::mctx_find_decl(mctx, mvar_id) {
+                            use lean_types::lean::metavar_context::MetavarDeclApi as _;
+                            let ty = d.r#type().clone();
+                            if let Some(tid) = self.expr(st, ty.as_obj()) {
+                                self.mvar_types.push((mid, tid));
+                            }
+                        }
+                        self.exprs.insert(o.addr(), mid);
+                        done.push(mid);
+                        continue;
+                    }
+                    TExprView::MVar(self.name(st, mvar_id.as_obj()))
+                }
                 ExprView::Sort { u } => TExprView::Sort(self.level(st, u)),
                 ExprView::Const { decl_name, us } => {
                     let n = self.name(st, decl_name.as_obj());
@@ -1654,6 +1825,16 @@ impl<'l> Dec<'l> {
             return Some(k);
         }
         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        // One free variable may be several objects (an `FVarId` built again from its name):
+        // it is the same variable when its name is.
+        use lean_types::lean::expr::FVarIdApi as _;
+        if let Some(k) = self.fvar_objs.iter().position(|o| {
+            <lean_types::lean::expr::FVarId as Value>::cast_ref(o).name() == id.name()
+        }) {
+            let k = k as u32;
+            self.fvars.insert(fv.addr(), k);
+            return Some(k);
+        }
         self.lctx.fvar_id_to_decl().find(id)?;
         let k = self.fvar_objs.len() as u32;
         self.fvars.insert(fv.addr(), k);
