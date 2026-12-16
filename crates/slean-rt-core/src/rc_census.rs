@@ -108,7 +108,15 @@ fn bump<K: Eq + core::hash::Hash>(m: &Mutex<Option<HashMap<K, u64>>>, k: K) {
     *g.get_or_insert_with(HashMap::new).entry(k).or_insert(0) += 1;
 }
 
+/// The return addresses `skip` frames above this function's caller (none where glibc's
+/// `backtrace` is missing: Windows).
+#[cfg(not(unix))]
+fn callers(_skip: usize) -> [usize; DEPTH] {
+    [0; DEPTH]
+}
+
 /// The return addresses `skip` frames above this function's caller.
+#[cfg(unix)]
 #[inline(never)]
 fn callers(skip: usize) -> [usize; DEPTH] {
     let mut buf = [core::ptr::null_mut::<libc::c_void>(); 8];
@@ -461,7 +469,14 @@ impl Symbols {
     }
 }
 
+/// The load address of the object holding `addr` (none without `dladdr`: Windows).
+#[cfg(not(unix))]
+fn image_base(_addr: usize) -> Option<usize> {
+    None
+}
+
 /// The load address of the object holding `addr` (`dladdr`'s `dli_fbase`).
+#[cfg(unix)]
 fn image_base(addr: usize) -> Option<usize> {
     // SAFETY: `dladdr` only reads the loader's tables and fills `info`.
     unsafe {
@@ -471,7 +486,14 @@ fn image_base(addr: usize) -> Option<usize> {
     }
 }
 
+/// The dynamic symbol for `addr` (none without `dladdr`: Windows).
+#[cfg(not(unix))]
+fn dl_name(_addr: usize) -> Option<String> {
+    None
+}
+
 /// The dynamic symbol `dladdr` names for `addr`, if any.
+#[cfg(unix)]
 fn dl_name(addr: usize) -> Option<String> {
     // SAFETY: `dladdr` only reads the loader's tables and fills `info`, whose name, when set, is
     // a NUL-terminated string of the loaded object.
