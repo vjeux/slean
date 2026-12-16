@@ -142,6 +142,14 @@ pub(crate) fn normalize_spec(
     }
 }
 
+/// `ExtendedMantissa.instHShiftRightNat`'s `hShiftRight em n` (`instHShiftRightNat._lam_0`): `em >>> n`, i.e.
+/// `n.repeat shiftRightOne em`, at once.
+pub fn extended_mantissa_inst_hshift_right_nat_lam_0(em: Obj, n: Obj) -> Obj {
+    ExtendedMantissa::of_obj(&em)
+        .shift_right(&<Nat as lean_obj::Value>::from_obj(n))
+        .into_obj()
+}
+
 /// `UnpackedFloat.normalize spec mantissa exponent zeroSign`.
 pub fn normalize(spec: &Format, mantissa: &Int, exponent: &Int, zero_sign: Sign) -> UnpackedFloat {
     normalize_spec(&Spec::of(spec), mantissa, exponent, zero_sign).into_lean()

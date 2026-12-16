@@ -49,3 +49,19 @@ pub fn mul(l1: LinearCombo, l2: LinearCombo) -> LinearCombo {
     let k = LinearCombo::mk(c1.mul(&c2), List::nil());
     sub(add(smul(l1, &c2), smul(l2, &c1)), k)
 }
+
+/// `instToString`'s `toString lc` (`Lean.Omega.LinearCombo.instToString._lam_1`,
+/// src/Init/Omega/LinearCombo.lean): the constant (the file's private `ToString Int`: its decimal
+/// digits, `-` first when negative), then `f` (`fun ⟨c, i⟩ => s!" + {c} * x{i+1}"`) on each
+/// coefficient and its index, joined.
+pub fn inst_to_string_lam_1(f: lean_obj::Obj, lc: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let lc = LinearCombo::from_obj(lc);
+    let mut s = lc.r#const().to_string();
+    for (i, c) in lc.coeffs().iter().enumerate() {
+        let pair = lean_types::Prod::new(c.clone(), Nat::small(i));
+        let piece = lean_obj::closure::Closure::cast_ref(&f).apply1(pair.into_obj());
+        s.push_str(lean_obj::LString::from_obj(piece).as_str());
+    }
+    lean_obj::LString::new(&s).into_obj()
+}
