@@ -165,7 +165,7 @@ const ENTRY_BUDGET: usize = 50_000;
 /// The node budget of a state diff, [`crate::diff_fp`]'s.
 const STATE_BUDGET: usize = 100_000;
 
-/// spec 030 FR18: the key of an extension keyed by objects other than declaration names
+/// spec 030 FR24: the key of an extension keyed by objects other than declaration names
 /// (`auxLemmasExt`'s `AuxLemmaKey`): its structural fingerprint (an entry's, [`write_entry`]),
 /// `None` when it is too large to fingerprint.
 pub fn obj_key_fp(key: &lean_obj::Obj) -> Option<Fp> {

@@ -46,7 +46,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_TUNE")
-        .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_LOG")
         .envs(env.iter().copied())

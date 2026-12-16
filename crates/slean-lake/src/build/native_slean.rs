@@ -1,5 +1,5 @@
-//! spec 038 FR2: Lake's own module build in native mode (the default: not `SLEAN_OFF=native-slean`, not
-//! `SLEAN_OLEAN=1`), as slean-build's native build (its `slean_files`): a module is built as its
+//! spec 038 FR2: Lake's own module build in native mode (the default: not `SLEAN_OLEAN=1`), as
+//! slean-build's native build (its `slean_files`): a module is built as its
 //! own `.slean` and found where `lean` finds it (its library directory's store or its own
 //! `.slean`, or a store of another of the workspace's library directories, as a CDN install
 //! places it); its artifacts are that file, hashed as its parts (the `.olean` files' bytes), so

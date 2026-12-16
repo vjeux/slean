@@ -153,7 +153,7 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
     }
     let ext = crate::lean_globals::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
-    // spec 030 FR18: a read of the matcher's key only (the state is a map keyed by matcher names).
+    // spec 030 FR24: a read of the matcher's key only (the state is a map keyed by matcher names).
     let st: State = ::lean_obj::retype(slean_env::env_extension::simple_get_state_keyed(
         lean_obj::Value::from_obj(
             crate::lean_globals::lean::meta::r#match::matcher_info::INST_INHABITED_STATE

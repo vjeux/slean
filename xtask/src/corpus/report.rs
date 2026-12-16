@@ -912,7 +912,7 @@ mod tests {
             machine: machine(),
             started_utc: "2026-12-15T07:00:00Z".into(),
             out_of_the_box: true,
-            ab_env: vec!["SLEAN_DEBUG=fork-server".into()],
+            ab_env: vec!["SLEAN_TUNE=jit-threshold=2".into()],
             packages: vec![p],
         };
         let md = rep.ab_markdown();

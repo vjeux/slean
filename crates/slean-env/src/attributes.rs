@@ -87,7 +87,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
             bin_search(&es, decl, |o| Name::cast_ref(o)).is_some()
         }
         None => {
-            // spec 030 FR18: a read of the key `decl` only (whether the local state holds it), as
+            // spec 030 FR24: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
             if slean_record::active() {
                 let name = lean_types::compat::env_ext_name(ext.to_env_extension());
@@ -228,7 +228,7 @@ pub fn get_value(
             bin_search(&es, decl, prod_fst).map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
         }
         None => {
-            // spec 030 FR18: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
+            // spec 030 FR24: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
             if slean_record::active() {
                 let name = lean_types::compat::env_ext_name(ext.to_env_extension());
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
@@ -637,7 +637,7 @@ pub fn enum_set_value(
             "Declaration is not from this async context `{pfx}`"
         ))
     } else if {
-        // spec 030 FR18: a read of the key `decl` only (whether it has a value already).
+        // spec 030 FR24: a read of the key `decl` only (whether it has a value already).
         if slean_record::active() {
             slean_record::keyed::read(
                 slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(&ee)),

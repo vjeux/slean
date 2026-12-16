@@ -175,8 +175,8 @@ fn check_caught(env: &Environment, d: &Obj) -> Verdict {
 /// speculative check stands in for (spec 013 FR9).
 ///
 /// slean-kernel decides every declaration, in a batch elaboration (`lean` on one file, spec 010
-/// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL, the
-/// daemon, Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
+/// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL,
+/// Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
 /// block, the quotient package, `diagnostics`, Lean's exceptions and whatever the evaluation-based
 /// kernel declines. A declaration's own terms go with its check, loaded constants come without
 /// their values, and the stores are pooled across threads and bounded ([`with_known`]).

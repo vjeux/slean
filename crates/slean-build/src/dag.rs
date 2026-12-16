@@ -48,8 +48,8 @@ struct State {
 /// pool of `available_parallelism` threads started up front cost 330 MB on a 192-core machine for
 /// a no-op (kernel-perf, Dec 14: `lake` at 318-336 MB against stock's 176 on lean-bench's
 /// 40-module `ModulePkg`). Workers end with the run; the heaps of exited threads are adopted by
-/// the next ones (slean-rt-core's allocator), so a warm daemon's repeated builds do not grow
-/// (spec 030 FR17).
+/// the next ones (slean-rt-core's allocator), so a long-lived process's repeated builds do not
+/// grow.
 pub fn run(deps: &[Vec<usize>], priority: &[u64], jobs: usize, job: impl Fn(usize) + Sync) {
     let n = deps.len();
     let mut rdeps: Vec<Vec<usize>> = vec![Vec::new(); n];

@@ -86,7 +86,7 @@ pub fn mk_aux_lemma(
     let env = m.inner().env();
     let key = AuxLemmaKey::mk(ty.clone(), !env.is_exporting(), defeq);
     if cache {
-        // spec 030 FR18: reads of the keys looked up only (the state is a map by key), when they
+        // spec 030 FR24: reads of the keys looked up only (the state is a map by key), when they
         // can be fingerprinted; else of the whole state.
         let public = key.clone().with_is_private(false);
         let looked_up: Vec<&AuxLemmaKey> = if key.is_private() {

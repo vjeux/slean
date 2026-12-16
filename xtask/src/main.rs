@@ -15,7 +15,6 @@ mod compiler_diff;
 mod core_modules;
 mod core_selftest;
 mod corpus;
-mod daemon_check;
 mod dead_code;
 mod direct_calls;
 mod direct_calls_classify;
@@ -37,7 +36,6 @@ mod ide_mem;
 mod ide_smoke;
 mod images_aot_check;
 mod import_drift;
-mod import_orders;
 mod ir;
 mod kbench;
 mod kimina;
@@ -172,9 +170,7 @@ fn usage() -> String {
         grammar_gen::USAGE,
         batch_check::USAGE,
         ci_watch::USAGE,
-        daemon_check::USAGE,
         lake_custom_check::USAGE,
-        edit_replay::USAGE,
         lsp_replay::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
@@ -285,8 +281,6 @@ fn main() {
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
-        Some("daemon-check") => daemon_check::run_cmd(args),
-        Some("edit-replay") => edit_replay::run_cmd(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
@@ -299,7 +293,6 @@ fn main() {
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("dead-code") => dead_code::run_cmd(args),
-        Some("import-orders") => import_orders::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),

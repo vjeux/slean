@@ -42,9 +42,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       natively; and an `extern_lib` must send a build to Lake only when it needs its native
       code; and slean-lake-runner's loader must load such a workspace in the lake process, and
       answer slean's probes, and load once, printing as Lake's own build does, for `build` and
-      `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
-      build Lake runs after slean described the workspace must refresh its region archive; and
-      `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
+      `setup-file` alike; and a build Lake runs after slean described the workspace must
+      refresh its region archive; and `lake new` and `lake init` must create, natively, what
+      Lake's own CLI creates; and
       `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
       Lake's own do; and `lake shake` must report and fix, `lake query` answer, `lake
       self-check` report, and `lake lean`, `query-kind`, `comparator`, `check` and
@@ -121,7 +121,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_OLEAN")
-        .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .output()
@@ -844,7 +843,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.1.join("\n")
         ),
     );
-    // 17. A no-op starts no pool of threads (spec 030 FR17): `lake`'s workers start as nodes become
+    // 17. A no-op starts no pool of threads (spec 031 FR37): `lake`'s workers start as nodes become
     // ready, so a no-op of the native fixture runs on a handful of threads whatever the machine's
     // core count (rayon's pool of `available_parallelism` threads made a 192-core machine's no-op
     // take 330 MB).
@@ -1442,46 +1441,6 @@ pub fn run(args: &Args) -> Result<(), String> {
             r1.code, r1.out, r1.err, r2.code, e2.code, r2.out, r2.err
         ),
     );
-    // 28. `SLEAN_LOG=import-bases` (spec 030 FR28): a native build's plan reports each root
-    // module's dependency import prefix and the fork-server bases serving them (root modules
-    // importing D.B, D.B and D.C, and D.C: the base [D.A, D.B] serves two of them first).
-    let ib = scratch.join("import-bases");
-    self::write(
-        &ib.join("dep/lakefile.toml"),
-        "name = \"dep\"\n\n[[lean_lib]]\nname = \"D\"\nglobs = [\"D.+\"]\n",
-    )?;
-    self::write(&ib.join("dep/D/A.lean"), "def a := 1\n")?;
-    self::write(&ib.join("dep/D/B.lean"), "import D.A\ndef b := a\n")?;
-    self::write(&ib.join("dep/D/C.lean"), "def c := 3\n")?;
-    let ib_root = ib.join("root");
-    self::write(
-        &ib_root.join("lakefile.toml"),
-        "name = \"root\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\nglobs = [\"R.+\"]\n",
-    )?;
-    self::write(&ib_root.join("R/X.lean"), "import D.B\ndef x := b\n")?;
-    self::write(
-        &ib_root.join("R/Y.lean"),
-        "import D.B\nimport D.C\ndef y := b + c\n",
-    )?;
-    self::write(&ib_root.join("R/Z.lean"), "import D.C\ndef z := c\n")?;
-    run_in(&ib_root, &lake, &["update"], &native_env)?;
-    let ib_log = scratch.join("import-bases.log");
-    let ib_log_arg = format!("import-bases={}", ib_log.to_string_lossy());
-    let ib_run = run_in(
-        &ib_root,
-        &lake,
-        &["build", "R"],
-        &[native_env[0], ("SLEAN_LOG", ib_log_arg.as_str())],
-    )?;
-    let report = std::fs::read_to_string(&ib_log).unwrap_or_default();
-    step(
-        28,
-        "import-bases: a plan's fork-server bases reported",
-        ib_run.code == 0
-            && report.contains("3 root modules, 3 dependency modules; dependency-prefix imports over all root modules 6")
-            && report.contains("base 1: 2 modules (ends at D.B), serves 2 root modules, +4 imports"),
-        format!("exit {}: {report}{}{}", ib_run.code, ib_run.out, ib_run.err),
-    );
     // 29. The runner's loader answers slean's probes (spec 031 FR20, FR35): a library that needs a custom
     // target, built once, then a no-op is native (the probe found its target
     // fresh), with the output of the same no-op through stock Lake's build.
@@ -1568,99 +1527,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         "the runner's loader loads once, printing as Lake's own build does",
         once_wrong.is_empty(),
         once_wrong.join("\n\n"),
-    );
-    // 31. The fork-server (spec 030 FR29, `SLEAN_DEBUG=fork-server`): the root package's modules
-    // built again in it (every job waiting for it: `SLEAN_TUNE=fork-server-start=wait`) give the
-    // same files, output and exit status as a build of them in fresh processes; and no child reads
-    // a part the server preloaded (SLEAN_LOG=part-memo: no other process reads it again).
-    // Each build with empty caches of its own (`XDG_CACHE_HOME`): the server's walk is a cold
-    // import, whose files are validated on workers (spec 017 FR28) that it stops before forking.
-    let root_build = ib_root.join(".lake/build");
-    let _ = std::fs::remove_dir_all(&root_build);
-    let cold_cache = |name: &str| {
-        let d = scratch.join(name);
-        let _ = std::fs::remove_dir_all(&d);
-        d.to_string_lossy().into_owned()
-    };
-    let (fresh_cache, fs_cache) = (cold_cache("cache-fresh"), cold_cache("cache-fork-server"));
-    let fresh_run = run_in(
-        &ib_root,
-        &lake,
-        &["build", "R"],
-        &[native_env[0], ("XDG_CACHE_HOME", fresh_cache.as_str())],
-    )?;
-    let fresh_files = tree_bytes(&root_build);
-    let _ = std::fs::remove_dir_all(&root_build);
-    let fs_log = scratch.join("fork-server.log");
-    let pm_log = scratch.join("part-memo.log");
-    let fs_log_arg = format!(
-        "fork-server={},part-memo={}",
-        fs_log.to_string_lossy(),
-        pm_log.to_string_lossy()
-    );
-    let fs_run = run_in(
-        &ib_root,
-        &lake,
-        &["build", "R"],
-        &[
-            native_env[0],
-            ("SLEAN_DEBUG", "fork-server"),
-            ("SLEAN_TUNE", "fork-server-start=wait"),
-            ("SLEAN_LOG", fs_log_arg.as_str()),
-            ("XDG_CACHE_HOME", fs_cache.as_str()),
-        ],
-    )?;
-    let served_files = tree_bytes(&root_build);
-    let fs_report = std::fs::read_to_string(&fs_log).unwrap_or_default();
-    // `… by pid <pid>[, walked twice …]`
-    let server_pid = fs_report
-        .split(" by pid ")
-        .nth(1)
-        .and_then(|s| s.split(|c: char| !c.is_ascii_digit()).next())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("?")
-        .to_string();
-    // `part-memo: <pid> read <module> <kind> <files>`. A child may read a module the server never
-    // read (a dependency module built after the server started: the server reads nothing after
-    // its preload), but none the server preloaded.
-    let pm_text = std::fs::read_to_string(&pm_log).unwrap_or_default();
-    let read_part = |l: &str| {
-        let w: Vec<&str> = l.split_whitespace().collect();
-        (w.len() >= 5).then(|| (w[1].to_string(), format!("{} {}", w[3], w[4])))
-    };
-    let preloaded: std::collections::HashSet<String> = pm_text
-        .lines()
-        .filter_map(read_part)
-        .filter(|(pid, _)| *pid == server_pid)
-        .map(|(_, part)| part)
-        .collect();
-    let child_reads: Vec<String> = pm_text
-        .lines()
-        .filter(|l| {
-            read_part(l).is_some_and(|(pid, part)| pid != server_pid && preloaded.contains(&part))
-        })
-        .map(String::from)
-        .collect();
-    let differing: Vec<&String> = fresh_files
-        .keys()
-        .chain(served_files.keys())
-        .filter(|k| fresh_files.get(*k) != served_files.get(*k))
-        .collect();
-    step(
-        31,
-        "fork-server: modules built in its children as in fresh processes",
-        fresh_run.code == 0
-            && fs_report.contains(" modules preloaded ")
-            && !fs_report.contains("fresh process")
-            && server_pid != "?"
-            && child_reads.is_empty()
-            && !fresh_files.is_empty()
-            && differing.is_empty()
-            && comparable(&fs_run, &ib_root) == comparable(&fresh_run, &ib_root),
-        format!(
-            "exit {} (fresh: {}); files differing: {differing:?}; reads by children: {child_reads:?}\n{fs_report}{}{}",
-            fs_run.code, fresh_run.code, fs_run.out, fs_run.err
-        ),
     );
     // 32. `lake setup-file` through the runner's loader (spec 031 FR14, FR35): the same fresh workspace,
     // its root module's setup asked twice (the first load writes the manifest, the second is
@@ -5260,7 +5126,6 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .env("SLEAN_CDN", "0")
                 .env("SLEAN_PROOF_CACHE", "0")
                 .env_remove("SLEAN_OLEAN")
-                .env_remove("SLEAN_DAEMON")
                 .env_remove("SLEAN_OFF")
                 .env_remove("LAKE_INVALID_CONFIG")
                 .envs(env.iter().copied())
@@ -6368,7 +6233,6 @@ fn max_threads(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(i32, usi
         .current_dir(ws)
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_DAEMON")
         .envs(env.iter().copied())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -6447,7 +6311,6 @@ fn stop_check(ws: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<(bool, Str
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_OLEAN")
-        .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .stdout(std::process::Stdio::null())

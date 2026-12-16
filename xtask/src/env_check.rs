@@ -209,7 +209,7 @@ mod tests {
         assert_eq!(p.len(), 2, "{p:?}");
         assert_eq!((p[0].0, p[1].0), (1, 2));
         assert!(p[0].1.contains("SLEAN_LAKE_NATIVE"));
-        let ok = "SLEAN_DAEMON=1 SLEAN_TUNE=daemon-fast=full SLEAN_LAKE_NATIVE_X XSLEAN_AOT";
+        let ok = "SLEAN_JIT=1 SLEAN_TUNE=jit-threshold=2 SLEAN_LAKE_NATIVE_X XSLEAN_AOT";
         assert!(retired_in(ok).is_empty(), "{:?}", retired_in(ok));
     }
 

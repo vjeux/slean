@@ -34,7 +34,6 @@ pub fn int_inst_repr_lam(i: &lean_obj::Obj, prec: &lean_obj::Obj) -> lean_obj::O
 /// `reprPrec i prec` of an `Int` (`Int.instRepr`), shared with the fixed-width signed integers'
 /// `Repr` (`reprPrec i.toInt prec`).
 pub fn int_repr_prec(i: &Int, prec: &lean_obj::Nat) -> lean_obj::Obj {
-    use lean_obj::Value as _;
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let f = Format::text(repr(i));
     if *i < Int::from_i64(0) {

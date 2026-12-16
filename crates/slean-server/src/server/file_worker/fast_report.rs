@@ -6,7 +6,7 @@
 //! the file processed. The full elaboration of the new version still runs, so that requests in
 //! later commands answer from it; its final diagnostics are published when it ends, and a
 //! difference from the fast report turns the fast path off for the worker's life. The decisions
-//! are the daemon's (slean-reuse, FR18). On by default (spec 006 FR9); `SLEAN_OFF=server-fast`
+//! are slean-reuse's. On by default (spec 006 FR9); `SLEAN_OFF=server-fast`
 //! turns it off.
 
 use lean_containers::tree_map::TreeMapExt;
@@ -260,7 +260,7 @@ fn line_of(text: &str, at: usize) -> u64 {
         .count() as u64
 }
 
-/// The decision (spec 030 FR18's, on the worker's two versions): `Splice` when the edit's later
+/// The decision (spec 030 FR24's, on the worker's two versions): `Splice` when the edit's later
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
     old_text: &str,

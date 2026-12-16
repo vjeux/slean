@@ -82,7 +82,7 @@ fn default_workers() -> usize {
 /// so freezing them costs no memory there, but for those of abandoned elaboration branches (+0.25%
 /// max RSS on a deriving-heavy file whose submissions are a quarter abandoned). Only a batch elaboration freezes, as `lean_main` decides
 /// from its options (`slean_rt::init::batch_elaboration`): a long-lived process (the language
-/// server and its file workers, a `--run` script, the REPL, the daemon, Lake) elaborates file after
+/// server and its file workers, a `--run` script, the REPL, Lake) elaborates file after
 /// file, or edit after edit, and would keep every version. `SLEAN_OFF=spec-freeze` turns it off.
 fn freeze_declarations() -> bool {
     // read at each call: `lean_main` sets it after the initializers, which may add declarations

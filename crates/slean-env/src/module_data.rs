@@ -949,30 +949,6 @@ fn art(arts: &Obj, i: usize, j: usize) -> Option<FilePath> {
         .get(i)
         .and_then(|a| a.get(j).cloned())
 }
-/// spec 030 FR29: the read a fork-server's parent kept under `key` (its parts and their
-/// summaries, spec 017 FR27), else `read`'s (kept when recording); `read` alone when nothing is
-/// recorded (`key` is `None`).
-fn kept_read(
-    key: Option<crate::part_memo::Key>,
-    read: impl FnOnce() -> Result<(Parts, PartSummaries), IoError>,
-) -> Result<(Parts, PartSummaries), IoError> {
-    let Some(key) = key else {
-        return read();
-    };
-    if let Some(kept) = crate::part_memo::get(&key) {
-        return Ok(kept);
-    }
-    if let Some(t) = slean_config::log("part-memo") {
-        t.write(&format!(
-            "part-memo: {} read {}\n",
-            std::process::id(),
-            key.describe()
-        ));
-    }
-    let (parts, sums) = read()?;
-    crate::part_memo::put(key, &parts, &sums);
-    Ok((parts, sums))
-}
 /// `ImportArtifacts.oleanParts inServer arts`.
 pub fn import_artifacts_olean_parts(in_server: bool, arts: &Obj) -> LArray<FilePath> {
     let mut fnames = LArray::new();
@@ -1046,25 +1022,22 @@ impl Core<'_> {
             .as_ref()
             .and_then(|a| crate::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
-        let (parts, sums) = kept_read(
-            crate::part_memo::key(i.module(), "data", files.as_ref()),
-            || match (slean, files) {
-                (Some(p), Some(files)) => {
-                    crate::native_slean::read_setup(&p, i.module(), false, files.len())
-                        .map(|parts| (parts, Vec::new()))
-                }
-                (_, Some(files)) => {
-                    let parts = read_module_data_parts(&files)?;
-                    let sums = files
-                        .iter()
-                        .zip(parts.iter())
-                        .map(|(f, p)| part_summary(f, p))
-                        .collect();
-                    Ok((parts, sums))
-                }
-                _ => read_parts_of_mod_summarized(i.module().clone()),
-            },
-        )?;
+        let (parts, sums) = match (slean, files) {
+            (Some(p), Some(files)) => (
+                crate::native_slean::read_setup(&p, i.module(), false, files.len())?,
+                Vec::new(),
+            ),
+            (_, Some(files)) => {
+                let parts = read_module_data_parts(&files)?;
+                let sums = files
+                    .iter()
+                    .zip(parts.iter())
+                    .map(|(f, p)| part_summary(f, p))
+                    .collect();
+                (parts, sums)
+            }
+            _ => read_parts_of_mod_summarized(i.module().clone())?,
+        };
         if noted {
             self.note_summaries(i.module(), sums);
         }
@@ -1124,21 +1097,16 @@ impl Core<'_> {
         if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
             return Ok(LArray::new());
         }
-        kept_read(crate::part_memo::key(i.module(), "ir", ir.as_ref()), || {
-            match ir {
-                // spec 038 FR1, FR2: the IR in the `.slean` its list names; a module whose IR
-                // a step of its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig`
-                // and `.ir`) lists those files, whatever holds its data (Lake's
-                // tests/lake/tests/moduleCodegen).
-                Some(ir) => match crate::native_slean::setup_slean(ir.get(0)) {
-                    Some(p) => crate::native_slean::read_setup(&p, i.module(), true, ir.len()),
-                    None => read_module_data_parts(&ir),
-                },
-                None => read_ir_parts_of_mod(i.module().clone()),
-            }
-            .map(|parts| (parts, Vec::new()))
-        })
-        .map(|(parts, _)| parts)
+        match ir {
+            // spec 038 FR1, FR2: the IR in the `.slean` its list names; a module whose IR a step
+            // of its own wrote (`compiler.postponeCompile`: `leanir`'s `.ir.sig` and `.ir`) lists
+            // those files, whatever holds its data (Lake's tests/lake/tests/moduleCodegen).
+            Some(ir) => match crate::native_slean::setup_slean(ir.get(0)) {
+                Some(p) => crate::native_slean::read_setup(&p, i.module(), true, ir.len()),
+                None => read_module_data_parts(&ir),
+            },
+            None => read_ir_parts_of_mod(i.module().clone()),
+        }
     }
     fn lookup(&self, m: &Name) -> Option<ImportedModule> {
         self.st.get().module_name_map().get(m).cloned()
@@ -1365,11 +1333,6 @@ pub fn import_modules_core(
     core.go(imports, true, is_exported, true, false)?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
-    // spec 030 FR28: the import order a fork-server base must be a prefix of.
-    if let Some(target) = slean_config::log("import-order") {
-        let s = ImportState::from_obj(lean_calls::init::system::st::r_ref_get_(st).into_obj());
-        log_import_order(&target, &s);
-    }
     if (global_level as u8) < OLeanLevel::Private as u8 {
         for i in imports.iter() {
             if let Some(d) = core.lookup(i.module()).and_then(|m| main_module(&m)) {
@@ -1944,22 +1907,6 @@ fn import_modules_body(
     importing.set(Obj::boxed(0));
     run_init.set(Obj::boxed(0));
     r
-}
-
-/// spec 030 FR28 (`SLEAN_LOG=import-order`): one line, the file this process was given (its first
-/// argument ending in `.lean`, else `-`), the number of modules, and the modules in the order the
-/// closure walk found them.
-fn log_import_order(target: &slean_config::LogTarget, s: &ImportState) {
-    let file = std::env::args()
-        .skip(1)
-        .find(|a| a.ends_with(".lean"))
-        .unwrap_or_else(|| "-".into());
-    let names: Vec<String> = s.module_names().iter().map(name_string).collect();
-    target.write(&format!(
-        "import-order: {file} {} {}\n",
-        names.len(),
-        names.join(" ")
-    ));
 }
 
 /// `withImportModules imports opts act trustLevel` (unsafe): `act` on the imported environment

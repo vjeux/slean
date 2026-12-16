@@ -21,8 +21,8 @@ static VALIDATOR: OnceLock<Validator> = OnceLock::new();
 static WALKS: AtomicU64 = AtomicU64::new(0);
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// No validation on worker threads in this process from now on (a fork server, which must stay
-/// single-threaded to fork: spec 042 FR2): an import validates its files as it reads them.
+/// No validation on worker threads in this process from now on (the language server's worker
+/// zygote, which must stay single-threaded to fork: spec 042 FR2): an import validates its files as it reads them.
 pub fn disable() {
     DISABLED.store(true, Ordering::Relaxed);
 }
@@ -54,8 +54,6 @@ struct State {
     seen: rustc_hash::FxHashSet<String>,
     /// The live workers, started by the first submit after none ran.
     workers: Vec<std::thread::JoinHandle<()>>,
-    /// Set by [`quiesce`] until its workers have exited.
-    stop: bool,
 }
 
 static QUEUE: OnceLock<Queue> = OnceLock::new();
@@ -66,7 +64,6 @@ fn queue() -> &'static Queue {
             jobs: VecDeque::new(),
             seen: Default::default(),
             workers: Vec::new(),
-            stop: false,
         }),
         ready: Condvar::new(),
     })
@@ -82,9 +79,6 @@ fn work() {
         let job = {
             let mut s = lock(q);
             loop {
-                if s.stop {
-                    return;
-                }
                 if let Some(job) = s.jobs.pop_front() {
                     break job;
                 }
@@ -102,7 +96,7 @@ fn work() {
 
 /// Queues the chains of region files `chains` for validation on the workers (each chain once per
 /// process, by its first file), when a validator is registered. The workers, idle when the queue
-/// is empty, live until [`quiesce`]; a submit after it starts new ones.
+/// is empty, live as long as the process.
 pub fn submit(chains: Vec<Vec<String>>) {
     if VALIDATOR.get().is_none() || DISABLED.load(Ordering::Relaxed) {
         return;
@@ -117,7 +111,7 @@ pub fn submit(chains: Vec<Vec<String>>) {
             queued = true;
         }
     }
-    if queued && s.workers.is_empty() && !s.stop {
+    if queued && s.workers.is_empty() {
         let n = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
             .clamp(2, 16)
@@ -134,78 +128,5 @@ pub fn submit(chains: Vec<Vec<String>>) {
     drop(s);
     if queued {
         q.ready.notify_all();
-    }
-}
-
-/// spec 030 FR29: stops the workers and waits for them to exit, dropping the chains still queued
-/// (the import's own read validates each file it reaches that no worker recorded), so that a
-/// process that must have no other thread alive, a fork-server about to fork, can. A later
-/// [`submit`] starts new workers.
-pub fn quiesce() {
-    let Some(q) = QUEUE.get() else {
-        return;
-    };
-    let workers = {
-        let mut s = lock(q);
-        if s.workers.is_empty() {
-            return;
-        }
-        s.stop = true;
-        s.jobs.clear();
-        std::mem::take(&mut s.workers)
-    };
-    q.ready.notify_all();
-    for w in workers {
-        let _ = w.join();
-    }
-    lock(q).stop = false;
-}
-
-/// The workers alive.
-pub fn workers() -> usize {
-    QUEUE.get().map_or(0, |q| lock(q).workers.len())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::AtomicUsize;
-
-    static VALIDATED: AtomicUsize = AtomicUsize::new(0);
-
-    fn count(_: &[&str]) -> Result<(), String> {
-        VALIDATED.fetch_add(1, Ordering::SeqCst);
-        Ok(())
-    }
-
-    fn wait_for(n: usize) {
-        for _ in 0..2000 {
-            if VALIDATED.load(Ordering::SeqCst) >= n {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        panic!("{n} chains not validated");
-    }
-
-    /// spec 017 FR28, spec 030 FR29: a submit starts the workers, which validate the chains;
-    /// `quiesce` stops them all (none alive after it), and a later submit starts new ones that
-    /// validate its chains too.
-    #[test]
-    fn quiesce_stops_the_workers_and_a_later_submit_restarts_them() {
-        set_validator(count);
-        submit(vec![vec!["/a.olean".into()], vec!["/b.olean".into()]]);
-        assert!(workers() > 0);
-        wait_for(2);
-        quiesce();
-        assert_eq!(workers(), 0);
-        quiesce();
-        submit(vec![vec!["/a.olean".into()]]);
-        assert_eq!(workers(), 0, "a chain already queued once starts nothing");
-        submit(vec![vec!["/c.olean".into()]]);
-        assert!(workers() > 0);
-        wait_for(3);
-        quiesce();
-        assert_eq!(workers(), 0);
     }
 }

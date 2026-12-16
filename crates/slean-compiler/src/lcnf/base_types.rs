@@ -109,7 +109,7 @@ pub mod entries {
 }
 
 /// `baseTypeExt.find? declName` (`CacheExtension.find?` at `Name`/`Expr`).
-/// spec 030 FR18: a lookup of `key` in the `CacheExtension` `ext` (an `EnvExtension`, its wrapper
+/// spec 030 FR24: a lookup of `key` in the `CacheExtension` `ext` (an `EnvExtension`, its wrapper
 /// structure erased), recorded as a read of that key when it can be fingerprinted (slean-record's
 /// `keyed::read_obj`); `false`, with nothing recorded, when it cannot, for the caller to read the
 /// whole state.
@@ -130,7 +130,7 @@ fn cache_find_q(
     k: &Name,
 ) -> Result<lean_types::Option<Expr>, Exception> {
     use lean_obj::Value as _;
-    // spec 030 FR18: a read of the key looked up only, when it can be fingerprinted.
+    // spec 030 FR24: a read of the key looked up only, when it can be fingerprinted.
     if read_cache_key(ext, k.as_obj()) {
         return slean_record::unrecorded(|| cache_find_q_unkeyed(m, ext, k));
     }

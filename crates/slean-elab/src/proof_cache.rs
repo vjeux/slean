@@ -143,14 +143,6 @@ fn writable(d: &Path) -> bool {
     ok
 }
 
-/// Whether a hit is kernel-checked before it replaces the elaboration, so that a rejected
-/// entry falls back to elaborating (spec 038 FR6; on unless `SLEAN_OFF=proof-cache-precheck`,
-/// which leaves the declaration's own check as the only one, for measurements).
-fn precheck() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !slean_config::off("proof-cache-precheck"))
-}
-
 slean_core::static_name! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
@@ -2205,11 +2197,11 @@ impl Probe {
             }
         }
         let t_before_pre = start.elapsed().as_micros();
-        if precheck() {
-            if let Err(why) = self.kernel_precheck(m, &val, &entry.aux) {
-                log(&why, &self.decl, start.elapsed().as_micros());
-                return None;
-            }
+        // spec 038 FR6: a hit is kernel-checked before it replaces the elaboration, so that a
+        // rejected entry falls back to elaborating.
+        if let Err(why) = self.kernel_precheck(m, &val, &entry.aux) {
+            log(&why, &self.decl, start.elapsed().as_micros());
+            return None;
         }
         let t_after_pre = start.elapsed().as_micros();
         // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them, with
@@ -3902,9 +3894,10 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
 
 /// The options by content: their entries in key order, each name with its value (a digest of the
 /// tree map would follow its shape, which depends on the order the entries were set in), without
-/// `internal.cmdlineSnapshots`. That one is on in a command-line run and off in the daemon's, and
-/// decides only what snapshots keep (Lean's `Language.Lean`), not what elaboration makes: with
-/// it, the daemon's runs missed every entry a command-line build stored, and the reverse.
+/// `internal.cmdlineSnapshots`. That one is on in a command-line run and off in the language
+/// server's, and decides only what snapshots keep (Lean's `Language.Lean`), not what elaboration
+/// makes: with it, a server's runs would miss every entry a command-line build stored, and the
+/// reverse.
 fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8; 32]> {
     use lean_types::lean::data::options::OptionsApi as _;
     let mut h = blake3::Hasher::new();

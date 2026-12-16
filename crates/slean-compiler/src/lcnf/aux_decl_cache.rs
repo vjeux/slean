@@ -40,7 +40,7 @@ fn cache_find_q(
             lean_obj::Value::from_obj(key.clone()),
         ))
     };
-    // spec 030 FR18: a read of the key looked up only, when it can be fingerprinted.
+    // spec 030 FR24: a read of the key looked up only, when it can be fingerprinted.
     if crate::lcnf::base_types::read_cache_key(ext, key) {
         slean_record::unrecorded(|| find(m))
     } else {

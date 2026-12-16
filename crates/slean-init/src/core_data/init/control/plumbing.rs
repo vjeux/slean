@@ -38,16 +38,6 @@ pub(crate) fn e() -> Obj {
     Obj::boxed(0)
 }
 
-/// `(a, b)`.
-pub(crate) fn pair(a: Obj, b: Obj) -> Obj {
-    Obj::new_ctor(0, [a, b], 0).finish()
-}
-
-/// A pair's components.
-pub(crate) fn unpair(p: &Obj) -> (Obj, Obj) {
-    (field(p, 0), field(p, 1))
-}
-
 /// A closure of `arity` remaining arguments over `caps` (a compiled partial application).
 pub(crate) fn pap(
     caps: Vec<Obj>,

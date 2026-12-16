@@ -293,7 +293,7 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
         }
     }
     let dext = decl_map_ext();
-    // spec 030 FR18: a read of the declaration's key only (the local state is a map by name).
+    // spec 030 FR24: a read of the declaration's key only (the local state is a map by name).
     read_decl_key(decl_name);
     let s = slean_record::unrecorded(|| {
         slean_env::environment::persistent_get_state(
@@ -309,7 +309,7 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
     s.snd().find(decl_name).cloned()
 }
 
-/// spec 030 FR18: records a read of `declMapExt` at the declaration `decl_name` only.
+/// spec 030 FR24: records a read of `declMapExt` at the declaration `decl_name` only.
 fn read_decl_key(decl_name: &Name) {
     if slean_record::active() {
         slean_record::keyed::read(

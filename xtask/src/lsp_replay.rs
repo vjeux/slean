@@ -28,8 +28,8 @@ pub const USAGE: &str =
       e.g. stock Lean's, implies --compare). Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 030 FR24) are counted from
       its log, and a full run that contradicted one fails the run.
-      With --versions, each file (or each `.lean` file of a directory) holds its versions, as
-      `cargo xtask daemon-check` files do (tests/daemon), instead of random edits.
+      With --versions, each file (or each `.lean` file of a directory) holds its versions, between
+      `-- daemon-check: next version` lines (tests/daemon), instead of random edits.
       BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
@@ -291,7 +291,7 @@ struct Version {
     fast: Option<String>,
 }
 
-/// The versions of a `cargo xtask daemon-check` file (tests/daemon): the texts between
+/// The versions of a scenario file (tests/daemon): the texts between
 /// `-- daemon-check: next version` lines, those marked `answered fast` kept apart.
 pub(crate) fn split_versions(text: &str) -> Vec<(&'static str, String, String)> {
     let mut out = Vec::new();
@@ -606,7 +606,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("CONTRADICTED: {c}");
     }
     for e in &expected_fast {
-        println!("EXPECTED FAST (the daemon answers it fast): {e}");
+        println!("EXPECTED FAST (marked answered fast): {e}");
     }
     println!(
         "lsp-replay: {} files, {} versions, {} mismatches",
@@ -627,7 +627,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 030 FR24: daemon-check files split into their versions, the marked ones apart.
+    /// spec 030 FR24: scenario files (tests/daemon) split into their versions, the marked ones apart.
     #[test]
     fn lsp_replay_splits_daemon_check_versions() {
         let v = split_versions(

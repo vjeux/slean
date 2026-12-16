@@ -27,8 +27,6 @@ slean-ndjson = { path = "../slean-ndjson" }
 slean-kernel = { path = "../slean-kernel" }
 slean-kcheck = { path = "../slean-kcheck" }
 slean-build = { path = "../slean-build" }
-# The fast path's decisions and spliced reports (spec 030 FR18, FR22).
-slean-reuse = { path = "../slean-reuse" }
 # Lean data structures' Rust ports, which `lean-calls` crossings call directly (spec 016 FR55).
 slean-data = { path = "../slean-data" }
 slean-olean = { path = "../slean-olean" }
@@ -46,9 +44,8 @@ slean-ir = { path = "../slean-ir" }
 # The swap machinery's startup hooks (`init!`'s constant evaluator).
 slean-leanobj = { path = "../slean-leanobj" }
 slean-coverage = { path = "../slean-coverage", optional = true }
-# `slean daemon` (src/daemon.rs): the warm frontend calls Lean's language processor (slean-elab's
-# ports) and the shell's option processing (slean-meta-match) directly; all already linked
-# through slean-frontend.
+# `slean repl` (src/repl) calls Lean's language processor (slean-elab's ports) directly; all
+# already linked through slean-frontend.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 lean-calls = { path = "../lean-calls" }
@@ -56,7 +53,6 @@ lean-containers = { path = "../lean-containers" }
 slean-elab = { path = "../slean-elab" }
 # `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
 slean-env = { path = "../slean-env" }
-slean-meta-match = { path = "../slean-meta-match" }
 # `slean repl`: the proof status of a proof state (`MetaOps`).
 slean-meta = { path = "../slean-meta" }
 # Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.

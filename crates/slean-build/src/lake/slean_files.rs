@@ -11,18 +11,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 038 FR2, DEC-1: the default): unless
-/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`) or `off`, a value of `SLEAN_OFF`, names
-/// `native-slean` (spec 007 FR5).
-pub fn wanted(off: Option<&std::ffi::OsStr>, olean_only: bool) -> bool {
-    !slean_config::env::off_in(off, "native-slean") && !olean_only
+/// `.olean` files are asked for (`SLEAN_OLEAN=1`, `--olean`).
+pub fn wanted(olean_only: bool) -> bool {
+    !olean_only
 }
 
 /// [`wanted`] for this process's environment.
 pub fn from_env() -> bool {
-    wanted(
-        std::env::var_os("SLEAN_OFF").as_deref(),
-        slean_db::native::olean_only(),
-    )
+    wanted(slean_db::native::olean_only())
 }
 
 /// Whether the toolchain at `sysroot` writes `.slean` files: a slean toolchain, which `cargo xtask
@@ -182,18 +178,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 038 FR2: native mode is the default (DEC-1), `SLEAN_OFF=native-slean` turns it off, and
-    /// `SLEAN_OLEAN=1` always does.
+    /// spec 038 FR2: native mode is the default (DEC-1), and `SLEAN_OLEAN=1` turns it off.
     #[test]
     fn native_mode_is_the_default_and_yields_to_olean() {
-        use std::ffi::OsStr;
-        assert!(wanted(None, false));
-        assert!(wanted(Some(OsStr::new("")), false));
-        assert!(wanted(Some(OsStr::new("aot")), false));
-        for off in ["native-slean", "aot, native-slean"] {
-            assert!(!wanted(Some(OsStr::new(off)), false), "{off}");
-        }
-        assert!(!wanted(None, true));
+        assert!(wanted(false));
+        assert!(!wanted(true));
     }
 
     /// spec 038 FR2: a natively held module's part hashes come from its trace's outputs descriptor

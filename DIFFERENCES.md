@@ -72,7 +72,7 @@ Release builds are compiled with `panic = "abort"`. An interpreter error (a `sor
 
 slean reads its settings from `SLEAN_*` variables, which stock Lean ignores:
 
-- **Single settings:** `SLEAN_OLEAN`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_IMAGES`, `SLEAN_JIT`, `SLEAN_DAEMON` and `SLEAN_REPL_SERVER`.
+- **Single settings:** `SLEAN_OLEAN`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_IMAGES`, `SLEAN_JIT` and `SLEAN_REPL_SERVER`.
 - **Lists, comma-separated:**
   - `SLEAN_OFF=<feature>` turns off an optimization.
   - `SLEAN_LOG=<area>[=<file>]` writes a log for an area.

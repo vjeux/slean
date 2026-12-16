@@ -8,7 +8,7 @@
 //! (`$XDG_CACHE_HOME/slean/exact-index`, else `~/.cache/slean/exact-index`). Saving costs the
 //! process that builds the tree a ~30 s compaction and ~5 GB more at its peak for Mathlib, which a
 //! command-line run should not pay unasked. So by default only a long-lived process (a server's
-//! file worker, the resident daemon) saves, in the background, under a 5 GiB budget, and it
+//! file worker, `slean serve`) saves, in the background, under a 5 GiB budget, and it
 //! abandons an unfinished save when it exits. `SLEAN_TUNE=exact-index-save=all` (the cache
 //! directory) or `SLEAN_TUNE=exact-index-dir=<dir>` makes any process save, under a 20 GiB budget,
 //! and a run waits for its saves before it exits; `SLEAN_OFF=exact-index` reads and saves nothing.
@@ -82,7 +82,7 @@ pub struct Policy {
 /// (`SLEAN_OFF=exact-index`) reads and saves nothing; `1` (`SLEAN_TUNE=exact-index-save=all`: the
 /// cache directory) or a directory (`SLEAN_TUNE=exact-index-dir=<dir>`) reads and saves from every
 /// process; unset (or empty) reads the cache directory and saves only in a long-lived process (a
-/// server's file worker or the daemon), under a smaller default budget.
+/// server's file worker or `slean serve`), under a smaller default budget.
 pub fn decide(var: Option<&str>, long_lived: bool, cache: Option<PathBuf>) -> Option<Policy> {
     match var {
         Some("0") => None,
@@ -123,11 +123,11 @@ fn policy() -> Option<&'static Policy> {
 }
 
 /// A process that stays up while its user works: a server's file worker (`lean --worker`), the
-/// server (`--server`), or the resident daemon (`slean daemon`, `slean serve`).
+/// server (`--server`), or `slean serve`.
 fn long_lived() -> bool {
     let args: Vec<String> = std::env::args().collect();
     args.iter().any(|a| a == "--worker" || a == "--server")
-        || matches!(args.get(1).map(String::as_str), Some("daemon" | "serve"))
+        || args.get(1).is_some_and(|a| a == "serve")
 }
 
 /// slean-config's cache `exact-index` (spec 007 FR1).
@@ -1176,7 +1176,7 @@ mod tests {
     }
 
     /// spec 027 FR7: by default a command-line run only reads the cache directory; a long-lived
-    /// process (a server's file worker, the daemon) also saves there, under the smaller budget,
+    /// process (a server's file worker, `slean serve`) also saves there, under the smaller budget,
     /// abandoning an unfinished save when it exits; `1` or a directory saves in any process; `0`
     /// is off.
     #[test]

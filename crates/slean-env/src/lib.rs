@@ -44,7 +44,6 @@ pub mod namespace;
 pub mod native_slean;
 pub mod olean_db_startup;
 pub mod parallel_import;
-pub mod part_memo;
 pub mod pp_attributes;
 pub mod pp_ext;
 pub mod pp_ext_startup;

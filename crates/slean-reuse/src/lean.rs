@@ -1,4 +1,4 @@
-//! The Lean side of the fast path for an edit inside one command (spec 030 FR18; the decisions
+//! The Lean side of the fast path for an edit inside one command (spec 030 FR24; the decisions
 //! that need no Lean objects are [`crate::fast`]): the commands of a
 //! processed file and their byte ranges, what the edited command changed against the previous
 //! run (its command state compared field by field, its environment by extension states and by the
@@ -153,7 +153,7 @@ fn same(a: &Obj, b: &Obj) -> bool {
     )
 }
 
-/// spec 030 FR18: whether two scope stacks are the same up to the source positions of the syntax
+/// spec 030 FR24: whether two scope stacks are the same up to the source positions of the syntax
 /// they hold (`variable` binders, `attribute` instances, compared by `Syntax.structEq`): an edit
 /// that only moves such syntax (a blank line before a `variable`) reaches later commands through
 /// positions only, that is through messages pointing into the edited commands, which decline on
@@ -403,25 +403,6 @@ pub fn changes(
                 _ => {}
             }
         }
-        if slean_config::debug("daemon-fast") {
-            let status = |r: Option<&Recording>| {
-                r.map(|r| {
-                    format!(
-                        "whole={} opaque={} key_writes={}",
-                        r.whole.contains(&ext_fp),
-                        r.opaque.contains(&ext_fp),
-                        r.key_writes.iter().filter(|w| w.0 == ext_fp).count()
-                    )
-                })
-            };
-            eprintln!(
-                "slean daemon: changed extension {}: keys {:?}; old {:?}; new {:?}",
-                name_str(&ext_n),
-                keys.as_ref().map(|k| k.len()),
-                status(old_rec),
-                status(new_rec)
-            );
-        }
         changed.extension(ext_fp, keys);
         if name_str(&ext_n) == "Lean.declRangeExt" {
             changed.positional.insert(ext_fp);
@@ -515,7 +496,7 @@ pub fn shows_fresh_names(s: &str) -> bool {
 /// from its line breaks less one to `FileMap.positions.size` (the line breaks, the start and the
 /// end): reading the file map
 /// records nothing, so a later message counting the file's lines (Mathlib's longFile linter)
-/// would show another count once an edit moved lines (spec 030 FR18). A coincidental number
+/// would show another count once an edit moved lines (spec 030 FR24). A coincidental number
 /// only costs a decline.
 pub fn shows_line_count(s: &str, text: &str) -> bool {
     let n = text.bytes().filter(|&b| b == b'\n').count() as u64;
@@ -578,7 +559,7 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
 
 /// The keys an extension's state changed by, when both runs of the command wrote it key by key
 /// only (their key writes' difference; an unexplained difference covers the whole extension).
-/// spec 030 FR18: extensions read by declaration name (slean-env records their reads by key:
+/// spec 030 FR24: extensions read by declaration name (slean-env records their reads by key:
 /// `TagDeclarationExtension.isTagged`, `MapDeclarationExtension.find?`; a read of the whole state
 /// is recorded as such), by the shape of their state. A realization (a definition's equation
 /// lemmas, realized by the `simp` of a proof) writes them for the declarations it adds outside the
@@ -889,8 +870,8 @@ pub struct Report<'a> {
     pub edit_lines: (u64, u64),
     /// A reused message points into the edited lines: where it goes is unknown.
     pub ambiguous: bool,
-    /// Check reused positions against `edit_lines` even when no line moved (a deferred file's
-    /// later commands, spec 030 FR22: the lines before them may have changed in place).
+    /// Check reused positions against `edit_lines` even when no line moved (later commands whose
+    /// previous run was itself a fast report: the lines before them may have changed in place).
     pub check_lines: bool,
     /// The first line a moved message may land on (the new text's line of the later commands'
     /// start; 0: unchecked), asserted in debug builds.
@@ -1012,7 +993,7 @@ impl<'a> Report<'a> {
     }
 
     /// One command's messages: its own, then its elaboration's, not the commands after it
-    /// (`shifted`: as the previous run's, moved; spec 030 FR22's delayed check).
+    /// (`shifted`: as the previous run's, moved).
     pub fn command(&mut self, cmd: &CommandParsedSnapshot, shifted: bool) -> bool {
         let t = command_tree(cmd);
         self.shifting = shifted;
@@ -1159,7 +1140,7 @@ pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 030 FR18: a later message showing the file's number of lines (or one off) declines an
+    /// spec 030 FR24: a later message showing the file's number of lines (or one off) declines an
     /// edit that moves lines; other numbers do not.
     #[test]
     fn messages_counting_the_files_lines_are_seen() {

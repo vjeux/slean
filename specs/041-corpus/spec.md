@@ -67,7 +67,7 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR20 | `runs_take_the_reference_toolchain_version`, `other_lean_versions_need_allow_other_reference`; `xtask corpus run --allow-other-reference --reference <v4.37.0-rc2> --slean <its slean>` | unit, corpus |
 | FR21 | `warming_reads_every_file_once`; corpus runs on a shared box (each side's toolchain read before its timed build) | unit, corpus |
 | FR22 | `only_modules_with_differing_parts_are_checked`; `xtask corpus run --fresh-reference` on compfiles (omega's proofs) | unit, corpus |
-| FR23 | `ab_builds_alternate_with_plain_ones`, `ab_modes_keep_their_own_persistent_caches`, `ab_table_compares_runs_of_the_same_round`; `xtask corpus run --out-of-the-box --ab-env SLEAN_DEBUG=fork-server` on industry20 | unit, corpus |
+| FR23 | `ab_builds_alternate_with_plain_ones`, `ab_modes_keep_their_own_persistent_caches`, `ab_table_compares_runs_of_the_same_round`; `xtask corpus run --out-of-the-box --ab-env K=V` on industry20 | unit, corpus |
 
 ## Decision log
 

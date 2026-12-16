@@ -46,7 +46,6 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
         .env_remove("SLEAN_LOG")
-        .env_remove("SLEAN_DAEMON")
         .env_remove("SLEAN_OFF")
         .env_remove("SLEAN_OLEAN")
         .envs(env.iter().copied())

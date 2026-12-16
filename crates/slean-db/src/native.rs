@@ -43,8 +43,8 @@ struct Slot {
     used: u64,
 }
 
-/// At most this many stores are kept per process: a long-lived process (the daemon, the language
-/// server) that reads many drops the least recently asked for (those still in use stay alive
+/// At most this many stores are kept per process: a long-lived process (the language server,
+/// `slean serve`) that reads many drops the least recently asked for (those still in use stay alive
 /// with their users).
 pub const MAX_STORES: usize = 64;
 

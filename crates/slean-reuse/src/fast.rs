@@ -1,8 +1,8 @@
-//! The daemon's fast path for an edit inside one command (spec 030 FR18). Lean's language
-//! processor reuses every command before an edit and elaborates every command after it again;
-//! when the edit stays inside one command, keeps every line break, and the edited command leaves
-//! the state the later commands read as it was, the daemon elaborates that command alone and
-//! reports the later commands' messages from the previous run. This module holds the decisions
+//! The fast path for an edit inside one command (spec 030 FR24). Lean's language processor
+//! reuses every command before an edit and elaborates every command after it again; when the
+//! edit stays inside one command, keeps every line break, and the edited command leaves the state
+//! the later commands read as it was, the later commands' messages can be reported from the
+//! previous run before they are elaborated again. This module holds the decisions
 //! that need no Lean objects: where the edit is, and whether a later command's recorded reads
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
@@ -98,7 +98,7 @@ pub struct Changed {
     /// Extensions whose state changed, by fingerprint, with the keys that changed when only
     /// some keys did (`None`: any key may have).
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
-    /// Names of the changed constants and extensions, for the daemon's reasons.
+    /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, String>,
     /// Extensions keyed by declaration whose whole-state readers only look at the declarations
     /// at or after their own command (Lean's `declRangeExt`: the linters' `getNamesFrom` and
@@ -131,7 +131,7 @@ impl Changed {
 }
 
 /// The first read of a later command that saw something the edited command changed, if any:
-/// such a command (and every command after it) must be elaborated again. The daemon also
+/// such a command (and every command after it) must be elaborated again. The fast path also
 /// compares what recordings do not cover (the command state's scopes, options and name
 /// generators, the line numbers) before it trusts this.
 /// A read as a reason: the constant or extension it names (from what the edited commands changed).
@@ -206,7 +206,7 @@ pub fn quot_contexts_kept(
 mod tests {
     use super::*;
 
-    /// spec 030 FR18: the edit is the differing middle of the two texts, its suffix never
+    /// spec 030 FR24: the edit is the differing middle of the two texts, its suffix never
     /// overlapping its prefix (an insertion of text that repeats its neighbor).
     #[test]
     fn edits_are_the_differing_middle() {
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(line_shift("a\nb\nc\nd", "a\nd", &e), -2);
     }
 
-    /// spec 030 FR18: an edit replaces the commands from the one holding its start up to the first
+    /// spec 030 FR24: an edit replaces the commands from the one holding its start up to the first
     /// starting at or after its end, across commands too, and takes the fast path only with a
     /// command after those.
     #[test]
@@ -270,11 +270,11 @@ mod tests {
         assert_eq!(edited_commands(&spans, &at(56, 56)), None);
     }
 
-    /// spec 030 FR18: a later command conflicts with the edited command's changes exactly when it
+    /// spec 030 FR24: a later command conflicts with the edited command's changes exactly when it
     /// read a changed part of a constant (or a later part), the set of constants after a
     /// constant came or went, a changed extension (a changed key of a keyed one), or something
-    /// the daemon does not track.
-    /// spec 030 FR18: a later command mentions a declaration when its text holds the name's last
+    /// the recordings do not track.
+    /// spec 030 FR24: a later command mentions a declaration when its text holds the name's last
     /// component as a whole identifier.
     #[test]
     fn mentions_find_whole_identifiers() {
@@ -326,7 +326,7 @@ mod tests {
         assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
     }
 
-    /// spec 030 FR18: a later command keeps its quotation context unless its text's hash is a
+    /// spec 030 FR24: a later command keeps its quotation context unless its text's hash is a
     /// context the edit traded, or its search could run into one (the context below is taken).
     #[test]
     fn quotation_contexts_move_only_through_collisions() {
@@ -340,7 +340,7 @@ mod tests {
         assert!(quot_contexts_kept(&[], &taken, &[1]));
     }
 
-    /// spec 030 FR18: a whole read of a positional extension (declaration ranges) does not see a
+    /// spec 030 FR24: a whole read of a positional extension (declaration ranges) does not see a
     /// key-by-key change to the edited command's declarations; a key read of a changed key, and
     /// a whole read after a whole change, do.
     #[test]

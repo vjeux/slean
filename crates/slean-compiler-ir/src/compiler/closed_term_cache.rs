@@ -64,7 +64,7 @@ pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnv
 }
 
 /// `closedTermCacheExt.getState env` for a lookup of `key` only (a closed term, or a constant's
-/// name): spec 030 FR18, recorded as a read of that key when it can be fingerprinted (slean-record's
+/// name): spec 030 FR24, recorded as a read of that key when it can be fingerprinted (slean-record's
 /// `keyed::read_obj`), else of the whole state.
 fn state_at(env: LeanEnvironment, key: &Obj) -> ClosedTermCache {
     let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext()));

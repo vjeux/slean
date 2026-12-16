@@ -363,7 +363,7 @@ static COLLECTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// The commands collected since the last [`take_collected`].
 static COLLECTED: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
 
-/// A command whose frame was collected (spec 030 FR18): where it starts, its syntax's
+/// A command whose frame was collected (spec 030 FR24): where it starts, its syntax's
 /// fingerprint, and its frame, which the tasks it spawned may still record into until they end.
 pub struct CollectedCommand {
     /// The command's byte position in the file.
@@ -386,7 +386,7 @@ impl CollectedCommand {
     }
 }
 
-/// Collects every command's frame (spec 030 FR18): each command elaborated from now on records
+/// Collects every command's frame (spec 030 FR24): each command elaborated from now on records
 /// into a frame that [`take_collected`] returns after the command, with the reads its tasks make
 /// later, whether or not `SLEAN_LOG=record` logs it.
 pub fn collect_commands(on: bool) {
@@ -2052,7 +2052,7 @@ mod tests {
         );
     }
 
-    /// spec 030 FR18: a collected command keeps its frame until its tasks are done: what a task
+    /// spec 030 FR24: a collected command keeps its frame until its tasks are done: what a task
     /// records after the command ended is in the command's recording, and the command is settled
     /// only once every task released the frame.
     #[test]

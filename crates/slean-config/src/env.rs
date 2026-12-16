@@ -54,10 +54,6 @@ pub const USER_VARS: &[Entry] = &[
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
     e(
-        "SLEAN_DAEMON",
-        "`1`: `lean` is served by a build daemon (spec 030 FR11).",
-    ),
-    e(
         "SLEAN_REPL_SERVER",
         "A socket: `slean repl` sends its session to the shared REPL server there.",
     ),
@@ -84,10 +80,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_WORKER_ZYGOTE",
         "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
-    ),
-    e(
-        "SLEAN_INTERNAL_FORK_SERVER_AGAIN",
-        "Set in the image a native build's fork-server runs itself again in after a cold walk, whose pools it cannot fork with (spec 030 FR29).",
     ),
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
@@ -210,28 +202,8 @@ pub const LOG_AREAS: &[Entry] = &[
         "The flat bitblaster against Std's compiled one, per tactic call (JSON lines).",
     ),
     e(
-        "daemon",
-        "One JSON line per check routed to the build daemon: the request, its exit code, times, reuse.",
-    ),
-    e(
         "record",
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
-    ),
-    e(
-        "import-order",
-        "Each import's module order (`importModulesCore`'s, the toolchain's modules included): one line per import, its file and the modules (spec 030 FR28).",
-    ),
-    e(
-        "part-memo",
-        "Each module part read while the part memo records (a fork-server and its children, spec 030 FR29): what a child could not take from its parent.",
-    ),
-    e(
-        "fork-server",
-        "A native `lake build`'s fork-server: whether it started, how many modules it preloaded, and why jobs run in fresh processes (spec 030 FR29).",
-    ),
-    e(
-        "import-bases",
-        "A native `lake build`'s plan: each root module's dependency import prefix and the fork-server bases that would serve them (spec 030 FR28).",
     ),
     e(
         "cdn",
@@ -306,10 +278,6 @@ pub const OFF_FEATURES: &[Entry] = &[
         "slean-sat's flat bitblaster; Std's compiled code runs instead (spec 028 FR9).",
     ),
     e(
-        "daemon-fast",
-        "The build daemon's fast path for edits inside one command (spec 030 FR18).",
-    ),
-    e(
         "aot-inline",
         "Inlining small callees of the module (object code) or batch (just in time) slean compiles (spec 015 FR23).",
     ),
@@ -330,16 +298,8 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Compiled code adding, subtracting and comparing small `Int`s inline, as `lean.h` does (spec 015 FR27).",
     ),
     e(
-        "native-slean",
-        "Builds keep modules as `.slean` files; `.olean` files instead (spec 038 FR2).",
-    ),
-    e(
         "server-fast",
         "The language server's fast reports of edits inside one command (spec 006 FR9).",
-    ),
-    e(
-        "server-collect",
-        "The language server's file worker giving memory back after each reported version (spec 030 FR30).",
     ),
     e(
         "repl-header-cache",
@@ -374,10 +334,6 @@ pub const OFF_FEATURES: &[Entry] = &[
         "Pure extensions' imported states computed on workers (spec 017 FR10).",
     ),
     e(
-        "proof-cache-precheck",
-        "The proof-term cache's check of a hit before it is used (for measurements: spec 038 FR6).",
-    ),
-    e(
         "whnf-memo",
         "The replay memo of `whnf` on terms with free variables and no metavariables, without a heartbeat limit (spec 027 FR12).",
     ),
@@ -401,10 +357,6 @@ pub const OFF_FEATURES: &[Entry] = &[
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
-    e(
-        "fork-server-start",
-        "The root package's module job that starts a native build's fork-server (spec 030 FR29, `SLEAN_DEBUG=fork-server`; default 2, so a one-module rebuild starts none): the jobs before it, and those that start while it preloads, run in fresh processes. `wait`: the first job starts it and every job waits until it is ready (deterministic, for tests).",
-    ),
     e(
         "omega-pruning",
         "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
@@ -508,46 +460,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "sat-cache",
         "A directory: solver answers are kept there and reused (opt-in; spec 028 FR8).",
-    ),
-    e(
-        "daemon-fast",
-        "`full`: each fast answer's full run before the next check (FR18); `deferred` (default): later.",
-    ),
-    e(
-        "daemon-dir",
-        "The directory of the build daemons' sockets, locks and logs (default: XDG_RUNTIME_DIR's).",
-    ),
-    e(
-        "daemon-idle-secs",
-        "Seconds without a request before a build daemon exits (default 900).",
-    ),
-    e(
-        "daemon-imports",
-        "Imports a daemon process serves before a new one takes over (default 3).",
-    ),
-    e(
-        "daemon-max",
-        "Build daemons of one binary and environment at once (default 3).",
-    ),
-    e(
-        "daemon-max-rss-mb",
-        "The resident memory (MiB) past which a daemon exits after a check (default: a sixth of RAM).",
-    ),
-    e(
-        "daemon-files",
-        "Files a daemon keeps elaborated (default 8).",
-    ),
-    e(
-        "daemon-start-timeout-secs",
-        "How long a client waits for a daemon to start (default 120).",
-    ),
-    e(
-        "daemon-env",
-        "`all`: every environment variable keys the daemon, not only Lean's (spec 030 FR14).",
-    ),
-    e(
-        "daemon-env-key",
-        "`A:B:…`: variables that join the daemon's key.",
     ),
     e(
         "precompile",
@@ -662,10 +574,6 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
-        "fork-server",
-        "A native `lake build` runs its modules' `lean` in a fork-server whose parent read the dependency modules once (spec 030 FR29).",
-    ),
-    e(
         "whnf-core-shadow",
         "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),
@@ -713,10 +621,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "trace-pp",
         "The fast kernel prints the terms of each lazy delta step it traces.",
-    ),
-    e(
-        "daemon-fast",
-        "Prints what the fast path's conflict check found changed, per command.",
     ),
     e(
         "record-names",
@@ -914,7 +818,7 @@ pub fn debug_in(value: Option<&std::ffi::OsStr>, flag: &str) -> bool {
 }
 
 /// A list variable's `value` with only the items whose name (before any `=`) `keep` accepts, in
-/// order; `None` when none is left. The build daemon's key leaves out its own knobs this way.
+/// order; `None` when none is left (a child's environment without one of the parent's areas).
 pub fn retain_items(value: &std::ffi::OsStr, keep: impl Fn(&str) -> bool) -> Option<String> {
     let kept: Vec<String> = parse_items(Some(value.to_os_string()))
         .into_iter()
@@ -965,12 +869,12 @@ mod tests {
         assert!(parse_items(None).is_empty());
     }
 
-    /// spec 007 FR4-FR6: the `_in` forms read a given value (a daemon client's environment), and
+    /// spec 007 FR4-FR6: the `_in` forms read a given value (another process's environment), and
     /// `retain_items` keeps the items by name.
     #[test]
     fn given_values_read_like_the_environment() {
         use std::ffi::OsStr;
-        let v = Some(OsStr::new("daemon-idle-secs=5, jit-threshold=2"));
+        let v = Some(OsStr::new("cache-idle-secs=5, jit-threshold=2"));
         assert_eq!(tune_in::<u32>(v, "jit-threshold"), Some(2));
         assert_eq!(tune_in::<u32>(v, "jit-tier2"), None);
         assert_eq!(
@@ -980,14 +884,14 @@ mod tests {
         assert!(debug_in(Some(OsStr::new("a,b")), "b") && !debug_in(None, "b"));
         assert_eq!(
             retain_items(
-                OsStr::new("daemon-idle-secs=5,jit-threshold=2,daemon-fast=full"),
-                |n| { !n.starts_with("daemon-") || n == "daemon-fast" }
+                OsStr::new("cache-idle-secs=5,jit-threshold=2,cache-fast=full"),
+                |n| { !n.starts_with("cache-") || n == "cache-fast" }
             ),
-            Some("jit-threshold=2,daemon-fast=full".to_string())
+            Some("jit-threshold=2,cache-fast=full".to_string())
         );
         assert_eq!(
-            retain_items(OsStr::new("daemon-idle-secs=5"), |n| !n
-                .starts_with("daemon-")),
+            retain_items(OsStr::new("cache-idle-secs=5"), |n| !n
+                .starts_with("cache-")),
             None
         );
     }
@@ -1073,6 +977,7 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_CHECK_SHOW",
     "SLEAN_COVERAGE_DIR",
     "SLEAN_CRANELIFT_VERIFY",
+    "SLEAN_DAEMON",
     "SLEAN_DAEMON_DIR",
     "SLEAN_DAEMON_ENV",
     "SLEAN_DAEMON_ENV_KEY",

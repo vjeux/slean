@@ -619,8 +619,7 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
 }
 
 /// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
-/// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link (as `slean
-/// daemon` does).
+/// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link.
 pub(crate) fn link_ports() {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     std::hint::black_box(slean_frontend::compacted_region_entry_points());

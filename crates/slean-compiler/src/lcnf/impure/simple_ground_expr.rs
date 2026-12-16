@@ -68,7 +68,7 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
     SimpleGroundExtState::from_obj(s)
 }
 
-/// `simpleGroundDeclExt.getState env` for a lookup of `decl_name` only: spec 030 FR18, recorded as
+/// `simpleGroundDeclExt.getState env` for a lookup of `decl_name` only: spec 030 FR24, recorded as
 /// a read of that key (the state is a map by name).
 fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
     if slean_record::active() {

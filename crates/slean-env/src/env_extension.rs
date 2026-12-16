@@ -215,7 +215,7 @@ pub fn simple_get_state(
 ) -> Obj {
     simple_state_ref(inst, ext, &environment, mode, &decl)
 }
-/// spec 030 FR18: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
+/// spec 030 FR24: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
 /// declaration `decl` only (a map keyed by declaration names, as `Match.Extension.getMatcherInfo?`
 /// reads it): recorded as a read of that key, not of the whole state.
 pub fn simple_get_state_keyed(

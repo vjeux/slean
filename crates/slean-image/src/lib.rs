@@ -238,7 +238,7 @@ impl Digest {
 }
 
 /// Whether imports write images and markers, given `SLEAN_IMAGES`: not when disabled (`0`), nor
-/// in a process that only reads them (`load`: slean's resident daemon, which may import an import
+/// in a process that only reads them (`load`: a long-lived process, which may import an import
 /// set again; a second import's snapshot walks the first import's objects too).
 pub fn saving(var: Option<&std::ffi::OsStr>) -> bool {
     !var.is_some_and(|v| v == "0" || v == "load")

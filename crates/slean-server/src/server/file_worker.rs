@@ -1440,9 +1440,7 @@ pub(crate) fn report_snapshots_fast(
         send_out(ctx, output_message_of_msg(msg));
         // spec 030 FR30: the version is reported; what its elaboration freed goes back to the
         // system, the C library's heap included (spec 010 FR16, FR19).
-        if !slean_config::off("server-collect") {
-            slean_rt::task::collect_all();
-        }
+        slean_rt::task::collect_all();
         Obj::boxed(0)
     });
     ServerTask::from_obj(crate::server::server_task::base_io_as_task(act.into_obj()).into_obj())

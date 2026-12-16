@@ -19,12 +19,8 @@
 
 #![forbid(unsafe_code)]
 
-mod daemon;
-mod gc;
-use slean_reuse::lean as daemon_fast;
 mod export;
-#[cfg(all(feature = "slean-runtime", target_os = "linux"))]
-mod fork_server;
+mod gc;
 mod repl;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_zygote;
@@ -338,13 +334,6 @@ pub fn main(ported: &'static str) {
                 .collect();
             std::process::exit(slean_build::cli::serve(&rest));
         }
-        Some("daemon") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            std::process::exit(daemon::main(&rest));
-        }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
             let rest: Vec<String> = args[2..]
@@ -354,17 +343,6 @@ pub fn main(ported: &'static str) {
             std::process::exit(gc::main(&rest));
         }
         _ => {}
-    }
-    // spec 030 FR29: the fork-server a native `lake build` runs its modules' `lean` in (slean's
-    // runtime on Linux only, its children's exits read from a signalfd: elsewhere the build does
-    // not start one).
-    #[cfg(all(feature = "slean-runtime", target_os = "linux"))]
-    if args.get(1).is_some_and(|a| a == fork_server::FLAG) {
-        let rest: Vec<String> = args[2..]
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        std::process::exit(fork_server::main(&rest));
     }
     // spec 042 FR1: the language server's worker zygote, and a worker the watchdog started with
     // its socket, which asks it for a forked worker (slean's runtime on Unix only).
@@ -397,12 +375,6 @@ pub fn main(ported: &'static str) {
             .collect()
     } else {
         args
-    };
-    // spec 030 FR11: with `SLEAN_DAEMON=1` or `--daemon` first, a check goes to the warm daemon
-    // (started on demand); what it does not serve runs cold, without `--daemon`.
-    let args = match slean_build::daemon::client::route(&args) {
-        slean_build::daemon::client::Route::Done(code) => std::process::exit(code),
-        slean_build::daemon::client::Route::Cold(args) => args,
     };
     // Native code of the packages, from `slean build` (unless SLEAN_OFF=aot): decided from the
     // imported modules (spec 015 FR4).

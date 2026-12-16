@@ -1319,9 +1319,9 @@ mod ab_tests {
             "run",
             "--out-of-the-box",
             "--ab-env",
-            "SLEAN_DEBUG=fork-server",
+            "SLEAN_TUNE=jit-threshold=2",
             "--ab-env",
-            "SLEAN_LOG=fork-server={log}.fs.log",
+            "SLEAN_LOG=jit={log}.jit.log",
         ];
         let a = super::CorpusArgs::try_parse_from(argv).unwrap();
         assert_eq!(a.ab_rounds, 2);
@@ -1335,10 +1335,10 @@ mod ab_tests {
         );
         let ab_env = &sides[0].2;
         assert!(ab_env.contains(&("X".to_string(), "1".to_string())));
-        assert!(ab_env.contains(&("SLEAN_DEBUG".to_string(), "fork-server".to_string())));
+        assert!(ab_env.contains(&("SLEAN_TUNE".to_string(), "jit-threshold=2".to_string())));
         assert!(ab_env.contains(&(
             "SLEAN_LOG".to_string(),
-            "fork-server=/logs/p/slean-ab-0.fs.log".to_string()
+            "jit=/logs/p/slean-ab-0.jit.log".to_string()
         )));
         assert_eq!(
             sides[1].2, base,
