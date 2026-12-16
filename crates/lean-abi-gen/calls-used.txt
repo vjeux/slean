@@ -2221,11 +2221,6 @@ lean_std::sync::mutex::base_mutex_new
 lean_std::sync::mutex::lock
 lean_std::sync::mutex::mutex_new
 lean_std::sync::mutex::unlock
-lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_HASHABLE_BV_BIT
-lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_INHABITED_PACKED_BIT_VEC
-lean_std::tactic::bv_decide::bitblast::bv_expr::basic::INST_TO_STRING_BV_BIT
-lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_decidable_eq_packed_bit_vec_dec_eq
-lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_hashable_packed_bit_vec_hash
 lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast
 lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast_with_cache
 lean_std::tactic::bv_decide::lrat::parser::dump_lrat_proof
