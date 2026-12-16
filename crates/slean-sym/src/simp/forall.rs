@@ -7,13 +7,13 @@
 //! compiled ones they are given. Safe code over lean-types handles, calling compiled Lean
 //! through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use crate::abstract_s::{mk_forall_fvars_s, mk_lambda_fvars_s};
+use crate::abstract_s::mk_lambda_fvars_s;
 use crate::alpha_share_builder::{
     mk_app_s, mk_bvar_s, mk_const_s, mk_forall_s, mk_lambda_s, mk_sort_s, update_forall_s,
 };
 use crate::expr_match::safe::{app_of, spine};
 use crate::infer_type::get_level;
-use crate::instantiate_s::{instantiate_rev_s, instantiate_s};
+use crate::instantiate_s::instantiate_s;
 use crate::name;
 use crate::simp::lambda::{mk_forall_fvars, mk_lambda_fvars};
 use crate::simp::result::result_get_result_expr;
@@ -30,6 +30,13 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{MetaM, SimpM, SymM};
 use lean_types::prelude::*;
 use slean_meta::basic::MetaOps;
+
+slean_version::if_ge_4_36! {
+    name! {
+        FORALL_PROP_CONGR_DOM = "forall_prop_congr_dom",
+        FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr",
+    }
+}
 
 name! {
     EQ = "Eq",
@@ -58,8 +65,6 @@ name! {
     IMPLIES_CONGR_LEFT = "implies_congr_left",
     IMPLIES_CONGR_RIGHT = "implies_congr_right",
     IMPLIES_CONGR = "implies_congr",
-    FORALL_PROP_CONGR_DOM = "forall_prop_congr_dom",
-    FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr",
     EXISTS_PROP_CONGR_DOM = "exists_prop_congr_dom",
     N_P = "p",
     N_Q = "q",
@@ -723,12 +728,46 @@ pub fn simp_forall_prime(
     if slean_data::vocab::expr::is_arrow(e) {
         simp_arrow_fn(d, e.clone())
     } else if slean_meta::infer_type::is_prop(meta(d), e)? {
-        forall_go(d, simp_body, Vec::new(), e.clone(), false)
+        slean_version::if_else_ge_4_36!({
+            forall_go(d, simp_body, Vec::new(), e.clone(), false)
+        } else {
+            simp_forall_prime_v435(d, simp_body, e)
+        })
     } else {
         Ok(SResult::rfl(false, false))
     }
 }
 
+slean_version::if_lt_4_36! {
+/// `simpForall'`'s propositional case as v4.35 writes it (spec 036 FR4): the whole dependent
+/// telescope opened at once (`forallBoundedTelescope e (getForallTelescopeSize e.bindingBody! 1)`),
+/// its body simplified under a fresh transient cache; no domain is simplified.
+fn simp_forall_prime_v435(
+    d: &mut SimpM<'_>,
+    simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
+    e: &Expr,
+) -> Res<SResult> {
+    let (_, mut cur) = binding_parts(e);
+    let mut n = 1;
+    while let ExprView::ForallE { body, .. } = cur.view() {
+        if !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0)) {
+            break;
+        }
+        n += 1;
+        let b = body.clone();
+        cur = b;
+    }
+    crate::simp::simp_m::forall_bounded_telescope(d, e, n, |d, xs, b| {
+        with_fresh_transient_cache(d, |d| {
+            let b = share_common(sym(d), b)?;
+            let r = simp_body(d, b.clone())?;
+            mk_congr(d, &xs, &b, &r, false)
+        })
+    })
+}
+}
+
+slean_version::if_ge_4_36! {
 /// `simpForall'.under xs k`: `k` with a fresh transient cache under binders.
 fn under<R>(d: &mut SimpM<'_>, xs: &[Expr], k: impl FnOnce(&mut SimpM<'_>) -> Res<R>) -> Res<R> {
     if xs.is_empty() {
@@ -743,7 +782,7 @@ fn close(d: &mut SimpM<'_>, xs: &[Expr], e: &Expr) -> Res<Expr> {
     // v4.37 calls `instantiateRevS` unconditionally (it returns a closed term as is), spec 036 FR4.
     if slean_version::if_else_ge_4_37!({ true } else { slean_data::vocab::expr::has_loose_bvars(e) })
     {
-        instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
+        crate::instantiate_s::instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
     } else {
         Ok(e.clone())
     }
@@ -797,6 +836,7 @@ fn forall_go(
     let r = under(d, &xs, |d| simp_body(d, b.clone()))?;
     mk_congr(d, &xs, &b, &r, cd)
 }
+}
 
 /// `simpForall'.mkCongr xs b r cd₀`: the result `r` for the body `b` of the telescope `xs`
 /// as one for `∀ xs, b`.
@@ -833,6 +873,7 @@ fn mk_congr(d: &mut SimpM<'_>, xs: &[Expr], b: &Expr, r: &SResult, cd0: bool) ->
     }
 }
 
+slean_version::if_ge_4_36! {
 /// `simpForall'.simpPropDomain e p₂ h`: `∀ a : p₁, q a` with `h : p₁ = p₂`, the body
 /// simplified under `a : p₂` with `a` cast back.
 fn simp_prop_domain(
@@ -866,7 +907,7 @@ fn simp_prop_domain(
                 ResultView::Rfl {
                     context_dependent, ..
                 } => {
-                    let e2 = mk_forall_fvars_s(sym(d), &xa, &b)?;
+                    let e2 = crate::abstract_s::mk_forall_fvars_s(sym(d), &xa, &b)?;
                     let proof = mk_app_n(
                         mk_const(FORALL_PROP_CONGR_DOM.get(), vec![]),
                         vec![p1.clone(), p2.clone(), h.clone(), q1.clone()],
@@ -881,7 +922,7 @@ fn simp_prop_domain(
                 } => {
                     let hb = mk_lambda_fvars(meta(d), &xa, hb.clone())?;
                     let q2 = mk_lambda_fvars(meta(d), &xa, b2.clone())?;
-                    let e2 = mk_forall_fvars_s(sym(d), &xa, b2)?;
+                    let e2 = crate::abstract_s::mk_forall_fvars_s(sym(d), &xa, b2)?;
                     let proof = mk_app_n(
                         mk_const(FORALL_PROP_DOMAIN_CONGR.get(), vec![]),
                         vec![p1.clone(), p2.clone(), q1.clone(), q2, h.clone(), hb],
@@ -892,6 +933,7 @@ fn simp_prop_domain(
             }
         })
     })
+}
 }
 
 /// `simpExistsPropDomain e`: the propositional domain of `∃ a : p₁, q a` simplified, the body

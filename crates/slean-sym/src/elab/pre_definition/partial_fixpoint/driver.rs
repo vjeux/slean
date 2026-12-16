@@ -254,7 +254,12 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
                 if !slean_data::vocab::expr::is_prop(&e) {
                     return throw_meta(
                         m,
-                        text(&format!("`{which}` can only be used to define predicates")),
+                        // v4.34's message reads "can be only used" (spec 036 FR4).
+                        text(&slean_version::if_else_ge_4_35!({
+                            format!("`{which}` can only be used to define predicates")
+                        } else {
+                            format!("`{which}` can be only used to define predicates")
+                        })),
                     );
                 }
                 mk_inst_pi_of_insts_forall(
@@ -636,7 +641,10 @@ fn partial_fixpoint_body(
                     mk_lambda_fvars_default(
                         mm,
                         &LArray::from_vec(vec![f]),
-                        slean_data::vocab::expr2::head_beta(body2),
+                        // v4.34 does not beta-reduce the body (spec 036 FR4).
+                        slean_version::if_else_ge_4_35!({ slean_data::vocab::expr2::head_beta(body2) } else {
+                            body2
+                        }),
                     )
                 },
             )?;
@@ -761,10 +769,15 @@ fn partial_fixpoint_body(
     )?;
     let hmono = packed.snd().clone();
     let fix = mk_fix_of_mon_fun(m.inner_mut(), packed_type.clone(), packed_inst, hmono)?;
-    let packed_value = lean_calls::lean::elab::pre_definition::basic::erase_rec_app_syntax_expr(
-        m.inner_mut().inner_mut(),
-        fix,
-    )?;
+    // v4.35 keeps the `RecAppSyntax` markers in the packed value (spec 036 FR4).
+    let packed_value = slean_version::if_else_ge_4_36!({
+        lean_calls::lean::elab::pre_definition::basic::erase_rec_app_syntax_expr(
+            m.inner_mut().inner_mut(),
+            fix,
+        )?
+    } else {
+        fix
+    });
     let pv = packed_value.clone();
     trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
     let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {

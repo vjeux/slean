@@ -220,7 +220,12 @@ pub fn intro_core(
                 let t = instantiate_rev_s(s, &binder_type, &LArray::from_vec(fvars.clone()))?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &binder_name, i, hygienic)?;
-                let kind = slean_data::vocab::local_context::kind_of_binder_name(&user_name);
+                // v4.35 gives every declaration the default kind (spec 036 FR4).
+                let kind = slean_version::if_else_ge_4_36!({
+                    slean_data::vocab::local_context::kind_of_binder_name(&user_name)
+                } else {
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0)
+                });
                 lctx = slean_data::vocab::local_context::mk_local_decl(
                     lctx,
                     fvar_id.clone(),
@@ -253,7 +258,12 @@ pub fn intro_core(
                 let v = instantiate_rev_s(s, &value, &subst)?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &decl_name, i, hygienic)?;
-                let kind = slean_data::vocab::local_context::kind_of_binder_name(&user_name);
+                // v4.35 gives every declaration the default kind (spec 036 FR4).
+                let kind = slean_version::if_else_ge_4_36!({
+                    slean_data::vocab::local_context::kind_of_binder_name(&user_name)
+                } else {
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0)
+                });
                 lctx = slean_data::vocab::local_context::mk_let_decl(
                     lctx,
                     fvar_id.clone(),

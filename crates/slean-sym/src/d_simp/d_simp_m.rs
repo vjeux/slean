@@ -136,9 +136,17 @@ fn with_new_fvar<R>(
 ) -> Res<R> {
     use slean_meta::basic::{LocalDeclExt, MetaOps};
     let fvar = Expr::fvar(fvar_id.clone());
-    // `withLocalDeclS`' continuation: the variable registered in the share set.
+    // `withLocalDeclS`' continuation: the variable registered in the share set. v4.35 has no
+    // `withLocalDeclS`: its DSimp passes `withLocalDecl`'s own variable, unregistered (spec 036 FR4).
     let run = |d: &mut DSimpM<'_>| -> Res<R> {
-        let x = crate::alpha_share_builder::mk_fvar_s(sym(d), fvar_id)?;
+        let x = slean_version::if_else_ge_4_36!({
+            crate::alpha_share_builder::mk_fvar_s(sym(d), fvar_id)?
+        } else {
+            {
+                let _ = fvar_id;
+                fvar.clone()
+            }
+        });
         k(d, x)
     };
     match meta(d).is_class(ty)? {

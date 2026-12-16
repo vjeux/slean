@@ -326,7 +326,10 @@ pub fn register_eqns_info(
                 .clone()
         }
     };
-    let fix_eq = if !decl_name_non_rec.key_eq(&first) {
+    // v4.35 records no `fixEq?` and makes no `_fix_eq` theorem (spec 036 FR4).
+    let fix_eq = if slean_version::if_else_ge_4_36!({ true } else { false })
+        && !decl_name_non_rec.key_eq(&first)
+    {
         lean_types::Option::some(mk_fix_eq(m, decl_name_non_rec)?)
     } else {
         lean_types::Option::none()

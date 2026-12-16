@@ -168,7 +168,12 @@ fn mk_binders_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr, lambda: boo
         let decl =
             slean_meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id_bang(x))?;
         let (user_name, bi, ty) = decl_parts(&decl);
-        let ty = abstract_fvars_prefix(s, &ty, i, xs)?;
+        // v4.35 abstracts the binder type with `abstractFVarsRange decl.type i xs` (spec 036 FR4).
+        let ty = slean_version::if_else_ge_4_36!({
+            abstract_fvars_prefix(s, &ty, i, xs)?
+        } else {
+            abstract_fvars_range(s, &ty, i, xs)?
+        });
         b = if lambda {
             mk_lambda_s(s, user_name, bi, ty, b)?
         } else {

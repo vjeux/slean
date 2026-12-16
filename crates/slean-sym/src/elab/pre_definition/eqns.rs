@@ -975,6 +975,7 @@ pub(crate) fn mk_thm_or_unsafe_def(
 // spec 036 FR4: v4.37 rewrote Lean.Elab.PreDefinition.Eqns (no EqnTypes cache; realizeEqns): held there
 // (ports-compat.txt), so its compiled originals run.
 slean_version::if_lt_4_37! {
+slean_version::if_ge_4_36! {
 fn compute_eqn_types(
     m: &mut MetaM<'_>,
     decl_name: &Name,
@@ -987,23 +988,34 @@ fn compute_eqn_types(
         |m, caps| {
             let d = Name::cast_ref(&caps[0]).clone();
             let decl_names = LArray::<Name>::cast_ref(&caps[1]).clone();
-            crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
-                let target = unfold_thm_type(m, &d)?;
-                m.with_new_mctx_depth(false, |m| {
-                    m.forall_telescope(target, true, |m, _, target| {
-                        let goal =
-                            slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                                m,
-                                target,
-                                Name::anonymous(),
-                            )?;
-                        let g = slean_data::vocab::expr::mvar_id_bang(&goal);
-                        m.with_reducible(|m| mk_eqn_types(m, &decl_names, g))
-                    })
-                })
-            })
+            eqn_types_without_hygiene(m, &d, &decl_names)
         },
     )
+}
+}
+
+/// The equation types of `declName`'s clique `declNames` without hygiene, under the current options:
+/// `realizeEqnTypes`' body (v4.36), or v4.35's `mkEqns`, which computes them in the caller's
+/// context (spec 036 FR4).
+fn eqn_types_without_hygiene(
+    m: &mut MetaM<'_>,
+    d: &Name,
+    decl_names: &LArray<Name>,
+) -> Res<LArray<Expr>> {
+    crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+        let target = unfold_thm_type(m, d)?;
+        m.with_new_mctx_depth(false, |m| {
+            m.forall_telescope(target, true, |m, _, target| {
+                let goal = slean_meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                    m,
+                    target,
+                    Name::anonymous(),
+                )?;
+                let g = slean_data::vocab::expr::mvar_id_bang(&goal);
+                m.with_reducible(|m| mk_eqn_types(m, decl_names, g))
+            })
+        })
+    })
 }
 
 slean_version::if_ge_4_36! {
@@ -1083,7 +1095,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
             types.types().clone()
         }
     } else {
-        compute_eqn_types(m, &decl_name, &decl_names)?
+        eqn_types_without_hygiene(m, &decl_name, &decl_names)?
     });
     let mut thm_names = Vec::with_capacity(eqn_types.len());
     for (i, ty) in eqn_types.iter().enumerate() {

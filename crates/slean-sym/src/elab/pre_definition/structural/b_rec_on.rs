@@ -243,6 +243,16 @@ fn tracing(m: &mut MetaM<'_>) -> bool {
     slean_core::rt::trace::is_tracing_enabled_for(m.inner(), cls())
 }
 
+/// Whether `withBelowDict` type-checks its terms: when tracing (v4.36), always (v4.35).
+fn check_types(m: &mut MetaM<'_>) -> bool {
+    slean_version::if_else_ge_4_36!({ tracing(m) } else {
+        {
+            let _ = (m, tracing);
+            true
+        }
+    })
+}
+
 /// `Positions.numIndices positions`: the number of functions over all type formers.
 pub(crate) fn num_indices(positions: &LArray<LArray<Nat>>) -> usize {
     positions.iter().map(|p| p.len()).sum()
@@ -322,7 +332,8 @@ fn with_below_dict(
     let num_type_formers = positions.len();
     let below_type = m.infer_type(below.clone())?;
     trace(m, cls(), || c(of_str("belowType: "), of_expr(&below_type)))?;
-    if tracing(m) && !slean_meta::check::exports::is_type_correct(m, below.clone())? {
+    // v4.35 checks the type whether or not it traces (spec 036 FR4).
+    if check_types(m) && !slean_meta::check::exports::is_type_correct(m, below.clone())? {
         trace(m, cls(), || of_str("not type correct!"))?;
     }
     let (f, args) = get_app(&below_type);
@@ -379,7 +390,7 @@ fn with_below_dict(
                 indent_expr(&below_dict),
             )
         })?;
-        if tracing(m) && !slean_meta::check::exports::is_type_correct(m, below_dict.clone())? {
+        if check_types(m) && !slean_meta::check::exports::is_type_correct(m, below_dict.clone())? {
             trace(m, cls(), || of_str("not type correct!"))?;
         }
         k(m, cs, below_dict)
@@ -828,6 +839,30 @@ pub fn mk_brec_on_f(
             f_type.clone(),
             &LArray::from_vec(index_major.clone()),
         )?;
+        // v4.35 opens the binder with `forallBoundedTelescope FType (some 1)`, no `whnfForall`, the
+        // variable a local instance when its type is a class (spec 036 FR4).
+        if slean_version::if_else_ge_4_36!({ false } else { true }) {
+            return m.forall_telescope_reducing_aux(
+                f_type,
+                Some(1),
+                false,
+                false,
+                |m, below, _| {
+                    let below = match below.first() {
+                        Some(b) => b.clone(),
+                        None => {
+                            crate::sym_m::lean_panic("Error: index out of bounds");
+                            Expr::bvar(Nat::small(0))
+                        }
+                    };
+                    let value_new = replace_rec_apps(m, rec_arg_infos, positions, &below, &value)?;
+                    let mut all = index_major.clone();
+                    all.push(below);
+                    all.extend(others.iter().cloned());
+                    mk_lambda_fvars(m, &all, value_new)
+                },
+            );
+        }
         let w = slean_meta::meta_basic::exports::whnf_forall(m, f_type.clone())?;
         let ExprView::ForallE {
             binder_name,

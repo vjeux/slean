@@ -61,8 +61,12 @@ pub fn is_lit_app(e: &Expr) -> bool {
 /// `simpStep e`: the structural step, on `e`'s children.
 pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     match e.view() {
+        // v4.36 folds an orphan raw `Nat` literal into its numeral; v4.35 leaves every literal as it is
+        // (spec 036 FR4).
         ExprView::Lit { a0 } => {
-            if let LiteralView::NatVal { val } = a0.view() {
+            if slean_version::if_else_ge_4_36!({ true } else { false })
+                && let LiteralView::NatVal { val } = a0.view()
+            {
                 let lit = slean_data::vocab::expr::mk_nat_lit(val.clone());
                 let e2 = crate::sym_m::share(sym(d), lit)?;
                 let h = mk_eq_refl(sym(d), e2.clone())?;
@@ -118,7 +122,8 @@ pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         ExprView::ForallE { .. } => crate::simp::forall::simp_forall(d, e),
         ExprView::LetE { .. } => crate::simp::have::simp_let(d, e),
         ExprView::App { .. } => {
-            if is_lit_app(&e) {
+            // v4.35 visits a numeral application's arguments too (spec 036 FR4).
+            if slean_version::if_else_ge_4_36!({ is_lit_app(&e) } else { false }) {
                 Ok(SResult::rfl(false, false))
             } else {
                 crate::simp::app::simp_app_args(d, &e)

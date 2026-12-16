@@ -64,16 +64,20 @@ pub fn alpha_hash(e: &Expr) -> u64 {
             body,
             nondep,
             ..
-        } => mix_hash(
-            if nondep { 17 } else { 19 },
+        } => {
             // v4.37 also hashes the type (AlphaShareCommon.lean, spec 036 FR4).
-            slean_version::if_else_ge_4_37!({
+            let children = slean_version::if_else_ge_4_37!({
                 mix_hash(hash_child(r#type), mix_hash(hash_child(value), hash_child(body)))
             } else {{
                 let _ = r#type;
                 mix_hash(hash_child(value), hash_child(body))
-            }}),
-        ),
+            }});
+            // v4.34 does not hash `nondep` (spec 036 FR4).
+            slean_version::if_else_ge_4_35!({ mix_hash(if nondep { 17 } else { 19 }, children) } else {{
+                let _ = nondep;
+                children
+            }})
+        }
         ExprView::ForallE {
             binder_type, body, ..
         }
@@ -126,7 +130,12 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
                 let _ = (t1, t2);
                 true
             }});
-            n1 == n2 && same_type && is_same_expr(v1, v2) && is_same_expr(b1, b2)
+            // v4.34 does not compare `nondep` (spec 036 FR4).
+            let same_nondep = slean_version::if_else_ge_4_35!({ n1 == n2 } else {{
+                let _ = (n1, n2);
+                true
+            }});
+            same_nondep && same_type && is_same_expr(v1, v2) && is_same_expr(b1, b2)
         }
         (ExprView::LetE { .. }, _) => false,
         (
@@ -186,7 +195,9 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
 pub fn is_grind_gadget(decl_name: &Name) -> bool {
     decl_name.key_eq(EQ_MATCH.get())
         || decl_name.key_eq(MATCH_COND.get())
-        || decl_name.key_eq(NESTED_DECIDABLE.get())
+        // v4.34 has no `Grind.nestedDecidable` gadget (spec 036 FR4).
+        || (slean_version::if_else_ge_4_35!({ true } else { false })
+            && decl_name.key_eq(NESTED_DECIDABLE.get()))
 }
 
 /// `isUnfoldReducibleCandidate env declName`: a reducible constant, not a gadget nor a

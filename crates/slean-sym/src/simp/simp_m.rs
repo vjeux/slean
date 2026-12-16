@@ -408,6 +408,56 @@ pub fn lambda_telescope<R>(
     })
 }
 
+/// `forallBoundedTelescope e n k` in `SimpM` (`Meta.forallTelescopeReducingAuxAux` with neither
+/// reduction nor annotation cleanup): `k` on the free variables of `e`'s first `n` leading
+/// binders and its instantiated rest, in the extended local context.
+pub fn forall_bounded_telescope<R>(
+    d: &mut SimpM<'_>,
+    e: &Expr,
+    n: usize,
+    k: impl FnOnce(&mut SimpM<'_>, Vec<Expr>, Expr) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::expr::ExprView;
+    use slean_meta::basic::MetaOps;
+    let m = meta(d);
+    let mut lctx = m.lctx().clone();
+    let mut fvars: Vec<Expr> = Vec::new();
+    let mut cur = e.clone();
+    while fvars.len() < n
+        && let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = cur.view()
+    {
+        let dom = slean_leanobj::instantiate::instantiate_rev(
+            binder_type,
+            &lean_obj::LArray::from_vec(fvars.clone()),
+        );
+        let fvar_id = m.mk_fresh_fvar_id();
+        lctx = slean_data::vocab::local_context::mk_local_decl(
+            lctx,
+            fvar_id.clone(),
+            binder_name.clone(),
+            dom,
+            lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
+            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+        );
+        fvars.push(Expr::fvar(fvar_id));
+        let b = body.clone();
+        cur = b;
+    }
+    let body = slean_leanobj::instantiate::instantiate_rev(
+        &cur,
+        &lean_obj::LArray::from_vec(fvars.clone()),
+    );
+    let ctx = m.ctx().clone().with_lctx(lctx);
+    with_meta_ctx(d, &ctx, |d| {
+        with_new_local_instances(d, &fvars.clone(), 0, |d| k(d, fvars, body))
+    })
+}
+
 /// `cacheResult e r` (the compiled signature's argument forms).
 pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
     Ok(cache_result(d, &e, r))

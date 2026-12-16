@@ -2221,8 +2221,11 @@ pub fn mk_eq_pattern_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<(Patt
             match app_of(&f, &args, EQ.get(), 3) {
                 Some([_, lhs, rhs]) => Ok((lhs.clone(), rhs.clone())),
                 _ => {
+                    // v4.34's message reads "a equality" (spec 036 FR4).
                     let msg = slean_core::m!(
-                        "conclusion is not an equality",
+                        slean_version::if_else_ge_4_35!({ "conclusion is not an equality" } else {
+                            "conclusion is not a equality"
+                        }),
                         slean_core::rt::message::indent_expr(ty)
                     );
                     slean_meta::imports::throw_error_meta(m, msg)

@@ -231,6 +231,23 @@ fn select_eq_key(ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
     )
 }
 
+/// `selectEqKey type` with v4.34's check (spec 036 FR4): there its proposition case refuses a
+/// conclusion that is not a proposition (v4.35 checks the theorem's type first, `ensurePropType`).
+fn select_eq_key_m(m: &mut MetaM<'_>, ty: &Expr) -> Res<(Expr, (Expr, EqAdaptation))> {
+    let r = select_eq_key(ty);
+    if slean_version::if_else_ge_4_35!({ false } else { true })
+        && matches!(r.1.1, EqAdaptation::EqTrue)
+        && !slean_meta::infer_type::exports::is_prop(m, ty.clone())?
+    {
+        let msg = slean_core::m!(
+            "cannot use as a simp theorem, conclusion is not a proposition",
+            slean_core::rt::message::indent_expr(ty)
+        );
+        return slean_meta::imports::throw_error_meta(m, msg);
+    }
+    Ok(r)
+}
+
 /// `wrapProof pattern expr adaptation` (private): the proof of the equation.
 fn wrap_proof(
     m: &mut MetaM<'_>,
@@ -334,9 +351,12 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
     let ty = slean_data::vocab::declaration::to_constant_val(&info)
         .r#type()
         .clone();
-    ensure_prop_type(m, &ty, Some(decl_name))?;
+    // v4.34 has no `ensurePropType` (spec 036 FR4).
+    if slean_version::if_else_ge_4_35!({ true } else { false }) {
+        ensure_prop_type(m, &ty, Some(decl_name))?;
+    }
     let (pattern, (rhs, adaptation)) =
-        mk_pattern_from_decl_with_key(m, decl_name, |_m, t| Ok(select_eq_key(t)), true)?;
+        mk_pattern_from_decl_with_key(m, decl_name, select_eq_key_m, true)?;
     let expr = wrap_proof(
         m,
         &pattern,
@@ -362,14 +382,11 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
 /// `mkTheoremFromExpr e`: the rewrite theorem of the proof `e`.
 pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     let ty = slean_meta::imports::infer_type(m, e.clone())?;
-    ensure_prop_type(m, &ty, None)?;
-    let (pattern, (rhs, adaptation)) = mk_pattern_from_expr_with_key(
-        m,
-        e,
-        &lean_types::List::nil(),
-        |_m, t| Ok(select_eq_key(t)),
-        true,
-    )?;
+    if slean_version::if_else_ge_4_35!({ true } else { false }) {
+        ensure_prop_type(m, &ty, None)?;
+    }
+    let (pattern, (rhs, adaptation)) =
+        mk_pattern_from_expr_with_key(m, e, &lean_types::List::nil(), select_eq_key_m, true)?;
     let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
@@ -524,10 +541,13 @@ pub fn get_simp_theorem_names_parts(
         );
         return slean_meta::imports::throw_error_meta(m, msg);
     }
-    if crate::alpha_share_common_safe::is_unfold_reducible_candidate(
-        m.inner().env(),
-        decl_name.clone(),
-    ) {
+    // v4.35 has no reducible-definition case: `Simp.ignoreEquations` refuses it below (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ true } else { false })
+        && crate::alpha_share_common_safe::is_unfold_reducible_candidate(
+            m.inner().env(),
+            decl_name.clone(),
+        )
+    {
         let msg = slean_core::m!(
             "`",
             slean_core::rt::message::MessageData::from_obj(
@@ -557,6 +577,10 @@ pub fn get_simp_theorem_names_parts(
         let msg = cannot_use(decl_name, "it does not have equational theorems");
         return slean_meta::imports::throw_error_meta(m, msg);
     };
+    // v4.35 returns the equational theorems alone, with no unfolding theorem (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ false } else { true }) {
+        return Ok((eqns, None));
+    }
     if slean_meta::completion_name::is_recursive_definition(m.inner(), decl_name) {
         return Ok((eqns, None));
     }

@@ -5,9 +5,7 @@
 //! are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::d_simp::d_simp_m::{Res, meta, sym};
-use crate::reduce::{
-    reduce_beta_q, reduce_matcher_app_q, reduce_proj_app_q, reduce_zeta_delta_q, reduce_zeta_q,
-};
+use crate::reduce::{reduce_beta_q, reduce_matcher_app_q, reduce_zeta_delta_q, reduce_zeta_q};
 use crate::sym_m::share_common;
 use lean_containers::TreeSetExt;
 use lean_containers::name::quick_cmp;
@@ -35,6 +33,9 @@ pub fn beta(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 
 /// `zetaDelta s e`: the let-bound free variables of `s` unfolded at the head.
 pub fn zeta_delta(d: &mut DSimpM<'_>, s: TreeSet<FVarId>, e: Expr) -> Res<DResult> {
+    if !zeta_delta_target(&e) {
+        return Ok(DResult::rfl(false));
+    }
     let r = reduce_zeta_delta_q(sym(d), &e, |x| {
         s.contains(|a: &FVarId, b: &FVarId| quick_cmp(a.name(), b.name()), x)
     })?;
@@ -43,7 +44,24 @@ pub fn zeta_delta(d: &mut DSimpM<'_>, s: TreeSet<FVarId>, e: Expr) -> Res<DResul
 
 /// `zetaDeltaAll e`.
 pub fn zeta_delta_all(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
+    if !zeta_delta_target(&e) {
+        return Ok(DResult::rfl(false));
+    }
     Ok(of_reduce_q(&reduce_zeta_delta_q(sym(d), &e, |_| true)?))
+}
+
+/// Whether `zetaDelta` looks at `e`: an application headed by a variable too (v4.36's
+/// `reduceZetaDelta?`), or on v4.35 the variable alone (its `zetaDelta`, `let .fvar fvarId := e`;
+/// spec 036 FR4).
+fn zeta_delta_target(e: &Expr) -> bool {
+    slean_version::if_else_ge_4_36!({
+        {
+            let _ = e;
+            true
+        }
+    } else {
+        matches!(e.view(), ExprView::Fvar { .. })
+    })
 }
 
 /// `zeta e`.
@@ -53,7 +71,48 @@ pub fn zeta(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 
 /// `dsimpProj e`.
 pub fn dsimp_proj(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
-    Ok(of_reduce_q(&reduce_proj_app_q(sym(d), &e)?))
+    slean_version::if_else_ge_4_36!({
+        Ok(of_reduce_q(&crate::reduce::reduce_proj_app_q(sym(d), &e)?))
+    } else {
+        dsimp_proj_v435(d, e)
+    })
+}
+
+slean_version::if_lt_4_36! {
+/// `dsimpProj e` as v4.35 writes it (spec 036 FR4): any projection function's application, a
+/// class's too, unfolded and its structure argument's projection reduced at the ambient
+/// transparency (v4.36's `reduceProjApp?` skips class projections and reduces at `reducible`).
+fn dsimp_proj_v435(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
+    let s = sym(d);
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return Ok(DResult::rfl(false));
+    };
+    let env = s.inner().inner().env();
+    if slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone())
+        .get()
+        .is_none()
+    {
+        return Ok(DResult::rfl(false));
+    }
+    let Some(e) = slean_meta::whnf::exports::unfold_definition_q(s.inner_mut(), e.clone(), false)?
+        .get()
+        .cloned()
+    else {
+        return Ok(DResult::rfl(false));
+    };
+    let head = e.get_app_fn().clone();
+    let Some(f) = slean_meta::whnf::exports::reduce_proj_q(s.inner_mut(), head)?
+        .get()
+        .cloned()
+    else {
+        return Ok(DResult::rfl(false));
+    };
+    let mut r = f;
+    for a in e.get_app_args() {
+        r = Expr::app(r, a);
+    }
+    Ok(DResult::step(share_common(s, r)?, false))
+}
 }
 
 /// `dsimpMatch e`.

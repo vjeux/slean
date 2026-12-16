@@ -9,7 +9,7 @@
 // spec 036 FR4: held on v4.37 (Lean.Meta.Sym.Arith.Classify builds v4.37's new Ring/Semiring fields): Rust callers reach the compiled originals.
 slean_version::if_lt_4_37! {
 use crate::arith::insts::{
-    get_is_char_inst_q, get_no_zero_div_inst_q, get_pow_identity_inst_q,
+    get_is_char_inst_q, get_no_zero_div_inst_q,
     mk_is_linear_preorder_inst_q, mk_is_partial_order_inst_q, mk_is_preorder_inst_q,
     mk_lawful_order_lt_inst_q,
 };
@@ -101,6 +101,11 @@ fn trace_ring(
     s: &mut SymM<'_>,
     msg: impl FnOnce() -> slean_core::rt::message::MessageData,
 ) -> Res<()> {
+    // v4.35's classification traces nothing (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ false } else { true }) {
+        let _ = msg;
+        return Ok(());
+    }
     let enabled =
         slean_core::rt::trace::is_tracing_enabled_for(s.inner_mut().inner_mut(), GRIND_RING.get());
     if enabled {
@@ -109,13 +114,21 @@ fn trace_ring(
     Ok(())
 }
 
-/// `getDecLevel? type` (`MetaM`).
+/// `getDecLevel? type` (`MetaM`); v4.35's classification calls `getDecLevel type`, an error when
+/// the level is not a successor (spec 036 FR4).
 fn get_dec_level_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Level>> {
-    Ok(
-        slean_meta::dec_level::exports::get_dec_level_q(s.inner_mut(), ty.clone())?
-            .get()
-            .cloned(),
-    )
+    slean_version::if_else_ge_4_36!({
+        Ok(
+            slean_meta::dec_level::exports::get_dec_level_q(s.inner_mut(), ty.clone())?
+                .get()
+                .cloned(),
+        )
+    } else {
+        Ok(Some(slean_meta::dec_level::exports::get_dec_level(
+            s.inner_mut(),
+            ty.clone(),
+        )?))
+    })
 }
 
 /// `Sym.synthInstance? type` as a Rust option.
@@ -362,7 +375,12 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         slean_core::m!("NoNatZeroDivisors available: ", bool_msg(has_nzd))
     })?;
     let field_inst = synth(s, app(c(FIELD.get(), &[&u]), &[ty]))?;
-    let pow_identity_inst = get_pow_identity_inst_q(s, &u, ty)?;
+    // v4.35 looks for no `PowIdentity` instance (spec 036 FR4).
+    let pow_identity_inst: Option<(Expr, Expr, Nat)> = slean_version::if_else_ge_4_36!({
+        crate::arith::insts::get_pow_identity_inst_q(s, &u, ty)?
+    } else {
+        None
+    });
     let has_pi = pow_identity_inst.is_some();
     trace_ring(s, || {
         slean_core::m!("PowIdentity available: ", bool_msg(has_pi))
@@ -444,6 +462,10 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 /// `tryCommRing? type` (private): the envelope path for `OfSemiring.Q base` over
 /// `CommSemiring.toSemiring`, the generic path otherwise.
 fn try_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
+    // v4.35 has no envelope fast path (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ false } else { true }) {
+        return try_comm_ring_core_q(s, ty);
+    }
     let (f, args) = spine(ty);
     let Some([base, semiring_inst]) = app_of(&f, &args, OF_SEMIRING_Q.get(), 2) else {
         return try_comm_ring_core_q(s, ty);

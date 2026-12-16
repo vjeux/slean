@@ -113,6 +113,11 @@ pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
         if let Some(r) = bit_vec_of_nat_form(m, e)? {
             return Ok(Some(r));
         }
+        // v4.35 leaves a symbolic width's `BitVec.ofNat` as it is (spec 036 FR4).
+        if slean_version::if_else_ge_4_36!({ false } else { true }) {
+            let _ = (w, a);
+            return Ok(None);
+        }
         let Some(v) = slean_meta::lit_values::exports::get_nat_value_q(m, a)?
             .get()
             .cloned()
@@ -176,6 +181,11 @@ pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
         )?));
     }
     if let Some([n]) = app_of(&f, &args, CHAR_OF_NAT.get(), 1) {
+        // v4.35 has no `Char.ofNat` case (spec 036 FR4).
+        if slean_version::if_else_ge_4_36!({ false } else { true }) {
+            let _ = n;
+            return Ok(None);
+        }
         if slean_data::vocab::expr::is_char_lit(e) {
             return Ok(None);
         }
@@ -468,7 +478,10 @@ fn canon_inst_core(s: &mut SymM<'_>, it: bool, e: &Expr, ty: &Expr, report: bool
     if let Some(inst) = synth_instance_q(s, ty.clone())?.get().cloned() {
         return check_def_eq_inst(s, e, &inst);
     }
-    if let ExprView::Const { decl_name, .. } = e.get_app_fn().view() {
+    // v4.36's fallback for a class projection's application; v4.35 only reports it (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ true } else { false })
+        && let ExprView::Const { decl_name, .. } = e.get_app_fn().view()
+    {
         let env = meta(s).inner().env();
         if let Some(info) =
             slean_core::proj_fns::get_projection_fn_info_q(env, decl_name.clone()).get()
@@ -851,7 +864,9 @@ fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
         || decl_name == BITVEC_OF_NAT_LT.get()
         || decl_name == FIN_OF_NAT.get()
         || decl_name == OF_NAT.get()
-        || decl_name == CHAR_OF_NAT.get()
+        // v4.35 does not normalize `Char.ofNat` (spec 036 FR4).
+        || (slean_version::if_else_ge_4_36!({ true } else { false })
+            && decl_name == CHAR_OF_NAT.get())
     {
         return match norm_num_lit_q(meta(s), &e)? {
             Some(e2) => canon(s, it, &e2),
