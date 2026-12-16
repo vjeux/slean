@@ -22,8 +22,12 @@ pub(crate) const PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Ini
 const SLEAN_PACKAGES: &[&str] = &["Lean", "Std", "Init"];
 
 /// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
-/// and Lake's `-O3 -DNDEBUG` for release builds); `LEAN_EXPORTING` gives `LEAN_EXPORT` symbols
-/// default visibility, so the IR interpreter can find them with `dlsym`.
+/// and Lake's `-O3 -DNDEBUG` for release builds). On Unix, `LEAN_EXPORTING` gives `LEAN_EXPORT`
+/// symbols default visibility so the IR interpreter can find them with `dlsym`. On Windows
+/// (spec 035 FR11), `LEAN_EXPORTING` would turn every `LEAN_EXPORT` into `__declspec(dllexport)`
+/// (emitting `.drectve` `/EXPORT:` entries that clash with renamed symbols in `multicall_drivers`
+/// / `InitStdOriginals` and exceed PE32+'s 65,535 export ordinal limit); Windows serves dynamic
+/// lookups through `slean_win_symtab_lookup` (`win_symtab.o`) instead.
 const CFLAGS: &[&str] = &[
     "-O3",
     "-DNDEBUG",
@@ -33,6 +37,7 @@ const CFLAGS: &[&str] = &[
     "-ffunction-sections",
     "-fPIC",
     "-fvisibility=hidden",
+    #[cfg(not(windows))]
     "-DLEAN_EXPORTING",
     "-Wno-unused-command-line-argument",
 ];
@@ -3127,21 +3132,23 @@ fn multicall_drivers(out: &Path, drivers: &[(&str, &Path)]) -> Result<Vec<PathBu
             let fresh =
                 !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
             if !fresh {
-                if renamed.is_empty() {
-                    std::fs::copy(o, &copy).map_err(|e| format!("{}: {e}", copy.display()))?;
-                } else {
-                    let status = Command::new(&objcopy)
-                        .arg(format!(
-                            "--redefine-syms={}",
-                            redef.to_string_lossy().replace('\\', "/")
-                        ))
-                        .arg(o)
-                        .arg(&copy)
-                        .status()
-                        .map_err(|e| format!("{objcopy}: {e}"))?;
-                    if !status.success() {
-                        return Err(format!("{objcopy} failed on {}", o.display()));
-                    }
+                let mut cmd = Command::new(&objcopy);
+                // Strip any COFF `.drectve` `/EXPORT:` entries so renamed driver symbols never
+                // leave dangling `<root>: undefined symbol` linker directives (spec 035 FR11).
+                cmd.arg("--remove-section=.drectve");
+                if !renamed.is_empty() {
+                    cmd.arg(format!(
+                        "--redefine-syms={}",
+                        redef.to_string_lossy().replace('\\', "/")
+                    ));
+                }
+                let status = cmd
+                    .arg(o)
+                    .arg(&copy)
+                    .status()
+                    .map_err(|e| format!("{objcopy}: {e}"))?;
+                if !status.success() {
+                    return Err(format!("{objcopy} failed on {}", o.display()));
                 }
             }
         } else {
