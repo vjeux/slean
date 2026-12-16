@@ -3492,6 +3492,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["-f", "x.foo", "test"],
         &["-f", "x", "serve"],
         &["-f", "lakefile.toml", "clean", "nope"],
+        &["exe"],
+        &["exe", "nope"],
+        &["exe", "nope/x"],
+        &["exe", "@root/x"],
+        &["exe", "a/b/c"],
+        &["clean", "--no-build", "--fail-fast"],
+        &["cache", "clean", "--package", "x", "--rehash"],
+        &["check-build", "--old"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(

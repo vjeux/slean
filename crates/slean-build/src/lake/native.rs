@@ -473,13 +473,13 @@ fn run_build_mode(plan: &Plan, inv: &Invocation, mode: BuildMode) -> i32 {
 /// `lakefile.lean` workspace is planned from its recorded description (FR26) only: Lake's `exe`
 /// does not describe its workspace, so without a record Lake runs the whole command.
 fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Build) {
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
-    // Lake reports a missing target its way.
+    // `takeArg "executable target"`, before anything is loaded.
     let Some((spec, exe_args)) = inv.args.split_first() else {
-        return Err("exe: no executable target".into());
+        return Err(Delegated::cli("missing executable target"));
     };
     let loaded = load_recorded_or_toml(inv, args, "exe")?;
     run_exe_target(inv, args, spec, exe_args, loaded)
@@ -507,7 +507,13 @@ fn load_recorded_or_toml(
                     == std::fs::canonicalize(dir.join("lakefile.toml")).ok()
         }
     };
-    if default_config && !needs_lake_loader(&dir) {
+    let updates = inv.opts.other.iter().any(|o| {
+        matches!(
+            o.as_str(),
+            "--update" | "-U" | "--packages" | "--keep-toolchain"
+        )
+    });
+    if default_config && !updates && !needs_lake_loader(&dir) {
         // Every package by `lakefile.toml`: decoded here. Whatever that decoding leaves to Lake
         // (a dependency's `lakefile.lean`, a configuration error) goes to the loader below.
         match load_toml_workspace(&dir) {
@@ -518,12 +524,7 @@ fn load_recorded_or_toml(
     }
     {
         let sysroot = lake_sysroot().ok_or_else(|| format!("{what}: no sysroot"))?;
-        let changes_load = inv.opts.config_file.is_some()
-            || inv
-                .opts
-                .other
-                .iter()
-                .any(|o| matches!(o.as_str(), "-K" | "-R" | "--reconfigure"));
+        let changes_load = inv.opts.config_file.is_some() || changes_load(inv);
         let offer = if changes_load {
             super::offer::offer(args)
         } else {
@@ -538,6 +539,17 @@ fn load_recorded_or_toml(
             }
         }
     }
+}
+
+/// Whether an option changes Lake's load of the workspace (`mkLoadConfig`): `-K`, `-R`,
+/// `--update`/`-U`, `--packages`, `--keep-toolchain`.
+fn changes_load(inv: &Invocation) -> bool {
+    inv.opts.other.iter().any(|o| {
+        matches!(
+            o.as_str(),
+            "-K" | "-R" | "--reconfigure" | "--update" | "-U" | "--packages" | "--keep-toolchain"
+        )
+    })
 }
 
 /// spec 031 FR45: Lake's `mkLoadConfig` and `resolveConfigFile` errors for the root: a missing
@@ -596,22 +608,51 @@ fn run_exe_target(
     (ws, toolchain, manifest_missing): (Workspace, Toolchain, bool),
 ) -> Result<i32, Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    // `parseExeTargetSpec`: `exe` or `pkg/exe`, an executable target (Lake reports anything else).
-    let is_exe = match spec.split_once('/') {
-        Some((pkg, e)) => ws.packages.iter().any(|p| {
-            p.base_name.to_string() == pkg
-                && p.config.lean_exes.iter().any(|x| x.name.to_string() == e)
-        }),
-        None => ws.packages.iter().any(|p| {
+    // `parseExeTargetSpec` (Lake/CLI/Build.lean): `exe` (the first package's of that name) or
+    // `[@]pkg/exe`; its errors after the load (a missing manifest created first).
+    let after_load = |ws: &Workspace, msg: String| -> Delegated {
+        if manifest_missing && let Err(d) = create_manifest(&dir, ws.root()) {
+            return d.into();
+        }
+        Delegated::cli(msg)
+    };
+    let parts: Vec<&str> = spec.split('/').collect();
+    let found = match parts[..] {
+        [e] => {
+            let name = super::config::legal_or_simple_name(e);
+            ws.packages.iter().find_map(|p| {
+                p.config
+                    .lean_exes
+                    .iter()
+                    .find(|x| x.name == name)
+                    .map(|_| p)
+            })
+        }
+        [pkg, e] => {
+            let pkg = pkg.strip_prefix('@').unwrap_or(pkg);
+            let pname = super::config::legal_or_simple_name(pkg);
+            let Some(p) = ws.packages.iter().find(|p| p.base_name == pname) else {
+                return Err(after_load(&ws, format!("unknown package `{pkg}`")));
+            };
+            let name = super::config::legal_or_simple_name(e);
             p.config
                 .lean_exes
                 .iter()
-                .any(|x| x.name.to_string() == *spec)
-        }),
+                .any(|x| x.name == name)
+                .then_some(p)
+        }
+        _ => {
+            return Err(after_load(
+                &ws,
+                format!("invalid target specifier '{spec}' (too many '/')"),
+            ));
+        }
     };
-    if !is_exe {
-        return Err(format!("exe: {spec} is not an executable target").into());
-    }
+    let Some(exe_pkg) = found else {
+        return Err(after_load(&ws, format!("unknown executable {spec}")));
+    };
+    let exe_name = parts[parts.len() - 1];
+    let spec = &format!("{}/{exe_name}", exe_pkg.base_name);
     let vars = augmented_env(Some(&ws)).ok_or("exe: environment")?;
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
@@ -689,6 +730,7 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         ..Default::default()
     };
     let mut transfer_opts = false;
+    let mut kept = Vec::new();
     let mut other = std::mem::take(&mut inv.opts.other).into_iter();
     while let Some(o) = other.next() {
         match o.as_str() {
@@ -775,9 +817,20 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
                 transfer_opts = true;
                 co.mappings_only = false;
             }
-            _ => return Err(format!("option {o}").into()),
+            // The load's (`-K`, `-R`, `--update`, …) stay for it; Lake ignores the rest here.
+            o => {
+                kept.push(o.to_string());
+                if super::cli_args::takes_arg(o) {
+                    kept.extend(other.next());
+                }
+            }
         }
     }
+    drop(other);
+    if let Some(o) = foreign_option(&kept, OptUse::Load) {
+        return Err(format!("option {o}").into());
+    }
+    inv.opts.other = kept;
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     let (sub, rest) = match inv.args.split_first() {
         Some((s, r)) => (s.to_string(), r.to_vec()),
@@ -815,9 +868,7 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             rest.join(" ")
         )));
     }
-    if overwrite.is_some() || package.is_some() {
-        return Err(format!("cache {sub}: options").into());
-    }
+    // (`clean` and `services` ignore `--package` and the overwrite options, as Lake does.)
     match sub {
         "clean" => {
             let root = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
@@ -1264,7 +1315,7 @@ fn scope_of(ws: &Workspace, spec: Option<&String>) -> Result<String, Delegated> 
 fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
     inv.process_options()?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Load) {
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
@@ -1353,7 +1404,7 @@ fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegate
             _ => rest_opts.push(o),
         }
     }
-    if let Some(o) = unhandled_option(&rest_opts) {
+    if let Some(o) = foreign_option(&rest_opts, OptUse::Load) {
         return Err(format!("option {o}").into());
     }
     // `version-tags`: `noArgsRem` before the load; `reservoir-config`: a schema version
@@ -1524,7 +1575,7 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
         "run" => inv.process_leading_options()?,
         _ => return Err(Delegated::cli(format!("unknown command '{sub}'"))),
     }
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Load) {
         return Err(format!("option {o}").into());
     }
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
@@ -1550,7 +1601,10 @@ fn lake_script(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> 
         )));
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if needs_lake_loader(&dir) {
+    check_root_config(inv)?;
+    // A `lakefile.lean` package's scripts, and a load the options change, are the in-process
+    // loader's (`InProcess::script`, with the runner's relocated script driver).
+    if needs_lake_loader(&dir) || inv.opts.config_file.is_some() || changes_load(inv) {
         return Err(format!("script {sub}: lakefile.lean").into());
     }
     let (ws, _, manifest_missing) = load_toml_workspace(&dir)?;
@@ -1618,7 +1672,7 @@ fn print_cli_log(log: &[super::trace::LogEntry], ok: bool, inv: &Invocation) -> 
 fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
     inv.process_options()?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Load) {
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
@@ -1728,7 +1782,7 @@ fn take_sub_args(inv: &mut Invocation) -> Vec<String> {
 fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let sub_args = take_sub_args(inv);
     inv.process_options()?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Env) {
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
@@ -1788,7 +1842,7 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     let what = if lint { "lint" } else { "test" };
     let sub_args = take_sub_args(inv);
     inv.process_options()?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    if let Some(o) = foreign_option(&inv.opts.other, OptUse::Build) {
         return Err(format!("option {o}").into());
     }
     // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
@@ -2218,6 +2272,39 @@ fn header_json(s: &str) -> Option<super::header::Header> {
 /// `-R`/`--reconfigure` are handled: they change only how a `lakefile.lean` is elaborated (its
 /// `get_config?`, its `.olean`), which Lake's loader does with the same arguments
 /// (FR14); a `lakefile.toml` reads neither.
+/// What a command does with the options [`Invocation`] leaves in `other`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OptUse {
+    /// It loads the workspace and nothing more.
+    Load,
+    /// It also gives Lake's environment (`LAKE_NO_CACHE` follows `--no-cache`/`--try-cache`).
+    Env,
+    /// It also builds.
+    Build,
+}
+
+/// The first option the native path does not model for a command of kind `use_`, which goes to
+/// Lake: the load's (`-K`, `-R`, `--update`/`-U`, `--packages`, `--keep-toolchain`) go through
+/// Lake's loader ([`load_recorded_or_toml`]); `--no-cache`/`--try-cache` change the environment;
+/// `--old`, `--fail-fast`, `--offline` and `-o` change a build. Lake ignores every other option for
+/// these commands.
+fn foreign_option(other: &[String], use_: OptUse) -> Option<&str> {
+    let mut rest = other.iter();
+    while let Some(o) = rest.next() {
+        match o.as_str() {
+            "--no-cache" | "--try-cache" if use_ != OptUse::Load => return Some(o),
+            "--old" | "--fail-fast" | "--offline" | "-o" if use_ == OptUse::Build => {
+                return Some(o);
+            }
+            o if super::cli_args::takes_arg(o) => {
+                rest.next();
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 fn unhandled_option(other: &[String]) -> Option<&str> {
     let mut rest = other.iter();
     while let Some(o) = rest.next() {

@@ -77,6 +77,15 @@ fn opt_arg_name(opt: &str) -> &'static str {
     }
 }
 
+/// Whether a Lake option takes an argument (`takeOptArg`): its value follows it in
+/// `Options::other`.
+pub fn takes_arg(opt: &str) -> bool {
+    opt.strip_prefix('-')
+        .and_then(|s| s.chars().next())
+        .is_some_and(|c| !opt.starts_with("--") && SHORT_WITH_ARG.contains(&c))
+        || LONG_WITH_ARG.contains(&opt)
+}
+
 /// The long options Lake knows (`lakeLongOption`); any other is Lake's "unknown long option".
 const KNOWN_LONG: &[&str] = &[
     "--quiet",
