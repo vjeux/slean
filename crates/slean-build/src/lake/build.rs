@@ -6487,3 +6487,15 @@ fn has_facet(t: &str) -> bool {
     }
     false
 }
+
+/// spec 031 FR82: whether a `setup-file` of a module of library `li` of package `pi` lists its
+/// imports' shared libraries as Lake's `plugins` (`Module.shouldPrecompileImports`) while
+/// `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation, which the native setup does not
+/// reproduce (Lean's tests/lake/tests/precompileLink).
+pub(crate) fn setup_loads_lake_plugins(ws: &Workspace, pi: usize, li: usize) -> bool {
+    let p = &ws.packages[pi];
+    p.config.lean_libs.get(li).is_some_and(|l| {
+        precompile_clang_wanted(slean_config::tune::<String>("precompile").as_deref())
+            && lib_precompile_imports(p, l)
+    })
+}

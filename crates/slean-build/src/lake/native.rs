@@ -2881,6 +2881,15 @@ fn prepare_setup(
     header: super::header::Header,
 ) -> Result<(Plan, super::build::EditedFile), Delegated> {
     let module = super::build::find_module_by_src(&ws, &path);
+    if let Some((pi, li, _)) = &module
+        && super::build::setup_loads_lake_plugins(&ws, *pi, *li)
+    {
+        return Err(
+            "setup-file of a module whose library loads its imports' shared libraries (SLEAN_TUNE=precompile=clang)"
+                .to_string()
+                .into(),
+        );
+    }
     let mut roots = Vec::new();
     for imp in &header.imports {
         match ws.find_modules(&imp.module).as_slice() {

@@ -6120,6 +6120,39 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
     }
+    // A module whose library loads its imports' shared libraries (`precompileImports`) while
+    // `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation: its setup's `plugins` are Lake's,
+    // so the command goes to Lake (Lean's tests/lake/tests/precompileLink).
+    {
+        let d = sv.join("precompile-imports");
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"LibImports\"\nprecompileImports = true\n[[lean_lib]]\nname = \"LibImportsDep\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("LibImportsDep.lean"), "def greeting := \"hi\"\n")?;
+        self::write(&d.join("LibImports.lean"), "import LibImportsDep\n")?;
+        let _ = std::fs::remove_file(&sv_log);
+        let r = run_in(
+            &d,
+            &lake,
+            &["-v", "setup-file", "LibImports.lean"],
+            &[
+                native_env[0],
+                ("SLEAN_LOG", sv_log_arg.as_str()),
+                ("SLEAN_TUNE", "precompile=clang"),
+            ],
+        )?;
+        let how = std::fs::read_to_string(&sv_log).unwrap_or_default();
+        if how.contains("native:") || !how.contains("delegated") {
+            sv_wrong.push(format!(
+                "setup-file of a precompileImports module under precompile=clang ran natively: {} ({}{})",
+                how.trim(),
+                r.out,
+                r.err
+            ));
+        }
+    }
     step(
         77,
         "setup-file verbosely, natively, as stock Lake (FR82)",
