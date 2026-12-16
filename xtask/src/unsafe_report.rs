@@ -273,10 +273,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // already do the same, and the array builder's push through LArray::push.
     // +2 (runtime, spec 011 FR19): graph::with_fields, the shallow copies (a constructor's and a
     // closure's) through which an import image's initializers' state refers to older objects.
-    // +2 (Dec 16, frontend, the coordinator's ask for perf-elab-kernel, spec 003 FR13):
-    // `Closure::from_static_fn`, a plain function's closure as one Lean object: its allocation,
-    // and its trampolines' call (one macro body).
-    ("lean-obj", 152),
+    // +3 (Dec 16, frontend, spec 003 FR13, spec 006 FR13): a zero-sized Rust closure's Lean
+    // closure, made by `from_fn` and its siblings with no external object or box: its
+    // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
+    ("lean-obj", 153),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the

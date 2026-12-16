@@ -514,11 +514,16 @@ pub fn run_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
     run(args, &input)
 }
 
-/// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object
-/// (`Closure::from_static_fn`), since every `withIsolatedStreams` makes six of them (each Lake
-/// job step's `withLoggedIO` one stream: spec 031 FR85 step 2.3).
-fn buffer_closure(r: &Obj, arity: usize, f: lean_obj::closure::StaticFn) -> Obj {
-    Closure::from_static_fn(f, [r.clone()], arity).into_obj()
+/// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object, since
+/// `f` is a function item (`Closure::from_fn_with` boxes nothing for a closure without data) and
+/// the capture an array, as every `withIsolatedStreams` makes six of them (each Lake job step's
+/// `withLoggedIO` one stream: spec 031 FR85 step 2.3).
+fn buffer_closure(
+    r: &Obj,
+    arity: usize,
+    f: impl Fn(&[Obj], &[Obj]) -> Obj + Send + Sync + 'static,
+) -> Obj {
+    Closure::from_fn_with([r.clone()], arity, move |caps, args| f(caps, &args)).into_obj()
 }
 
 /// The buffer's reference, a buffer closure's capture.

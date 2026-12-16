@@ -300,7 +300,8 @@ impl Walk {
     }
 
     /// Digests closures by function and captured arguments, the function as its offset from a
-    /// fixed point of this binary (so the digest is the same in every run of the binary), while
+    /// fixed point of this binary (so the digest is the same in every run of the binary; a Rust
+    /// closure without data, whose function is a trampoline, by its entry's offset too), while
     /// thunks and references keep their identity: an extension state that holds closures (an
     /// attribute's table of handlers) can then be compared with the state before a command.
     pub fn closures(mut self) -> Walk {
@@ -432,7 +433,16 @@ impl Walk {
                 self.scratch
                     .extend_from_slice(&fun.wrapping_sub(code_anchor()).to_le_bytes());
                 self.scratch.extend_from_slice(&arity.to_le_bytes());
-                self.field_digests(fixed, by_ref)?;
+                // A Rust closure without data keeps its entry's address as its first fixed
+                // argument (a boxed scalar): an offset from the same point too.
+                match fixed.first().and_then(Obj::unbox) {
+                    Some(entry) if crate::closure::is_unboxed_trampoline(fun) => {
+                        self.scratch
+                            .extend_from_slice(&entry.wrapping_sub(code_anchor()).to_le_bytes());
+                        self.field_digests(&fixed[1..], by_ref)?;
+                    }
+                    _ => self.field_digests(fixed, by_ref)?,
+                }
             }
             Node::Closure { fun, arity, fixed } if self.contents => {
                 self.scratch.push(LeanClosure);
@@ -929,11 +939,12 @@ mod tests {
     }
 
     /// Objects with an identity only have no digest, and equal only themselves: a closure Rust
-    /// made captures its function as an external object, which even [`Walk::contents`] cannot
-    /// digest.
+    /// made over data of its own captures its function as an external object, which even
+    /// [`Walk::contents`] cannot digest.
     #[test]
     fn identities_have_no_digest() {
-        let f = crate::closure::Closure::from_fn(1, |mut a| a.remove(0)).into_obj();
+        let k = 0usize;
+        let f = crate::closure::Closure::from_fn(1, move |mut a| a.remove(k)).into_obj();
         assert!(Walk::new(10).fingerprint(&f).is_none());
         assert!(Walk::new(10).contents().fingerprint(&f).is_none());
         assert!(
@@ -942,8 +953,28 @@ mod tests {
                 .is_none()
         );
         assert!(eq(&f, &f, &mut 10));
-        let g = crate::closure::Closure::from_fn(1, |mut a| a.remove(0)).into_obj();
+        let g = crate::closure::Closure::from_fn(1, move |mut a| a.remove(k)).into_obj();
         assert!(!eq(&f, &g, &mut 10));
+    }
+
+    /// spec 030 FR4: a Rust closure without data digests, under `closures()`, by its entry (an
+    /// offset in the binary, as a compiled function's) and its captures: equal for two closures
+    /// of one function over equal captures, different for another function or other captures.
+    #[test]
+    fn closures_without_data_digest_by_their_entry() {
+        use crate::closure::Closure;
+        fn first(x: Obj) -> Obj {
+            Closure::from_fn_with(vec![x], 1, |caps, _| caps[0].clone()).into_obj()
+        }
+        fn arg(x: Obj) -> Obj {
+            Closure::from_fn_with(vec![x], 1, |_, args| args[0].clone()).into_obj()
+        }
+        let fp = |o: &Obj| Walk::new(100).closures().fingerprint(o);
+        let a = first(s("x"));
+        assert!(fp(&a).is_some());
+        assert_eq!(fp(&a), fp(&first(s("x"))));
+        assert_ne!(fp(&a), fp(&arg(s("x"))));
+        assert_ne!(fp(&a), fp(&first(s("y"))));
     }
 
     /// spec 030 FR4: a state's diff is empty when nothing changed and digests what changed

@@ -12,10 +12,9 @@ use std::marker::PhantomData;
 /// and [`Shared::into_inner`] gives the thread holding it an ordinary owned value.
 ///
 /// Lean values are immutable except through `make_mut`, which updates an object in place only
-/// when it is exclusive, and `make_mut_unshared`, which also updates a multi-threaded object in
-/// place when its handle holds the object's only reference. `make_mut` copies a multi-threaded
-/// object; and an object reachable from a value another thread holds or borrows has more than one
-/// reference (the path from that value holds one), so no thread can see another one's update.
+/// when its handle holds the object's only reference; an object reachable from a value another
+/// thread holds or borrows has more than one (the path from that value holds one), so no thread
+/// can see another one's update.
 ///
 /// An [`Obj`] or a typed handle can't be sent to another thread without it:
 ///
@@ -38,8 +37,8 @@ pub struct Shared<T: Value> {
 // SAFETY: after `Shared::new`, every object reachable from `v` is multi-threaded (atomic counts)
 // or persistent (counts never touched), so `Clone`, `Drop` and `into_inner` are sound on any
 // thread; borrowed reads only see immutable data, since an in-place update of a multi-threaded
-// object needs its only reference (`make_mut_unshared`), and every object reachable from `v` has
-// one more while `v` lives (the path from `v` holds it).
+// object needs its only reference (`make_mut`), and every object reachable from `v` has one more
+// while `v` lives (the path from `v` holds it).
 unsafe impl<T: Value> Send for Shared<T> {}
 // SAFETY: as for `Send`: `&Shared<T>` only allows reads and atomic retains.
 unsafe impl<T: Value> Sync for Shared<T> {}
@@ -200,11 +199,21 @@ mod tests {
         drop(s);
     }
 
-    /// spec 003 FR13: a `from_static_fn` closure applies its function to its captures, then its
-    /// arguments, partially applied or not, from 1 to 14 of them together, and leaves its
-    /// captures' counts balanced.
+    /// Whether `c` is a zero-sized closure's Lean closure: its first fixed argument is the boxed
+    /// address of its entry, not the external object owning a boxed function.
+    fn is_unboxed(c: &crate::closure::Closure) -> bool {
+        match crate::graph::node(c.as_obj()) {
+            crate::graph::Node::Closure { fixed, .. } => fixed[0].is_scalar(),
+            _ => false,
+        }
+    }
+
+    /// spec 003 FR13: a function with no data of its own (a closure capturing nothing, or only a
+    /// function item) makes one Lean closure object, over its captures; applied to its captures
+    /// and then its arguments, partially applied or not, from 1 to 14 of them together, it leaves
+    /// the captures' counts balanced. A function with data is boxed, and applies the same way.
     #[test]
-    fn static_fn_closures_apply_their_captures_then_their_arguments() {
+    fn functions_without_data_make_one_closure_object() {
         use crate::closure::Closure;
         fn list(caps: &[Obj], args: &[Obj]) -> Obj {
             let mut s = String::new();
@@ -219,7 +228,8 @@ mod tests {
         }
         let cap = LString::new("c").into_obj();
         let probe = cap.clone();
-        let c = Closure::from_static_fn(list, [cap, Obj::boxed(7)], 2);
+        let c = Closure::from_fn_with(vec![cap, Obj::boxed(7)], 2, |caps, args| list(caps, &args));
+        assert!(is_unboxed(&c), "a closure capturing nothing is not boxed");
         let r = c.apply2(Obj::boxed(1), LString::new("a").into_obj());
         assert_eq!(LString::from_obj(r).as_str(), "c,7,1,a,");
         let p = Closure::from_obj(c.apply1(Obj::boxed(2)));
@@ -229,40 +239,50 @@ mod tests {
         );
         drop((c, p));
         assert_eq!(rc(&probe), 1, "the capture's references are balanced");
-        fn counts(caps: &[Obj], args: &[Obj]) -> Obj {
-            Obj::boxed(100 * caps.len() + args.len())
-        }
-        let one = Closure::from_static_fn(counts, [], 1);
+        // a function item captured: still no data
+        let item = list;
+        let c = Closure::from_fn_with(vec![], 1, move |caps, args| item(caps, &args));
+        assert!(is_unboxed(&c));
+        assert_eq!(LString::from_obj(c.apply1(Obj::boxed(4))).as_str(), "4,");
+        // `from_fn`: 1 and 14 arguments
+        let one = Closure::from_fn(1, |args| Obj::boxed(args.len()));
+        assert!(is_unboxed(&one));
         assert_eq!(one.apply1(Obj::boxed(0)).unbox(), Some(1));
-        let most = Closure::from_static_fn(counts, [Obj::boxed(0), Obj::boxed(0)], 12);
+        let most = Closure::from_fn_with(vec![Obj::boxed(0), Obj::boxed(0)], 12, |caps, args| {
+            Obj::boxed(100 * caps.len() + args.len())
+        });
+        assert!(is_unboxed(&most));
         assert_eq!(
             most.apply((0..12).map(Obj::boxed).collect()).unbox(),
             Some(212)
         );
+        // 15 captures and arguments, or data of its own: boxed, the same results
+        let boxed = Closure::from_fn_with(vec![Obj::boxed(0)], 14, |caps, args| {
+            Obj::boxed(100 * caps.len() + args.len())
+        });
+        assert!(!is_unboxed(&boxed));
+        assert_eq!(
+            boxed.apply((0..14).map(Obj::boxed).collect()).unbox(),
+            Some(114)
+        );
+        let k = 1000usize;
+        let data = Closure::from_fn_with(vec![Obj::boxed(5)], 1, move |caps, args| {
+            Obj::boxed(k + caps[0].unbox().unwrap() + args[0].unbox().unwrap())
+        });
+        assert!(!is_unboxed(&data), "a closure with data is boxed");
+        assert_eq!(data.apply1(Obj::boxed(6)).unbox(), Some(1011));
     }
 
-    /// spec 003 FR13: a `from_static_fn` closure takes at most 14 captures and arguments together
-    /// (16 parameters with its function and capture count, Lean's `LEAN_CLOSURE_MAX_ARGS`).
+    /// spec 003 FR13: a zero-sized closure's captures are marked with its Lean closure, and eight
+    /// threads applying it 100,000 times each leave them with balanced counts.
     #[test]
-    #[should_panic(expected = "15 captures and arguments")]
-    fn static_fn_closures_take_at_most_fourteen_captures_and_arguments() {
-        fn f(_: &[Obj], _: &[Obj]) -> Obj {
-            Obj::boxed(0)
-        }
-        let _ = crate::closure::Closure::from_static_fn(f, [Obj::boxed(0)], 14);
-    }
-
-    /// spec 003 FR13: a `from_static_fn` closure's captures are marked with it, and eight threads
-    /// applying it 100,000 times each leave them with balanced counts.
-    #[test]
-    fn static_fn_closure_captures_cross_threads_with_balanced_counts() {
+    fn unboxed_closure_captures_cross_threads_with_balanced_counts() {
         use crate::closure::Closure;
-        fn first(caps: &[Obj], _args: &[Obj]) -> Obj {
-            caps[0].clone()
-        }
         let cap = LString::new("captured").into_obj();
         let probe = cap.clone();
-        let c = Shared::new(Closure::from_static_fn(first, [cap], 1));
+        let c = Closure::from_fn_with(vec![cap], 1, |caps, _args| caps[0].clone());
+        assert!(is_unboxed(&c));
+        let c = Shared::new(c);
         assert!(
             rc(&probe) < 0,
             "the capture is marked multi-threaded with the closure"
@@ -376,14 +396,14 @@ mod tests {
         assert_ne!(
             mine.addr(),
             before,
-            "a multi-threaded object is copied, never updated"
+            "a shared multi-threaded object is copied, never updated"
         );
         assert_eq!(s.get().ctor().unwrap().field(0).unbox(), Some(1));
     }
 
     /// spec 003 FR8: the only reference to a multi-threaded object updates it in place
-    /// (`make_mut_unshared`), and a value set in it is marked multi-threaded; a shared one is
-    /// copied, and its other holders see nothing change.
+    /// (`make_mut`), and a value set in it is marked multi-threaded; a shared one is copied, and
+    /// its other holders see nothing change.
     #[test]
     fn the_only_reference_to_a_multi_threaded_object_updates_it_in_place() {
         let pair = Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(2)], 0).finish();
@@ -393,7 +413,7 @@ mod tests {
         let fresh = LString::new("fresh").into_obj();
         let probe = fresh.clone();
         assert!(probe.rc() > 0, "a fresh value is single-threaded");
-        mine.make_mut_unshared().unwrap().set(0, fresh);
+        mine.make_mut().unwrap().set(0, fresh);
         assert_eq!(mine.addr(), before, "the only reference updates in place");
         assert_eq!(mine.rc(), -1, "the object stays multi-threaded");
         assert!(probe.rc() < 0, "a value set in it is marked multi-threaded");
@@ -401,7 +421,7 @@ mod tests {
         let mut other = s.clone().into_inner();
         assert_eq!(other.rc(), -2);
         let at = other.addr();
-        other.make_mut_unshared().unwrap().set(1, Obj::boxed(9));
+        other.make_mut().unwrap().set(1, Obj::boxed(9));
         assert_ne!(other.addr(), at, "a shared object is copied");
         assert_eq!(s.get().ctor().unwrap().field(1).unbox(), Some(2));
     }
@@ -433,7 +453,7 @@ mod tests {
                 std::thread::yield_now();
             }
             let at = mine.addr();
-            mine.make_mut_unshared()
+            mine.make_mut()
                 .unwrap()
                 .set(1, LString::new("new").into_obj());
             assert_eq!(mine.addr(), at, "updated in place");
