@@ -17,6 +17,8 @@
 //! ([`key_files`], spec 011 FR18). Images live in slean-config's cache `images`
 //! (`$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; tests and the oracle keep
 //! their own through `XDG_CACHE_HOME`); `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them.
+//! A compile Lake drives uses none unless `SLEAN_IMAGES=lake` or `always` (spec 011 FR28): images
+//! are for the interactive `lean`, the language server and the REPL.
 //! `SLEAN_LOG=image-stats` says what each image saved or loaded holds and costs,
 //! `SLEAN_LOG=image=<file>` appends one line per lookup and save (hit, miss, reject with its
 //! reason, marker, save, save-failed), and `SLEAN_LOG=image-key=<file>` every part of each key
@@ -240,6 +242,23 @@ impl Digest {
 /// set again; a second import's snapshot walks the first import's objects too).
 pub fn saving(var: Option<&std::ffi::OsStr>) -> bool {
     !var.is_some_and(|v| v == "0" || v == "load")
+}
+
+/// spec 011 FR28: whether a compile Lake drives (`lake`, given `build_epoch`) skips import images
+/// (no lookup, marker or save), given `SLEAN_IMAGES`: it does unless `lake` or `always` asks for
+/// them. On a project rebuilt from scratch (perf-daemon, aeneas, 272 modules) images cost +0.9%,
+/// +14.8% and +10.6% instructions in the first three builds for -0.5% from the fourth (a 3 GB
+/// budget holds 75 of the 272 imports), each miss ~4.5% of a median module, and a fresh checkout
+/// never hits at all (perf-corpus-lake, TauCeti and formal-papers).
+pub fn lake_skips(var: Option<&std::ffi::OsStr>, lake: bool) -> bool {
+    lake && !var.is_some_and(|v| v == "lake" || v == "always")
+}
+
+/// spec 011 FR28: [`lake_skips`] for this process (its Lake build read once).
+fn skipped_under_lake() -> bool {
+    static LAKE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let lake = *LAKE.get_or_init(|| build_epoch().is_some());
+    lake_skips(std::env::var_os("SLEAN_IMAGES").as_deref(), lake)
 }
 
 /// The directory of the import cache, or `None` when images are disabled.
@@ -1658,6 +1677,9 @@ pub unsafe extern "C" fn slean_import_image_load(
     // for the call; the dependency regions are the imported parts, mapped for the process.
     unsafe {
         let found = (|| {
+            if skipped_under_lake() {
+                return None;
+            }
             let dir = image_dir()?;
             load_aot_libraries();
             let (fp, files) = import_fingerprint(
@@ -1888,7 +1910,7 @@ pub unsafe extern "C" fn slean_import_image_save(
         // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
         let state = init_state::take_pending();
         let saved = (|| {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
                 return None;
             }
             let dir = image_dir()?;
@@ -2798,6 +2820,19 @@ mod save_policy_tests {
         left.sort();
         assert_eq!(left, ["e.img", "pk1.manifest", "pk3.manifest"]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR28: a compile Lake drives skips images unless `SLEAN_IMAGES=lake` or `always`
+    /// asks for them; any other process keeps them (`0` is handled by `image_dir`).
+    #[test]
+    fn lake_driven_compiles_skip_images_unless_asked() {
+        use std::ffi::OsStr;
+        assert!(lake_skips(None, true));
+        assert!(lake_skips(Some(OsStr::new("load")), true));
+        assert!(!lake_skips(Some(OsStr::new("lake")), true));
+        assert!(!lake_skips(Some(OsStr::new("always")), true));
+        assert!(!lake_skips(None, false));
+        assert!(!lake_skips(Some(OsStr::new("load")), false));
     }
 
     /// spec 011 FR25: a full directory keeps images used since a new key appeared, and gives

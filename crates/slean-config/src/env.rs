@@ -51,7 +51,7 @@ pub const USER_VARS: &[Entry] = &[
     ),
     e(
         "SLEAN_IMAGES",
-        "Import images: `0` uses none, `load` reads them but writes none, `always` writes one on the first miss.",
+        "Import images: `0` uses none, `load` reads them but writes none, `always` writes one on the first miss; a compile Lake drives uses none unless `lake` or `always` (spec 011 FR28).",
     ),
     e(
         "SLEAN_JIT",
