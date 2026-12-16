@@ -14,7 +14,7 @@ use lean_types::init::system::io::{
     Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
 
-fn cmd_log(args: &SpawnArgs) -> String {
+pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
     for kv in args.env().iter() {
         let k = kv.fst().as_str();

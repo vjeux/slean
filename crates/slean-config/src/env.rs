@@ -354,6 +354,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The failures `slean check --olean` lists (default 50).",
     ),
     e(
+        "lake-workers",
+        "N: slean's `lake build` runs its modules' `lean` in N workers (`lean --lake-worker`) rather than one new process each (spec 031 FR66; an A/B switch until the corpus decides).",
+    ),
+    e(
         "precompile",
         "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 015 FR21).",
     ),
