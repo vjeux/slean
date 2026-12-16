@@ -1907,6 +1907,8 @@ Std.Tactic.BVDecide.BVUnOp
 Std.Tactic.BVDecide.BoolExpr
 Std.Tactic.BVDecide.Gate
 Std.Tactic.BVDecide.LRAT.Action
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue
+Std.Tactic.BVDecide.LRAT.Internal.Assignment
 Std.Tactic.BVDecide.Return
 Std.Time.Awareness
 Std.Time.Database.TZdb

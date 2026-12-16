@@ -2151,6 +2151,7 @@ pub use crate::generated::lean_std::tactic::bv_decide::bitblast::bv_expr::circui
 pub use crate::generated::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::WithCacheApi as _;
 pub use crate::generated::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::ReturnApi as _;
 pub use crate::generated::lean_std::tactic::bv_decide::lrat::actions::ActionApi as _;
+pub use crate::generated::lean_std::tactic::bv_decide::lrat::internal::assignment::AssignmentApi as _;
 pub use crate::generated::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi as _;
 pub use crate::generated::lean_std::tactic::r#do::syntax::ConfigApi as _;
 pub use crate::generated::lean_std::tactic::r#do::syntax::MCasesPatApi as _;

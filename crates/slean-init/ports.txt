@@ -2121,6 +2121,8 @@ Std.Tactic.BVDecide.BVUnOp.toString = sat::lean_std::tactic::bv_decide::bitblast
 Std.Tactic.BVDecide.BVPred.toString = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::to_string_bv_pred
 Std.Tactic.BVDecide.instToStringBVBit._lam_0 = sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::inst_to_string_bv_bit_lam_0
 Std.Sat.AIG.empty = sat::lean_std::sat::aig::basic::aig_empty_with
+# Std.Tactic.BVDecide.LRAT.Internal.Assignment, swapped whole (perf-jit, Dec 16): its initializer's
+# constants are generated, its functions these.
 Std.Sat.AIG.toCNF.State.empty = sat::lean_std::sat::aig::cnf::empty
 Std.Sat.AIG.toCNF' = sat::lean_std::sat::aig::cnf::to_cnf_prime
 Std.Sat.AIG.toCNF = sat::lean_std::sat::aig::cnf::to_cnf
@@ -2261,8 +2263,24 @@ USize.instHasSize_2._lam_0 = arith::init::data::range::polymorphic::u_int::usize
 # owns: Init.Data.Range.Polymorphic.UInt
 Init.Data.UInt.Package = module
 # owns: Init.Data.UInt.Package
-Std.Tactic.BVDecide.LRAT.Internal.Assignment = module
 # owns: Std.Tactic.BVDecide.LRAT.Internal.Assignment
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ofBool = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::assign_value_of_bool
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.toOption = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::assign_value_to_option
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorElim = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::assign_value_ctor_elim
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorElim._redArg = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::assign_value_ctor_elim_red_arg
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.unassigned.elim = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::unassigned_elim
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.unassigned.elim._redArg = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::unassigned_elim_red_arg
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.true.elim = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::true_elim
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.true.elim._redArg = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::true_elim_red_arg
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.false.elim = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::false_elim
+Std.Tactic.BVDecide.LRAT.Internal.AssignValue.false.elim._redArg = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::false_elim_red_arg
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.get = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::get
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.get? = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::get_q
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.insert = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::insert
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.erase = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::erase
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.toCNF = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::to_cnf
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.ofClause = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::of_clause
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.extendOfClauseWithout = sat::lean_std::tactic::bv_decide::lrat::internal::assignment::extend_of_clause_without
 Init.Data.SInt.Package = module
 # owns: Init.Data.SInt.Package
 Init.Data.Slice.Basic = module
