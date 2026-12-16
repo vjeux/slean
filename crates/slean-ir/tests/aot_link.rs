@@ -131,3 +131,63 @@ fn aot_libraries_bind_lazily_and_interpose() {
     assert_eq!(exec(&["main.so", "base.so"]), "6 ababab\n");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR33: object code builds its module's literals at their first use when no initializer
+/// of the module ran: a plain program (one importing no `Lean`) never runs the initializer of a
+/// shim of the functions slean's libleanshared lacks (spec 035 FR10), and its string literals were
+/// null there (tests/compile/hashmap_mark_linear.lean crashed in `lean_mark_persistent` on the
+/// all-Rust binary, Dec 16). Here a library's exported function is called without its module's
+/// initializer having run.
+#[test]
+fn literals_are_built_at_first_use_without_the_initializer() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-lits-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Lit.lean"),
+        "@[noinline, export slean_test_aot_greet] def Lit.greet (s : String) : String := \"hello \" ++ s\n\
+         @[noinline, export slean_test_aot_big] def Lit.big (n : Nat) : Bool :=\n  \
+         n + 18446744073709551616 == 18446744073709551621\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .arg("-o")
+        .arg(dir.join("Lit.olean"))
+        .arg("Lit.lean")
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let olean = dir.join("Lit.olean").to_string_lossy().into_owned();
+    run(Command::new(&slean_ir)
+        .arg("aot")
+        .arg("--lean-path")
+        .arg(&dir)
+        .args(["--jobs", "1", "--out"])
+        .arg(dir.join("o"))
+        .arg("--lib")
+        .arg(dir.join("lit.so"))
+        .args(["--file", &olean])
+        .env("LEAN_SYSROOT", &sysroot));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_library(&dir.join("lit.so")).expect("load the library");
+    // Only the runtime's functions run (no initializer of Lean's libraries ran either).
+    let greet = slean_ir::abi::lookup_symbol("slean_test_aot_greet");
+    let big = slean_ir::abi::lookup_symbol("slean_test_aot_big");
+    assert!(!greet.is_null() && !big.is_null(), "the exported functions");
+    // SAFETY: `Lit.greet` takes and returns a string (its argument owned), `Lit.big` takes a
+    // `Nat` and returns a `Bool`.
+    let (s, b) = unsafe {
+        type Greet = extern "C" fn(slean_ir::abi::Obj) -> slean_ir::abi::Obj;
+        type Big = extern "C" fn(slean_ir::abi::Obj) -> u8;
+        let greet: Greet = std::mem::transmute(greet);
+        let big: Big = std::mem::transmute(big);
+        let r = greet(slean_ir::abi::mk_string("world"));
+        let s = String::from_utf8(slean_ir::abi::lean_string_bytes(r).to_vec()).unwrap();
+        (s, big(slean_ir::abi::lean_box(5)))
+    };
+    // A string literal, and two numbers past 64 bits.
+    assert_eq!(s, "hello world");
+    assert_eq!(b, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

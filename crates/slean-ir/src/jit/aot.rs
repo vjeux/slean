@@ -48,12 +48,13 @@ pub struct Unit {
         cranelift_codegen::isa::unwind::winx64::UnwindInfo,
     )>,
     /// Variables holding this module's string and big-number literals, by contents: built once,
-    /// persistent, when the module is initialized ([`define_literal_init`]), as the interpreter
-    /// uses the IR's own literal objects and allocates nothing for them.
+    /// persistent ([`define_literal_init`]), as the interpreter uses the IR's own literal objects
+    /// and allocates nothing for them.
     lits: HashMap<String, DataId>,
     lit_values: Vec<(DataId, LitVal)>,
-    /// The function building them, once defined.
-    lits_init: Option<FuncId>,
+    /// The once-guarded function building them, declared at the first literal ([`Jit::literals_once`]):
+    /// its result variable, its once-cell and the function.
+    lits_once: Option<(DataId, DataId, FuncId)>,
     /// Whether the reference `lean` runs a function natively, by symbol (see
     /// [`Jit::reference_native`]).
     reference_native: HashMap<String, bool>,
@@ -247,8 +248,29 @@ impl Jit {
         Ok(id)
     }
 
+    /// The once-cell and function building this module's literals ([`define_literal_init`]), which
+    /// every use of a literal and every initializer of the module run first: built at their first
+    /// use when no initializer ran (spec 015 FR33: a shim's, which a plain program never runs).
+    fn literals_once(&mut self) -> Result<(DataId, DataId, FuncId), String> {
+        if let Some(l) = self.unit().lits_once {
+            return Ok(l);
+        }
+        let value = self.declare_data("_slean_literals_built", Linkage::Local, 8, true)?;
+        let cell = self.declare_data("_slean_literals_once", Linkage::Local, 8, true)?;
+        let mut sig = self.m().make_signature();
+        sig.returns.push(AbiParam::new(types::I8));
+        let sym = "_slean_literals_init";
+        let func = self
+            .m()
+            .declare_function(sym, Linkage::Local, &sig)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        let l = (value, cell, func);
+        self.unit().lits_once = Some(l);
+        Ok(l)
+    }
+
     /// The variable holding the literal `v` (a string, or a number that is an object beyond a
-    /// boxed scalar), built at module initialization.
+    /// boxed scalar), built by [`Jit::literals_once`]'s function.
     fn literal_slot(&mut self, v: &LitVal) -> Result<DataId, String> {
         let key = match v {
             LitVal::Str(s) => format!("s{s}"),
@@ -414,13 +436,23 @@ impl Translator<'_, '_> {
         r
     }
 
+    /// This module's literals built: `lean_uint8_once(&built, &cell, init)` over
+    /// [`Jit::literals_once`]'s function, a load and a branch once they are.
+    pub(super) fn literals_built(&mut self) -> Result<(), String> {
+        let (value, cell, init) = self.jit.literals_once()?;
+        let value = self.data_addr(value);
+        let _ = self.once(value, cell, init, &IrType::UInt8);
+        Ok(())
+    }
+
     /// A literal in object code, built as the C backend builds it (`emitLit`).
     pub(super) fn aot_lit(&mut self, v: &LitVal, t: &IrType) -> Result<ir::Value, String> {
         let ty = cl_ty(t);
         match v {
-            // Built once at module initialization, persistent (so `inc`/`dec` skip it).
+            // Built once, persistent (so `inc`/`dec` skip it).
             LitVal::Str(_) => {
                 let slot = self.jit.literal_slot(v)?;
+                self.literals_built()?;
                 let addr = self.data_addr(slot);
                 Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
             }
@@ -430,6 +462,7 @@ impl Translator<'_, '_> {
                 }
                 _ => {
                     let slot = self.jit.literal_slot(v)?;
+                    self.literals_built()?;
                     let addr = self.data_addr(slot);
                     Ok(self.b.ins().load(types::I64, NOTRAP, addr, 0))
                 }
@@ -589,7 +622,7 @@ fn compile_module_with(
             cstrings: HashMap::new(),
             lits: HashMap::new(),
             lit_values: Vec::new(),
-            lits_init: None,
+            lits_once: None,
             reference_native: HashMap::new(),
             lazy: HashMap::new(),
             unwind: Vec::new(),
@@ -1133,9 +1166,8 @@ fn init_fn(
                 f.t.c_call(init, &[], types::INVALID, &[]);
             }
             // This module's literals, before any of its code runs.
-            if let Some(lits) = f.t.jit.unit().lits_init {
-                let fr = f.t.jit.m().declare_func_in_func(lits, f.t.b.func);
-                f.t.b.ins().call(fr, &[]);
+            if f.t.jit.unit().lits_once.is_some() {
+                f.t.literals_built()?;
             }
             for (i, lazy) in &imports {
                 f.call_init(i, *lazy)?;
@@ -1329,23 +1361,16 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// Defines the function building this module's string and big-number literals (once, guarded,
-/// persistent), which each of its initializers calls first, if any literal was used.
+/// Defines the function building this module's string and big-number literals (persistent), if any
+/// literal was used: [`Jit::literals_once`]'s, which runs once, under its once-cell, at the first
+/// use of a literal or in the module's initializers, whichever comes first.
 fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     let lits = jit.unit().lit_values.clone();
-    if lits.is_empty() {
+    let Some((_, _, func)) = jit.unit().lits_once else {
         return Ok(());
-    }
-    let sym = format!(
-        "_slean_init_literals_{}",
-        module_init_fn_name(&info.name, info.package.as_deref(), IrPhases::All)
-    );
-    let flag = jit.declare_data(&format!("{sym}_done"), Linkage::Local, 1, true)?;
-    let sig = jit.m().make_signature();
-    let func = jit
-        .m()
-        .declare_function(&sym, Linkage::Local, &sig)
-        .map_err(|e| format!("{sym}: {e}"))?;
+    };
+    let mut sig = jit.m().make_signature();
+    sig.returns.push(AbiParam::new(types::I8));
     let target = jit.m_ref().target_config();
     let mut fctx = std::mem::take(&mut jit.fctx);
     let fresh = jit.m_ref().make_context();
@@ -1365,16 +1390,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             header: None,
             callees: HashMap::new(),
         };
-        let flag_addr = t.data_addr(flag);
-        let done = t.b.ins().uload8(types::I32, NOTRAP, flag_addr, 0);
-        let again = t.b.create_block();
-        let first = t.b.create_block();
-        t.b.ins().brif(done, again, &[], first, &[]);
-        t.b.switch_to_block(again);
-        t.b.ins().return_(&[]);
-        t.b.switch_to_block(first);
-        let one = t.b.ins().iconst(types::I8, 1);
-        t.b.ins().store(NOTRAP, one, flag_addr, 0);
         for (slot, v) in &lits {
             // As `emitLit` builds them.
             let o = match v {
@@ -1402,19 +1417,19 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             let addr = t.data_addr(*slot);
             t.b.ins().store(NOTRAP, o, addr, 0);
         }
-        t.b.ins().return_(&[]);
+        let built = t.b.ins().iconst(types::I8, 1);
+        t.b.ins().return_(&[built]);
         let Translator { mut b, .. } = t;
         b.seal_all_blocks();
         b.finalize(target);
     }
     jit.m()
         .define_function(func, &mut ctx)
-        .map_err(|e| format!("{sym}: {e:?}"))?;
+        .map_err(|e| format!("_slean_literals_init: {e:?}"))?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    jit.unit().lits_init = Some(func);
     Ok(())
 }
 
