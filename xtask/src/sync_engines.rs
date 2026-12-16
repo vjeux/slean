@@ -34,6 +34,7 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-kcheck",
     "slean-kernel",
     "slean-leanc",
+    "slean-leantar",
     "slean-ndjson",
     "slean-olean",
     "slean-omega",
@@ -146,6 +147,17 @@ pub fn classify_paths<S: AsRef<str>>(paths: &[S]) -> Result<CommitKind, String> 
     let mut port = BTreeSet::new();
     for p in paths {
         let p = p.as_ref().replace('\\', "/");
+        // spec 036 FR8: vendored Lean stdlib sources (`stdlib/`) and their per-version digest
+        // (`xtask/src/lean_src.rs`) are version-layer content, never synced across `lean-<minor>`
+        // branches as engine code.
+        if p.starts_with("stdlib/") || p == "xtask/src/lean_src.rs" {
+            port.insert(if p.starts_with("stdlib/") {
+                "stdlib".to_string()
+            } else {
+                p
+            });
+            continue;
+        }
         let Some(rest) = p.strip_prefix("crates/") else {
             continue;
         };
@@ -420,6 +432,19 @@ mod tests {
             CommitKind::Mixed {
                 engine_crates: vec!["slean-kernel".into()],
                 port_crates: vec!["slean-elab".into()],
+            }
+        );
+        assert_eq!(
+            classify_paths(&["stdlib/src/Init/Prelude.lean"]).unwrap(),
+            CommitKind::PortOnly {
+                port_crates: vec!["stdlib".into()],
+            }
+        );
+        assert_eq!(
+            classify_paths(&["crates/slean-kernel/src/whnf.rs", "xtask/src/lean_src.rs"]).unwrap(),
+            CommitKind::Mixed {
+                engine_crates: vec!["slean-kernel".into()],
+                port_crates: vec!["xtask/src/lean_src.rs".into()],
             }
         );
         assert!(classify_paths(&["crates/slean-unknown-crate/src/lib.rs"]).is_err());
