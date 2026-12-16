@@ -67,6 +67,9 @@ pub struct Unit {
     /// The declarations defined under a name of `renamed`, which calls in this object reach
     /// through their own symbol, not their renamed definition.
     renamed_decls: std::collections::HashSet<FnId>,
+    /// Whether the reference runs this module natively ([`CompileOptions::native`]): no heartbeats
+    /// charged for boxing.
+    native: bool,
 }
 
 /// spec 002 FR30: whether object code records each function's first run (`slean_cold_tail_hit`), for
@@ -85,6 +88,10 @@ pub fn set_trace_entries(on: bool) {
 pub struct CompileOptions {
     pub renamed: HashMap<Name, HashMap<String, String>>,
     pub function_sections: bool,
+    /// spec 002 FR30: the reference runs these modules natively (Lean's own code, the cold tail), so
+    /// their calls box nothing and charge no heartbeats: [`boxing_heartbeats`] is for the packages
+    /// the reference interprets, whose calls into native code go through boxed wrappers.
+    pub native: bool,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -363,7 +370,7 @@ impl Translator<'_, '_> {
     /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations) when the library's
     /// charging switch is on.
     pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
-        if n == 0 {
+        if n == 0 || self.jit.unit().native {
             return Ok(());
         }
         let flag = self.jit.charge_flag()?;
@@ -676,7 +683,7 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, HashMap::new(), false, None)
+    compile_module_opts(env, info, out, HashMap::new(), false, false, None)
 }
 
 /// [`compile_module`] with the symbols it defines under another name and per-function sections
@@ -687,6 +694,7 @@ fn compile_module_opts(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
+    native: bool,
     summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
@@ -694,8 +702,15 @@ fn compile_module_opts(
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats =
-        compile_module_with(rec.clone(), info, out, renamed, function_sections, summary)?;
+    let mut stats = compile_module_with(
+        rec.clone(),
+        info,
+        out,
+        renamed,
+        function_sections,
+        native,
+        summary,
+    )?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -710,6 +725,7 @@ fn compile_module_with(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
+    native: bool,
     batch_summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
@@ -738,6 +754,7 @@ fn compile_module_with(
             win_unwind: Vec::new(),
             renamed,
             renamed_decls: Default::default(),
+            native,
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -1812,6 +1829,7 @@ pub fn compile_modules_with(
                             &out,
                             renamed.clone(),
                             opts.function_sections,
+                            opts.native,
                             summary.clone(),
                         )
                     })

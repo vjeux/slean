@@ -33,6 +33,7 @@ fn a_constant_rust_defines_is_read_from_rust_s_variable() {
             HashMap::from([(sym.to_string(), renamed.clone())]),
         )]),
         function_sections: true,
+        native: false,
     };
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-rust-data-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

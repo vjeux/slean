@@ -404,7 +404,7 @@ pub fn compile_modules(
     // A traced archive (each function records its first run) is another archive, and so is one
     // compiled with a code-generation pass switched off.
     let compiler = format!(
-        "{}{}{}",
+        "{}{}{} +native",
         slean_ir::jit::aot::compiler_key(),
         if trace { "+trace" } else { "" },
         codegen_off()
@@ -470,6 +470,8 @@ pub fn compile_modules(
             })
             .collect(),
         function_sections: true,
+        // The reference runs Lean's own code natively: no interpreter heartbeats (spec 002 FR30).
+        native: true,
     };
     let _ = std::fs::remove_dir_all(&objs_dir);
     let _ = std::fs::remove_file(&key_file);
