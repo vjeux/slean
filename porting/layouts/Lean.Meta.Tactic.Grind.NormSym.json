@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.NormSym", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.NormSym":1},"ctor":"Lean.Meta.Grind.NormSymTheorems.mk","field_reads":{"dsimp":{"Lean.Meta.Tactic.Grind.NormSym":1},"post":{"Lean.Meta.Tactic.Grind.NormSym":1},"pre":{"Lean.Meta.Tactic.Grind.NormSym":1}},"fields":["pre","post","dsimp"],"matched_by":{"Lean.Meta.Tactic.Grind.NormSym":3}}],"type":"Lean.Meta.Grind.NormSymTheorems"}
+]}

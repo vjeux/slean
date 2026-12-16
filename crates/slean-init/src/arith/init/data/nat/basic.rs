@@ -1,0 +1,53 @@
+//! `Init.Data.Nat.Basic` (src/Init/Data/Nat/Basic.lean, Lean v4.36.0): iterating a function, and
+//! `Nat.blt`.
+
+use crate::arith::num::nat;
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj, Value};
+
+/// `Nat.blt a b`: `ble a.succ b`, so `a < b`.
+pub fn blt(a: &Nat, b: &Nat) -> bool {
+    a < b
+}
+
+/// `Nat.repeatTR.loop f n a` (private): `f` applied `n` times to `a`
+/// (`| 0, a => a | succ n, a => loop n (f a)`).
+pub fn repeat_tr_loop(f: Obj, n: Nat, a: Obj) -> Obj {
+    let f = Closure::from_obj(f);
+    let mut k = n;
+    let mut a = a;
+    while !k.is_zero() {
+        a = f.apply1(a);
+        k = k.sub(&nat(1));
+    }
+    a
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 002 FR29: `Nat.blt a b` is `a < b`, big numbers included.
+    #[test]
+    fn blt_is_less_than() {
+        assert!(blt(&nat(2), &nat(5)));
+        assert!(!blt(&nat(5), &nat(2)));
+        assert!(!blt(&nat(5), &nat(5)));
+        let big = nat(1).shiftl(&nat(100));
+        assert!(blt(&nat(u64::MAX), &big));
+        assert!(!blt(&big, &big));
+    }
+
+    /// spec 002 FR29: `Nat.repeatTR.loop f n a` applies `f` to `a` `n` times.
+    #[test]
+    fn repeat_applies_the_function_n_times() {
+        let f = Closure::from_fn(1, |args| {
+            let x = Nat::from_obj(args.into_iter().next().expect("an argument"));
+            x.mul(&nat(3)).add(&nat(1)).into_obj()
+        });
+        let r = repeat_tr_loop(f.clone().into_obj(), nat(4), nat(0).into_obj());
+        assert_eq!(Nat::from_obj(r).to_u64(), Some(40));
+        let r = repeat_tr_loop(f.into_obj(), nat(0), nat(9).into_obj());
+        assert_eq!(Nat::from_obj(r).to_u64(), Some(9));
+    }
+}

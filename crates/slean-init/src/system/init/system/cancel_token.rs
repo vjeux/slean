@@ -1,0 +1,59 @@
+//! `Init.System.CancelToken` (src/Init/System/CancelToken.lean): a promise resolved when the
+//! token is set, and a flag read without waiting.
+
+use lean_obj::closure::Closure;
+use lean_obj::{Nat, Obj, Value};
+use lean_types::init::system::cancel_token::{CancelToken, CancelTokenApi as _};
+use lean_types::init::system::st::Ref;
+
+/// The token's flag (`setRef : IO.Ref Bool`).
+fn set_ref(tk: &CancelToken) -> &Ref<Obj, Obj> {
+    Ref::cast_ref(tk.set_ref())
+}
+
+/// `IO.CancelToken.new` (BaseIO): a fresh promise and a reference holding `false`.
+pub fn new() -> CancelToken {
+    let promise = lean_calls::init::system::promise::new::<Obj>();
+    let set_ref = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(0));
+    CancelToken::mk(promise, set_ref.into_obj())
+}
+
+/// `IO.CancelToken.set tk` (BaseIO): resolves the promise *before* setting the flag, so that
+/// `isSet = true` implies that the callbacks chained synchronously on it have run.
+pub fn set(tk: &CancelToken) {
+    drop(lean_calls::init::system::promise::resolve(
+        Obj::boxed(0),
+        tk.promise(),
+    ));
+    drop(lean_calls::init::system::st::r_ref_swap(
+        set_ref(tk),
+        Obj::boxed(1),
+    ));
+}
+
+/// `IO.CancelToken.isSet tk` (BaseIO).
+pub fn is_set(tk: &CancelToken) -> bool {
+    lean_calls::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
+}
+
+/// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's
+/// optional result, so that it runs inline in `set` (or when the token is dropped), at once if the
+/// token is already set.
+pub fn on_set(tk: &CancelToken, action: Obj) {
+    let k = Closure::from_fn_with(vec![action], 2, |caps, _args| {
+        // `fun _ => action`, run in `BaseIO` (its world argument)
+        Closure::from_obj(caps[0].clone()).apply1(Obj::boxed(0))
+    });
+    let task = lean_calls::init::system::promise::result_q(tk.promise());
+    drop(lean_calls::init::system::io::base_io_chain_task(
+        task,
+        k.into_obj(),
+        Nat::small(0),
+        true,
+    ));
+}
+
+/// `isSetExport` (private, `@[export lean_io_cancel_token_is_set]`): `isSet`, for the runtime.
+pub fn is_set_export(tk: CancelToken) -> bool {
+    is_set(&tk)
+}

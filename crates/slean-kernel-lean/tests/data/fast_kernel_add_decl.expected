@@ -1,0 +1,10 @@
+fast_kernel_add_decl.lean:38:0: error: (kernel) declaration type mismatch, 'fkBadThm' has type
+  1 = 1
+but it is expected to have type
+  1 = 2
+fast_kernel_add_decl.lean:45:0: error: (kernel) declaration type mismatch, 'fkBadDef' has type
+  Nat
+but it is expected to have type
+  Bool
+fast_kernel_add_decl.lean:49:0: error: (kernel) constant has already been declared 'fkDouble'
+fast_kernel_add_decl.lean:53:0: error: (kernel) unknown constant 'fkNoSuchConstant'

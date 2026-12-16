@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.IR.ToIR", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.IR.ToIR":5},"ctor":"Lean.IR.ToIR.BuilderState.mk","field_reads":{"joinPoints":{"Lean.Compiler.IR.ToIR":4},"nextJpId":{"Lean.Compiler.IR.ToIR":4},"nextVarId":{"Lean.Compiler.IR.ToIR":4},"vars":{"Lean.Compiler.IR.ToIR":4}},"fields":["vars","joinPoints","nextVarId","nextJpId"],"matched_by":{"Lean.Compiler.IR.ToIR":7}}],"type":"Lean.IR.ToIR.BuilderState"}
+]}

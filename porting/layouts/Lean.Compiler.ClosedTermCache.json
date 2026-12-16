@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.ClosedTermCache", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.ClosedTermCache":5},"ctor":"Lean.ClosedTermCache.mk","field_reads":{"constNames":{"Lean.Compiler.ClosedTermCache":3},"map":{"Lean.Compiler.ClosedTermCache":4},"revExprs":{"Lean.Compiler.ClosedTermCache":4}},"fields":["map","constNames","revExprs"],"matched_by":{"Lean.Compiler.ClosedTermCache":7}}],"type":"Lean.ClosedTermCache"}
+]}

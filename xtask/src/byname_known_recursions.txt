@@ -1,0 +1,6 @@
+# spec 040 FR41: the ports whose call into compiled Lean (lean_calls, import!) is their own
+# symbol, known when the check landed (Dec 12, 2026). In the all-Rust binary each recurses until
+# the stack overflows. `cargo xtask byname-check --check` fails on any site not listed; the
+# port's owner deletes its line when the site is fixed. Format: port<TAB>symbol.
+core_m_ops::instantiate_value_level_params	l_Lean_Core_instantiateValueLevelParams
+environment::mk_fallback_const_info	l___private_Lean_Environment_0__Lean_Environment_mkFallbackConstInfo

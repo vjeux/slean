@@ -1,0 +1,29 @@
+(Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
+6
+((Nat.rec ⟨Nat.add._f Nat.zero PUnit.unit, PUnit.unit⟩ (fun n n_ih => ⟨Nat.add._f n.succ n_ih, n_ih⟩) 1).1 x).succ
+true
+false
+true
+Nat → Nat
+Nat
+{α : Type} → {β : Type 1} → (α → β) → List α → List β
+6
+(Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
+{ data := (#[].push (UInt8.ofNat 'a'.val.toNat)).push (UInt8.ofNat 'b'.val.toNat) }
+error: (kernel) function expected
+  @x x
+error: (kernel) application type mismatch
+  plus z true
+argument has type
+  Bool
+but function has type
+  Nat → Nat
+Nat → Nat → Nat
+error: (kernel) application type mismatch
+  z.add true
+argument has type
+  Bool
+but function has type
+  Nat → Nat
+(Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
+error: (kernel) unknown free variable

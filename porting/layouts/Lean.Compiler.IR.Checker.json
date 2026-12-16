@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.IR.Checker", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.IR.Checker":6},"ctor":"Lean.IR.Checker.CheckerContext.mk","field_reads":{"currentDecl":{"Lean.Compiler.IR.Checker":5},"decls":{"Lean.Compiler.IR.Checker":5},"localCtx":{"Lean.Compiler.IR.Checker":9}},"fields":["localCtx","currentDecl","decls"],"matched_by":{"Lean.Compiler.IR.Checker":11}}],"type":"Lean.IR.Checker.CheckerContext"},
+{"ctors":[{"built_by":{"Lean.Compiler.IR.Checker":4},"ctor":"Lean.IR.Checker.CheckerState.mk","field_reads":{"foundJPs":{"Lean.Compiler.IR.Checker":3},"foundVars":{"Lean.Compiler.IR.Checker":3}},"fields":["foundVars","foundJPs"],"matched_by":{"Lean.Compiler.IR.Checker":4}}],"type":"Lean.IR.Checker.CheckerState"}
+]}

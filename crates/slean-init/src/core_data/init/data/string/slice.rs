@@ -1,0 +1,167 @@
+//! Init/Data/String/Slice.lean (Lean 4, Apache 2.0): `String.Slice.isNat`, `toNat!` and
+//! `trimAscii` (spec 002 FR29), on the slice's bytes.
+
+use crate::core_data::init::prelude::panic_message;
+use lean_obj::{LString, Nat, Value};
+use lean_types::init::data::string::defs::{Slice, SliceApi, SlicePos, StringPos};
+use lean_types::prelude::*;
+
+/// The slice's text (its positions are valid by construction).
+fn text(s: &Slice) -> &str {
+    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
+    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
+    let all = s.str().as_str();
+    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
+}
+
+/// `String.Slice.isNat s`: digits, with `_` only right after a digit, ending in a digit.
+pub fn slice_is_nat(s: &Slice) -> bool {
+    let mut last_was_digit = false;
+    for c in text(s).chars() {
+        if c == '_' {
+            if !last_was_digit {
+                return false;
+            }
+            last_was_digit = false;
+        } else if c.is_ascii_digit() {
+            last_was_digit = true;
+        } else {
+            return false;
+        }
+    }
+    last_was_digit
+}
+
+/// `String.Slice.toNat! s`: the decimal number (`_` ignored), else the panic `Nat expected` and 0.
+pub fn slice_to_nat_bang(s: &Slice) -> Nat {
+    if !slice_is_nat(s) {
+        panic_message("PANIC at String.Slice.toNat! Init.Data.String.Slice:1041:4: Nat expected");
+        return Nat::small(0);
+    }
+    let ten = Nat::small(10);
+    text(s)
+        .chars()
+        .fold(Nat::small(0), |n, c| match c.to_digit(10) {
+            Some(d) => n.mul(&ten).add(&Nat::small(d as usize)),
+            None => n,
+        })
+}
+
+/// `String.Slice.trimAscii s`: without the leading and trailing `Char.isWhitespace` characters
+/// (space, tab, carriage return, line feed).
+pub fn slice_trim_ascii(s: Slice) -> Slice {
+    let t = text(&s);
+    let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+    let lead = t.len() - t.trim_start_matches(ws).len();
+    let trail = t.len() - t.trim_end_matches(ws).len();
+    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
+    let (nb, ne) = if lead == t.len() {
+        (b + lead, b + lead)
+    } else {
+        (b + lead, b + t.len() - trail)
+    };
+    let pos = |i: usize| StringPos::from_obj(Nat::small(i).into_obj());
+    Slice::mk(
+        LString::cast_ref(s.str().as_obj()).clone(),
+        pos(nb),
+        pos(ne),
+    )
+}
+
+/// The slice's bytes and a position's offset in them (slice positions are their offsets).
+fn bytes(s: &Slice) -> &[u8] {
+    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
+    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
+    let all = s.str().as_bytes();
+    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
+}
+
+fn offset(p: &lean_obj::Obj) -> usize {
+    p.unbox().unwrap_or(usize::MAX)
+}
+
+fn pos(i: usize) -> lean_obj::Obj {
+    Nat::small(i).into_obj()
+}
+
+/// The character starting at byte `i` of `b` (a valid position before the end): its first byte
+/// gives its length, and only those bytes are decoded. spec 002 FR29: decoding the rest of the
+/// slice for each character made walking a slice quadratic (`core::str::from_utf8` was 1.1% of
+/// Iris' `Algebra.CMRA` under its style linters, which walk every line). Not a character's
+/// start: `'A'`, as before.
+fn char_at(b: &[u8], i: usize) -> char {
+    let width = match b[i] {
+        x if x < 0x80 => 1,
+        x if x >= 0xF0 => 4,
+        x if x >= 0xE0 => 3,
+        x if x >= 0xC0 => 2,
+        _ => 1,
+    };
+    std::str::from_utf8(&b[i..(i + width).min(b.len())])
+        .ok()
+        .and_then(|t| t.chars().next())
+        .unwrap_or('A')
+}
+
+/// `String.Pos.Raw.isValidForSlice s p`: `p` starts a character of `s` or is its end.
+pub fn pos_raw_is_valid_for_slice(s: &Slice, p: &lean_types::init::prelude::PosRaw) -> bool {
+    let b = bytes(s);
+    match offset(p.as_obj()) {
+        i if i < b.len() => (b[i] & 0xC0) != 0x80,
+        i => i == b.len(),
+    }
+}
+
+/// `String.Slice.Pos.get? pos`: the character at `pos`, `none` at the end.
+pub fn slice_pos_get_q(s: &Slice, p: &SlicePos) -> lean_types::Option<lean_types::Boxed<u32>> {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i >= b.len() {
+        return lean_types::Option::none();
+    }
+    lean_types::Option::some(lean_types::Boxed::new(char_at(b, i) as u32))
+}
+
+/// `pos.next` (a position before the end): the position after its character.
+fn next_off(b: &[u8], i: usize) -> usize {
+    i + char_at(b, i).len_utf8()
+}
+
+/// `String.Slice.Pos.next pos h`.
+pub fn slice_pos_next(s: &Slice, p: &SlicePos) -> SlicePos {
+    SlicePos::from_obj(pos(next_off(bytes(s), offset(p.as_obj()))))
+}
+
+/// `String.Slice.Pos.next? pos`: `none` at the end.
+pub fn slice_pos_next_q(s: &Slice, p: &SlicePos) -> lean_types::Option<SlicePos> {
+    let b = bytes(s);
+    let i = offset(p.as_obj());
+    if i >= b.len() {
+        return lean_types::Option::none();
+    }
+    lean_types::Option::some(SlicePos::from_obj(pos(next_off(b, i))))
+}
+
+/// `String.Slice.Pos.nextn p n`: `next` `n` times, stopping at the end.
+pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
+    let b = bytes(s);
+    let mut i = offset(p.as_obj());
+    let mut n = n.to_u64().unwrap_or(u64::MAX);
+    while n > 0 && i < b.len() {
+        i = next_off(b, i);
+        n -= 1;
+    }
+    SlicePos::from_obj(pos(i))
+}
+
+/// `String.Slice.instOrd`'s `compare` (`String.Slice.instOrd._lam_0`, src/Init/Data/String/Slice.lean):
+/// `.lt` when `x < y` (`lean_slice_dec_lt`: their bytes, lexicographically), else `.eq` when
+/// `x == y` (`String.Slice.beq`: the same bytes), else `.gt`; as `Ordering`'s index.
+pub fn slice_inst_ord_lam_0(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
+    use lean_obj::Value as _;
+    match bytes(Slice::cast_ref(x)).cmp(bytes(Slice::cast_ref(y))) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}

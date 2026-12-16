@@ -1,0 +1,34 @@
+fast_kernel_exceptions.lean:11:0: error: (kernel) declaration type mismatch, 'bad1' has type
+  Bool
+but it is expected to have type
+  Nat
+fast_kernel_exceptions.lean:13:0: error: (kernel) application type mismatch
+  Nat.succ true
+argument has type
+  Bool
+but function has type
+  Nat → Nat
+fast_kernel_exceptions.lean:15:0: error: (kernel) invalid projection
+  Nat.zero.1
+fast_kernel_exceptions.lean:17:0: error: (kernel) let-declaration type mismatch 'y'
+fast_kernel_exceptions.lean:19:0: error: (kernel) type of theorem 'bad5' is not a proposition
+  Nat
+fast_kernel_exceptions.lean:21:0: error: (kernel) type expected
+  Nat.zero
+fast_kernel_exceptions.lean:23:0: error: (kernel) function expected
+  @x✝ x
+fast_kernel_exceptions.lean:25:0: error: (kernel) unknown constant 'NoSuchConstant'
+fast_kernel_exceptions.lean:27:0: error: (kernel) constant has already been declared 'Nat.add'
+fast_kernel_exceptions.lean:29:0: error: (kernel) declaration has free variables 'bad10', expression: 
+  someVar
+fast_kernel_exceptions.lean:31:0: error: (kernel) invalid declaration, it uses unsafe declaration 'unsafeVal'
+fast_kernel_exceptions.lean:33:0: error: (kernel) invalid reference to undefined universe level parameter 'u'
+fast_kernel_exceptions.lean:35:0: error: (kernel) application type mismatch
+  Nat.succ true
+argument has type
+  Bool
+but function has type
+  Nat → Nat
+fast_kernel_exceptions.lean:37:0: error: (kernel) invalid return type for 'BadInd.mk'
+fast_kernel_exceptions.lean:43:0: error: (kernel) invalid projection
+  w.1

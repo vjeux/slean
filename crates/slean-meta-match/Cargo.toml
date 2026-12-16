@@ -1,0 +1,23 @@
+[package]
+name = "slean-meta-match"
+description = "Lean's match compiler and auxiliary constructions (Lean.Meta.Match, Lean.Meta.Constructions, Lean.Meta.IndPredBelow, Lean.Meta.SizeOf) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; meta-match track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-version = { path = "../slean-version" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-core = { path = "../slean-core" }
+slean-data = { path = "../slean-data" }
+slean-env = { path = "../slean-env" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-meta = { path = "../slean-meta" }
+slean-rt = { path = "../slean-rt" }
+slean-parser = { path = "../slean-parser" }

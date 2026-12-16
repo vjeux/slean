@@ -1,0 +1,46 @@
+[package]
+name = "xtask"
+description = "Development tasks for slean (cargo xtask ...)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clap = { workspace = true, features = ["derive"] }
+object = { workspace = true, features = ["read_core", "archive", "elf", "macho", "coff", "pe", "std"] }
+blake3 = { workspace = true }
+cpp_demangle = { workspace = true }
+slean-config = { path = "../crates/slean-config" }
+slean-oracle = { path = "../crates/slean-oracle" }
+# `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
+slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
+slean-ir = { path = "../crates/slean-ir" }
+# FNV-1a for the records other tools compare (the Lean build's patch set, the ports fingerprints).
+slean-hash = { path = "../crates/slean-hash" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+slean-db = { path = "../crates/slean-db" }
+# `cargo xtask cdn` (spec 037): the CDN index and its entries.
+slean-cdn = { path = "../crates/slean-cdn" }
+slean-install = { path = "../crates/slean-install" }
+slean-olean = { path = "../crates/slean-olean" }
+slean-term = { path = "../crates/slean-term" }
+slean-version = { path = "../crates/slean-version" }
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
+lean-abi-gen = { path = "../crates/lean-abi-gen" }
+# `cargo xtask release` (spec 035): the archives elan installs, written and read with the tar
+# crate elan itself unpacks them with, and their SHA-256 checksums.
+tar = { workspace = true }
+sha2 = { workspace = true }
+memchr = { workspace = true }
+# `cargo xtask dead-code`: items located in their sources by the positions rustc reports.
+syn = { workspace = true, features = ["full"] }
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+quote = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+wait4 = { workspace = true }
+# `cargo xtask lake-slean-check` step 14 (spec 031 FR22): SIGTERM to a build's `lake`.
+nix = { workspace = true, features = ["signal", "process"] }

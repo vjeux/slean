@@ -1,0 +1,3 @@
+{"module": "Lake.Util.Cli", "types": [
+{"ctors":[{"built_by":{},"ctor":"Lake.OptionHandlers.mk","field_reads":{"long":{"Lake.Util.Cli":2},"longShort":{"Lake.Util.Cli":2},"short":{"Lake.Util.Cli":2}},"fields":["long","short","longShort"],"matched_by":{"Lake.Util.Cli":4}}],"type":"Lake.OptionHandlers"}
+]}

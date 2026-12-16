@@ -1,0 +1,17 @@
+[package]
+name = "slean-install"
+description = "The slean bootstrapper: installs a slean release for elan (spec 037 FR7)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+slean-cdn = { path = "../slean-cdn" }
+zstd = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
+
+[[bin]]
+name = "slean-install"
+path = "src/main.rs"

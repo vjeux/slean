@@ -1,0 +1,516 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
+//! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`,
+//! `checkCongrTable`, `checkInvariants`).
+//!
+//! A failed `assert!` prints Lean's panic message and goes on, as the compiled code does.
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+use crate::goal_types::{
+    get_congr_root, get_next, get_parents, get_root, get_root_q, has_same_type, is_congr_root,
+    is_root, use_fun_cc,
+};
+use crate::handles::{Res, meta, throw_error, trace_goal};
+use lean_obj::{Nat, Obj, Value};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
+use lean_types::monad::GoalM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::message::indent_expr;
+use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::name;
+
+name! {
+    MATCH_COND = "Lean.Grind.MatchCond",
+    EQ = "Eq",
+    HEQ = "HEq",
+    CLS_DEBUG_PROOFS = "grind.debug.proofs",
+    OPT_DEBUG_PROOFS = "grind.debug.proofs",
+}
+
+/// `assert! cond` in `decl` at `line:col` of `Inv.lean`: Lean's panic message when it fails.
+fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
+    if cond {
+        return;
+    }
+    let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+    let msg = format!(
+        "PANIC at {decl} Lean.Meta.Tactic.Grind.Inv:{line}:{col}: assertion violation: {text}"
+    );
+    let _ = slean_init::core_data::init::prelude::panic(&unit, lean_obj::LString::new(&msg));
+}
+
+fn is_app(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::App { .. })
+}
+
+fn app_fn(e: &Expr) -> &Expr {
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    f
+}
+
+fn app_args(e: &Expr) -> Vec<Expr> {
+    let mut args = Vec::new();
+    let mut f = e;
+    while let ExprView::App { r#fn, arg } = f.view() {
+        args.push(arg.clone());
+        f = r#fn;
+    }
+    args.reverse();
+    args
+}
+
+/// `checkEqc root`: every member of `root`'s class has it as root, is its congruence root (or
+/// the congruence table's entry for it when the functions agree), has its type unless the class
+/// has heterogeneous proofs, reaches it through the proof forest, and the class has `root.size`
+/// members.
+pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
+    const D: &str = "Lean.Meta.Grind.checkEqc";
+    let mut size: u64 = 0;
+    let mut curr = root.self_().clone();
+    loop {
+        size += 1;
+        let r = get_root(g, &curr)?;
+        check(
+            r.ptr_eq(root.self_()),
+            D,
+            23,
+            4,
+            "isSameExpr (← getRoot curr) root.self\n    ",
+        );
+        // From v4.37 literals are not in the congruence table: given `x = 1`, `-1` is congruent to
+        // `-x`, but the satellite solvers are responsible for `-x = -1`.
+        let congr_checked = is_app(&curr)
+            && slean_version::if_else_ge_4_37!({
+                matches!(
+                    crate::lit_kind_v437::get_lit_kind(meta(g), &curr)?,
+                    crate::lit_kind_v437::LitKind::NotLit
+                )
+            } else {
+                true
+            });
+        // The assertions' positions in v4.37's Inv.lean, one line further down from here.
+        let dl = slean_version::if_else_ge_4_37!({ 1 } else { 0 });
+        if congr_checked {
+            if let Some(e) = crate::core::congr_table_find(g, &curr) {
+                let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
+                if same {
+                    let cr = get_congr_root(g, &curr)?;
+                    check(
+                        e.ptr_eq(&cr),
+                        D,
+                        28 + dl,
+                        10,
+                        "isSameExpr e (← getCongrRoot curr)\n      ",
+                    );
+                }
+            } else {
+                let c = is_congr_root(g, &curr)?;
+                check(c, D, 30 + dl, 8, "(← isCongrRoot curr)\n    ");
+            }
+        }
+        if !root.heq_proofs() {
+            let same = has_same_type(meta(g), curr.clone(), root.self_().clone())?;
+            check(same, D, 33 + dl, 6, "(← hasSameType curr root.self)\n    ");
+        }
+        let mut n = curr.clone();
+        while let Some(t) = crate::types_misc::get_target_q(g, &n)?.get().cloned() {
+            n = t;
+        }
+        check(
+            n.ptr_eq(root.self_()),
+            D,
+            41 + slean_version::if_else_ge_4_37!({ 1 } else { 0 }),
+            4,
+            "isSameExpr n root.self\n    ",
+        );
+        curr = get_next(g, &curr)?;
+        if root.self_().ptr_eq(&curr) {
+            break;
+        }
+    }
+    check(
+        *root.size() == Nat::from_u64(size),
+        D,
+        47 + slean_version::if_else_ge_4_37!({ 1 } else { 0 }),
+        2,
+        "root.size == size\n\n",
+    );
+    Ok(())
+}
+
+/// `checkChild e child`: `child` is internalized with root `e`.
+pub fn check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
+    match get_root_q(g, child)?.get() {
+        Some(r) => Ok(r.ptr_eq(e)),
+        None => Ok(false),
+    }
+}
+
+slean_version::if_ge_4_37! {
+    /// `args[i]!`: Lean's out-of-bounds panic, then `default` (`.bvar 0`).
+    fn get_bang(args: &lean_obj::LArray<Expr>, i: usize) -> Expr {
+        match args.iter().nth(i) {
+            Some(a) => a.clone(),
+            None => {
+                let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
+                let _ = lean_calls::init::prelude::panic::<Obj>(
+                    &none,
+                    lean_obj::LString::new(
+                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
+                    ),
+                );
+                Expr::bvar(Nat::small(0))
+            }
+        }
+    }
+
+    /// `checkMatchCondNestedChild e lhs pat` (v4.37): `e` is the root of a field of a constructor
+    /// application in `lhs`'s class that the pattern `pat` constrains, or recursively of such a
+    /// field: the parents `isMatchCondFalseHyp` registers (MatchCond.lean). Classes only grow, so
+    /// every constructor application of the class counts, not only the root.
+    fn check_match_cond_nested_child(
+        g: &mut GoalM<'_>,
+        e: &Expr,
+        lhs: &Expr,
+        pat: &Expr,
+    ) -> Res<bool> {
+        let Some((pat_ctor, _, _)) = crate::match_cond::ctor_info(g, pat)? else {
+            return Ok(false);
+        };
+        let pat_args = slean_data::vocab::expr::get_app_args(pat.clone());
+        let eqc = crate::split_info::get_eqc(g, lhs, false)?;
+        for c in eqc.iter() {
+            let Some((name, num_params, num_fields)) = crate::match_cond::ctor_info(g, c)? else {
+                continue;
+            };
+            let num_args = num_params + num_fields;
+            if !(name == pat_ctor && pat_args.len() == num_args) {
+                continue;
+            }
+            let args = slean_data::vocab::expr::get_app_args(c.clone());
+            for i in num_params..num_args {
+                let pat_i = get_bang(&pat_args, i);
+                if matches!(
+                    slean_data::vocab::expr::get_app_fn(&pat_i).view(),
+                    ExprView::Bvar { .. }
+                ) {
+                    continue;
+                }
+                if check_child(g, e, &get_bang(&args, i))?
+                    || check_match_cond_nested_child(g, e, &get_bang(&args, i), &pat_i)?
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+}
+
+/// `checkMatchCondParent e parent`: `e` is the root of a left-hand side (or, for `HEq`, of its
+/// type) of an equation of the match condition `parent`.
+pub fn check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: &Expr) -> Res<bool> {
+    // `let_expr Grind.MatchCond parent ← parent`: the metavariable-instantiating `let_expr`.
+    let p = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(g), parent);
+    let Some(a) = slean_meta::expr_match::safe::app_args(&p, MATCH_COND.get(), 1) else {
+        return Ok(false);
+    };
+    let mut curr = a[0].clone();
+    loop {
+        let ExprView::ForallE {
+            binder_type: d,
+            body: b,
+            ..
+        } = curr.view()
+        else {
+            return Ok(false);
+        };
+        let (d, b) = (d.clone(), b.clone());
+        let (h, args) = spine(&d);
+        if let Some([_, lhs, rhs]) = app_of(&h, &args, EQ.get(), 3) {
+            let (lhs, rhs) = (lhs.clone(), rhs.clone());
+            if check_child(g, e, &lhs)? {
+                return Ok(true);
+            }
+            slean_version::if_ge_4_37! {
+                if !crate::match_cond::has_loose_bvars(&lhs)
+                    && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+                {
+                    return Ok(true);
+                }
+            }
+            let _ = rhs;
+        } else if let Some([alpha, lhs, _, rhs]) = app_of(&h, &args, HEQ.get(), 4) {
+            let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
+            if check_child(g, e, &alpha)? || check_child(g, e, &lhs)? {
+                return Ok(true);
+            }
+            slean_version::if_ge_4_37! {
+                if !crate::match_cond::has_loose_bvars(&lhs)
+                    && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+                {
+                    return Ok(true);
+                }
+            }
+            let _ = rhs;
+        }
+        curr = b;
+    }
+}
+
+/// `checkParents e`: every parent of the root `e` has a child (argument, `∀` domain or
+/// non-dependent body, match-condition equation, or function) in `e`'s class; a non-root has no
+/// parents.
+pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    const D: &str = "Lean.Meta.Grind.checkParents";
+    if is_root(g, e)? {
+        let parents: Vec<Expr> = get_parents(g, e)?.parents().iter().cloned().collect();
+        for parent in parents {
+            if is_app(&parent) && use_fun_cc(g, &parent)? {
+                continue;
+            } else if crate::util::is_match_cond(&parent) {
+                if !check_match_cond_parent(g, e, &parent)? {
+                    let (e2, p2) = (e.clone(), parent.clone());
+                    return throw_error(g, m!("e: ", e2, ", parent: ", p2));
+                }
+                let ok = check_match_cond_parent(g, e, &parent)?;
+                check(ok, D, 76, 8, "(← checkMatchCondParent e parent)\n      ");
+            } else {
+                let mut found = false;
+                for arg in app_args(&parent) {
+                    if check_child(g, e, &arg)? {
+                        found = true;
+                        break;
+                    }
+                }
+                if let ExprView::ForallE {
+                    binder_type: d,
+                    body: b,
+                    ..
+                } = parent.view()
+                {
+                    let (d, b) = (d.clone(), b.clone());
+                    if check_child(g, e, &d)? {
+                        found = true;
+                    }
+                    if b.loose_bvar_range() == 0 && check_child(g, e, &b)? {
+                        found = true;
+                    }
+                }
+                if !found {
+                    let f = app_fn(&parent).clone();
+                    if !check_child(g, e, &f)? {
+                        let (e2, p2) = (e.clone(), parent.clone());
+                        return throw_error(g, m!("e: ", e2, ", parent: ", p2));
+                    }
+                    let ok = check_child(g, e, &f)?;
+                    check(ok, D, 94, 10, "(← checkChild e parent.getAppFn)\n    ");
+                }
+            }
+        }
+    } else {
+        let empty = get_parents(g, e)?.parents().is_nil();
+        check(empty, D, 97, 6, "(← getParents e).isEmpty\n\n");
+    }
+    Ok(())
+}
+
+/// `checkPtrEqImpliesStructEq`: the internalized terms are pairwise distinct, by pointer and
+/// structurally.
+pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
+    const D: &str = "Lean.Meta.Grind.checkPtrEqImpliesStructEq";
+    use lean_containers::PersistentArrayExt;
+    let exprs: Vec<Expr> = crate::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
+        v.push(e.clone());
+        v
+    });
+    for i in 0..exprs.len() {
+        for j in (i + 1)..exprs.len() {
+            let (e1, e2) = (&exprs[i], &exprs[j]);
+            check(!e1.ptr_eq(e2), D, 106, 6, "!isSameExpr e₁ e₂\n      ");
+            check(
+                !slean_leanobj::expr_eq::expr_equal(e1, e2),
+                D,
+                108,
+                6,
+                "!Expr.equal e₁ e₂\n\n",
+            );
+        }
+    }
+    Ok(())
+}
+
+/// `checkProofs`: the proof of every equality between members of a class type-checks.
+pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
+    let eqcs = crate::split_info::get_eqcs(g)?;
+    for eqc in eqcs.iter() {
+        let eqc: Vec<Expr> = eqc.iter().cloned().collect();
+        for a in eqc.iter() {
+            for b in eqc.iter() {
+                if a.ptr_eq(b) {
+                    continue;
+                }
+                let p = crate::goal_types::mk_eq_heq_proof(g, a.clone(), b.clone())?;
+                {
+                    let (a2, b2) = (a.clone(), b.clone());
+                    trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!(a2, " = ", b2)))?;
+                }
+                slean_meta::check::exports::check(
+                    meta(g),
+                    p.clone(),
+                    lean_types::init::meta_types::TransparencyMode::from_repr(0),
+                )?;
+                if crate::handles::is_tracing_enabled(g, CLS_DEBUG_PROOFS.get()) {
+                    let t = crate::meta_calls::infer_type(meta(g), p.clone())?;
+                    trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!("checked: ", t)))?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `checkCongrTable`: every entry of the congruence table is a congruence root found by a
+/// lookup with its own key.
+pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
+    const D: &str = "Lean.Meta.Grind.checkCongrTable";
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
+    let table = g.with_state(|goal| goal.to_goal_state().congr_table().clone());
+    // `table.toList`: the keys consed in `foldl` order, so reversed.
+    let keys: Vec<Expr> =
+        lean_containers::phash_map::raw::foldl(&table, Vec::new(), |mut v, k, _| {
+            v.push(Expr::cast_ref(k).clone());
+            v
+        })
+        .into_iter()
+        .rev()
+        .collect();
+    for e in keys {
+        let c = is_congr_root(g, &e)?;
+        check(c, D, 131, 4, "(← isCongrRoot e)\n    ");
+        let Some(e2) = crate::core::congr_table_find(g, &e) else {
+            return throw_error(
+                g,
+                m!(
+                    "`grind` internal error, stale congruence table entry",
+                    indent_expr(&e)
+                ),
+            );
+        };
+        check(e.ptr_eq(&e2), D, 134, 4, "isSameExpr e e'\n\n");
+    }
+    Ok(())
+}
+
+/// `checkInvariants expensive`: with `grind.debug`, the congruence table, every term's parents,
+/// interpreted terms' numerals and every class (all pairs of terms distinct and the solvers'
+/// invariants when `expensive`); with `grind.debug.proofs` too, the class proofs.
+pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
+    const D: &str = "Lean.Meta.Grind.checkInvariants";
+    use lean_containers::PersistentArrayExt;
+    if crate::types_misc::is_debug_enabled(g.inner_mut())? {
+        check_congr_table(g)?;
+        let exprs: Vec<Expr> = crate::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
+            v.push(e.clone());
+            v
+        });
+        for e in exprs {
+            let node = crate::goal_types::get_enode(g, &e)?;
+            check_parents(g, node.self_())?;
+            if node.interpreted() {
+                let lit = slean_sym::canon::norm_num_lit_q(meta(g), node.self_())?;
+                check(
+                    lit.is_none(),
+                    D,
+                    146,
+                    8,
+                    "(← Sym.Canon.normNumLit? node.self).isNone\n      ",
+                );
+            }
+            if node.self_().ptr_eq(node.root()) {
+                check_eqc(g, &node)?;
+            }
+        }
+        if expensive {
+            check_ptr_eq_implies_struct_eq(g)?;
+        }
+        crate::types_solvers::solvers_check_invariants(g)?;
+    }
+    if expensive {
+        let opts = slean_core::rt::core_m::CoreOps::options(crate::handles::core(g));
+        if slean_core::rt::options::get_bool(&opts, OPT_DEBUG_PROOFS.get(), false) {
+            check_proofs(g)?;
+        }
+    }
+    Ok(())
+}
+
+/// `checkInvariants`' C entry signature.
+pub fn entry_check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
+    check_invariants(g, expensive)
+}
+
+/// `Goal.checkInvariants goal expensive`: `checkInvariants` on `goal` (its updated state
+/// discarded).
+pub fn goal_check_invariants(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    expensive: bool,
+) -> Res<()> {
+    crate::action::goal_m_run(m, goal, |g| check_invariants(g, expensive)).map(|_| ())
+}
+
+/// `checkEqc`'s C entry signature.
+pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
+    // v4.37's change is gated in `check_eqc` (`if_else_ge_4_37!`).
+    let root = &root;
+    check_eqc(g, root)
+}
+
+/// `checkChild`'s C entry signature.
+pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
+    check_child(g, e, child)
+}
+
+/// `checkMatchCondParent`'s C entry signature.
+pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
+    // v4.37's change is gated in `check_match_cond_parent` (`if_ge_4_37!`).
+    let parent = &parent;
+    check_match_cond_parent(g, e, parent)
+}
+
+/// `checkParents`' C entry signature.
+pub fn entry_check_parents(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let e = &e;
+    check_parents(g, e)
+}
+
+/// `checkPtrEqImpliesStructEq`'s C entry signature.
+pub fn entry_check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
+    check_ptr_eq_implies_struct_eq(g)
+}
+
+/// `checkProofs`' C entry signature.
+pub fn entry_check_proofs(g: &mut GoalM<'_>) -> Res<()> {
+    check_proofs(g)
+}
+
+/// `checkCongrTable`'s C entry signature.
+pub fn entry_check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
+    check_congr_table(g)
+}
+
+/// `Goal.checkInvariants`' C entry signature.
+pub fn entry_goal_check_invariants(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    expensive: bool,
+) -> Res<()> {
+    goal_check_invariants(m, goal, expensive)
+}

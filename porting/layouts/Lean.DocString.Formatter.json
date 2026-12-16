@@ -1,0 +1,4 @@
+{"module": "Lean.DocString.Formatter", "types": [
+{"ctors":[{"built_by":{"Lean.DocString.Formatter":2},"ctor":"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.ordered","field_reads":{},"fields":[],"matched_by":{}},{"built_by":{"Lean.DocString.Formatter":2},"ctor":"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind.unordered","field_reads":{},"fields":[],"matched_by":{}}],"type":"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind"},
+{"ctors":[{"built_by":{"Lean.DocString.Formatter":1},"ctor":"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.MarkerChoice.mk","field_reads":{"alternate":{"Lean.DocString.Formatter":3},"kind":{"Lean.DocString.Formatter":1}},"fields":["kind","alternate"],"matched_by":{"Lean.DocString.Formatter":3}}],"type":"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.MarkerChoice"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lake.Toml.Data.Dict", "types": [
+{"ctors":[{"built_by":{"Lake.Toml.Data.Dict":12,"Lake.Toml.Elab.Expression":4},"ctor":"Lake.Toml.RBDict.mk","field_reads":{"indices":{"Lake.Toml.Data.Dict":7,"Lake.Toml.Elab.Expression":2},"items":{"Lake.Toml.Data.Dict":25,"Lake.Toml.Data.Value":6,"Lake.Toml.Decode":1,"Lake.Toml.Elab.Expression":4,"Lake.Toml.Elab.Value":1,"Lake.Toml.Encode":1}},"fields":["items","indices"],"matched_by":{"Lake.Toml.Data.Dict":26,"Lake.Toml.Data.Value":6,"Lake.Toml.Decode":1,"Lake.Toml.Elab.Expression":4,"Lake.Toml.Elab.Value":1,"Lake.Toml.Encode":1}}],"type":"Lake.Toml.RBDict"}
+]}

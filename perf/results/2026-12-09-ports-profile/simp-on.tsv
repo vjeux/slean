@@ -1,0 +1,1329 @@
+5861	lean_dec_ref_cold - -
+1018	l___private_Lean_Util_FoldConsts_0__Lean_Expr_FoldConstsImpl_fold_visit___redArg - -
+823	<lean_obj::obj::Obj>::copy_ctor - -
+790	asm_sysvec_apic_timer_interrupt - -
+783	lean_containers::name::quick_cmp - -
+621	slean_env::environment::find_async_core - -
+596	slean_meta::imports::environment_find_q - -
+475	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::ExprConfigCacheKey>> - -
+456	slean_meta::whnf::whnf_core_go::{closure#0} - -
+441	slean_rt_core::object::lean_del_core_other - -
+403	<lean_types::generated::lean::expr::kinds::Expr as lean_obj::obj::Kind>::view - -
+378	slean_env::environment::find_const_val_q - -
+349	__memcmp_evex_movbe - -
+347	lean_st_ref_get - -
+338	blake3::sse41::compress_in_place - -
+316	lean_alloc_small_object_core - -
+312	<lean_types::generated::init::prelude::kinds::Name as lean_obj::obj::Kind>::view - -
+287	<slean_leanobj::expr_eq::ExprEq<false>>::apply - -
+278	slean_meta::get_unfoldable_const::get_unfoldable_const_q - -
+277	<alloc::vec::Vec<(slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj)> as core::ops::drop::Drop>::drop - -
+276	l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00__private_Lean_Util_FoldConsts_0__Lean_Expr_FoldConstsImpl_fold_visit_spec__1_spec__2_spec__3_spec__4___redArg - -
+257	<slean_leanobj::replace::ReplaceRec<slean_leanobj::instantiate::instantiate_core::{closure#0}>>::apply - -
+250	slean_env::environment::find_found - -
+250	<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr> as slean_core::rt::views::ExprExt>::get_app_args - -
+242	lean_containers::name::quick_cmp_aux - -
+241	<slean_kernel_lean::sharecommon::ShareCommonPersistent>::save - -
+239	slean_lean_l_Lean_AsyncConstantInfo_toConstantInfo - -
+232	lean_containers::tree_map::node - -
+226	slean_meta::discr_tree::main::get_key_args - -
+225	<slean_kernel_lean::type_checker::TypeChecker>::infer_type_core - -
+213	<hashbrown::map::HashMap<usize, (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::insert - -
+210	lean_types::hash_eq::name_beq - -
+209	l_Lean_getConstVal___at___00__private_Lean_Meta_InferType_0__Lean_Meta_inferConstType_spec__0 - -
+204	lean_mark_mt - -
+200	slean_lean_l_Lean_Core_instantiateTypeLevelParams___redArg - -
+194	<slean_leanobj::for_each::ForEach<slean_frontend::cpp::for_each::lean_find_expr::{closure#0}::{closure#0}, true>>::apply - -
+192	slean_meta::expr_def_eq::is_expr_def_eq_aux_body - -
+177	slean_meta::infer_type::infer_const_type - -
+174	lean_apply_1 - -
+168	__memmove_avx512_unaligned_erms - -
+164	<slean_kernel_lean::sharecommon::ShareCommonPersistent>::visit - -
+148	slean_meta::expr_def_eq::is_def_eq_quick - -
+142	slean_lean_l_Lean_Expr_getAppFn - -
+136	<slean_leanobj::replace::ReplaceLean>::apply - -
+130	<slean_rt_core::sharecommon::Shared as core::hash::Hash>::hash::<slean_rt_core::sharecommon::PassHasher> - -
+123	slean_env::environment::get_state_port - -
+113	<lean_obj::containers::LArray<lean_obj::obj::Obj>>::make_mut - -
+112	<hashbrown::map::HashMap<usize, (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::insert - -
+112	slean_meta::whnf::const_info_name - -
+112	<hashbrown::raw::RawTable<(usize, ())>>::reserve_rehash::<hashbrown::map::make_hasher<usize, (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>::{closure#0}> - -
+104	<slean_leanobj::expr_eq::ExprEq<true>>::apply - -
+103	lean_containers::hash_map::find_entry_with::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>>> - -
+103	<slean_frontend::cpp::instantiate_mvars::DirectFn>::visit - -
+102	slean_rt_core::alloc::alloc_slow - -
+101	slean_meta::whnf::consume_unused_let - -
+98	slean_meta::whnf::reduce_matcher_q - -
+97	<slean_rt_core::sharecommon::ShareCommonQuick>::save - -
+94	slean_rt_core::task::deactivate_task - -
+94	slean_rt_core::sharecommon::copy_ctor_shell - -
+91	lean_containers::hash_map::find_entry_with::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>>> - -
+89	l___private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux - -
+89	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io> as slean_core::rt::core_m::CoreOps>::options - -
+87	slean_leanobj::expr_eq::expr_eqv - -
+86	l_Lean_Meta_isDefEqOffset - -
+86	<hashbrown::raw::RawTable<((usize, u32), slean_leanobj::obj::Expr)>>::reserve_rehash::<hashbrown::map::make_hasher<(usize, u32), slean_leanobj::obj::Expr, core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>::{closure#0}> - -
+85	l_Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00__private_Lean_Util_FoldConsts_0__Lean_Expr_FoldConstsImpl_fold_visit_spec__1___redArg - -
+82	lean_copy_expand_array - -
+78	slean_leanobj::obj::update_app - -
+74	slean_data::vocab::expr2::consume_type_annotations_u - -
+74	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::pretty_printer::formatter::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::pretty_printer::formatter::kinds::FormatterState>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as lean_obj::monad::MonadHandle>::push_args - -
+72	l_Lean_Meta_instBEqExprConfigCacheKey___lam__0 - -
+71	l_Lean_Meta_tryUnificationHints - -
+71	lean_containers::phash_map::insert_aux::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::ExprConfigCacheKey>>> - -
+69	l_Lean_Expr_withAppAux___at___00__private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_allChildrenLt_spec__11 - -
+69	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_reduce::{closure#1}, slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_reduce::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_reduce::{closure#1}, slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_reduce::{closure#0}>::{closure#0}> - -
+67	slean_meta::expr_def_eq::is_def_eq_args - -
+67	lean_alloc_object - -
+66	<lean_types::generated::lean::meta::discr_tree::types::kinds::Key as lean_obj::obj::Kind>::view - -
+64	slean_meta::whnf::unfold_definition_q - -
+64	slean_data::vocab::expr2::cleanup_annotations_u - -
+64	l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux_spec__7_spec__8_spec__11___redArg - -
+63	slean_meta::whnf::whnf_easy_cases - -
+62	slean_env::reducibility_attrs::get_reducibility_status_core - -
+62	slean_meta::expr_def_eq::when_undef_do::<slean_meta::expr_def_eq::is_expr_def_eq_expensive::{closure#0}::{closure#0}::{closure#0}> - -
+61	<slean_kernel_lean::cpp_map::CppMap<slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj>>::insert - -
+59	lean_simp - -
+58	slean_rt_core::object::push_children - -
+56	slean_meta::whnf::whnf_imp::{closure#0}::{closure#0} - -
+56	slean_meta::infer_type::is_arrow_prop - -
+56	slean_meta::discr_tree::types::key_hash - -
+56	<slean_rt_core::sharecommon::ShareCommonQuick>::visit - -
+55	<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_array::kinds::PersistentArray<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::PostponedEntry>>> as lean_containers::persistent_array::PersistentArrayExt<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::PostponedEntry>>>::empty - -
+55	slean_data::util::sorry::any_subterm::go::<slean_data::util::sorry::has_sorry::{closure#0}> - -
+55	lean_free_object - -
+58	clear_page_erms - -
+54	slean_leanobj::crosscheck::scalar_call::<u8, slean_frontend::cpp::expr_eq::lean_expr_eqv::{closure#0}, slean_frontend::cpp::expr_eq::lean_expr_eqv::{closure#1}> - -
+54	slean_meta::imports::may_be_matcher_name - -
+53	slean_meta::infer_type::infer - -
+52	<slean_kernel_lean::type_checker::TypeChecker>::cache_success - -
+51	slean_leanobj::expr_lt::lt_entry - -
+50	slean_core::rt::trace::is_tracing_enabled_for - -
+50	<slean_rt_core::sharecommon::ShareCommonQuick>::check_cache - -
+50	slean_lean_l_Lean_Expr_hash - -
+48	slean_lean_l_Lean_Core_SavedState_restore___redArg - -
+47	<hashbrown::raw::RawTable<((usize, u32), slean_leanobj::obj::Expr)> as core::ops::drop::Drop>::drop - -
+46	slean_leanobj::instantiate::instantiate_core - -
+45	slean_data::vocab::expr2::eta_expanded_aux - -
+45	l_Lean_Meta_ConfigWithKey_setTransparency - -
+45	slean_lean_l_Lean_Expr_isConstOf - -
+44	slean_meta::infer_type::infer_fvar_type - -
+44	slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#1}::{closure#1}::{closure#1} - -
+44	slean_meta::discr_tree::main::get_match_with_extra::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> - -
+51	_raw_spin_lock - -
+44	slean_lean_l_Lean_Expr_appFnCleanup___redArg - -
+43	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::transparency - -
+43	lean_name_eq - -
+43	l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Meta_Simp_simpLoop_spec__4_spec__5___redArg - -
+42	lean_sharecommon_hash - -
+42	l_Lean_Meta_Simp_simpLoop - -
+41	slean_meta::meta_basic::is_expr_def_eq - -
+40	<slean_kernel_lean::type_checker::TypeChecker>::infer_app - -
+40	l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insertIfNew___at___00__private_Lean_Util_FoldConsts_0__Lean_Expr_FoldConstsImpl_fold_visit_spec__1_spec__2_spec__3___redArg - -
+40	l_Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_SMap_insert___at___00Lean_Meta_Simp_cacheResult_spec__0_spec__1___redArg - -
+40	slean_simp::types::mk_congr_prime - -
+40	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::meta::discr_tree::types::kinds::Key>> - -
+43	pvclock_clocksource_read_nowd - -
+39	lean_containers::phash_map::insert_aux::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::DefEqCacheKey>>> - -
+38	l_Lean_Meta_SavedState_restore___redArg - -
+38	<hashbrown::raw::RawTable<(slean_rt_core::sharecommon::Shared, ())>>::reserve_rehash::<hashbrown::map::make_hasher<slean_rt_core::sharecommon::Shared, (), core::hash::BuildHasherDefault<slean_rt_core::sharecommon::PassHasher>>::{closure#0}> - -
+37	slean_data::vocab::expr2::of_arity - -
+37	<lean_obj::obj::Obj>::new_ctor::<1> - -
+37	slean_meta::imports::instantiate_level_mvars - -
+37	<slean_frontend::cpp::instantiate_mvars::LevelFn>::visit - -
+36	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_reduce - -
+36	slean_meta::expr_def_eq::is_def_eq_app - -
+36	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>, slean_meta::infer_type::check_infer_type_cache<slean_meta::infer_type::infer::{closure#0}>::{closure#0}> - -
+35	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_getParamsInfo - -
+35	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux_spec__7_spec__8___redArg - -
+35	l_Lean_Meta_evalNat - -
+35	<hashbrown::map::HashMap<(usize, usize), (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::insert - -
+35	slean_meta::discr_tree::main::get_match_with_extra::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>> - -
+36	__htab_map_lookup_elem.llvm.4025398150483668769 - -
+34	slean_meta::imports::modify_meta_cache_field::<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_hash_map::kinds::PersistentHashMap<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::DefEqCacheKey>, lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<bool>>>>, slean_meta::meta_basic::checkpoint_def_eq<slean_meta::expr_def_eq::synth_instance_typed_mvar_and_unify::{closure#0}>::{closure#0}> - -
+34	<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write - -
+34	<slean_kernel_lean::cpp_map::CppMap<slean_kernel_lean::type_checker::PairKey, ()>>::insert - -
+34	slean_meta::whnf::whnf_cache_key - -
+34	<hashbrown::raw::RawTable<((usize, usize), ())>>::reserve_rehash::<hashbrown::map::make_hasher<(usize, usize), (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>::{closure#0}> - -
+34	slean_lean_l_Lean_Expr_constName_x21 - -
+33	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2___redArg - -
+31	slean_env::environment::aci_of - -
+33	filemap_map_pages - -
+30	slean_env::env_extension::map_find - -
+30	__memset_avx512_unaligned_erms - -
+30	malloc - -
+30	l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_SMap_insert___at___00Lean_Meta_Simp_cacheResult_spec__0_spec__1_spec__4_spec__7_spec__9___redArg - -
+29	<lean_obj::containers::Nat>::to_u64 - -
+28	<alloc::vec::Vec<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, core::iter::adapters::cloned::Cloned<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>>::iter::{closure#0}>>>>::from_iter - -
+28	l___private_Lean_Meta_Basic_0__Lean_Meta_forallMetaTelescopeReducingAux_process - -
+28	<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context> as lean_types::generated::lean::core_m::ContextApi>::with_curr_rec_depth - -
+28	l_Lean_Meta_isOffset_x3f - -
+28	slean_simp::types::simp_app_visit - -
+28	lean_expr_mk_app_data - -
+28	<lean_obj::monad::ReaderLayer<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Methods>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>>> as slean_simp::runtime::SimpOps>::with_new_mctx_depth::<core::result::Result<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Result>>, lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_simp::rewrite::try_theorem_with_extra_args_q::{closure#0}> - -
+28	slean_lean_l_Lean_Core_checkInterrupted - -
+28	lean_apply_2 - -
+27	l_Lean_Meta_Simp_congrDefault - -
+27	slean_meta::discr_tree::main::reduce_dt - -
+27	<hashbrown::raw::RawTable<(u64, alloc::vec::Vec<(slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj)>)> as core::ops::drop::Drop>::drop - -
+27	<hashbrown::raw::RawTable<((usize, u32), slean_leanobj::obj::Expr)>>::insert_no_grow - -
+27	slean_meta::infer_type::infer_app_type - -
+27	slean_env::env_extension::map_contains - -
+27	blake3::hash - -
+26	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::config_ref - -
+26	<hashbrown::map::HashMap<slean_rt_core::sharecommon::Shared, (), core::hash::BuildHasherDefault<slean_rt_core::sharecommon::PassHasher>>>::insert - -
+25	l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_allChildrenLt_spec__10___redArg - -
+25	<lean_obj::obj::Obj as core::ops::drop::Drop>::drop - -
+25	<hashbrown::raw::RawTable<(u64, alloc::vec::Vec<(slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj)>)>>::reserve_rehash::<hashbrown::map::make_hasher<u64, alloc::vec::Vec<(slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj)>, rustc_hash::FxBuildHasher>::{closure#0}> - -
+25	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+25	slean_meta::discr_tree::main::get_match_loop::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> - -
+24	l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2_spec__5___redArg - -
+24	slean_meta::whnf::reduce_nat_q - -
+24	slean_lean_l_Lean_Core_checkSystem - -
+24	<alloc::vec::Vec<(lean_obj::obj::Obj, lean_obj::obj::Obj)> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<(lean_obj::obj::Obj, lean_obj::obj::Obj), core::iter::adapters::zip::Zip<core::iter::adapters::cloned::Cloned<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Obj>>::iter::{closure#0}>>, core::iter::adapters::cloned::Cloned<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Obj>>::iter::{closure#0}>>>>>::from_iter - -
+24	<slean_meta::discr_tree::main::Todo>::with - -
+30	x86_pmu_disable_all - -
+23	slean_env::environment::get_module_entries - -
+23	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io> as slean_core::rt::core_m::CoreOps>::env - -
+23	slean_simp::rewrite::theorem_telescope - -
+23	lean_obj::closure::decode_est_out - -
+23	slean_leanobj::crosscheck_m::monadic_unless::<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_Result_mkEqTrans::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_Result_mkEqTrans::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_Result_mkEqTrans::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_Result_mkEqTrans::{closure#0}>::{closure#0}> - -
+23	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_getExprAssignmentCore_x3f_spec__0_spec__0___redArg - -
+22	slean_meta::whnf::get_stuck_mvar_q - -
+22	slean_env::environment::persistent_state_ref::<slean_env::scoped_env_extension::state_ref::{closure#0}> - -
+22	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_inc_rec_depth::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::infer_type_imp::{closure#0}> - -
+22	l_Lean_Expr_app___override - -
+22	<slean_ir::decode::Decoder>::name::<slean_ir::load::FileObj> - -
+22	update_curr - -
+21	<hashbrown::map::HashMap<(usize, u32), slean_leanobj::obj::Expr, core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::rustc_entry - -
+21	<hashbrown::raw::RawTable<(u64, alloc::vec::Vec<*mut slean_rt_core::lean::lean_object>)> as core::ops::drop::Drop>::drop - -
+21	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceProjFn_x3f - -
+21	slean_record::name_parts_fp - -
+21	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPost - -
+20	l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey - -
+20	l___private_Lean_Meta_Offset_0__Lean_Meta_evalNat_visit - -
+20	<hashbrown::raw::RawTable<(u64, alloc::vec::Vec<*mut slean_rt_core::lean::lean_object>)>>::reserve_rehash::<hashbrown::map::make_hasher<u64, alloc::vec::Vec<*mut slean_rt_core::lean::lean_object>, slean_kernel_lean::sharecommon::PassBuild>::{closure#0}> - -
+20	<std::thread::local::LocalKey<core::cell::Cell<core::option::Option<lean_obj::obj::Obj>>>>::with::<lean_obj::closure::decode_est_out::{closure#0}, ()> - -
+20	slean_meta::infer_type::is_arrow_proposition_prime - -
+25	_raw_spin_lock_irq - -
+19	_int_free - -
+19	<hashbrown::raw::RawTable<(*mut slean_rt_core::lean::lean_object, *mut slean_rt_core::lean::lean_object)>>::reserve_rehash::<hashbrown::map::make_hasher<*mut slean_rt_core::lean::lean_object, *mut slean_rt_core::lean::lean_object, rustc_hash::FxBuildHasher>::{closure#0}> - -
+19	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPreContinue - -
+19	slean_leanobj::expr_eq::expr_equal - -
+19	slean_leanobj::crosscheck_m::monadic_unless::<slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_postDefault::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_postDefault::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_postDefault::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_postDefault::{closure#0}>::{closure#0}> - -
+19	slean_lean_l_Lean_Expr_app___override - -
+19	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::instantiate_mvars - -
+18	<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<f64>>>>::replicate - -
+18	slean_lean_l_Lean_Expr_appFn_x21 - -
+18	l_Lean_Meta_instBEqInfoCacheKey_beq - -
+18	cfree@GLIBC_2.2.5 - -
+18	<lean_obj::obj::Obj>::new_ctor::<1> - -
+18	slean_core::rt::imports::core_check_system - -
+18	slean_simp::types::simp_app_using_congr - -
+18	task_tick_fair.llvm.16694803108765547839 - -
+18	slean_env::environment::find_async_q - -
+17	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>>>::with::<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::declaration::kinds::ConstantInfo>>, <lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io> as slean_core::rt::core_m::CoreOps>::with_env_ref<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::declaration::kinds::ConstantInfo>>, slean_meta::get_unfoldable_const::get_unfoldable_const_no_ex_q::{closure#0}>::{closure#0}> - -
+17	slean_kernel_lean::interrupt::check_system - -
+17	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State> as lean_types::generated::lean::meta::basic::StateApi>::with_postponed - -
+17	slean_lean_l_Lean_Expr_forallE___override - -
+17	handle_mm_fault - -
+17	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_inc_rec_depth::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::whnf::whnf_imp::{closure#0}> - -
+17	slean_simp::types::try_auto_congr_theorem_q - -
+17	<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name> as lean_types::generated::init::prelude::NameApi>::hash - -
+17	<blake3::ChunkState>::update - -
+17	_raw_spin_lock_irqsave - -
+16	l_Lean_Meta_Origin_key - -
+16	slean_meta::infer_type::is_prop_quick - -
+16	slean_core::rt::trace::with_trace_node_before::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, bool, slean_core::rt::trace::bool_trace_result, slean_meta::expr_def_eq::is_expr_def_eq_aux_impl::{closure#0}::{closure#0}, slean_meta::expr_def_eq::is_expr_def_eq_aux_impl::{closure#0}::{closure#1}> - -
+16	slean_simp::rewrite::option_bool - -
+16	l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_SMap_insert___at___00Lean_Meta_Simp_cacheResult_spec__0_spec__1_spec__4_spec__7___redArg - -
+16	lean_calls::lean::meta::basic::restore - -
+16	slean_simp::types::mk_eq_trans_opt_proof_result - -
+16	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_transparency::<core::result::Result<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_meta::infer_type::with_infer_type_config<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::infer_type_imp::{closure#0}::{closure#0}>::{closure#0}> - -
+16	slean_leanobj::abi::add_heartbeats - -
+16	lean_profileit - -
+15	slean_simp::rewrite::try_theorem_core - -
+15	<hashbrown::raw::RawTable<(usize, slean_leanobj::obj::Level)> as core::ops::drop::Drop>::drop - -
+15	lean_containers::phash_map::empty_entries - -
+15	slean_env::environment::find_q - -
+15	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceStep - -
+15	lean_containers::phash_map::collision - -
+15	lean_sharecommon_eq - -
+15	lean_calls::lean::meta::tactic::simp::types::simp - -
+15	slean_leanobj::crosscheck_m::monadic_unless::<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_simpAppUsingCongr::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_simpAppUsingCongr::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_simpAppUsingCongr::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_simpAppUsingCongr::{closure#0}>::{closure#0}> - -
+17	__alloc_frozen_pages_noprof - -
+16	psi_account_irqtime - -
+14	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_LocalContext_find_x3f_spec__0_spec__0___redArg - -
+14	slean_meta::expr_def_eq::is_def_eq_nat - -
+14	<slean_frontend::cpp::instantiate_mvars::DirectFn>::get_assignment - -
+14	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::meta::discr_tree::types::kinds::Key>> - -
+16	lean_mark_persistent - -
+14	slean_simp::rewrite::rewrite_q - -
+14	<alloc::raw_vec::RawVecInner>::finish_grow - -
+15	memcpy - -
+14	slean_leanobj::crosscheck::scalar_call::<u8, slean_frontend::cpp::expr_eq::lean_expr_equal::{closure#0}, slean_frontend::cpp::expr_eq::lean_expr_equal::{closure#1}> - -
+14	l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f_x27___at___00Lean_Kernel_Environment_find_x3f_spec__0_spec__0___redArg - -
+14	l_Lean_Meta_Simp_postDefault - -
+14	<slean_olean_abi::import::Map>::to_lean - -
+13	slean_meta::meta_basic::checkpoint_def_eq::<slean_meta::expr_def_eq::is_def_eq_app::{closure#0}> - -
+13	<slean_frontend::cpp::instantiate_mvars::DirectFn>::visit_nonmvar_app - -
+13	slean_meta::infer_type::infer::{closure#2} - -
+13	<lean_types::generated::lean::environment::kinds::AsyncMode as lean_obj::obj::Kind>::view - -
+13	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_lt - -
+13	l_Lean_Expr_hash - -
+13	<hashbrown::raw::RawTable<(usize, slean_leanobj::obj::Level)>>::insert_no_grow - -
+13	<lean_types::generated::lean::declaration::kinds::ConstantInfo as lean_obj::obj::Kind>::view - -
+13	slean_simp::simproc::simprocs_enabled - -
+13	slean_record::keyed::name_fp - -
+13	slean_lean_l_Lean_Expr_getAppNumArgs - -
+12	slean_meta::discr_tree::main::reduce - -
+12	l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_LocalContext_find_x3f_spec__0_spec__0_spec__1___redArg - -
+12	slean_lean_l_Lean_Core_checkMaxHeartbeatsCore___redArg - -
+12	<hashbrown::map::HashMap<*mut slean_rt_core::lean::lean_object, *mut slean_rt_core::lean::lean_object, rustc_hash::FxBuildHasher>>::insert - -
+12	l_Lean_Meta_whnfD - -
+12	lean_apply_9 - -
+12	slean_leanobj::loose_bvars::lift_loose_bvars - -
+12	slean_meta::infer_type::infer_mvar_type - -
+12	slean_rt_core::alloc::free_local_slow - -
+12	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+12	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_inc_rec_depth::<bool, slean_meta::expr_def_eq::is_expr_def_eq_aux_impl::{closure#0}> - -
+12	mas_walk - -
+14	__update_load_avg_cfs_rq - -
+11	slean_data::data::persistent_array::empty - -
+11	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_env_ref::<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::meta::match::matcher_info::kinds::MatcherInfo>>, slean_meta::whnf::unfold_definition_q::{closure#0}> - -
+11	slean_lean_l_Lean_ConstantInfo_name - -
+11	slean_meta::get_unfoldable_const::get_unfoldable_const_no_ex_q - -
+11	slean_lean_l_Lean_Expr_isAppOf - -
+11	slean_env::environment::record_local - -
+11	slean_frontend::cpp::instantiate_mvars::run_instantiate_all - -
+11	lean_calls::lean::meta::tactic::simp::simp_theorems::get_value - -
+11	slean_meta::infer_type::with_infer_type_config::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::infer_type_imp::{closure#0}::{closure#0}>::{closure#0} - -
+11	slean_simp::rewrite::rewrite_with - -
+11	__update_load_avg_se - -
+11	lean_string_eq_cold - -
+11	<alloc::sync::Arc<[slean_ir::name::Comp]>>::drop_slow - -
+11	asm_exc_page_fault - -
+10	l_Lean_Expr_isMData - -
+10	l_Lean_Meta_Config_toConfigWithKey - -
+10	slean_leanobj::port::scalar::<u8, slean_elab::exports::lean_elab_recappsyntax::l_Lean_hasRecAppSyntax::{closure#1}, slean_elab::exports::lean_elab_recappsyntax::l_Lean_hasRecAppSyntax::{closure#0}> - -
+10	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_reducible::<core::result::Result<(lean_obj::obj::Lean<lean_types::generated::lean::meta::discr_tree::types::kinds::Key>, alloc::vec::Vec<lean_obj::obj::Obj>), lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_meta::discr_tree::main::get_match_core<lean_obj::obj::Obj>::{closure#0}> - -
+10	slean_data::vocab::expr3::pattern_annotation_q - -
+10	slean_meta::imports::modify_meta_cache_field::<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_hash_map::kinds::PersistentHashMap<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::ExprConfigCacheKey>, lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>>, slean_meta::infer_type::check_infer_type_cache<slean_meta::infer_type::infer::{closure#4}>::{closure#1}> - -
+10	lean_st_mk_ref - -
+10	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State> as lean_types::generated::lean::meta::basic::StateApi>::with_mctx - -
+10	<hashbrown::raw::RawTable<(usize, slean_leanobj::obj::Expr)>>::reserve_rehash::<hashbrown::map::make_hasher<usize, slean_leanobj::obj::Expr, core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>::{closure#0}> - -
+10	slean_leanobj::port::scalar::<u8, slean_meta::exports::lean_meta_discrtree_types::l_Lean_Meta_DiscrTree_instBEqKey_beq::{closure#1}, slean_meta::exports::lean_meta_discrtree_types::l_Lean_Meta_DiscrTree_instBEqKey_beq::{closure#0}> - -
+10	l_Lean_Meta_Simp_simpAppUsingCongr - -
+10	<lean_obj::containers::LArray<lean_obj::obj::Obj>>::push - -
+10	tick_nohz_handler - -
+10	slean_leanobj::crosscheck_m::monadic_unless::<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_tryAutoCongrTheorem_x3f::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_tryAutoCongrTheorem_x3f::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_tryAutoCongrTheorem_x3f::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_types::l_Lean_Meta_Simp_tryAutoCongrTheorem_x3f::{closure#0}>::{closure#0}> - -
+10	lean_expr_equal - -
+10	l_Lean_Expr_Data_hash - -
+10	l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg - -
+10	l_Lean_Meta_Simp_simpStep - -
+10	<slean_olean_abi::import::Map>::find - -
+9	<slean_olean::image::Image>::ctor - -
+9	slean_env::environment::get_module_idx_for_q - -
+9	l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_PreDefinition_Main_0__Lean_Elab_betaReduceLetRecApps_spec__4___lam__0___boxed - -
+9	<slean_ir::load::FileObj as slean_ir::decode::View>::field - -
+9	slean_simp::main::with_simp_meta_config::<bool, slean_simp::rewrite::discharge_using_assumption_q::{closure#1}> - -
+9	l_Lean_Expr_Data_hasLevelParam - -
+9	slean_meta::infer_type::get_level - -
+9	slean_simp::types::result_mk_eq_trans - -
+9	<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::containers::Nat, lean_obj::containers::Nat>>>>::push - -
+9	slean_meta::discr_tree::types::key_beq - -
+9	slean_lean_l_Lean_Meta_Simp_mkCongrSimp_x3f - -
+9	l_Lean_hasRecAppSyntax___boxed - -
+9	lean_task_get - -
+9	<lean_types::generated::lean::meta::tactic::simp::types::kinds::Step as lean_obj::obj::Kind>::view - -
+9	lean_containers::persistent_array::fields - -
+9	slean_meta::whnf::use_whnf_cache - -
+9	slean_simp::rewrite::post_default - -
+9	slean_simp::simproc::simproc_array_core - -
+9	slean_rt_core::task::free_task - -
+9	sched_balance_trigger - -
+9	slean_leanobj::obj::mk_binding - -
+9	slean_meta::meta_basic::checkpoint_def_eq::<slean_meta::meta_basic::is_expr_def_eq::{closure#0}::{closure#1}> - -
+9	slean_leanobj::port::object::<slean_env::exports::lean_environment::l_Lean_Environment_findConstVal_x3f::{closure#1}, slean_env::exports::lean_environment::l_Lean_Environment_findConstVal_x3f::{closure#0}> - -
+9	<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>>::iter::{closure#0}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::take::Take<_> as core::iter::traits::iterator::Iterator>::try_fold::check<&lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::instantiate_beta_rev_range::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<()>>> - -
+9	__posix_memalign - -
+9	lean_st_ref_put - -
+9	<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>>::iter::{closure#0}>, slean_simp::rewrite::rewrite_using_index_q::{closure#2}> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::traits::iterator::Iterator::for_each::call<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize), <alloc::vec::Vec<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize)>>::extend_trusted<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>>::iter::{closure#0}>, slean_simp::rewrite::rewrite_using_index_q::{closure#2}>>::{closure#0}>::{closure#0}> - -
+9	slean_simp::rewrite::simp_using_decide - -
+9	slean_simp::rewrite::simp_match - -
+9	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+9	l_Lean_Meta_DiscrTree_instBEqKey_beq - -
+11	_raw_spin_trylock - -
+8	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::adapters::map::map_fold<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>, (), slean_meta::discr_tree::main::get_match_with_extra<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#1}, core::iter::traits::iterator::Iterator::for_each::call<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>, <alloc::vec::Vec<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>>::extend_trusted<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>, slean_meta::discr_tree::main::get_match_with_extra<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#1}>>::{closure#0}>::{closure#0}>::{closure#0}> - -
+8	l_Lean_Meta_saveState___redArg - -
+8	slean_meta::expr_def_eq::is_def_eq_eta - -
+8	<lean_obj::monad::ReaderLayer<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Methods>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>>> as lean_obj::monad::MonadHandle>::push_args - -
+8	l_Lean_Expr_hasLooseBVars - -
+8	l_Lean_Expr_Data_looseBVarRange - -
+8	slean_lean_l_Lean_ConstantInfo_toConstantVal - -
+8	<hashbrown::raw::RawTable<(usize, *mut slean_rt_core::lean::lean_object)>>::reserve_rehash::<hashbrown::map::make_hasher<usize, *mut slean_rt_core::lean::lean_object, core::hash::BuildHasherDefault<slean_rt_core::sharecommon::PassHasher>>::{closure#0}> - -
+8	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0___redArg - -
+8	<slean_ir::fileenv::FileEnv>::open_modules - -
+8	slean_meta::imports::modify_meta_cache_field::<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_hash_map::kinds::PersistentHashMap<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::DefEqCacheKey>, lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<bool>>>>, slean_meta::expr_def_eq::is_expr_def_eq_aux_body::{closure#0}::{closure#0}::{closure#7}> - -
+8	l_Lean_Expr_Data_hasExprMVar - -
+8	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<usize, slean_meta::expr_def_eq::is_expr_def_eq_aux_body::{closure#0}::{closure#0}::{closure#0}> - -
+8	l_Lean_Meta_instHashableDefEqCacheKey___private__1 - -
+8	l_IO_CancelToken_isSet - -
+8	slean_leanobj::expr_lt::is_lt - -
+8	lean_expr_mk_data - -
+8	slean_lean_l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg - -
+8	slean_meta::whnf::reduce_rec_matcher_q - -
+8	lean_calls::lean::expr::pattern_annotation_q - -
+8	l___private_Lean_Meta_UnificationHint_0__Lean_Meta_getRecordedHints - -
+8	reweight_entity - -
+8	lock_vma_under_rcu - -
+9	do_lookup_x - -
+7	l_Lean_Meta_getFunInfoNArgs - -
+7	slean_lean_lean_local_ctx_find - -
+7	<slean_kernel_lean::type_checker::TypeChecker>::is_def_eq_core - -
+7	slean_env::scoped_env_extension::state_ref - -
+7	slean_meta::imports::core_check_interrupted - -
+7	slean_lean_l_Lean_Expr_appArg_x21 - -
+7	slean_meta::imports::get_matcher_info_q - -
+7	l_Lean_Meta_SimpTheorem_getValue - -
+7	slean_data::vocab::expr3::annotation - -
+7	slean_meta::expr_def_eq::is_delta_candidate_q - -
+7	lean_expr_eqv - -
+7	slean_simp::types::mk_congr_prefix - -
+7	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_array::kinds::PersistentArray<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::PostponedEntry>>>, slean_meta::meta_basic::get_postponed::{closure#0}> - -
+7	l___private_Lean_Expr_0__Lean_Expr_updateApp_x21Impl - -
+7	l_Lean_instantiateExprMVars___at___00Lean_instantiateMVarsCore_spec__0___redArg - -
+7	l_Lean_Meta_Simp_postDefault___boxed - -
+7	slean_meta::expr_def_eq::is_def_eq_app_fallback - -
+7	l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_fixLevelParams_spec__4___lam__0 - -
+7	slean_meta::discr_tree::main::get_match_core::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#0} - -
+7	irq_work_tick - -
+7	l_Lean_Expr_Data_hasLevelMVar - -
+7	lean_dec_ref_known - -
+7	slean_meta::imports::metavar_context_find_decl_q - -
+7	slean_meta::imports::context_config - -
+7	slean_meta::expr_def_eq::is_expr_def_eq_aux_impl - -
+7	slean_leanobj::level::level_eq - -
+7	slean_lean_lean_get_mvar_assignment - -
+7	tmigr_requires_handle_remote - -
+7	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> as core::iter::traits::iterator::Iterator>::try_fold::<alloc::vec::in_place_drop::InPlaceDrop<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>, core::iter::adapters::map::map_try_fold<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>, alloc::vec::in_place_drop::InPlaceDrop<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>, core::result::Result<alloc::vec::in_place_drop::InPlaceDrop<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>, !>, slean_meta::discr_tree::main::get_match_with_extra<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#0}, alloc::vec::in_place_collect::write_in_place_with_drop<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>::{closure#0}>::{closure#0}, core::result::Result<alloc::vec::in_place_drop::InPlaceDrop<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>, !>> - -
+7	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_lpo - -
+7	lapic_next_deadline - -
+7	slean_env::environment::find_async_core_q - -
+7	slean_rt_core::apply::fix_args - -
+7	slean_meta::discr_tree::main::array::<lean_obj::obj::Obj> - -
+7	folio_add_lru_vma - -
+6	<slean_olean::image::Image>::obj - -
+6	<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&slean_ir::name::Name> - -
+7	link_path_walk - -
+6	slean_meta::get_unfoldable_const::can_unfold - -
+6	<slean_olean::image::Image>::obj_tagged - -
+6	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::DefEqCacheKey>> - -
+6	l_Lean_Expr_Data_hasFVar - -
+6	<lean_obj::closure::SPARE::{K#0}::{closure#0} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<core::cell::Cell<core::option::Option<lean_obj::obj::Obj>>>>,)>>::call_once - -
+6	<slean_frontend::cpp::instantiate_mvars::DirectFn>::check_delayed - -
+6	slean_data::vocab::expr2::eta_expanded_q - -
+6	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::with_iota - -
+6	slean_meta::expr_def_eq::is_def_eq_late_special_cases - -
+6	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+30	amd_pmu_enable_all - -
+6	<alloc::raw_vec::RawVecInner>::finish_grow - -
+6	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as core::ops::drop::Drop>::drop - -
+6	<alloc::raw_vec::RawVec<(slean_kernel_lean::type_checker::ExprKey, slean_kernel_lean::obj::Obj)>>::grow_one - -
+6	lean_mk_array - -
+6	l_Lean_Meta_Simp_Result_mkEqTrans - -
+6	<slean_kernel_lean::interrupt::STACK_THRESHOLD::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<core::cell::Cell<usize>>>,)>>::call_once - -
+6	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::with_proj - -
+6	<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Syntax>>>::make_mut - -
+6	timekeeping_advance.llvm.6555362867207913999 - -
+6	timekeeping_update_from_shadow - -
+6	hrtimer_interrupt - -
+6	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_unfold_x3f - -
+6	slean_meta::discr_tree::main::get_match_core::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>>::{closure#0} - -
+6	slean_lean_l_Lean_instantiateMVarsCore - -
+6	<alloc::raw_vec::RawVecInner>::finish_grow - -
+6	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_simpLoop_visitPostContinue - -
+6	slean_meta::infer_type::instantiate_beta_rev_range - -
+6	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::infer_type - -
+6	slean_meta::exports::lean_meta_whnf::lean_whnf::{closure#1} - -
+6	l_Lean_Level_Data_hash - -
+6	slean_leanobj::crosscheck_m::monadic_unless::<slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_preDefault::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_preDefault::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_preDefault::{closure#1}, slean_simp::exports::lean_meta_tactic_simp_rewrite::l_Lean_Meta_Simp_preDefault::{closure#0}>::{closure#0}> - -
+6	update_irq_load_avg - -
+6	l_Lean_PersistentHashMap_contains___at___00Lean_Meta_SimpTheorems_isDeclToUnfold_spec__0___redArg - -
+6	slean_data::vocab::expr2::eta_expanded_strict_q - -
+6	<slean_olean_abi::import::Map>::insert_if_new - -
+6	l_Lean_Environment_findConstVal_x3f - -
+6	<alloc::raw_vec::RawVecInner>::finish_grow - -
+6	l_Lean_Meta_Match_Extension_getMatcherInfo_x3f - -
+7	folio_add_lru - -
+6	__rustc::__rust_realloc - -
+6	slean_lean_l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg - -
+5	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_allChildrenLt - -
+5	slean_meta::expr_def_eq::quick_visit - -
+5	<[(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize)]>::sort_by::<slean_simp::rewrite::sort_by_priority<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize), slean_simp::rewrite::rewrite_using_index_q::{closure#3}>::{closure#0}>::{closure#0} - -
+5	lean_obj::except::catch_internal_id::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, core::option::Option<bool>, lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>, slean_meta::expr_def_eq::is_def_eq_app_fallback::{closure#1}, slean_meta::expr_def_eq::is_def_eq_app_fallback::{closure#2}> - -
+5	__d_lookup_rcu - -
+5	slean_meta::imports::with_config::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::expr_def_eq::whnf_core_at_def_eq::{closure#0}> - -
+5	slean_meta::discr_tree::main::get_match_core::<lean_obj::obj::Obj>::{closure#0} - -
+5	slean_kernel_lean::expr::is_const_named - -
+5	slean_lean_l_Lean_Expr_looseBVarRange - -
+5	l_Lean_Environment_trackedGen - -
+5	lean_containers::tree_map::get_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::FVarId>, slean_data::util::fvar_subset::all_fvars_in::go::{closure#0}> - -
+5	l_Lean_instantiateMVarsCore___lam__0 - -
+5	l_Lean_Meta_DiscrTree_Key_hash - -
+5	slean_lean_l_Lean_Environment_getModuleIdxFor_x3f - -
+5	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>>::with_ctx::<core::result::Result<bool, lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_meta::expr_def_eq::check_types_and_assign::{closure#1}::{closure#1}> - -
+5	<hashbrown::raw::RawTable<(u64, alloc::vec::Vec<(slean_kernel_lean::type_checker::PairKey, ())>)> as core::ops::drop::Drop>::drop - -
+5	l_Lean_instBEqMVarId_beq - -
+5	<slean_kernel_lean::interrupt::RecDepthGuard>::new - -
+5	<lean_types::generated::lean::meta::discr_tree::types::kinds::Trie<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> as lean_obj::obj::Kind>::view - -
+5	slean_meta::expr_def_eq::mk_def_eq_cache_key - -
+5	l_Lean_instHashableMVarId_hash - -
+5	idle_cpu - -
+5	lean_calls::lean::meta::has_assignable_m_var::has_assignable_m_var - -
+5	<lean_obj::obj::Obj>::new_ctor::<1> - -
+5	0xffffffffa011822c - -
+5	get_jiffies_update - -
+5	task_mm_cid_work - -
+5	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context> as lean_types::generated::lean::meta::basic::ContextApi>::with_keyed_config - -
+5	slean_elab::rec_app_syntax::has_rec_app_syntax - -
+5	l_Lean_Meta_Simp_cacheResult___redArg - -
+5	slean_data::data::persistent_array::append - -
+5	slean_core::rt::trace::with_trace_node::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_core::rt::trace::default_trace_result<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>, slean_meta::whnf::whnf_imp::{closure#0}::{closure#0}::{closure#1}, slean_meta::whnf::whnf_imp::{closure#0}::{closure#0}::{closure#2}> - -
+5	slean_lean_l_Lean_Core_saveState___redArg - -
+5	l_Lean_Meta_mkEqTrans - -
+5	slean_meta::discr_tree::main::is_numeral - -
+5	slean_lean_l_Lean_Expr_isAppOfArity - -
+5	l_String_Pos_Raw_isValidForSlice - -
+5	slean_simp::rewrite::exports::pre_default - -
+5	lean_calls::lean::meta::offset::is_def_eq_offset - -
+5	slean_lean_l_Lean_Core_instMonadOptionsCoreM_checkedOptions - -
+5	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::mctx - -
+5	account_process_tick - -
+5	lean_copy_expand_array_nonlinear - -
+5	slean_meta::infer_type::is_proof_quick_app - -
+5	slean_data::data::trie::find_q - -
+5	lean_st_ref_take - -
+4	l_Lean_Meta_DiscrTree_reduce - -
+4	l_Lean_recordExtGenAccess___redArg - -
+4	copy_from_kernel_nofault - -
+4	slean_lean_l_Lean_recordExtGenAccess___redArg - -
+5	update_load_avg - -
+4	slean_kernel_lean::type_checker::map_insert - -
+4	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Obj> as core::iter::traits::iterator::Iterator>::fold::<lean_obj::containers::LArray<lean_obj::obj::Obj>, <lean_obj::containers::LArray<lean_obj::obj::Obj>>::from_vec::{closure#0}> - -
+4	slean_meta::expr_def_eq::is_def_eq_string_lit - -
+4	slean_data::vocab::expr3::pattern_with_ref - -
+4	<hashbrown::map::HashMap<usize, slean_leanobj::obj::Expr, core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::rustc_entry - -
+4	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Meta_tryUnificationHints_spec__0 - -
+4	<lean_obj::obj::Lean<lean_types::generated::lean::metavar_context::kinds::MetavarContext> as lean_types::generated::lean::metavar_context::MetavarContextApi>::with_level_assign_depth - -
+4	slean_lean_l_Lean_Expr_Data_hash - -
+4	l_Lean_Meta_Simp_mkCongrSimp_x3f___lam__0 - -
+4	<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&usize> - -
+4	l_Lean_Meta_Simp_preDefault___boxed - -
+4	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_getMatch___redArg::{closure#1}, slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_getMatch___redArg::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_getMatch___redArg::{closure#1}, slean_meta::exports::lean_meta_discrtree_main::l_Lean_Meta_DiscrTree_getMatch___redArg::{closure#0}>::{closure#0}> - -
+4	rcu_sched_clock_irq - -
+4	<hashbrown::raw::RawTable<(usize, slean_leanobj::obj::Expr)> as core::ops::drop::Drop>::drop - -
+4	slean_frontend::cpp::instantiate_mvars::owned_args_call - -
+4	lean_calls::lean::meta::unification_hint::try_unification_hints - -
+4	slean_lean_l_Lean_MetavarContext_addExprMVarDecl - -
+4	slean_leanobj::port::scalar::<u64, slean_meta::exports::lean_meta_discrtree_types::l_Lean_Meta_DiscrTree_Key_hash::{closure#1}, slean_meta::exports::lean_meta_discrtree_types::l_Lean_Meta_DiscrTree_Key_hash::{closure#0}> - -
+4	l___private_Lean_Meta_AppBuilder_0__Lean_Meta_infer - -
+4	unmap_page_range - -
+4	l_Lean_PersistentArray_append - -
+4	slean_meta::meta_basic::get_reset_postponed - -
+4	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceProj_x3f::{closure#1}, slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceProj_x3f::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceProj_x3f::{closure#1}, slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceProj_x3f::{closure#0}>::{closure#0}> - -
+4	slean_simp::rewrite::simp_ground - -
+4	lean_calls::lean::meta::basic::save_state - -
+4	lean_array_push - -
+4	l_Lean_instHashableFVarId_hash - -
+4	lean_containers::phash_map::insert_aux::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>>> - -
+4	<lean_obj::containers::ArrayMut<lean_obj::obj::Obj>>::set - -
+4	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceRecMatcher_x3f::{closure#1}, slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceRecMatcher_x3f::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceRecMatcher_x3f::{closure#1}, slean_meta::exports::lean_meta_whnf::l_Lean_Meta_reduceRecMatcher_x3f::{closure#0}>::{closure#0}> - -
+4	irq_enter_rcu - -
+4	slean_meta::imports::with_at_least_transparency::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::with_infer_type_config<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::infer_type_imp::{closure#0}::{closure#0}>::{closure#0}> - -
+4	ktime_get_update_offsets_now - -
+4	l_Lean_Expr_looseBVarRange - -
+4	slean_meta::exports::lean_meta_infertype::lean_infer_type::{closure#1} - -
+4	lean_apply_5 - -
+4	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<core::option::Option<bool>, slean_meta::expr_def_eq::is_expr_def_eq_aux_body::{closure#0}::{closure#0}::{closure#1}> - -
+4	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>> as core::ops::drop::Drop>::drop - -
+4	0xffffffffa01182ee - -
+4	slean_lean_l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux - -
+4	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Obj> as core::ops::drop::Drop>::drop - -
+4	l_Lean_Meta_instHashableExprConfigCacheKey___private__1 - -
+4	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_ScopedEnvExtension_addImportedFn_spec__0___redArg - -
+4	l_Lean_Expr_isConst - -
+4	<slean_meta::level_params::Ilp>::visit_core - -
+4	__sysvec_apic_timer_interrupt - -
+4	<lean_obj::closure::Closure>::pap - -
+4	slean_leanobj::crosscheck::scalar_call::<u8, slean_frontend::cpp::expr_lt::lean_expr_quick_lt::{closure#0}, slean_frontend::cpp::expr_lt::lean_expr_quick_lt::{closure#1}> - -
+4	slean_data::data::trie::child - -
+6	slean_elab::info_tree::basic::substitute - -
+4	slean_parser::safe::imports::andthen_info_lam_0_pap - -
+4	check_match - -
+4	__mod_zone_page_state - -
+4	kmem_cache_alloc_noprof - -
+4	__filemap_add_folio - -
+3	<slean_olean::image::Obj>::array_len - -
+3	<hashbrown::map::HashMap<usize, slean_ir::name::Name, std::hash::random::RandomState>>::insert - -
+3	<hashbrown::map::HashMap<slean_ir::name::Name, (usize, slean_olean::image::Ptr), std::hash::random::RandomState>>::insert - -
+3	<alloc::boxed::Box<str> as core::clone::Clone>::clone - -
+3	<alloc::vec::Vec<lean_types::generated::lean::expr::BinderInfo> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<lean_types::generated::lean::expr::BinderInfo, core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<lean_types::generated::lean::expr::BinderInfo>>>>::iter::{closure#0}>, slean_simp::rewrite::theorem_telescope::{closure#0}>>>::from_iter - -
+3	l_Lean_PersistentHashMap_contains___at___00Lean_LocalContext_contains_spec__0___redArg - -
+3	slean_rt_std::array::mk_array - -
+3	tcp_write_timer - -
+3	slean_meta::expr_def_eq::match_const_ctor - -
+3	<slean_kernel_lean::type_checker::TypeChecker>::ensure_pi_core - -
+3	slean_lean_l_Lean_Level_hash - -
+3	slean_simp::main::with_simp_meta_config::<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>, slean_simp::rewrite::simp_match::{closure#0}> - -
+3	l_Lean_Expr_forallE___override - -
+3	l_Lean_Core_checkSystem - -
+3	slean_leanobj::crosscheck::object_call_with::<slean_frontend::cpp::instantiate::lean_expr_instantiate_rev_range::{closure#0}, slean_frontend::cpp::instantiate::lean_expr_instantiate_rev_range::{closure#1}> - -
+3	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_reduceStep___lam__0 - -
+3	sched_tick - -
+3	lean_expr_instantiate_rev_range - -
+3	<lean_types::generated::lean::expr::kinds::Expr as lean_obj::obj::HashEq>::lean_beq - -
+3	<hashbrown::map::HashMap<usize, *mut slean_rt_core::lean::lean_object, core::hash::BuildHasherDefault<slean_rt_core::sharecommon::PassHasher>>>::insert - -
+3	slean_lean_l_Lean_isDiagnosticsEnabled___redArg - -
+3	update_vsyscall - -
+3	<alloc::vec::into_iter::IntoIter<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize)> as core::ops::drop::Drop>::drop - -
+3	<lean_obj::obj::Lean<lean_types::generated::lean::environment::kinds::AsyncConst> as lean_types::generated::lean::environment::AsyncConstApi>::is_realized - -
+3	slean_core::rt::trace::with_trace_node_before::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, bool, slean_core::rt::trace::bool_trace_result, slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#0}, slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#1}> - -
+3	l_Lean_MetavarContext_addExprMVarDecl - -
+3	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::with_zeta_have - -
+3	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MetavarContext_addExprMVarDecl_spec__0_spec__0___redArg - -
+3	<hashbrown::raw::RawTable<(usize, slean_leanobj::obj::Expr)>>::insert_no_grow - -
+3	<alloc::raw_vec::RawVecInner>::finish_grow - -
+3	<alloc::vec::Vec<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> as alloc::vec::spec_extend::SpecExtend<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, core::iter::adapters::cloned::Cloned<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>>::iter::{closure#0}>>>>::spec_extend - -
+3	slean_meta::expr_def_eq::expand_delayed_assigned_q - -
+3	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<bool, <lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_mctx_ref<bool, slean_meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque::{closure#0}>::{closure#0}> - -
+3	l_Lean_Expr_constName_x21 - -
+3	core::ptr::drop_glue::<slean_frontend::cpp::instantiate_mvars::DirectFn> - -
+3	bcmp - -
+3	l_Lean_Meta_hasAssignableMVar - -
+3	slean_meta::infer_type::is_proof_quick - -
+3	<hashbrown::map::HashMap<usize, (), core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::insert - -
+3	asm_sysvec_call_function_single - -
+3	<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>>::from_vec - -
+3	l_Lean_Core_instantiateTypeLevelParams___redArg - -
+3	<slean_leanobj::replace::ReplaceRec<slean_leanobj::abstract_::abstract_core::{closure#0}>>::apply - -
+3	timerqueue_add - -
+3	irqtime_account_irq - -
+3	slean_olean_abi::reader::read_identity - -
+3	slean_lean_core::proj_fns::is_projection_fn - -
+3	perf_event_task_tick - -
+3	update_curr_dl_se - -
+3	l_Lean_Meta_Simp_congr - -
+3	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::eta_struct - -
+3	l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_Meta_Simp_mkCongrSimp_x3f_spec__0___redArg - -
+3	slean_lean_l_Lean_instHashableMVarId_hash - -
+3	<lean_types::generated::lean::level::kinds::Level as lean_obj::obj::Kind>::view - -
+3	irqentry_enter - -
+3	slean_env::environment::persistent_get_state - -
+3	l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Meta_SimpTheorem_getValue_spec__0 - -
+3	<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write - -
+3	l_Lean_Level_hash - -
+3	lean_calls::lean::expr::eta_expanded_q - -
+3	l_Lean_Meta_SimpTheoremsArray_isDeclToUnfold - -
+3	slean_lean_l_Lean_Expr_const___override - -
+3	slean_frontend::cpp::instantiate_mvars::run_instantiate_level - -
+3	l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0___redArg - -
+3	l_Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_SimpTheorems_addSimpTheorem_spec__0_spec__1 - -
+3	0xffffffffa0720b39 - -
+3	slean_meta::expr_def_eq::process_assignment::{closure#1} - -
+3	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_infertype::l_Lean_Meta_isProof::{closure#1}, slean_meta::exports::lean_meta_infertype::l_Lean_Meta_isProof::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_infertype::l_Lean_Meta_isProof::{closure#1}, slean_meta::exports::lean_meta_infertype::l_Lean_Meta_isProof::{closure#0}>::{closure#0}> - -
+3	<lean_obj::obj::Ctor>::u64 - -
+4	btrfs_do_readpage - -
+3	slean_parser::safe::types::with_cache_fn::<slean_parser::safe::entries::with_cache_fn::{closure#0}> - -
+3	<slean_leanobj::replace::ReplaceRec<slean_kernel_lean::instantiate::replace_offset<slean_kernel_lean::instantiate::instantiate_lparams::{closure#0}>::{closure#0}>>::apply - -
+3	memset - -
+3	slean_meta::discr_tree::main::get_star_result::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>> - -
+3	l_Lean_Expr_isApp - -
+3	0xffffffffa0720b5b - -
+3	irq_entries_start - -
+6	lean_obj_once_cold - -
+3	strcmp - -
+3	_dl_lookup_symbol_x - -
+3	slean_elab::info_tree::basic::pa_map::node::<lean_obj::obj::Lean<lean_types::generated::lean::elab::info_tree::types::kinds::InfoTree>, slean_elab::info_tree::basic::substitute::{closure#0}> - -
+3	btrfs_readahead - -
+2	<hashbrown::raw::RawTable<(usize, slean_ir::name::Name)>>::reserve_rehash::<hashbrown::map::make_hasher<usize, slean_ir::name::Name, std::hash::random::RandomState>::{closure#0}> - -
+2	free_unref_folios - -
+3	slean_leanobj::port::enabled - -
+2	<alloc::boxed::Box<str> as core::convert::From<alloc::string::String>>::from - -
+2	l_Lean_Expr_getAppNumArgs - -
+2	0xffffffffa01182b1 - -
+2	l_Lean_Meta_Context_config - -
+2	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::set_mctx - -
+2	copy_from_kernel_nofault_allowed - -
+2	slean_lean_lean_level_hash - -
+2	slean_env::env_extension::is_tagged - -
+2	slean_lean_l_Lean_Meta_Simp_recordSimpTheorem___redArg - -
+2	0xffffffffa0720c4d - -
+2	l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_getExprAssignmentCore_x3f_spec__0_spec__0_spec__1___redArg - -
+2	folio_add_file_rmap_ptes - -
+2	hrtimer_forward - -
+2	slean_meta::imports::with_config::<bool, slean_meta::expr_def_eq::check_types_and_assign::{closure#1}::{closure#1}> - -
+2	l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarImpl - -
+2	mas_find - -
+2	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::with_zeta_delta - -
+2	l_Lean_Expr_Data_approxDepth - -
+2	slean_lean_l_Lean_Core_instantiateTypeLevelParams - -
+2	slean_meta::discr_tree::main::array::<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>> - -
+2	l_Lean_Meta_Simp_mkCongrSimp_x3f___lam__1 - -
+2	<alloc::raw_vec::RawVec<slean_record::NamePart>>::grow_one - -
+2	0xffffffffa0720b29 - -
+2	l_Lean_Expr_hasBinderNameHint - -
+2	slean_lean_l_Lean_MetavarContext_findDecl_x3f - -
+2	put_task_struct_rcu_user - -
+2	l_Lean_Expr_getAppFn - -
+2	slean_meta::expr_def_eq::is_list_level_def_eq_aux - -
+2	slean_meta::imports::get_local_decl - -
+2	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Lean_Environment_0__Lean_setImportedEntries_spec__1 - -
+2	l_Lean_Name_str___override - -
+2	slean_leanobj::port::object::<slean_lean_core::exports::lean_projfns::l_Lean_Environment_getProjectionFnInfo_x3f::{closure#1}, slean_lean_core::exports::lean_projfns::l_Lean_Environment_getProjectionFnInfo_x3f::{closure#0}> - -
+2	l_WellFounded_opaqueFix_u2083___at___00__private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_ltApp_spec__7___redArg - -
+2	<lean_obj::obj::Lean<lean_types::generated::lean::metavar_context::kinds::MetavarContext> as lean_types::generated::lean::metavar_context::MetavarContextApi>::with_depth - -
+2	slean_simp::rewrite::simp_arith - -
+2	lean_whnf - -
+2	slean_lean_l_Lean_Level_Data_hasParam - -
+2	slean_simp::rewrite::pre_default::{closure#1}::{closure#0} - -
+2	<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<lean_types::generated::lean::expr::BinderInfo>>>>::iter::{closure#0}>, slean_simp::rewrite::exports::synthesize_args::{closure#0}> as core::iter::traits::iterator::Iterator>::fold::<(), core::iter::traits::iterator::Iterator::for_each::call<lean_types::generated::lean::expr::BinderInfo, <alloc::vec::Vec<lean_types::generated::lean::expr::BinderInfo>>::extend_trusted<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Boxed<lean_types::generated::lean::expr::BinderInfo>>>>::iter::{closure#0}>, slean_simp::rewrite::exports::synthesize_args::{closure#0}>>::{closure#0}>::{closure#0}> - -
+2	l_Lean_Expr_appFnCleanup___redArg - -
+2	page_counter_uncharge - -
+2	<alloc::vec::Vec<slean_ir::name::Comp, &alloc::alloc::Global> as core::ops::drop::Drop>::drop - -
+2	sync_regs - -
+2	slean_meta::expr_def_eq::mk_lambda_fvars_with_let_deps - -
+2	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context> as lean_types::generated::lean::meta::basic::ContextApi>::custom_can_unfold_predicate_q - -
+2	l_Lean_Name_eraseMacroScopes - -
+2	l_Lean_Core_SavedState_restore___redArg - -
+2	call_dl_lookup - -
+2	prepend_path - -
+2	btrfs_getattr - -
+2	slean_meta::discr_tree::main::unfold_definition_q - -
+2	__memcg_slab_post_alloc_hook - -
+2	slean_simp::rewrite::post_default::{closure#1} - -
+2	lean_calls::lean::meta::app_builder::mk_eq_trans - -
+2	slean_meta::infer_type::is_proof - -
+2	_mid_memalign.constprop.0 - -
+2	l_Array_binSearchAux___at___00Lean_IR_findEnvDecl_spec__1___redArg - -
+2	slean_data::vocab::metavar_context::inc_depth - -
+2	_find_next_bit - -
+2	ktime_get - -
+2	slean_leanobj::port::object::<slean_env::exports::lean_scopedenvextension::l_Lean_ScopedEnvExtension_getState___redArg::{closure#1}, slean_env::exports::lean_scopedenvextension::l_Lean_ScopedEnvExtension_getState___redArg::{closure#0}> - -
+2	exc_page_fault - -
+2	l_Lean_Name_isAnonymous - -
+2	_int_malloc - -
+2	<slean_olean::image::Image>::name_components - -
+2	irq_exit_rcu - -
+2	raw_notifier_call_chain - -
+2	path_openat - -
+2	<lean_obj::containers::LArray<lean_obj::obj::Obj>>::from_vec - -
+2	sched_clock_cpu - -
+2	core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize), <[(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize)]>::sort_by<slean_simp::rewrite::sort_by_priority<(lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, usize), slean_simp::rewrite::rewrite_using_index_q::{closure#3}>::{closure#0}>::{closure#0}> - -
+2	lean_infer_type - -
+2	<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr> as slean_core::rt::views::ExprExt>::has_mvar - -
+2	l_Lean_Meta_Simp_preDefault - -
+2	slean_meta::whnf::cval - -
+2	<lean_calls::lean::def_eq_attrib::USE_BACKWARD::{closure#0} as core::ops::function::FnOnce<()>>::call_once - -
+2	slean_simp::main::with_simp_index_config::<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>, lean_obj::containers::Nat>>>, slean_simp::simproc::dsimproc_core::{closure#0}> - -
+2	l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseFwdIfBwd - -
+2	0xffffffffa01183c5 - -
+2	l_Lean_Meta_DiscrTree_Key_lt - -
+2	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Meta_SimpTheorems_eraseCore_spec__1_spec__2___redArg - -
+2	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>> - -
+2	lean_apply_6 - -
+2	slean_meta::whnf::exports::reduce_proj_q - -
+2	l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Syntax_foldArgsM___at___00Lean_Syntax_forArgsM___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_recordUsedSyntaxKinds_spec__0_spec__0_spec__1___redArg - -
+2	0xffffffffa0118321 - -
+2	slean_lean_core::proj_fns::get_projection_fn_info_q - -
+2	slean_lean_l_Lean_Expr_hasMVar - -
+2	slean_meta::expr_def_eq::check_types_and_assign::{closure#1} - -
+2	slean_data::vocab::local_context::mk_local_decl - -
+2	do_syscall_64 - -
+2	0xffffffffa071ca10 - -
+2	l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqQuick - -
+2	0xffffffffa0118314 - -
+2	<slean_meta::level_params::Ilp>::visit - -
+2	lean_apply_4 - -
+2	core::str::converts::from_utf8 - -
+2	l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux_spec__1___redArg - -
+2	slean_simp::rewrite::pre_default - -
+2	l_Lean_instBEqFVarId_beq - -
+3	mas_push_data - -
+2	slean_lean_core::private_name::private_to_user_name_aux - -
+2	<alloc::string::String as core::fmt::Write>::write_str - -
+2	slean_parser::safe::types::take_stack - -
+2	slean_data::data::persistent_array::set - -
+2	l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqArgs - -
+2	entry_SYSCALL_64 - -
+2	slean_lean_core::private_name::is_private_name - -
+2	l_Lean_Name_appendCore - -
+2	<alloc::vec::into_iter::IntoIter<*mut slean_rt_core::lean::lean_object> as core::ops::drop::Drop>::drop - -
+2	l___private_Init_Prelude_0__Lean_assembleParts - -
+2	<slean_olean::header::Header>::parse - -
+2	l_Lean_MacroScopesView_review - -
+2	slean_leanobj::crosscheck_m::monadic_unless::<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_addTermInfo::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_addTermInfo::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_addTermInfo::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_addTermInfo::{closure#0}>::{closure#0}> - -
+2	l_Lean_PersistentHashMap_alterAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_addInstanceEntry_spec__0_spec__1 - -
+2	0xffffffffa0720b76 - -
+2	slean_leanobj::port::object::<slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_push___redArg::{closure#1}, slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_push___redArg::{closure#0}> - -
+2	l_Lean_SMap_insert___at___00Lean_Meta_Simp_cacheResult_spec__0___redArg - -
+2	slean_parser::safe::imports::andthen_fn_pap - -
+2	0xffffffffa0117e69 - -
+2	do_user_addr_fault - -
+2	<alloc::sync::Arc<[slean_ir::name::Comp]>>::allocate_for_layout::<<alloc::sync::Arc<[slean_ir::name::Comp]>>::allocate_for_slice_in::{closure#0}, <alloc::sync::Arc<[slean_ir::name::Comp]>>::allocate_for_slice_in::{closure#1}> - -
+9	btrfs_search_slot - -
+2	l_Std_DHashMap_Internal_AssocList_foldlM___at___00Lean_SMap_fold___at___00Lean_KeyedDeclsAttribute_mkStateOfTable_spec__1_spec__1___redArg - -
+2	mast_fill_bnode - -
+2	l___private_Init_Data_Array_Basic_0__Array_anyMUnsafe_any___redArg - -
+2	core::fmt::write - -
+4	xas_store - -
+6	dequeue_entity - -
+2	<lean_obj::containers::LArray<lean_obj::containers::Nat>>::make_mut - -
+3	syscall_trace_enter - -
+1	<std::sync::once_lock::OnceLock<usize>>::initialize::<<std::sync::once_lock::OnceLock<usize>>::get_or_init<slean_data::exports::lean_expr::l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux::{closure#0}>::{closure#0}, !> - -
+1	<std::sync::once_lock::OnceLock<usize>>::initialize::<<std::sync::once_lock::OnceLock<usize>>::get_or_init<slean_data::exports::lean_declaration::l_Lean_ConstantInfo_levelParams::{closure#0}>::{closure#0}, !> - -
+1	strchr - -
+1	lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q - -
+1	btrfs_map_block - -
+1	<hashbrown::raw::RawTable<(slean_ir::name::Name, (usize, slean_olean::image::Ptr))>>::reserve_rehash::<hashbrown::map::make_hasher<slean_ir::name::Name, (usize, slean_olean::image::Ptr), std::hash::random::RandomState>::{closure#0}> - -
+1	0xffffffffa072105b - -
+1	<slean_olean::image::Obj>::str - -
+1	<alloc::vec::Vec<alloc::string::String> as alloc::vec::spec_from_iter::SpecFromIter<alloc::string::String, core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::slice::iter::Iter<slean_olean::image::NameComponent>, slean_ir::load::ext_entries::{closure#0}::{closure#0}>, core::option::Option<!>>>>::from_iter - -
+1	<slean_ir::fileenv::FileEnv>::add_module - -
+1	folio_add_new_anon_rmap - -
+1	<lean_types::generated::lean::local_context::kinds::LocalDecl as lean_obj::obj::Kind>::view - -
+1	0xffffffffa071fca8 - -
+1	<alloc::raw_vec::RawVecInner>::finish_grow - -
+1	xas_load - -
+1	<alloc::vec::Vec<slean_olean::image::Ptr> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<slean_olean::image::Ptr, slean_olean::image::ArrayIter>>::from_iter - -
+1	mmap_region - -
+1	0xffffffffa0117424 - -
+1	alloc_empty_file - -
+1	0xffffffffa0118229 - -
+1	slean_lean_l_Lean_instHashableFVarId_hash - -
+1	l_Lean_SMap_insert___at___00__private_Lean_KeyedDeclsAttribute_0__Lean_KeyedDeclsAttribute_Table_insert_spec__1___redArg - -
+1	0xffffffffa01183cc - -
+1	0xffffffffa071c944 - -
+1	___slab_alloc - -
+1	<alloc::raw_vec::RawVec<slean_olean::decode::RecursorRule<slean_term::ids::NameId, slean_term::ids::ExprId>>>::grow_one - -
+1	update_process_times - -
+1	slean_lean_l_Lean_Expr_hasLooseBVars - -
+1	0xffffffffa01182ca - -
+1	mas_empty_area_rev - -
+1	l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_LocalContext_contains_spec__0_spec__0_spec__1___redArg - -
+1	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::whnf - -
+1	__fput.llvm.14581064158356178128 - -
+1	<slean_ir::load::FileObj as slean_ir::decode::View>::string - -
+1	lean_calls::lean::meta::basic::record_unfold_axiom - -
+1	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::modify_mctx::<slean_meta::imports::mvar_id_assign::{closure#0}> - -
+1	l_Lean_Level_Data_hasParam - -
+1	slean_env::reducibility_attrs::get_reducibility_status_core_ex - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::environment::kinds::VisibilityMap<lean_obj::obj::Lean<lean_types::generated::lean::environment::kinds::KernelEnvironment>>> as lean_types::generated::lean::environment::VisibilityMapApi<lean_obj::obj::Lean<lean_types::generated::lean::environment::kinds::KernelEnvironment>>>::private - -
+1	l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__2___redArg - -
+1	0x0000000000069cf3 - -
+1	arch_scale_freq_tick - -
+1	0xffffffffa0720b4f - -
+1	<lean_calls::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID::{closure#0} as core::ops::function::FnOnce<()>>::call_once - -
+1	l___private_Lean_Expr_0__Lean_Expr_getAppArgsAux - -
+1	slean_data::exports::lean_expr::__slot_l_Lean_Expr_etaExpandedStrict_x3f - -
+1	idr_find - -
+1	lockref_put_return - -
+1	l_Lean_Meta_recordUnfoldAxiom___redArg - -
+1	slean_lean_l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp___redArg - -
+1	l_Lean_getMainModule___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_runCore_spec__1___redArg - -
+1	l_Lean_Environment_raiseRecordingConstGen - -
+1	slean_lean_lean_get_delayed_mvar_assignment - -
+1	lean_calls::lean::meta::fun_info::get_fun_info_n_args - -
+1	slean_leanobj::port::object::<slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_empty::{closure#1}, slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_empty::{closure#0}> - -
+1	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::whnf_d - -
+1	l_Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_rewrite_x3f_inErasedSet_spec__0___redArg - -
+1	slean_lean_l_Lean_Expr_Data_hasLevelParam - -
+1	__netif_receive_skb_core - -
+1	slean_lean_l_Lean_mkApp6 - -
+1	__cond_resched - -
+1	<lean_types::containers::kinds::Option<lean_obj::obj::Lean<lean_types::generated::lean::metavar_context::kinds::DelayedMetavarAssignment>> as lean_obj::obj::Kind>::view - -
+1	slean_env::scoped_env_extension::activate_scoped - -
+1	slean_meta::imports::with_config::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::infer_type::infer_type_imp::{closure#0}::{closure#0}> - -
+1	slean_simp::main::with_simp_index_config::<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>>, slean_simp::rewrite::diagnose_when_no_index::{closure#0}> - -
+1	pte_offset_map_rw_nolock - -
+1	l_Lean_Expr_isMVar - -
+1	slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#1}::{closure#1} - -
+1	slean_env::keyed_decls_attribute::entries - -
+1	<lean_glue::overrides::l_Lean_Name_anonymous___override::{closure#0} as core::ops::function::FnOnce<()>>::call_once - -
+1	__raise_softirq_irqoff - -
+1	slean_lean_l_Lean_instBEqMVarId_beq - -
+1	seq_path - -
+1	l_Lean_Option_get___at___00__private_Lean_Util_Profile_0__Lean_get__profiler_spec__0 - -
+1	l_Lean_ScopedEnvExtension_getState___redArg - -
+1	0xffffffffa071ffb0 - -
+1	l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqQuickOther - -
+1	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::MVarId>> - -
+1	<lean_obj::containers::LString>::append - -
+1	slean_lean_l_Lean_Level_hasParam - -
+1	l_Lean_Meta_instantiateMVarsIfMVarApp___redArg - -
+1	l___private_Lean_Meta_ACLt_0__Lean_Meta_ACLt_main_someChildGe - -
+1	lean_calls::lean::reducibility_attrs::get_reducibility_status_core - -
+1	slean_leanobj::port::object::<slean_data::exports::lean_expr::l_Lean_Expr_cleanupAnnotations::{closure#1}, slean_data::exports::lean_expr::l_Lean_Expr_cleanupAnnotations::{closure#0}> - -
+1	slean_meta::discr_tree::main::array::<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>, lean_obj::containers::Nat>>> - -
+1	<slean_kernel_lean::type_checker::TypeChecker>::quick_is_def_eq - -
+1	<alloc::rc::Rc<(lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, slean_meta::discr_tree::main::Todo)>>::drop_slow - -
+1	l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignExp_spec__0_spec__0_spec__1_spec__2___redArg - -
+1	<alloc::raw_vec::RawVec<*mut slean_rt_core::lean::lean_task_object>>::grow_one - -
+1	slean_parser::safe::basic::indexed - -
+1	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Lean_Environment_0__Lean_importModulesCore_go_spec__0 - -
+1	0xffffffffa01187c8 - -
+1	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Meta_isEqnThm_x3f_spec__0_spec__0___redArg - -
+1	0xffffffffa01185a1 - -
+1	<core::fmt::Formatter>::pad - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Config> as lean_types::generated::lean::meta::basic::ConfigApi>::with_zeta - -
+1	l_Lean_Linter_UnusedVariables_unusedVariables___lam__0 - -
+1	l_Lean_MapDeclarationExtension_contains - -
+1	<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> - -
+1	slean_lean_l_Lean_Expr_Data_hasExprMVar - -
+1	0xffffffffa071fcee - -
+1	0xffffffffa071c988 - -
+1	slean_leanobj::port::object::<slean_env::exports::lean_environment::l_Lean_PersistentEnvExtension_getModuleEntries::{closure#1}, slean_env::exports::lean_environment::l_Lean_PersistentEnvExtension_getModuleEntries::{closure#0}> - -
+1	task_work_add - -
+1	l_Lean_Meta_mkInfoCacheKey___redArg - -
+1	slean_data::data::persistent_array::for_each_node::<slean_data::data::persistent_array::elems::{closure#0}> - -
+1	slean_lean_l_Lean_Expr_Data_looseBVarRange - -
+1	xas_find - -
+1	alloc::vec::in_place_collect::from_iter_in_place::<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>>, slean_meta::discr_tree::main::get_match_with_extra<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>>::{closure#0}>, lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>, lean_obj::containers::Nat>>> - -
+1	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>>>::with::<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::metavar_context::kinds::MetavarDecl>>, <lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_mctx_ref<core::option::Option<lean_obj::obj::Lean<lean_types::generated::lean::metavar_context::kinds::MetavarDecl>>, slean_meta::meta_basic::mvar_id_find_decl_q::{closure#0}>::{closure#0}> - -
+1	alloc::vec::in_place_collect::from_iter_in_place::<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>, slean_meta::discr_tree::main::get_match_with_extra<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#0}>, lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>, lean_obj::containers::Nat>>> - -
+1	core::ptr::drop_glue::<slean_kernel_lean::local_ctx::LocalCtx> - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::Result> as lean_types::generated::lean::meta::tactic::simp::types::ResultApi>::with_proof_q - -
+1	slean_parser::safe::extension::token_names - -
+1	__run_timer_base - -
+1	slean_olean_abi::reader::read_file - -
+1	lean_containers::phash_map::insert_aux::<lean_containers::key::Static<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::FVarId>>> - -
+1	slean_lean_lean_elab_environment_update_base_after_kernel_add - -
+1	kvm_steal_clock - -
+1	__walk_groups - -
+1	dl_server_update - -
+1	0xffffffffa011863f - -
+1	htab_map_delete_elem - -
+1	mntget - -
+1	slean_parser::safe::basic::set_expected - -
+1	slean_leanobj::port::scalar::<u8, slean_env::exports::lean_envextension::l_Lean_MapDeclarationExtension_contains::{closure#1}, slean_env::exports::lean_envextension::l_Lean_MapDeclarationExtension_contains::{closure#0}> - -
+1	page_counter_try_charge - -
+1	slean_meta::expr_def_eq::process_assignment_prime - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_mkFreshExprMVarAtCore___redArg - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_assignLevelMVarExp_spec__0_spec__0___redArg - -
+1	0xffffffffa0720b73 - -
+1	l_Lean_PersistentEnvExtension_getState - -
+1	slean_lean_l_Lean_Expr_mvar___override - -
+1	l_Lean_Expr_isAppOf - -
+1	__cgroup_account_cputime_field - -
+1	0xffffffffa01175d5 - -
+1	slean_lean_l_Lean_Environment_setRecordingDeps - -
+1	<lean_types::generated::lean::data::persistent_array::kinds::PersistentArrayNode<lean_obj::obj::Lean<lean_types::generated::lean::elab::info_tree::types::kinds::InfoTree>> as lean_obj::obj::Kind>::view - -
+1	0xffffffffa0720ba9 - -
+1	slean_simp::types::mk_result - -
+1	l_Lean_profileitIOUnsafe___redArg - -
+1	lean_calls::lean::meta::infer_type::get_level - -
+1	bpf_loop - -
+1	<slean_ir::interp::Interp>::call_boxed - -
+1	may_expand_vm - -
+1	0xffffffffa0720b80 - -
+1	lean_instantiate_expr_mvars - -
+1	slean_meta::expr_def_eq::is_assignable - -
+1	<lean_obj::containers::LString>::push - -
+1	l_Lean_PersistentHashMap_contains___at___00Lean_Meta_Simp_UsedSimps_contains_spec__0___redArg - -
+1	irqentry_exit_to_user_mode - -
+1	slean_leanobj::port::object::<slean_env::exports::lean_environment::l_Lean_PersistentEnvExtension_getState::{closure#1}, slean_env::exports::lean_environment::l_Lean_PersistentEnvExtension_getState::{closure#0}> - -
+1	slean_meta::discr_tree::main::get_star_result::<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::types::kinds::SimprocEntry>> - -
+1	<hashbrown::raw::RawTable<(slean_frontend::cpp::instantiate_mvars::NameKey, ())> as core::ops::drop::Drop>::drop - -
+1	slean_lean_l_Lean_Meta_Simp_UsedSimps_insert - -
+1	l_Option_instDecidableEq___redArg - -
+1	0xffffffffa071fd96 - -
+1	slean_env::exports::lean_reducibilityattrs::__slot_l_Lean_getReducibilityStatusCore - -
+1	slean_core::rt::trace::with_trace_node_before::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, bool, slean_core::rt::trace::bool_trace_result, slean_meta::expr_def_eq::check_types_and_assign::{closure#0}, slean_meta::expr_def_eq::check_types_and_assign::{closure#1}> - -
+1	tcp_send_ack - -
+1	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>> as slean_meta::basic::MetaOps>::with_reducible::<core::result::Result<(lean_obj::obj::Lean<lean_types::generated::lean::meta::discr_tree::types::kinds::Key>, alloc::vec::Vec<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>), lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_meta::discr_tree::main::get_match_core<lean_obj::obj::Lean<lean_types::generated::lean::meta::tactic::simp::simp_theorems::kinds::SimpTheorem>>::{closure#0}> - -
+1	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_infertype::lean_infer_type::{closure#1}, slean_meta::exports::lean_meta_infertype::lean_infer_type::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_infertype::lean_infer_type::{closure#1}, slean_meta::exports::lean_meta_infertype::lean_infer_type::{closure#0}>::{closure#0}> - -
+1	lean_containers::tree_map::mk - -
+1	csum_ipv6_magic - -
+1	__strlen_evex - -
+1	l_Lean_Meta_Simp_isOfNatNatLit - -
+1	slean_data::exports::lean_data_options::__slot_l_Lean_Options_getBool - -
+1	slean_meta::whnf::whnf_imp::{closure#0}::{closure#0}::{closure#2} - -
+1	0xffffffffa0720b37 - -
+1	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+1	0xffffffffa072101c - -
+1	slean_elab::info_tree::basic::info_stx - -
+1	l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2____boxed - -
+1	slean_kernel_lean::expr::get_app_args - -
+1	0xffffffffa0720ac0 - -
+1	slean_simp::rewrite::synthesize_args - -
+1	<slean_ir::capi::LeanEnv as slean_ir::interp::Env>::sorry_dep - -
+1	0xffffffffa0115810 - -
+1	l_Lean_Meta_saveState - -
+1	scx_tick - -
+1	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as core::iter::traits::iterator::Iterator>::fold::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, <lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr> as lean_types::generated::lean::expr::ExprApi>::app> - -
+1	slean_meta::meta_basic::mvar_id_get_decl - -
+1	0xffffffffa071c941 - -
+1	slean_leanobj::port::scalar::<u8, slean_data::exports::lean_syntax::l_Lean_Syntax_hasMissing::{closure#1}, slean_data::exports::lean_syntax::l_Lean_Syntax_hasMissing::{closure#0}> - -
+1	lean_containers::phash_map::find_entry_obj::<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::FVarId>> - -
+1	<lean_obj::monad::StateGuard<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>> as core::ops::drop::Drop>::drop - -
+1	kmem_cache_free - -
+1	l_Lean_Name_num___override - -
+1	0xffffffffa011717d - -
+1	bpf_get_current_cgroup_id - -
+1	l_Std_DHashMap_Internal_AssocList_foldlM___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__21 - -
+1	l_Lean_MapDeclarationExtension_find_x3f - -
+1	slean_elab::term::term_elab_m::resolve_name::{closure#0} - -
+1	lean_calls::lean::meta::tactic::simp::types::mk_congr_simp_q - -
+1	slean_simp::rewrite::pre_default::{closure#1} - -
+1	0xffffffffa0720ac9 - -
+1	0xffffffffa0720e14 - -
+1	l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___at___00Lean_Elab_withSaveParentDeclInfoContext___at___00Lean_Elab_Term_withDeclName_spec__1_spec__1___redArg - -
+1	0xffffffffa0118311 - -
+1	slean_meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque - -
+1	lean_calls::lean::meta::infer_type::get_const_val_at_infer_const_type - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context> as lean_types::generated::lean::meta::basic::ContextApi>::keyed_config - -
+1	<alloc::vec::into_iter::IntoIter<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as core::iter::traits::iterator::Iterator>::fold::<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>, <lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>>>::from_vec::{closure#0}> - -
+1	<lean_obj::containers::LString>::new - -
+1	call_rcu - -
+1	slean_simp::simproc::user_post_simprocs - -
+1	0xffffffffa0118788 - -
+1	slean_data::data::persistent_array::to_list - -
+1	slean_leanobj::crosscheck::scalar_call::<u8, slean_frontend::cpp::level::lean_level_eq::{closure#0}, slean_frontend::cpp::level::lean_level_eq::{closure#1}> - -
+1	slean_leanobj::port::object::<slean_parser::exports::lean_parser_types::l_Lean_Parser_SyntaxStack_back::{closure#1}, slean_parser::exports::lean_parser_types::l_Lean_Parser_SyntaxStack_back::{closure#0}> - -
+1	l___private_Lean_Meta_ExprDefEq_0__Lean_Meta_isDefEqArgsFirstPass - -
+1	slean_lean_l_Lean_Environment_trackedGen - -
+1	slean_core::rt::trace::with_trace_node_before::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, bool, slean_core::rt::trace::bool_trace_result, slean_meta::expr_def_eq::process_assignment::{closure#0}, slean_meta::expr_def_eq::process_assignment::{closure#1}> - -
+1	<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global> - -
+1	0xffffffffa01182d3 - -
+1	core::ptr::drop_glue::<core::option::Option<alloc::boxed::Box<[core::option::Option<alloc::boxed::Box<slean_ir::interp::Slot>>; 256]>>> - -
+1	slean_lean_l_Lean_instBEqConstantVal_beq - -
+1	l___private_Lean_Compiler_NameMangling_0__Lean_Name_mangleAux - -
+1	0xffffffffa075459c - -
+1	0xffffffffa071fd6c - -
+1	kvm_sched_clock_read - -
+1	0xffffffffa07202d5 - -
+1	0xffffffffa071ff7c - -
+1	do_huge_pmd_anonymous_page - -
+1	slean_lean_l_Lean_MetavarContext_getExprAssignmentCore_x3f - -
+1	slean_meta::expr_def_eq::trace::<slean_meta::expr_def_eq::is_expr_def_eq_aux_body::{closure#0}::{closure#0}::{closure#5}> - -
+1	__fsnotify_parent - -
+1	l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_instForInTopDownSkipQuotSyntaxOfMonad_loop___at___00__private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn_spec__2 - -
+1	l_Lean_Elab_CommandContextInfo_save___at___00Lean_Elab_withSaveInfoContext___at___00__private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_finishElab_spec__18_spec__21 - -
+1	irqentry_enter_from_user_mode - -
+1	slean_olean_abi::import::obj_eq - -
+1	<hashbrown::map::HashMap<alloc::string::String, slean_olean::archive::FileId, std::hash::random::RandomState>>::insert - -
+1	l_System_FilePath_isAbsolute - -
+1	folio_remove_rmap_ptes - -
+1	<core::slice::iter::Iter<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as core::iter::traits::iterator::Iterator>::any::<slean_meta::expr_def_eq::process_assignment::{closure#1}::{closure#3}> - -
+1	slean_parser::safe::basic::orelse_info - -
+1	slean_ir::code::name_of - -
+1	<slean_record::CURRENT::{K#0}::{closure#0} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<core::cell::RefCell<alloc::vec::Vec<slean_record::Frame>>>>,)>>::call_once - -
+1	housekeeping_cpumask - -
+1	slean_data::data::options::get_bool - -
+1	l_Lean_SMap_insert___at___00Lean_Compiler_LCNF_Specialize_addEntry_spec__0___redArg - -
+1	x2apic_send_IPI - -
+1	__kfree_skb - -
+1	xa_find - -
+1	l_Lean_registerSimpleScopedEnvExtension___redArg___lam__1___boxed - -
+1	l___private_Lean_Meta_AppBuilder_0__Lean_Meta_mkAppMFinal - -
+1	slean_data::data::options::find_q - -
+1	l___private_Lean_Util_Path_0__Lean_modToFilePath_go - -
+1	<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&str> - -
+1	slean_ir::capi::name_id - -
+1	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+1	0xffffffffa01174f4 - -
+1	l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_ForEachExpr_visit___at___00__private_Lean_Linter_CheckUnivs_0__Lean_Linter_CheckUnivs_univParamsGrouped_spec__2_spec__5___redArg - -
+1	0xffffffffa0117538 - -
+1	core::ptr::drop_glue::<slean_ir::interp::Interp> - -
+1	slean_parser::safe::basic::check_prec - -
+1	slean_data::data::trie::insert_empty - -
+1	slean_env::attributes::param_from_ext - -
+1	l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl - -
+1	l___private_Lean_Meta_MethodSpecs_0__Lean_isSpecThmNameFor - -
+1	l___private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_createNodes___redArg - -
+1	slean_meta::synth_instance::synth_instance_opt - -
+1	slean_meta::synth_instance::try_resolve::{closure#0}::{closure#1} - -
+1	l_Lean_Expr_instantiateLevelParamsArray - -
+1	l_Std_DHashMap_Internal_Raw_u2080_Const_alter___at___00__private_Lean_Namespace_0__Lean_initFn_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2__spec__1 - -
+1	slean_parser::safe::basic::mk_antiquot - -
+1	lean_run_mod_init_core - -
+1	slean_leanobj::port::scalar::<u8, slean_meta::exports::lean_meta_discrtree_basic::l_Lean_Meta_DiscrTree_Key_lt::{closure#1}, slean_meta::exports::lean_meta_discrtree_basic::l_Lean_Meta_DiscrTree_Key_lt::{closure#0}> - -
+1	lean_string_hash - -
+1	<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write - -
+1	slean_meta::expr_def_eq::unstuck_mvar::<slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#1}::{closure#0}, slean_meta::expr_def_eq::is_def_eq_on_failure::{closure#1}::{closure#1}> - -
+1	slean_leanobj::crosscheck_m::monadic_unless::<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_isMVarApp___redArg::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_isMVarApp___redArg::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_isMVarApp___redArg::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_isMVarApp___redArg::{closure#0}>::{closure#0}> - -
+1	slean_simp::types::result_add_extra_args - -
+1	l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_eraseIfExists_spec__0_spec__0_spec__1___redArg - -
+1	<alloc::vec::Vec<&str> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<&str, core::str::iter::Split<char>>>::from_iter - -
+1	slean_meta::discr_tree::basic::key_lt - -
+1	slean_env::environment::async_consts_find_rec - -
+1	0xffffffffa0118235 - -
+1	slean_data::data::name_trie::part_cmp - -
+1	l_Lean_Meta_SimpTheorems_addSimpEntry - -
+1	slean_data::exports::lean_data_name::__slot_l_Lean_Name_quickLt - -
+1	slean_elab::term::term_elab_m::register_synthetic_mvar - -
+1	l_WellFounded_opaqueFix_u2083___at___00String_Slice_revFind_x3f___at___00System_FilePath_fileStem_spec__0_spec__0___redArg - -
+1	l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__1_spec__2___redArg - -
+1	l_Lean_Expr_const___override - -
+1	slean_leanobj::crosscheck_m::monadic_unless::<slean_meta::exports::lean_meta_whnf::lean_whnf::{closure#1}, slean_meta::exports::lean_meta_whnf::lean_whnf::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_meta::exports::lean_meta_whnf::lean_whnf::{closure#1}, slean_meta::exports::lean_meta_whnf::lean_whnf::{closure#0}>::{closure#0}> - -
+1	slean_lean_lean_assign_mvar - -
+1	<slean_rt_core::alloc::TLS::{K#0}::{closure#1} as core::ops::function::FnOnce<(core::option::Option<&mut core::option::Option<slean_rt_core::alloc::Tls>>,)>>::call_once - -
+1	slean_simp::rewrite::dpost_default - -
+1	_raw_spin_unlock_irqrestore - -
+1	slean_leanobj::port::object::<slean_env::exports::lean_environment::l_Lean_Environment_find_x3f::{closure#1}, slean_env::exports::lean_environment::l_Lean_Environment_find_x3f::{closure#0}> - -
+1	mas_wr_store_type - -
+1	l_Lean_Meta_Sym_Simp_Theorems_insert - -
+1	<slean_meta::synth_instance::Synth>::synth - -
+1	l_Lean_Meta_SimpTheorems_addSimpTheorem - -
+1	0xffffffffa0117279 - -
+1	l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_dsimpImpl___lam__1 - -
+1	l_Lean_Environment_realizeValue___at___00Lean_Meta_realizeValue___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux_spec__9_spec__11 - -
+1	0xffffffffa01182a5 - -
+1	l_Lean_Meta_SavedState_restore - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_isClassQuick_x3f - -
+1	l_Lean_Meta_isEqnThm_x3f___redArg - -
+1	slean_lean_l_Lean_Expr_consumeMData - -
+1	l_Lean_Meta_Grind_ExtensionState_addEntry - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::parser::types::kinds::ParserCache> as lean_types::generated::lean::parser::types::ParserCacheApi>::with_token_cache - -
+1	_find_next_and_bit - -
+1	__lruvec_stat_mod_folio - -
+1	slean_leanobj::port::object::<slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_toList___redArg::{closure#1}, slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_toList___redArg::{closure#0}> - -
+1	slean_meta::discr_tree::basic::has_noindex_annotation - -
+1	l___private_Init_Data_Array_BinSearch_0__Array_binInsertAux___at___00Array_binInsertM___at___00__private_Lean_Meta_DiscrTree_Basic_0__Lean_Meta_DiscrTree_insertAux___at___00Lean_Meta_DiscrTree_insertKeyValue___at___00Lean_Meta_Simp_Simprocs_addCore_spec__0_spec__0_spec__3_spec__7___redArg - -
+1	<slean_data::vocab::mk_binding::Mk>::visit - -
+1	slean_meta::discr_tree::main::mk_path_aux - -
+1	<lean_obj::containers::ArrayMut<lean_obj::obj::Obj>>::pop - -
+1	<hashbrown::raw::RawTable<(slean_ir::name::Name, u32)>>::reserve_rehash::<hashbrown::map::make_hasher<slean_ir::name::Name, u32, core::hash::BuildHasherDefault<slean_ir::code::FxHasher>>::{closure#0}> - -
+1	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Meta_Grind_Theorems_insert___at___00Lean_Meta_Grind_ExtensionState_addEntry_spec__0_spec__3_spec__6___redArg - -
+1	l_Lean_IR_Decl_name - -
+1	0xffffffffa0118498 - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Meta_Grind_Theorems_insert___at___00Lean_Meta_Grind_ExtensionState_addEntry_spec__0_spec__1_spec__2___redArg - -
+1	l_Array_idxOf_x3f___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_collectDeps_visit_spec__0 - -
+1	slean_lean_l_Lean_Parser_getConstAlias___redArg - -
+1	slean_parser::safe::imports::check_no_ws_before_fn_pap - -
+1	downgrade_write - -
+1	l_Lean_Parser_checkLhsPrecFn - -
+1	slean_parser::safe::basic::andthen_info - -
+1	initialize_Lean_Elab_InfoTrees - -
+1	l_Lean_Elab_withInfoContext_x27___at___00Lean_Elab_Term_addTermInfo_spec__0___redArg___lam__0___boxed - -
+1	<slean_kernel_lean::environment::Environment>::find - -
+1	0xffffffffa0720348 - -
+1	<alloc::vec::into_iter::IntoIter<slean_ir::decode::LiveObj> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::adapters::map::map_try_fold<slean_ir::decode::LiveObj, core::result::Result<slean_ir::types::Param, slean_ir::decode::DecodeError>, (), core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<slean_ir::types::Param>>, <slean_ir::decode::Decoder>::params<slean_ir::decode::LiveObj>::{closure#0}, <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<alloc::vec::into_iter::IntoIter<slean_ir::decode::LiveObj>, <slean_ir::decode::Decoder>::params<slean_ir::decode::LiveObj>::{closure#0}>, core::result::Result<!, slean_ir::decode::DecodeError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<slean_ir::types::Param, core::ops::control_flow::ControlFlow<slean_ir::types::Param>, core::ops::control_flow::ControlFlow<slean_ir::types::Param>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<slean_ir::types::Param>>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<slean_ir::types::Param>>> - -
+1	<alloc::raw_vec::RawVec<&slean_kernel_lean::obj::Obj>>::grow_one - -
+1	l_Lean_Elab_Term_elabBindersEx___boxed - -
+1	l_Lean_Elab_Term_elabAppArgs - -
+1	0xffffffffa0720b87 - -
+1	slean_lean_lean_get_lmvar_assignment - -
+1	<slean_kernel_lean::type_checker::TypeChecker>::whnf_core - -
+1	slean_data::data::persistent_array::parts - -
+1	l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_recordExtraModUseCore___at___00Lean_recordExtraModUseFromDecl___at___00Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go_spec__2_spec__4_spec__10_spec__23_spec__28_spec__31___redArg - -
+1	slean_env::env_extension::find_imported - -
+1	slean_leanobj::port::object::<slean_data::exports::lean_data_namemap_basic::l_Lean_NameMap_find_x3f::{closure#1}, slean_data::exports::lean_data_namemap_basic::l_Lean_NameMap_find_x3f::{closure#0}> - -
+1	l_Lean_Elab_Term_withNarrowedTacticReuse___at___00Lean_Elab_Term_withNarrowedArgTacticReuse___at___00Lean_Elab_Term_runTactic_spec__7_spec__9___redArg - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context> as lean_types::generated::lean::core_m::ContextApi>::with_to_cold - -
+1	lean_find_expr - -
+1	0xffffffffa011823d - -
+1	__GI___pthread_enable_asynccancel - -
+1	slean_elab::binders::get_binder_ids - -
+1	l_Lean_replaceRef - -
+1	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_getLevelMVarAssignmentExp_spec__0_spec__0___redArg - -
+1	l_Lean_PersistentArray_set___redArg - -
+1	0xffffffffa0720b9c - -
+1	l_Lean_mkFreshId___at___00Lean_mkFreshMVarId___at___00Lean_Meta_mkFreshExprMVarAt_spec__0_spec__0___redArg - -
+1	<slean_meta::synth_instance::Synth>::add_answer::{closure#0}::{closure#1} - -
+1	slean_parser::safe::types::stack_extract - -
+1	l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_mkEqns - -
+1	l___private_Lean_Elab_MutualDef_0__Lean_Elab_Term_elabMutualDef_go___lam__0 - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAuxAux_process___redArg - -
+1	l___private_Init_Data_ToString_Name_0__Lean_Name_needsNoEscapeAsciiRest - -
+1	slean_rt_std::array::array_mk - -
+1	bpf_task_acquire - -
+1	slean_leanobj::crosscheck_m::monadic_unless::<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_mkInstMVar::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_mkInstMVar::{closure#0}, slean_leanobj::crosscheck_m::monadic<slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_mkInstMVar::{closure#1}, slean_elab::exports::lean_elab_term_termelabm::l_Lean_Elab_Term_mkInstMVar::{closure#0}>::{closure#0}> - -
+1	slean_elab::language::basic::of_option_inheriting - -
+1	l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_CheckUnivs_univParamsGrouped___lam__1 - -
+1	l_List_forIn_x27_loop___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_findDeprecatedBinderName_x3f_spec__3___redArg - -
+1	slean_data::vocab::expr3::annotation_q - -
+1	l_Lean_Elab_Term_withoutTacticIncrementality___at___00Lean_Elab_Term_runTactic_spec__9___redArg - -
+1	l_Lean_Elab_CommandContextInfo_save___at___00Lean_Elab_withSaveInfoContext___at___00Lean_Elab_addPreDefInfo_spec__1_spec__2 - -
+1	alloc::fmt::format::format_inner - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_getConstTemp_x3f - -
+1	slean_leanobj::port::scalar::<u64, slean_data::exports::lean_expr::l_Lean_ExprStructEq_hash::{closure#1}, slean_data::exports::lean_expr::l_Lean_ExprStructEq_hash::{closure#0}> - -
+1	l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_MutualClosure_main_spec__2___redArg - -
+1	l_Lean_Elab_getResetInfoTrees___at___00__private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_resumePostponed_spec__3___redArg - -
+1	l_Lean_registerSimplePersistentEnvExtension___redArg___lam__0 - -
+1	l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Lean_Elab_MutualDef_0__Lean_Elab_Term_levelMVarToParamHeaders_process_spec__0___redArg - -
+1	slean_parser::safe::entries2::parse_command - -
+1	<alloc::vec::Vec<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<lean_types::containers::ListIter<lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::generated::lean::expr::kinds::Expr>, lean_obj::obj::Lean<lean_types::containers::kinds::Prod<lean_obj::obj::Lean<lean_types::containers::kinds::List<lean_obj::containers::LString>>, lean_obj::obj::Lean<lean_types::containers::kinds::List<lean_obj::obj::Lean<lean_types::generated::lean::level::kinds::Level>>>>>>>>, slean_elab::term::term_elab_m::resolve_id_q::{closure#0}::{closure#3}>, slean_elab::term::term_elab_m::resolve_id_q::{closure#0}::{closure#4}>>>::from_iter - -
+1	l_Lean_instHashableLevelMVarId_hash - -
+1	slean_data::vocab::level::normalize - -
+1	l_Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Environment_realizeValue___at___00Lean_Meta_realizeValue___at___00__private_Lean_Meta_FunInfo_0__Lean_Meta_getFunInfoAux_spec__9_spec__11_spec__15_spec__18___redArg - -
+1	slean_lean_l_Lean_MetavarContext_addLevelMVarDecl - -
+1	slean_leanobj::port::object::<slean_env::exports::lean_scopedenvextension::l_Lean_ScopedEnvExtension_addCore___redArg::{closure#1}, slean_env::exports::lean_scopedenvextension::l_Lean_ScopedEnvExtension_addCore___redArg::{closure#0}> - -
+1	core::ptr::drop_glue::<slean_leanobj::obj::Expr> - -
+1	slean_leanobj::port::object::<slean_parser::exports::lean_parser_basic::l_Lean_Parser_categoryParserFn::{closure#1}, slean_parser::exports::lean_parser_basic::l_Lean_Parser_categoryParserFn::{closure#0}> - -
+1	slean_elab::binders::register_failed_to_infer_binder_type_info - -
+1	l___private_Init_WFExtrinsicFix_0__WellFounded_opaqueFix_u2082___at___00Lean_stringToMessageData_spec__1___redArg - -
+1	l_Lean_MVarId_assign___at___00Lean_Meta_simpTargetCore_spec__1___redArg - -
+1	slean_parser::safe::basic::category_parser_fn - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context> as lean_types::generated::lean::core_m::ContextApi>::with_is_recording_deps - -
+1	slean_env::environment::contains_on_branch - -
+1	l_Lean_KeyedDeclsAttribute_getEntries___redArg - -
+1	slean_env::resolve_name::resolve_global_name - -
+1	l_List_isEmpty___redArg - -
+1	l_Lean_ExprStructEq_beq - -
+1	slean_parser::safe::basic::token_with_antiquot - -
+1	slean_data::util::collect_level_params::visit_level - -
+1	<slean_leanobj::replace::ReplaceRec<slean_kernel_lean::instantiate::replace_offset<slean_kernel_lean::instantiate::abstract_range::{closure#0}>::{closure#0}>>::apply - -
+1	<*mut slean_rt_core::lean::lean_object as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global> - -
+1	slean_data::data::name_trie::find_longest_prefix_q - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Meta_ExprDefEq_0__Lean_Meta_checkTypesAndAssign_spec__0_spec__0_spec__3___redArg - -
+1	bdev_count_inflight - -
+1	slean_meta::synth_instance::get_subgoals - -
+1	slean_meta::imports::expr_instantiate_rev_range - -
+1	<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::elab::term::term_elab_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::elab::term::term_elab_m::kinds::TermState>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>>>::with_inner::<lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::meta::basic::kinds::State>, lean_obj::monad::Layer<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::Context>, lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::State>, lean_obj::monad::Io>>, core::result::Result<(), lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_elab::term::term_elab_m::with_core_ctx<core::result::Result<(), lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_loop::{closure#0}::{closure#0}>::{closure#0}, slean_elab::term::term_elab_m::with_core_ctx<core::result::Result<(), lean_obj::obj::Lean<lean_types::generated::lean::exception::kinds::Exception>>, slean_elab::synthetic_m_vars::synthesize_synthetic_mvars_loop::{closure#0}::{closure#0}>::{closure#1}> - -
+1	l_Lean_Level_mvar___override - -
+1	l_List_forIn_x27_loop___at___00Lean_Meta_Simp_congr_spec__0___redArg - -
+1	slean_meta::expr_def_eq::is_assigned - -
+1	slean_lean_core::private_name::is_private_prefix_go - -
+1	l_Lean_Name_isInaccessibleUserName - -
+1	btrfs_csum_root - -
+1	l_Lean_Expr_etaExpanded_x3f - -
+1	slean_parser::safe::entries::symbol_fn - -
+1	l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_isTacticBlock - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Core_instantiateTypeLevelParams_spec__0_spec__0___redArg - -
+1	slean_meta::discr_tree::main::process::<lean_obj::obj::Lean<lean_types::generated::lean::meta::instances::kinds::InstanceEntry>> - -
+1	0xffffffffa0720b4a - -
+1	slean_parser::safe::types::input_substring - -
+1	<hashbrown::map::HashMap<(usize, usize), (), rustc_hash::FxBuildHasher>>::insert - -
+1	lean_containers::tree_map::get_entry_obj::<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>, lean_containers::name::quick_cmp> - -
+1	slean_lean_l_Lean_Elab_Term_saveState___redArg - -
+1	<alloc::vec::into_iter::IntoIter<lean_obj::containers::LString> as core::ops::drop::Drop>::drop - -
+1	slean_meta::expr_def_eq::check_assignment - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::parser::types::kinds::ParserState> as lean_types::generated::lean::parser::types::ParserStateApi>::with_stx_stack - -
+1	slean_env::core_m::option_flags_of_options - -
+1	lean_dec_ref_known - -
+1	l_Lean_Parser_checkPrecFn - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Meta_Simp_UsedSimps_insert_spec__0_spec__0___redArg - -
+1	<lean_obj::obj::Lean<lean_types::generated::lean::core_m::kinds::RecordedDeps> as lean_types::generated::lean::core_m::RecordedDepsApi>::with_options - -
+1	l_Lean_ForEachExpr_visit___at___00__private_Lean_Linter_CheckUnivs_0__Lean_Linter_CheckUnivs_univParamsGrouped_spec__2___redArg - -
+1	slean_parser::safe::basic::orelse - -
+1	l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingAux___redArg - -
+1	slean_leanobj::port::object::<slean_env::exports::lean_environment::l_Lean_ConstantVal_instantiateTypeLevelParams::{closure#1}, slean_env::exports::lean_environment::l_Lean_ConstantVal_instantiateTypeLevelParams::{closure#0}> - -
+1	0xffffffffa0720ab8 - -
+1	slean_lean_l_Lean_Expr_bvar___override - -
+1	l_Lean_Syntax_isOfKind - -
+1	slean_env::class::class_state - -
+1	<hashbrown::map::HashMap<(usize, u32), slean_leanobj::obj::Expr, core::hash::BuildHasherDefault<slean_leanobj::fx::FxHasher>>>::rustc_entry - -
+1	slean_data::data::persistent_array::push_parts - -
+1	slean_lean_lean_kernel_get_diag - -
+1	l___private_Init_Data_Array_Basic_0__Array_findSomeRevM_x3f_find___at___00Lean_PersistentArray_findSomeRevM_x3f___at___00Lean_resolveLocalName___at___00Lean_Elab_Term_isLocalIdent_x3f_spec__0_spec__2_spec__5___redArg - -
+1	l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_elabTermAux___lam__1 - -
+1	slean_leanobj::port::object::<slean_parser::exports::lean_parser_basic::l_Lean_Parser_andthenFn::{closure#1}, slean_parser::exports::lean_parser_basic::l_Lean_Parser_andthenFn::{closure#0}> - -
+1	0xffffffffa071c9ae - -
+1	l_Lean_Linter_getLinterOptions___at___00Lean_Linter_DefProp_defPropLinter_spec__0 - -
+1	bpf_probe_read_kernel - -
+1	slean_meta::expr_def_eq::with_implicit_config::<bool, slean_meta::expr_def_eq::check_types_and_assign::{closure#1}::{closure#1}> - -
+1	kmem_cache_alloc_bulk_noprof - -
+1	<alloc::raw_vec::RawVecInner>::finish_grow - -
+1	slean_data::data::name_trie::to_key - -
+1	<slean_rt_core::task::TaskManager>::resolve - -
+1	l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_analyze_go - -
+1	slean_parser::safe::basic::trailing_node_fn - -
+1	l_WellFounded_opaqueFix_u2083___at___00String_Slice_revFind_x3f___at___00__private_Init_System_FilePath_0__System_FilePath_posOfLastSep_spec__0_spec__0___redArg - -
+1	0xffffffffa0720b52 - -
+1	l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0 - -
+1	<slean_rt_core::task::TaskManager>::run_task - -
+1	l_Lean_Elab_Info_stx - -
+1	slean_parser::safe::basic::andthen_chain - -
+1	tcp_ack - -
+1	slean_parser::safe::basic::symbol_info - -
+1	<lean_obj::monad::StateCell<lean_obj::obj::Lean<lean_types::generated::lean::elab::command::kinds::State>>>::with::<lean_obj::obj::Lean<lean_types::generated::lean::elab::command::scope::kinds::Scope>, slean_elab::command::get_scope::{closure#0}> - -
+1	slean_meta::discr_tree::main::get_star_result::<lean_obj::obj::Obj> - -
+1	slean_parser::safe::types::first_tokens_seq - -
+1	kfree - -
+1	l_Lean_Elab_expandMacroImpl_x3f - -
+1	bpf_sk_storage_get - -
+1	<lean_obj::containers::LArray<lean_obj::obj::Obj>>::make_mut - -
+1	0xffffffffa071c97a - -
+1	l_String_Slice_Pos_nextn - -
+1	l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_Meta_addInstanceEntry_spec__1_spec__4___redArg - -
+1	slean_data::data::persistent_hash_map::get_collision_node_size - -
+1	slean_parser::safe::basic::non_reserved_symbol_no_antiquot - -
+1	lean_containers::phash_map::insert_obj::<lean_obj::obj::Lean<lean_types::generated::init::prelude::kinds::Name>> - -
+1	runtime_initialize_Init_Data_Nat_Sqrt_Lemmas - -
+1	btrfs_submit_compressed_read - -
+1	initialize_Std_WP_Frame - -
+1	blk_map_iter_next - -
+1	xas_find_conflict - -
+1	l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_SMap_find_x3f___at___00Lean_Meta_SimpCongrTheorems_get_spec__0_spec__1___redArg - -
+1	l_Lean_Meta_SimpCongrTheorems_get - -
+1	copy_mc_enhanced_fast_string - -
+1	initialize_Init_Grind_Annotated - -
+1	0xffffffffa000978d - -
+1	__blk_rq_map_sg - -
+3	mem_cgroup_update_lru_size - -
+1	<hashbrown::raw::RawTable<(slean_ir::name::Name, alloc::string::String)>>::reserve_rehash::<hashbrown::map::make_hasher<slean_ir::name::Name, alloc::string::String, std::hash::random::RandomState>::{closure#0}> - -
+1	unlock_up - -
+1	filemap_add_folio - -
+1	__mem_cgroup_charge - -
+1	folio_mark_accessed - -
+1	btrfs_get_8 - -
+2	trace_call_bpf - -
+1	slean_parser::safe::imports::symbol_fn_pap - -
+1	btrfs_free_extent_map - -
+1	lean_obj::slot::register::<fn(lean_obj::obj::Obj, lean_obj::obj::Obj, lean_obj::obj::Obj, lean_obj::obj::Obj, lean_obj::obj::Obj, lean_obj::obj::Obj) -> lean_obj::obj::Obj> - -
+1	0xffffffffa011876b - -
+1	wake_up_process - -
+1	initialize_Lean_Data_SMap - -
+7	<slean_rt_core::task::TaskManager>::wait_for - -
+1	l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_SMap_insert___at___00__private_Lean_KeyedDeclsAttribute_0__Lean_KeyedDeclsAttribute_Table_insert_spec__1_spec__2_spec__4_spec__7___redArg - -
+2	futex_unqueue - -
+10	slean_elab::language::basic::run_and_report::go - -
+6	<std::sys::sync::mutex::futex::Mutex>::lock_contended - -
+3	slean_rt_core::alloc::free_remote - -
+1	l_List_head_x21___redArg - -
+1	<lean_obj::containers::LArray<lean_obj::obj::Lean<lean_types::generated::lean::data::persistent_array::kinds::PersistentArrayNode<lean_obj::obj::Lean<lean_types::generated::lean::elab::info_tree::types::kinds::InfoTree>>>>>::make_mut - -
+1	find_extent_buffer - -
+2	exit_to_user_mode_loop - -
+3	switch_fpu_return - -
+1	__vma_start_write - -
+2	__x64_sys_futex - -
+1	l___private_Lean_Language_Lean_0__Lean_Language_Lean_waitForFinalCmdState_x3f_goCmd - -
+1	lean_obj::slot::lookup::<for<'a> fn(lean_obj::obj::Obj, &'a lean_obj::obj::Obj) -> lean_obj::obj::Obj> - -
+1	0xffffffffa0116f5d - -
+1	syscall_exit_work - -
+1	dequeue_entities - -
+3	__perf_event_task_sched_in - -
+1	mas_leaf_max_gap - -
+1	put_prev_entity - -
+1	cpus_share_cache - -
+1	free_pgd_range - -
+1	slean_elab::language::basic::report_messages - -
+3	__futex_wait - -
+1	l___private_Init_Data_String_Lossy_0__String_fromUTF8Lossy_go - -
+1	slean_leanobj::port::original::<unsafe extern "C" fn(u8) -> *mut slean_rt_core::lean::lean_object> - -
+1	futex_wait - -
+1	psi_task_switch - -
+1	slean_leanobj::port::object::<slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_toArray::{closure#1}, slean_data::exports::lean_data_persistentarray::l_Lean_PersistentArray_toArray::{closure#0}> - -
+1	mas_prev - -
+1	start_thread - -
+2	do_mmap - -
+1	mt_find - -
+1	copy_page_to_iter - -
+2	__get_user_8 - -
+1	arena_get2.part.0 - -
+2	rcu_core.llvm.6381780459698019158 - -
+1	__ctype_init - -
+1	get_mmap_base - -
+1	std::sys::pal::unix::stack_overflow::imp::make_handler - -
+1	slean_lean_l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg - -
+2	mas_preallocate - -
+1	pthread_getattr_np@@GLIBC_2.32 - -
+1	<std::sys::thread::unix::Thread>::new::thread_start - -
+4	<std::sys::sync::once::futex::Once>::call - -
+2	unmapped_area_topdown - -
+4	pthread_setspecific@GLIBC_2.2.5 - -
+2	percpu_counter_add_batch - -
+2	blk_cgroup_congested - -
+2	schedule - -

@@ -1,0 +1,4 @@
+{"module": "Lean.Widget.Diff", "types": [
+{"ctors":[{"built_by":{"Lean.Widget.Diff":13},"ctor":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff.mk","field_reads":{"changesAfter":{"Lean.Widget.Diff":13},"changesBefore":{"Lean.Widget.Diff":13}},"fields":["changesBefore","changesAfter"],"matched_by":{"Lean.Widget.Diff":14}}],"type":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiff"},
+{"ctors":[{"built_by":{"Lean.Widget.Diff":7},"ctor":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.change","field_reads":{},"fields":[],"matched_by":{"Lean.Widget.Diff":3}},{"built_by":{"Lean.Widget.Diff":1},"ctor":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.delete","field_reads":{},"fields":[],"matched_by":{"Lean.Widget.Diff":3}},{"built_by":{},"ctor":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag.insert","field_reads":{},"fields":[],"matched_by":{"Lean.Widget.Diff":3}}],"type":"_private.Lean.Widget.Diff.0.Lean.Widget.ExprDiffTag"}
+]}

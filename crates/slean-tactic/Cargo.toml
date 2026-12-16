@@ -1,0 +1,39 @@
+[package]
+name = "slean-tactic"
+description = "Lean's tactic framework and built-in tactics (Lean.Elab.Tactic, Lean.Meta.Tactic) in Rust over lean-types and lean-obj (PORT-DESIGN.md, SAFETY.md; tactics track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# omega's proof-term caches (olean/db, the coordinator's omega track).
+rustc-hash = { workspace = true }
+# spec 007: SLEAN_DEBUG=omega-check.
+slean-config = { path = "../slean-config" }
+# omega's elimination over flat integers.
+slean-omega = { path = "../slean-omega" }
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-hash = { path = "../slean-hash" }
+slean-version = { path = "../slean-version" }
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-meta = { path = "../slean-meta" }
+slean-meta-match = { path = "../slean-meta-match" }
+slean-core = { path = "../slean-core" }
+# The typed register_builtin_option helper (the startup code of the options it registers).
+slean-data = { path = "../slean-data" }
+slean-simp = { path = "../slean-simp" }
+slean-env = { path = "../slean-env" }
+# The shared configuration elaborator (`declare_config_elab`, spec 002 FR20).
+slean-elab = { path = "../slean-elab" }
+slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+slean-grammar = { path = "../slean-grammar" }
+slean-sym = { path = "../slean-sym" }

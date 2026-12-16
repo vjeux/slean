@@ -1,0 +1,33 @@
+[package]
+name = "slean-init"
+description = "Lean's Init and Std in Rust (spec 002 FR29, DEC-14, vjeux Dec 14: zero C): their compiled code replaced module by module behind the same C symbols, until slean links no Lean-generated C"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Only the layer below everything that calls Init and Std: those crates (slean-data, slean-core,
+# slean-meta, ...) call slean-init, so slean-init depends on none of them (spec 002 FR29).
+[dependencies]
+slean-version = { path = "../slean-version" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+# The not-yet-ported Init and Std code a port still calls.
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+slean-hash = { path = "../slean-hash" }
+# perf-sat: slean-sat's circuits, which `BVPred.bitblast` runs on Lean's AIG, and slean-sat-lean's
+# reader of `BVExpr`s into its arenas (spec 028 FR9).
+slean-sat = { path = "../slean-sat" }
+slean-sat-lean = { path = "../slean-sat-lean" }
+# The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }
+
+[dev-dependencies]
+# The runtime's C ABI, so the unit-test binary links without Lean's libraries (as slean-compiler's
+# does).
+slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
+# slean-rt's `abi` sets slean-rt-std's.
+slean-rt = { path = "../slean-rt", features = ["abi"] }

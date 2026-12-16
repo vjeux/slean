@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.IR.CompilerM", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.IR.CompilerM":1},"ctor":"Lean.IR.LogEntry.message","field_reads":{"msg":{"Lean.Compiler.IR.CompilerM":2}},"fields":["msg"],"matched_by":{"Lean.Compiler.IR.CompilerM":2}},{"built_by":{"Lean.Compiler.IR.CompilerM":1},"ctor":"Lean.IR.LogEntry.step","field_reads":{"cls":{"Lean.Compiler.IR.CompilerM":2},"decls":{"Lean.Compiler.IR.CompilerM":2}},"fields":["cls","decls"],"matched_by":{"Lean.Compiler.IR.CompilerM":2}}],"type":"Lean.IR.LogEntry"}
+]}
