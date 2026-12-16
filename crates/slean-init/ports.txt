@@ -1800,7 +1800,6 @@ Std.Time.instInhabitedGenericFormat = derived::std_time_inst_inhabited_generic_f
 Std.Time.instInhabitedGenericFormat.default = derived::std_time_inst_inhabited_generic_format_default
 # ---- end of derived instances ----
 
-
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 boolToProp = gen_constants::c_l_booltoprop
 boolToSort = gen_constants::c_l_booltosort
@@ -2163,16 +2162,6 @@ instXorOpInt16 = gen_constants::c_l_instxoropint16
 instXorOpInt32 = gen_constants::c_l_instxoropint32
 instXorOpInt64 = gen_constants::c_l_instxoropint64
 instXorOpInt8 = gen_constants::c_l_instxoropint8
-instMaxInt16._lam_0 = gen_constants::d_l_instmaxint16_lam_0
-instMaxInt32._lam_0 = gen_constants::d_l_instmaxint32_lam_0
-instMaxInt64._lam_0 = gen_constants::d_l_instmaxint64_lam_0
-instMaxInt8._lam_0 = gen_constants::d_l_instmaxint8_lam_0
-instMaxISize._lam_0 = gen_constants::d_l_instmaxisize_lam_0
-instMinInt16._lam_0 = gen_constants::d_l_instminint16_lam_0
-instMinInt32._lam_0 = gen_constants::d_l_instminint32_lam_0
-instMinInt64._lam_0 = gen_constants::d_l_instminint64_lam_0
-instMinInt8._lam_0 = gen_constants::d_l_instminint8_lam_0
-instMinISize._lam_0 = gen_constants::d_l_instminisize_lam_0
 panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1 = gen_constants::c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1
 String.instInhabited = gen_constants::c_l_string_instinhabited
 String.instOfNatRaw = gen_constants::c_l_string_instofnatraw

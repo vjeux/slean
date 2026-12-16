@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6fed7014462fb0d7
+//! ports.txt fingerprint: bed562db856010dd
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -2362,6 +2362,25 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_bitvec_bootstrap = "Init.Data.BitVec.Bootstrap";
+    initializers runtime_initialize_Init_Data_BitVec_Bootstrap, meta_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
+    imports [
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Ext, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_TacticsExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_bool = "Init.Data.Bool";
     initializers runtime_initialize_Init_Data_Bool, meta_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
     imports [
@@ -2579,6 +2598,58 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_fin_bitwise = "Init.Data.Fin.Bitwise";
+    initializers runtime_initialize_Init_Data_Fin_Bitwise, meta_initialize_Init_Data_Fin_Bitwise, initialize_Init_Data_Fin_Bitwise;
+    imports [
+        Init_Data_Fin_Basic: runtime_initialize_Init_Data_Fin_Basic, initialize_Init_Data_Fin_Basic;
+        Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Fin_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_float = "Init.Data.Float";
+    initializers runtime_initialize_Init_Data_Float, meta_initialize_Init_Data_Float, initialize_Init_Data_Float;
+    imports [
+        Init_Data_Float_Float: runtime_initialize_Init_Data_Float_Float, initialize_Init_Data_Float_Float;
+        Init_Data_Float_Float32: runtime_initialize_Init_Data_Float_Float32, initialize_Init_Data_Float_Float32;
+        Init_Data_Float_Model: runtime_initialize_Init_Data_Float_Model, initialize_Init_Data_Float_Model;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float_Float, runtime_initialize_Init_Data_Float_Float32, runtime_initialize_Init_Data_Float_Model] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_float_model = "Init.Data.Float.Model";
+    initializers runtime_initialize_Init_Data_Float_Model, meta_initialize_Init_Data_Float_Model, initialize_Init_Data_Float_Model;
+    imports [
+        Init_Data_Float_Model_Format: runtime_initialize_Init_Data_Float_Model_Format, initialize_Init_Data_Float_Model_Format;
+        Init_Data_Float_Model_Unpacked: runtime_initialize_Init_Data_Float_Model_Unpacked, initialize_Init_Data_Float_Model_Unpacked;
+        Init_Data_Float_Model_Float: runtime_initialize_Init_Data_Float_Model_Float, initialize_Init_Data_Float_Model_Float;
+        Init_Data_Float_Model_Float32: runtime_initialize_Init_Data_Float_Model_Float32, initialize_Init_Data_Float_Model_Float32;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float_Model_Format, runtime_initialize_Init_Data_Float_Model_Unpacked, runtime_initialize_Init_Data_Float_Model_Float, runtime_initialize_Init_Data_Float_Model_Float32] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_float_model_float = "Init.Data.Float.Model.Float";
     initializers runtime_initialize_Init_Data_Float_Model_Float, meta_initialize_Init_Data_Float_Model_Float, initialize_Init_Data_Float_Model_Float;
     imports [
@@ -2590,14 +2661,8 @@ lean_obj::export! {
     forward [
         l_Float_Model_abs(u64) -> u64; // Float.Model.abs def (UInt64) : UInt64
         l_Float_Model_abs___boxed(O) -> O; // Float.Model.abs (boxed)
-        l_Float_Model_add(u64, u64) -> u64; // Float.Model.add def (UInt64, UInt64) : UInt64
-        l_Float_Model_add___boxed(O, O) -> O; // Float.Model.add (boxed)
-        l_Float_Model_beq(u64, u64) -> u8; // Float.Model.beq def (UInt64, UInt64) : UInt8
-        l_Float_Model_beq___boxed(O, O) -> O; // Float.Model.beq (boxed)
         l_Float_Model_compare(u64, u64) -> O; // Float.Model.compare def (UInt64, UInt64) : TObject
         l_Float_Model_compare___boxed(O, O) -> O; // Float.Model.compare (boxed)
-        l_Float_Model_div(u64, u64) -> u64; // Float.Model.div def (UInt64, UInt64) : UInt64
-        l_Float_Model_div___boxed(O, O) -> O; // Float.Model.div (boxed)
         l_Float_Model_fma(u64, u64, u64) -> u64; // Float.Model.fma def (UInt64, UInt64, UInt64) : UInt64
         l_Float_Model_fma___boxed(O, O, O) -> O; // Float.Model.fma (boxed)
         l_Float_Model_instDecidableLE(u64, u64) -> u8; // Float.Model.instDecidableLE def (UInt64, UInt64) : UInt8
@@ -2614,18 +2679,10 @@ lean_obj::export! {
         l_Float_Model_le___boxed(O, O) -> O; // Float.Model.le (boxed)
         l_Float_Model_lt(u64, u64) -> u8; // Float.Model.lt def (UInt64, UInt64) : UInt8
         l_Float_Model_lt___boxed(O, O) -> O; // Float.Model.lt (boxed)
-        l_Float_Model_maximum(u64, u64) -> u64; // Float.Model.maximum def (UInt64, UInt64) : UInt64
         l_Float_Model_maximumNumber(u64, u64) -> u64; // Float.Model.maximumNumber def (UInt64, UInt64) : UInt64
         l_Float_Model_maximumNumber___boxed(O, O) -> O; // Float.Model.maximumNumber (boxed)
-        l_Float_Model_maximum___boxed(O, O) -> O; // Float.Model.maximum (boxed)
-        l_Float_Model_minimum(u64, u64) -> u64; // Float.Model.minimum def (UInt64, UInt64) : UInt64
         l_Float_Model_minimumNumber(u64, u64) -> u64; // Float.Model.minimumNumber def (UInt64, UInt64) : UInt64
         l_Float_Model_minimumNumber___boxed(O, O) -> O; // Float.Model.minimumNumber (boxed)
-        l_Float_Model_minimum___boxed(O, O) -> O; // Float.Model.minimum (boxed)
-        l_Float_Model_mul(u64, u64) -> u64; // Float.Model.mul def (UInt64, UInt64) : UInt64
-        l_Float_Model_mul___boxed(O, O) -> O; // Float.Model.mul (boxed)
-        l_Float_Model_neg(u64) -> u64; // Float.Model.neg def (UInt64) : UInt64
-        l_Float_Model_neg___boxed(O) -> O; // Float.Model.neg (boxed)
         l_Float_Model_ofBits(u64) -> u64; // Float.Model.ofBits def (UInt64) : UInt64
         l_Float_Model_ofBits___boxed(O) -> O; // Float.Model.ofBits (boxed)
         l_Float_Model_ofISize(usize) -> u64; // Float.Model.ofISize def (USize) : UInt64
@@ -2654,8 +2711,6 @@ lean_obj::export! {
         l_Float_Model_ofUSize___boxed(O) -> O; // Float.Model.ofUSize (boxed)
         l_Float_Model_sqrt(u64) -> u64; // Float.Model.sqrt def (UInt64) : UInt64
         l_Float_Model_sqrt___boxed(O) -> O; // Float.Model.sqrt (boxed)
-        l_Float_Model_sub(u64, u64) -> u64; // Float.Model.sub def (UInt64, UInt64) : UInt64
-        l_Float_Model_sub___boxed(O, O) -> O; // Float.Model.sub (boxed)
         l_Float_Model_toISize(u64) -> usize; // Float.Model.toISize def (UInt64) : USize
         l_Float_Model_toISize___boxed(O) -> O; // Float.Model.toISize (boxed)
         l_Float_Model_toInt16(u64) -> u16; // Float.Model.toInt16 def (UInt64) : UInt16
@@ -2687,6 +2742,34 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float_Model_nan "Float.Model.nan" u64, constant l_Float_Model_inf "Float.Model.inf" u64, constant l_Float_Model_instLE "Float.Model.instLE", constant l_Float_Model_instLT "Float.Model.instLT", constant l_Float_Model_instInhabited "Float.Model.instInhabited" u64] meta [];
+    port "Float.Model.add" = crate::arith::init::data::float::model::float::add {
+        fn l_Float_Model_add(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_add___boxed;
+    }
+    port "Float.Model.beq" = crate::arith::init::data::float::model::float::beq {
+        fn l_Float_Model_beq(x0: u64, x1: u64) -> bool;
+        boxed l_Float_Model_beq___boxed;
+    }
+    port "Float.Model.div" = crate::arith::init::data::float::model::float::div {
+        fn l_Float_Model_div(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_div___boxed;
+    }
+    port "Float.Model.maximum" = crate::arith::init::data::float::model::float::maximum {
+        fn l_Float_Model_maximum(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_maximum___boxed;
+    }
+    port "Float.Model.minimum" = crate::arith::init::data::float::model::float::minimum {
+        fn l_Float_Model_minimum(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_minimum___boxed;
+    }
+    port "Float.Model.mul" = crate::arith::init::data::float::model::float::mul {
+        fn l_Float_Model_mul(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_mul___boxed;
+    }
+    port "Float.Model.neg" = crate::arith::init::data::float::model::float::neg {
+        fn l_Float_Model_neg(x0: u64) -> u64;
+        boxed l_Float_Model_neg___boxed;
+    }
     port "Float.Model.ofNat" = crate::arith::init::data::float::model::float::of_nat {
         fn l_Float_Model_ofNat(x0: lean_obj::Nat) -> u64;
         boxed l_Float_Model_ofNat___boxed;
@@ -2694,6 +2777,10 @@ lean_obj::export! {
     port "Float.Model.pack" = crate::arith::init::data::float::model::float::pack {
         fn l_Float_Model_pack(x0: &lean_types::init::data::float::model::unpacked::basic::UnpackedFloat) -> u64;
         boxed l_Float_Model_pack___boxed;
+    }
+    port "Float.Model.sub" = crate::arith::init::data::float::model::float::sub {
+        fn l_Float_Model_sub(x0: u64, x1: u64) -> u64;
+        boxed l_Float_Model_sub___boxed;
     }
     global l_Float_Model_inf: u64 = crate::gen_constants::c_l_float_model_inf;
     global l_Float_Model_instAdd = crate::gen_constants::c_l_float_model_instadd;
@@ -2722,14 +2809,8 @@ lean_obj::export! {
     forward [
         l_Float32_Model_abs(u32) -> u32; // Float32.Model.abs def (UInt32) : UInt32
         l_Float32_Model_abs___boxed(O) -> O; // Float32.Model.abs (boxed)
-        l_Float32_Model_add(u32, u32) -> u32; // Float32.Model.add def (UInt32, UInt32) : UInt32
-        l_Float32_Model_add___boxed(O, O) -> O; // Float32.Model.add (boxed)
-        l_Float32_Model_beq(u32, u32) -> u8; // Float32.Model.beq def (UInt32, UInt32) : UInt8
-        l_Float32_Model_beq___boxed(O, O) -> O; // Float32.Model.beq (boxed)
         l_Float32_Model_compare(u32, u32) -> O; // Float32.Model.compare def (UInt32, UInt32) : TObject
         l_Float32_Model_compare___boxed(O, O) -> O; // Float32.Model.compare (boxed)
-        l_Float32_Model_div(u32, u32) -> u32; // Float32.Model.div def (UInt32, UInt32) : UInt32
-        l_Float32_Model_div___boxed(O, O) -> O; // Float32.Model.div (boxed)
         l_Float32_Model_fma(u32, u32, u32) -> u32; // Float32.Model.fma def (UInt32, UInt32, UInt32) : UInt32
         l_Float32_Model_fma___boxed(O, O, O) -> O; // Float32.Model.fma (boxed)
         l_Float32_Model_instDecidableLE(u32, u32) -> u8; // Float32.Model.instDecidableLE def (UInt32, UInt32) : UInt8
@@ -2746,18 +2827,10 @@ lean_obj::export! {
         l_Float32_Model_le___boxed(O, O) -> O; // Float32.Model.le (boxed)
         l_Float32_Model_lt(u32, u32) -> u8; // Float32.Model.lt def (UInt32, UInt32) : UInt8
         l_Float32_Model_lt___boxed(O, O) -> O; // Float32.Model.lt (boxed)
-        l_Float32_Model_maximum(u32, u32) -> u32; // Float32.Model.maximum def (UInt32, UInt32) : UInt32
         l_Float32_Model_maximumNumber(u32, u32) -> u32; // Float32.Model.maximumNumber def (UInt32, UInt32) : UInt32
         l_Float32_Model_maximumNumber___boxed(O, O) -> O; // Float32.Model.maximumNumber (boxed)
-        l_Float32_Model_maximum___boxed(O, O) -> O; // Float32.Model.maximum (boxed)
-        l_Float32_Model_minimum(u32, u32) -> u32; // Float32.Model.minimum def (UInt32, UInt32) : UInt32
         l_Float32_Model_minimumNumber(u32, u32) -> u32; // Float32.Model.minimumNumber def (UInt32, UInt32) : UInt32
         l_Float32_Model_minimumNumber___boxed(O, O) -> O; // Float32.Model.minimumNumber (boxed)
-        l_Float32_Model_minimum___boxed(O, O) -> O; // Float32.Model.minimum (boxed)
-        l_Float32_Model_mul(u32, u32) -> u32; // Float32.Model.mul def (UInt32, UInt32) : UInt32
-        l_Float32_Model_mul___boxed(O, O) -> O; // Float32.Model.mul (boxed)
-        l_Float32_Model_neg(u32) -> u32; // Float32.Model.neg def (UInt32) : UInt32
-        l_Float32_Model_neg___boxed(O) -> O; // Float32.Model.neg (boxed)
         l_Float32_Model_ofBits(u32) -> u32; // Float32.Model.ofBits def (UInt32) : UInt32
         l_Float32_Model_ofBits___boxed(O) -> O; // Float32.Model.ofBits (boxed)
         l_Float32_Model_ofISize(usize) -> u32; // Float32.Model.ofISize def (USize) : UInt32
@@ -2786,8 +2859,6 @@ lean_obj::export! {
         l_Float32_Model_ofUSize___boxed(O) -> O; // Float32.Model.ofUSize (boxed)
         l_Float32_Model_sqrt(u32) -> u32; // Float32.Model.sqrt def (UInt32) : UInt32
         l_Float32_Model_sqrt___boxed(O) -> O; // Float32.Model.sqrt (boxed)
-        l_Float32_Model_sub(u32, u32) -> u32; // Float32.Model.sub def (UInt32, UInt32) : UInt32
-        l_Float32_Model_sub___boxed(O, O) -> O; // Float32.Model.sub (boxed)
         l_Float32_Model_toISize(u32) -> usize; // Float32.Model.toISize def (UInt32) : USize
         l_Float32_Model_toISize___boxed(O) -> O; // Float32.Model.toISize (boxed)
         l_Float32_Model_toInt16(u32) -> u16; // Float32.Model.toInt16 def (UInt32) : UInt16
@@ -2819,6 +2890,34 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Float32_Model_nan "Float32.Model.nan" u32, constant l_Float32_Model_inf "Float32.Model.inf" u32, constant l_Float32_Model_instLE "Float32.Model.instLE", constant l_Float32_Model_instLT "Float32.Model.instLT", constant l_Float32_Model_instInhabited "Float32.Model.instInhabited" u32] meta [];
+    port "Float32.Model.add" = crate::arith::init::data::float::model::float32::add {
+        fn l_Float32_Model_add(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_add___boxed;
+    }
+    port "Float32.Model.beq" = crate::arith::init::data::float::model::float32::beq {
+        fn l_Float32_Model_beq(x0: u32, x1: u32) -> bool;
+        boxed l_Float32_Model_beq___boxed;
+    }
+    port "Float32.Model.div" = crate::arith::init::data::float::model::float32::div {
+        fn l_Float32_Model_div(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_div___boxed;
+    }
+    port "Float32.Model.maximum" = crate::arith::init::data::float::model::float32::maximum {
+        fn l_Float32_Model_maximum(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_maximum___boxed;
+    }
+    port "Float32.Model.minimum" = crate::arith::init::data::float::model::float32::minimum {
+        fn l_Float32_Model_minimum(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_minimum___boxed;
+    }
+    port "Float32.Model.mul" = crate::arith::init::data::float::model::float32::mul {
+        fn l_Float32_Model_mul(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_mul___boxed;
+    }
+    port "Float32.Model.neg" = crate::arith::init::data::float::model::float32::neg {
+        fn l_Float32_Model_neg(x0: u32) -> u32;
+        boxed l_Float32_Model_neg___boxed;
+    }
     port "Float32.Model.ofNat" = crate::arith::init::data::float::model::float32::of_nat {
         fn l_Float32_Model_ofNat(x0: lean_obj::Nat) -> u32;
         boxed l_Float32_Model_ofNat___boxed;
@@ -2826,6 +2925,10 @@ lean_obj::export! {
     port "Float32.Model.pack" = crate::arith::init::data::float::model::float32::pack {
         fn l_Float32_Model_pack(x0: &lean_types::init::data::float::model::unpacked::basic::UnpackedFloat) -> u32;
         boxed l_Float32_Model_pack___boxed;
+    }
+    port "Float32.Model.sub" = crate::arith::init::data::float::model::float32::sub {
+        fn l_Float32_Model_sub(x0: u32, x1: u32) -> u32;
+        boxed l_Float32_Model_sub___boxed;
     }
     global l_Float32_Model_inf: u32 = crate::gen_constants::c_l_float32_model_inf;
     global l_Float32_Model_instAdd = crate::gen_constants::c_l_float32_model_instadd;
@@ -2875,6 +2978,48 @@ lean_obj::export! {
     global l_Float_Model_Format_binary64 = crate::gen_constants::c_l_float_model_format_binary64;
     global l_Float_Model_Format_he___autoParam = crate::gen_constants::c_l_float_model_format_he_autoparam;
     global l_Float_Model_Format_hm___autoParam = crate::gen_constants::c_l_float_model_format_hm_autoparam;
+}
+
+lean_obj::export! {
+    module init_data_float_model_format_valid = "Init.Data.Float.Model.Format.Valid";
+    initializers runtime_initialize_Init_Data_Float_Model_Format_Valid, meta_initialize_Init_Data_Float_Model_Format_Valid, initialize_Init_Data_Float_Model_Format_Valid;
+    imports [
+        Init_Data_Float_Model_Unpacked_Pack_Basic: runtime_initialize_Init_Data_Float_Model_Unpacked_Pack_Basic, initialize_Init_Data_Float_Model_Unpacked_Pack_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float_Model_Unpacked_Pack_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_float_model_unpacked_operations = "Init.Data.Float.Model.Unpacked.Operations";
+    initializers runtime_initialize_Init_Data_Float_Model_Unpacked_Operations, meta_initialize_Init_Data_Float_Model_Unpacked_Operations, initialize_Init_Data_Float_Model_Unpacked_Operations;
+    imports [
+        Init_Data_Float_Model_Unpacked_Operations_Add: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Add, initialize_Init_Data_Float_Model_Unpacked_Operations_Add;
+        Init_Data_Float_Model_Unpacked_Operations_Mul: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Mul, initialize_Init_Data_Float_Model_Unpacked_Operations_Mul;
+        Init_Data_Float_Model_Unpacked_Operations_Sub: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sub, initialize_Init_Data_Float_Model_Unpacked_Operations_Sub;
+        Init_Data_Float_Model_Unpacked_Operations_Div: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Div, initialize_Init_Data_Float_Model_Unpacked_Operations_Div;
+        Init_Data_Float_Model_Unpacked_Operations_Sqrt: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sqrt, initialize_Init_Data_Float_Model_Unpacked_Operations_Sqrt;
+        Init_Data_Float_Model_Unpacked_Operations_Fma: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Fma, initialize_Init_Data_Float_Model_Unpacked_Operations_Fma;
+        Init_Data_Float_Model_Unpacked_Operations_Compare: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Compare, initialize_Init_Data_Float_Model_Unpacked_Operations_Compare;
+        Init_Data_Float_Model_Unpacked_Operations_MinMax: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_MinMax, initialize_Init_Data_Float_Model_Unpacked_Operations_MinMax;
+        Init_Data_Float_Model_Unpacked_Operations_Sign: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sign, initialize_Init_Data_Float_Model_Unpacked_Operations_Sign;
+        Init_Data_Float_Model_Unpacked_Operations_Status: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Status, initialize_Init_Data_Float_Model_Unpacked_Operations_Status;
+        Init_Data_Float_Model_Unpacked_Operations_OfNat: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_OfNat, initialize_Init_Data_Float_Model_Unpacked_Operations_OfNat;
+        Init_Data_Float_Model_Unpacked_Operations_ToNat: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_ToNat, initialize_Init_Data_Float_Model_Unpacked_Operations_ToNat;
+        Init_Data_Float_Model_Unpacked_Operations_OfScientific: runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_OfScientific, initialize_Init_Data_Float_Model_Unpacked_Operations_OfScientific;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Add, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Mul, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sub, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Div, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sqrt, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Fma, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Compare, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_MinMax, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Sign, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_Status, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_OfNat, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_ToNat, runtime_initialize_Init_Data_Float_Model_Unpacked_Operations_OfScientific] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -2964,6 +3109,22 @@ lean_obj::export! {
         fn l_Float_Model_UnpackedFloat_packedNaN(x0: &lean_types::init::data::float::model::format::basic::Format) -> lean_types::init::prelude::BitVec;
         boxed l_Float_Model_UnpackedFloat_packedNaN___boxed;
     }
+}
+
+lean_obj::export! {
+    module init_data_float_model_unpacked_pack_lemmas = "Init.Data.Float.Model.Unpacked.Pack.Lemmas";
+    initializers runtime_initialize_Init_Data_Float_Model_Unpacked_Pack_Lemmas, meta_initialize_Init_Data_Float_Model_Unpacked_Pack_Lemmas, initialize_Init_Data_Float_Model_Unpacked_Pack_Lemmas;
+    imports [
+        Init_Data_Float_Model_Unpacked_Pack_Basic: runtime_initialize_Init_Data_Float_Model_Unpacked_Pack_Basic, initialize_Init_Data_Float_Model_Unpacked_Pack_Basic;
+        Init_Data_Float_Model_Format_Valid: runtime_initialize_Init_Data_Float_Model_Format_Valid, initialize_Init_Data_Float_Model_Format_Valid;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float_Model_Unpacked_Pack_Basic, runtime_initialize_Init_Data_Float_Model_Format_Valid] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -3519,6 +3680,24 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_int_divmod = "Init.Data.Int.DivMod";
+    initializers runtime_initialize_Init_Data_Int_DivMod, meta_initialize_Init_Data_Int_DivMod, initialize_Init_Data_Int_DivMod;
+    imports [
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_Data_Int_DivMod_Bootstrap: runtime_initialize_Init_Data_Int_DivMod_Bootstrap, initialize_Init_Data_Int_DivMod_Bootstrap;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_DivMod_Pow: runtime_initialize_Init_Data_Int_DivMod_Pow, initialize_Init_Data_Int_DivMod_Pow;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_DivMod_Bootstrap, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_DivMod_Pow] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_int_divmod_basic = "Init.Data.Int.DivMod.Basic";
     initializers runtime_initialize_Init_Data_Int_DivMod_Basic, meta_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
     imports [
@@ -3557,6 +3736,81 @@ lean_obj::export! {
     }
     global l_Int_instDiv = crate::gen_constants::c_l_int_instdiv;
     global l_Int_instMod = crate::gen_constants::c_l_int_instmod;
+}
+
+lean_obj::export! {
+    module init_data_int_divmod_bootstrap = "Init.Data.Int.DivMod.Bootstrap";
+    initializers runtime_initialize_Init_Data_Int_DivMod_Bootstrap, meta_initialize_Init_Data_Int_DivMod_Bootstrap, initialize_Init_Data_Int_DivMod_Bootstrap;
+    imports [
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Nat_Div_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Data_Nat_Dvd, runtime_initialize_Init_RCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_int_divmod_pow = "Init.Data.Int.DivMod.Pow";
+    initializers runtime_initialize_Init_Data_Int_DivMod_Pow, meta_initialize_Init_Data_Int_DivMod_Pow, initialize_Init_Data_Int_DivMod_Pow;
+    imports [
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_DivMod_Bootstrap: runtime_initialize_Init_Data_Int_DivMod_Bootstrap, initialize_Init_Data_Int_DivMod_Bootstrap;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_DivMod_Bootstrap, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_RCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_int_lemmas = "Init.Data.Int.Lemmas";
+    initializers runtime_initialize_Init_Data_Int_Lemmas, meta_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+    imports [
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_PropLemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_int_lemmasaux = "Init.Data.Int.LemmasAux";
+    initializers runtime_initialize_Init_Data_Int_LemmasAux, meta_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+    imports [
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Omega] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -3720,6 +3974,48 @@ lean_obj::export! {
         boxed l_Int_Internal_Linear_cdiv___boxed;
     }
     global l_Int_Internal_Linear_hugeFuel = crate::gen_constants::c_l_int_internal_linear_hugefuel;
+}
+
+lean_obj::export! {
+    module init_data_int_order = "Init.Data.Int.Order";
+    initializers runtime_initialize_Init_Data_Int_Order, meta_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+    imports [
+        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
+        Init_Data_Order_Classes: runtime_initialize_Init_Data_Order_Classes, initialize_Init_Data_Order_Classes;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Order_Lemmas, runtime_initialize_Init_Data_Order_Classes, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Int_instTransLe "Int.instTransLe", constant l_Int_instTransLtLe "Int.instTransLtLe", constant l_Int_instTransLeLt "Int.instTransLeLt", constant l_Int_instTransLt "Int.instTransLt"] meta [];
+    global l_Int_instTransLe = crate::gen_constants::c_l_int_insttransle;
+    global l_Int_instTransLeLt = crate::gen_constants::c_l_int_insttranslelt;
+    global l_Int_instTransLt = crate::gen_constants::c_l_int_insttranslt;
+    global l_Int_instTransLtLe = crate::gen_constants::c_l_int_insttransltle;
+}
+
+lean_obj::export! {
+    module init_data_int_pow = "Init.Data.Int.Pow";
+    initializers runtime_initialize_Init_Data_Int_Pow, meta_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+    imports [
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -4266,8 +4562,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_SimpLemmas, runtime_initialize_Init_Data_NeZero, runtime_initialize_Init_Grind_Tactics] meta [];
     forward [
-        l_Nat_blt(O, O) -> u8; // Nat.blt def (@& TObject, @& TObject) : UInt8
-        l_Nat_blt___boxed(O, O) -> O; // Nat.blt (boxed)
         l_Nat_casesAuxOn(O, O, O, O) -> O; // Nat.casesAuxOn def (Erased, @& TObject, @& TObject, TObject) : TObject
         l_Nat_casesAuxOn___boxed(O, O, O, O) -> O; // Nat.casesAuxOn (boxed)
         l_Nat_casesAuxOn___redArg(O, O, O) -> O; // Nat.casesAuxOn._redArg def (@& TObject, @& TObject, TObject) : TObject
@@ -4295,6 +4589,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Nat_instTransLt "Nat.instTransLt", constant l_Nat_instTransLe "Nat.instTransLe", constant l_Nat_instTransLtLe "Nat.instTransLtLe", constant l_Nat_instTransLeLt "Nat.instTransLeLt"] meta [];
+    port "Nat.blt" = crate::arith::init::data::nat::basic::blt {
+        fn l_Nat_blt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
+        boxed l_Nat_blt___boxed;
+    }
     port "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop" = crate::arith::init::data::nat::basic::repeat_tr_loop {
         fn l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Nat, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l___private_Init_Data_Nat_Basic_0__Nat_repeatTR_loop___redArg(x1, x2, x3);
@@ -4304,6 +4602,22 @@ lean_obj::export! {
     global l_Nat_instTransLeLt = crate::gen_constants::c_l_nat_insttranslelt;
     global l_Nat_instTransLt = crate::gen_constants::c_l_nat_insttranslt;
     global l_Nat_instTransLtLe = crate::gen_constants::c_l_nat_insttransltle;
+}
+
+lean_obj::export! {
+    module init_data_nat_bitwise = "Init.Data.Nat.Bitwise";
+    initializers runtime_initialize_Init_Data_Nat_Bitwise, meta_initialize_Init_Data_Nat_Bitwise, initialize_Init_Data_Nat_Bitwise;
+    imports [
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_Data_Nat_Bitwise_Lemmas: runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -4343,6 +4657,51 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_nat_bitwise_lemmas = "Init.Data.Nat.Bitwise.Lemmas";
+    initializers runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, meta_initialize_Init_Data_Nat_Bitwise_Lemmas, initialize_Init_Data_Nat_Bitwise_Lemmas;
+    imports [
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_Nat_Log2: runtime_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases, runtime_initialize_Init_TacticsExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [constant l_Nat_bitwise__div__two__pow___auto__9 "Nat.bitwise_div_two_pow._auto_9", constant l_Nat_bitwise__mod__two__pow___auto__9 "Nat.bitwise_mod_two_pow._auto_9", constant l_Nat_bitwise__mul__two__pow___auto__9 "Nat.bitwise_mul_two_pow._auto_9", constant l_Nat_shiftLeft__bitwise__distrib___auto__5 "Nat.shiftLeft_bitwise_distrib._auto_5", constant l_Nat_shiftRight__bitwise__distrib___auto__5 "Nat.shiftRight_bitwise_distrib._auto_5"];
+    global l_Nat_bitwise__div__two__pow___auto__9 = crate::gen_constants::c_l_nat_bitwise_div_two_pow_auto_9;
+    global l_Nat_bitwise__mod__two__pow___auto__9 = crate::gen_constants::c_l_nat_bitwise_mod_two_pow_auto_9;
+    global l_Nat_bitwise__mul__two__pow___auto__9 = crate::gen_constants::c_l_nat_bitwise_mul_two_pow_auto_9;
+    global l_Nat_shiftLeft__bitwise__distrib___auto__5 = crate::gen_constants::c_l_nat_shiftleft_bitwise_distrib_auto_5;
+    global l_Nat_shiftRight__bitwise__distrib___auto__5 = crate::gen_constants::c_l_nat_shiftright_bitwise_distrib_auto_5;
+}
+
+lean_obj::export! {
+    module init_data_nat_compare = "Init.Data.Nat.Compare";
+    initializers runtime_initialize_Init_Data_Nat_Compare, meta_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
+    imports [
+        Init_Data_Order_ClassesExtra: runtime_initialize_Init_Data_Order_ClassesExtra, initialize_Init_Data_Order_ClassesExtra;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Order_ClassesExtra, runtime_initialize_Init_Data_Ord_Basic] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_nat_div_basic = "Init.Data.Nat.Div.Basic";
     initializers runtime_initialize_Init_Data_Nat_Div_Basic, meta_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
     imports [
@@ -4368,6 +4727,28 @@ lean_obj::export! {
         red_arg l_Nat_mod_inductionOn___redArg(x1, x2, x3, x4);
     }
     global l_Nat_instDvd = crate::gen_constants::c_l_nat_instdvd;
+}
+
+lean_obj::export! {
+    module init_data_nat_div_lemmas = "Init.Data.Nat.Div.Lemmas";
+    initializers runtime_initialize_Init_Data_Nat_Div_Lemmas, meta_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
+    imports [
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Data_Nat_Simproc: runtime_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Dvd, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Simproc, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -4574,6 +4955,84 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_nat_log2 = "Init.Data.Nat.Log2";
+    initializers runtime_initialize_Init_Data_Nat_Log2, meta_initialize_Init_Data_Nat_Log2, initialize_Init_Data_Nat_Log2;
+    imports [
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Div_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_WFTactics] meta [];
+    forward [
+    ];
+    extern_boxed [
+        l_Nat_log2___boxed = lean_nat_log2(O borrowed) -> O; // Nat.log2 (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_nat_minmax = "Init.Data.Nat.MinMax";
+    initializers runtime_initialize_Init_Data_Nat_MinMax, meta_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
+    imports [
+        Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_PropLemmas: runtime_initialize_Init_PropLemmas, initialize_Init_PropLemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_PropLemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_nat_order = "Init.Data.Nat.Order";
+    initializers runtime_initialize_Init_Data_Nat_Order, meta_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
+    imports [
+        Init_Data_Nat_Basic: runtime_initialize_Init_Data_Nat_Basic, initialize_Init_Data_Nat_Basic;
+        Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
+        Init_Data_Order_Classes: runtime_initialize_Init_Data_Order_Classes, initialize_Init_Data_Order_Classes;
+        Init_Data_Order_Factories: runtime_initialize_Init_Data_Order_Factories, initialize_Init_Data_Order_Factories;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Basic, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Data_Order_Classes, runtime_initialize_Init_Data_Order_Factories, runtime_initialize_Init_NotationExtra] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_nat_powmod = "Init.Data.Nat.PowMod";
+    initializers runtime_initialize_Init_Data_Nat_PowMod, meta_initialize_Init_Data_Nat_PowMod, initialize_Init_Data_Nat_PowMod;
+    imports [
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_WFTactics: runtime_initialize_Init_WFTactics, initialize_Init_WFTactics;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases, runtime_initialize_Init_WFTactics] meta [];
+    forward [
+    ];
+    extern_boxed [
+        l_Nat_powMod___boxed = lean_nat_powmod(O borrowed, O borrowed, O borrowed) -> O; // Nat.powMod (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_nat_power2_basic = "Init.Data.Nat.Power2.Basic";
     initializers runtime_initialize_Init_Data_Nat_Power2_Basic, meta_initialize_Init_Data_Nat_Power2_Basic, initialize_Init_Data_Nat_Power2_Basic;
     imports [
@@ -4598,6 +5057,42 @@ lean_obj::export! {
         boxed l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___boxed;
         red_arg l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___redArg(x0 borrowed, x1) boxed l___private_Init_Data_Nat_Power2_Basic_0__Nat_nextPowerOfTwo_go___redArg___boxed;
     }
+}
+
+lean_obj::export! {
+    module init_data_nat_power2_lemmas = "Init.Data.Nat.Power2.Lemmas";
+    initializers runtime_initialize_Init_Data_Nat_Power2_Lemmas, meta_initialize_Init_Data_Nat_Power2_Lemmas, initialize_Init_Data_Nat_Power2_Lemmas;
+    imports [
+        Init_Data_Nat_Power2_Basic: runtime_initialize_Init_Data_Nat_Power2_Basic, initialize_Init_Data_Nat_Power2_Basic;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Power2_Basic, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_nat_simproc = "Init.Data.Nat.Simproc";
+    initializers runtime_initialize_Init_Data_Nat_Simproc, meta_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
+    imports [
+        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
+        Init_Data_Bool: runtime_initialize_Init_Data_Bool, initialize_Init_Data_Bool;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -4953,6 +5448,22 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module init_data_rat = "Init.Data.Rat";
+    initializers runtime_initialize_Init_Data_Rat, meta_initialize_Init_Data_Rat, initialize_Init_Data_Rat;
+    imports [
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Data_Rat_Lemmas: runtime_initialize_Init_Data_Rat_Lemmas, initialize_Init_Data_Rat_Lemmas;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Data_Rat_Lemmas] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module init_data_rat_basic = "Init.Data.Rat.Basic";
     initializers runtime_initialize_Init_Data_Rat_Basic, meta_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
     imports [
@@ -4984,8 +5495,6 @@ lean_obj::export! {
         l_Rat_maybeNormalize___redArg(O, O, O) -> O; // Rat.maybeNormalize._redArg def (TObject, TObject, TObject) : Object
         l_Rat_normalize(O, O, O) -> O; // Rat.normalize def (TObject, TObject, Erased) : Object
         l_Rat_normalize___redArg(O, O) -> O; // Rat.normalize._redArg def (TObject, TObject) : Object
-        l_Rat_ofScientific(O, u8, O) -> O; // Rat.ofScientific def (TObject, UInt8, @& TObject) : Object
-        l_Rat_ofScientific___boxed(O, O, O) -> O; // Rat.ofScientific (boxed)
         l_instDecidableEqRat(O, O) -> u8; // instDecidableEqRat def (@& Object, @& Object) : UInt8
         l_instDecidableEqRat___boxed(O, O) -> O; // instDecidableEqRat (boxed)
     ];
@@ -5035,6 +5544,10 @@ lean_obj::export! {
     }
     port "Rat.neg" = crate::arith::init::data::rat::basic::neg {
         fn l_Rat_neg(x0: lean_types::init::data::rat::basic::Rat) -> lean_types::init::data::rat::basic::Rat;
+    }
+    port "Rat.ofScientific" = crate::arith::init::data::rat::basic::of_scientific {
+        fn l_Rat_ofScientific(x0: lean_obj::Nat, x1: bool, x2: &lean_obj::Nat) -> lean_types::init::data::rat::basic::Rat;
+        boxed l_Rat_ofScientific___boxed;
     }
     port "Rat.ofInt" = crate::arith::init::data::rat::basic::of_int {
         fn l_Rat_ofInt(x0: lean_obj::Int) -> lean_types::init::data::rat::basic::Rat;
@@ -5309,25 +5822,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_ToString_Extra] meta [];
     forward [
-        l_Bool_toISize___boxed(O) -> O; // Bool.toISize (boxed)
-        l_Bool_toInt16___boxed(O) -> O; // Bool.toInt16 (boxed)
-        l_Bool_toInt32___boxed(O) -> O; // Bool.toInt32 (boxed)
-        l_Bool_toInt64___boxed(O) -> O; // Bool.toInt64 (boxed)
-        l_Bool_toInt8___boxed(O) -> O; // Bool.toInt8 (boxed)
-        l_ISize_abs___boxed(O) -> O; // ISize.abs (boxed)
-        l_ISize_add___boxed(O, O) -> O; // ISize.add (boxed)
-        l_ISize_complement___boxed(O) -> O; // ISize.complement (boxed)
-        l_ISize_decEq___boxed(O, O) -> O; // ISize.decEq (boxed)
-        l_ISize_decLe___boxed(O, O) -> O; // ISize.decLe (boxed)
-        l_ISize_decLt___boxed(O, O) -> O; // ISize.decLt (boxed)
-        l_ISize_div___boxed(O, O) -> O; // ISize.div (boxed)
         l_ISize_instOfNat(O) -> usize; // ISize.instOfNat def (@& TObject) : USize
         l_ISize_instOfNat___boxed(O) -> O; // ISize.instOfNat (boxed)
-        l_ISize_land___boxed(O, O) -> O; // ISize.land (boxed)
-        l_ISize_lor___boxed(O, O) -> O; // ISize.lor (boxed)
-        l_ISize_mod___boxed(O, O) -> O; // ISize.mod (boxed)
-        l_ISize_mul___boxed(O, O) -> O; // ISize.mul (boxed)
-        l_ISize_neg___boxed(O) -> O; // ISize.neg (boxed)
         l_ISize_ofBitVec(O) -> usize; // ISize.ofBitVec def (TObject) : USize
         l_ISize_ofBitVec___boxed(O) -> O; // ISize.ofBitVec (boxed)
         l_ISize_ofIntClamp(O) -> usize; // ISize.ofIntClamp def (@& TObject) : USize
@@ -5338,11 +5834,6 @@ lean_obj::export! {
         l_ISize_ofIntLE___redArg___boxed(O) -> O; // ISize.ofIntLE._redArg (boxed)
         l_ISize_ofIntTruncate(O) -> usize; // ISize.ofIntTruncate def (@& TObject) : USize
         l_ISize_ofIntTruncate___boxed(O) -> O; // ISize.ofIntTruncate (boxed)
-        l_ISize_pow(usize, O) -> usize; // ISize.pow def (USize, @& TObject) : USize
-        l_ISize_pow___boxed(O, O) -> O; // ISize.pow (boxed)
-        l_ISize_shiftLeft___boxed(O, O) -> O; // ISize.shiftLeft (boxed)
-        l_ISize_shiftRight___boxed(O, O) -> O; // ISize.shiftRight (boxed)
-        l_ISize_sub___boxed(O, O) -> O; // ISize.sub (boxed)
         l_ISize_toBitVec(usize) -> O; // ISize.toBitVec def (USize) : TObject
         l_ISize_toBitVec32(usize, O) -> O; // ISize.toBitVec32 def (USize, Erased) : TObject
         l_ISize_toBitVec32___boxed(O, O) -> O; // ISize.toBitVec32 (boxed)
@@ -5353,27 +5844,10 @@ lean_obj::export! {
         l_ISize_toBitVec64___redArg(usize) -> O; // ISize.toBitVec64._redArg def (USize) : TObject
         l_ISize_toBitVec64___redArg___boxed(O) -> O; // ISize.toBitVec64._redArg (boxed)
         l_ISize_toBitVec___boxed(O) -> O; // ISize.toBitVec (boxed)
-        l_ISize_toInt16___boxed(O) -> O; // ISize.toInt16 (boxed)
-        l_ISize_toInt32___boxed(O) -> O; // ISize.toInt32 (boxed)
-        l_ISize_toInt64___boxed(O) -> O; // ISize.toInt64 (boxed)
-        l_ISize_toInt8___boxed(O) -> O; // ISize.toInt8 (boxed)
         l_ISize_toNatClampNeg(usize) -> O; // ISize.toNatClampNeg def (USize) : TObject
         l_ISize_toNatClampNeg___boxed(O) -> O; // ISize.toNatClampNeg (boxed)
-        l_ISize_xor___boxed(O, O) -> O; // ISize.xor (boxed)
-        l_Int16_abs___boxed(O) -> O; // Int16.abs (boxed)
-        l_Int16_add___boxed(O, O) -> O; // Int16.add (boxed)
-        l_Int16_complement___boxed(O) -> O; // Int16.complement (boxed)
-        l_Int16_decEq___boxed(O, O) -> O; // Int16.decEq (boxed)
-        l_Int16_decLe___boxed(O, O) -> O; // Int16.decLe (boxed)
-        l_Int16_decLt___boxed(O, O) -> O; // Int16.decLt (boxed)
-        l_Int16_div___boxed(O, O) -> O; // Int16.div (boxed)
         l_Int16_instOfNat(O) -> u16; // Int16.instOfNat def (@& TObject) : UInt16
         l_Int16_instOfNat___boxed(O) -> O; // Int16.instOfNat (boxed)
-        l_Int16_land___boxed(O, O) -> O; // Int16.land (boxed)
-        l_Int16_lor___boxed(O, O) -> O; // Int16.lor (boxed)
-        l_Int16_mod___boxed(O, O) -> O; // Int16.mod (boxed)
-        l_Int16_mul___boxed(O, O) -> O; // Int16.mul (boxed)
-        l_Int16_neg___boxed(O) -> O; // Int16.neg (boxed)
         l_Int16_ofBitVec(O) -> u16; // Int16.ofBitVec def (TObject) : UInt16
         l_Int16_ofBitVec___boxed(O) -> O; // Int16.ofBitVec (boxed)
         l_Int16_ofIntClamp(O) -> u16; // Int16.ofIntClamp def (@& TObject) : UInt16
@@ -5384,32 +5858,12 @@ lean_obj::export! {
         l_Int16_ofIntLE___redArg___boxed(O) -> O; // Int16.ofIntLE._redArg (boxed)
         l_Int16_ofIntTruncate(O) -> u16; // Int16.ofIntTruncate def (@& TObject) : UInt16
         l_Int16_ofIntTruncate___boxed(O) -> O; // Int16.ofIntTruncate (boxed)
-        l_Int16_shiftLeft___boxed(O, O) -> O; // Int16.shiftLeft (boxed)
-        l_Int16_shiftRight___boxed(O, O) -> O; // Int16.shiftRight (boxed)
-        l_Int16_sub___boxed(O, O) -> O; // Int16.sub (boxed)
         l_Int16_toBitVec(u16) -> O; // Int16.toBitVec def (UInt16) : TObject
         l_Int16_toBitVec___boxed(O) -> O; // Int16.toBitVec (boxed)
-        l_Int16_toISize___boxed(O) -> O; // Int16.toISize (boxed)
-        l_Int16_toInt32___boxed(O) -> O; // Int16.toInt32 (boxed)
-        l_Int16_toInt64___boxed(O) -> O; // Int16.toInt64 (boxed)
-        l_Int16_toInt8___boxed(O) -> O; // Int16.toInt8 (boxed)
         l_Int16_toNatClampNeg(u16) -> O; // Int16.toNatClampNeg def (UInt16) : TObject
         l_Int16_toNatClampNeg___boxed(O) -> O; // Int16.toNatClampNeg (boxed)
-        l_Int16_xor___boxed(O, O) -> O; // Int16.xor (boxed)
-        l_Int32_abs___boxed(O) -> O; // Int32.abs (boxed)
-        l_Int32_add___boxed(O, O) -> O; // Int32.add (boxed)
-        l_Int32_complement___boxed(O) -> O; // Int32.complement (boxed)
-        l_Int32_decEq___boxed(O, O) -> O; // Int32.decEq (boxed)
-        l_Int32_decLe___boxed(O, O) -> O; // Int32.decLe (boxed)
-        l_Int32_decLt___boxed(O, O) -> O; // Int32.decLt (boxed)
-        l_Int32_div___boxed(O, O) -> O; // Int32.div (boxed)
         l_Int32_instOfNat(O) -> u32; // Int32.instOfNat def (@& TObject) : UInt32
         l_Int32_instOfNat___boxed(O) -> O; // Int32.instOfNat (boxed)
-        l_Int32_land___boxed(O, O) -> O; // Int32.land (boxed)
-        l_Int32_lor___boxed(O, O) -> O; // Int32.lor (boxed)
-        l_Int32_mod___boxed(O, O) -> O; // Int32.mod (boxed)
-        l_Int32_mul___boxed(O, O) -> O; // Int32.mul (boxed)
-        l_Int32_neg___boxed(O) -> O; // Int32.neg (boxed)
         l_Int32_ofBitVec(O) -> u32; // Int32.ofBitVec def (TObject) : UInt32
         l_Int32_ofBitVec___boxed(O) -> O; // Int32.ofBitVec (boxed)
         l_Int32_ofIntClamp(O) -> u32; // Int32.ofIntClamp def (@& TObject) : UInt32
@@ -5420,32 +5874,12 @@ lean_obj::export! {
         l_Int32_ofIntLE___redArg___boxed(O) -> O; // Int32.ofIntLE._redArg (boxed)
         l_Int32_ofIntTruncate(O) -> u32; // Int32.ofIntTruncate def (@& TObject) : UInt32
         l_Int32_ofIntTruncate___boxed(O) -> O; // Int32.ofIntTruncate (boxed)
-        l_Int32_shiftLeft___boxed(O, O) -> O; // Int32.shiftLeft (boxed)
-        l_Int32_shiftRight___boxed(O, O) -> O; // Int32.shiftRight (boxed)
-        l_Int32_sub___boxed(O, O) -> O; // Int32.sub (boxed)
         l_Int32_toBitVec(u32) -> O; // Int32.toBitVec def (UInt32) : TObject
         l_Int32_toBitVec___boxed(O) -> O; // Int32.toBitVec (boxed)
-        l_Int32_toISize___boxed(O) -> O; // Int32.toISize (boxed)
-        l_Int32_toInt16___boxed(O) -> O; // Int32.toInt16 (boxed)
-        l_Int32_toInt64___boxed(O) -> O; // Int32.toInt64 (boxed)
-        l_Int32_toInt8___boxed(O) -> O; // Int32.toInt8 (boxed)
         l_Int32_toNatClampNeg(u32) -> O; // Int32.toNatClampNeg def (UInt32) : TObject
         l_Int32_toNatClampNeg___boxed(O) -> O; // Int32.toNatClampNeg (boxed)
-        l_Int32_xor___boxed(O, O) -> O; // Int32.xor (boxed)
-        l_Int64_abs___boxed(O) -> O; // Int64.abs (boxed)
-        l_Int64_add___boxed(O, O) -> O; // Int64.add (boxed)
-        l_Int64_complement___boxed(O) -> O; // Int64.complement (boxed)
-        l_Int64_decEq___boxed(O, O) -> O; // Int64.decEq (boxed)
-        l_Int64_decLe___boxed(O, O) -> O; // Int64.decLe (boxed)
-        l_Int64_decLt___boxed(O, O) -> O; // Int64.decLt (boxed)
-        l_Int64_div___boxed(O, O) -> O; // Int64.div (boxed)
         l_Int64_instOfNat(O) -> u64; // Int64.instOfNat def (@& TObject) : UInt64
         l_Int64_instOfNat___boxed(O) -> O; // Int64.instOfNat (boxed)
-        l_Int64_land___boxed(O, O) -> O; // Int64.land (boxed)
-        l_Int64_lor___boxed(O, O) -> O; // Int64.lor (boxed)
-        l_Int64_mod___boxed(O, O) -> O; // Int64.mod (boxed)
-        l_Int64_mul___boxed(O, O) -> O; // Int64.mul (boxed)
-        l_Int64_neg___boxed(O) -> O; // Int64.neg (boxed)
         l_Int64_ofBitVec(O) -> u64; // Int64.ofBitVec def (TObject) : UInt64
         l_Int64_ofBitVec___boxed(O) -> O; // Int64.ofBitVec (boxed)
         l_Int64_ofIntClamp(O) -> u64; // Int64.ofIntClamp def (@& TObject) : UInt64
@@ -5456,32 +5890,12 @@ lean_obj::export! {
         l_Int64_ofIntLE___redArg___boxed(O) -> O; // Int64.ofIntLE._redArg (boxed)
         l_Int64_ofIntTruncate(O) -> u64; // Int64.ofIntTruncate def (@& TObject) : UInt64
         l_Int64_ofIntTruncate___boxed(O) -> O; // Int64.ofIntTruncate (boxed)
-        l_Int64_shiftLeft___boxed(O, O) -> O; // Int64.shiftLeft (boxed)
-        l_Int64_shiftRight___boxed(O, O) -> O; // Int64.shiftRight (boxed)
-        l_Int64_sub___boxed(O, O) -> O; // Int64.sub (boxed)
         l_Int64_toBitVec(u64) -> O; // Int64.toBitVec def (UInt64) : TObject
         l_Int64_toBitVec___boxed(O) -> O; // Int64.toBitVec (boxed)
-        l_Int64_toISize___boxed(O) -> O; // Int64.toISize (boxed)
-        l_Int64_toInt16___boxed(O) -> O; // Int64.toInt16 (boxed)
-        l_Int64_toInt32___boxed(O) -> O; // Int64.toInt32 (boxed)
-        l_Int64_toInt8___boxed(O) -> O; // Int64.toInt8 (boxed)
         l_Int64_toNatClampNeg(u64) -> O; // Int64.toNatClampNeg def (UInt64) : TObject
         l_Int64_toNatClampNeg___boxed(O) -> O; // Int64.toNatClampNeg (boxed)
-        l_Int64_xor___boxed(O, O) -> O; // Int64.xor (boxed)
-        l_Int8_abs___boxed(O) -> O; // Int8.abs (boxed)
-        l_Int8_add___boxed(O, O) -> O; // Int8.add (boxed)
-        l_Int8_complement___boxed(O) -> O; // Int8.complement (boxed)
-        l_Int8_decEq___boxed(O, O) -> O; // Int8.decEq (boxed)
-        l_Int8_decLe___boxed(O, O) -> O; // Int8.decLe (boxed)
-        l_Int8_decLt___boxed(O, O) -> O; // Int8.decLt (boxed)
-        l_Int8_div___boxed(O, O) -> O; // Int8.div (boxed)
         l_Int8_instOfNat(O) -> u8; // Int8.instOfNat def (@& TObject) : UInt8
         l_Int8_instOfNat___boxed(O) -> O; // Int8.instOfNat (boxed)
-        l_Int8_land___boxed(O, O) -> O; // Int8.land (boxed)
-        l_Int8_lor___boxed(O, O) -> O; // Int8.lor (boxed)
-        l_Int8_mod___boxed(O, O) -> O; // Int8.mod (boxed)
-        l_Int8_mul___boxed(O, O) -> O; // Int8.mul (boxed)
-        l_Int8_neg___boxed(O) -> O; // Int8.neg (boxed)
         l_Int8_ofBitVec(O) -> u8; // Int8.ofBitVec def (TObject) : UInt8
         l_Int8_ofBitVec___boxed(O) -> O; // Int8.ofBitVec (boxed)
         l_Int8_ofIntClamp(O) -> u8; // Int8.ofIntClamp def (@& TObject) : UInt8
@@ -5492,18 +5906,10 @@ lean_obj::export! {
         l_Int8_ofIntLE___redArg___boxed(O) -> O; // Int8.ofIntLE._redArg (boxed)
         l_Int8_ofIntTruncate(O) -> u8; // Int8.ofIntTruncate def (@& TObject) : UInt8
         l_Int8_ofIntTruncate___boxed(O) -> O; // Int8.ofIntTruncate (boxed)
-        l_Int8_shiftLeft___boxed(O, O) -> O; // Int8.shiftLeft (boxed)
-        l_Int8_shiftRight___boxed(O, O) -> O; // Int8.shiftRight (boxed)
-        l_Int8_sub___boxed(O, O) -> O; // Int8.sub (boxed)
         l_Int8_toBitVec(u8) -> O; // Int8.toBitVec def (UInt8) : TObject
         l_Int8_toBitVec___boxed(O) -> O; // Int8.toBitVec (boxed)
-        l_Int8_toISize___boxed(O) -> O; // Int8.toISize (boxed)
-        l_Int8_toInt16___boxed(O) -> O; // Int8.toInt16 (boxed)
-        l_Int8_toInt32___boxed(O) -> O; // Int8.toInt32 (boxed)
-        l_Int8_toInt64___boxed(O) -> O; // Int8.toInt64 (boxed)
         l_Int8_toNatClampNeg(u8) -> O; // Int8.toNatClampNeg def (UInt8) : TObject
         l_Int8_toNatClampNeg___boxed(O) -> O; // Int8.toNatClampNeg (boxed)
-        l_Int8_xor___boxed(O, O) -> O; // Int8.xor (boxed)
         l_Int_toISize(O) -> usize; // Int.toISize def (@& TObject) : USize
         l_Int_toISize___boxed(O) -> O; // Int.toISize (boxed)
         l_Int_toInt16(O) -> u16; // Int.toInt16 def (@& TObject) : UInt16
@@ -5556,25 +5962,135 @@ lean_obj::export! {
         l_instMinInt8___lam__0___boxed(O, O) -> O; // instMinInt8._lam_0 (boxed)
     ];
     extern_boxed [
+        l_Bool_toISize___boxed = lean_bool_to_isize(u8) -> usize; // Bool.toISize (boxed, over its extern symbol)
+        l_Bool_toInt16___boxed = lean_bool_to_int16(u8) -> u16; // Bool.toInt16 (boxed, over its extern symbol)
+        l_Bool_toInt32___boxed = lean_bool_to_int32(u8) -> u32; // Bool.toInt32 (boxed, over its extern symbol)
+        l_Bool_toInt64___boxed = lean_bool_to_int64(u8) -> u64; // Bool.toInt64 (boxed, over its extern symbol)
+        l_Bool_toInt8___boxed = lean_bool_to_int8(u8) -> u8; // Bool.toInt8 (boxed, over its extern symbol)
+        l_ISize_abs___boxed = lean_isize_abs(usize) -> usize; // ISize.abs (boxed, over its extern symbol)
+        l_ISize_add___boxed = lean_isize_add(usize, usize) -> usize; // ISize.add (boxed, over its extern symbol)
+        l_ISize_complement___boxed = lean_isize_complement(usize) -> usize; // ISize.complement (boxed, over its extern symbol)
+        l_ISize_decEq___boxed = lean_isize_dec_eq(usize, usize) -> u8; // ISize.decEq (boxed, over its extern symbol)
+        l_ISize_decLe___boxed = lean_isize_dec_le(usize, usize) -> u8; // ISize.decLe (boxed, over its extern symbol)
+        l_ISize_decLt___boxed = lean_isize_dec_lt(usize, usize) -> u8; // ISize.decLt (boxed, over its extern symbol)
+        l_ISize_div___boxed = lean_isize_div(usize, usize) -> usize; // ISize.div (boxed, over its extern symbol)
+        l_ISize_land___boxed = lean_isize_land(usize, usize) -> usize; // ISize.land (boxed, over its extern symbol)
+        l_ISize_lor___boxed = lean_isize_lor(usize, usize) -> usize; // ISize.lor (boxed, over its extern symbol)
+        l_ISize_mod___boxed = lean_isize_mod(usize, usize) -> usize; // ISize.mod (boxed, over its extern symbol)
+        l_ISize_mul___boxed = lean_isize_mul(usize, usize) -> usize; // ISize.mul (boxed, over its extern symbol)
+        l_ISize_neg___boxed = lean_isize_neg(usize) -> usize; // ISize.neg (boxed, over its extern symbol)
         l_ISize_ofInt___boxed = lean_isize_of_int(O borrowed) -> usize; // ISize.ofInt (boxed, over its extern symbol)
         l_ISize_ofNat___boxed = lean_isize_of_nat(O borrowed) -> usize; // ISize.ofNat (boxed, over its extern symbol)
+        l_ISize_shiftLeft___boxed = lean_isize_shift_left(usize, usize) -> usize; // ISize.shiftLeft (boxed, over its extern symbol)
+        l_ISize_shiftRight___boxed = lean_isize_shift_right(usize, usize) -> usize; // ISize.shiftRight (boxed, over its extern symbol)
+        l_ISize_sub___boxed = lean_isize_sub(usize, usize) -> usize; // ISize.sub (boxed, over its extern symbol)
+        l_ISize_toInt16___boxed = lean_isize_to_int16(usize) -> u16; // ISize.toInt16 (boxed, over its extern symbol)
+        l_ISize_toInt32___boxed = lean_isize_to_int32(usize) -> u32; // ISize.toInt32 (boxed, over its extern symbol)
+        l_ISize_toInt64___boxed = lean_isize_to_int64(usize) -> u64; // ISize.toInt64 (boxed, over its extern symbol)
+        l_ISize_toInt8___boxed = lean_isize_to_int8(usize) -> u8; // ISize.toInt8 (boxed, over its extern symbol)
         l_ISize_toInt___boxed = lean_isize_to_int(usize) -> O; // ISize.toInt (boxed, over its extern symbol)
+        l_ISize_xor___boxed = lean_isize_xor(usize, usize) -> usize; // ISize.xor (boxed, over its extern symbol)
+        l_Int16_abs___boxed = lean_int16_abs(u16) -> u16; // Int16.abs (boxed, over its extern symbol)
+        l_Int16_add___boxed = lean_int16_add(u16, u16) -> u16; // Int16.add (boxed, over its extern symbol)
+        l_Int16_complement___boxed = lean_int16_complement(u16) -> u16; // Int16.complement (boxed, over its extern symbol)
+        l_Int16_decEq___boxed = lean_int16_dec_eq(u16, u16) -> u8; // Int16.decEq (boxed, over its extern symbol)
+        l_Int16_decLe___boxed = lean_int16_dec_le(u16, u16) -> u8; // Int16.decLe (boxed, over its extern symbol)
+        l_Int16_decLt___boxed = lean_int16_dec_lt(u16, u16) -> u8; // Int16.decLt (boxed, over its extern symbol)
+        l_Int16_div___boxed = lean_int16_div(u16, u16) -> u16; // Int16.div (boxed, over its extern symbol)
+        l_Int16_land___boxed = lean_int16_land(u16, u16) -> u16; // Int16.land (boxed, over its extern symbol)
+        l_Int16_lor___boxed = lean_int16_lor(u16, u16) -> u16; // Int16.lor (boxed, over its extern symbol)
+        l_Int16_mod___boxed = lean_int16_mod(u16, u16) -> u16; // Int16.mod (boxed, over its extern symbol)
+        l_Int16_mul___boxed = lean_int16_mul(u16, u16) -> u16; // Int16.mul (boxed, over its extern symbol)
+        l_Int16_neg___boxed = lean_int16_neg(u16) -> u16; // Int16.neg (boxed, over its extern symbol)
         l_Int16_ofInt___boxed = lean_int16_of_int(O borrowed) -> u16; // Int16.ofInt (boxed, over its extern symbol)
         l_Int16_ofNat___boxed = lean_int16_of_nat(O borrowed) -> u16; // Int16.ofNat (boxed, over its extern symbol)
+        l_Int16_shiftLeft___boxed = lean_int16_shift_left(u16, u16) -> u16; // Int16.shiftLeft (boxed, over its extern symbol)
+        l_Int16_shiftRight___boxed = lean_int16_shift_right(u16, u16) -> u16; // Int16.shiftRight (boxed, over its extern symbol)
+        l_Int16_sub___boxed = lean_int16_sub(u16, u16) -> u16; // Int16.sub (boxed, over its extern symbol)
+        l_Int16_toISize___boxed = lean_int16_to_isize(u16) -> usize; // Int16.toISize (boxed, over its extern symbol)
+        l_Int16_toInt32___boxed = lean_int16_to_int32(u16) -> u32; // Int16.toInt32 (boxed, over its extern symbol)
+        l_Int16_toInt64___boxed = lean_int16_to_int64(u16) -> u64; // Int16.toInt64 (boxed, over its extern symbol)
+        l_Int16_toInt8___boxed = lean_int16_to_int8(u16) -> u8; // Int16.toInt8 (boxed, over its extern symbol)
         l_Int16_toInt___boxed = lean_int16_to_int(u16) -> O; // Int16.toInt (boxed, over its extern symbol)
+        l_Int16_xor___boxed = lean_int16_xor(u16, u16) -> u16; // Int16.xor (boxed, over its extern symbol)
+        l_Int32_abs___boxed = lean_int32_abs(u32) -> u32; // Int32.abs (boxed, over its extern symbol)
+        l_Int32_add___boxed = lean_int32_add(u32, u32) -> u32; // Int32.add (boxed, over its extern symbol)
+        l_Int32_complement___boxed = lean_int32_complement(u32) -> u32; // Int32.complement (boxed, over its extern symbol)
+        l_Int32_decEq___boxed = lean_int32_dec_eq(u32, u32) -> u8; // Int32.decEq (boxed, over its extern symbol)
+        l_Int32_decLe___boxed = lean_int32_dec_le(u32, u32) -> u8; // Int32.decLe (boxed, over its extern symbol)
+        l_Int32_decLt___boxed = lean_int32_dec_lt(u32, u32) -> u8; // Int32.decLt (boxed, over its extern symbol)
+        l_Int32_div___boxed = lean_int32_div(u32, u32) -> u32; // Int32.div (boxed, over its extern symbol)
+        l_Int32_land___boxed = lean_int32_land(u32, u32) -> u32; // Int32.land (boxed, over its extern symbol)
+        l_Int32_lor___boxed = lean_int32_lor(u32, u32) -> u32; // Int32.lor (boxed, over its extern symbol)
+        l_Int32_mod___boxed = lean_int32_mod(u32, u32) -> u32; // Int32.mod (boxed, over its extern symbol)
+        l_Int32_mul___boxed = lean_int32_mul(u32, u32) -> u32; // Int32.mul (boxed, over its extern symbol)
+        l_Int32_neg___boxed = lean_int32_neg(u32) -> u32; // Int32.neg (boxed, over its extern symbol)
         l_Int32_ofInt___boxed = lean_int32_of_int(O borrowed) -> u32; // Int32.ofInt (boxed, over its extern symbol)
         l_Int32_ofNat___boxed = lean_int32_of_nat(O borrowed) -> u32; // Int32.ofNat (boxed, over its extern symbol)
+        l_Int32_shiftLeft___boxed = lean_int32_shift_left(u32, u32) -> u32; // Int32.shiftLeft (boxed, over its extern symbol)
+        l_Int32_shiftRight___boxed = lean_int32_shift_right(u32, u32) -> u32; // Int32.shiftRight (boxed, over its extern symbol)
+        l_Int32_sub___boxed = lean_int32_sub(u32, u32) -> u32; // Int32.sub (boxed, over its extern symbol)
+        l_Int32_toISize___boxed = lean_int32_to_isize(u32) -> usize; // Int32.toISize (boxed, over its extern symbol)
+        l_Int32_toInt16___boxed = lean_int32_to_int16(u32) -> u16; // Int32.toInt16 (boxed, over its extern symbol)
+        l_Int32_toInt64___boxed = lean_int32_to_int64(u32) -> u64; // Int32.toInt64 (boxed, over its extern symbol)
+        l_Int32_toInt8___boxed = lean_int32_to_int8(u32) -> u8; // Int32.toInt8 (boxed, over its extern symbol)
         l_Int32_toInt___boxed = lean_int32_to_int(u32) -> O; // Int32.toInt (boxed, over its extern symbol)
+        l_Int32_xor___boxed = lean_int32_xor(u32, u32) -> u32; // Int32.xor (boxed, over its extern symbol)
+        l_Int64_abs___boxed = lean_int64_abs(u64) -> u64; // Int64.abs (boxed, over its extern symbol)
+        l_Int64_add___boxed = lean_int64_add(u64, u64) -> u64; // Int64.add (boxed, over its extern symbol)
+        l_Int64_complement___boxed = lean_int64_complement(u64) -> u64; // Int64.complement (boxed, over its extern symbol)
+        l_Int64_decEq___boxed = lean_int64_dec_eq(u64, u64) -> u8; // Int64.decEq (boxed, over its extern symbol)
+        l_Int64_decLe___boxed = lean_int64_dec_le(u64, u64) -> u8; // Int64.decLe (boxed, over its extern symbol)
+        l_Int64_decLt___boxed = lean_int64_dec_lt(u64, u64) -> u8; // Int64.decLt (boxed, over its extern symbol)
+        l_Int64_div___boxed = lean_int64_div(u64, u64) -> u64; // Int64.div (boxed, over its extern symbol)
+        l_Int64_land___boxed = lean_int64_land(u64, u64) -> u64; // Int64.land (boxed, over its extern symbol)
+        l_Int64_lor___boxed = lean_int64_lor(u64, u64) -> u64; // Int64.lor (boxed, over its extern symbol)
+        l_Int64_mod___boxed = lean_int64_mod(u64, u64) -> u64; // Int64.mod (boxed, over its extern symbol)
+        l_Int64_mul___boxed = lean_int64_mul(u64, u64) -> u64; // Int64.mul (boxed, over its extern symbol)
+        l_Int64_neg___boxed = lean_int64_neg(u64) -> u64; // Int64.neg (boxed, over its extern symbol)
         l_Int64_ofInt___boxed = lean_int64_of_int(O borrowed) -> u64; // Int64.ofInt (boxed, over its extern symbol)
         l_Int64_ofNat___boxed = lean_int64_of_nat(O borrowed) -> u64; // Int64.ofNat (boxed, over its extern symbol)
+        l_Int64_shiftLeft___boxed = lean_int64_shift_left(u64, u64) -> u64; // Int64.shiftLeft (boxed, over its extern symbol)
+        l_Int64_shiftRight___boxed = lean_int64_shift_right(u64, u64) -> u64; // Int64.shiftRight (boxed, over its extern symbol)
+        l_Int64_sub___boxed = lean_int64_sub(u64, u64) -> u64; // Int64.sub (boxed, over its extern symbol)
+        l_Int64_toISize___boxed = lean_int64_to_isize(u64) -> usize; // Int64.toISize (boxed, over its extern symbol)
+        l_Int64_toInt16___boxed = lean_int64_to_int16(u64) -> u16; // Int64.toInt16 (boxed, over its extern symbol)
+        l_Int64_toInt32___boxed = lean_int64_to_int32(u64) -> u32; // Int64.toInt32 (boxed, over its extern symbol)
+        l_Int64_toInt8___boxed = lean_int64_to_int8(u64) -> u8; // Int64.toInt8 (boxed, over its extern symbol)
         l_Int64_toInt___boxed = lean_int64_to_int_sint(u64) -> O; // Int64.toInt (boxed, over its extern symbol)
+        l_Int64_xor___boxed = lean_int64_xor(u64, u64) -> u64; // Int64.xor (boxed, over its extern symbol)
+        l_Int8_abs___boxed = lean_int8_abs(u8) -> u8; // Int8.abs (boxed, over its extern symbol)
+        l_Int8_add___boxed = lean_int8_add(u8, u8) -> u8; // Int8.add (boxed, over its extern symbol)
+        l_Int8_complement___boxed = lean_int8_complement(u8) -> u8; // Int8.complement (boxed, over its extern symbol)
+        l_Int8_decEq___boxed = lean_int8_dec_eq(u8, u8) -> u8; // Int8.decEq (boxed, over its extern symbol)
+        l_Int8_decLe___boxed = lean_int8_dec_le(u8, u8) -> u8; // Int8.decLe (boxed, over its extern symbol)
+        l_Int8_decLt___boxed = lean_int8_dec_lt(u8, u8) -> u8; // Int8.decLt (boxed, over its extern symbol)
+        l_Int8_div___boxed = lean_int8_div(u8, u8) -> u8; // Int8.div (boxed, over its extern symbol)
+        l_Int8_land___boxed = lean_int8_land(u8, u8) -> u8; // Int8.land (boxed, over its extern symbol)
+        l_Int8_lor___boxed = lean_int8_lor(u8, u8) -> u8; // Int8.lor (boxed, over its extern symbol)
+        l_Int8_mod___boxed = lean_int8_mod(u8, u8) -> u8; // Int8.mod (boxed, over its extern symbol)
+        l_Int8_mul___boxed = lean_int8_mul(u8, u8) -> u8; // Int8.mul (boxed, over its extern symbol)
+        l_Int8_neg___boxed = lean_int8_neg(u8) -> u8; // Int8.neg (boxed, over its extern symbol)
         l_Int8_ofInt___boxed = lean_int8_of_int(O borrowed) -> u8; // Int8.ofInt (boxed, over its extern symbol)
         l_Int8_ofNat___boxed = lean_int8_of_nat(O borrowed) -> u8; // Int8.ofNat (boxed, over its extern symbol)
+        l_Int8_shiftLeft___boxed = lean_int8_shift_left(u8, u8) -> u8; // Int8.shiftLeft (boxed, over its extern symbol)
+        l_Int8_shiftRight___boxed = lean_int8_shift_right(u8, u8) -> u8; // Int8.shiftRight (boxed, over its extern symbol)
+        l_Int8_sub___boxed = lean_int8_sub(u8, u8) -> u8; // Int8.sub (boxed, over its extern symbol)
+        l_Int8_toISize___boxed = lean_int8_to_isize(u8) -> usize; // Int8.toISize (boxed, over its extern symbol)
+        l_Int8_toInt16___boxed = lean_int8_to_int16(u8) -> u16; // Int8.toInt16 (boxed, over its extern symbol)
+        l_Int8_toInt32___boxed = lean_int8_to_int32(u8) -> u32; // Int8.toInt32 (boxed, over its extern symbol)
+        l_Int8_toInt64___boxed = lean_int8_to_int64(u8) -> u64; // Int8.toInt64 (boxed, over its extern symbol)
         l_Int8_toInt___boxed = lean_int8_to_int(u8) -> O; // Int8.toInt (boxed, over its extern symbol)
+        l_Int8_xor___boxed = lean_int8_xor(u8, u8) -> u8; // Int8.xor (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_ISize_size, l_Int16_size, l_Int32_size, l_Int64_size, l_Int8_size, l_instLEISize, l_instLEInt16, l_instLEInt32, l_instLEInt64, l_instLEInt8, l_instLTISize, l_instLTInt16, l_instLTInt32, l_instLTInt64, l_instLTInt8, l_instReprAtomISize, l_instReprAtomInt16, l_instReprAtomInt32, l_instReprAtomInt64, l_instReprAtomInt8];
-    scalar_globals [l_ISize_maxValue: usize, l_ISize_minValue: usize, l_Int16_maxValue: u16, l_Int16_minValue: u16, l_Int32_maxValue: u32, l_Int32_minValue: u32, l_Int64_maxValue: u64, l_Int64_minValue: u64, l_Int8_maxValue: u8, l_Int8_minValue: u8, l_instInhabitedISize: usize, l_instInhabitedInt16: u16, l_instInhabitedInt32: u32, l_instInhabitedInt64: u64, l_instInhabitedInt8: u8];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Int8_size "Int8.size", constant l_instReprAtomInt8 "instReprAtomInt8", constant l_Int8_maxValue "Int8.maxValue" u8, constant l_Int8_minValue "Int8.minValue" u8, constant l_instInhabitedInt8 "instInhabitedInt8" u8, constant l_instLTInt8 "instLTInt8", constant l_instLEInt8 "instLEInt8", constant l_Int16_size "Int16.size", constant l_instReprAtomInt16 "instReprAtomInt16", constant l_Int16_maxValue "Int16.maxValue" u16, constant l_Int16_minValue "Int16.minValue" u16, constant l_instInhabitedInt16 "instInhabitedInt16" u16, constant l_instLTInt16 "instLTInt16", constant l_instLEInt16 "instLEInt16", constant l_Int32_size "Int32.size", constant l_instReprAtomInt32 "instReprAtomInt32", constant l_Int32_maxValue "Int32.maxValue" u32, constant l_Int32_minValue "Int32.minValue" u32, constant l_instInhabitedInt32 "instInhabitedInt32" u32, constant l_instLTInt32 "instLTInt32", constant l_instLEInt32 "instLEInt32", constant l_Int64_size "Int64.size", constant l_instReprAtomInt64 "instReprAtomInt64", constant l_Int64_maxValue "Int64.maxValue" u64, constant l_Int64_minValue "Int64.minValue" u64, constant l_instInhabitedInt64 "instInhabitedInt64" u64, constant l_instLTInt64 "instLTInt64", constant l_instLEInt64 "instLEInt64", constant l_ISize_size "ISize.size", constant l_instReprAtomISize "instReprAtomISize", constant l_ISize_maxValue "ISize.maxValue" usize, constant l_ISize_minValue "ISize.minValue" usize, constant l_instInhabitedISize "instInhabitedISize" usize, constant l_instLTISize "instLTISize", constant l_instLEISize "instLEISize"] meta [];
+    port "ISize.pow" = crate::arith::init::data::s_int::basic::i_size_pow {
+        fn l_ISize_pow(x0: usize, x1: &lean_obj::Nat) -> usize;
+        boxed l_ISize_pow___boxed;
+    }
     port "Int16.pow" = crate::arith::init::data::s_int::basic::int16_pow {
         fn l_Int16_pow(x0: u16, x1: &lean_obj::Nat) -> u16;
         boxed l_Int16_pow___boxed;
@@ -5596,10 +6112,25 @@ lean_obj::export! {
         boxed l_instToStringInt8___lam__0___boxed;
     }
     global l_ISize_instNeg = crate::gen_constants::c_l_isize_instneg;
+    global l_ISize_maxValue: usize = crate::gen_constants::c_l_isize_maxvalue;
+    global l_ISize_minValue: usize = crate::gen_constants::c_l_isize_minvalue;
+    global l_ISize_size = crate::gen_constants::c_l_isize_size;
     global l_Int16_instNeg = crate::gen_constants::c_l_int16_instneg;
+    global l_Int16_maxValue: u16 = crate::gen_constants::c_l_int16_maxvalue;
+    global l_Int16_minValue: u16 = crate::gen_constants::c_l_int16_minvalue;
+    global l_Int16_size = crate::gen_constants::c_l_int16_size;
     global l_Int32_instNeg = crate::gen_constants::c_l_int32_instneg;
+    global l_Int32_maxValue: u32 = crate::gen_constants::c_l_int32_maxvalue;
+    global l_Int32_minValue: u32 = crate::gen_constants::c_l_int32_minvalue;
+    global l_Int32_size = crate::gen_constants::c_l_int32_size;
     global l_Int64_instNeg = crate::gen_constants::c_l_int64_instneg;
+    global l_Int64_maxValue: u64 = crate::gen_constants::c_l_int64_maxvalue;
+    global l_Int64_minValue: u64 = crate::gen_constants::c_l_int64_minvalue;
+    global l_Int64_size = crate::gen_constants::c_l_int64_size;
     global l_Int8_instNeg = crate::gen_constants::c_l_int8_instneg;
+    global l_Int8_maxValue: u8 = crate::gen_constants::c_l_int8_maxvalue;
+    global l_Int8_minValue: u8 = crate::gen_constants::c_l_int8_minvalue;
+    global l_Int8_size = crate::gen_constants::c_l_int8_size;
     global l_instAddISize = crate::gen_constants::c_l_instaddisize;
     global l_instAddInt16 = crate::gen_constants::c_l_instaddint16;
     global l_instAddInt32 = crate::gen_constants::c_l_instaddint32;
@@ -5625,6 +6156,21 @@ lean_obj::export! {
     global l_instHashableInt32 = crate::gen_constants::c_l_insthashableint32;
     global l_instHashableInt64 = crate::gen_constants::c_l_insthashableint64;
     global l_instHashableInt8 = crate::gen_constants::c_l_insthashableint8;
+    global l_instInhabitedISize: usize = crate::gen_constants::c_l_instinhabitedisize;
+    global l_instInhabitedInt16: u16 = crate::gen_constants::c_l_instinhabitedint16;
+    global l_instInhabitedInt32: u32 = crate::gen_constants::c_l_instinhabitedint32;
+    global l_instInhabitedInt64: u64 = crate::gen_constants::c_l_instinhabitedint64;
+    global l_instInhabitedInt8: u8 = crate::gen_constants::c_l_instinhabitedint8;
+    global l_instLEISize = crate::gen_constants::c_l_instleisize;
+    global l_instLEInt16 = crate::gen_constants::c_l_instleint16;
+    global l_instLEInt32 = crate::gen_constants::c_l_instleint32;
+    global l_instLEInt64 = crate::gen_constants::c_l_instleint64;
+    global l_instLEInt8 = crate::gen_constants::c_l_instleint8;
+    global l_instLTISize = crate::gen_constants::c_l_instltisize;
+    global l_instLTInt16 = crate::gen_constants::c_l_instltint16;
+    global l_instLTInt32 = crate::gen_constants::c_l_instltint32;
+    global l_instLTInt64 = crate::gen_constants::c_l_instltint64;
+    global l_instLTInt8 = crate::gen_constants::c_l_instltint8;
     global l_instMaxISize = crate::gen_constants::c_l_instmaxisize;
     global l_instMaxInt16 = crate::gen_constants::c_l_instmaxint16;
     global l_instMaxInt32 = crate::gen_constants::c_l_instmaxint32;
@@ -5655,6 +6201,11 @@ lean_obj::export! {
     global l_instPowInt32Nat = crate::gen_constants::c_l_instpowint32nat;
     global l_instPowInt64Nat = crate::gen_constants::c_l_instpowint64nat;
     global l_instPowInt8Nat = crate::gen_constants::c_l_instpowint8nat;
+    global l_instReprAtomISize = crate::gen_constants::c_l_instrepratomisize;
+    global l_instReprAtomInt16 = crate::gen_constants::c_l_instrepratomint16;
+    global l_instReprAtomInt32 = crate::gen_constants::c_l_instrepratomint32;
+    global l_instReprAtomInt64 = crate::gen_constants::c_l_instrepratomint64;
+    global l_instReprAtomInt8 = crate::gen_constants::c_l_instrepratomint8;
     global l_instReprISize = crate::gen_constants::c_l_instreprisize;
     global l_instReprInt16 = crate::gen_constants::c_l_instreprint16;
     global l_instReprInt32 = crate::gen_constants::c_l_instreprint32;
@@ -5685,6 +6236,74 @@ lean_obj::export! {
     global l_instXorOpInt32 = crate::gen_constants::c_l_instxoropint32;
     global l_instXorOpInt64 = crate::gen_constants::c_l_instxoropint64;
     global l_instXorOpInt8 = crate::gen_constants::c_l_instxoropint8;
+}
+
+lean_obj::export! {
+    module init_data_sint_bitwise = "Init.Data.SInt.Bitwise";
+    initializers runtime_initialize_Init_Data_SInt_Bitwise, meta_initialize_Init_Data_SInt_Bitwise, initialize_Init_Data_SInt_Bitwise;
+    imports [
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_Data_BitVec_Bitblast: runtime_initialize_Init_Data_BitVec_Bitblast, initialize_Init_Data_BitVec_Bitblast;
+        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_BitVec_Lemmas, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Ext, runtime_initialize_Init_Data_BitVec_Bitblast, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_sint_inttobitvec = "Init.Data.SInt.IntToBitVec";
+    initializers runtime_initialize_Init_Data_SInt_IntToBitVec, meta_initialize_Init_Data_SInt_IntToBitVec, initialize_Init_Data_SInt_IntToBitVec;
+    imports [
+        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+        Init_Data_SInt_Bitwise: runtime_initialize_Init_Data_SInt_Bitwise, initialize_Init_Data_SInt_Bitwise;
+        Init_Data_UInt_IntToBitVec: runtime_initialize_Init_Data_UInt_IntToBitVec, initialize_Init_Data_UInt_IntToBitVec;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+    ];
+    phases runtime [runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_SInt_Bitwise, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_ByCases] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_sint_lemmas = "Init.Data.SInt.Lemmas";
+    initializers runtime_initialize_Init_Data_SInt_Lemmas, meta_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+    imports [
+        Init_Data_Nat_Bitwise_Basic: runtime_initialize_Init_Data_Nat_Bitwise_Basic, initialize_Init_Data_Nat_Bitwise_Basic;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_BitVec_Bitblast: runtime_initialize_Init_Data_BitVec_Bitblast, initialize_Init_Data_BitVec_Bitblast;
+        Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_Data_Int_LemmasAux: runtime_initialize_Init_Data_Int_LemmasAux, initialize_Init_Data_Int_LemmasAux;
+        Init_Data_Int_Pow: runtime_initialize_Init_Data_Int_Pow, initialize_Init_Data_Int_Pow;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_BitVec_Lemmas, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_BitVec_Bitblast, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_Data_Int_LemmasAux, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -7417,111 +8036,30 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_BitVec_Basic] meta [];
     forward [
-        l_Bool_toUInt16___boxed(O) -> O; // Bool.toUInt16 (boxed)
-        l_Bool_toUInt32___boxed(O) -> O; // Bool.toUInt32 (boxed)
-        l_Bool_toUInt64___boxed(O) -> O; // Bool.toUInt64 (boxed)
-        l_Bool_toUInt8___boxed(O) -> O; // Bool.toUInt8 (boxed)
-        l_Bool_toUSize___boxed(O) -> O; // Bool.toUSize (boxed)
-        l_UInt16_add___boxed(O, O) -> O; // UInt16.add (boxed)
-        l_UInt16_complement___boxed(O) -> O; // UInt16.complement (boxed)
-        l_UInt16_decLe___boxed(O, O) -> O; // UInt16.decLe (boxed)
-        l_UInt16_decLt___boxed(O, O) -> O; // UInt16.decLt (boxed)
-        l_UInt16_div___boxed(O, O) -> O; // UInt16.div (boxed)
-        l_UInt16_land___boxed(O, O) -> O; // UInt16.land (boxed)
-        l_UInt16_lor___boxed(O, O) -> O; // UInt16.lor (boxed)
-        l_UInt16_mod___boxed(O, O) -> O; // UInt16.mod (boxed)
-        l_UInt16_modn(u16, O) -> u16; // UInt16.modn def (UInt16, @& TObject) : UInt16
-        l_UInt16_modn___boxed(O, O) -> O; // UInt16.modn (boxed)
-        l_UInt16_mul___boxed(O, O) -> O; // UInt16.mul (boxed)
-        l_UInt16_neg___boxed(O) -> O; // UInt16.neg (boxed)
         l_UInt16_ofFin(O) -> u16; // UInt16.ofFin def (TObject) : UInt16
         l_UInt16_ofFin___boxed(O) -> O; // UInt16.ofFin (boxed)
         l_UInt16_ofInt(O) -> u16; // UInt16.ofInt def (@& TObject) : UInt16
         l_UInt16_ofInt___boxed(O) -> O; // UInt16.ofInt (boxed)
-        l_UInt16_shiftLeft___boxed(O, O) -> O; // UInt16.shiftLeft (boxed)
-        l_UInt16_shiftRight___boxed(O, O) -> O; // UInt16.shiftRight (boxed)
-        l_UInt16_sub___boxed(O, O) -> O; // UInt16.sub (boxed)
-        l_UInt16_toUSize___boxed(O) -> O; // UInt16.toUSize (boxed)
-        l_UInt16_xor___boxed(O, O) -> O; // UInt16.xor (boxed)
-        l_UInt32_complement___boxed(O) -> O; // UInt32.complement (boxed)
-        l_UInt32_div___boxed(O, O) -> O; // UInt32.div (boxed)
-        l_UInt32_land___boxed(O, O) -> O; // UInt32.land (boxed)
-        l_UInt32_lor___boxed(O, O) -> O; // UInt32.lor (boxed)
-        l_UInt32_mod___boxed(O, O) -> O; // UInt32.mod (boxed)
-        l_UInt32_modn(u32, O) -> u32; // UInt32.modn def (UInt32, @& TObject) : UInt32
-        l_UInt32_modn___boxed(O, O) -> O; // UInt32.modn (boxed)
-        l_UInt32_mul___boxed(O, O) -> O; // UInt32.mul (boxed)
-        l_UInt32_neg___boxed(O) -> O; // UInt32.neg (boxed)
         l_UInt32_ofFin(O) -> u32; // UInt32.ofFin def (TObject) : UInt32
         l_UInt32_ofFin___boxed(O) -> O; // UInt32.ofFin (boxed)
         l_UInt32_ofInt(O) -> u32; // UInt32.ofInt def (@& TObject) : UInt32
         l_UInt32_ofInt___boxed(O) -> O; // UInt32.ofInt (boxed)
-        l_UInt32_shiftLeft___boxed(O, O) -> O; // UInt32.shiftLeft (boxed)
-        l_UInt32_shiftRight___boxed(O, O) -> O; // UInt32.shiftRight (boxed)
-        l_UInt32_toUSize___boxed(O) -> O; // UInt32.toUSize (boxed)
-        l_UInt32_xor___boxed(O, O) -> O; // UInt32.xor (boxed)
-        l_UInt64_add___boxed(O, O) -> O; // UInt64.add (boxed)
-        l_UInt64_complement___boxed(O) -> O; // UInt64.complement (boxed)
-        l_UInt64_decLe___boxed(O, O) -> O; // UInt64.decLe (boxed)
-        l_UInt64_decLt___boxed(O, O) -> O; // UInt64.decLt (boxed)
-        l_UInt64_div___boxed(O, O) -> O; // UInt64.div (boxed)
-        l_UInt64_land___boxed(O, O) -> O; // UInt64.land (boxed)
-        l_UInt64_lor___boxed(O, O) -> O; // UInt64.lor (boxed)
-        l_UInt64_mod___boxed(O, O) -> O; // UInt64.mod (boxed)
-        l_UInt64_modn(u64, O) -> u64; // UInt64.modn def (UInt64, @& TObject) : UInt64
-        l_UInt64_modn___boxed(O, O) -> O; // UInt64.modn (boxed)
-        l_UInt64_mul___boxed(O, O) -> O; // UInt64.mul (boxed)
-        l_UInt64_neg___boxed(O) -> O; // UInt64.neg (boxed)
         l_UInt64_ofFin(O) -> u64; // UInt64.ofFin def (TObject) : UInt64
         l_UInt64_ofFin___boxed(O) -> O; // UInt64.ofFin (boxed)
         l_UInt64_ofInt(O) -> u64; // UInt64.ofInt def (@& TObject) : UInt64
         l_UInt64_ofInt___boxed(O) -> O; // UInt64.ofInt (boxed)
-        l_UInt64_shiftLeft___boxed(O, O) -> O; // UInt64.shiftLeft (boxed)
-        l_UInt64_shiftRight___boxed(O, O) -> O; // UInt64.shiftRight (boxed)
-        l_UInt64_sub___boxed(O, O) -> O; // UInt64.sub (boxed)
-        l_UInt64_toUSize___boxed(O) -> O; // UInt64.toUSize (boxed)
-        l_UInt64_xor___boxed(O, O) -> O; // UInt64.xor (boxed)
-        l_UInt8_add___boxed(O, O) -> O; // UInt8.add (boxed)
-        l_UInt8_complement___boxed(O) -> O; // UInt8.complement (boxed)
-        l_UInt8_div___boxed(O, O) -> O; // UInt8.div (boxed)
-        l_UInt8_land___boxed(O, O) -> O; // UInt8.land (boxed)
-        l_UInt8_lor___boxed(O, O) -> O; // UInt8.lor (boxed)
-        l_UInt8_mod___boxed(O, O) -> O; // UInt8.mod (boxed)
-        l_UInt8_modn(u8, O) -> u8; // UInt8.modn def (UInt8, @& TObject) : UInt8
-        l_UInt8_modn___boxed(O, O) -> O; // UInt8.modn (boxed)
-        l_UInt8_mul___boxed(O, O) -> O; // UInt8.mul (boxed)
-        l_UInt8_neg___boxed(O) -> O; // UInt8.neg (boxed)
         l_UInt8_ofFin(O) -> u8; // UInt8.ofFin def (TObject) : UInt8
         l_UInt8_ofFin___boxed(O) -> O; // UInt8.ofFin (boxed)
         l_UInt8_ofInt(O) -> u8; // UInt8.ofInt def (@& TObject) : UInt8
         l_UInt8_ofInt___boxed(O) -> O; // UInt8.ofInt (boxed)
-        l_UInt8_shiftLeft___boxed(O, O) -> O; // UInt8.shiftLeft (boxed)
-        l_UInt8_shiftRight___boxed(O, O) -> O; // UInt8.shiftRight (boxed)
-        l_UInt8_sub___boxed(O, O) -> O; // UInt8.sub (boxed)
         l_UInt8_toAsciiLower(u8) -> u8; // UInt8.toAsciiLower def (UInt8) : UInt8
         l_UInt8_toAsciiLower___boxed(O) -> O; // UInt8.toAsciiLower (boxed)
         l_UInt8_toAsciiUpper(u8) -> u8; // UInt8.toAsciiUpper def (UInt8) : UInt8
         l_UInt8_toAsciiUpper___boxed(O) -> O; // UInt8.toAsciiUpper (boxed)
-        l_UInt8_toUSize___boxed(O) -> O; // UInt8.toUSize (boxed)
-        l_UInt8_xor___boxed(O, O) -> O; // UInt8.xor (boxed)
-        l_USize_complement___boxed(O) -> O; // USize.complement (boxed)
-        l_USize_div___boxed(O, O) -> O; // USize.div (boxed)
-        l_USize_land___boxed(O, O) -> O; // USize.land (boxed)
-        l_USize_lor___boxed(O, O) -> O; // USize.lor (boxed)
-        l_USize_mod___boxed(O, O) -> O; // USize.mod (boxed)
-        l_USize_modn(usize, O) -> usize; // USize.modn def (USize, @& TObject) : USize
-        l_USize_modn___boxed(O, O) -> O; // USize.modn (boxed)
-        l_USize_mul___boxed(O, O) -> O; // USize.mul (boxed)
-        l_USize_neg___boxed(O) -> O; // USize.neg (boxed)
         l_USize_ofFin(O) -> usize; // USize.ofFin def (TObject) : USize
         l_USize_ofFin___boxed(O) -> O; // USize.ofFin (boxed)
         l_USize_ofInt(O) -> usize; // USize.ofInt def (@& TObject) : USize
         l_USize_ofInt___boxed(O) -> O; // USize.ofInt (boxed)
-        l_USize_ofNat32___boxed(O, O) -> O; // USize.ofNat32 (boxed)
-        l_USize_pow(usize, O) -> usize; // USize.pow def (USize, @& TObject) : USize
-        l_USize_pow___boxed(O, O) -> O; // USize.pow (boxed)
-        l_USize_shiftLeft___boxed(O, O) -> O; // USize.shiftLeft (boxed)
-        l_USize_shiftRight___boxed(O, O) -> O; // USize.shiftRight (boxed)
         l_USize_toBitVec32(usize, O) -> O; // USize.toBitVec32 def (USize, Erased) : TObject
         l_USize_toBitVec32___boxed(O, O) -> O; // USize.toBitVec32 (boxed)
         l_USize_toBitVec32___redArg(usize) -> O; // USize.toBitVec32._redArg def (USize) : TObject
@@ -7530,11 +8068,6 @@ lean_obj::export! {
         l_USize_toBitVec64___boxed(O, O) -> O; // USize.toBitVec64 (boxed)
         l_USize_toBitVec64___redArg(usize) -> O; // USize.toBitVec64._redArg def (USize) : TObject
         l_USize_toBitVec64___redArg___boxed(O) -> O; // USize.toBitVec64._redArg (boxed)
-        l_USize_toUInt16___boxed(O) -> O; // USize.toUInt16 (boxed)
-        l_USize_toUInt32___boxed(O) -> O; // USize.toUInt32 (boxed)
-        l_USize_toUInt64___boxed(O) -> O; // USize.toUInt64 (boxed)
-        l_USize_toUInt8___boxed(O) -> O; // USize.toUInt8 (boxed)
-        l_USize_xor___boxed(O, O) -> O; // USize.xor (boxed)
         l_instMaxUInt16___lam__0___boxed(O, O) -> O; // instMaxUInt16._lam_0 (boxed)
         l_instMaxUInt64___lam__0___boxed(O, O) -> O; // instMaxUInt64._lam_0 (boxed)
         l_instMaxUInt8___lam__0___boxed(O, O) -> O; // instMaxUInt8._lam_0 (boxed)
@@ -7542,6 +8075,82 @@ lean_obj::export! {
         l_instMinUInt16___lam__0___boxed(O, O) -> O; // instMinUInt16._lam_0 (boxed)
         l_instMinUInt64___lam__0___boxed(O, O) -> O; // instMinUInt64._lam_0 (boxed)
         l_instMinUInt8___lam__0___boxed(O, O) -> O; // instMinUInt8._lam_0 (boxed)
+    ];
+    extern_boxed [
+        l_Bool_toUInt16___boxed = lean_bool_to_uint16(u8) -> u16; // Bool.toUInt16 (boxed, over its extern symbol)
+        l_Bool_toUInt32___boxed = lean_bool_to_uint32(u8) -> u32; // Bool.toUInt32 (boxed, over its extern symbol)
+        l_Bool_toUInt64___boxed = lean_bool_to_uint64(u8) -> u64; // Bool.toUInt64 (boxed, over its extern symbol)
+        l_Bool_toUInt8___boxed = lean_bool_to_uint8(u8) -> u8; // Bool.toUInt8 (boxed, over its extern symbol)
+        l_Bool_toUSize___boxed = lean_bool_to_usize(u8) -> usize; // Bool.toUSize (boxed, over its extern symbol)
+        l_UInt16_add___boxed = lean_uint16_add(u16, u16) -> u16; // UInt16.add (boxed, over its extern symbol)
+        l_UInt16_complement___boxed = lean_uint16_complement(u16) -> u16; // UInt16.complement (boxed, over its extern symbol)
+        l_UInt16_decLe___boxed = lean_uint16_dec_le(u16, u16) -> u8; // UInt16.decLe (boxed, over its extern symbol)
+        l_UInt16_decLt___boxed = lean_uint16_dec_lt(u16, u16) -> u8; // UInt16.decLt (boxed, over its extern symbol)
+        l_UInt16_div___boxed = lean_uint16_div(u16, u16) -> u16; // UInt16.div (boxed, over its extern symbol)
+        l_UInt16_land___boxed = lean_uint16_land(u16, u16) -> u16; // UInt16.land (boxed, over its extern symbol)
+        l_UInt16_lor___boxed = lean_uint16_lor(u16, u16) -> u16; // UInt16.lor (boxed, over its extern symbol)
+        l_UInt16_mod___boxed = lean_uint16_mod(u16, u16) -> u16; // UInt16.mod (boxed, over its extern symbol)
+        l_UInt16_mul___boxed = lean_uint16_mul(u16, u16) -> u16; // UInt16.mul (boxed, over its extern symbol)
+        l_UInt16_neg___boxed = lean_uint16_neg(u16) -> u16; // UInt16.neg (boxed, over its extern symbol)
+        l_UInt16_shiftLeft___boxed = lean_uint16_shift_left(u16, u16) -> u16; // UInt16.shiftLeft (boxed, over its extern symbol)
+        l_UInt16_shiftRight___boxed = lean_uint16_shift_right(u16, u16) -> u16; // UInt16.shiftRight (boxed, over its extern symbol)
+        l_UInt16_sub___boxed = lean_uint16_sub(u16, u16) -> u16; // UInt16.sub (boxed, over its extern symbol)
+        l_UInt16_toUSize___boxed = lean_uint16_to_usize(u16) -> usize; // UInt16.toUSize (boxed, over its extern symbol)
+        l_UInt16_xor___boxed = lean_uint16_xor(u16, u16) -> u16; // UInt16.xor (boxed, over its extern symbol)
+        l_UInt32_complement___boxed = lean_uint32_complement(u32) -> u32; // UInt32.complement (boxed, over its extern symbol)
+        l_UInt32_div___boxed = lean_uint32_div(u32, u32) -> u32; // UInt32.div (boxed, over its extern symbol)
+        l_UInt32_land___boxed = lean_uint32_land(u32, u32) -> u32; // UInt32.land (boxed, over its extern symbol)
+        l_UInt32_lor___boxed = lean_uint32_lor(u32, u32) -> u32; // UInt32.lor (boxed, over its extern symbol)
+        l_UInt32_mod___boxed = lean_uint32_mod(u32, u32) -> u32; // UInt32.mod (boxed, over its extern symbol)
+        l_UInt32_mul___boxed = lean_uint32_mul(u32, u32) -> u32; // UInt32.mul (boxed, over its extern symbol)
+        l_UInt32_neg___boxed = lean_uint32_neg(u32) -> u32; // UInt32.neg (boxed, over its extern symbol)
+        l_UInt32_shiftLeft___boxed = lean_uint32_shift_left(u32, u32) -> u32; // UInt32.shiftLeft (boxed, over its extern symbol)
+        l_UInt32_shiftRight___boxed = lean_uint32_shift_right(u32, u32) -> u32; // UInt32.shiftRight (boxed, over its extern symbol)
+        l_UInt32_toUSize___boxed = lean_uint32_to_usize(u32) -> usize; // UInt32.toUSize (boxed, over its extern symbol)
+        l_UInt32_xor___boxed = lean_uint32_xor(u32, u32) -> u32; // UInt32.xor (boxed, over its extern symbol)
+        l_UInt64_add___boxed = lean_uint64_add(u64, u64) -> u64; // UInt64.add (boxed, over its extern symbol)
+        l_UInt64_complement___boxed = lean_uint64_complement(u64) -> u64; // UInt64.complement (boxed, over its extern symbol)
+        l_UInt64_decLe___boxed = lean_uint64_dec_le(u64, u64) -> u8; // UInt64.decLe (boxed, over its extern symbol)
+        l_UInt64_decLt___boxed = lean_uint64_dec_lt(u64, u64) -> u8; // UInt64.decLt (boxed, over its extern symbol)
+        l_UInt64_div___boxed = lean_uint64_div(u64, u64) -> u64; // UInt64.div (boxed, over its extern symbol)
+        l_UInt64_land___boxed = lean_uint64_land(u64, u64) -> u64; // UInt64.land (boxed, over its extern symbol)
+        l_UInt64_lor___boxed = lean_uint64_lor(u64, u64) -> u64; // UInt64.lor (boxed, over its extern symbol)
+        l_UInt64_mod___boxed = lean_uint64_mod(u64, u64) -> u64; // UInt64.mod (boxed, over its extern symbol)
+        l_UInt64_mul___boxed = lean_uint64_mul(u64, u64) -> u64; // UInt64.mul (boxed, over its extern symbol)
+        l_UInt64_neg___boxed = lean_uint64_neg(u64) -> u64; // UInt64.neg (boxed, over its extern symbol)
+        l_UInt64_shiftLeft___boxed = lean_uint64_shift_left(u64, u64) -> u64; // UInt64.shiftLeft (boxed, over its extern symbol)
+        l_UInt64_shiftRight___boxed = lean_uint64_shift_right(u64, u64) -> u64; // UInt64.shiftRight (boxed, over its extern symbol)
+        l_UInt64_sub___boxed = lean_uint64_sub(u64, u64) -> u64; // UInt64.sub (boxed, over its extern symbol)
+        l_UInt64_toUSize___boxed = lean_uint64_to_usize(u64) -> usize; // UInt64.toUSize (boxed, over its extern symbol)
+        l_UInt64_xor___boxed = lean_uint64_xor(u64, u64) -> u64; // UInt64.xor (boxed, over its extern symbol)
+        l_UInt8_add___boxed = lean_uint8_add(u8, u8) -> u8; // UInt8.add (boxed, over its extern symbol)
+        l_UInt8_complement___boxed = lean_uint8_complement(u8) -> u8; // UInt8.complement (boxed, over its extern symbol)
+        l_UInt8_div___boxed = lean_uint8_div(u8, u8) -> u8; // UInt8.div (boxed, over its extern symbol)
+        l_UInt8_land___boxed = lean_uint8_land(u8, u8) -> u8; // UInt8.land (boxed, over its extern symbol)
+        l_UInt8_lor___boxed = lean_uint8_lor(u8, u8) -> u8; // UInt8.lor (boxed, over its extern symbol)
+        l_UInt8_mod___boxed = lean_uint8_mod(u8, u8) -> u8; // UInt8.mod (boxed, over its extern symbol)
+        l_UInt8_mul___boxed = lean_uint8_mul(u8, u8) -> u8; // UInt8.mul (boxed, over its extern symbol)
+        l_UInt8_neg___boxed = lean_uint8_neg(u8) -> u8; // UInt8.neg (boxed, over its extern symbol)
+        l_UInt8_shiftLeft___boxed = lean_uint8_shift_left(u8, u8) -> u8; // UInt8.shiftLeft (boxed, over its extern symbol)
+        l_UInt8_shiftRight___boxed = lean_uint8_shift_right(u8, u8) -> u8; // UInt8.shiftRight (boxed, over its extern symbol)
+        l_UInt8_sub___boxed = lean_uint8_sub(u8, u8) -> u8; // UInt8.sub (boxed, over its extern symbol)
+        l_UInt8_toUSize___boxed = lean_uint8_to_usize(u8) -> usize; // UInt8.toUSize (boxed, over its extern symbol)
+        l_UInt8_xor___boxed = lean_uint8_xor(u8, u8) -> u8; // UInt8.xor (boxed, over its extern symbol)
+        l_USize_complement___boxed = lean_usize_complement(usize) -> usize; // USize.complement (boxed, over its extern symbol)
+        l_USize_div___boxed = lean_usize_div(usize, usize) -> usize; // USize.div (boxed, over its extern symbol)
+        l_USize_land___boxed = lean_usize_land(usize, usize) -> usize; // USize.land (boxed, over its extern symbol)
+        l_USize_lor___boxed = lean_usize_lor(usize, usize) -> usize; // USize.lor (boxed, over its extern symbol)
+        l_USize_mod___boxed = lean_usize_mod(usize, usize) -> usize; // USize.mod (boxed, over its extern symbol)
+        l_USize_mul___boxed = lean_usize_mul(usize, usize) -> usize; // USize.mul (boxed, over its extern symbol)
+        l_USize_neg___boxed = lean_usize_neg(usize) -> usize; // USize.neg (boxed, over its extern symbol)
+        l_USize_ofNat32___boxed = lean_usize_of_nat(O borrowed, void) -> usize; // USize.ofNat32 (boxed, over its extern symbol)
+        l_USize_shiftLeft___boxed = lean_usize_shift_left(usize, usize) -> usize; // USize.shiftLeft (boxed, over its extern symbol)
+        l_USize_shiftRight___boxed = lean_usize_shift_right(usize, usize) -> usize; // USize.shiftRight (boxed, over its extern symbol)
+        l_USize_toUInt16___boxed = lean_usize_to_uint16(usize) -> u16; // USize.toUInt16 (boxed, over its extern symbol)
+        l_USize_toUInt32___boxed = lean_usize_to_uint32(usize) -> u32; // USize.toUInt32 (boxed, over its extern symbol)
+        l_USize_toUInt64___boxed = lean_usize_to_uint64(usize) -> u64; // USize.toUInt64 (boxed, over its extern symbol)
+        l_USize_toUInt8___boxed = lean_usize_to_uint8(usize) -> u8; // USize.toUInt8 (boxed, over its extern symbol)
+        l_USize_xor___boxed = lean_usize_xor(usize, usize) -> usize; // USize.xor (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -7562,6 +8171,30 @@ lean_obj::export! {
     port "UInt8.pow" = crate::arith::init::data::u_int::basic::u_int8_pow {
         fn l_UInt8_pow(x0: u8, x1: &lean_obj::Nat) -> u8;
         boxed l_UInt8_pow___boxed;
+    }
+    port "UInt8.modn" = crate::arith::init::data::u_int::basic::u_int8_modn {
+        fn l_UInt8_modn(x0: u8, x1: &lean_obj::Nat) -> u8;
+        boxed l_UInt8_modn___boxed;
+    }
+    port "UInt16.modn" = crate::arith::init::data::u_int::basic::u_int16_modn {
+        fn l_UInt16_modn(x0: u16, x1: &lean_obj::Nat) -> u16;
+        boxed l_UInt16_modn___boxed;
+    }
+    port "UInt32.modn" = crate::arith::init::data::u_int::basic::u_int32_modn {
+        fn l_UInt32_modn(x0: u32, x1: &lean_obj::Nat) -> u32;
+        boxed l_UInt32_modn___boxed;
+    }
+    port "UInt64.modn" = crate::arith::init::data::u_int::basic::u_int64_modn {
+        fn l_UInt64_modn(x0: u64, x1: &lean_obj::Nat) -> u64;
+        boxed l_UInt64_modn___boxed;
+    }
+    port "USize.modn" = crate::arith::init::data::u_int::basic::u_size_modn {
+        fn l_USize_modn(x0: usize, x1: &lean_obj::Nat) -> usize;
+        boxed l_USize_modn___boxed;
+    }
+    port "USize.pow" = crate::arith::init::data::u_int::basic::u_size_pow {
+        fn l_USize_pow(x0: usize, x1: &lean_obj::Nat) -> usize;
+        boxed l_USize_pow___boxed;
     }
     port "instMinUSize._lam_0" = crate::arith::init::data::u_int::basic::inst_min_usize_lam {
         fn l_instMinUSize___lam__0(x0: usize, x1: usize) -> usize;
@@ -7657,32 +8290,34 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_BitVec_BasicAux, runtime_initialize_Init_Data_Fin_Basic, runtime_initialize_Init_Data_Nat_Div_Basic] meta [];
     forward [
-        l_UInt16_ofNat___boxed(O) -> O; // UInt16.ofNat (boxed)
         l_UInt16_toNat___boxed(O) -> O; // UInt16.toNat (boxed)
-        l_UInt16_toUInt32___boxed(O) -> O; // UInt16.toUInt32 (boxed)
-        l_UInt16_toUInt64___boxed(O) -> O; // UInt16.toUInt64 (boxed)
-        l_UInt16_toUInt8___boxed(O) -> O; // UInt16.toUInt8 (boxed)
-        l_UInt32_add___boxed(O, O) -> O; // UInt32.add (boxed)
-        l_UInt32_ofNat___boxed(O) -> O; // UInt32.ofNat (boxed)
-        l_UInt32_sub___boxed(O, O) -> O; // UInt32.sub (boxed)
-        l_UInt32_toUInt16___boxed(O) -> O; // UInt32.toUInt16 (boxed)
-        l_UInt32_toUInt64___boxed(O) -> O; // UInt32.toUInt64 (boxed)
-        l_UInt32_toUInt8___boxed(O) -> O; // UInt32.toUInt8 (boxed)
-        l_UInt64_ofNat___boxed(O) -> O; // UInt64.ofNat (boxed)
         l_UInt64_toNat___boxed(O) -> O; // UInt64.toNat (boxed)
-        l_UInt64_toUInt16___boxed(O) -> O; // UInt64.toUInt16 (boxed)
-        l_UInt64_toUInt32___boxed(O) -> O; // UInt64.toUInt32 (boxed)
-        l_UInt64_toUInt8___boxed(O) -> O; // UInt64.toUInt8 (boxed)
         l_UInt8_toNat___boxed(O) -> O; // UInt8.toNat (boxed)
-        l_UInt8_toUInt16___boxed(O) -> O; // UInt8.toUInt16 (boxed)
-        l_UInt8_toUInt32___boxed(O) -> O; // UInt8.toUInt32 (boxed)
-        l_UInt8_toUInt64___boxed(O) -> O; // UInt8.toUInt64 (boxed)
-        l_USize_add___boxed(O, O) -> O; // USize.add (boxed)
-        l_USize_decLe___boxed(O, O) -> O; // USize.decLe (boxed)
-        l_USize_decLt___boxed(O, O) -> O; // USize.decLt (boxed)
-        l_USize_ofNat___boxed(O) -> O; // USize.ofNat (boxed)
-        l_USize_sub___boxed(O, O) -> O; // USize.sub (boxed)
         l_USize_toNat___boxed(O) -> O; // USize.toNat (boxed)
+    ];
+    extern_boxed [
+        l_UInt16_ofNat___boxed = lean_uint16_of_nat(O borrowed) -> u16; // UInt16.ofNat (boxed, over its extern symbol)
+        l_UInt16_toUInt32___boxed = lean_uint16_to_uint32(u16) -> u32; // UInt16.toUInt32 (boxed, over its extern symbol)
+        l_UInt16_toUInt64___boxed = lean_uint16_to_uint64(u16) -> u64; // UInt16.toUInt64 (boxed, over its extern symbol)
+        l_UInt16_toUInt8___boxed = lean_uint16_to_uint8(u16) -> u8; // UInt16.toUInt8 (boxed, over its extern symbol)
+        l_UInt32_add___boxed = lean_uint32_add(u32, u32) -> u32; // UInt32.add (boxed, over its extern symbol)
+        l_UInt32_ofNat___boxed = lean_uint32_of_nat(O borrowed) -> u32; // UInt32.ofNat (boxed, over its extern symbol)
+        l_UInt32_sub___boxed = lean_uint32_sub(u32, u32) -> u32; // UInt32.sub (boxed, over its extern symbol)
+        l_UInt32_toUInt16___boxed = lean_uint32_to_uint16(u32) -> u16; // UInt32.toUInt16 (boxed, over its extern symbol)
+        l_UInt32_toUInt64___boxed = lean_uint32_to_uint64(u32) -> u64; // UInt32.toUInt64 (boxed, over its extern symbol)
+        l_UInt32_toUInt8___boxed = lean_uint32_to_uint8(u32) -> u8; // UInt32.toUInt8 (boxed, over its extern symbol)
+        l_UInt64_ofNat___boxed = lean_uint64_of_nat(O borrowed) -> u64; // UInt64.ofNat (boxed, over its extern symbol)
+        l_UInt64_toUInt16___boxed = lean_uint64_to_uint16(u64) -> u16; // UInt64.toUInt16 (boxed, over its extern symbol)
+        l_UInt64_toUInt32___boxed = lean_uint64_to_uint32(u64) -> u32; // UInt64.toUInt32 (boxed, over its extern symbol)
+        l_UInt64_toUInt8___boxed = lean_uint64_to_uint8(u64) -> u8; // UInt64.toUInt8 (boxed, over its extern symbol)
+        l_UInt8_toUInt16___boxed = lean_uint8_to_uint16(u8) -> u16; // UInt8.toUInt16 (boxed, over its extern symbol)
+        l_UInt8_toUInt32___boxed = lean_uint8_to_uint32(u8) -> u32; // UInt8.toUInt32 (boxed, over its extern symbol)
+        l_UInt8_toUInt64___boxed = lean_uint8_to_uint64(u8) -> u64; // UInt8.toUInt64 (boxed, over its extern symbol)
+        l_USize_add___boxed = lean_usize_add(usize, usize) -> usize; // USize.add (boxed, over its extern symbol)
+        l_USize_decLe___boxed = lean_usize_dec_le(usize, usize) -> u8; // USize.decLe (boxed, over its extern symbol)
+        l_USize_decLt___boxed = lean_usize_dec_lt(usize, usize) -> u8; // USize.decLt (boxed, over its extern symbol)
+        l_USize_ofNat___boxed = lean_usize_of_nat(O borrowed) -> usize; // USize.ofNat (boxed, over its extern symbol)
+        l_USize_sub___boxed = lean_usize_sub(usize, usize) -> usize; // USize.sub (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -7794,6 +8429,97 @@ lean_obj::export! {
     global l_instLTUSize = crate::gen_constants::c_l_instltusize;
     global l_instSubUInt32 = crate::gen_constants::c_l_instsubuint32;
     global l_instSubUSize = crate::gen_constants::c_l_instsubusize;
+}
+
+lean_obj::export! {
+    module init_data_uint_bitwise = "Init.Data.UInt.Bitwise";
+    initializers runtime_initialize_Init_Data_UInt_Bitwise, meta_initialize_Init_Data_UInt_Bitwise, initialize_Init_Data_UInt_Bitwise;
+    imports [
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_Nat_Bitwise: runtime_initialize_Init_Data_Nat_Bitwise, initialize_Init_Data_Nat_Bitwise;
+        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+        Init_Data_Fin_Bitwise: runtime_initialize_Init_Data_Fin_Bitwise, initialize_Init_Data_Fin_Bitwise;
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Ext, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_BitVec_Lemmas, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_uint_inttobitvec = "Init.Data.UInt.IntToBitVec";
+    initializers runtime_initialize_Init_Data_UInt_IntToBitVec, meta_initialize_Init_Data_UInt_IntToBitVec, initialize_Init_Data_UInt_IntToBitVec;
+    imports [
+        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_UInt_Bitwise: runtime_initialize_Init_Data_UInt_Bitwise, initialize_Init_Data_UInt_Bitwise;
+    ];
+    phases runtime [runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Bitwise] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_uint_lemmas = "Init.Data.UInt.Lemmas";
+    initializers runtime_initialize_Init_Data_UInt_Lemmas, meta_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+    imports [
+        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
+        Init_Data_UInt_BasicAux: runtime_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
+        Init_Data_Fin_Bitwise: runtime_initialize_Init_Data_Fin_Bitwise, initialize_Init_Data_Fin_Bitwise;
+        Init_Data_BitVec_BasicAux: runtime_initialize_Init_Data_BitVec_BasicAux, initialize_Init_Data_BitVec_BasicAux;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
+        Init_Data_Order_Classes: runtime_initialize_Init_Data_Order_Classes, initialize_Init_Data_Order_Classes;
+        Init_Ext: runtime_initialize_Init_Ext, initialize_Init_Ext;
+        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
+        Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
+        Init_Data_BitVec_Lemmas: runtime_initialize_Init_Data_BitVec_Lemmas, initialize_Init_Data_BitVec_Lemmas;
+        Init_Data_Int_DivMod_Lemmas: runtime_initialize_Init_Data_Int_DivMod_Lemmas, initialize_Init_Data_Int_DivMod_Lemmas;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+    ];
+    phases runtime [runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_BasicAux, runtime_initialize_Init_Data_Fin_Bitwise, runtime_initialize_Init_Data_BitVec_BasicAux, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Order_Classes, runtime_initialize_Init_Ext, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Data_BitVec_Lemmas, runtime_initialize_Init_Data_Int_DivMod_Lemmas, runtime_initialize_Init_System_Platform] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module init_data_uint_log2 = "Init.Data.UInt.Log2";
+    initializers runtime_initialize_Init_Data_UInt_Log2, meta_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
+    imports [
+        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
+        Init_Data_Fin_Log2: runtime_initialize_Init_Data_Fin_Log2, initialize_Init_Data_Fin_Log2;
+        Init_Data_UInt_BasicAux: runtime_initialize_Init_Data_UInt_BasicAux, initialize_Init_Data_UInt_BasicAux;
+    ];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_Fin_Log2, runtime_initialize_Init_Data_UInt_BasicAux] meta [];
+    forward [
+    ];
+    extern_boxed [
+        l_UInt16_log2___boxed = lean_uint16_log2(u16) -> u16; // UInt16.log2 (boxed, over its extern symbol)
+        l_UInt32_log2___boxed = lean_uint32_log2(u32) -> u32; // UInt32.log2 (boxed, over its extern symbol)
+        l_UInt64_log2___boxed = lean_uint64_log2(u64) -> u64; // UInt64.log2 (boxed, over its extern symbol)
+        l_UInt8_log2___boxed = lean_uint8_log2(u8) -> u8; // UInt8.log2 (boxed, over its extern symbol)
+        l_USize_log2___boxed = lean_usize_log2(usize) -> usize; // USize.log2 (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -9927,7 +10653,6 @@ lean_obj::export! {
         l_Bool_true_elim___boxed(O, O, O, O) -> O; // Bool.true.elim (boxed)
         l_Bool_true_elim___redArg(O) -> O; // Bool.true.elim._redArg def (@& TObject) : TObject
         l_Bool_true_elim___redArg___boxed(O) -> O; // Bool.true.elim._redArg (boxed)
-        l_Char_ofNatAux___boxed(O, O) -> O; // Char.ofNatAux (boxed)
         l_Decidable_falseTrueCases(O, O, O, O, u8) -> O; // Decidable.falseTrueCases def (Erased, Erased, TObject, TObject, UInt8) : TObject
         l_Decidable_falseTrueCases___boxed(O, O, O, O, O) -> O; // Decidable.falseTrueCases (boxed)
         l_Decidable_falseTrueCases___redArg(O, O, u8) -> O; // Decidable.falseTrueCases._redArg def (TObject, TObject, UInt8) : TObject
@@ -10268,26 +10993,11 @@ lean_obj::export! {
         l_String_rawEndPos___boxed(O) -> O; // String.rawEndPos (boxed)
         l_String_utf8EncodeChar(u32) -> O; // String.utf8EncodeChar def (UInt32) : TObject
         l_String_utf8EncodeChar___boxed(O) -> O; // String.utf8EncodeChar (boxed)
-        l_UInt16_decEq___boxed(O, O) -> O; // UInt16.decEq (boxed)
-        l_UInt16_ofNatLT___boxed(O, O) -> O; // UInt16.ofNatLT (boxed)
         l_UInt16_toBitVec___boxed(O) -> O; // UInt16.toBitVec (boxed)
-        l_UInt32_decEq___boxed(O, O) -> O; // UInt32.decEq (boxed)
-        l_UInt32_decLe___boxed(O, O) -> O; // UInt32.decLe (boxed)
-        l_UInt32_decLt___boxed(O, O) -> O; // UInt32.decLt (boxed)
-        l_UInt32_ofNatLT___boxed(O, O) -> O; // UInt32.ofNatLT (boxed)
         l_UInt32_toBitVec___boxed(O) -> O; // UInt32.toBitVec (boxed)
         l_UInt32_toNat___boxed(O) -> O; // UInt32.toNat (boxed)
-        l_UInt64_decEq___boxed(O, O) -> O; // UInt64.decEq (boxed)
-        l_UInt64_ofNatLT___boxed(O, O) -> O; // UInt64.ofNatLT (boxed)
         l_UInt64_toBitVec___boxed(O) -> O; // UInt64.toBitVec (boxed)
-        l_UInt8_decEq___boxed(O, O) -> O; // UInt8.decEq (boxed)
-        l_UInt8_decLe___boxed(O, O) -> O; // UInt8.decLe (boxed)
-        l_UInt8_decLt___boxed(O, O) -> O; // UInt8.decLt (boxed)
-        l_UInt8_ofNatLT___boxed(O, O) -> O; // UInt8.ofNatLT (boxed)
-        l_UInt8_ofNat___boxed(O) -> O; // UInt8.ofNat (boxed)
         l_UInt8_toBitVec___boxed(O) -> O; // UInt8.toBitVec (boxed)
-        l_USize_decEq___boxed(O, O) -> O; // USize.decEq (boxed)
-        l_USize_ofNatLT___boxed(O, O) -> O; // USize.ofNatLT (boxed)
         l_USize_toBitVec___boxed(O) -> O; // USize.toBitVec (boxed)
         l_decEq(O, O, O, O) -> u8; // decEq def (Erased, Object, TObject, TObject) : UInt8
         l_decEq___boxed(O, O, O, O) -> O; // decEq (boxed)
@@ -10517,6 +11227,7 @@ lean_obj::export! {
         l_ByteArray_mk___boxed = lean_byte_array_mk(O) -> O; // ByteArray.mk (boxed, over its extern symbol)
         l_ByteArray_push___boxed = lean_byte_array_push(O, u8) -> O; // ByteArray.push (boxed, over its extern symbol)
         l_ByteArray_size___boxed = lean_byte_array_size(O borrowed) -> O; // ByteArray.size (boxed, over its extern symbol)
+        l_Char_ofNatAux___boxed = lean_uint32_of_nat(O borrowed, void) -> u32; // Char.ofNatAux (boxed, over its extern symbol)
         l_Lean_Name_beq___boxed = lean_name_eq(O borrowed, O borrowed) -> u8; // Lean.Name.beq (boxed, over its extern symbol)
         l_Nat_pow___boxed = lean_nat_pow(O borrowed, O borrowed) -> O; // Nat.pow (boxed, over its extern symbol)
         l_Nat_pred___boxed = lean_nat_pred(O borrowed) -> O; // Nat.pred (boxed, over its extern symbol)
@@ -10528,11 +11239,26 @@ lean_obj::export! {
         l_String_toByteArray___boxed = lean_string_to_utf8(O) -> O; // String.toByteArray (boxed, over its extern symbol)
         l_String_utf8ByteSize___boxed = lean_string_utf8_byte_size(O borrowed) -> O; // String.utf8ByteSize (boxed, over its extern symbol)
         l_System_Platform_getNumBits___boxed = lean_system_platform_nbits(O) -> O; // System.Platform.getNumBits (boxed, over its extern symbol)
+        l_UInt16_decEq___boxed = lean_uint16_dec_eq(u16, u16) -> u8; // UInt16.decEq (boxed, over its extern symbol)
         l_UInt16_ofBitVec___boxed = lean_uint16_of_nat_mk(O) -> u16; // UInt16.ofBitVec (boxed, over its extern symbol)
+        l_UInt16_ofNatLT___boxed = lean_uint16_of_nat(O borrowed, void) -> u16; // UInt16.ofNatLT (boxed, over its extern symbol)
+        l_UInt32_decEq___boxed = lean_uint32_dec_eq(u32, u32) -> u8; // UInt32.decEq (boxed, over its extern symbol)
+        l_UInt32_decLe___boxed = lean_uint32_dec_le(u32, u32) -> u8; // UInt32.decLe (boxed, over its extern symbol)
+        l_UInt32_decLt___boxed = lean_uint32_dec_lt(u32, u32) -> u8; // UInt32.decLt (boxed, over its extern symbol)
         l_UInt32_ofBitVec___boxed = lean_uint32_of_nat_mk(O) -> u32; // UInt32.ofBitVec (boxed, over its extern symbol)
+        l_UInt32_ofNatLT___boxed = lean_uint32_of_nat(O borrowed, void) -> u32; // UInt32.ofNatLT (boxed, over its extern symbol)
+        l_UInt64_decEq___boxed = lean_uint64_dec_eq(u64, u64) -> u8; // UInt64.decEq (boxed, over its extern symbol)
         l_UInt64_ofBitVec___boxed = lean_uint64_of_nat_mk(O) -> u64; // UInt64.ofBitVec (boxed, over its extern symbol)
+        l_UInt64_ofNatLT___boxed = lean_uint64_of_nat(O borrowed, void) -> u64; // UInt64.ofNatLT (boxed, over its extern symbol)
+        l_UInt8_decEq___boxed = lean_uint8_dec_eq(u8, u8) -> u8; // UInt8.decEq (boxed, over its extern symbol)
+        l_UInt8_decLe___boxed = lean_uint8_dec_le(u8, u8) -> u8; // UInt8.decLe (boxed, over its extern symbol)
+        l_UInt8_decLt___boxed = lean_uint8_dec_lt(u8, u8) -> u8; // UInt8.decLt (boxed, over its extern symbol)
         l_UInt8_ofBitVec___boxed = lean_uint8_of_nat_mk(O) -> u8; // UInt8.ofBitVec (boxed, over its extern symbol)
+        l_UInt8_ofNatLT___boxed = lean_uint8_of_nat(O borrowed, void) -> u8; // UInt8.ofNatLT (boxed, over its extern symbol)
+        l_UInt8_ofNat___boxed = lean_uint8_of_nat(O borrowed) -> u8; // UInt8.ofNat (boxed, over its extern symbol)
+        l_USize_decEq___boxed = lean_usize_dec_eq(usize, usize) -> u8; // USize.decEq (boxed, over its extern symbol)
         l_USize_ofBitVec___boxed = lean_usize_of_nat_mk(O) -> usize; // USize.ofBitVec (boxed, over its extern symbol)
+        l_USize_ofNatLT___boxed = lean_usize_of_nat(O borrowed, void) -> usize; // USize.ofNatLT (boxed, over its extern symbol)
         l_getObjTagNat___boxed = lean_obj_tag_nat(void, O borrowed) -> O; // getObjTagNat (boxed, over its extern symbol)
         l_isScalarObj___boxed = lean_is_scalar(void, O) -> u8; // isScalarObj (boxed, over its extern symbol)
         l_panicCore___boxed = lean_panic_fn_borrowed(void, O borrowed, O) -> O; // panicCore (boxed, over its extern symbol)
@@ -17668,13 +18394,16 @@ lean_obj::export! {
         l_Std_Time_Database_Windows_getNextTransition___boxed = lean_windows_get_next_transition(O borrowed, u64, u8, void) -> O; // Std.Time.Database.Windows.getNextTransition (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Std_Time_Database_WindowsDb_default, l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1 "Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1", constant l_Std_Time_Database_WindowsDb_default "Std.Time.Database.WindowsDb.default"] meta [];
     port "_private.Std.Time.Zoned.Database.Windows.0.Std.Time.Database.Windows.getZoneRules.toLocalTime" = crate::system::lean_std::time::zoned::windows_to_local_time {
         fn l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> lean_types::lean_std::time::zoned::zone_rules::LocalTimeType;
         boxed l___private_Std_Time_Zoned_Database_Windows_0__Std_Time_Database_Windows_getZoneRules_toLocalTime___boxed;
     }
+    global l_Std_Time_Database_WindowsDb_default = crate::gen_constants::c_l_std_time_database_windowsdb_default;
     global l_Std_Time_Database_WindowsDb_inst = crate::gen_constants::c_l_std_time_database_windowsdb_inst;
+    global l_Std_Time_Database_Windows_getZoneRules___closed__3___boxed__const__1 = crate::gen_constants::c_l_std_time_database_windows_getzonerules_closed_3_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -17898,41 +18627,6 @@ lean_obj::export! {
     global l_instInhabitedPUnit = crate::gen_constants::c_l_instinhabitedpunit;
     global l_instInhabitedProp = crate::gen_constants::c_l_instinhabitedprop;
     global l_instTransIff = crate::gen_constants::c_l_insttransiff;
-}
-
-lean_obj::export! {
-    pending init_data_sint_basic_pending;
-    global l_ISize_maxValue: usize = crate::gen_constants::c_l_isize_maxvalue;
-    global l_ISize_minValue: usize = crate::gen_constants::c_l_isize_minvalue;
-    global l_ISize_size = crate::gen_constants::c_l_isize_size;
-    global l_Int16_maxValue: u16 = crate::gen_constants::c_l_int16_maxvalue;
-    global l_Int16_size = crate::gen_constants::c_l_int16_size;
-    global l_Int32_maxValue: u32 = crate::gen_constants::c_l_int32_maxvalue;
-    global l_Int32_size = crate::gen_constants::c_l_int32_size;
-    global l_Int64_maxValue: u64 = crate::gen_constants::c_l_int64_maxvalue;
-    global l_Int64_size = crate::gen_constants::c_l_int64_size;
-    global l_Int8_maxValue: u8 = crate::gen_constants::c_l_int8_maxvalue;
-    global l_Int8_size = crate::gen_constants::c_l_int8_size;
-    global l_instInhabitedISize: usize = crate::gen_constants::c_l_instinhabitedisize;
-    global l_instInhabitedInt16: u16 = crate::gen_constants::c_l_instinhabitedint16;
-    global l_instInhabitedInt32: u32 = crate::gen_constants::c_l_instinhabitedint32;
-    global l_instInhabitedInt64: u64 = crate::gen_constants::c_l_instinhabitedint64;
-    global l_instInhabitedInt8: u8 = crate::gen_constants::c_l_instinhabitedint8;
-    global l_instLEISize = crate::gen_constants::c_l_instleisize;
-    global l_instLEInt16 = crate::gen_constants::c_l_instleint16;
-    global l_instLEInt32 = crate::gen_constants::c_l_instleint32;
-    global l_instLEInt64 = crate::gen_constants::c_l_instleint64;
-    global l_instLEInt8 = crate::gen_constants::c_l_instleint8;
-    global l_instLTISize = crate::gen_constants::c_l_instltisize;
-    global l_instLTInt16 = crate::gen_constants::c_l_instltint16;
-    global l_instLTInt32 = crate::gen_constants::c_l_instltint32;
-    global l_instLTInt64 = crate::gen_constants::c_l_instltint64;
-    global l_instLTInt8 = crate::gen_constants::c_l_instltint8;
-    global l_instReprAtomISize = crate::gen_constants::c_l_instrepratomisize;
-    global l_instReprAtomInt16 = crate::gen_constants::c_l_instrepratomint16;
-    global l_instReprAtomInt32 = crate::gen_constants::c_l_instrepratomint32;
-    global l_instReprAtomInt64 = crate::gen_constants::c_l_instrepratomint64;
-    global l_instReprAtomInt8 = crate::gen_constants::c_l_instrepratomint8;
 }
 
 lean_obj::export! {
@@ -18417,11 +19111,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending std_time_zoned_database_windows_pending;
-    global l_Std_Time_Database_WindowsDb_default = crate::gen_constants::c_l_std_time_database_windowsdb_default;
-}
-
-lean_obj::export! {
     pending std_time_zoned_timezone_pending;
     port "Std.Time.instDecidableEqTimeZone.decEq" = crate::derived::std_time_inst_decidable_eq_time_zone_dec_eq {
         fn l_Std_Time_instDecidableEqTimeZone_decEq(x0: &lean_types::lean_std::time::zoned::time_zone::TimeZone, x1: &lean_types::lean_std::time::zoned::time_zone::TimeZone) -> bool;
@@ -18435,5 +19124,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod_basic, init_data_int_linear, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise_basic, init_data_nat_div_basic, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_power2_basic, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
+    entry_points [init_coe, init_control_basic, init_control_except, init_control_id, init_control_option, init_control_state, init_control_stateref, init_core, init_data_ac, init_data_array_basic, init_data_bitvec_basic, init_data_bitvec_basicaux, init_data_bitvec_bootstrap, init_data_bool, init_data_bytearray_extra, init_data_fin_basic, init_data_fin_bitwise, init_data_float, init_data_float_model, init_data_float_model_float, init_data_float_model_float32, init_data_float_model_format_basic, init_data_float_model_format_valid, init_data_float_model_unpacked_operations, init_data_float_model_unpacked_operations_ofnat, init_data_float_model_unpacked_pack_basic, init_data_float_model_unpacked_pack_lemmas, init_data_float_model_unpacked_round, init_data_float_model_unpacked_sign, init_data_format_basic, init_data_format_instances, init_data_format_syntax, init_data_hashable, init_data_int_basic, init_data_int_bitwise_basic, init_data_int_divmod, init_data_int_divmod_basic, init_data_int_divmod_bootstrap, init_data_int_divmod_pow, init_data_int_lemmas, init_data_int_lemmasaux, init_data_int_linear, init_data_int_order, init_data_int_pow, init_data_int_repr, init_data_list_basic, init_data_list_basicaux, init_data_list_control, init_data_nat_basic, init_data_nat_bitwise, init_data_nat_bitwise_basic, init_data_nat_bitwise_lemmas, init_data_nat_compare, init_data_nat_div_basic, init_data_nat_div_lemmas, init_data_nat_fold, init_data_nat_internal_linear, init_data_nat_internal_som, init_data_nat_log2, init_data_nat_minmax, init_data_nat_order, init_data_nat_powmod, init_data_nat_power2_basic, init_data_nat_power2_lemmas, init_data_nat_simproc, init_data_option_basic, init_data_ord_basic, init_data_random, init_data_rat, init_data_rat_basic, init_data_repr, init_data_sint_basic, init_data_sint_bitwise, init_data_sint_inttobitvec, init_data_sint_lemmas, init_data_string_basic, init_data_string_bootstrap, init_data_string_compare, init_data_string_defs, init_data_string_extra, init_data_string_findpos, init_data_string_hashable, init_data_string_iterate, init_data_string_posraw, init_data_string_search, init_data_string_slice, init_data_string_substring, init_data_string_takedrop, init_data_tostring_basic, init_data_tostring_extra, init_data_tostring_name, init_data_uint_basic, init_data_uint_basicaux, init_data_uint_bitwise, init_data_uint_inttobitvec, init_data_uint_lemmas, init_data_uint_log2, init_dynamic, init_getelem, init_grind_ac, init_grind_module_natmodulenorm, init_grind_ordered_linarith, init_grind_ring_commsemiringadapter, init_grind_ring_commsolver, init_grind_ring_fieldsolver, init_meta_defs, init_metatypes, init_omega_coeffs, init_omega_constraint, init_omega_intlist, init_omega_linearcombo, init_prelude, init_sharecommon, init_syntax, init_system_canceltoken, init_system_filepath, init_system_io, init_system_ioerror, init_system_platform, init_system_promise, init_system_st, init_system_uri, init_task, init_util, std_data_dhashmap_internal_assoclist_basic, std_data_dhashmap_internal_defs, std_data_hashmap_basic, std_data_hashset_basic, std_internal_order_basic, std_internal_order_frameclosure, std_internal_order_heyting, std_internal_order_lemmas, std_internal_order_ofprop, std_internal_order_predtrans, std_internal_order_preservessup, std_internal_order_product, std_internal_order_prop, std_internal_parsec, std_internal_parsec_basic, std_internal_parsec_bytearray, std_internal_parsec_string, std_internal_uv_system, std_sat_aig_basic, std_sat_aig_cnf, std_sat_aig_cached, std_sat_aig_cachedgates, std_sat_aig_if, std_sync_basic, std_sync_channel, std_sync_mutex, std_sync_recursivemutex, std_sync_sharedmutex, std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure, std_tactic_bvdecide_lrat_parser, std_time, std_time_date, std_time_date_basic, std_time_date_plaindate, std_time_date_unit_basic, std_time_date_unit_day, std_time_date_unit_month, std_time_date_unit_week, std_time_date_unit_weekday, std_time_date_unit_year, std_time_date_validdate, std_time_datetime, std_time_datetime_plaindatetime, std_time_datetime_timestamp, std_time_datetime_walltime, std_time_duration, std_time_format, std_time_format_basic, std_time_format_dateformat, std_time_format_modifier, std_time_internal, std_time_internal_bounded, std_time_internal_unitval, std_time_notation, std_time_notation_spec, std_time_time, std_time_time_basic, std_time_time_hourmarker, std_time_time_plaintime, std_time_time_unit_basic, std_time_time_unit_hour, std_time_time_unit_millisecond, std_time_time_unit_minute, std_time_time_unit_nanosecond, std_time_time_unit_second, std_time_zoned, std_time_zoned_database, std_time_zoned_database_basic, std_time_zoned_database_posixtz, std_time_zoned_database_tzdb, std_time_zoned_database_tzif, std_time_zoned_database_windows, std_time_zoned_recurringrule, std_time_zoned_timezone, std_time_zoned_zonerules];
 }
