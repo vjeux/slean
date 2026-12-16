@@ -15,14 +15,30 @@ type IoError = lean_types::init::system::io_error::Error;
 type IoResult<T> = Result<T, IoError>;
 
 lean_obj::import! {
-    /// `addTraceAsMessages` in `CoreM` (`Lean.CoreM`'s specialization).
-    fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> =
-        "l_Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0"(m..2);
-    /// `logError` in `CoreM` (`Lean.CoreM`'s specialization).
-    fn log_error(m: &mut CoreM<'_>, msg: Obj) -> Result<Obj, Exception> =
-        "l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1"(msg, m..2);
     /// `SimplePersistentEnvExtension.setState ext env s`.
     fn simple_set_state(ext: Obj, env: Environment, s: Obj) -> Environment = "l_Lean_SimplePersistentEnvExtension_setState___redArg";
+}
+
+/// `addTraceAsMessages` in `CoreM` (slean-data's port at `CoreM`'s instances, as slean-env's
+/// `wrapAsyncAsSnapshot` runs it).
+fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> {
+    use slean_env::lean_globals::lean::core_m as c;
+    let act = slean_data::util::trace::add_trace_as_messages(
+        c::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        c::INST_MONAD_CORE_M.get().clone(),
+        c::INST_MONAD_REF_CORE_M.get().clone(),
+        c::INST_MONAD_LOG_CORE_M.get().clone(),
+        c::INST_MONAD_TRACE_CORE_M.get().clone(),
+    );
+    lean_obj::closure::Closure::from_obj(act)
+        .call(m, vec![])
+        .map_err(Exception::from_obj)
+}
+
+/// `logError msg` in `CoreM` (Lean/Log.lean: `log msg .error`).
+fn log_error(m: &mut CoreM<'_>, msg: Obj) -> Result<Obj, Exception> {
+    slean_core::rt::log::log_error(m, lean_types::lean::message::MessageData::from_obj(msg))?;
+    Ok(Obj::boxed(0))
 }
 
 fn eprint_messages(msgs: &lean_types::lean::message::MessageLog) -> IoResult<()> {

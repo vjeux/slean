@@ -43,6 +43,7 @@ pub mod show;
 pub mod show_term;
 pub mod simp;
 pub mod solve_by_elim;
+pub mod specializations;
 pub mod split;
 pub mod symm;
 pub mod unfold;

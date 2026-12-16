@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 47cdb3bd9c211f4f
+//! ports.txt fingerprint: 6f8ade03c60525ac
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6187,12 +6187,12 @@ lean_obj::export! {
     global l_Lean_Meta_instReduceEvalMVarId = crate::inst_globals::inst_reduce_eval_mvar_id;
     global l_Lean_Meta_instReduceEvalLevelMVarId = crate::inst_globals::inst_reduce_eval_level_mvar_id;
     global l_Lean_Meta_instReduceEvalFVarId = crate::inst_globals::inst_reduce_eval_fvar_id;
-    port "Lean.Meta.instReduceEvalNat._lam_0" = crate::gen_constants::d_l_lean_meta_instreduceevalnat_lam_0 {
-        fn l_Lean_Meta_instReduceEvalNat___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.Meta.instReduceEvalNat._lam_0" = crate::reduce_eval::exports::nat_lam_0 {
+        fn l_Lean_Meta_instReduceEvalNat___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_instReduceEvalNat___lam__0___boxed;
     }
-    port "Lean.Meta.instReduceEvalString._lam_0" = crate::gen_constants::d_l_lean_meta_instreduceevalstring_lam_0 {
-        fn l_Lean_Meta_instReduceEvalString___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.Meta.instReduceEvalString._lam_0" = crate::reduce_eval::exports::string_lam_0 {
+        fn l_Lean_Meta_instReduceEvalString___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_instReduceEvalString___lam__0___boxed;
     }
 }
@@ -6549,37 +6549,15 @@ lean_obj::export! {
         fn l_Lean_MVarId_splitAnd(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_MVarId_splitAnd___boxed;
     }
-    port "Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_redarg {
+    port "Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg" = ::slean_data::specializations::persistent_hash_map_contains_name {
         fn l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0___redArg___boxed;
     }
-    port "Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_redarg {
-        fn l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: usize, x2: &lean_obj::Obj) -> u8;
-        boxed l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.containsAtAux._at_.Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0.spec_1.spec_4._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_spec_4_redarg {
-        fn l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1_spec__4___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> u8;
-        boxed l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1_spec__4___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_redarg {
+    port "Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg" = ::slean_data::specializations::persistent_hash_map_insert_name {
         fn l_Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg {
-        fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3___redArg___boxed;
-    }
-    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_9._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_9_redarg {
-        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__9___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__9___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_8._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__8___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_8.spec_9._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_spec_9_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__8_spec__9___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.MVarId.applyN.spec_1.spec_1" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_mvarid_applyn_spec_1_spec_1 {
-        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_MVarId_applyN_spec__1_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+    port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.MVarId.applyN.spec_1.spec_1" = crate::specializations::add_message_context_full {
+        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_MVarId_applyN_spec__1_spec__1(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
         boxed l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_MVarId_applyN_spec__1_spec__1___boxed;
     }
 }

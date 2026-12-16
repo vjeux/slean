@@ -13,6 +13,7 @@ pub mod monad;
 pub mod names;
 pub mod panic;
 pub mod postprocess_traces;
+pub mod specializations;
 pub mod util;
 pub mod vocab;
 

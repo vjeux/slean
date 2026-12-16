@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 32a91fc70e0a7fd3
+//! ports.txt fingerprint: 58fa136971d41cbe
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2490,13 +2490,9 @@ lean_obj::export! {
         fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4150507199____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4150507199____hygCtx___hyg_2____boxed;
     }
-    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3 {
-        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3" = crate::formatter::go_left_formatter {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___boxed;
-    }
-    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3._redArg" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg {
-        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
-        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg___boxed;
     }
 }
 
@@ -2943,13 +2939,9 @@ lean_obj::export! {
         fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2____boxed;
     }
-    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1 {
-        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1" = crate::parenthesizer::go_left_parenthesizer {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed;
-    }
-    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1._redArg" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg {
-        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
-        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg___boxed;
     }
 }
 

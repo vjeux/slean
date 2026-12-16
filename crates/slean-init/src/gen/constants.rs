@@ -9,7 +9,6 @@ lean_obj::import! {
     fn f_l_float32_model_pack(a0: &lean_obj::Obj) -> u32 = "l_Float32_Model_pack";
     fn f_l_float_model_ofnat(a0: lean_obj::Obj) -> u64 = "l_Float_Model_ofNat";
     fn f_l_float_model_pack(a0: &lean_obj::Obj) -> u64 = "l_Float_Model_pack";
-    fn f_l_instinhabitedofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_instInhabitedOfMonad___redArg";
     fn f_l_int_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Int_pow";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
@@ -25,7 +24,6 @@ lean_obj::import! {
     fn f_l_std_dhashmap_internal_assoclist_getd_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DHashMap_Internal_AssocList_getD___redArg";
     fn f_l_std_time_internal_instinhabitedunitval_default_redarg() -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default___redArg";
     fn f_l_std_time_second_instofnatordinal(a0: u8, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_Second_instOfNatOrdinal";
-    fn f_l_std_time_timezone_offset_toisostring(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Std_Time_TimeZone_Offset_toIsoString";
     fn f_l_std_time_timezone_zonerules_fixedoffsetzone(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone";
     fn f_lean_array_mk(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_array_mk";
     fn f_lean_float32_of_bits(a0: u32) -> f32 = "lean_float32_of_bits";
@@ -46,7 +44,6 @@ lean_obj::import! {
     fn f_lean_string_append(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_string_append";
     fn f_lean_system_platform_nbits(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_system_platform_nbits";
     fn f_lean_system_platform_windows(a0: lean_obj::Obj) -> u8 = "lean_system_platform_windows";
-    fn f_lean_task_pure(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_task_pure";
     fn f_lean_version_get_is_release(a0: lean_obj::Obj) -> u8 = "lean_version_get_is_release";
     fn f_lean_version_get_major(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_major";
     fn f_lean_version_get_minor(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_version_get_minor";
@@ -752,7 +749,6 @@ lean_obj::import! {
 
 lean_obj::global! {
     pub static G_L_BYTEARRAY_EMPTY: lean_obj::Obj = "l_ByteArray_empty";
-    pub static G_L_INSTMONADBASEIO: lean_obj::Obj = "l_instMonadBaseIO";
     pub static G_L_LEAN_BINDERIDENT: lean_obj::Obj = "l_Lean_binderIdent";
     pub static G_L_LEAN_EXPLICITBINDERS: lean_obj::Obj = "l_Lean_explicitBinders";
     pub static G_L_LEAN_PARSER_ATTR_GRINDMOD: lean_obj::Obj = "l_Lean_Parser_Attr_grindMod";
@@ -770,7 +766,6 @@ lean_obj::global! {
     pub static G_L_LEAN_PARSER_TACTIC_SIMPPRE: lean_obj::Obj = "l_Lean_Parser_Tactic_simpPre";
     pub static G_L_LEAN_PARSER_TACTIC_SIMPSTAR: lean_obj::Obj = "l_Lean_Parser_Tactic_simpStar";
     pub static G_L_STD_TIME_DATEFORMAT_ENUS: lean_obj::Obj = "l_Std_Time_DateFormat_enUS";
-    pub static G_L_STD_TIME_INSTINHABITEDPLAINDATETIME_DEFAULT: lean_obj::Obj = "l_Std_Time_instInhabitedPlainDateTime_default";
     pub static G_L_STD_TIME_INSTINHABITEDTIMESTAMP_DEFAULT: lean_obj::Obj = "l_Std_Time_instInhabitedTimestamp_default";
     pub static G_L_STD_TIME_INSTINHABITEDTIMEZONE_DEFAULT: lean_obj::Obj = "l_Std_Time_instInhabitedTimeZone_default";
     pub static G_L_STD_TIME_INSTORDDURATION: lean_obj::Obj = "l_Std_Time_instOrdDuration";
@@ -35324,15 +35319,6 @@ pub fn c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_
     V.get().clone()
 }
 
-/// `panic._at_.Std.Channel.send.spec_0._closed_0`
-fn c_l_panic_at_00std_channel_send_spec_0_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        let x_1 = lean_obj::Obj::boxed(0);
-        f_lean_task_pure(x_1.clone())
-    });
-    V.get().clone()
-}
-
 /// `panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1`
 pub fn c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -45694,139 +45680,6 @@ pub fn c_l_usize_size() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `instBEqOption.beq._at_._private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName.spec_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_instbeqoption_beq_at_00_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_spec_0(
-    p_1: &lean_obj::Obj,
-    p_2: &lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2.clone();
-    match x_1
-        .unbox()
-        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
-    {
-        0 => {
-            match x_2
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-            {
-                0 => {
-                    let x_3 = 1u8;
-                    return x_3;
-                }
-                1 => {
-                    let x_4 = 0u8;
-                    return x_4;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        1 => {
-            match x_2
-                .unbox()
-                .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
-            {
-                0 => {
-                    let x_5 = 0u8;
-                    return x_5;
-                }
-                1 => {
-                    let x_6 = x_1.ctor().expect("a constructor object").field(0).clone();
-                    let x_7 = x_2.ctor().expect("a constructor object").field(0).clone();
-                    let x_8 = <u32 as lean_obj::ffi::FromBoxed>::from_boxed(x_6.clone());
-                    let x_9 = <u32 as lean_obj::ffi::FromBoxed>::from_boxed(x_7.clone());
-                    let x_10 = u8::from(x_8 == x_9);
-                    return x_10;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0(
-    p_1: lean_obj::Obj,
-) -> u32 {
-    let mut x_1 = p_1;
-    let x_2 = c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1();
-    let x_3 = lean_obj::lean_h::panic_fn_borrowed(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        <lean_obj::LString as lean_obj::Value>::from_obj(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1).clone(),
-        ),
-    );
-    let x_4 = <u32 as lean_obj::ffi::FromBoxed>::from_boxed(x_3.clone());
-    return x_4;
-}
-
-/// `panic._at_.Std.Channel.send.spec_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_panic_at_00std_channel_send_spec_0(p_1: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut _x_2 = lean_obj::Obj::boxed(0);
-    let x_3 = G_L_INSTMONADBASEIO.get().clone();
-    let x_4 = c_l_panic_at_00std_channel_send_spec_0_closed_0();
-    let x_5 = f_l_instinhabitedofmonad_redarg(x_3.clone(), x_4.clone());
-    let x_6 = lean_obj::lean_h::panic_fn_borrowed(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
-        <lean_obj::LString as lean_obj::Value>::from_obj(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1).clone(),
-        ),
-    );
-    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6)
-        .apply1(lean_obj::Obj::boxed(0));
-    return x_7;
-}
-
-/// `_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Std.Time.instToStringDuration.leftPad.spec_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_init_data_nat_basic_0_nat_repeattr_loop_at_00std_time_insttostringduration_leftpad_spec_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    loop {
-        let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-        let x_4 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)
-            == <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_3)) as u8;
-        match x_4 {
-            1 => {
-                return x_2;
-            }
-            0 => {
-                let x_5 = 48u32;
-                let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                let x_7 = lean_obj::Value::into_obj(
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_1
-                    ))
-                    .sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-                    )),
-                );
-                let x_8 = lean_obj::Value::into_obj(lean_obj::LString::new(&format!(
-                    "{}{}",
-                    <lean_obj::LString as lean_obj::Value>::cast_ref(&x_2).as_str(),
-                    char::from_u32(x_5).expect("a char")
-                )));
-                let a_0 = x_7.clone();
-                let a_1 = x_8.clone();
-                x_1 = a_0;
-                x_2 = a_1;
-                continue;
-            }
-            _ => unreachable!("a case with no alternative for its value"),
-        }
-    }
-}
-
 /// `_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg(
@@ -45939,77 +45792,4 @@ pub fn d_l_std_sat_aig_tocnf_state_cast_redarg(
     let mut x_9 = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_7.clone()], 0).finish();
     let mut x_8 = x_9.clone();
     return x_8;
-}
-
-/// `Std.Time.instInhabitedDateTime._private_1._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_time_instinhabiteddatetime_private_1_lam_0(p_1: lean_obj::Obj) -> lean_obj::Obj {
-    let mut _x_1 = p_1;
-    let x_2 = G_L_STD_TIME_INSTINHABITEDPLAINDATETIME_DEFAULT
-        .get()
-        .clone();
-    return x_2;
-}
-
-/// `Std.Time.Internal.instOrdUnitVal._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_time_internal_instordunitval_redarg_lam_0(
-    p_1: &lean_obj::Obj,
-    p_2: &lean_obj::Obj,
-) -> u8 {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2.clone();
-    let x_3 = u8::from(
-        <lean_obj::Int as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_1,
-        )) < <lean_obj::Int as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-        ),
-    );
-    match x_3 {
-        0 => {
-            let x_4 = u8::from(
-                <lean_obj::Int as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                ) == <lean_obj::Int as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                    lean_obj::Obj,
-                >::borrow(&x_2)),
-            );
-            match x_4 {
-                0 => {
-                    let x_5 = 2u8;
-                    return x_5;
-                }
-                1 => {
-                    let x_6 = 1u8;
-                    return x_6;
-                }
-                _ => unreachable!("a case with no alternative for its value"),
-            }
-        }
-        1 => {
-            let x_7 = 0u8;
-            return x_7;
-        }
-        _ => unreachable!("a case with no alternative for its value"),
-    }
-}
-
-/// `Std.Time.TimeZone.fromTimeZone._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_time_timezone_fromtimezone_lam_0(
-    p_1: u8,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 = 1u8;
-    let x_5 = f_l_std_time_timezone_offset_toisostring(x_3.clone(), x_4);
-    let mut x_6 = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_2.clone(), x_5.clone()], 1)
-        .u8(0, x_1)
-        .finish();
-    let mut x_7 = lean_obj::Obj::new_ctor(1, [x_6.clone()], 0).finish();
-    return x_7;
 }

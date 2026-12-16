@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6db04a66f0dfbd1
+//! ports.txt fingerprint: 154c82c096f751e9
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -2457,88 +2457,44 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_1722949572____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_1722949572____hygCtx___hyg_2____boxed;
     }
-    port "Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1._redArg" = crate::gen_constants::d_l_lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_redarg {
-        fn l_Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_redarg {
-        fn l_Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg {
-        fn l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6___redArg(x0: lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6___redArg___boxed;
-    }
-    port "_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_10._redArg" = crate::gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_10_redarg {
-        fn l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__10___redArg(x0: usize, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__10___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_9._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__9___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_9.spec_10._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_spec_10_redarg {
-        fn l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__9_spec__10___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg" = crate::gen_constants::d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_savealtvarsinfo_spec_1_redarg {
-        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg" = crate::elab::tactic::specializations::mvar_id_with_context_term {
+        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo_spec__1___redArg___boxed;
     }
-    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg._lam_0" = crate::gen_constants::d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_savealtvarsinfo_spec_1_redarg_lam_0 {
-        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo_spec__1___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_saveAltVarsInfo_spec__1___redArg___lam__0___boxed;
-    }
-    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_3._redArg" = crate::gen_constants::d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_3_redarg {
-        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__3___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_3._redArg" = crate::elab::tactic::specializations::mvar_id_with_context_tactic {
+        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__3___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
         boxed l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__3___redArg___boxed;
     }
-    port "Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_3._redArg._lam_0" = crate::gen_constants::d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_3_redarg_lam_0 {
-        fn l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__3___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: void) -> lean_obj::Obj;
-        boxed l_Lean_MVarId_withContext___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__3___redArg___lam__0___boxed;
-    }
-    port "Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_redarg {
-        fn l_Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3___redArg___boxed;
-    }
-    port "Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3.spec_5._redArg" = crate::gen_constants::d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg {
-        fn l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
-        boxed l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5___redArg___boxed;
-    }
-    port "List.foldl._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3.spec_5.spec_9" = crate::gen_constants::d_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9 {
-        fn l_List_foldl___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5_spec__9(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Option.get._at_.Lean.Elab.addMacroStack._at_.Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3.spec_5.spec_8" = crate::gen_constants::d_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_8 {
-        fn l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5_spec__8(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5_spec__8___boxed;
-    }
-    port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_0.spec_0.spec_3" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3 {
-        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0_spec__3(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0_spec__3___boxed;
-    }
-    port "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_0.spec_0._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_redarg {
-        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0___redArg___boxed;
-    }
-    port "Std.DTreeMap.Internal.Impl.contains._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_0._redArg" = crate::gen_constants::d_l_std_dtreemap_internal_impl_contains_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_generalizevars_spec_0_redarg {
-        fn l_Std_DTreeMap_Internal_Impl_contains___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Std_DTreeMap_Internal_Impl_contains___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__0___redArg___boxed;
-    }
-    port "Std.DTreeMap.Internal.Impl.foldlM._at_.Std.DTreeMap.Internal.Impl.foldl._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_2.spec_2" = crate::gen_constants::d_l_std_dtreemap_internal_impl_foldlm_at_00std_dtreemap_internal_impl_foldl_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_generalizevars_spec_2_spec_2 {
+    port "Std.DTreeMap.Internal.Impl.foldlM._at_.Std.DTreeMap.Internal.Impl.foldl._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_2.spec_2" = ::slean_data::specializations::fvar_id_set_insert_many {
         fn l_Std_DTreeMap_Internal_Impl_foldlM___at___00Std_DTreeMap_Internal_Impl_foldl___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__2_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
-    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_getaltnumfields_spec_0_redarg {
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg" = crate::elab::tactic::specializations::get_alt_num_fields_loop {
         fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getAltNumFields_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: void) -> lean_obj::Obj;
         boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_ElimApp_getAltNumFields_spec__0___redArg___boxed;
     }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_1" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_1 {
-        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__1(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_1" = crate::elab::tactic::specializations::eval_cases_core_targets {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__1(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::TacticM<'_>;
         boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__1___boxed;
     }
-    port "Lean.instantiateMVars._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_0._redArg" = crate::gen_constants::d_l_lean_instantiatemvars_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_0_redarg {
-        fn l_Lean_instantiateMVars___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__0___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
-        boxed l_Lean_instantiateMVars___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__0___redArg___boxed;
-    }
-    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore.spec_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalinductioncore_spec_0 {
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore.spec_0" = crate::elab::tactic::specializations::eval_induction_core_fvar_ids {
         fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInductionCore_spec__0(x0: usize, x1: usize, x2: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInductionCore_spec__0___boxed;
+    }
+    port "Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1._redArg" = ::slean_meta::specializations::mvar_id_assign_by_state_ref {
+        fn l_Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1___redArg___boxed;
+    }
+    port "Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3._redArg" = ::slean_elab::term::term_elab_m::throw_error_spec {
+        fn l_Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3___redArg(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3___redArg___boxed;
+    }
+    port "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_0.spec_0._redArg" = ::slean_meta::specializations::throw_error {
+        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0___redArg(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0___redArg___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.contains._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_0._redArg" = ::slean_data::specializations::fvar_id_set_contains {
+        fn l_Std_DTreeMap_Internal_Impl_contains___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Std_DTreeMap_Internal_Impl_contains___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__0___redArg___boxed;
     }
 }
 
@@ -3916,6 +3872,22 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Simp_2166378999____hygCtx___hyg_4____boxed;
     }
+    port "List.foldlM._at_.Lean.Elab.Tactic.mkSimpContext.spec_2._redArg" = crate::elab::tactic::specializations::mk_simp_context_add_builtins {
+        fn l_List_foldlM___at___00Lean_Elab_Tactic_mkSimpContext_spec__2___redArg(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_List_foldlM___at___00Lean_Elab_Tactic_mkSimpContext_spec__2___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_0._redArg" = ::slean_data::specializations::persistent_hash_map_empty {
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__0___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__0___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_1._redArg" = ::slean_data::specializations::persistent_hash_map_empty {
+        fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__1___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__1___redArg___boxed;
+    }
+    port "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_3.spec_6._redArg" = ::slean_meta::specializations::throw_error {
+        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__3_spec__6___redArg(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__3_spec__6___redArg___boxed;
+    }
     global l_Lean_Elab_Tactic_instImpl_00___x40_Lean_Elab_Tactic_Simp_2597418670____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9;
     global l_Lean_Elab_Tactic_instTypeNameUnusedSimpArgsInfo = crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo;
     global l_Lean_Elab_Tactic_simpOnlyBuiltins = crate::gen_constants::c_l_lean_elab_tactic_simponlybuiltins;
@@ -3924,26 +3896,6 @@ lean_obj::export! {
     global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig;
     global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx;
     global l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1 = crate::gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1;
-    port "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_0._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_0_redarg {
-        fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__0___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__0___redArg___boxed;
-    }
-    port "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_1_redarg {
-        fn l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__1___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_mkSimpContext_spec__1___redArg___boxed;
-    }
-    port "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_3.spec_6._redArg" = crate::gen_constants::d_l_lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimparg_spec_3_spec_6_redarg {
-        fn l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__3_spec__6___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpArg_spec__3_spec__6___redArg___boxed;
-    }
-    port "Lean.addMessageContextFull._at_.Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpConfigAux.evalConfigItem.spec_0.spec_0.spec_1" = crate::gen_constants::d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_0_spec_0_spec_1 {
-        fn l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpConfigAux_evalConfigItem_spec__0_spec__0_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
-        boxed l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpConfigAux_evalConfigItem_spec__0_spec__0_spec__1___boxed;
-    }
-    port "List.foldlM._at_.Lean.Elab.Tactic.mkSimpContext.spec_2._redArg" = crate::gen_constants::d_l_list_foldlm_at_00lean_elab_tactic_mksimpcontext_spec_2_redarg {
-        fn l_List_foldlM___at___00Lean_Elab_Tactic_mkSimpContext_spec__2___redArg(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l_List_foldlM___at___00Lean_Elab_Tactic_mkSimpContext_spec__2___redArg___boxed;
-    }
 }
 
 lean_obj::export! {

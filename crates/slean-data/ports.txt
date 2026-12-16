@@ -3125,6 +3125,14 @@ _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_n
 
 _private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
 
+# Specializations compiled code downstream calls (spec 016 FR53's downstream targets), hand-ported from
+# their generic declarations' sources (spec 006 DEC-7).
+Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg = specializations::persistent_hash_map_insert_name
+Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0 = vocab::syntax::replace_m_update_leading
+Lean.instExceptToTraceResultBool._redArg._lam_0 = specializations::except_to_trace_result_bool
+Lean.instExceptToTraceResultExpr._redArg._lam_0 = specializations::except_to_trace_result_expr
+Lean.instExceptToTraceResultOption._redArg._lam_0 = specializations::except_to_trace_result_option
+Lean.instExceptToTraceResult._redArg._lam_0 = specializations::except_to_trace_result
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange
 Lean.instToExprDeclarationRanges = gen_constants::c_l_lean_insttoexprdeclarationranges
@@ -3211,11 +3219,6 @@ Lean.termM!_ = gen_constants::c_l_lean_termm_x21
 Lean.instBEqLocalInstance = gen_constants::c_l_lean_instbeqlocalinstance
 Lean.instHashableLocalInstance = gen_constants::c_l_lean_insthashablelocalinstance
 Lean.instInhabitedMetavarContext = gen_constants::c_l_lean_instinhabitedmetavarcontext
-Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0._redArg = gen_constants::d_l_lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_redarg
-Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0._redArg = gen_constants::d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_redarg
-_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_2._redArg = gen_constants::d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_2_redarg
-Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1._redArg = gen_constants::d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_redarg
-Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.assignExp.spec_0.spec_0.spec_1.spec_2._redArg = gen_constants::d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_assignexp_spec_0_spec_0_spec_1_spec_2_redarg
 Lean.PostprocessTraces.instInhabitedTracePostprocessor = gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor
 Lean.PostprocessTraces.instInhabitedTraceTree = gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree
 Lean.PostprocessTraces.postprocessTracesCmd = gen_constants::c_l_lean_postprocesstraces_postprocesstracescmd
@@ -3230,9 +3233,6 @@ Lean.SubExpr.instFromJsonFVarId = gen_constants::c_l_lean_subexpr_instfromjsonfv
 Lean.SubExpr.instFromJsonMVarId = gen_constants::c_l_lean_subexpr_instfromjsonmvarid
 Lean.SubExpr.instToJsonFVarId = gen_constants::c_l_lean_subexpr_insttojsonfvarid
 Lean.SubExpr.instToJsonMVarId = gen_constants::c_l_lean_subexpr_insttojsonmvarid
-Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0 = gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0
-_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0.spec_0 = gen_constants::d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_spec_0
-Lean.Syntax.replaceM._at_.Lean.Syntax.updateLeading.spec_0._lam_0 = gen_constants::d_l_lean_syntax_replacem_at_00lean_syntax_updateleading_spec_0_lam_0
 Lean.instAppendLeanOptions = gen_constants::c_l_lean_instappendleanoptions
 Lean.instCoeBoolLeanOptionValue = gen_constants::c_l_lean_instcoeboolleanoptionvalue
 Lean.instCoeNatLeanOptionValue = gen_constants::c_l_lean_instcoenatleanoptionvalue
@@ -3247,10 +3247,6 @@ Lean.instValueLeanOptionValue = gen_constants::c_l_lean_instvalueleanoptionvalue
 Lean.Firefox.categories = gen_constants::c_l_lean_firefox_categories
 Lean.MonadTrace.getInheritedTraceOptions._autoParam = gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam
 Lean.registerTraceClass._auto_1 = gen_constants::c_l_lean_registertraceclass_auto_1
-Lean.instExceptToTraceResultBool._redArg._lam_0 = gen_constants::d_l_lean_instexcepttotraceresultbool_redarg_lam_0
-Lean.instExceptToTraceResultExpr._redArg._lam_0 = gen_constants::d_l_lean_instexcepttotraceresultexpr_redarg_lam_0
-Lean.instExceptToTraceResultOption._redArg._lam_0 = gen_constants::d_l_lean_instexcepttotraceresultoption_redarg_lam_0
-Lean.instExceptToTraceResult._redArg._lam_0 = gen_constants::d_l_lean_instexcepttotraceresult_redarg_lam_0
 # ---- end of generated constants ----
 Lean.Data.Json.FromToJson = module
 Lean.instToFormatDataValue._lam_0 = data::kv_map::instance_lambdas::inst_to_format_data_value
