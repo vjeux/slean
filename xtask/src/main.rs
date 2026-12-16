@@ -102,6 +102,7 @@ mod startup;
 mod stdlib;
 mod stock_lean;
 mod symbols;
+mod sync_engines;
 mod tactic_prof;
 mod types_used;
 mod unsafe_report;
@@ -189,6 +190,7 @@ fn usage() -> String {
         bench_summary::USAGE,
         scoreboard::USAGE,
         specs::USAGE,
+        sync_engines::USAGE,
         snapshot::USAGE,
         verify_batch::USAGE,
         repl_diff::USAGE,
@@ -304,6 +306,7 @@ fn main() {
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
         Some("spec-check") => specs::run(args),
+        Some("sync-engines") => sync_engines::run(args),
         Some("snapshot") => snapshot::run_cmd(args),
         Some("verify-batch") => verify_batch::run_cmd(args),
         Some("repl") => repl_diff::run_cmd(args),

@@ -48,7 +48,7 @@ The architecture splits the workspace into two layers:
 | FR5 | `normalize_lean_source_ignores_comments_and_whitespace`; `modifier_only_diffs_separate_from_behavioral_diffs`; `compat_and_rust_gate_filtering_is_boundary_specific`; `tsyntax_get_doc_string_matches_target_version`; `xtask bootstrap`; `oracle lean-tests` | unit, integration, corpus |
 | FR6 | `xtask release build`; `xtask release verify` | integration |
 | FR7 | `source_tarballs_are_pinned_for_every_minor`; `verified_cache_stays_offline`; `sha256_mismatch_fails_loudly_without_extracting`; `unsafe_tar_entries_are_rejected`; `xtask lean-src` | unit, integration |
-| FR8 | TODO: sync-engines dry-run and unit tests verifying engine-only propagation and mixed-commit refusal | unit, integration |
+| FR8 | `every_workspace_crate_is_classified`; `classifies_engine_only_port_only_and_mixed_commits`; `sync_engines_refuses_mixed_commits_and_propagates_engine_only`; `xtask sync-engines` | unit, integration |
 | FR9 | TODO: lean-4.36 branch cut with zero ports-compat.txt, zero compat overlays, and passing xtask bootstrap | integration |
 
 ## Decision log
