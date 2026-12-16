@@ -54,6 +54,16 @@ pub trait JsonRt {
     fn json_rpc_message_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
 }
 
+/// A derived `fromJson?`'s result as Lean's `Except String α` (spec 016 FR69: the derived
+/// functions of `#[derive(LeanFromJson)]`).
+pub fn except<T: Value>(r: Result<T, LString>) -> crate::init::prelude::Except<LString, T> {
+    use crate::init::prelude::{Except, ExceptApi};
+    match r {
+        Ok(x) => Except::ok(x),
+        Err(e) => Except::error(e),
+    }
+}
+
 /// `ToJson α`.
 pub trait ToJson {
     fn to_json<R: JsonRt>(&self) -> Json;

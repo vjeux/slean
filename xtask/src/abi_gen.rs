@@ -5844,6 +5844,21 @@ fn derived_exports(
         Default::default();
     let mut skipped = Vec::new();
     let mut extra_params: Vec<(String, usize)> = Vec::new();
+    // spec 016 FR69: the derived instances a migrated module's `#[derive(Lean..)]` exports itself
+    // (lean-export-abi's `derived`): left out here, its crate's section names the module instead
+    // (`derived ::lean_types::<module path>`), one line for all of them.
+    let covered = crate::migrate_types::derived_exports_of_migrated(tdb.modules.iter())?;
+    // The IR translation pass treats them as another generator's (it must not re-add them).
+    other_gen.extend(
+        covered
+            .iter()
+            .filter(|(_, (_, f))| *f)
+            .map(|(d, _)| d.clone()),
+    );
+    let mut derived_lines: std::collections::BTreeMap<
+        &str,
+        std::collections::BTreeMap<String, Vec<String>>,
+    > = Default::default();
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
         let decl = decl.clone();
@@ -5861,6 +5876,20 @@ fn derived_exports(
             }
         };
         let f = snake_decl(&decl);
+        // The method (or `Inhabited`'s default) the derive defines: its port is the module's line;
+        // an instance that is the closure over it is still built here, over its C entry.
+        let skip_method = matches!(covered.get(&decl), Some((_, true)));
+        if let Some((module, true)) = covered.get(&decl) {
+            derived_lines
+                .entry(c)
+                .or_default()
+                .entry(format!("derived ::lean_types::{module}"))
+                .or_default()
+                .push(decl.clone());
+            if *class == "Inhabited" {
+                continue;
+            }
+        }
         // The instance object: its own name (`derived_inst`), else `<ns>.inst<Class><Last>`, the
         // private one of a private type even when its `.default` is public.
         let row_inst = tdb
@@ -5956,6 +5985,7 @@ fn derived_exports(
         let arg = arg_of("x");
         let arg = arg.as_str();
         let s = derived_text(&mut code, c, &derived_module(tdb, &decl));
+        let method_start = s.len();
         if *class == "BEq" {
             let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
             s.push_str(&format!(
@@ -6147,10 +6177,14 @@ fn derived_exports(
                 ));
             }
         }
-        entries
-            .get_mut(c)
-            .expect("a derived crate")
-            .push(format!("{decl} = derived::{f}"));
+        if skip_method {
+            s.truncate(method_start);
+        } else {
+            entries
+                .get_mut(c)
+                .expect("a derived crate")
+                .push(format!("{decl} = derived::{f}"));
+        }
         // The instance object, when the instance is a constant: a one-field class is its field,
         // so compiled code's global is the closure over the instance function (`pap`, no fixed
         // arguments), built the same way here.
@@ -7646,6 +7680,11 @@ fn derived_exports(
             })
             .collect();
         let mut section = format!("{head}{BEGIN}\n");
+        // A migrated module's line is always on: the derive always exports (a pending line would
+        // define its symbols twice; the port-list reader rejects one, spec 016 FR69).
+        for line in derived_lines.get(c).into_iter().flat_map(|m| m.keys()) {
+            section.push_str(&format!("{line}\n"));
+        }
         for e in &entries[c] {
             if active.contains(e.as_str()) {
                 section.push_str(&format!("{e}\n"));

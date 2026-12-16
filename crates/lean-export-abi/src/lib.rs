@@ -12,6 +12,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod derived;
 pub mod import;
 
 use proc_macro2::{Span, TokenStream};
