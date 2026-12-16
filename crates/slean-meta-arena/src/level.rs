@@ -5,7 +5,7 @@
 
 use crate::{ArenaCtx, decline, inst_level};
 use slean_kernel::{Checker, R};
-use slean_term::{LevelId, LevelView, Terms as _, TermsMut as _};
+use slean_term::{LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _};
 
 /// `Level.getLevelOffset`: `l` without its `succ`s.
 fn level_offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> LevelId {
@@ -255,9 +255,9 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
         return Ok(offset(chk, lhs) == offset(chk, rhs));
     }
     let lhs2 = inst_level(chk, lhs);
-    let lhs2 = chk.level_normalize(lhs2);
+    let lhs2 = normalize(chk, lhs2);
     let rhs2 = inst_level(chk, rhs);
-    let rhs2 = chk.level_normalize(rhs2);
+    let rhs2 = normalize(chk, rhs2);
     if lhs != lhs2 || rhs != rhs2 {
         return is_level_def_eq(chk, lhs2, rhs2);
     }
@@ -295,4 +295,206 @@ pub(crate) fn is_list_level_def_eq<C: ArenaCtx>(
         }
     }
     Ok(true)
+}
+
+/// `Name.cmp a b` (`Name.lt` is `cmp = lt`): anonymous first, numbers before strings, then
+/// prefix-wise.
+fn name_cmp<C: ArenaCtx>(chk: &Checker<'_, C>, a: NameId, b: NameId) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    if a == b {
+        return Ordering::Equal;
+    }
+    match (chk.st.name_view(a), chk.st.name_view(b)) {
+        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
+        (NameView::Anonymous, _) => Ordering::Less,
+        (_, NameView::Anonymous) => Ordering::Greater,
+        (NameView::Num(p1, i1), NameView::Num(p2, i2)) => {
+            name_cmp(chk, p1, p2).then_with(|| i1.cmp(&i2))
+        }
+        (NameView::Num(..), NameView::Str(..)) => Ordering::Less,
+        (NameView::Str(..), NameView::Num(..)) => Ordering::Greater,
+        (NameView::Str(p1, s1), NameView::Str(p2, s2)) => {
+            name_cmp(chk, p1, p2).then_with(|| chk.st.str(s1).cmp(chk.st.str(s2)))
+        }
+    }
+}
+
+/// `ctorToNat`
+fn ctor_to_nat<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> u8 {
+    match chk.st.level_view(l) {
+        LevelView::Zero => 0,
+        LevelView::Param(_) => 1,
+        LevelView::MVar(_) => 2,
+        LevelView::Succ(_) => 3,
+        LevelView::Max(..) => 4,
+        LevelView::IMax(..) => 5,
+    }
+}
+
+/// `normLtAux l₁ k₁ l₂ k₂`
+fn norm_lt_aux<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    l1: LevelId,
+    k1: u32,
+    l2: LevelId,
+    k2: u32,
+) -> bool {
+    match (chk.st.level_view(l1), chk.st.level_view(l2)) {
+        (LevelView::Succ(a), _) => norm_lt_aux(chk, a, k1 + 1, l2, k2),
+        (_, LevelView::Succ(b)) => norm_lt_aux(chk, l1, k1, b, k2 + 1),
+        (LevelView::Max(a1, b1), LevelView::Max(a2, b2))
+        | (LevelView::IMax(a1, b1), LevelView::IMax(a2, b2)) => {
+            if l1 == l2 {
+                k1 < k2
+            } else if a1 != a2 {
+                norm_lt_aux(chk, a1, 0, a2, 0)
+            } else {
+                norm_lt_aux(chk, b1, 0, b2, 0)
+            }
+        }
+        (LevelView::Param(n1), LevelView::Param(n2))
+        | (LevelView::MVar(n1), LevelView::MVar(n2)) => {
+            if n1 == n2 {
+                k1 < k2
+            } else {
+                name_cmp(chk, n1, n2) == std::cmp::Ordering::Less
+            }
+        }
+        _ => {
+            if l1 == l2 {
+                k1 < k2
+            } else {
+                ctor_to_nat(chk, l1) < ctor_to_nat(chk, l2)
+            }
+        }
+    }
+}
+
+/// `isAlreadyNormalizedCheap`
+fn already_normalized_cheap<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
+    match chk.st.level_view(l) {
+        LevelView::Zero | LevelView::Param(_) | LevelView::MVar(_) => true,
+        LevelView::Succ(u) => already_normalized_cheap(chk, u),
+        _ => false,
+    }
+}
+
+/// `l.addOffset k`
+fn add_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut l: LevelId, k: u32) -> LevelId {
+    for _ in 0..k {
+        l = chk.st.mk_succ(l);
+    }
+    l
+}
+
+/// `getMaxArgsAux normalize l alreadyNormalized lvls`
+fn get_max_args<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    normalized: bool,
+    out: &mut Vec<LevelId>,
+) {
+    match chk.st.level_view(l) {
+        LevelView::Max(a, b) => {
+            get_max_args(chk, a, normalized, out);
+            get_max_args(chk, b, normalized, out);
+        }
+        _ if !normalized => {
+            let n = normalize(chk, l);
+            get_max_args(chk, n, true, out);
+        }
+        _ => out.push(l),
+    }
+}
+
+/// `accMax result prev offset`
+fn acc_max<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    result: LevelId,
+    prev: LevelId,
+    k: u32,
+) -> LevelId {
+    let p = add_offset(chk, prev, k);
+    if is_zero(chk, result) {
+        p
+    } else {
+        chk.st.mk_max(result, p)
+    }
+}
+
+/// `Level.normalize l` (Lean's, `src/Lean/Level.lean`: its `max` arguments sorted by `normLt`,
+/// names by `Name.lt`; the kernel's normal form orders them otherwise).
+pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
+    if already_normalized_cheap(chk, l) {
+        return l;
+    }
+    let k = offset(chk, l);
+    let u = level_offset(chk, l);
+    match chk.st.level_view(u) {
+        LevelView::Max(l1, l2) => {
+            let mut lvls = Vec::new();
+            get_max_args(chk, l1, false, &mut lvls);
+            get_max_args(chk, l2, false, &mut lvls);
+            lvls.sort_by(|&a, &b| {
+                if norm_lt_aux(chk, a, 0, b, 0) {
+                    std::cmp::Ordering::Less
+                } else if norm_lt_aux(chk, b, 0, a, 0) {
+                    std::cmp::Ordering::Greater
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            });
+            // `skipExplicit`, `isExplicitSubsumed`
+            let first = lvls
+                .iter()
+                .position(|&x| !is_zero(chk, level_offset(chk, x)))
+                .unwrap_or(lvls.len());
+            let subsumed = first > 0 && {
+                let max = offset(chk, lvls[first - 1]);
+                lvls[first..].iter().any(|&x| offset(chk, x) >= max)
+            };
+            let i = if subsumed {
+                first
+            } else {
+                first.saturating_sub(1)
+            };
+            // `mkMaxAux`
+            let mut prev = level_offset(chk, lvls[i]);
+            let mut prev_k = offset(chk, lvls[i]);
+            let mut result = LevelId::ZERO;
+            for j in i + 1..lvls.len() {
+                let curr = level_offset(chk, lvls[j]);
+                let curr_k = offset(chk, lvls[j]);
+                if curr != prev {
+                    result = acc_max(chk, result, prev, k + prev_k);
+                }
+                prev = curr;
+                prev_k = curr_k;
+            }
+            acc_max(chk, result, prev, k + prev_k)
+        }
+        LevelView::IMax(l1, l2) => {
+            if is_never_zero(chk, l2) {
+                let m = chk.st.mk_max(l1, l2);
+                let n = normalize(chk, m);
+                add_offset(chk, n, k)
+            } else {
+                let l1 = normalize(chk, l1);
+                let l2 = normalize(chk, l2);
+                // `mkIMaxAux`
+                let one = chk.st.mk_succ(LevelId::ZERO);
+                let r = if is_zero(chk, l2) {
+                    l2
+                } else if is_zero(chk, l1) || l1 == one {
+                    l2
+                } else if l1 == l2 {
+                    l1
+                } else {
+                    chk.st.mk_imax(l1, l2)
+                };
+                add_offset(chk, r, k)
+            }
+        }
+        _ => l,
+    }
 }

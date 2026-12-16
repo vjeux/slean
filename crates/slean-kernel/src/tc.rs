@@ -1161,11 +1161,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.def_value(n, v).ok()
     }
 
-    /// Lean's `Level.normalize` (the kernel's `normalize`).
-    pub fn level_normalize(&mut self, l: LevelId) -> LevelId {
-        self.st.normalize(l)
-    }
-
     /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
     /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
     /// `unfoldDefinition?` for a context that implements Meta's delta.

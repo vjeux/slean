@@ -226,7 +226,7 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         let xl = get_level(chk, xt)?;
         lvl = crate::level::mk_level_imax_prime(chk, xl, lvl);
     }
-    let lvl = chk.level_normalize(lvl);
+    let lvl = crate::level::normalize(chk, lvl);
     Ok(chk.st.mk_sort(lvl))
 }
 
