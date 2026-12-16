@@ -474,9 +474,15 @@ impl Ws<'_> {
         Ok(idx)
     }
 
-    /// `Workspace.resolveDepsCore` with `updateAndAddDep`: breadth-first from package `i`, each
-    /// package's requirements in reverse order.
-    fn resolve_deps(&mut self, mut i: usize, mut next: usize) -> Result<(), Failed> {
+    /// `Workspace.resolveDepsCore` with `updateAndAddDep` (`pinned: None`) or `materializeDeps`'s
+    /// `materialize` (`pinned`: the manifest's entries, overrides included): breadth-first from
+    /// package `i`, each package's requirements in reverse order.
+    fn resolve_deps(
+        &mut self,
+        mut i: usize,
+        mut next: usize,
+        pinned: Option<&BTreeMap<Name, Entry>>,
+    ) -> Result<(), Failed> {
         loop {
             let requires = self.packages[i].config.requires.clone();
             let mut idxs = Vec::new();
@@ -491,8 +497,29 @@ impl Ws<'_> {
                         self.packages[i].pretty()
                     )));
                 }
-                let mat = self.update_and_materialize_dep(i, dep)?;
-                self.add_dependency_entries(&mat);
+                let mat = match pinned {
+                    None => {
+                        let mat = self.update_and_materialize_dep(i, dep)?;
+                        self.add_dependency_entries(&mat);
+                        mat
+                    }
+                    Some(entries) => match entries.get(&dep.name) {
+                        Some(e) => self.materialize_entry(e)?,
+                        None => {
+                            let name = super::workspace::display_unescaped(&dep.name);
+                            return Err(self.error(&if i == 0 {
+                                format!(
+                                    "dependency '{name}' not in manifest; use `lake update {name}` to add it"
+                                )
+                            } else {
+                                format!(
+                                    "dependency '{name}' of '{}' not in manifest; this suggests that the manifest is corrupt; use `lake update` to generate a new, complete file (warning: this will update ALL workspace dependencies)",
+                                    self.packages[i].pretty()
+                                )
+                            }));
+                        }
+                    },
+                };
                 idxs.push(self.add_dep_package(&mat, &dep.opts)?);
             }
             self.dep_idxs[i] = idxs;
@@ -503,6 +530,73 @@ impl Ws<'_> {
                 return Ok(());
             }
         }
+    }
+
+    /// `validateManifest`: warnings for the root's requirements whose source changed.
+    fn validate_manifest(&self, entries: &BTreeMap<Name, Entry>) {
+        for dep in &self.root().config.requires {
+            let name = super::workspace::display_unescaped(&dep.name);
+            let warn = |what: &str| {
+                self.log.warning(&format!(
+                    "manifest out of date: {what} of dependency '{name}' changed; use `lake update {name}` to update it"
+                ))
+            };
+            let (Some(src), Some(entry)) = (&dep.src, entries.get(&dep.name)) else {
+                continue;
+            };
+            match (src, &entry.src) {
+                (
+                    DependencySrc::Git { url, .. },
+                    EntrySrc::Git {
+                        url: url2,
+                        input_rev,
+                        ..
+                    },
+                ) => {
+                    if url != url2 {
+                        warn("git url");
+                    }
+                    if &dep.rev != input_rev {
+                        warn("git revision");
+                    }
+                }
+                (DependencySrc::Path(_), EntrySrc::Path { .. }) => {}
+                _ => warn("source kind (git/path)"),
+            }
+        }
+    }
+
+    /// `Workspace.materializeDeps ws manifest`: the dependencies as the manifest locks them (and
+    /// the workspace's `.lake/package-overrides.json`), cloned or checked out as needed.
+    pub fn materialize_deps(
+        &mut self,
+        manifest: Manifest,
+        overrides: Vec<Entry>,
+    ) -> Result<(), Failed> {
+        if !manifest.packages.is_empty()
+            && manifest.packages_dir.as_deref() != Some(self.rel_pkgs_dir.as_str())
+        {
+            self.log.warning(
+                "manifest out of date: packages directory changed; use `lake update` to rebuild the manifest (warning: this will update ALL workspace dependencies)",
+            );
+        }
+        if let Some(d) = &manifest.packages_dir {
+            self.rel_pkgs_dir = d.clone();
+        }
+        let mut entries: BTreeMap<Name, Entry> = manifest
+            .packages
+            .iter()
+            .map(|e| (e.name.clone(), e.clone()))
+            .collect();
+        self.validate_manifest(&entries);
+        for e in overrides {
+            entries.insert(e.name.clone(), e);
+        }
+        if entries.is_empty() && !self.root().config.requires.is_empty() {
+            return Err(self.error("missing manifest; use `lake update` to generate one"));
+        }
+        let n = self.packages.len();
+        self.resolve_deps(0, n, Some(&entries))
     }
 
     /// `Workspace.updateToolchain`: `Ok(Some(code))` when the command must exit (a restart).
@@ -640,11 +734,11 @@ impl Ws<'_> {
             let stop = self.packages.len();
             self.dep_idxs[0] = (start..stop).collect();
             if start != stop {
-                self.resolve_deps(start, start + 1)?;
+                self.resolve_deps(start, start + 1, None)?;
             }
         } else {
             let n = self.packages.len();
-            self.resolve_deps(0, n)?;
+            self.resolve_deps(0, n, None)?;
         }
         self.write_manifest()?;
         Ok(None)
@@ -657,6 +751,9 @@ pub struct Configs<'a> {
     pub lean: &'a dyn super::offer::InProcess,
     pub out_lv: u8,
     pub ansi: u8,
+    /// Whether a dependency's `lakefile.lean` is elaborated again: in an update always
+    /// (`updateAndMaterialize`), when materializing as `-R` says (`materializeDeps`).
+    pub reconfigure: bool,
 }
 
 impl Loader for Configs<'_> {
@@ -697,7 +794,7 @@ impl Loader for Configs<'_> {
             pkg_idx,
             out_lv: self.out_lv,
             ansi: self.ansi,
-            reconfigure: true,
+            reconfigure: self.reconfigure,
         };
         let (toml, hooks) = self.lean.load_package(&load).map_err(|()| Failed)?;
         match super::toml::decode::load_toml_config(&toml, rel_config_file) {
@@ -713,23 +810,30 @@ impl Loader for Configs<'_> {
 }
 
 /// `lake update [<package>...]` (and `lake upgrade`; Lake/CLI/Main.lean's `lake.update`, then
-/// `updateManifest`), natively: the exit code, or why it goes to Lake.
+/// `updateManifest`), or with `resolve` `lake resolve-deps` (`lake.resolveDeps`: `loadWorkspace`,
+/// spec 031 FR38: the manifest's dependencies materialized, or an update without a manifest or
+/// with `--update`), natively: the exit code, or why it goes to Lake.
 pub(super) fn run(
     inv: &mut super::cli_args::Invocation,
     args: &[String],
+    resolve: bool,
 ) -> Result<i32, super::native::Delegated> {
     use super::native::Delegated;
     inv.process_options().map_err(|_| "arguments")?;
     if inv.opts.wants_help {
         return Err("option -h".into());
     }
-    // `--keep-toolchain`, `-R` and `-K key[=value]` (the root's `lakeOpts`) are read.
+    // `--keep-toolchain`, `-R`, `-K key[=value]` (the root's `lakeOpts`) and `--update` (`-U`,
+    // deprecated) are read.
     let (mut keep_toolchain, mut reconfigure, mut lake_opts) = (false, false, Vec::new());
+    let (mut update_deps, mut deprecated_u) = (false, false);
     let mut other = inv.opts.other.iter();
     while let Some(o) = other.next() {
         match o.as_str() {
             "--keep-toolchain" => keep_toolchain = true,
             "-R" | "--reconfigure" => reconfigure = true,
+            "--update" => update_deps = true,
+            "-U" => (update_deps, deprecated_u) = (true, true),
             "-K" => {
                 let kv = other.next().ok_or("option -K")?;
                 let (k, v) = kv.split_once('=').unwrap_or((kv.as_str(), ""));
@@ -772,11 +876,24 @@ pub(super) fn run(
     };
     let manifest = manifest::load(&dir.join("lake-manifest.json"))
         .map_err(|e| Delegated::from(format!("manifest: {}", e.0)))?;
+    // `materializeDeps` also reads the workspace's package overrides, which this port leaves to
+    // Lake.
+    if resolve && dir.join(".lake").join("package-overrides.json").exists() {
+        return Err("package overrides".into());
+    }
     // Lake's loader is needed for a `lakefile.lean` package, and runs inside Lean's `main`.
     let Some(lean) = super::offer::loader() else {
         return Err(Delegated::in_lean());
     };
     let log = super::init::Logger::new(inv);
+    // As Lake's options are processed: `-U`'s deprecation, then `resolve-deps`' `noArgsRem`.
+    if deprecated_u {
+        log.warning("the '-U' shorthand for '--update' is deprecated");
+    }
+    if resolve && !inv.args.is_empty() {
+        log.log(3, &format!("unexpected arguments: {}", inv.args.join(" ")));
+        return Ok(1);
+    }
     // `loadWorkspaceRoot`: a `lakefile.lean` root through Lake's loader (its log printed).
     let (config, root_hooks, rel_config_file) = match toml_config {
         Some(c) => (c, false, "lakefile.toml"),
@@ -809,11 +926,13 @@ pub(super) fn run(
             (c, hooks, "lakefile.lean")
         }
     };
+    let materialize = resolve && !update_deps && manifest.is_some();
     let configs = Configs {
         log: &log,
         lean,
         out_lv: log.out_rank(),
         ansi: log.ansi_mode(),
+        reconfigure: !materialize || reconfigure,
     };
     let rel_pkgs_dir = config.packages_dir.clone();
     let root = Pkg {
@@ -869,6 +988,16 @@ pub(super) fn run(
             }
         }
     };
+    // `resolve-deps`: `loadWorkspace` materializes the manifest's dependencies, or updates the
+    // workspace without a manifest or with `--update`.
+    if resolve && !update_deps {
+        if let Some(m) = manifest {
+            return Ok(match ws.materialize_deps(m, Vec::new()) {
+                Ok(()) => 0,
+                Err(Failed) => 1,
+            });
+        }
+    }
     let code = match ws.update(&to_update, manifest, !keep_toolchain, &restart) {
         Ok(Some(code)) => code,
         Ok(None) => {

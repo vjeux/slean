@@ -45,7 +45,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
       build Lake runs after slean described the workspace must refresh its region archive; and
       `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
-      `lake update` must update a workspace natively as Lake's own does.
+      `lake update` and `lake resolve-deps` must run natively as Lake's own do.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -2649,9 +2649,10 @@ pub fn run(args: &Args) -> Result<(), String> {
             err: String::from_utf8_lossy(&o.stderr).into_owned(),
         })
     };
-    let mut upd_case = |(wn, wo): (&Path, &Path),
-                        label: &str,
-                        args: &[&str]|
+    let upd_check = |wrong: &mut Vec<String>,
+                     (wn, wo): (&Path, &Path),
+                     label: &str,
+                     args: &[&str]|
      -> Result<(), String> {
         let rn = run_upd(wn, args, false)?;
         let ro = run_upd(wo, args, true)?;
@@ -2668,25 +2669,30 @@ pub fn run(args: &Args) -> Result<(), String> {
             || mn != same(&mo)
             || tn != to
         {
-            upd_wrong.push(format!(
+            wrong.push(format!(
                 "{label}: natively exit {}:\n{}{}\nmanifest:\n{mn}\nLake's own exit {}:\n{}{}\nmanifest:\n{mo}",
                 rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
             ));
         }
         Ok(())
     };
-    upd_case((&wn, &wo), "first update", &["update"])?;
-    upd_case((&wn, &wo), "no-op update", &["update"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "first update", &["update"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "no-op update", &["update"])?;
     self::write(&a.join("A.lean"), "def a := 2\n")?;
     git_env(&a, &["commit", "-qam", "two"])?;
-    upd_case((&wn, &wo), "upstream commit", &["update"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "upstream commit", &["update"])?;
     self::write(&a.join("A.lean"), "def a := 3\n")?;
     git_env(&a, &["commit", "-qam", "three"])?;
-    upd_case((&wn, &wo), "verbose", &["update", "-v"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "verbose", &["update", "-v"])?;
     self::write(&a.join("A.lean"), "def a := 4\n")?;
     git_env(&a, &["commit", "-qam", "four"])?;
-    upd_case((&wn, &wo), "selective", &["update", "b"])?;
-    upd_case((&wn, &wo), "unknown package", &["update", "zzz"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "selective", &["update", "b"])?;
+    upd_check(
+        &mut upd_wrong,
+        (&wn, &wo),
+        "unknown package",
+        &["update", "zzz"],
+    )?;
     // A `lakefile.lean` root (loaded by Lake's loader, FR35), its own `post_update` hook reading
     // `-K` through `get_config?`.
     let (ln, lo) = (upd.join("l"), upd.join("l-own"));
@@ -2698,11 +2704,21 @@ pub fn run(args: &Args) -> Result<(), String> {
         self::write(&l.join("lean-toolchain"), toolchain_line)?;
         self::write(&l.join("L.lean"), "def l := 1\n")?;
     }
-    upd_case((&ln, &lo), "lakefile.lean root", &["update", "-Kflag=on"])?;
-    upd_case((&ln, &lo), "lakefile.lean root, verbose", &["update", "-v"])?;
+    upd_check(
+        &mut upd_wrong,
+        (&ln, &lo),
+        "lakefile.lean root",
+        &["update", "-Kflag=on"],
+    )?;
+    upd_check(
+        &mut upd_wrong,
+        (&ln, &lo),
+        "lakefile.lean root, verbose",
+        &["update", "-v"],
+    )?;
     self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
     git_env(&b, &["commit", "-qam", "toolchain"])?;
-    upd_case((&wn, &wo), "newer toolchain", &["update"])?;
+    upd_check(&mut upd_wrong, (&wn, &wo), "newer toolchain", &["update"])?;
     step(
         39,
         "lake update natively, as Lake's own (FR34)",
@@ -3484,6 +3500,72 @@ pub fn run(args: &Args) -> Result<(), String> {
         "Lake's CLI errors natively, as Lake's own (FR45)",
         er_wrong.is_empty(),
         er_wrong.join("\n\n"),
+    );
+    // 40. `lake resolve-deps` natively (spec 031 FR38: `loadWorkspace`), against Lake's own in a
+    // copy of the same workspace (step 39's packages, b's toolchain back to v4.36): without a
+    // manifest (an update), from the manifest with the dependencies removed (cloned at their
+    // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
+    // manifest's out-of-date warnings), `-U` (an update, deprecated) and a requirement missing
+    // from the manifest.
+    self::write(&b.join("lean-toolchain"), toolchain_line)?;
+    git_env(&b, &["commit", "-qam", "toolchain back"])?;
+    let (rn, ro) = (upd.join("r"), upd.join("r-own"));
+    let r_toml = |rev: &str, path: bool| {
+        format!(
+            "name = \"r\"\n\n[[require]]\nname = \"b\"\ngit = \"{upd_s}/b\"\nrev = \"{rev}\"\n\n[[require]]\nname = \"c\"\ngit = \"{upd_s}/c\"\nrev = \"{rev}\"\n{}\n[[lean_lib]]\nname = \"R\"\n",
+            if path {
+                "\n[[require]]\nname = \"p\"\npath = \"../p\"\n"
+            } else {
+                ""
+            }
+        )
+    };
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("main", false))?;
+        self::write(&r.join("lean-toolchain"), toolchain_line)?;
+    }
+    let mut rd_wrong = Vec::new();
+    upd_check(&mut rd_wrong, (&rn, &ro), "no manifest", &["resolve-deps"])?;
+    for r in [&rn, &ro] {
+        let _ = std::fs::remove_dir_all(r.join(".lake"));
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "from the manifest",
+        &["resolve-deps"],
+    )?;
+    upd_check(&mut rd_wrong, (&rn, &ro), "no-op", &["resolve-deps"])?;
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "extra argument",
+        &["resolve-deps", "x"],
+    )?;
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("v1", false))?;
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "revision changed",
+        &["resolve-deps"],
+    )?;
+    upd_check(&mut rd_wrong, (&rn, &ro), "-U", &["resolve-deps", "-U"])?;
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("main", true))?;
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "not in the manifest",
+        &["resolve-deps"],
+    )?;
+    step(
+        40,
+        "lake resolve-deps natively, as Lake's own (FR38)",
+        rd_wrong.is_empty(),
+        rd_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

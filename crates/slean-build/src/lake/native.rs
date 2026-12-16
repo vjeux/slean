@@ -227,8 +227,12 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(code);
     }
-    if matches!(inv.command.as_deref(), Some("update" | "upgrade")) {
-        let code = super::update::run(&mut inv, args)?;
+    if matches!(
+        inv.command.as_deref(),
+        Some("update" | "upgrade" | "resolve-deps")
+    ) {
+        let resolve = inv.command.as_deref() == Some("resolve-deps");
+        let code = super::update::run(&mut inv, args, resolve)?;
         log_native(args);
         return Ok(code);
     }
