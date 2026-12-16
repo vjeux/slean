@@ -123,6 +123,12 @@ pub fn load(file: &std::path::Path) -> Result<Option<Manifest>, Unread> {
     parse(&text).map(Some)
 }
 
+/// `Manifest.tryLoadEntries file` (`decodeEntries`: a partial manifest's version and packages):
+/// `None` when the file does not exist.
+pub fn load_entries(file: &std::path::Path) -> Result<Option<Vec<Entry>>, Unread> {
+    Ok(load(file)?.map(|m| m.packages))
+}
+
 /// `Manifest.parse` for the manifests this port reads (versions 0.7 to 1.x).
 pub fn parse(text: &str) -> Result<Manifest, Unread> {
     let v: Value = serde_json::from_str(text).map_err(|e| Unread(format!("invalid JSON: {e}")))?;

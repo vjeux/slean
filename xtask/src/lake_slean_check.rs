@@ -49,7 +49,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Lake's own do; and `lake shake` must report and fix, `lake query` answer, `lake
       self-check` report, and `lake lean`, `query-kind`, `comparator`, `check` and
       `samply` run as Lake's own do; and a Reservoir requirement must update as Lake's own
-      does.
+      does, with `LAKE_PKG_URL_MAP` and package overrides read as Lake's own reads them.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -4267,6 +4267,114 @@ pub fn run(args: &Args) -> Result<(), String> {
         "Reservoir requirements natively, as Lake's own (FR53)",
         rsv_wrong.is_empty(),
         rsv_wrong.join("\n\n"),
+    );
+    // 47. `LAKE_PKG_URL_MAP` and package overrides natively (spec 031 FR53), against Lake's own,
+    // on step 46's package: `lake update` of a Git requirement whose URL the map replaces (with a
+    // URL nothing serves), of a Reservoir requirement the map redirects, and with a map that is not
+    // JSON (Lake's error); `lake resolve-deps` from a manifest locking the package at `v1` with the
+    // workspace's `.lake/package-overrides.json`, and with `--packages <file>`, each locking it at
+    // `v2`. Each the same exit code, output, manifest and checked-out revision.
+    let ovr = rsv.join("overrides");
+    let mut ovr_wrong = Vec::new();
+    let dep_url = dep_repo.to_string_lossy().to_string();
+    let url_map = format!("{{\"dep\": \"{dep_url}\"}}");
+    let entry = |sha: &str, input: &str| -> String {
+        format!(
+            "{{\"url\": \"{dep_url}\", \"type\": \"git\", \"subDir\": null, \"scope\": \"\", \"rev\": \"{sha}\", \"name\": \"dep\", \"manifestFile\": \"lake-manifest.json\", \"inputRev\": \"{input}\", \"inherited\": false, \"configFile\": \"lakefile.toml\"}}"
+        )
+    };
+    let manifest_v1 = format!(
+        "{{\"version\": \"1.3.0\", \"packagesDir\": \".lake/packages\", \"packages\": [{}], \"name\": \"w\", \"lakeDir\": \".lake\", \"fixedToolchain\": false}}\n",
+        entry(&dep_shas[0], "v1")
+    );
+    let overrides_v2 = format!(
+        "{{\"schemaVersion\": \"1.3.0\", \"packages\": [{}]}}\n",
+        entry(&dep_shas[1], "v2")
+    );
+    let git_req =
+        format!("name = \"w\"\n\n[[require]]\nname = \"dep\"\ngit = \"{dep_url}\"\nrev = \"v1\"\n");
+    let ovr_cases: Vec<(&str, String, Vec<(&str, String)>, Vec<&str>, &str)> = vec![
+        (
+            "url-map-git",
+            "name = \"w\"\n\n[[require]]\nname = \"dep\"\ngit = \"https://example.invalid/dep.git\"\nrev = \"v1\"\n".into(),
+            Vec::new(),
+            vec!["update"],
+            url_map.as_str(),
+        ),
+        (
+            "url-map-reservoir",
+            "name = \"w\"\n\n[[require]]\nname = \"dep\"\nscope = \"acme\"\nrev = \"v2\"\n".into(),
+            Vec::new(),
+            vec!["update"],
+            url_map.as_str(),
+        ),
+        ("url-map-invalid", git_req.clone(), Vec::new(), vec!["update"], "{\"dep\": 1}"),
+        (
+            "ws-overrides",
+            git_req.clone(),
+            vec![
+                ("lake-manifest.json", manifest_v1.clone()),
+                (".lake/package-overrides.json", overrides_v2.clone()),
+            ],
+            vec!["resolve-deps"],
+            "",
+        ),
+        (
+            "packages-option",
+            git_req.clone(),
+            vec![
+                ("lake-manifest.json", manifest_v1.clone()),
+                ("overrides.json", overrides_v2.clone()),
+            ],
+            vec!["resolve-deps", "--packages", "overrides.json"],
+            "",
+        ),
+    ];
+    for (case, cfg, files, args, map) in &ovr_cases {
+        let mut seen = Vec::new();
+        for side in ["n", "o"] {
+            let d = ovr.join(case).join(side);
+            self::write(&d.join("lakefile.toml"), cfg)?;
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            for (f, text) in files {
+                self::write(&d.join(f), text)?;
+            }
+            let mut env = vec![
+                native_env[0],
+                ("RESERVOIR_API_URL", api_url.as_str()),
+                ("GIT_CEILING_DIRECTORIES", rsv_s.as_str()),
+                ("NO_PROXY", "127.0.0.1,localhost"),
+                ("no_proxy", "127.0.0.1,localhost"),
+            ];
+            if !map.is_empty() {
+                env.push(("LAKE_PKG_URL_MAP", map));
+            }
+            if side == "o" {
+                env.push(("SLEAN_OFF", "lake-native"));
+            }
+            let r = run_in(&d, &lake, args, &env)?;
+            let manifest =
+                std::fs::read_to_string(d.join("lake-manifest.json")).unwrap_or_default();
+            let head =
+                std::fs::read_to_string(d.join(".lake/packages/dep/.git/HEAD")).unwrap_or_default();
+            let dir = d.to_string_lossy().to_string();
+            let same = |s: &str| s.replace(&dir, "<ws>");
+            seen.push((r.code, same(&r.out), same(&r.err), same(&manifest), head));
+        }
+        if seen[0] != seen[1] {
+            ovr_wrong.push(format!(
+                "{case} (lake {}): natively {:?}\nLake's own {:?}",
+                args.join(" "),
+                seen[0],
+                seen[1]
+            ));
+        }
+    }
+    step(
+        47,
+        "LAKE_PKG_URL_MAP and package overrides natively, as Lake's own (FR53)",
+        ovr_wrong.is_empty(),
+        ovr_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

@@ -924,12 +924,11 @@ pub(super) fn run(
 ) -> Result<i32, super::native::Delegated> {
     use super::native::Delegated;
     inv.process_options()?;
-    if inv.opts.wants_help {
-        return Err("option -h".into());
-    }
-    // `--keep-toolchain`, `-R`, `-K key[=value]` (the root's `lakeOpts`) and `--update` (`-U`,
-    // deprecated) are read.
+    // `--keep-toolchain`, `-R`, `-K key[=value]` (the root's `lakeOpts`), `--update` (`-U`,
+    // deprecated) and `--packages <file>` (spec 031 FR53: the package overrides, in order) are
+    // read.
     let (mut keep_toolchain, mut reconfigure, mut lake_opts) = (false, false, Vec::new());
+    let mut override_files: Vec<String> = Vec::new();
     let (mut update_deps, mut deprecated_u) = (false, false);
     let mut other = inv.opts.other.iter();
     while let Some(o) = other.next() {
@@ -938,6 +937,7 @@ pub(super) fn run(
             "-R" | "--reconfigure" => reconfigure = true,
             "--update" => update_deps = true,
             "-U" => (update_deps, deprecated_u) = (true, true),
+            "--packages" => override_files.push(other.next().ok_or("option --packages")?.clone()),
             "-K" => {
                 let kv = other.next().ok_or("option -K")?;
                 let (k, v) = kv.split_once('=').unwrap_or((kv.as_str(), ""));
@@ -950,8 +950,16 @@ pub(super) fn run(
     if inv.opts.config_file.is_some() {
         return Err("option -f".into());
     }
-    if std::env::var_os("LAKE_PKG_URL_MAP").is_some() {
-        return Err("LAKE_PKG_URL_MAP".into());
+    // spec 031 FR53: `Lake.Env.pkgUrlMap` (`computePkgUrlMap`): the Git URLs `LAKE_PKG_URL_MAP`
+    // maps packages to.
+    let url_map = pkg_url_map()?;
+    // `opts.packageOverrides` (`Manifest.loadEntries`, as each option is processed).
+    let mut overrides: Vec<Entry> = Vec::new();
+    for f in &override_files {
+        match manifest::load_entries(Path::new(f)) {
+            Ok(Some(es)) => overrides.extend(es),
+            Ok(None) | Err(_) => return Err(format!("package overrides {f}").into()),
+        }
     }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     let Ok(dir) = std::fs::canonicalize(&dir) else {
@@ -977,11 +985,14 @@ pub(super) fn run(
     };
     let manifest = manifest::load(&dir.join("lake-manifest.json"))
         .map_err(|e| Delegated::from(format!("manifest: {}", e.0)))?;
-    // `materializeDeps` also reads the workspace's package overrides, which this port leaves to
-    // Lake.
-    if resolve && dir.join(".lake").join("package-overrides.json").exists() {
-        return Err("package overrides".into());
-    }
+    // spec 031 FR53: `materializeDeps` reads the workspace's package overrides
+    // (`Manifest.tryLoadEntries`), then the options'.
+    let ws_overrides =
+        match manifest::load_entries(&dir.join(".lake").join("package-overrides.json")) {
+            Ok(es) => es.unwrap_or_default(),
+            Err(_) => return Err("package overrides".into()),
+        };
+    let overrides: Vec<Entry> = ws_overrides.into_iter().chain(overrides).collect();
     // Lake's loader is needed for a `lakefile.lean` package, and runs inside Lean's `main`.
     let Some(lean) = super::offer::loader() else {
         return Err(Delegated::in_lean());
@@ -1050,7 +1061,7 @@ pub(super) fn run(
         locked: BTreeMap::new(),
         log: &log,
         loader: &configs,
-        url_map: BTreeMap::new(),
+        url_map,
     };
     let to_update: Vec<Name> = inv
         .args
@@ -1090,7 +1101,7 @@ pub(super) fn run(
     // workspace without a manifest or with `--update`.
     if resolve && !update_deps {
         if let Some(m) = manifest {
-            return Ok(match ws.materialize_deps(m, Vec::new()) {
+            return Ok(match ws.materialize_deps(m, overrides) {
                 Ok(()) => 0,
                 Err(Failed) => 1,
             });
@@ -1168,4 +1179,25 @@ fn pkg_not_indexed(full: &str, pretty: &str, version: Option<&InputVer>) -> Stri
     format!(
         "{full}: package not found on Reservoir.\n\n  If the package is on GitHub, you can add a Git source. For example:\n\n    require ...\n      from git \"https://github.com/{scope}/{pretty}\"{lean_ver}\n\n  or, if using TOML:\n\n    [[require]]\n    git = \"https://github.com/{scope}/{pretty}\"{toml_ver}\n    ...\n"
     )
+}
+
+/// `computePkgUrlMap` (Lake/Config/Env.lean): `LAKE_PKG_URL_MAP`'s object of package names to Git
+/// URLs (`NameMap String`), keyed here by the name as printed; Lake's error for one it cannot read
+/// (`CliError.invalidEnv`).
+fn pkg_url_map() -> Result<BTreeMap<String, String>, super::native::Delegated> {
+    let Ok(text) = std::env::var("LAKE_PKG_URL_MAP") else {
+        return Ok(BTreeMap::new());
+    };
+    let invalid = |e: &str| {
+        super::native::Delegated::cli(format!("'LAKE_PKG_URL_MAP' has invalid JSON: {e}"))
+    };
+    let json = super::lean_json_parse::parse(&text).map_err(|e| invalid(&e))?;
+    let obj = json.as_object().ok_or_else(|| invalid("object expected"))?;
+    let mut map = BTreeMap::new();
+    for (k, v) in obj {
+        let url = v.as_str().ok_or_else(|| invalid("String expected"))?;
+        let name = super::workspace::display_unescaped(&super::config::string_to_name(k));
+        map.insert(name, url.to_string());
+    }
+    Ok(map)
 }
