@@ -7,6 +7,7 @@ pub mod bases;
 pub mod build;
 pub mod build_cache;
 pub mod cache_cmd;
+pub mod cache_service;
 pub mod cdn;
 pub mod cli_args;
 pub mod config;

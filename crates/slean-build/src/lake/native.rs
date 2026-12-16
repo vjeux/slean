@@ -487,12 +487,75 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     // `--no-overwrite`, `--force-overwrite` (`overwrite?`) and `--package` are the cache
     // subcommands'; any other option is Lake's.
     let (mut overwrite, mut package): (Option<bool>, Option<String>) = (None, None);
+    // The transfer options (spec 031 FR44), as `lakeLongOption` reads them; a value Lake would
+    // report (an invalid repository, platform or revision count) or normalize (a toolchain) is
+    // Lake's.
+    use super::cache_service::Scope;
+    let mut co = super::cache_service::Opts {
+        max_revs: 100,
+        ..Default::default()
+    };
+    let mut transfer_opts = false;
     let mut other = std::mem::take(&mut inv.opts.other).into_iter();
     while let Some(o) = other.next() {
         match o.as_str() {
             "--no-overwrite" => overwrite = Some(false),
             "--force-overwrite" => overwrite = Some(true),
             "--package" => package = other.next(),
+            "--service" | "--scope" | "--repo" | "--platform" | "--toolchain" | "--rev"
+            | "--max-revs" => {
+                transfer_opts = true;
+                let v = other.next().unwrap_or_default();
+                match o.as_str() {
+                    "--service" => co.service = Some(v),
+                    "--scope" => co.scope = Some(Scope::Str(v)),
+                    "--repo" => {
+                        // `validateRepo?`.
+                        let parts: Vec<&str> = v.split('/').collect();
+                        let ok = v
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
+                            && parts.len() == 2
+                            && parts[0].len() <= 39
+                            && parts[1].len() <= 100;
+                        if !ok {
+                            return Err("cache: --repo".into());
+                        }
+                        co.scope = Some(Scope::Repo(v));
+                    }
+                    "--platform" if v.chars().count() <= 100 => co.platform = Some(v),
+                    "--toolchain" => {
+                        // `CacheToolchain.ofString` normalizes what looks like a version.
+                        let b = v.as_bytes();
+                        let version_like = v.contains(':')
+                            || b.first().is_some_and(u8::is_ascii_digit)
+                            || (b.len() >= 2 && b[0] == b'v' && b[1].is_ascii_digit())
+                            || v.starts_with("nightly-")
+                            || v.starts_with("pr-release-");
+                        if version_like || v.chars().count() > 256 {
+                            return Err("cache: --toolchain".into());
+                        }
+                        co.toolchain = Some(v);
+                    }
+                    "--rev" => co.rev = Some(v),
+                    "--max-revs" => {
+                        co.max_revs = v.parse().map_err(|_| "cache: --max-revs")?;
+                    }
+                    _ => return Err(format!("cache: {o}").into()),
+                }
+            }
+            "--force-download" => {
+                transfer_opts = true;
+                co.force_download = true;
+            }
+            "--mappings-only" => {
+                transfer_opts = true;
+                co.mappings_only = true;
+            }
+            "--download-arts" => {
+                transfer_opts = true;
+                co.mappings_only = false;
+            }
             _ => return Err(format!("option {o}").into()),
         }
     }
@@ -504,6 +567,15 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         None => return Err("cache: no subcommand".into()),
     };
     let sub = sub.as_str();
+    if matches!(sub, "get" | "put" | "put-staged") {
+        co.overwrite = overwrite;
+        co.package = package;
+        co.fail_on_warning = inv.opts.fail_level.is_some_and(|l| l <= 2);
+        return lake_cache_transfer(inv, args, sub, &rest, co);
+    }
+    if transfer_opts {
+        return Err(format!("cache {sub}: transfer options").into());
+    }
     if matches!(sub, "stage" | "unstage" | "add") {
         return lake_cache_files(inv, args, sub, &rest, overwrite, package);
     }
@@ -531,21 +603,176 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             Ok(0)
         }
         "services" => {
-            // `Lake.Env.lakeConfig?`: `LAKE_CONFIG`, else `~/.lake/config.toml`; a configuration
-            // to decode is Lake's.
-            let config = env_var("LAKE_CONFIG")
-                .map(PathBuf::from)
-                .or_else(|| env_var("HOME").map(|h| PathBuf::from(h).join(".lake/config.toml")));
-            if config.is_some_and(|c| c.exists()) {
-                return Err("cache services: a system configuration".into());
-            }
+            // `loadLakeConfig`: the system configuration's services in its order, Reservoir's
+            // added unless declared (Reservoir's alone without one); one Lake would report
+            // errors in is Lake's.
+            let cfg = super::cache_service::load_lake_config()
+                .map_err(|e| format!("cache services: {}", e.0))?;
             log_native(args);
-            // `LoadedLakeConfig.mkDefault`: Reservoir's service alone.
-            println!("reservoir");
+            for n in cfg.names() {
+                println!("{n}");
+            }
             Ok(0)
         }
         _ => Err(format!("cache {sub}: not covered").into()),
     }
+}
+
+/// `lake cache get [<mappings>]`, `lake cache put <mappings>` and `lake cache put-staged <dir>`
+/// natively (spec 031 FR44, `super::cache_service`), their log at the out level. A system
+/// configuration Lake would report, a missing or extra argument, and a package not in the
+/// workspace go to Lake.
+fn lake_cache_transfer(
+    inv: &Invocation,
+    args: &[String],
+    sub: &str,
+    rest: &[String],
+    co: super::cache_service::Opts,
+) -> Result<i32, Delegated> {
+    use super::cache_service as cs;
+    let arity_ok = match sub {
+        "get" => rest.len() <= 1,
+        _ => rest.len() == 1,
+    };
+    if !arity_ok {
+        return Err(format!("cache {sub}: arguments").into());
+    }
+    let mut log = cs::Log {
+        min: inv.opts.log_level.unwrap_or(if inv.opts.verbose {
+            0
+        } else if inv.opts.quiet {
+            2
+        } else {
+            1
+        }),
+    };
+    let cfg = cs::load_lake_config().map_err(|e| format!("cache {sub}: {}", e.0))?;
+    let code = |r: Result<(), cs::Failed>| i32::from(r.is_err());
+    if sub == "put-staged" {
+        // No workspace: the staging directory holds the artifacts and their mappings.
+        let early = if co.rev.is_none() {
+            Some("the `--rev` option must be set")
+        } else if co.scope.is_none() {
+            Some("the `--scope` or `--repo` option must be set")
+        } else if co.package.is_some() {
+            Some("the `--package` option does nothing for `cache put-staged`")
+        } else {
+            None
+        };
+        log_native(args);
+        if let Some(e) = early {
+            log.error(e);
+            return Ok(1);
+        }
+        let dir = PathBuf::from(&rest[0]);
+        let r = cs::upload_service(&mut log, co.service.as_deref(), &cfg).and_then(|s| {
+            cs::put_core(
+                &mut log,
+                co.rev.as_deref().unwrap_or_default(),
+                &dir.join("outputs.jsonl"),
+                &dir,
+                &s,
+                co.scope.as_ref().expect("checked"),
+                co.platform.as_deref().unwrap_or(""),
+                co.toolchain.as_deref().unwrap_or(""),
+            )
+        });
+        return Ok(code(r));
+    }
+    if sub == "put" {
+        let early = if co.scope.is_none() {
+            Some("the `--scope` or `--repo` option must be set".to_string())
+        } else if co.rev.is_some() {
+            Some("the `--rev` option is not supported for `cache put`; to upload artifacts for different revisions, use the staging workflow, e.g., `lake cache stage` and `lake cache put-staged`".to_string())
+        } else {
+            None
+        };
+        if let Some(e) = early {
+            log_native(args);
+            log.error(&e);
+            return Ok(1);
+        }
+    }
+    let root_dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, &format!("cache {sub}"))?;
+    let pkgs: Vec<cs::Pkg> = ws
+        .packages
+        .iter()
+        .map(|p| {
+            let name = super::workspace::display_unescaped(&p.base_name);
+            cs::Pkg {
+                dir: p.dir.clone(),
+                cache_scope: name.clone(),
+                reservoir_scope: (!p.scope.is_empty()).then(|| {
+                    cs::Scope::Str(format!(
+                        "{}/{}",
+                        p.scope,
+                        super::workspace::display_unescaped(&p.config.orig_name)
+                    ))
+                }),
+                pretty_name: name,
+                platform_independent: p.config.lean.platform_independent == Some(true),
+                no_toolchain: p.config.fixed_toolchain || p.config.bootstrap,
+            }
+        })
+        .collect();
+    let pkg = match &co.package {
+        None => None,
+        Some(spec) => {
+            let name = super::config::legal_or_simple_name(spec);
+            match ws.packages.iter().position(|p| p.base_name == name) {
+                Some(i) => Some(i),
+                None => return Err(format!("cache {sub}: unknown package {spec}").into()),
+            }
+        }
+    };
+    if manifest_missing {
+        create_manifest(&root_dir, ws.root())?;
+    }
+    log_native(args);
+    let cache = workspace_cache_dir(&ws.root().dir);
+    let cache_toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
+    if sub == "get" {
+        let r = cs::get(
+            &mut log,
+            rest.first().map(String::as_str),
+            &co,
+            &cache,
+            &pkgs,
+            pkg,
+            &cfg,
+            &cache_toolchain,
+            &toolchain.target,
+        );
+        return Ok(code(r));
+    }
+    let p = &pkgs[pkg.unwrap_or(0)];
+    let platform = if p.platform_independent {
+        String::new()
+    } else {
+        co.platform
+            .clone()
+            .unwrap_or_else(|| toolchain.target.clone())
+    };
+    let tc = if p.no_toolchain {
+        String::new()
+    } else {
+        co.toolchain.clone().unwrap_or(cache_toolchain)
+    };
+    let r = cs::upload_service(&mut log, co.service.as_deref(), &cfg).and_then(|s| {
+        let rev = cs::package_rev(&mut log, &p.dir, co.fail_on_warning)?;
+        cs::put_core(
+            &mut log,
+            &rev,
+            &PathBuf::from(&rest[0]),
+            &cache.join("artifacts"),
+            &s,
+            co.scope.as_ref().expect("checked"),
+            &platform,
+            &tc,
+        )
+    });
+    Ok(code(r))
 }
 
 /// The workspace's cache directory (`Workspace.lakeCache`): the environment's, else the root

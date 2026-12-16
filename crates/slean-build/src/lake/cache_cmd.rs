@@ -128,6 +128,20 @@ pub fn write_map(
     entries: &[Entry],
     overwrite: bool,
 ) -> std::io::Result<()> {
+    write_map_as(cache_dir, scope, entries, None, None, overwrite)
+}
+
+/// `Cache.writeMap cache scope map service? remoteScope?`: as [`write_map`], each output
+/// recording the service's name (`service`, else null) and the remote scope (`repo` for a
+/// repository's, else `scope`).
+pub fn write_map_as(
+    cache_dir: &Path,
+    scope: &str,
+    entries: &[Entry],
+    service: Option<&str>,
+    remote: Option<&super::cache_service::Scope>,
+    overwrite: bool,
+) -> std::io::Result<()> {
     for e in entries {
         let file: PathBuf = cache_dir
             .join("outputs")
@@ -141,7 +155,14 @@ pub fn write_map(
             "schemaVersion".into(),
             Value::String(OUTPUT_SCHEMA_VERSION.into()),
         );
-        obj.insert("service".into(), Value::Null);
+        obj.insert(
+            "service".into(),
+            service.map_or(Value::Null, |s| Value::String(s.into())),
+        );
+        if let Some(r) = remote {
+            let key = if r.is_repo() { "repo" } else { "scope" };
+            obj.insert(key.into(), Value::String(r.as_str().into()));
+        }
         obj.insert("data".into(), e.out.clone());
         let contents = super::lean_json::pretty(&Value::Object(obj));
         if overwrite || !file.exists() {
