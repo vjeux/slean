@@ -1767,6 +1767,20 @@ pub fn omega_in(
             super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))?
         } else {
             super::proof_cache::with_run(in_theorem, || {
+                // The local context's big number objects are the same in every build (read only
+                // when proofs holding big literals are built afresh at each use).
+                if super::proof_cache::fresh_big_literals() {
+                    for d in calls::lctx_decls(m.lctx()) {
+                        use lean_types::lean::local_context::LocalDeclView as V;
+                        match d.view() {
+                            V::Cdecl { r#type, .. } => super::proof_cache::note_preexisting(r#type),
+                            V::Ldecl { r#type, value, .. } => {
+                                super::proof_cache::note_preexisting(r#type);
+                                super::proof_cache::note_preexisting(value);
+                            }
+                        }
+                    }
+                }
                 super::omega_m::run(m, cfg, move |m| omega_impl(m, mp))
             })?
         };

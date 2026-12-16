@@ -71,6 +71,14 @@ struct Run {
     /// recorded that it contains, as its index in `branches` (-1: none). A hypothesis pushed later
     /// can't occur in it, so [`lambda_branch`] skips it.
     depths: FxHashMap<usize, (Expr, i32)>,
+    /// By address (the term kept alive here): whether the term holds a big natural number literal
+    /// ([`holds_big_literal`]).
+    big: FxHashMap<usize, (Expr, bool)>,
+    /// The big number objects every build reaches as the same object: those of the local context
+    /// and of the atoms, by address ([`note_preexisting`]).
+    preexisting: FxHashMap<usize, Obj>,
+    /// The terms [`note_preexisting`] walked, by address.
+    noted: FxHashMap<usize, Expr>,
     /// The delayed proofs made in the run ([`register_proof`]), by address: the closure, the Rust
     /// function that builds it and its Lean arguments; or the proof it runs ([`register_alias`]).
     proof_closures: FxHashMap<usize, (Obj, ProofSource)>,
@@ -117,9 +125,24 @@ fn with_top<R>(f: impl FnOnce(&mut Run) -> R) -> Option<R> {
     RUNS.with(|r| r.borrow_mut().last_mut().map(f))
 }
 
-/// `build` once per value of `i` in the current run (spec 001 DEC-8: a big number object is shared
-/// too, where Lean builds it afresh; the .olean then holds one copy of it, not one per use).
+/// `SLEAN_TUNE=omega-fresh-big-literals=1`: a proof holding a natural number literal past the boxed
+/// range is built afresh at each use, as Lean's `omega` builds it, so that the `.olean` holds as
+/// many copies of its big number object as Lean's (Lean's compactor writes each big number object as
+/// its own copy, see [`holds_big_literal`]) and is byte-identical to it (spec 017 FR1: the core
+/// library built from source keeps the release's bytes). Unset, such a proof is shared like any
+/// other (spec 001 DEC-8: an equivalent file; lean-bench's memcpy_extracted_2 takes 4.33 G
+/// instructions instead of 10.30 G). Read once.
+pub fn fresh_big_literals() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::tune::<u8>("omega-fresh-big-literals") == Some(1))
+}
+
+/// `build` once per value of `i` in the current run; with [`fresh_big_literals`], only when `i`
+/// fits an `i64` (a bigger one's term holds a big number object, which Lean builds afresh).
 pub fn int_expr(i: &Int, build: impl FnOnce() -> Expr) -> Expr {
+    if fresh_big_literals() && i.to_i64().is_none() {
+        return build();
+    }
     let k = int_key(i);
     if let Some(Some(e)) = with_top(|r| r.ints.get(&k).cloned()) {
         return e;
@@ -298,11 +321,18 @@ pub fn memo<M: FreshNames, E>(
             let t = build(m)?;
             let (p1, i1) = m.fresh_state();
             // Rebuilt at each use: a proof with metavariables (it may read differently once they are
-            // assigned). One with a big literal is shared like any other (spec 001 DEC-8: the .olean
-            // holds one copy of its big number object, where Lean's fresh one at each build gave a copy
-            // per use). A build that drew no fresh name needs no second build to measure it: Meta's
-            // caches only grow during the run, so a later build does a part of this one's work.
-            let draws = if t.has_mvar() {
+            // assigned), and with [`fresh_big_literals`] one with a big literal (spec 017 FR1: the
+            // .olean holds one copy of each big number object, not shared by structure, so Lean's fresh
+            // one at each build shows). A build that drew no fresh name needs no second build to
+            // measure it: Meta's caches only grow during the run, so a later build does a part of this
+            // one's work.
+            let fresh = fresh_big_literals();
+            if fresh && matches!(key, Key::Atoms(_)) {
+                // The atoms are kept in the state: each build reaches the same objects.
+                note_preexisting(&t);
+            }
+            let big = fresh && with_top(|r| holds_big_literal(r, &t)).unwrap_or(true);
+            let draws = if t.has_mvar() || big {
                 Draws::Always
             } else if i1 == i0 && slean_leanobj::obj::name_eq(&p0, &p1) {
                 Draws::Again(0)
@@ -379,6 +409,85 @@ fn record_depths(r: &mut Run, e: &Expr) -> i32 {
         r.depths.insert(addr(x.as_obj()), (x.clone(), d));
     }
     known(r, e).unwrap_or(-1)
+}
+
+/// The number object of `Literal.natVal n` (constructor 0) when `n` is one, not a boxed scalar.
+fn big_number(lit: &Obj) -> Option<&Obj> {
+    let l = lit.ctor()?;
+    let v = l.fields().first()?;
+    (l.tag() == 0 && !v.is_scalar()).then_some(v)
+}
+
+/// Records the big number objects `e` reaches as ones every build reaches as the same object (`e`
+/// is of the local context, or the atoms term): a cached proof holding them is shared.
+pub fn note_preexisting(e: &Expr) {
+    use slean_leanobj::obj::{ExprKind, ExprNode};
+    with_top(|r| {
+        let mut todo = vec![e.clone()];
+        while let Some(x) = todo.pop() {
+            if r.noted.insert(addr(x.as_obj()), x.clone()).is_some() {
+                continue;
+            }
+            let n = ExprNode::of(&x);
+            match n.kind {
+                ExprKind::App => todo.extend([n.expr(0).clone(), n.expr(1).clone()]),
+                ExprKind::Lambda | ExprKind::Pi => {
+                    todo.extend([n.expr(1).clone(), n.expr(2).clone()])
+                }
+                ExprKind::Let => {
+                    todo.extend([n.expr(1).clone(), n.expr(2).clone(), n.expr(3).clone()])
+                }
+                ExprKind::MData => todo.push(n.expr(1).clone()),
+                ExprKind::Proj => todo.push(n.expr(2).clone()),
+                ExprKind::Lit => {
+                    if let Some(v) = big_number(&n.fields[0]) {
+                        r.preexisting.insert(addr(v), v.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+/// Whether `e` holds a natural number literal past the boxed range (an `mpz` object): Lean's
+/// .olean compactor shares every other object by its bytes, but writes each big number object
+/// it reaches as its own copy (`insert_mpz`, src/runtime/compact.cpp), so which of them are one
+/// object shows in the file. Each distinct subterm is walked once per run.
+fn holds_big_literal(r: &mut Run, e: &Expr) -> bool {
+    use slean_leanobj::obj::{ExprKind, ExprNode};
+    let known = |r: &Run, x: &Expr| r.big.get(&addr(x.as_obj())).map(|(_, b)| *b);
+    let mut todo: Vec<(Expr, bool)> = vec![(e.clone(), false)];
+    while let Some((x, expanded)) = todo.pop() {
+        if known(r, &x).is_some() {
+            continue;
+        }
+        let n = ExprNode::of(&x);
+        let kids: Vec<&Expr> = match n.kind {
+            ExprKind::App => vec![n.expr(0), n.expr(1)],
+            ExprKind::Lambda | ExprKind::Pi => vec![n.expr(1), n.expr(2)],
+            ExprKind::Let => vec![n.expr(1), n.expr(2), n.expr(3)],
+            ExprKind::MData => vec![n.expr(1)],
+            ExprKind::Proj => vec![n.expr(2)],
+            _ => vec![],
+        };
+        if !expanded && kids.iter().any(|k| known(r, k).is_none()) {
+            todo.push((x.clone(), true));
+            for k in kids {
+                if known(r, k).is_none() {
+                    todo.push((k.clone(), false));
+                }
+            }
+            continue;
+        }
+        let big = if n.kind == ExprKind::Lit {
+            big_number(&n.fields[0]).is_some_and(|v| !r.preexisting.contains_key(&addr(v)))
+        } else {
+            kids.iter().any(|k| known(r, k).unwrap_or(true))
+        };
+        r.big.insert(addr(x.as_obj()), (x.clone(), big));
+    }
+    known(r, e).unwrap_or(true)
 }
 
 /// Runs `f` in the case split's branch that assumes `h`.

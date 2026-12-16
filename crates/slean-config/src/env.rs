@@ -438,6 +438,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "`on`: in a theorem's value, omega skips a case split's other branch when one branch proves `False` without its hypothesis, so its proofs can differ from Lean's (spec 001 DEC-7); `off` (the default): Lean's proofs.",
     ),
     e(
+        "omega-fresh-big-literals",
+        "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
+    ),
+    e(
         "jit-threshold",
         "Runs of an interpreted function before it is compiled just in time (default 1536).",
     ),
