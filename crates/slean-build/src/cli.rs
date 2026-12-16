@@ -19,9 +19,9 @@ options:
   --no-build        fail if anything is out of date
   --aot             compile the packages' modules to native code (slean-ir, Cranelift) into
                     `<root>/.lake/build/slean/lib<root>.slean.so` (`.dylib` on macOS) now, and wait for it; without
-                    it, unless SLEAN_OFF=aot, the library is updated in the background after the
-                    build (its log: `aot.log` beside it). slean loads it while every imported
-                    module's IR is unchanged
+                    it, the library is updated in the background after the build (its log:
+                    `aot.log` beside it). slean loads it while every imported module's IR is
+                    unchanged
   -v, --verbose     Lake's verbose output
   -h, --help        this message";
 
@@ -57,8 +57,6 @@ pub fn main(args: &[String]) -> i32 {
     let mut lake_args: Vec<String> = Vec::new();
     let mut no_build = false;
     let mut jobs: Option<usize> = None;
-    // spec 015 FR4: the AOT library is built unless `SLEAN_OFF=aot`.
-    let mut aot = crate::aot::aot_enabled();
     // `--aot`: build it now and wait; otherwise in the background (spec 015 FR7).
     let mut aot_now = false;
     let mut aot_update: Option<u64> = None;
@@ -82,10 +80,7 @@ pub fn main(args: &[String]) -> i32 {
                 no_build = true;
                 lake_args.push("--no-build".into());
             }
-            "--aot" => {
-                aot = true;
-                aot_now = true;
-            }
+            "--aot" => aot_now = true,
             "--aot-update" => match it.next().and_then(|g| g.parse().ok()) {
                 Some(g) => aot_update = Some(g),
                 None => return usage_error("--aot-update expects a generation"),
@@ -110,7 +105,7 @@ pub fn main(args: &[String]) -> i32 {
     build.extend(lake_args);
     build.extend(targets.iter().cloned());
     let code = run_lake(&toolchain, &dir, &build, jobs);
-    if code != 0 || !aot || no_build {
+    if code != 0 || no_build {
         return code;
     }
     let ws = match AotWorkspace::scan(&dir, &toolchain.sysroot) {

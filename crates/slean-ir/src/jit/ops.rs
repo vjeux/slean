@@ -21,9 +21,6 @@ const MAX_SMALL_NAT: i64 = i64::MAX;
 
 /// Whether the C function `name` has an inline lowering.
 pub(super) fn has_inline(name: &str) -> bool {
-    if name.starts_with("lean_int_") && slean_config::env::off("int-inline") {
-        return false;
-    }
     uint_op(name).is_some() || NAT_AND_ARRAY.contains(&name)
 }
 

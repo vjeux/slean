@@ -246,18 +246,6 @@ pub const LOG_AREAS: &[Entry] = &[
 /// spec 007 FR5: the features of `SLEAN_OFF`.
 pub const OFF_FEATURES: &[Entry] = &[
     e(
-        "aot",
-        "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",
-    ),
-    e(
-        "apply-n-direct",
-        "Compiled code calling a closure with up to 16 arguments through `lean_apply_<n>` (spec 015 FR26); `lean_apply_n` with an array instead.",
-    ),
-    e(
-        "int-inline",
-        "Compiled code adding, subtracting and comparing small `Int`s inline, as `lean.h` does (spec 015 FR27).",
-    ),
-    e(
         "server-fast",
         "The language server's fast reports of edits inside one command (spec 006 FR9).",
     ),

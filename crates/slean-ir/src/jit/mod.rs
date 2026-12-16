@@ -2793,7 +2793,7 @@ impl Translator<'_, '_> {
             Expr::Ap(x, ys) => {
                 let f = self.get(*x);
                 let vals: Vec<ir::Value> = ys.iter().map(|a| self.arg(a)).collect();
-                if (1..=16).contains(&vals.len()) && !slean_config::env::off("apply-n-direct") {
+                if (1..=16).contains(&vals.len()) {
                     // spec 015 FR26: `lean_apply_<n>`, as the C backend calls it: the arguments in
                     // registers, no array spilled for `lean_apply_n` to unpack.
                     let mut args = vec![f];
@@ -2911,8 +2911,6 @@ mod runtime_import_tests {
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
-        // ops.rs's prefix test for the `Int` family (`SLEAN_OFF=int-inline`), not a symbol.
-        "lean_int_",
         "lean_array_fget",
         "lean_array_fget_borrowed",
         "lean_array_fset",

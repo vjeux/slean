@@ -376,7 +376,7 @@ pub fn main(ported: &'static str) {
     } else {
         args
     };
-    // Native code of the packages, from `slean build` (unless SLEAN_OFF=aot): decided from the
+    // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
     slean_build::aot::load_from_env();
     // spec 038 FR4: how much of the region cache's mappings the run read (SLEAN_LOG=region-stats),
