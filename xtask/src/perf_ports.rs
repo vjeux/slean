@@ -123,7 +123,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     for d in dirs.flatten() {
         let path = d.path().join("ports.txt");
         // spec 016 FR67: an attributed crate's port list is its attributes and table.
-        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
+        let Ok(text) = crate::lean_export::ports_text_raw(&d.path()) else {
             continue;
         };
         let name = d.file_name().to_string_lossy().to_string();

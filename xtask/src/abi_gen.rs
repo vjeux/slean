@@ -1671,6 +1671,9 @@ fn write_exports(
     if verify {
         crates.retain(|d| crate::lean_export::is_attributed(d));
     }
+    if is_default {
+        crate::lean_export::check_derived_unique(std::path::Path::new("."))?;
+    }
     if crates.is_empty() && !verify {
         eprintln!("abi-gen: no crates/*/ports.txt");
         return Ok(());
@@ -3060,9 +3063,11 @@ fn write_exports(
                 &krate,
                 &generated.ports,
             );
+            // The section rewrite works on the port list as written (its `derived` lines unexpanded).
+            let raw = crate::lean_export::ports_text_raw(&dir).map_err(|e| e.to_string())?;
             write_constants(
                 &dir,
-                &text,
+                &raw,
                 &generated,
                 constants_on,
                 &forced,
@@ -5656,7 +5661,8 @@ fn derived_exports(
         {
             derived_crates.push(crate_name.clone());
         }
-        let Ok(text) = crate::lean_export::ports_text(&dir) else {
+        // The section rewrite below keeps `derived ::module` lines as written (spec 016 FR69).
+        let Ok(text) = crate::lean_export::ports_text_raw(&dir) else {
             continue;
         };
         let hand = text.split(BEGIN).next().unwrap_or_default();

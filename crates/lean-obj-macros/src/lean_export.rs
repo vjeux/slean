@@ -60,6 +60,11 @@ impl Parse for PortsTable {
         while !input.is_empty() {
             let k: Ident = input.parse()?;
             match k.to_string().as_str() {
+                // A module whose `#[derive(Lean..)]` items export instances of a module this
+                // crate swaps (spec 016 FR69).
+                "derived" => {
+                    input.parse::<syn::Path>()?;
+                }
                 "module" | "owns" => {
                     input.parse::<LitStr>()?;
                 }
@@ -83,7 +88,9 @@ impl Parse for PortsTable {
                 w => {
                     return Err(syn::Error::new(
                         k.span(),
-                        format!("`{w}`: expected `module`, `owns`, `unreferenced` or `export`"),
+                        format!(
+                            "`{w}`: expected `module`, `owns`, `unreferenced`, `export` or `derived`"
+                        ),
                     ));
                 }
             }

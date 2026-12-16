@@ -895,7 +895,9 @@ pub mod to_json {
             pair("keepFullRange", Json::bool(msg.keep_full_range())),
             pair(
                 "severity",
-                crate::derived::lean_inst_to_json_message_severity_to_json(msg.severity()),
+                lean_types::lean::message::lean_inst_to_json_message_severity_to_json::<
+                    crate::derive_rt::Rt,
+                >(msg.severity()),
             ),
             pair("isSilent", Json::bool(msg.is_silent())),
             pair("caption", Json::str(msg.caption().clone())),

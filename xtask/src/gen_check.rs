@@ -53,14 +53,15 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         v
     };
     // spec 016 FR67: an attributed crate's port list is in its sources, as another's is its
-    // ports.txt.
-    let attributed: Vec<String> = std::fs::read_dir(root.join("crates"))
+    // ports.txt; a `derived ::module` line's entries are in that module's file (spec 016 FR69).
+    let mut attributed: Vec<String> = std::fs::read_dir(root.join("crates"))
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| crate::lean_export::is_attributed(&e.path()))
         .map(|e| format!("crates/{}/src/", e.file_name().to_string_lossy()))
         .collect();
+    attributed.extend(crate::lean_export::derived_inputs(root));
     let with_ports = |extra: &[&str]| {
         let mut v = with(extra);
         v.extend(attributed.iter().cloned());

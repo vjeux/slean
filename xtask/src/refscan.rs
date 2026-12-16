@@ -166,7 +166,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for d in dirs {
             let p = d.join("ports.txt");
             // spec 016 FR67: an attributed crate's port list is its attributes and table.
-            let Ok(text) = crate::lean_export::ports_text(&d) else {
+            let Ok(text) = crate::lean_export::ports_text_raw(&d) else {
                 continue;
             };
             let (kept, n) = drop_stale_marks(&text);
@@ -1008,7 +1008,7 @@ fn mark_unreferenced(root: &Path, module: &str, names: &[String]) -> Result<(), 
     let path = dir.join("ports.txt");
     // spec 016 FR67: an attributed crate's port list is its attributes and table.
     let text =
-        crate::lean_export::ports_text(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        crate::lean_export::ports_text_raw(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // The lines go above the first generated block (`# ---- …`): the lander's tails guard (spec
     // 004 FR20) bounces a hand line after or inside one, which a regeneration would drop. Marks
     // already below that header are moved up with them.

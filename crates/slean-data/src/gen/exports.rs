@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fbef8ddebb696a8d
+//! ports.txt fingerprint: 9e4dd6ec5fe240ee
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11875,45 +11875,12 @@ lean_obj::export! {
     globals [l_Lean_MessageData_maxTraceChildren];
     scalar_globals [];
     init_steps runtime [constant l_Lean_instInhabitedMessageSeverity_default "Lean.instInhabitedMessageSeverity.default" u8, constant l_Lean_instInhabitedMessageSeverity "Lean.instInhabitedMessageSeverity" u8, constant l_Lean_instInhabitedTraceResult_default "Lean.instInhabitedTraceResult.default" u8, constant l_Lean_instInhabitedTraceResult "Lean.instInhabitedTraceResult" u8, constant l_Lean_MessageData_nil "Lean.MessageData.nil", init l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_ -> l_Lean_MessageData_maxTraceChildren, constant l_Lean_instInhabitedMessageLog_default "Lean.instInhabitedMessageLog.default", constant l_Lean_instInhabitedMessageLog "Lean.instInhabitedMessageLog", constant l_Lean_MessageLog_empty "Lean.MessageLog.empty"] meta [];
-    global l_Lean_instInhabitedMessageData = crate::derived::lean_inst_inhabited_message_data;
-    global l_Lean_instInhabitedMessageData_default = crate::derived::lean_inst_inhabited_message_data_default;
-    global l_Lean_instInhabitedMessageLog = crate::derived::lean_inst_inhabited_message_log;
-    global l_Lean_instInhabitedMessageLog_default = crate::derived::lean_inst_inhabited_message_log_default;
-    port "Lean.instBEqMessageSeverity.beq" = crate::derived::lean_inst_beq_message_severity_beq {
-        fn l_Lean_instBEqMessageSeverity_beq(x0: u8 as lean_types::lean::message::MessageSeverity, x1: u8 as lean_types::lean::message::MessageSeverity) -> bool;
-        boxed l_Lean_instBEqMessageSeverity_beq___boxed;
-    }
     global l_Lean_instBEqMessageSeverity = crate::derived::lean_inst_beq_message_severity;
-    port "Lean.instFromJsonMessageSeverity.fromJson" = crate::derived::lean_inst_from_json_message_severity_from_json {
-        fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;
-    }
     global l_Lean_instFromJsonMessageSeverity = crate::derived::lean_inst_from_json_message_severity;
-    global l_Lean_instInhabitedMessageSeverity: u8 = crate::derived::lean_inst_inhabited_message_severity;
-    global l_Lean_instInhabitedMessageSeverity_default: u8 = crate::derived::lean_inst_inhabited_message_severity_default;
-    port "Lean.instToJsonMessageSeverity.toJson" = crate::derived::lean_inst_to_json_message_severity_to_json {
-        fn l_Lean_instToJsonMessageSeverity_toJson(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json;
-        boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
-    }
     global l_Lean_instToJsonMessageSeverity = crate::derived::lean_inst_to_json_message_severity;
-    port "Lean.instFromJsonSerialMessage.fromJson" = crate::derived::lean_inst_from_json_serial_message_from_json {
-        fn l_Lean_instFromJsonSerialMessage_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::SerialMessage>;
-    }
     global l_Lean_instFromJsonSerialMessage = crate::derived::lean_inst_from_json_serial_message;
-    port "Lean.instToJsonSerialMessage.toJson" = crate::derived::lean_inst_to_json_serial_message_to_json {
-        fn l_Lean_instToJsonSerialMessage_toJson(x0: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json;
-    }
     global l_Lean_instToJsonSerialMessage = crate::derived::lean_inst_to_json_serial_message;
-    port "Lean.instBEqTraceResult.beq" = crate::derived::lean_inst_beq_trace_result_beq {
-        fn l_Lean_instBEqTraceResult_beq(x0: u8 as lean_types::lean::message::TraceResult, x1: u8 as lean_types::lean::message::TraceResult) -> bool;
-        boxed l_Lean_instBEqTraceResult_beq___boxed;
-    }
     global l_Lean_instBEqTraceResult = crate::derived::lean_inst_beq_trace_result;
-    global l_Lean_instInhabitedTraceResult: u8 = crate::derived::lean_inst_inhabited_trace_result;
-    global l_Lean_instInhabitedTraceResult_default: u8 = crate::derived::lean_inst_inhabited_trace_result_default;
-    port "Lean.instReprTraceResult.repr" = crate::derived::lean_inst_repr_trace_result_repr {
-        fn l_Lean_instReprTraceResult_repr(x0: u8 as lean_types::lean::message::TraceResult, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
-        boxed l_Lean_instReprTraceResult_repr___boxed;
-    }
     global l_Lean_instReprTraceResult = crate::derived::lean_inst_repr_trace_result;
     port "Lean.instInhabitedBaseMessage" = crate::derived::lean_inst_inhabited_base_message {
         fn l_Lean_instInhabitedBaseMessage(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::message::BaseMessage<lean_obj::Obj>>;
@@ -12476,6 +12443,39 @@ lean_obj::export! {
     }
     global l_Lean_instImpl_00___x40_Lean_Message_4238524789____hygCtx___hyg_139_ = crate::gen_constants::c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139;
     global l_Lean_termM_x21__ = crate::gen_constants::c_l_lean_termm_x21;
+    global l_Lean_instInhabitedMessageData_default = ::lean_types::lean::message::lean_inst_inhabited_message_data_default::<crate::derive_rt::Rt>;
+    global l_Lean_instInhabitedMessageData = ::lean_types::lean::message::lean_inst_inhabited_message_data::<crate::derive_rt::Rt>;
+    global l_Lean_instInhabitedMessageLog_default = ::lean_types::lean::message::lean_inst_inhabited_message_log_default::<crate::derive_rt::Rt>;
+    global l_Lean_instInhabitedMessageLog = ::lean_types::lean::message::lean_inst_inhabited_message_log::<crate::derive_rt::Rt>;
+    port "Lean.instToJsonMessageSeverity.toJson" = ::lean_types::lean::message::lean_inst_to_json_message_severity_to_json::<crate::derive_rt::Rt> {
+        fn l_Lean_instToJsonMessageSeverity_toJson(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
+    }
+    port "Lean.instFromJsonMessageSeverity.fromJson" = ::lean_types::lean::message::lean_inst_from_json_message_severity_from_json::<crate::derive_rt::Rt> {
+        fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;
+    }
+    port "Lean.instBEqMessageSeverity.beq" = ::lean_types::lean::message::lean_inst_beq_message_severity_beq::<crate::derive_rt::Rt> {
+        fn l_Lean_instBEqMessageSeverity_beq(x0: u8 as lean_types::lean::message::MessageSeverity, x1: u8 as lean_types::lean::message::MessageSeverity) -> bool;
+        boxed l_Lean_instBEqMessageSeverity_beq___boxed;
+    }
+    global l_Lean_instInhabitedMessageSeverity_default: u8 = ::lean_types::lean::message::lean_inst_inhabited_message_severity_default::<crate::derive_rt::Rt>;
+    global l_Lean_instInhabitedMessageSeverity: u8 = ::lean_types::lean::message::lean_inst_inhabited_message_severity::<crate::derive_rt::Rt>;
+    port "Lean.instToJsonSerialMessage.toJson" = ::lean_types::lean::message::lean_inst_to_json_serial_message_to_json::<crate::derive_rt::Rt> {
+        fn l_Lean_instToJsonSerialMessage_toJson(x0: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lean.instFromJsonSerialMessage.fromJson" = ::lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<crate::derive_rt::Rt> {
+        fn l_Lean_instFromJsonSerialMessage_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::SerialMessage>;
+    }
+    port "Lean.instBEqTraceResult.beq" = ::lean_types::lean::message::lean_inst_beq_trace_result_beq::<crate::derive_rt::Rt> {
+        fn l_Lean_instBEqTraceResult_beq(x0: u8 as lean_types::lean::message::TraceResult, x1: u8 as lean_types::lean::message::TraceResult) -> bool;
+        boxed l_Lean_instBEqTraceResult_beq___boxed;
+    }
+    port "Lean.instReprTraceResult.repr" = ::lean_types::lean::message::lean_inst_repr_trace_result_repr::<crate::derive_rt::Rt> {
+        fn l_Lean_instReprTraceResult_repr(x0: u8 as lean_types::lean::message::TraceResult, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprTraceResult_repr___boxed;
+    }
+    global l_Lean_instInhabitedTraceResult_default: u8 = ::lean_types::lean::message::lean_inst_inhabited_trace_result_default::<crate::derive_rt::Rt>;
+    global l_Lean_instInhabitedTraceResult: u8 = ::lean_types::lean::message::lean_inst_inhabited_trace_result::<crate::derive_rt::Rt>;
 }
 
 lean_obj::export! {

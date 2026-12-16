@@ -8,29 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedMessageData.default`.
-pub fn lean_inst_inhabited_message_data_default() -> lean_types::lean::message::MessageData {
-    <lean_types::lean::message::MessageData as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedMessageData`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_message_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::message::MessageData>>::mk(
-        <lean_types::lean::message::MessageData as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedMessageLog.default`.
-pub fn lean_inst_inhabited_message_log_default() -> lean_types::lean::message::MessageLog {
-    <lean_types::lean::message::MessageLog as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedMessageLog`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_message_log() -> lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageLog> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::message::MessageLog> as lean_types::init::prelude::InhabitedApi<lean_types::lean::message::MessageLog>>::mk(
-        <lean_types::lean::message::MessageLog as Inhabited>::default_value())
-}
-/// `Lean.instBEqMessageSeverity.beq`.
-pub fn lean_inst_beq_message_severity_beq(a: lean_types::lean::message::MessageSeverity,
-        b: lean_types::lean::message::MessageSeverity) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqMessageSeverity.beq`.
     pap fn lean_inst_beq_message_severity_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqMessageSeverity_beq___boxed" / 2;
@@ -39,12 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_message_severity() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_message_severity_closure()))
-}
-/// `Lean.instFromJsonMessageSeverity.fromJson`.
-pub fn lean_inst_from_json_message_severity_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
-    except(<lean_types::Boxed<lean_types::lean::message::MessageSeverity> as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instFromJsonMessageSeverity.fromJson`.
@@ -55,19 +26,6 @@ pub fn lean_inst_from_json_message_severity() -> lean_types::lean::data::json::f
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_message_severity_closure()))
 }
-/// `Lean.instInhabitedMessageSeverity.default`: a scalar constant.
-pub fn lean_inst_inhabited_message_severity_default() -> u8 {
-    <lean_types::lean::message::MessageSeverity as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedMessageSeverity`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_message_severity() -> u8 {
-    lean_inst_inhabited_message_severity_default()
-}
-/// `Lean.instToJsonMessageSeverity.toJson`.
-pub fn lean_inst_to_json_message_severity_to_json(
-        x: lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instToJsonMessageSeverity.toJson`.
     pap fn lean_inst_to_json_message_severity_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonMessageSeverity_toJson___boxed" / 1;
@@ -76,12 +34,6 @@ lean_obj::import! {
 pub fn lean_inst_to_json_message_severity() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::message::MessageSeverity>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::message::MessageSeverity>>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_message_severity_closure()))
-}
-/// `Lean.instFromJsonSerialMessage.fromJson`.
-pub fn lean_inst_from_json_serial_message_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::message::SerialMessage> {
-    except(<lean_types::lean::message::SerialMessage as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instFromJsonSerialMessage.fromJson`.
@@ -92,11 +44,6 @@ pub fn lean_inst_from_json_serial_message() -> lean_types::lean::data::json::fro
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::message::SerialMessage> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::message::SerialMessage>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_serial_message_closure()))
 }
-/// `Lean.instToJsonSerialMessage.toJson`.
-pub fn lean_inst_to_json_serial_message_to_json(
-        x: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instToJsonSerialMessage.toJson`.
     pap fn lean_inst_to_json_serial_message_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonSerialMessage_toJson" / 1;
@@ -106,11 +53,6 @@ pub fn lean_inst_to_json_serial_message() -> lean_types::lean::data::json::from_
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::message::SerialMessage> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::message::SerialMessage>>::mk(
         lean_obj::Value::into_obj(lean_inst_to_json_serial_message_closure()))
 }
-/// `Lean.instBEqTraceResult.beq`.
-pub fn lean_inst_beq_trace_result_beq(a: lean_types::lean::message::TraceResult,
-        b: lean_types::lean::message::TraceResult) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqTraceResult.beq`.
     pap fn lean_inst_beq_trace_result_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqTraceResult_beq___boxed" / 2;
@@ -119,19 +61,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_trace_result() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::message::TraceResult>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_trace_result_closure()))
-}
-/// `Lean.instInhabitedTraceResult.default`: a scalar constant.
-pub fn lean_inst_inhabited_trace_result_default() -> u8 {
-    <lean_types::lean::message::TraceResult as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedTraceResult`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_trace_result() -> u8 {
-    lean_inst_inhabited_trace_result_default()
-}
-/// `Lean.instReprTraceResult.repr`.
-pub fn lean_inst_repr_trace_result_repr(x: lean_types::lean::message::TraceResult,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprTraceResult.repr`.

@@ -265,7 +265,9 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
 /// `Lake.untar file dir gzip`.
 pub fn untar(file: FilePath, dir: FilePath, gzip: bool, log: Obj) -> Obj {
     run(log, |log| {
-        log.io(slean_init::system::init::system::io::create_dir_all(dir.clone()))?;
+        log.io(slean_init::system::init::system::io::create_dir_all(
+            dir.clone(),
+        ))?;
         let opts = if gzip { "-xvvz" } else { "-xvv" };
         let args = vec![
             opts.to_string(),
@@ -516,7 +518,7 @@ fn serial_message_of_line(ln: &str) -> Option<lean_types::lean::message::SerialM
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { .. } => return None,
     };
-    match slean_data::derived::lean_inst_from_json_serial_message_from_json(j).view() {
+    match lean_types::lean::message::lean_inst_from_json_serial_message_from_json::<slean_data::derive_rt::Rt>(j).view() {
         ExceptView::Ok { a0 } => Some(a0.clone()),
         ExceptView::Error { .. } => None,
     }
@@ -537,7 +539,8 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
         }
         let fl = FilePath::mk(LString::new(&filelist));
         log.io(
-            slean_init::system::init::system::io::write_file(&fl, &LString::new(&contents)).map(|_| ()),
+            slean_init::system::init::system::io::write_file(&fl, &LString::new(&contents))
+                .map(|_| ()),
         )?;
         let args = spawn(
             "libtool",
