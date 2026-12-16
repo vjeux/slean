@@ -714,9 +714,16 @@ fn check_nbe_impl<
         } else if opts.only.is_none() {
             orders.fill(store, env);
         }
+        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
+        let gate = if threads > 1 {
+            super::heavy::HeavyGate::for_run().map(std::sync::Arc::new)
+        } else {
+            None
+        };
         if let Some(every) = opts.progress {
             let (current, started, checked, finished) = (&current, &started, &checked, &finished);
             let total = todo.len();
+            let gate = gate.clone();
             s.spawn(move || {
                 let mut last = std::time::Instant::now();
                 while !finished.load(Ordering::Relaxed) {
@@ -743,8 +750,17 @@ fn check_nbe_impl<
                             format!("#{k} {n} ({:.1} s)", ms as f64 / 1000.0)
                         })
                         .collect();
+                    // What the heavy workers hold, of their budget (spec 014 FR28).
+                    let heavy = gate.as_ref().map_or_else(String::new, |g| {
+                        let (used, n) = g.held();
+                        format!(
+                            ", heavy: {n} holding {} of {} MiB",
+                            used >> 20,
+                            g.budget() >> 20
+                        )
+                    });
                     eprintln!(
-                        "progress: {:.0} s, {}/{total} declarations, longest: {}",
+                        "progress: {:.0} s, {}/{total} declarations{heavy}, longest: {}",
                         now as f64 / 1000.0,
                         checked.load(Ordering::Relaxed),
                         names.join(", ")
@@ -752,12 +768,6 @@ fn check_nbe_impl<
                 }
             });
         }
-        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
-        let gate = if threads > 1 {
-            super::heavy::HeavyGate::for_run().map(std::sync::Arc::new)
-        } else {
-            None
-        };
         let mut handles = Vec::new();
         for i in 0..threads {
             let (env, stop, errors, times, todo, stats) =
