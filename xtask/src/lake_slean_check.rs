@@ -2163,8 +2163,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 36. A build Lake runs after slean described the workspace refreshes its library
     // directory's region archive (spec 038 FR7), as a native build does: a lakefile.lean
-    // workspace built natively, then given a module artifact archive (`.ltar`, which slean build
-    // leaves to Lake), whose no-op Lake runs; the archive, removed before, must be current again.
+    // workspace built natively, then given a library `moreLinkObjs` (which slean build leaves to
+    // Lake; a module's `.ltar` archive, the trigger before, is native since spec 031 FR57), whose
+    // no-op Lake runs; the archive, removed before, must be current again.
     let fr7 = scratch.join("fr7-delegated");
     self::write(
         &fr7.join("lakefile.lean"),
@@ -2182,7 +2183,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     let lib = fr7.join(".lake/build/lib/lean");
     let _ = std::fs::remove_file(lib.join(".slean-regions"));
     let _ = std::fs::remove_file(&fr7_log);
-    self::write(&fr7.join(".lake/build/ir/Fr7.ltar"), "")?;
+    self::write(
+        &fr7.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage fr7\n\ntarget obj pkg : System.FilePath := do\n  return .pure (pkg.dir / \"Fr7.lean\")\n\n@[default_target]\nlean_lib Fr7 where\n  moreLinkObjs := #[obj]\n",
+    )?;
     let f2 = run_in(&fr7, &lake, &["build"], &fr7_env)?;
     let fr7_how = std::fs::read_to_string(&fr7_log).unwrap_or_default();
     step(
@@ -4931,6 +4935,103 @@ pub fn run(args: &Args) -> Result<(), String> {
         "an import several packages provide, natively, as Lake's own (FR56)",
         mc_wrong.is_empty(),
         mc_wrong.join("\n\n"),
+    );
+    // 72. Module archives natively (spec 031 FR57): `+M:ltar` and a bare module's `M:ltar` build
+    // the module and pack its `.ltar` (with its hash file), a rebuild reuses it (verbosely: run),
+    // an up-to-date module whose artifacts are gone is restored from its archive, and under
+    // `--no-build` a missing archive fails its job. Each natively (`SLEAN_LOG`), with Lake's own
+    // output, exit code and build directory listing.
+    let lt = scratch.join("ltar");
+    let _ = std::fs::remove_dir_all(&lt);
+    let mut lt_wrong = Vec::new();
+    let lt_log = lt.join("native.log");
+    let lt_log_arg = format!("lake-native={}", lt_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = lt.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
+        )?;
+        self::write(&d.join("A").join("B.lean"), "def b := 2\n")?;
+        self::write(&d.join("A.lean"), "import A.B\ndef a := b\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    }
+    let listing = |d: &Path| -> String {
+        let mut out = Vec::new();
+        for sub in ["lib/lean", "lib/lean/A", "ir", "ir/A"] {
+            let mut names: Vec<String> = std::fs::read_dir(d.join(".lake/build").join(sub))
+                .map(|rd| {
+                    rd.filter_map(|e| e.ok())
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            names.sort();
+            out.push(format!("{sub}: {}", names.join(" ")));
+        }
+        out.join("\n")
+    };
+    let (ln, lo) = (lt.join("n"), lt.join("o"));
+    let lt_steps: Vec<(&str, Vec<&str>, Vec<&str>)> = vec![
+        ("+A:ltar", vec!["build", "+A:ltar"], vec![]),
+        (
+            "+A:ltar again, verbose",
+            vec!["build", "+A:ltar", "-v"],
+            vec![],
+        ),
+        ("A.B:ltar", vec!["build", "A.B:ltar"], vec![]),
+        (
+            "A restored from its archive",
+            vec!["build", "A"],
+            vec![
+                "lib/lean/A.slean",
+                "lib/lean/A.olean",
+                "lib/lean/A.ilean",
+                "lib/lean/A.ilean.hash",
+                "ir/A.c",
+                "ir/A.c.hash",
+            ],
+        ),
+        (
+            "+A:ltar --no-build without the archive",
+            vec!["build", "+A:ltar", "--no-build"],
+            vec!["ir/A.ltar", "ir/A.ltar.hash"],
+        ),
+    ];
+    for (label, args, removed) in &lt_steps {
+        for d in [&ln, &lo] {
+            for r in removed {
+                let _ = std::fs::remove_file(d.join(".lake/build").join(r));
+            }
+        }
+        let _ = std::fs::remove_file(&lt_log);
+        let rn = run_in(
+            &ln,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", lt_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&lt_log).unwrap_or_default();
+        let ro = run_in(
+            &lo,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let (rn, ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
+        let (dn, d_o) = (listing(&ln), listing(&lo));
+        if rn != ro || dn != d_o || !how.contains("native:") {
+            lt_wrong.push(format!(
+                "{label}: natively {rn:?}\n{dn}\n({}), Lake's own {ro:?}\n{d_o}",
+                how.trim()
+            ));
+        }
+    }
+    step(
+        72,
+        "module archives (.ltar) natively, as Lake's own (FR57)",
+        lt_wrong.is_empty(),
+        lt_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

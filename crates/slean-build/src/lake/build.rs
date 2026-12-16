@@ -648,6 +648,9 @@ pub struct Plan {
     root_order: Vec<usize>,
     /// The executable targets (spec 031 FR17).
     pub exes: Vec<PlanExe>,
+    /// spec 031 FR57: the modules whose `ltar` facet is a target (`+M:ltar`), each packed into its
+    /// `.ltar` archive after its build (`Module.recBuildLtar`).
+    pub ltars: Vec<usize>,
     /// The static libraries the library targets' `static` facet builds (spec 031 FR28).
     pub statics: Vec<PlanStatic>,
     /// The modules whose object file a job builds (`M:c.o`), in the order the executables need them.
@@ -1238,6 +1241,7 @@ impl Plan {
     ) -> Result<Plan, String> {
         let mut roots: Vec<(usize, usize, Name)> = Vec::new();
         let mut exes: Vec<(usize, usize)> = Vec::new();
+        let mut ltars: Vec<Name> = Vec::new();
         if targets.is_empty() {
             // No default targets: Lake builds nothing ("Nothing to build.", an empty plan here).
             let defaults = ws.root().config.default_targets.clone();
@@ -1247,6 +1251,15 @@ impl Plan {
             }
         } else {
             for t in targets {
+                // spec 031 FR57: a module's `ltar` facet (`+M:ltar`, or `M:ltar` for a module that
+                // is not a library or executable): the module, then its archive.
+                if let Some(m) = t.strip_suffix(":ltar")
+                    && let Some(name) = ltar_module(&ws, m)
+                {
+                    resolve_target(&ws, &format!("+{name}"), &mut roots, &mut exes)?;
+                    ltars.push(name);
+                    continue;
+                }
                 resolve_target(&ws, t, &mut roots, &mut exes)?;
             }
         }
@@ -1316,6 +1329,12 @@ impl Plan {
             r.1 = exe_libs[r.1 - EXE_LIB].1;
         }
         let mut plan = Plan::from_roots_with(ws, toolchain, roots, fetch)?;
+        for n in &ltars {
+            let i = plan.by_name[n];
+            if !plan.ltars.contains(&i) {
+                plan.ltars.push(i);
+            }
+        }
         plan.lake_targets = lib_jobs.len();
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
@@ -1661,6 +1680,7 @@ impl Plan {
             lake_custom: Vec::new(),
             root_order,
             exes: Vec::new(),
+            ltars: Vec::new(),
             statics: Vec::new(),
             cos: Vec::new(),
             co_of: Vec::new(),
@@ -2081,6 +2101,7 @@ impl Plan {
             + self.cos.len()
             + self.exes.len()
             + self.statics.len()
+            + self.ltars.len()
             + self.lake_targets
     }
 
@@ -2466,7 +2487,8 @@ impl Plan {
             + 2 * self.modules.len()
             + self.cos.len()
             + self.exes.len()
-            + self.statics.len();
+            + self.statics.len()
+            + self.ltars.len();
         let out: String = self
             .lake_default_jobs
             .iter()
@@ -2478,14 +2500,6 @@ impl Plan {
 
     fn check_supported(&mut self) -> Result<(), String> {
         let mut lake_loaded = std::collections::BTreeSet::new();
-        // Lake restores a module whose artifacts are missing from its `.ltar` archive
-        // (`leantar`), which slean-build does not.
-        if let Some(m) = self.modules.iter().find(|m| m.ltar.exists()) {
-            return Err(format!(
-                "{}: an artifact archive (.ltar) exists: not supported by slean build yet",
-                m.name
-            ));
-        }
         let mut seen = HashSet::new();
         for m in &self.modules {
             if !seen.insert((m.pkg, m.lib)) {
@@ -3308,9 +3322,13 @@ impl Plan {
                 .filter_map(|&m| self.co_of[m].map(|j| n + j))
                 .collect()
         }));
+        // spec 031 FR57: then the archives (each after its module).
+        let n_static = self.statics.len();
+        deps.extend(self.ltars.iter().map(|&m| vec![m]));
         let mut cost: Vec<u64> = costs.iter().map(|c| c.0).collect();
         cost.extend(self.cos.iter().map(|&m| (costs[m].0 / 8).max(1)));
-        cost.extend(std::iter::repeat_n(1000, n_exe + self.statics.len()));
+        cost.extend(std::iter::repeat_n(1000, n_exe + n_static));
+        cost.extend(std::iter::repeat_n(1, self.ltars.len()));
         let order_prio = dag::critical_path(&deps, &cost);
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
         let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
@@ -3329,8 +3347,13 @@ impl Plan {
                     format!("{}:c.o", self.modules[self.cos[i - n]].name)
                 } else if i < n + n_co + n_exe {
                     format!("{}:exe", self.exes[i - n - n_co].name)
-                } else {
+                } else if i < n + n_co + n_exe + n_static {
                     format!("{}:static", self.statics[i - n - n_co - n_exe].name)
+                } else {
+                    format!(
+                        "{}:ltar",
+                        self.modules[self.ltars[i - n - n_co - n_exe - n_static]].name
+                    )
                 })
             });
             if i >= n {
@@ -3343,6 +3366,10 @@ impl Plan {
                     let k = i - n - n_co;
                     let r = self.build_exe(k, opts, &co_done, &finished);
                     (r, format!("{}:exe", self.exes[k].name))
+                } else if i >= n + n_co + n_exe + n_static {
+                    let k = i - n - n_co - n_exe - n_static;
+                    let r = self.build_ltar(k, opts, &done, &finished);
+                    (r, format!("{}:ltar", self.modules[self.ltars[k]].name))
                 } else {
                     let k = i - n - n_co - n_exe;
                     let r = self.build_static(k, opts, &co_done, &finished);
@@ -3723,10 +3750,20 @@ impl Plan {
             Err(e) => return Err(e),
         };
         let trace = self.dep_trace(i, &info)?;
-        let saved = TraceFile::read(&m.trace_file)
+        let mut saved = TraceFile::read(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
-        let up_to_date =
-            matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash) && self.artifacts_exist(i);
+        let hash_matches = matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash);
+        let mut up_to_date = hash_matches && self.artifacts_exist(i);
+        // spec 031 FR57: `fetchCore` restores an up-to-date module whose artifacts are missing from
+        // its `.ltar` archive (which `checkExists` counts) on a hash match (`unpackLtar`), then
+        // replays the trace the archive held.
+        if hash_matches && !up_to_date && m.ltar.exists() && !opts.dry_run {
+            unpack_ltar(&self.toolchain, m, &m.ltar, trace.hash)?;
+            saved = TraceFile::read(&m.trace_file)
+                .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
+            up_to_date = matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash)
+                && self.artifacts_exist(i);
+        }
         let total = self.modules.len();
         if up_to_date {
             let k = self.take_index(finished, opts, 2);
@@ -4005,6 +4042,64 @@ impl Plan {
     /// (`Job.collectArray … "objs"`, their traces mixed in order) archived by `compileStaticLib`
     /// (`ar rcs <lib> @<lib>.rsp`, the toolchain's `ar`), as `buildArtifactUnlessUpToDate`
     /// does with extension `a`; `None` when an object file did not build.
+    /// spec 031 FR57: `Module.recBuildLtar`: the module's archive once it is built, reused when its
+    /// `.ltar` exists (`ltar?` among its artifacts), else packed (`packLtar`, shown as built); under
+    /// `--no-build` a missing archive fails the job (and wants a rebuild). Its hash is saved as Lake
+    /// saves an artifact's (`computeArtifact`). `None` when the module did not build.
+    fn build_ltar(
+        &self,
+        k: usize,
+        opts: &BuildOptions,
+        done: &[OnceLock<Done>],
+        finished: &AtomicUsize,
+    ) -> Option<Result<Hash, String>> {
+        let i = self.ltars[k];
+        let m = &self.modules[i];
+        let caption = format!("{}:ltar", m.name);
+        let index = self.take_job_index(finished, opts);
+        if done[i].get().is_none_or(|d| d.export.is_none()) {
+            if opts.lake_output && opts.verbose {
+                lake_write(opts, &self.lake_ran(index, &caption));
+            }
+            return None;
+        }
+        if m.ltar.exists() {
+            let h = fetch_file_hash(&m.ltar, opts.rehash, !opts.dry_run);
+            if h.is_ok() && opts.lake_output && opts.verbose {
+                lake_write(opts, &self.lake_ran(index, &caption));
+            }
+            return Some(h);
+        }
+        if opts.no_build || opts.dry_run {
+            // (Before `updateAction .build`: the job fails as run, not built.)
+            let msg = "archive does not exist and needs to be built";
+            if opts.lake_output {
+                let n = self.lake_job_count();
+                lake_write(
+                    opts,
+                    &format!("✖ [{index}/{n}] Running {caption}\nerror: {msg}\n"),
+                );
+            }
+            return Some(Err(msg.into()));
+        }
+        let own_slean = matches!(self.held(i), Some(super::slean_files::Held::Own(_)));
+        let r = pack_ltar(&self.toolchain, m, own_slean)
+            .and_then(|()| fetch_file_hash(&m.ltar, true, true));
+        if opts.lake_output {
+            match &r {
+                Ok(_) => self.lake_report_job(index, "Built", &caption, Some(0), &[], opts),
+                Err(e) => {
+                    let log = [LogEntry {
+                        level: "error".into(),
+                        message: e.clone(),
+                    }];
+                    self.lake_report_job_failed(index, &caption, 0, &log, opts);
+                }
+            }
+        }
+        Some(r)
+    }
+
     fn build_static(
         &self,
         k: usize,
@@ -4642,4 +4737,150 @@ fn rel_path_from(root: &Path, path: &Path) -> PathBuf {
         Some(rest) => PathBuf::from(rest.chars().skip(1).collect::<String>()),
         None => path.to_path_buf(),
     }
+}
+
+/// `Module.leanLibDir`, `Module.irDir` and `Module.fileName ext`: the directories of the module's
+/// `.olean` and `.c` files, and its file name with extension `ext`.
+fn module_dirs_and_name(m: &Module) -> (PathBuf, PathBuf, impl Fn(&str) -> String) {
+    let dir = |f: &Path| f.parent().map(Path::to_path_buf).unwrap_or_default();
+    let base = m
+        .olean
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    (dir(&m.olean), dir(&m.c), move |ext: &str| {
+        format!("{base}.{ext}")
+    })
+}
+
+/// spec 031 FR57: `Module.packLtar` (Lake/Build/Module.lean): the module's artifacts archived into
+/// its `.ltar` by `leantar -s -C <lib> -C <ir> <ltar> <name>.trace -i <idx> <file>...` (`-s`:
+/// without the trace's `depHash`, which unpacking reinjects). Index 0 is the library directory's
+/// files, in Lake's order: the `.olean` parts, the `.ilean` and the IR (a module held as its own
+/// `.slean`, spec 038 FR2, archives that file in place of its `.olean` parts and IR, as slean's
+/// Lake does); index 1 the IR directory's C file.
+pub(crate) fn pack_ltar(toolchain: &Toolchain, m: &Module, own_slean: bool) -> Result<(), String> {
+    let (lib, ir, name) = module_dirs_and_name(m);
+    let mut args: Vec<String> = vec![
+        "-s".into(),
+        "-C".into(),
+        lib.to_string_lossy().into_owned(),
+        "-C".into(),
+        ir.to_string_lossy().into_owned(),
+        m.ltar.to_string_lossy().into_owned(),
+        name("trace"),
+    ];
+    let mut add = |idx: &str, ext: &str| {
+        args.extend(["-i".to_string(), idx.to_string(), name(ext)]);
+    };
+    if own_slean {
+        add("0", "slean");
+        add("0", "ilean");
+    } else {
+        add("0", "olean");
+        for (f, ext) in [
+            (&m.olean_server, "olean.server"),
+            (&m.olean_private, "olean.private"),
+        ] {
+            if f.exists() {
+                add("0", ext);
+            }
+        }
+        add("0", "ilean");
+        for (f, ext) in [(&m.ir_sig, "ir.sig"), (&m.ir, "ir")] {
+            if f.exists() {
+                add("0", ext);
+            }
+        }
+    }
+    if m.c.exists() {
+        add("1", "c");
+    }
+    run_leantar(toolchain, &args, None)
+}
+
+/// spec 031 FR57: `Module.unpackLtar` (Lake/Build/Module.lean): the archive `ltar` extracted into
+/// the module's directories by `leantar -C <lib> -C <ir> -x -j -`, given the input hash to write
+/// as the trace's `depHash` (`[{"file": ltar, "hash": inputHash}]` on standard input).
+pub(crate) fn unpack_ltar(
+    toolchain: &Toolchain,
+    m: &Module,
+    ltar: &Path,
+    input_hash: Hash,
+) -> Result<(), String> {
+    let (lib, ir, _) = module_dirs_and_name(m);
+    let input = serde_json::json!([{"file": ltar.to_string_lossy(), "hash": input_hash.hex()}]);
+    let args: Vec<String> = vec![
+        "-C".into(),
+        lib.to_string_lossy().into_owned(),
+        "-C".into(),
+        ir.to_string_lossy().into_owned(),
+        "-x".into(),
+        "-j".into(),
+        "-".into(),
+    ];
+    run_leantar(toolchain, &args, Some(super::lean_json::compress(&input)))
+}
+
+/// Runs the toolchain's `leantar` (`LakeInstall.leantar`) as Lake's `proc (quiet := true)` does:
+/// its output kept, and reported with the command when it fails.
+fn run_leantar(
+    toolchain: &Toolchain,
+    args: &[String],
+    input: Option<String>,
+) -> Result<(), String> {
+    use std::io::Write as _;
+    let cmd = toolchain.sysroot.join("bin").join("leantar");
+    let mut child = std::process::Command::new(&cmd)
+        .args(args)
+        .stdin(if input.is_some() {
+            std::process::Stdio::piped()
+        } else {
+            std::process::Stdio::null()
+        })
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", cmd.display()))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("{}: {e}", cmd.display()))?;
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("{}: {e}", cmd.display()))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "external command '{}' exited with code {}\n{}{}",
+            cmd.display(),
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ))
+    }
+}
+
+/// spec 031 FR57: the module an `ltar` facet target names (`+M`, or a bare `M` naming no library or
+/// executable of the root package, as Lake's `resolveTargetBaseSpec` falls back to a module), when
+/// the workspace has it.
+fn ltar_module(ws: &Workspace, spec: &str) -> Option<Name> {
+    let (m, explicit) = match spec.strip_prefix('+') {
+        Some(m) => (m, true),
+        None => (spec, false),
+    };
+    if m.contains('/') || m.starts_with('@') {
+        return None;
+    }
+    let name = Name::from_dotted(m);
+    let root = ws.root();
+    if !explicit
+        && (root.config.lean_libs.iter().any(|l| l.name == name)
+            || root.config.lean_exes.iter().any(|e| e.name == name))
+    {
+        return None;
+    }
+    (!ws.find_modules(&name).is_empty()).then_some(name)
 }
