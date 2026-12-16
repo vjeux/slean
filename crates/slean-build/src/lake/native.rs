@@ -1922,7 +1922,41 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(spawn_with_env(&lean, &server_args, &vars));
     }
-    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "serve")?;
+    let loaded = match load_recorded_or_toml(inv, args, "serve") {
+        // The loader printed the load's errors: Lake's fallback to a plain server follows. (Its
+        // `LAKE_INVALID_CONFIG` holds the whole log; the loader printed it, so here it holds
+        // the load's last error, which `setup-file` reports to the editor.)
+        Err(Delegated { ran: Some(_), .. }) => {
+            eprintln!(
+                "warning: package configuration has errors, falling back to plain `lean --server`"
+            );
+            let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+            let rel = inv.opts.config_file.as_deref().unwrap_or("lakefile");
+            let file = std::fs::canonicalize(&dir).unwrap_or(dir).join(rel);
+            let file = if std::path::Path::new(rel).extension().is_some() {
+                file
+            } else if file.with_extension("lean").exists() {
+                file.with_extension("lean")
+            } else {
+                file.with_extension("toml")
+            };
+            let mut vars = augmented_env(None).ok_or("serve: environment")?;
+            vars.truncate(16);
+            vars.push((
+                "LAKE_INVALID_CONFIG",
+                Some(format!(
+                    "error: {}: package configuration has errors\n",
+                    file.display()
+                )),
+            ));
+            let mut server_args = vec!["--server".to_string()];
+            server_args.extend(sub_args);
+            log_native(args);
+            return Ok(spawn_with_env(&lean, &server_args, &vars));
+        }
+        r => r?,
+    };
+    let (ws, _, manifest_missing) = loaded;
     let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
     // `loadWorkspace`: a missing manifest created, as Lake says.
     if manifest_missing {
