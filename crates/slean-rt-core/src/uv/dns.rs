@@ -177,11 +177,17 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
                     match (*sa).sa_family as c_int {
                         AF_INET => {
                             let a = &*(sa as *const SockAddrIn);
-                            arr = lean_array_push(arr, bytes_to_ip_addr(AF_INET, &in4_bytes(a)));
+                            arr = lean_array_push(
+                                arr,
+                                bytes_to_ip_addr(AF_INET, &in4_bytes(a)).into_raw(),
+                            );
                         }
                         AF_INET6 => {
                             let a = &*(sa as *const SockAddrIn6);
-                            arr = lean_array_push(arr, bytes_to_ip_addr(AF_INET6, &in6_bytes(a)));
+                            arr = lean_array_push(
+                                arr,
+                                bytes_to_ip_addr(AF_INET6, &in6_bytes(a)).into_raw(),
+                            );
                         }
                         _ => {}
                     }

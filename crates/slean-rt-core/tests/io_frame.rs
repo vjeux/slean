@@ -254,6 +254,51 @@ fn uv_system_entries_answer() {
     }
 }
 
+/// spec 003 FR19: `Std.Net` addresses over the frame: text forms parse and print back, a malformed one
+/// is `none`, and the network interfaces are listed (the loopback one included).
+#[test]
+fn net_addresses_round_trip() {
+    use slean_rt_core::uv::net_addr::*;
+    // SAFETY: as above.
+    unsafe {
+        for (text, pton, ntop) in [
+            (
+                "192.168.1.20",
+                lean_uv_pton_v4 as unsafe extern "C-unwind" fn(_) -> _,
+                lean_uv_ntop_v4 as unsafe extern "C-unwind" fn(_) -> _,
+            ),
+            ("fe80::1:2", lean_uv_pton_v6, lean_uv_ntop_v6),
+        ] {
+            let t = s(text);
+            let r = pton(t);
+            assert!(!lean_is_scalar(r), "{text} parses");
+            let back = ntop(lean_ctor_get(r, 0));
+            assert_eq!(lean_string_bytes(back), text.as_bytes());
+            for o in [t, r, back] {
+                lean_dec(o);
+            }
+        }
+        for bad in ["1.2.3", "1.2.3.4.5", "::g", "a\0b"] {
+            let t = s(bad);
+            assert_eq!(lean_uv_pton_v4(t), lean_box(0), "{bad:?}");
+            assert_eq!(lean_uv_pton_v6(t), lean_box(0), "{bad:?}");
+            lean_dec(t);
+        }
+        let r = lean_uv_interface_addresses();
+        assert!(lean_io_result_is_ok(r));
+        let arr = lean_io_result_get_value(r);
+        let loopback = (0..lean_array_size(arr)).any(|i| {
+            let iface = lean_array_get_core(arr, i);
+            // internal, with an IPv4 address of 4 octets
+            lean_ctor_get_uint8(iface, 32) == 1
+                && lean_ptr_tag(lean_ctor_get(iface, 2)) == 0
+                && lean_array_size(lean_ctor_get(lean_ctor_get(iface, 2), 0)) == 4
+        });
+        assert!(loopback, "the loopback interface");
+        lean_dec(r);
+    }
+}
+
 // Lean's `Init` defines the `IO.Error` constructors the runtime builds errors with (`@[export]`):
 // this binary has no Lean code, so they are stand-ins, each a constructor of its own tag holding
 // the file name (when the kind has one) and the details.

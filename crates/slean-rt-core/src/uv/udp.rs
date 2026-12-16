@@ -570,7 +570,7 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_set_ttl(
 /// `ip` is a live `IPAddr` (borrowed).
 unsafe fn ip_text(ip: b_lean_obj_arg) -> Vec<u8> {
     unsafe {
-        let (family, bytes) = ip_addr_to_bytes(ip);
+        let (family, bytes) = ip_addr_to_bytes(crate::frame::FromC::from_c(ip));
         super::inet::uv_inet_ntop(family, &bytes, 46)
             .unwrap_or_default()
             .into_bytes()

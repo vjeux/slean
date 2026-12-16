@@ -1,6 +1,8 @@
 //! `Std.Net` addresses: conversions between Lean's `IPv4Addr` / `IPv6Addr` / `SocketAddress` and
 //! socket addresses, text forms, and the network interfaces. Ported from
-//! `src/runtime/uv/net_addr.cpp` (Lean 4, Apache 2.0).
+//! `src/runtime/uv/net_addr.cpp` (Lean 4, Apache 2.0). The entries and the object conversions are
+//! safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19); only the socket-address structs'
+//! own reads and writes are unsafe.
 
 use super::inet;
 use super::net_os::{
@@ -9,101 +11,67 @@ use super::net_os::{
 };
 use super::sys;
 use crate::abi;
+use crate::frame::{Borrowed, FromC, Owned};
 use crate::lean::*;
-use crate::string::{mk_string, mk_string_from_bytes};
 
 /// `IPv4Addr` (4 boxed octets) as `in_addr` bytes (network order).
-///
-/// # Safety
-/// `a` is a live `IPv4Addr` (an array of 4 boxed octets).
-pub(crate) unsafe fn ipv4_to_bytes(a: b_lean_obj_arg) -> [u8; 4] {
-    let mut b = [0u8; 4];
-    for (i, x) in b.iter_mut().enumerate() {
-        *x = unsafe { lean_unbox(lean_array_get_core(a, i)) } as u8;
-    }
-    b
+pub(crate) fn ipv4_to_bytes(a: Borrowed<'_>) -> [u8; 4] {
+    let items = a.array_items();
+    core::array::from_fn(|i| items[i].unbox() as u8)
 }
 
 /// `IPv6Addr` (8 boxed segments) as `in6_addr` bytes.
-///
-/// # Safety
-/// `a` is a live `IPv6Addr` (an array of 8 boxed segments).
-pub(crate) unsafe fn ipv6_to_bytes(a: b_lean_obj_arg) -> [u8; 16] {
+pub(crate) fn ipv6_to_bytes(a: Borrowed<'_>) -> [u8; 16] {
+    let items = a.array_items();
     let mut b = [0u8; 16];
     for i in 0..8 {
-        let seg = unsafe { lean_unbox(lean_array_get_core(a, i)) } as u16;
+        let seg = items[i].unbox() as u16;
         b[2 * i..2 * i + 2].copy_from_slice(&seg.to_be_bytes());
     }
     b
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub(crate) unsafe fn bytes_to_ipv4(b: &[u8]) -> lean_obj_res {
-    unsafe {
-        let mut r = lean_alloc_array(0, 4);
-        for &x in &b[..4] {
-            r = lean_array_push(r, lean_box(x as usize));
-        }
-        r
-    }
+/// `in_addr` bytes as an `IPv4Addr`.
+pub(crate) fn bytes_to_ipv4(b: &[u8]) -> Owned {
+    Owned::array(
+        b[..4]
+            .iter()
+            .map(|&x| Owned::boxed(usize::from(x)))
+            .collect(),
+    )
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub(crate) unsafe fn bytes_to_ipv6(b: &[u8]) -> lean_obj_res {
-    unsafe {
-        let mut r = lean_alloc_array(0, 8);
-        for i in 0..8 {
-            r = lean_array_push(
-                r,
-                lean_box(u16::from_be_bytes([b[2 * i], b[2 * i + 1]]) as usize),
-            );
-        }
-        r
-    }
+/// `in6_addr` bytes as an `IPv6Addr`.
+pub(crate) fn bytes_to_ipv6(b: &[u8]) -> Owned {
+    Owned::array(
+        (0..8)
+            .map(|i| Owned::boxed(usize::from(u16::from_be_bytes([b[2 * i], b[2 * i + 1]]))))
+            .collect(),
+    )
 }
 
 /// `IPAddr` (`v4` tag 0, `v6` tag 1): address family and bytes.
-///
-/// # Safety
-/// `ip` is a live `IPAddr` (borrowed).
-pub(crate) unsafe fn ip_addr_to_bytes(ip: b_lean_obj_arg) -> (i32, Vec<u8>) {
-    unsafe {
-        let inner = lean_ctor_get(ip, 0);
-        if lean_ptr_tag(ip) == 0 {
-            (AF_INET, ipv4_to_bytes(inner).to_vec())
-        } else {
-            (AF_INET6, ipv6_to_bytes(inner).to_vec())
-        }
+pub(crate) fn ip_addr_to_bytes(ip: Borrowed<'_>) -> (i32, Vec<u8>) {
+    let inner = ip.field(0);
+    if ip.ctor_tag() == Some(0) {
+        (AF_INET, ipv4_to_bytes(inner).to_vec())
+    } else {
+        (AF_INET6, ipv6_to_bytes(inner).to_vec())
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up.
-pub(crate) unsafe fn bytes_to_ip_addr(family: i32, b: &[u8]) -> lean_obj_res {
-    unsafe {
-        let (tag, part) = if family == AF_INET6 {
-            (1, bytes_to_ipv6(b))
-        } else {
-            (0, bytes_to_ipv4(b))
-        };
-        let r = lean_alloc_ctor(tag, 1, 0);
-        lean_ctor_set(r, 0, part);
-        r
+/// Address bytes of `family` as an `IPAddr`.
+pub(crate) fn bytes_to_ip_addr(family: i32, b: &[u8]) -> Owned {
+    if family == AF_INET6 {
+        Owned::ctor(1, vec![bytes_to_ipv6(b)], &[])
+    } else {
+        Owned::ctor(0, vec![bytes_to_ipv4(b)], &[])
     }
 }
 
-/// # Safety
-/// The runtime's allocator is set up; `ip` is an owned `IPv4Addr` or `IPv6Addr`, which moves into
-/// the result.
-pub(crate) unsafe fn mk_socketaddress(ip: lean_obj_arg, port: u16) -> lean_obj_res {
-    unsafe {
-        let r = lean_alloc_ctor(0, 1, 2);
-        lean_ctor_set(r, 0, ip);
-        lean_ctor_set_uint16(r, 8, port);
-        r
-    }
+/// `{ addr, port }` of an `IPv4Addr` or `IPv6Addr`.
+pub(crate) fn mk_socketaddress(ip: Owned, port: u16) -> Owned {
+    Owned::ctor(0, vec![ip], &port.to_ne_bytes())
 }
 
 /// `SocketAddress` (`v4`/`v6` of `{ addr, port }`) as a socket address.
@@ -114,7 +82,7 @@ pub(crate) unsafe fn socket_address_to_sockaddr(a: b_lean_obj_arg) -> (SockAddrS
     unsafe {
         let mut ss: SockAddrStorage = core::mem::zeroed();
         let sa = lean_ctor_get(a, 0);
-        let ip = lean_ctor_get(sa, 0);
+        let ip = Borrowed::from_c(lean_ctor_get(sa, 0));
         let port = lean_ctor_get_uint16(sa, 8);
         if lean_ptr_tag(a) == 0 {
             let s = &mut *(&mut ss as *mut _ as *mut SockAddrIn);
@@ -138,8 +106,9 @@ pub(crate) unsafe fn socket_address_to_sockaddr(a: b_lean_obj_arg) -> (SockAddrS
 /// `sa` points to a socket address whose storage matches its family (a `sockaddr_in` or
 /// `sockaddr_in6` for those families), and the runtime's allocator is set up.
 pub(crate) unsafe fn sockaddr_to_socket_address(sa: *const SockAddr) -> Option<lean_obj_res> {
-    unsafe {
-        let (tag, part) = match (*sa).sa_family as i32 {
+    // SAFETY: the caller's: `sa`'s family names its storage's struct.
+    let (tag, part) = unsafe {
+        match (*sa).sa_family as i32 {
             AF_INET => {
                 let s = &*(sa as *const SockAddrIn);
                 (
@@ -155,92 +124,69 @@ pub(crate) unsafe fn sockaddr_to_socket_address(sa: *const SockAddr) -> Option<l
                 )
             }
             _ => return None,
-        };
-        let r = lean_alloc_ctor(tag, 1, 0);
-        lean_ctor_set(r, 0, part);
-        Some(r)
-    }
+        }
+    };
+    Some(Owned::ctor(tag, vec![part], &[]).into_raw())
 }
 
 /// `Std.Net.IPV4Addr.ofString (s : @& String) : Option IPV4Addr`
-///
-/// # Safety
-/// `s` is a live string object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_pton_v4(s: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let Some(c) = super::c_str(s) else {
-            return lean_box(0);
-        };
-        match inet::uv_inet_pton4(c.to_bytes()) {
-            Ok(b) => super::mk_option_some(bytes_to_ipv4(&b)),
-            Err(_) => lean_box(0),
-        }
+#[abi(frame)]
+pub fn lean_uv_pton_v4(s: Borrowed<'_>) -> Owned {
+    match s.c_str().map(|c| inet::uv_inet_pton4(c.to_bytes())) {
+        Some(Ok(b)) => Owned::some(bytes_to_ipv4(&b)),
+        _ => Owned::none(),
     }
 }
 
 /// `Std.Net.IPV4Addr.toString (addr : @& IPV4Addr) : String`
-///
-/// # Safety
-/// `a` is a live `IPv4Addr` (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_ntop_v4(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe { mk_string(&inet::uv_inet_ntop(AF_INET, &ipv4_to_bytes(a), 16).unwrap_or_default()) }
+#[abi(frame)]
+pub fn lean_uv_ntop_v4(a: Borrowed<'_>) -> Owned {
+    let text = inet::uv_inet_ntop(AF_INET, &ipv4_to_bytes(a), 16).unwrap_or_default();
+    Owned::string(text.as_bytes())
 }
 
 /// `Std.Net.IPV6Addr.ofString (s : @& String) : Option IPV6Addr`
-///
-/// # Safety
-/// `s` is a live string object (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_pton_v6(s: b_lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let Some(c) = super::c_str(s) else {
-            return lean_box(0);
-        };
-        match inet::uv_inet_pton6(c.to_bytes()) {
-            Ok(b) => super::mk_option_some(bytes_to_ipv6(&b)),
-            Err(_) => lean_box(0),
-        }
+#[abi(frame)]
+pub fn lean_uv_pton_v6(s: Borrowed<'_>) -> Owned {
+    match s.c_str().map(|c| inet::uv_inet_pton6(c.to_bytes())) {
+        Some(Ok(b)) => Owned::some(bytes_to_ipv6(&b)),
+        _ => Owned::none(),
     }
 }
 
 /// `Std.Net.IPV6Addr.toString (addr : @& IPV6Addr) : String`
-///
-/// # Safety
-/// `a` is a live `IPv6Addr` (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_ntop_v6(a: b_lean_obj_arg) -> lean_obj_res {
-    unsafe { mk_string(&inet::uv_inet_ntop(AF_INET6, &ipv6_to_bytes(a), 46).unwrap_or_default()) }
+#[abi(frame)]
+pub fn lean_uv_ntop_v6(a: Borrowed<'_>) -> Owned {
+    let text = inet::uv_inet_ntop(AF_INET6, &ipv6_to_bytes(a), 46).unwrap_or_default();
+    Owned::string(text.as_bytes())
 }
 
 /// `Std.Net.networkInterface : IO (Array InterfaceAddress)`
-///
-/// # Safety
-/// None beyond the runtime's (Lean's `IO` ABI).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_interface_addresses() -> lean_obj_res {
-    unsafe {
-        let Ok(list) = sys::interface_addresses() else {
-            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                mk_string("failed to get interface addresses"),
-            ));
-        };
-        let mut arr = lean_alloc_array(0, list.len());
-        for i in &list {
-            let iface = lean_alloc_ctor(0, 4, 1);
-            lean_ctor_set(iface, 0, mk_string_from_bytes(&i.name));
-            let mut mac = lean_alloc_array(0, 6);
-            for &b in &i.phys_addr {
-                mac = lean_array_push(mac, lean_box(b as usize));
-            }
-            lean_ctor_set(iface, 1, mac);
-            lean_ctor_set_uint8(iface, 32, i.is_internal as u8);
-            lean_ctor_set(iface, 2, bytes_to_ip_addr(i.family, &i.address));
-            lean_ctor_set(iface, 3, bytes_to_ip_addr(i.family, &i.netmask));
-            arr = lean_array_push(arr, iface);
-        }
-        lean_io_result_mk_ok(arr)
-    }
+#[abi(frame)]
+pub fn lean_uv_interface_addresses() -> Owned {
+    let Ok(list) = sys::interface_addresses() else {
+        return Owned::io_invalid_argument("failed to get interface addresses");
+    };
+    let ifaces = list
+        .iter()
+        .map(|i| {
+            let mac = i
+                .phys_addr
+                .iter()
+                .map(|&b| Owned::boxed(usize::from(b)))
+                .collect();
+            // name, MAC, address, netmask; then whether it is internal
+            Owned::ctor(
+                0,
+                vec![
+                    Owned::string(&i.name),
+                    Owned::array(mac),
+                    bytes_to_ip_addr(i.family, &i.address),
+                    bytes_to_ip_addr(i.family, &i.netmask),
+                ],
+                &[i.is_internal as u8],
+            )
+        })
+        .collect();
+    Owned::io_ok(Owned::array(ifaces))
 }

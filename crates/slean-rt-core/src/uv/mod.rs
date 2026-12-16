@@ -110,11 +110,3 @@ pub(crate) unsafe fn resolve_with_code(status: c_int, promise: b_lean_obj_arg) {
         promise_resolve(res, promise);
     }
 }
-
-/// The bytes of a Lean string up to its terminator, or `None` if it contains NUL bytes.
-///
-/// # Safety
-/// `s` is a live string object that outlives `'a`.
-pub(crate) unsafe fn c_str<'a>(s: b_lean_obj_arg) -> Option<&'a core::ffi::CStr> {
-    unsafe { crate::io::c_path(s).map(|p| core::ffi::CStr::from_ptr(p)) }
-}

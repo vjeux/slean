@@ -200,6 +200,47 @@ impl<'a> Borrowed<'a> {
         core::ffi::CStr::from_bytes_with_nul(self.string_with_nul()?).ok()
     }
 
+    /// A constructor object's tag (`None` for a scalar or another kind of object).
+    pub fn ctor_tag(self) -> Option<u8> {
+        if lean_is_scalar(self.0) {
+            return None;
+        }
+        // SAFETY: a live heap object's header.
+        let tag = unsafe { lean_ptr_tag(self.0) };
+        (tag <= LeanMaxCtorTag).then_some(tag)
+    }
+
+    /// A constructor object's object field `i`. Panics on another kind of object, or past its
+    /// object fields.
+    pub fn field(self, i: usize) -> Borrowed<'a> {
+        self.ctor_tag().expect("a constructor object");
+        // SAFETY: a live constructor object (checked above), whose object fields (counted in its
+        // header) live as long as it.
+        unsafe {
+            assert!(i < lean_ctor_num_objs(self.0) as usize, "no field {i}");
+            Borrowed(lean_ctor_get(self.0, i as u32), PhantomData)
+        }
+    }
+
+    /// An array object's elements. Panics on another kind of object.
+    pub fn array_items(self) -> &'a [Borrowed<'a>] {
+        assert!(!lean_is_scalar(self.0), "an array object");
+        // SAFETY: a live heap object (the frame's contract) whose header reads; an array's `size`
+        // elements are live objects as long as it, and `Borrowed` is a transparent object pointer.
+        unsafe {
+            assert!(lean_ptr_tag(self.0) == LeanArray, "an array object");
+            core::slice::from_raw_parts(
+                lean_array_cptr(self.0) as *const Borrowed<'a>,
+                lean_array_size(self.0),
+            )
+        }
+    }
+
+    /// A scalar's value (`lean_unbox`).
+    pub fn unbox(self) -> usize {
+        lean_unbox(self.0)
+    }
+
     /// A `Nat` small enough to be a scalar (`None` for a big one).
     pub fn small_nat(self) -> Option<usize> {
         lean_is_scalar(self.0).then(|| lean_unbox(self.0))
@@ -316,6 +357,11 @@ impl Owned {
                 crate::string::mk_string(msg),
             )
         }))
+    }
+
+    /// A scalar `n` (`lean_box`).
+    pub fn boxed(n: usize) -> Owned {
+        Owned(lean_box(n))
     }
 
     /// A boxed `UInt64`.
