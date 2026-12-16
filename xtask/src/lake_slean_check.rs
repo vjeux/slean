@@ -2092,6 +2092,89 @@ pub fn run(args: &Args) -> Result<(), String> {
             slean_olean::archive::is_current(&lib)
         ),
     );
+    // 50. A precompiled library whose code needs C (spec 015 FR21): an extern implemented in C,
+    // linked into its shared library through `moreLinkObjs` (a custom target compiling it). The
+    // first build is Lake's (it compiles and links the C); then an edited importer, whose
+    // elaboration runs the C (`#eval`), is built natively, loading the library Lake built as Lake
+    // loads it (its setup's plugins); Lake's own build after it builds nothing; and an edited
+    // module of the library goes to Lake, which links the library again.
+    let cx = scratch.join("c-externs");
+    let cx_dep = cx.join("dep");
+    self::write(
+        &cx_dep.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL System\n\npackage dep\n\ntarget ffi.o pkg : FilePath := do\n  let oFile := pkg.buildDir / \"c\" / \"ffi.o\"\n  let srcJob ← inputTextFile <| pkg.dir / \"c\" / \"ffi.c\"\n  let weakArgs := #[\"-I\", (← getLeanIncludeDir).toString]\n  buildO oFile srcJob weakArgs #[\"-fPIC\"] \"cc\" getLeanTrace\n\ntarget libffi pkg : FilePath := do\n  let ffiO ← ffi.o.fetch\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"ffi\") #[ffiO]\n\nlean_lib Dep where\n  precompileModules := true\n  moreLinkObjs := #[libffi]\n",
+    )?;
+    self::write(
+        &cx_dep.join("c/ffi.c"),
+        "#include <lean/lean.h>\nuint32_t my_add(uint32_t a, uint32_t b) { return a + b; }\n",
+    )?;
+    self::write(
+        &cx_dep.join("Dep.lean"),
+        "@[extern \"my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\ndef three : UInt32 := myAdd 1 2\n",
+    )?;
+    let cx_root = cx.join("root");
+    self::write(
+        &cx_root.join("lakefile.toml"),
+        "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
+    self::write(&cx_root.join("R.lean"), "import Dep\n#eval three\n")?;
+    run_in(&cx_root, &lake, &["update"], &native_env)?;
+    let cx_log = cx.join("native.log");
+    let cx_log_arg = format!("lake-native={}", cx_log.to_string_lossy());
+    let cx_native = [native_env[0], ("SLEAN_LOG", cx_log_arg.as_str())];
+    let cx_own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+    let cx_run = |env: &[(&str, &str)]| -> Result<(Outcome, String), String> {
+        let _ = std::fs::remove_file(&cx_log);
+        let o = run_in(&cx_root, &lake, &["build"], env)?;
+        let path = std::fs::read_to_string(&cx_log)
+            .unwrap_or_default()
+            .lines()
+            .last()
+            .unwrap_or("")
+            .to_string();
+        Ok((o, path))
+    };
+    let (cx1, cx1_path) = cx_run(&cx_native)?;
+    self::write(&cx_root.join("R.lean"), "import Dep\n#eval three + 1\n")?;
+    let (cx2, cx2_path) = cx_run(&cx_native)?;
+    let cx_setup =
+        std::fs::read_to_string(cx_root.join(".lake/build/ir/R.setup.json")).unwrap_or_default();
+    let (cx3, _) = cx_run(&cx_own)?;
+    self::write(
+        &cx_dep.join("Dep.lean"),
+        "@[extern \"my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\ndef three : UInt32 := myAdd 1 2\ndef four : UInt32 := myAdd 2 2\n",
+    )?;
+    let (cx4, cx4_path) = cx_run(&cx_native)?;
+    step(
+        50,
+        "a precompiled library whose code needs C: importers built natively, loading Lake's library",
+        cx1.code == 0
+            && cx1.out.contains('3')
+            && cx2.code == 0
+            && cx2_path.starts_with("native:")
+            && count(&cx2, "Built R") == 1
+            && cx2.out.contains("info: R.lean:2:0: 4")
+            && cx_setup.contains("libdep_Dep.so")
+            && cx3.code == 0
+            && count(&cx3, "Built ") == 0
+            && cx4.code == 0
+            && cx4_path.contains("needs building"),
+        format!(
+            "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}",
+            cx1.code,
+            cx1.out,
+            cx1.err,
+            cx2.code,
+            cx2.out,
+            cx2.err,
+            cx3.code,
+            cx3.out,
+            cx3.err,
+            cx4.code,
+            cx4.out,
+            cx4.err
+        ),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

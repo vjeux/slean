@@ -653,6 +653,16 @@ pub struct Plan {
     /// rebuilds none of their modules, since Lake would link the library again
     /// (`lake_dynlibs_fresh`).
     pub lake_dynlib_libs: std::collections::BTreeSet<(usize, usize)>,
+    /// spec 015 FR21: the precompiled libraries whose code needs C (an extern slean cannot call,
+    /// `moreLinkObjs`, ...) and whose shared libraries Lake built: their importers load those
+    /// libraries as Lake loads them (`module_loads`), their own modules never rebuilt natively.
+    lake_loaded: std::collections::BTreeSet<(usize, usize)>,
+    /// For each module, the shared libraries its `lean` loads as Lake's `computeModuleDeps` gives
+    /// them (`dynlibs`, `plugins`, in load order), when it imports a library of `lake_loaded`.
+    module_loads: Vec<Option<(Vec<PathBuf>, Vec<PathBuf>)>>,
+    /// The libraries some module's `module_loads` loads: none of their modules' initializers is
+    /// run natively (`native_imports`), the loaded library's running instead.
+    loaded_libs: std::collections::BTreeSet<(usize, usize)>,
 }
 
 /// A library's static archive (`LeanLib.recBuildStatic` without exports, spec 031 FR28): `ar`
@@ -706,6 +716,14 @@ pub struct ProbeJob {
     pub log: Vec<LogEntry>,
     /// `JobState.buildTime`: the milliseconds it spent building (0 when it built nothing).
     pub ms: u64,
+}
+
+/// A shared library Lake links for importers (spec 015 FR21): a module's own (`Module.dynlib`) or a
+/// library's (`LeanLib.shared`, by package and library index).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum LibNode {
+    Module(usize),
+    Shared(usize, usize),
 }
 
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
@@ -1283,6 +1301,23 @@ impl Plan {
         plan.lake_default_jobs = lib_jobs;
         plan.add_exes(exe_libs)?;
         plan.add_statics(&static_libs)?;
+        // spec 015 FR21: a library whose code needs C links what only Lake links
+        // (`moreLinkObjs`, its C): an executable or static library of its modules is Lake's.
+        let linked = plan
+            .exes
+            .iter()
+            .flat_map(|e| e.objs.iter())
+            .chain(plan.statics.iter().flat_map(|s| s.objs.iter()))
+            .find(|&&m| {
+                let m = &plan.modules[m];
+                plan.lake_loaded.contains(&(m.pkg, m.lib))
+            });
+        if let Some(&m) = linked {
+            return Err(format!(
+                "{}: linked from a library whose code needs C, which Lake links",
+                plan.modules[m].name
+            ));
+        }
         Ok(plan)
     }
 
@@ -1587,6 +1622,9 @@ impl Plan {
             fork_jobs: AtomicUsize::new(0),
             import_dynlibs: Vec::new(),
             lake_dynlib_libs: Default::default(),
+            lake_loaded: Default::default(),
+            module_loads: Vec::new(),
+            loaded_libs: Default::default(),
         };
         if let Some(f) = fetch {
             plan.fetch_build_caches(f)?;
@@ -1661,6 +1699,8 @@ impl Plan {
         let mut memo = HashMap::new();
         let mut out: Vec<Option<BuildTrace>> = vec![None; self.modules.len()];
         let mut used = std::collections::BTreeSet::new();
+        let mut loads: Vec<Option<(Vec<PathBuf>, Vec<PathBuf>)>> = vec![None; self.modules.len()];
+        let mut loaded = std::collections::BTreeSet::new();
         for (i, slot) in out.iter_mut().enumerate() {
             let m = &self.modules[i];
             let p = &self.ws.packages[m.pkg];
@@ -1670,6 +1710,7 @@ impl Plan {
             let imps = self.collect_imports(i, precompile_imports, &mut memo);
             let mut libs: HashSet<&Name> = HashSet::new();
             let mut files: Vec<(usize, usize, PathBuf)> = Vec::new();
+            let mut nodes: Vec<LibNode> = Vec::new();
             for &j in imps.iter() {
                 let mj = &self.modules[j];
                 let pj = &self.ws.packages[mj.pkg];
@@ -1681,11 +1722,23 @@ impl Plan {
                     // The library as a whole includes the module itself.
                     if precompile_modules {
                         files.push((mj.pkg, mj.lib, module_dynlib_file(pj, &mj.name)));
+                        nodes.push(LibNode::Module(j));
                     }
                 } else if precompile_imports || lib_should_precompile(pj, lj) {
                     files.push((mj.pkg, mj.lib, lib_shared_file(pj, lj)));
+                    nodes.push(LibNode::Shared(mj.pkg, mj.lib));
                     libs.insert(&lj.name);
                 }
+            }
+            // spec 015 FR21: a module importing a library whose code needs C (`lake_loaded`)
+            // loads what Lake would load: every library it imports, in Lake's order.
+            if files
+                .iter()
+                .any(|(pk, lb, _)| self.lake_loaded.contains(&(*pk, *lb)))
+            {
+                let (dynlibs, plugins, libs_loaded) = self.load_order(&nodes, &mut memo)?;
+                loaded.extend(libs_loaded);
+                loads[i] = Some((dynlibs, plugins));
             }
             let mut trace = BuildTrace::nil("import dynlibs");
             let mut any = false;
@@ -1713,8 +1766,156 @@ impl Plan {
             }
         }
         self.import_dynlibs = out;
+        // A library whose code needs C is never rebuilt natively, imported or not.
+        used.extend(self.lake_loaded.iter().copied());
         self.lake_dynlib_libs = used;
+        self.module_loads = loads;
+        self.loaded_libs = loaded;
         Ok(())
+    }
+
+    /// The shared library of a [`LibNode`] (`Module.dynlibFile`, `LeanLib.sharedLibFile`) and
+    /// whether it is a plugin (a module's always; a library's when `LeanLib.isPlugin`: one root,
+    /// whose initialization stem is the library's name).
+    fn lib_node_file(&self, n: LibNode) -> (PathBuf, bool, (usize, usize)) {
+        match n {
+            LibNode::Module(j) => {
+                let m = &self.modules[j];
+                let p = &self.ws.packages[m.pkg];
+                (module_dynlib_file(p, &m.name), true, (m.pkg, m.lib))
+            }
+            LibNode::Shared(pk, lb) => {
+                let p = &self.ws.packages[pk];
+                let l = &p.config.lean_libs[lb];
+                let name = if l.lib_name.is_empty() {
+                    super::mangle::module_initialization_stem(&l.name, p.id().as_deref())
+                } else {
+                    l.lib_name.clone()
+                };
+                let plugin = l.roots.len() == 1
+                    && name
+                        == super::mangle::module_initialization_stem(
+                            &l.roots[0],
+                            p.id().as_deref(),
+                        );
+                (lib_shared_file(p, l), plugin, (pk, lb))
+            }
+        }
+    }
+
+    /// `Dynlib.deps` of a [`LibNode`], as Lake links it: a module's (`Module.recBuildDynlib`:
+    /// `fetchImportLibs` of its direct imports, with precompiled modules and imports) or a
+    /// library's (`LeanLib.recBuildShared`: the shared library of each other library its modules'
+    /// transitive imports belong to).
+    fn lib_node_deps(
+        &self,
+        n: LibNode,
+        memo: &mut HashMap<(usize, bool), std::rc::Rc<Vec<usize>>>,
+    ) -> Vec<LibNode> {
+        let mut out = Vec::new();
+        let mut libs: HashSet<(usize, usize)> = HashSet::new();
+        match n {
+            LibNode::Module(j) => {
+                let own = (self.modules[j].pkg, self.modules[j].lib);
+                for k in self.direct_imports(j) {
+                    let key = (self.modules[k].pkg, self.modules[k].lib);
+                    if key == own {
+                        out.push(LibNode::Module(k));
+                    } else if libs.insert(key) {
+                        out.push(LibNode::Shared(key.0, key.1));
+                    }
+                }
+            }
+            LibNode::Shared(pk, lb) => {
+                libs.insert((pk, lb));
+                let mods: Vec<usize> = (0..self.modules.len())
+                    .filter(|&j| self.modules[j].pkg == pk && self.modules[j].lib == lb)
+                    .collect();
+                for j in mods {
+                    for &k in self.collect_imports(j, true, memo).iter() {
+                        let key = (self.modules[k].pkg, self.modules[k].lib);
+                        if libs.insert(key) {
+                            out.push(LibNode::Shared(key.0, key.1));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// `computeModuleDeps` over a module's imported libraries (`mkLoadOrder`: each library after
+    /// its dependencies, depth first): the `dynlibs` and the `plugins` of its setup, the toolchain's
+    /// `libLake_shared` first among the plugins on Linux and macOS, and the libraries loaded. `Err`
+    /// when one of them is not there to load (Lake would build it), or was unpacked from a
+    /// downloaded archive (spec 031 FR18: its native code is never loaded).
+    #[allow(clippy::type_complexity)]
+    fn load_order(
+        &self,
+        nodes: &[LibNode],
+        memo: &mut HashMap<(usize, bool), std::rc::Rc<Vec<usize>>>,
+    ) -> Result<(Vec<PathBuf>, Vec<PathBuf>, Vec<(usize, usize)>), String> {
+        fn go(
+            plan: &Plan,
+            n: LibNode,
+            seen: &mut HashSet<PathBuf>,
+            order: &mut Vec<LibNode>,
+            memo: &mut HashMap<(usize, bool), std::rc::Rc<Vec<usize>>>,
+        ) {
+            let (file, _, _) = plan.lib_node_file(n);
+            if !seen.insert(file) {
+                return;
+            }
+            for d in plan.lib_node_deps(n, memo) {
+                go(plan, d, seen, order, memo);
+            }
+            order.push(n);
+        }
+        let mut seen = HashSet::new();
+        let mut order = Vec::new();
+        for &n in nodes {
+            go(self, n, &mut seen, &mut order, memo);
+        }
+        let (mut dynlibs, mut plugins, mut libs) = (Vec::new(), Vec::new(), Vec::new());
+        for n in order {
+            let (file, plugin, key) = self.lib_node_file(n);
+            if !file.is_file() {
+                return Err(format!(
+                    "{}: a shared library Lake would build to load is missing",
+                    file.display()
+                ));
+            }
+            if super::archive::in_archive(&file) {
+                return Err(format!(
+                    "{}: a downloaded archive's library, which is never loaded (FR18)",
+                    file.display()
+                ));
+            }
+            if plugin {
+                plugins.push(file);
+            } else {
+                dynlibs.push(file);
+            }
+            libs.push(key);
+        }
+        if (cfg!(target_os = "linux") || cfg!(target_os = "macos"))
+            && !(plugins.is_empty() && dynlibs.is_empty())
+        {
+            let ext = if cfg!(target_os = "macos") {
+                "dylib"
+            } else {
+                "so"
+            };
+            plugins.insert(
+                0,
+                self.toolchain
+                    .sysroot
+                    .join("lib")
+                    .join("lean")
+                    .join(format!("libLake_shared.{ext}")),
+            );
+        }
+        Ok((dynlibs, plugins, libs))
     }
 
     /// spec 031 FR29: the build caches Lake's `extraDep` job of each package the plan reaches would
@@ -2211,7 +2412,8 @@ impl Plan {
         lake_write(opts, &out);
     }
 
-    fn check_supported(&self) -> Result<(), String> {
+    fn check_supported(&mut self) -> Result<(), String> {
+        let mut lake_loaded = std::collections::BTreeSet::new();
         // Lake restores a module whose artifacts are missing from its `.ltar` archive
         // (`leantar`), which slean-build does not.
         if let Some(m) = self.modules.iter().find(|m| m.ltar.exists()) {
@@ -2271,7 +2473,22 @@ impl Plan {
                 let clang =
                     precompile_clang_wanted(slean_config::tune::<String>("precompile").as_deref());
                 if let Err(why) = precompile_natively(p, l, &mods, clang) {
-                    bad.push(format!("{} ({why})", precompiled.join(", ")));
+                    // spec 015 FR21: code that needs C, in shared libraries Lake built: its
+                    // importers load them as Lake does (`compute_import_dynlibs`), and its
+                    // modules are never rebuilt natively (`lake_dynlibs_fresh`). What only
+                    // linking reads (`moreLinkObjs`, `moreLinkLibs`, `dynlibs`, `plugins`) Lake
+                    // has used then.
+                    if !clang && externs.is_empty() && lake_built_shared_libraries(p) {
+                        lake_loaded.insert((m.pkg, m.lib));
+                        bad.retain(|b| {
+                            !matches!(
+                                b.as_str(),
+                                "moreLinkObjs" | "moreLinkLibs" | "dynlibs" | "plugins"
+                            )
+                        });
+                    } else {
+                        bad.push(format!("{} ({why})", precompiled.join(", ")));
+                    }
                 }
             }
             // spec 031 FR15: a dependency whose artifact cache Lake writes (its own
@@ -2330,6 +2547,7 @@ impl Plan {
                 ));
             }
         }
+        self.lake_loaded = lake_loaded;
         Ok(())
     }
 
@@ -2734,13 +2952,29 @@ impl Plan {
         let p = &self.ws.packages[m.pkg];
         let l = &p.config.lean_libs[m.lib];
         let arts = self.trans_import_arts(i, &info.direct_arts, done);
-        setup_value(
+        let mut v = setup_value(
             &m.name.to_string(),
             p.id(),
             self.inputs[i].header.is_module,
             arts,
             &p.lib_lean_options(l),
-        )
+        );
+        // spec 015 FR21: the shared libraries Lake built that the module loads, as Lake's setup
+        // lists them.
+        if let Some(Some((dynlibs, plugins))) = self.module_loads.get(i)
+            && let Some(o) = v.as_object_mut()
+        {
+            let list = |fs: &[PathBuf]| {
+                Value::Array(
+                    fs.iter()
+                        .map(|f| json!({"path": f.display().to_string()}))
+                        .collect(),
+                )
+            };
+            o.insert("dynlibs".into(), list(dynlibs));
+            o.insert("plugins".into(), list(plugins));
+        }
+        v
     }
 
     /// spec 030 FR29: the fork-server a root module's job runs in, if it is ready. The
@@ -3795,7 +4029,14 @@ impl Plan {
             }
             stack.extend(self.deps[j].iter().copied());
             let (q, k) = lib_of(j);
-            let other = (self.modules[j].pkg, self.modules[j].lib) != own;
+            let key = (self.modules[j].pkg, self.modules[j].lib);
+            let other = key != own;
+            // (A library the module loads runs its own initializers, spec 015 FR21.)
+            if self.module_loads.get(i).is_some_and(Option::is_some)
+                && self.loaded_libs.contains(&key)
+            {
+                continue;
+            }
             if all
                 || q.config.precompile_modules
                 || k.precompile_modules
