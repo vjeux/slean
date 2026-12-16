@@ -2,9 +2,9 @@
 //! Rust (`slean_leanexport::driver`) and run by this Rust `main` through
 //! `lean_obj::lean_main::run_lean_main`, which does what Lean's generated C `main` does
 //! (`lean_initialize`, `initialize_LeanExport`, end of initialization, the task manager,
-//! `lean_run_main`'s thread with Lean's stack size). The compiled C of the `LeanExport` module
-//! (`cargo xtask slean` renames its C `main` `slean_leanexport_main`) supplies the module
-//! initializer only.
+//! `lean_run_main`'s thread with Lean's stack size). The module initializer is Rust too (spec 002
+//! FR30): `LeanExport`'s imports', in order; nothing of the `LeanExport` module's compiled code (C
+//! or `.ir`) is linked.
 use slean_frontend as _;
 // The library this binary runs (its driver is called only when LeanExport is linked).
 use slean_leanexport as _;
@@ -18,8 +18,12 @@ slean_version::if_ge_4_35! {
         use lean_obj::{Obj, Value};
 
         lean_obj::import! {
-            /// `initialize_LeanExport builtin`: the module initializer of `LeanExport` (and its imports).
-            fn initialize_lean_export(builtin: u8) -> Obj = "initialize_LeanExport";
+            /// `initialize_Init builtin` (`LeanExport.lean` is no `module`: it imports `Init`).
+            fn initialize_init(builtin: u8) -> Obj = "initialize_Init";
+            /// `initialize_LeanExport_Basic builtin`.
+            fn initialize_leanexport_basic(builtin: u8) -> Obj = "initialize_LeanExport_Basic";
+            /// `initialize_LeanExport_Parse builtin`.
+            fn initialize_leanexport_parse(builtin: u8) -> Obj = "initialize_LeanExport_Parse";
         }
 
         /// The generated initializer of the program: the runtime and the `Init`, `Std` and `Lean`
@@ -27,7 +31,12 @@ slean_version::if_ge_4_35! {
         /// `init_minimal_shim.c`), then `LeanExport`'s modules.
         fn init(builtin: u8) -> Obj {
             lean_obj::lean_main::lean_initialize(false);
-            initialize_lean_export(builtin)
+            // `initialize_LeanExport` as Lean's compiler generates it (lean4 `src/LeanExport.lean`):
+            // `Init`, `LeanExport.Basic`, `LeanExport.Parse`; its own `main` is the Rust driver.
+            lean_obj::lean_main::initialize_imports(
+                builtin,
+                &[initialize_init, initialize_leanexport_basic, initialize_leanexport_parse],
+            )
         }
 
         /// `main args`: the ported driver.

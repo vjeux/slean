@@ -2087,115 +2087,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         started.elapsed().as_secs_f64()
     );
 
-    // `LakeMain`, Lake's driver, for slean's `lake`: its C `main` becomes `slean_lake_main`.
-    let lake_main_c = temp.join("LakeMain.c");
-    let lake_main_o = out.join("obj/LakeMain.o");
-    if !lake_main_c.exists() {
-        return Err(format!("{}: missing", lake_main_c.display()));
-    }
-    let lake_key = content_key(&[
-        header_hash.as_bytes(),
-        b"-Dmain=slean_lake_main",
-        &std::fs::read(&lake_main_c).unwrap_or_default(),
-    ]);
-    if std::fs::read_to_string(side(&lake_main_o)).ok().as_deref() != Some(lake_key.as_str()) {
-        let _ = std::fs::remove_file(side(&lake_main_o));
-        let o = cc_command(&cc)
-            .args(&flags)
-            .arg("-Dmain=slean_lake_main")
-            .arg("-c")
-            .arg(&lake_main_c)
-            .arg("-o")
-            .arg(&lake_main_o)
-            .output()
-            .map_err(|e| format!("{cc}: {e}"))?;
-        if !o.status.success() {
-            return Err(format!(
-                "{}:\n{}",
-                lake_main_c.display(),
-                String::from_utf8_lossy(&o.stderr)
-            ));
-        }
-        let _ = std::fs::write(side(&lake_main_o), &lake_key);
-    }
-
-    // `LeanChecker`, the `leanchecker` driver (one module, outside the packages), for slean's
-    // `leanchecker` (crates/slean-driver/src/tools/leanchecker.rs): its C `main` becomes `slean_leanchecker_main`.
-    // Its references (some to other modules' specializations) are left out of the ported modules'
-    // required symbols: what Rust does not define stays in the originals it links.
-    let leanchecker_main_c = temp.join("LeanChecker.c");
-    let leanchecker_main_o = out.join("obj/LeanCheckerMain.o");
-    if !leanchecker_main_c.exists() {
-        return Err(format!("{}: missing", leanchecker_main_c.display()));
-    }
-    let leanchecker_key = content_key(&[
-        header_hash.as_bytes(),
-        b"-Dmain=slean_leanchecker_main",
-        &std::fs::read(&leanchecker_main_c).unwrap_or_default(),
-    ]);
-    if std::fs::read_to_string(side(&leanchecker_main_o))
-        .ok()
-        .as_deref()
-        != Some(leanchecker_key.as_str())
-    {
-        let _ = std::fs::remove_file(side(&leanchecker_main_o));
-        let o = cc_command(&cc)
-            .args(&flags)
-            .arg("-Dmain=slean_leanchecker_main")
-            .arg("-c")
-            .arg(&leanchecker_main_c)
-            .arg("-o")
-            .arg(&leanchecker_main_o)
-            .output()
-            .map_err(|e| format!("{cc}: {e}"))?;
-        if !o.status.success() {
-            return Err(format!(
-                "{}:\n{}",
-                leanchecker_main_c.display(),
-                String::from_utf8_lossy(&o.stderr)
-            ));
-        }
-        let _ = std::fs::write(side(&leanchecker_main_o), &leanchecker_key);
-    }
-
-    // `LeanExport`, the `leanexport` driver, for slean's `leanexport`: its C `main` becomes
-    // `slean_leanexport_main` (the object is left out of the archives, as it defines `main`).
-    // Absent in Lean <= v4.34 (LeanExport was added in v4.35; spec 036 FR4).
-    let leanexport_main_c = temp.join("LeanExport.c");
-    let leanexport_main_o = if leanexport_main_c.exists() {
-        let o_path = out.join("obj/LeanExportMain.o");
-        let leanexport_key = content_key(&[
-            header_hash.as_bytes(),
-            b"-Dmain=slean_leanexport_main",
-            &std::fs::read(&leanexport_main_c).unwrap_or_default(),
-        ]);
-        if std::fs::read_to_string(side(&o_path)).ok().as_deref() != Some(leanexport_key.as_str()) {
-            let _ = std::fs::remove_file(side(&o_path));
-            let o = cc_command(&cc)
-                .args(&flags)
-                .arg("-Dmain=slean_leanexport_main")
-                .arg("-c")
-                .arg(&leanexport_main_c)
-                .arg("-o")
-                .arg(&o_path)
-                .output()
-                .map_err(|e| format!("{cc}: {e}"))?;
-            if !o.status.success() {
-                return Err(format!(
-                    "{}:\n{}",
-                    leanexport_main_c.display(),
-                    String::from_utf8_lossy(&o.stderr)
-                ));
-            }
-            let _ = std::fs::write(side(&o_path), &leanexport_key);
-        }
-        Some(o_path)
-    } else if minor.minor() <= 34 {
-        None
-    } else {
-        return Err(format!("{}: missing", leanexport_main_c.display()));
-    };
-
     // Modules ported to Rust. A module's required symbols are those other code references (the
     // undefined symbols of every other linked object, Lean's C++ included) plus its
     // initializers; its other symbols (the compiler's `_spec`, `_lam`, `_redArg`, ... helpers
@@ -2207,8 +2098,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // partly defined in Rust is an error: nothing half-switches. `Init` and `Std` stay Lean.
     let lib_dir = out.join("lib");
     std::fs::create_dir_all(lib_dir.join("orig")).map_err(|e| e.to_string())?;
-    // References from everything linked into `slean` or slean's `lake` (Lake, its driver).
-    let mut referenced: BTreeSet<String> = crate::symbols::object_undefined(&lake_main_o)?;
+    // References from everything linked into `slean` (the drivers are Rust: spec 002 FR30).
+    let mut referenced: BTreeSet<String> = BTreeSet::new();
     // spec 016 FR52: the declarations the crates record unreferenced.
     let dead = crate::refscan::marked_symbols(std::path::Path::new("."));
     for u in &units {
@@ -2681,16 +2572,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         tail.extend(all_rust_hidden_forwards(&root, &out, linker)?);
     }
     // spec 004 FR26: one binary is the toolchain's `lean`, `lake`, `leanc`, `leanexport`,
-    // `leanchecker`, `leanir` and `kcheck`, so `slean` links what each of them linked: the three
-    // drivers (each keeping only its entry symbols global), then every package's archive whole,
-    // then the tail.
-    let mut driver_specs: Vec<(&str, &Path)> = vec![("lake", lake_main_o.as_path())];
-    if let Some(ref p) = leanexport_main_o {
-        driver_specs.push(("leanexport", p.as_path()));
-    }
-    driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
-    let drivers = multicall_drivers(&out, &driver_specs)?;
-    let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
+    // `leanchecker`, `leanir` and `kcheck`; their drivers are Rust (spec 002 FR30), so `slean` links
+    // every package's archive whole, then the tail.
+    let mut link: Vec<String> = Vec::new();
     // spec 035 FR11: PE32+ caps export ordinals at 65,535 (`u16::MAX`), whereas slean defines
     // ~117k Lean/C ABI symbols. On Windows, generate an in-process sorted symbol table exporting a
     // single PE function `slean_win_symtab_lookup(const char *)`, queried first by slean-rt-core
@@ -2909,115 +2793,6 @@ fn all_rust_hidden_forwards(
         // Windows hides all-Rust forwarders by omitting them from `build_win_symtab` (spec 035 FR11).
         Linker::LldMingw => Ok(Vec::new()),
     }
-}
-
-/// The tool drivers' objects as the multi-call binary links them (spec 004 FR26): a copy of each
-/// (obj/multicall/) in which only the symbols other code calls stay global, the module
-/// initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_`) and the renamed C
-/// `main` (`slean_`). Every driver defines Lean's `_lean_main`, `l_main___boxed`, `run_main`,
-/// ... for its own `main`, which would clash in one link, and its declarations' symbols would
-/// answer the interpreter's by-name lookups for a user's `main` module (`main`'s specializations
-/// share their names). A copy is made again only when its object is newer or its list changed.
-fn multicall_drivers(out: &Path, drivers: &[(&str, &Path)]) -> Result<Vec<PathBuf>, String> {
-    use object::{Object, ObjectSymbol};
-    const KEPT: [&str; 4] = [
-        "initialize_",
-        "runtime_initialize_",
-        "meta_initialize_",
-        "slean_",
-    ];
-    let dir = out.join("obj/multicall");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let objcopy = objcopy_program();
-    let mut objects = Vec::with_capacity(drivers.len());
-    for (tool, o) in drivers {
-        let data = std::fs::read(o).map_err(|e| format!("{}: {e}", o.display()))?;
-        let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", o.display()))?;
-        // Mach-O names C symbols with a leading underscore.
-        let macho = file.format() == object::BinaryFormat::MachO;
-        let c_name = |n: &str| {
-            if macho {
-                n.strip_prefix('_').unwrap_or(n).to_string()
-            } else {
-                n.to_string()
-            }
-        };
-        let coff = file.format() == object::BinaryFormat::Coff;
-        let name = o
-            .file_name()
-            .ok_or_else(|| format!("{}: no file name", o.display()))?;
-        let copy = dir.join(name);
-        if coff {
-            // llvm-objcopy does not support `--keep-global-symbols` on COFF (spec 035 FR11):
-            // rename every non-kept global definition to a tool-private name via `--redefine-syms`.
-            let renamed: String = file
-                .symbols()
-                .filter(|s| s.is_global() && s.is_definition())
-                .filter_map(|s| s.name().ok().map(str::to_string))
-                .filter(|n| !n.starts_with('.') && !n.starts_with('@'))
-                .filter(|n| !KEPT.iter().any(|k| n.starts_with(k)))
-                .map(|n| format!("{n} __slean_priv_{tool}_{n}\n"))
-                .collect();
-            let redef = dir.join(format!("{tool}.redef"));
-            let list_changed =
-                std::fs::read_to_string(&redef).ok().as_deref() != Some(renamed.as_str());
-            if list_changed {
-                std::fs::write(&redef, &renamed)
-                    .map_err(|e| format!("{}: {e}", redef.display()))?;
-            }
-            let fresh =
-                !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
-            if !fresh {
-                let mut cmd = Command::new(&objcopy);
-                // Strip any COFF `.drectve` `/EXPORT:` entries so renamed driver symbols never
-                // leave dangling `<root>: undefined symbol` linker directives (spec 035 FR11).
-                cmd.arg("--remove-section=.drectve");
-                if !renamed.is_empty() {
-                    cmd.arg(format!(
-                        "--redefine-syms={}",
-                        redef.to_string_lossy().replace('\\', "/")
-                    ));
-                }
-                let status = cmd
-                    .arg(o)
-                    .arg(&copy)
-                    .status()
-                    .map_err(|e| format!("{objcopy}: {e}"))?;
-                if !status.success() {
-                    return Err(format!("{objcopy} failed on {}", o.display()));
-                }
-            }
-        } else {
-            let kept: BTreeSet<String> = file
-                .symbols()
-                .filter(|s| s.is_global() && s.is_definition())
-                .filter_map(|s| s.name().ok().map(str::to_string))
-                .filter(|n| KEPT.iter().any(|k| c_name(n).starts_with(k)))
-                .collect();
-            let list: String = kept.iter().map(|s| format!("{s}\n")).collect();
-            let keep = dir.join(format!("{tool}.keep"));
-            let list_changed =
-                std::fs::read_to_string(&keep).ok().as_deref() != Some(list.as_str());
-            if list_changed {
-                std::fs::write(&keep, &list).map_err(|e| format!("{}: {e}", keep.display()))?;
-            }
-            let fresh =
-                !list_changed && matches!((mtime(&copy), mtime(o)), (Some(c), Some(s)) if c > s);
-            if !fresh {
-                let status = Command::new(&objcopy)
-                    .arg(format!("--keep-global-symbols={}", keep.display()))
-                    .arg(o)
-                    .arg(&copy)
-                    .status()
-                    .map_err(|e| format!("{objcopy}: {e}"))?;
-                if !status.success() {
-                    return Err(format!("{objcopy} failed on {}", o.display()));
-                }
-            }
-        }
-        objects.push(copy);
-    }
-    Ok(objects)
 }
 
 /// The directory holding `file` in `cc`'s library search path (`cc -print-file-name=file`).
@@ -3612,74 +3387,6 @@ mod tests {
                 Linker::Gnu
             }
         );
-    }
-
-    /// spec 004 FR26: the drivers the multi-call binary links keep only their entry symbols
-    /// global (module initializers, the renamed C `main`): the symbols two of them define
-    /// (`_lean_main`) and their declarations become local, so they neither clash in one link nor
-    /// answer by-name lookups; a second call finds the copies fresh.
-    #[test]
-    fn multicall_drivers_keep_only_entry_symbols_global() {
-        use object::{Object, ObjectSymbol};
-        let tmp = std::env::temp_dir().join(format!("slean-multicall-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&tmp).unwrap();
-        let object = |name: &str, src: &str| -> std::path::PathBuf {
-            let rs = tmp.join(format!("{name}.rs"));
-            std::fs::write(&rs, src).unwrap();
-            let o = tmp.join(format!("{name}.o"));
-            let st = std::process::Command::new("rustc")
-                .args(["--edition", "2024", "--crate-type", "lib", "--emit", "obj"])
-                .args(["-C", "panic=abort", "-O", "--crate-name", name])
-                .arg(&rs)
-                .arg("-o")
-                .arg(&o)
-                .status()
-                .unwrap();
-            assert!(st.success());
-            o
-        };
-        let lake = object(
-            "lake",
-            "#[unsafe(no_mangle)] pub extern \"C\" fn _lean_main() -> i32 { 1 }\n\
-             #[unsafe(no_mangle)] pub extern \"C\" fn slean_lake_main() -> i32 { _lean_main() }\n\
-             #[unsafe(no_mangle)] pub extern \"C\" fn runtime_initialize_LakeMain() -> i32 { 0 }\n",
-        );
-        let export = object(
-            "export",
-            "#[unsafe(no_mangle)] pub extern \"C\" fn _lean_main() -> i32 { 2 }\n\
-             #[unsafe(no_mangle)] pub extern \"C\" fn l_List_mapTR_loop___at___00main_spec__3() -> i32 { 3 }\n\
-             #[unsafe(no_mangle)] pub extern \"C\" fn initialize_LeanExport() -> i32 { 0 }\n",
-        );
-        let drivers = [("lake", lake.as_path()), ("leanexport", export.as_path())];
-        let out = tmp.join("out");
-        let objects = super::multicall_drivers(&out, &drivers).unwrap();
-        let symbols = |p: &std::path::Path, global: bool| -> Vec<String> {
-            let data = std::fs::read(p).unwrap();
-            let file = object::File::parse(&*data).unwrap();
-            let mut v: Vec<String> = file
-                .symbols()
-                .filter(|s| s.is_definition() && s.is_global() == global)
-                .map(|s| s.name().unwrap().to_string())
-                .filter(|n| n.starts_with(['_', 'l', 'i', 'r', 's']) && !n.contains("rust"))
-                .collect();
-            v.sort();
-            v
-        };
-        assert_eq!(objects[0], out.join("obj/multicall/lake.o"));
-        assert_eq!(
-            symbols(&objects[0], true),
-            vec!["runtime_initialize_LakeMain", "slean_lake_main"]
-        );
-        assert!(symbols(&objects[0], false).contains(&"_lean_main".to_string()));
-        assert_eq!(symbols(&objects[1], true), vec!["initialize_LeanExport"]);
-        let local = symbols(&objects[1], false);
-        assert!(local.contains(&"l_List_mapTR_loop___at___00main_spec__3".to_string()));
-        let before = std::fs::metadata(&objects[0]).unwrap().modified().unwrap();
-        assert_eq!(super::multicall_drivers(&out, &drivers).unwrap(), objects);
-        let after = std::fs::metadata(&objects[0]).unwrap().modified().unwrap();
-        assert_eq!(before, after, "a fresh copy is not made again");
-        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     /// spec 004 FR31, spec 035 DEC-9: `--no-stock` links `slean` with host system flags only (zero

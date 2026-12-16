@@ -64,6 +64,19 @@ unsafe extern "C-unwind" fn run_main(argc: c_int, argv: *mut *mut c_char) -> *mu
     crate::ffi::into_raw(crate::closure::est_out(main(list)))
 }
 
+/// spec 002 FR30: a program's main module initializer, in Rust: its imports' initializers in order
+/// (`builtin` passed on), as the generated `initialize_<Main>` runs them, stopping at the first
+/// `IO` error, which it returns; the `IO` unit otherwise. A Rust driver whose `main` is Rust has
+/// nothing of its own to initialize, so this is all of it (its compiled C or `.ir` is not linked).
+pub fn initialize_imports(builtin: u8, imports: &[fn(u8) -> Obj]) -> Obj {
+    for init in imports {
+        if let Err(e) = crate::closure::decode_est_out(init(builtin)) {
+            return crate::closure::est_out(Err(e));
+        }
+    }
+    crate::closure::est_out(Ok(Obj::boxed(0)))
+}
+
 /// `main` of a Lean program whose main module is Rust: `init` initializes the modules the program
 /// imports (`builtin` = 1, as the generated `main` passes) and returns their `IO` result; `main`
 /// gets the arguments (a `List String`) and returns the exit code (a boxed `UInt32`) or the
