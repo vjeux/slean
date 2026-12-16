@@ -10601,15 +10601,14 @@ lean_obj::export! {
     module lean_linter_codequality_basic = "Lean.Linter.CodeQuality.Basic";
     initializers runtime_initialize_Lean_Linter_CodeQuality_Basic, meta_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
     imports [
-        Init_Data_Float_Float: runtime_initialize_Init_Data_Float_Float, initialize_Init_Data_Float_Float;
-        Init_Data_Float_Float32: runtime_initialize_Init_Data_Float_Float32, initialize_Init_Data_Float_Float32;
+        Init_Data_Float: runtime_initialize_Init_Data_Float, initialize_Init_Data_Float;
         Std_Data_TreeMap_Basic: runtime_initialize_Std_Data_TreeMap_Basic, initialize_Std_Data_TreeMap_Basic;
-        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+        Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
     ];
-    phases runtime [runtime_initialize_Init_Data_Float_Float, runtime_initialize_Init_Data_Float_Float32, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_System_Platform, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Lean_Data_Json] meta [];
+    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Lean_Data_Json] meta [];
     forward [
     ];
     aliases [];

@@ -4433,6 +4433,7 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
         Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
         Lean_Meta_DiscrTree_Main: runtime_initialize_Lean_Meta_DiscrTree_Main, initialize_Lean_Meta_DiscrTree_Main;
         Lean_Meta_CollectMVars: runtime_initialize_Lean_Meta_CollectMVars, initialize_Lean_Meta_CollectMVars;
@@ -4441,7 +4442,7 @@ lean_obj::export! {
         Lean_Meta_CollectFVars: runtime_initialize_Lean_Meta_CollectFVars, initialize_Lean_Meta_CollectFVars;
         Lean_OriginalConstKind: runtime_initialize_Lean_OriginalConstKind, initialize_Lean_OriginalConstKind;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Lean_Meta_DiscrTree_Main, runtime_initialize_Lean_Meta_CollectMVars, runtime_initialize_Lean_Meta_PPBinder, runtime_initialize_Lean_Util_UnusedBinders, runtime_initialize_Lean_Meta_CollectFVars, runtime_initialize_Lean_OriginalConstKind] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Lean_Meta_DiscrTree_Main, runtime_initialize_Lean_Meta_CollectMVars, runtime_initialize_Lean_Meta_PPBinder, runtime_initialize_Lean_Util_UnusedBinders, runtime_initialize_Lean_Meta_CollectFVars, runtime_initialize_Lean_OriginalConstKind] meta [];
     forward [
     ];
     aliases [];

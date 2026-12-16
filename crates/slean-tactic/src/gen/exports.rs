@@ -3260,8 +3260,9 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
     ];
-    phases runtime [runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_TacticsExtra] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Order] meta [];
     forward [
     ];
     aliases [];

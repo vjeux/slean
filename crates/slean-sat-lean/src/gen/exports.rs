@@ -32,11 +32,12 @@ lean_obj::export! {
     imports [
         Std_Tactic_BVDecide_LRAT_Internal_Checker: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker;
         Std_Tactic_BVDecide_LRAT_Parser: runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Std_Sat_AIG_CNF: runtime_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, runtime_initialize_Init_Simproc, runtime_initialize_Std_Sat_AIG_CNF] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, runtime_initialize_Init_Simproc, runtime_initialize_Std_Sat_AIG_CNF] meta [];
     forward [
     ];
     aliases [];

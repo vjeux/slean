@@ -5475,13 +5475,10 @@ lean_obj::export! {
     module lean_compiler_lcnf_simp_constantfold = "Lean.Compiler.LCNF.Simp.ConstantFold";
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, meta_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, initialize_Lean_Compiler_LCNF_Simp_ConstantFold;
     imports [
-        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
-        Init_Grind_Tactics: runtime_initialize_Init_Grind_Tactics, initialize_Init_Grind_Tactics;
-        Init_Data_Nat_Div_Basic: runtime_initialize_Init_Data_Nat_Div_Basic, initialize_Init_Data_Nat_Div_Basic;
-        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_UInt_Log2: runtime_initialize_Init_Data_UInt_Log2, initialize_Init_Data_UInt_Log2;
         Lean_Compiler_LCNF_InferType: runtime_initialize_Lean_Compiler_LCNF_InferType, initialize_Lean_Compiler_LCNF_InferType;
     ];
-    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Grind_Tactics, runtime_initialize_Init_Data_Nat_Div_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
+    phases runtime [runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Lean_Compiler_LCNF_InferType] meta [];
     forward [
     ];
     aliases [];
