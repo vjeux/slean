@@ -21,6 +21,15 @@ lean_obj::import! {
     /// `initialize_Lean builtin`: the `Lean` package, its builtin elaborators and attributes
     /// included (`lean_initialize`).
     fn initialize_lean(builtin: u8) -> Obj = "initialize_Lean";
+    /// `initialize_Lake_CLI_Main builtin`: the combined initializer (its imports', then its runtime
+    /// and meta phases).
+    fn initialize_lake_cli_main(builtin: u8) -> Obj = "initialize_Lake_CLI_Main";
+    /// `initialize_Lake_DSL builtin`.
+    fn initialize_lake_dsl(builtin: u8) -> Obj = "initialize_Lake_DSL";
+    /// `initialize_Lake_CLI_Actions builtin`.
+    fn initialize_lake_cli_actions(builtin: u8) -> Obj = "initialize_Lake_CLI_Actions";
+    /// `initialize_Lake_Version builtin`.
+    fn initialize_lake_version(builtin: u8) -> Obj = "initialize_Lake_Version";
 }
 
 /// `main args : IO UInt32`: `Lake.cli args`, its exit code (a boxed `UInt32`).
@@ -113,6 +122,21 @@ pub fn ensure_frontend() {
             eprintln!("lake: initializing Lean's frontend failed");
         }
     }
+    // The meta phases of the modules `import Lake` brings in, as its `runModInit` runs them
+    // (`builtin = 0`): their constants, Lake's DSL syntax among them (`Lake.DSL.leanExeCommand`).
+    // lake's startup runs its imports' runtime phases only, as Lean's `LakeMain` does, and an
+    // import image's hit restores the imports' state without `runModInit`: run here, before any
+    // import is recorded or restored, they belong to the process on a miss and on a hit alike.
+    for init in [
+        initialize_lake_cli_main,
+        initialize_lake_dsl,
+        initialize_lake_cli_actions,
+        initialize_lake_version,
+    ] {
+        if lean_obj::closure::decode_est_out(init(0)).is_err() {
+            eprintln!("lake: initializing Lake's modules failed");
+        }
+    }
     slean_rt::io::slean_io_set_initializing(0);
     INITIALIZING.with(|i| i.set(false));
     DONE.store(true, Ordering::SeqCst);
@@ -150,11 +174,5 @@ fn initialize(builtin: u8) -> Obj {
 /// `lake` on the command line `args` (the program name first): `main`'s exit code, or 1 with the
 /// `IO` error shown, as the generated C `main` returns it.
 pub fn run(args: Vec<std::ffi::CString>) -> i32 {
-    lean_obj::lean_main::run_lean_main_with_args(args, initialize, main)
-}
-
-/// [`run`] with `main` in place of `Lake.cli`: Lake's modules initialized as for `lake`, then
-/// `main` (slean-lake-runner's entry, spec 031 FR25).
-pub fn run_with(args: Vec<std::ffi::CString>, main: fn(Obj) -> Result<Obj, Obj>) -> i32 {
     lean_obj::lean_main::run_lean_main_with_args(args, initialize, main)
 }
