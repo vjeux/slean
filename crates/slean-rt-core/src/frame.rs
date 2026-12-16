@@ -73,6 +73,11 @@ impl Owned {
         Owned(unsafe { lean_alloc_external(T::class(), data) })
     }
 
+    /// The object, borrowed for as long as this reference lives.
+    pub fn borrow(&self) -> Borrowed<'_> {
+        Borrowed(self.0, PhantomData)
+    }
+
     /// The reference, as a raw pointer the caller now owns.
     pub fn into_raw(self) -> *mut lean_object {
         let p = self.0;
@@ -236,6 +241,23 @@ impl<'a> Borrowed<'a> {
         }
     }
 
+    /// A `Nat`'s decimal digits (a scalar's or a big one's; `None` for another kind of object).
+    pub fn nat_to_string(self) -> Option<String> {
+        if lean_is_scalar(self.0) {
+            return Some(lean_unbox(self.0).to_string());
+        }
+        // SAFETY: a live heap object's header; a big `Nat` (an mpz object) holds `|m_size|` limbs,
+        // alive as long as it.
+        unsafe {
+            if lean_ptr_tag(self.0) != LeanMPZ {
+                return None;
+            }
+            let m = &*(self.0 as *const crate::nat::mpz_object);
+            let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
+            Some(crate::nat::mag_to_decimal(limbs))
+        }
+    }
+
     /// A scalar's value (`lean_unbox`).
     pub fn unbox(self) -> usize {
         lean_unbox(self.0)
@@ -390,6 +412,19 @@ impl Owned {
             crate::task::lean_io_promise_resolve(v.into_raw(), p);
             Owned(p)
         }
+    }
+
+    /// The `IO` error of a missing file `name` (`noFileOrDirectory`, `ENOENT`, no details).
+    pub fn io_file_not_found(name: Borrowed<'_>) -> Owned {
+        // SAFETY: the error takes a new reference to the borrowed name and the fresh details.
+        Owned::io_error(Owned(unsafe {
+            lean_inc(name.0);
+            crate::io::lean_mk_io_error_no_file_or_directory(
+                name.0,
+                libc::ENOENT as u32,
+                crate::string::mk_string(""),
+            )
+        }))
     }
 
     /// The `IO` error of a file name holding a NUL byte.

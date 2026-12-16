@@ -3,6 +3,7 @@
 //! (`display_profiling_time`) and the blocked-time report of `src/util/shell.cpp` (Copyright
 //! Microsoft Corporation, Apache 2.0).
 
+use crate::frame::Borrowed;
 use crate::lean::*;
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -125,47 +126,30 @@ pub fn display_profiling_time(secs: f64) -> String {
 
 /// `operator<<(std::ostream &, name const &)` (`src/util/name.cpp`): components separated by
 /// `.`, an empty string component as `«»`, `[anonymous]` for the anonymous name.
-pub(crate) unsafe fn display_name(n: b_lean_obj_arg) -> String {
-    unsafe fn core(n: b_lean_obj_arg, out: &mut String) {
-        // SAFETY: `n` is a borrowed non-anonymous `Name`: its prefix (field 0) and its component
-        // (field 1: a string, valid UTF-8 with a NUL after it, for `str` (tag 1); a scalar or an
-        // mpz `Nat` for `num`), all alive as long as the borrow.
-        unsafe {
-            let pre = lean_ctor_get(n, 0);
-            if !lean_is_scalar(pre) {
-                core(pre, out);
-                out.push('.');
+pub(crate) fn display_name(n: Borrowed<'_>) -> String {
+    /// A non-anonymous `Name`: its prefix (field 0), then its component (field 1): a string for
+    /// `str` (tag 1), a `Nat` for `num`.
+    fn core(n: Borrowed<'_>, out: &mut String) {
+        let pre = n.field(0);
+        if pre.ctor_tag().is_some() {
+            core(pre, out);
+            out.push('.');
+        }
+        let c = n.field(1);
+        if n.ctor_tag() == Some(1) {
+            match c.str_bytes().unwrap_or_default() {
+                [] => out.push_str("«»"),
+                s => out.push_str(&String::from_utf8_lossy(s)),
             }
-            let c = lean_ctor_get(n, 1);
-            if lean_ptr_tag(n) == 1 {
-                let s = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                    lean_string_cstr(c).cast::<u8>(),
-                    lean_string_size(c) - 1,
-                ));
-                if s.is_empty() {
-                    out.push_str("«»");
-                } else {
-                    out.push_str(s);
-                }
-            } else if lean_is_scalar(c) {
-                out.push_str(&lean_unbox(c).to_string());
-            } else {
-                let m = &*(c as *const crate::nat::mpz_object);
-                out.push_str(&crate::nat::mag_to_decimal(std::slice::from_raw_parts(
-                    m.m_digits,
-                    m.m_size.unsigned_abs() as usize,
-                )));
-            }
+        } else {
+            out.push_str(&c.nat_to_string().unwrap_or_default());
         }
     }
     let mut out = String::new();
-    // SAFETY: `n` is a borrowed `Name` (the caller's contract).
-    unsafe {
-        if lean_is_scalar(n) {
-            out.push_str("[anonymous]");
-        } else {
-            core(n, &mut out);
-        }
+    if n.ctor_tag().is_some() {
+        core(n, &mut out);
+    } else {
+        out.push_str("[anonymous]");
     }
     out
 }
@@ -206,7 +190,7 @@ impl Drop for TimeTask {
             unsafe {
                 if !lean_is_scalar(self.decl) {
                     msg.push_str(" of ");
-                    msg.push_str(&display_name(self.decl));
+                    msg.push_str(&display_name(crate::frame::FromC::from_c(self.decl)));
                 }
                 msg.push_str(" took ");
                 msg.push_str(&display_profiling_time(diff));
@@ -309,5 +293,25 @@ mod tests {
         assert_eq!(display_profiling_time(0.0123), "12.3ms");
         assert_eq!(display_profiling_time(1.5), "1.5s");
         assert_eq!(display_profiling_time(0.0), "0ms");
+    }
+
+    /// spec 003 FR19: a profiled declaration's name prints as Lean's C++ prints a `Name`, read through
+    /// the frame's checked accessors: string and number components, an empty string as `«»`, the
+    /// largest scalar number in decimal, the anonymous name as `[anonymous]`.
+    #[test]
+    fn names_print_like_lean_s() {
+        use crate::frame::Owned;
+        // `Name.str` (tag 1) and `Name.num` (tag 2), with their hash (not read here)
+        let str_ =
+            |p: Owned, s: &str| Owned::ctor(1, vec![p, Owned::string(s.as_bytes())], &[0; 8]);
+        let num = |p: Owned, n: Owned| Owned::ctor(2, vec![p, n], &[0; 8]);
+        let n = num(str_(str_(Owned::boxed(0), "Foo"), ""), Owned::boxed(3));
+        assert_eq!(display_name(n.borrow()), "Foo.«».3");
+        assert_eq!(display_name(Owned::boxed(0).borrow()), "[anonymous]");
+        let anonymous = Owned::boxed(0);
+        assert_eq!(
+            display_name(num(anonymous, Owned::boxed(usize::MAX >> 1)).borrow()),
+            (usize::MAX >> 1).to_string()
+        );
     }
 }

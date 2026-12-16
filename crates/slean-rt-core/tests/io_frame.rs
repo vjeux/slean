@@ -123,6 +123,41 @@ fn directories_list_and_files_have_metadata() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 003 FR19: `realPath` (which takes its argument) resolves a path through a symbolic link, and a
+/// missing file is `noFileOrDirectory` about that name.
+#[test]
+fn real_paths_resolve_and_missing_ones_are_errors() {
+    let dir = std::env::temp_dir().join(format!("slean-io-frame-rp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir(&dir).unwrap();
+    let real = std::fs::canonicalize(&dir).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&dir, dir.with_extension("link")).unwrap();
+    // SAFETY: as above; `realpath` takes the name's reference.
+    unsafe {
+        #[cfg(unix)]
+        {
+            let r = lean_io_realpath(s(&dir.with_extension("link").to_string_lossy()));
+            assert!(lean_io_result_is_ok(r));
+            assert_eq!(
+                lean_string_bytes(lean_io_result_get_value(r)),
+                real.as_os_str().as_encoded_bytes()
+            );
+            lean_dec(r);
+        }
+        let r = lean_io_realpath(s(&dir.join("missing").to_string_lossy()));
+        assert!(!lean_io_result_is_ok(r));
+        // the stand-in `noFileOrDirectory` constructor (tag 20) about the name
+        let e = lean_ctor_get(r, 0);
+        assert_eq!(lean_ptr_tag(e), 20);
+        assert!(lean_string_bytes(lean_ctor_get(e, 0)).ends_with(b"missing"));
+        lean_dec(r);
+    }
+    #[cfg(unix)]
+    std::fs::remove_file(dir.with_extension("link")).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// spec 003 FR19: an environment variable's value is `some`, a missing one `none`, and a name
 /// holding a NUL byte has none.
 #[test]

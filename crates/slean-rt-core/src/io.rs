@@ -46,7 +46,7 @@ unsafe extern "C-unwind" {
         e: u32,
         d: lean_obj_arg,
     ) -> lean_obj_res;
-    fn lean_mk_io_error_no_file_or_directory(
+    pub(crate) fn lean_mk_io_error_no_file_or_directory(
         f: lean_obj_arg,
         e: u32,
         d: lean_obj_arg,
@@ -1405,74 +1405,32 @@ fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
     }
 }
 
-unsafe fn mk_file_not_found_error(fname: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the borrowed name gets the reference the error takes; the details are fresh.
-    unsafe {
-        lean_inc(fname);
-        lean_io_result_mk_error(lean_mk_io_error_no_file_or_directory(
-            fname,
-            libc::ENOENT as u32,
-            crate::string::mk_string(""),
-        ))
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_realpath(filename: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: IO3: a checked path; O2: the owned name is released once, on every path.
-    unsafe {
-        let Some(p) = c_path(filename) else {
-            let r = embedded_nul_error(filename);
-            lean_dec_ref(filename);
-            return r;
-        };
-        #[cfg(unix)]
-        let res = {
-            let mut buf = [0 as c_char; libc::PATH_MAX as usize];
-            let r = libc::realpath(p, buf.as_mut_ptr());
-            if r.is_null() {
-                // spec 038 FR2: a file slean serves, the file system lacking it.
-                match (errno() == libc::ENOENT)
-                    .then(|| virtual_realpath(lean_string_bytes(filename)))
-                    .flatten()
-                {
-                    Some(real) => lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                        real.as_os_str().as_encoded_bytes(),
-                    )),
-                    None => mk_file_not_found_error(filename),
-                }
-            } else {
-                lean_io_result_mk_ok(crate::string::mk_string_from_bytes(
-                    core::ffi::CStr::from_ptr(r).to_bytes(),
-                ))
-            }
-        };
-        #[cfg(windows)]
-        let res = {
-            let _ = p;
-            let raw = String::from_utf8_lossy(lean_string_bytes(filename));
-            match std::fs::canonicalize(raw.as_ref()) {
-                Ok(canon) => {
-                    let s = canon.to_string_lossy();
-                    let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
-                    lean_io_result_mk_ok(crate::string::mk_string(s))
-                }
-                // spec 038 FR2: a file slean serves, the file system lacking it.
-                Err(e) => match (e.kind() == std::io::ErrorKind::NotFound)
-                    .then(|| virtual_realpath(raw.as_bytes()))
-                    .flatten()
-                {
-                    Some(canon) => {
-                        let s = canon.to_string_lossy();
-                        let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
-                        lean_io_result_mk_ok(crate::string::mk_string(s))
-                    }
-                    None => mk_file_not_found_error(filename),
-                },
-            }
-        };
-        lean_dec_ref(filename);
-        res
+#[abi(frame)]
+pub fn lean_io_realpath(filename: Owned) -> Owned {
+    let name = filename.borrow();
+    let path = match fs_path(name) {
+        Ok(path) => path,
+        Err(e) => return e,
+    };
+    // `realpath` on Unix (std's `canonicalize`); any failure is the file's absence, as Lean's
+    let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
+        // spec 038 FR2: a file slean serves, the file system lacking it.
+        (e.kind() == std::io::ErrorKind::NotFound)
+            .then(|| virtual_realpath(name.str_bytes().unwrap_or_default()))
+            .flatten()
+            .ok_or(e)
+    });
+    match real {
+        Ok(real) => {
+            // Windows: without the verbatim prefix `canonicalize` adds
+            #[cfg(windows)]
+            let real = {
+                let s = real.to_string_lossy().into_owned();
+                std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+            };
+            Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
+        }
+        Err(_) => Owned::io_file_not_found(name),
     }
 }
 
