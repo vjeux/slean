@@ -2146,7 +2146,6 @@ Std.Time.instInhabitedGenericFormat = derived::std_time_inst_inhabited_generic_f
 Std.Time.instInhabitedGenericFormat.default = derived::std_time_inst_inhabited_generic_format_default
 # ---- end of derived instances ----
 
-
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 boolToProp = gen_constants::c_l_booltoprop
 boolToSort = gen_constants::c_l_booltosort
