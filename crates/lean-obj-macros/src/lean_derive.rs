@@ -141,12 +141,16 @@ pub(crate) fn structure_carrier(
     lean: &str,
     fields: &[Field],
     trivial: bool,
+    mk_fn: &Ident,
 ) -> syn::Result<Tokens> {
     if d.is_empty() {
         return Ok(Tokens::new());
     }
     let rust = generic_ty(name, gs);
-    let kind = if trivial {
+    // A trivial structure's configuration descriptor (`LeanConfig`) is its field's, under its own
+    // name (lean-derive's kind `trivial`); its other instances are a structure's.
+    let config = trivial && d.wants(&["LeanConfig"]);
+    let kind = if config {
         quote!(trivial)
     } else {
         quote!(structure)
@@ -155,7 +159,7 @@ pub(crate) fn structure_carrier(
     // Each kind of item for the derives that read it (lean-derive: `fields` for the JSON,
     // configuration and RPC instances, `mk` for those that build, `raw` for the comparisons and
     // hashes, `repr` for `Repr`).
-    if !trivial {
+    if !config {
         if d.wants(&["ToJson", "FromJson", "LeanConfig", "RpcEncodable"]) && !d.has("field") {
             for f in fields {
                 let (n, g, t) = (&f.lean, &f.ident, &f.ty);
@@ -165,7 +169,7 @@ pub(crate) fn structure_carrier(
         if d.wants(&["FromJson", "RpcEncodable"]) && !d.has("mk") {
             let fids = fields.iter().map(|f| &f.ident);
             let api_ty = generic_ty(api, gs);
-            described.extend(quote!(#[lean(mk = <#rust as #api_ty>::mk(#(#fids),*))]));
+            described.extend(quote!(#[lean(mk = <#rust as #api_ty>::#mk_fn(#(#fids),*))]));
         }
         if d.wants(&["BEq", "Hashable", "DecidableEq", "Ord"]) && !d.has("raw") {
             for f in fields {
@@ -219,7 +223,7 @@ pub(crate) fn inductive_carrier(
     }
     if d.wants(&["Repr"]) && !d.has("reprctor") {
         for k in ctors {
-            let full = format!("{lean}.{}", k.lean);
+            let full = crate::lean_struct::ctor_full(lean, &k.lean);
             let v = &k.variant;
             let fids: Vec<&Ident> = k
                 .fields

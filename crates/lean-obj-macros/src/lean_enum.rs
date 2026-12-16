@@ -134,7 +134,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemEnum) -> syn::Result<Tokens> 
         .variants
         .iter()
         .all(|v| matches!(v.fields, Fields::Unit));
-    if all_unit && !opts.inductive {
+    if all_unit && !opts.inductive && !opts.structure {
         enumeration(opts, item, derives)
     } else {
         inductive(opts, item, derives)
@@ -218,7 +218,7 @@ fn enumeration(
         }
         let vi = &v.ident;
         let short = vo.lean.unwrap_or_else(|| lower_first(&vi.to_string()));
-        let full = format!("{lean}.{short}");
+        let full = crate::lean_struct::ctor_full(lean, &short);
         let doc = if vdocs.is_empty() {
             let d = format!("`{full}`");
             quote!(#[doc = #d])
@@ -376,7 +376,7 @@ fn inductive(
     let mut impls = Tokens::new();
     for k in &ctors {
         let (vi, fun, tag) = (&k.variant, &k.func, k.tag);
-        let full = format!("{lean}.{}", k.lean);
+        let full = crate::lean_struct::ctor_full(&lean, &k.lean);
         let doc = format!("`{full}`");
         let user_docs = &k.docs;
         let doc_attrs = if user_docs.is_empty() {
@@ -418,8 +418,33 @@ fn inductive(
             }
         }
     }
-    let derive_carrier =
-        crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, &lean, &ctors)?;
+    let derive_carrier = if opts.structure {
+        // A structure whose fields are all erased: its one constructor builds it.
+        let [k] = ctors.as_slice() else {
+            return Err(syn::Error::new(
+                name.span(),
+                "a `structure` has one nullary constructor",
+            ));
+        };
+        if k.fields.is_some() {
+            return Err(syn::Error::new(
+                k.variant.span(),
+                "a `structure` #[lean_enum]'s constructor is nullary (a #[lean_struct] otherwise)",
+            ));
+        }
+        crate::lean_derive::structure_carrier(
+            &derives,
+            &name,
+            &api,
+            &gs,
+            &lean,
+            &[],
+            false,
+            &k.func,
+        )?
+    } else {
+        crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, &lean, &ctors)?
+    };
     let view_doc = format!("The constructors of [`{name}`] (`{lean}`), fields borrowed.");
     let api_doc = format!("Constructors of [`{name}`].");
     let alias_doc = if docs.is_empty() {

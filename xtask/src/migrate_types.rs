@@ -21,24 +21,56 @@ use std::path::{Path, PathBuf};
 use syn::parse::{ParseStream, Parser};
 use syn::{Attribute, Ident, LitInt, LitStr, Token, Type, braced, bracketed, parenthesized};
 
-pub const USAGE: &str = "  migrate-types-to-macro <Lean.Module>...
+pub const USAGE: &str = "  migrate-types-to-macro [--check] [--all | <Lean.Module>...]
       Move Lean modules' lean-types views (e.g. Lean.Message) to #[lean_struct]/#[lean_enum]
       items in crates/lean-types/src/<module path>.rs, each field's place checked against the
-      generated view, and write their layout tests (spec 016 FR68)";
+      generated view, and write their layout tests (spec 016 FR68). --check reports the modules
+      the migration refuses, and why, and writes nothing; --all takes every generated module";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let modules: Vec<String> = args.collect();
+    let mut modules: Vec<String> = args.collect();
+    let check = modules.iter().any(|m| m == "--check");
+    let all = modules.iter().any(|m| m == "--all");
+    modules.retain(|m| m != "--check" && m != "--all");
+    if (check || all) && modules.is_empty() {
+        modules = gen_modules()?;
+    }
     if modules.is_empty() || modules.iter().any(|m| m.starts_with('-')) {
         return Err(format!("usage:\n{USAGE}"));
     }
-    for m in &modules {
-        let (out, tests) = migrate(m)?;
+    if check {
+        // The rollout's worklist: every module the migration refuses, and why.
+        let mut failed = 0;
+        for m in &modules {
+            if let Err(e) = plan(m) {
+                failed += 1;
+                println!("{m}: {e}");
+            }
+        }
         println!(
-            "migrate-types-to-macro: {m} -> {} ({} types); now run `cargo xtask abi-gen --safe`",
-            out.display(),
-            tests
+            "migrate-types-to-macro --check: {} of {} modules migrate as they are",
+            modules.len() - failed,
+            modules.len()
         );
+        return Ok(());
     }
+    let mut outs = Vec::new();
+    let mut sections = Vec::new();
+    let mut types = 0;
+    for m in &modules {
+        let (out, count, tests) = migrate(m)?;
+        types += count;
+        outs.push(out);
+        sections.push((m.clone(), lean_abi_gen::types::module_path(m), tests));
+    }
+    for chunk in outs.chunks(500) {
+        rustfmt(chunk)?;
+    }
+    write_tests(&sections)?;
+    println!(
+        "migrate-types-to-macro: {} modules ({types} types) moved to crates/lean-types/src; now run `cargo xtask abi-gen --safe`",
+        modules.len()
+    );
     Ok(())
 }
 
@@ -432,6 +464,27 @@ fn lower_camel(rust: &str) -> String {
     out
 }
 
+/// The full name of constructor `short` of type `lean`, macro scopes last (lean-obj-macros'
+/// `ctor_full`).
+fn ctor_full(lean: &str, short: &str) -> String {
+    match lean.split_once("._@.") {
+        Some((base, scopes)) => format!("{base}.{short}._@.{scopes}"),
+        None => format!("{lean}.{short}"),
+    }
+}
+
+/// The last component of constructor `full` of type `lean` (`ctor_full`'s inverse).
+fn ctor_short(lean: &str, full: &str) -> Option<String> {
+    match lean.split_once("._@.") {
+        Some((base, scopes)) => full
+            .strip_prefix(&format!("{base}."))?
+            .strip_suffix(&format!("._@.{scopes}"))
+            .map(str::to_string),
+        None => full.strip_prefix(&format!("{lean}.")).map(str::to_string),
+    }
+    .filter(|s| !s.is_empty() && !s.contains('.'))
+}
+
 /// `OfGoal` → `ofGoal` (the default Lean constructor name of a variant).
 fn lower_first(v: &str) -> String {
     let mut cs = v.chars();
@@ -560,8 +613,26 @@ fn norm(s: &str, pre: &str) -> String {
 }
 
 /// Shortens paths into the module itself (`crate::lean::message::X` → `X`).
+/// Shortens paths to the module's own items (`crate::lean::message::X` → `X`), not to its child
+/// modules' (`crate::lean::elab::app::Y` stays: the migrated items do not see the children).
 fn short(s: &str, pre: &str) -> String {
-    s.replace(pre, "")
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find(pre) {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + pre.len()..];
+        let ident = after
+            .char_indices()
+            .find(|(k, c)| !(c.is_alphanumeric() || *c == '_' || (*k == 1 && *c == '#')))
+            .map_or(after.len(), |(k, _)| k);
+        if after[ident..].starts_with("::") {
+            out.push_str(pre);
+        }
+        out.push_str(&after[..ident]);
+        rest = &after[ident..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn ty_text(t: &Type, pre: &str) -> String {
@@ -755,26 +826,71 @@ fn field_line(f: &DslField, pre: &str) -> String {
     format!("{attr}{}: {},", f.ident, ty_text(&f.ty, pre))
 }
 
-fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
+/// The Lean modules of lean-types' generated views (their `//! Lean module `M`.` lines).
+fn gen_modules() -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut stack = vec![PathBuf::from("crates/lean-types/src/gen")];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if let Ok(t) = std::fs::read_to_string(&p)
+                && let Some(m) = t
+                    .lines()
+                    .find_map(|l| l.strip_prefix("//! Lean module `")?.strip_suffix("`."))
+            {
+                out.push(m.to_string());
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+fn migrate(module: &str) -> Result<(PathBuf, usize, String), String> {
     let rel = lean_abi_gen::types::module_path(module);
-    let gen_file = module_file(Path::new("crates/lean-types/src/gen"), &rel);
     let out = module_file(Path::new("crates/lean-types/src"), &rel);
     if out.exists() {
         return Err(format!("{module}: already migrated ({})", out.display()));
     }
-    if gen_file.with_extension("").is_dir() {
-        return Err(format!(
-            "{module}: has child modules ({}), which a migrated module does not hold yet",
-            gen_file.with_extension("").display()
-        ));
+    let (text, tests, count) = plan(module)?;
+    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+    // The other Lean versions' overlays that reused the generated file reuse the migrated one
+    // (spec 036 FR2: the same views; abi-gen's next overlay pass writes a version's own copy).
+    let file = module_file(Path::new(""), &rel);
+    let (old, new) = (
+        format!("\"../src/gen/{}\"", file.display()),
+        format!("\"../src/{}\"", file.display()),
+    );
+    if let Ok(rd) = std::fs::read_dir("crates/lean-types/compat") {
+        for e in rd.flatten() {
+            let p = e.path();
+            if let Ok(t) = std::fs::read_to_string(&p)
+                && t.contains(&old)
+            {
+                std::fs::write(&p, t.replace(&old, &new)).map_err(|e| e.to_string())?;
+            }
+        }
     }
+    Ok((out, count, tests))
+}
+
+/// Module `module`'s migrated file, its layout tests and its type count, every check passed.
+fn plan(module: &str) -> Result<(String, String, usize), String> {
+    let rel = lean_abi_gen::types::module_path(module);
+    let gen_file = module_file(Path::new("crates/lean-types/src/gen"), &rel);
     let text =
         std::fs::read_to_string(&gen_file).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let src = Source::new(text);
     let pre = format!("crate::{rel}::");
     let mut tys: Vec<Ty> = Vec::new();
-    let mut markers: BTreeMap<String, (Vec<Ident>, Marker)> = BTreeMap::new();
+    // Each kind marker: its type parameters, derives, and source (kept whole for a type whose
+    // views stay as written, its derives included).
+    let mut markers: BTreeMap<String, (Vec<Ident>, Marker, String)> = BTreeMap::new();
+    let mut macro_items: std::collections::HashSet<String> = Default::default();
     let mut marker_order: Vec<String> = Vec::new();
     let items = &file.items;
     let mut i = 0;
@@ -862,6 +978,8 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                     ctor: doc_text(&mk.attrs).trim_matches('`').to_string(),
                 }));
             }
+            // A child module's declaration stays in the generated tree.
+            syn::Item::Mod(md) if md.content.is_none() => {}
             syn::Item::Mod(md) if md.ident == "kinds" => {
                 for it in md.content.as_ref().map(|c| &c.1).into_iter().flatten() {
                     let syn::Item::Struct(s) = it else {
@@ -870,7 +988,14 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                     let m = marker_of(&s.attrs, &src)
                         .map_err(|e| format!("{module}: {}: {e}", s.ident))?;
                     marker_order.push(s.ident.to_string());
-                    markers.insert(s.ident.to_string(), (generic_idents(&s.generics), m));
+                    markers.insert(
+                        s.ident.to_string(),
+                        (
+                            generic_idents(&s.generics),
+                            m,
+                            src.slice(syn::spanned::Spanned::span(s)),
+                        ),
+                    );
                 }
             }
             _ => tys.push(Ty::Other(src.slice(syn::spanned::Spanned::span(item)))),
@@ -882,7 +1007,7 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
     let marker = |n: &Ident| -> Marker {
         markers
             .get(&n.to_string())
-            .map(|(_, m)| Marker {
+            .map(|(_, m, _)| Marker {
                 derives: m.derives.clone(),
                 items: m.items.clone(),
                 kind: m.kind.clone(),
@@ -896,15 +1021,47 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
             }
             Ty::Trivial(tr) => {
                 count += 1;
+                macro_items.insert(tr.name.to_string());
                 let m = marker(&tr.name);
-                if !m.derives.is_empty() && m.kind.as_deref() != Some("trivial") {
+                // lean-obj-macros: kind `trivial` for a configuration structure's descriptor,
+                // `structure` (over the one field) for every other instance.
+                let config = m.derives.contains(&"LeanConfig");
+                let kind = if config { "trivial" } else { "structure" };
+                if !m.derives.is_empty() && m.kind.as_deref() != Some(kind) {
                     return Err(format!(
                         "{module}: {}: derives of kind {:?}",
                         tr.lean, m.kind
                     ));
                 }
+                let mut derived: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+                if !config {
+                    let g = gparams(&tr.gs);
+                    let ty = tokens_text(tr.ty.to_token_stream());
+                    derived.insert(
+                        "field",
+                        vec![format!(
+                            "field = {:?}, get = {}, ty = {ty}",
+                            tr.lean_field, tr.field
+                        )],
+                    );
+                    derived.insert("raw", vec![format!("raw = {}", tr.field)]);
+                    derived.insert(
+                        "reprfield",
+                        vec![format!(
+                            "reprfield = {:?}, get = {}",
+                            tr.lean_field, tr.field
+                        )],
+                    );
+                    derived.insert(
+                        "mk",
+                        vec![format!(
+                            "mk = <{pre}{}{g} as {pre}{}Api{g}>::mk({})",
+                            tr.name, tr.name, tr.field
+                        )],
+                    );
+                }
                 let mut opts = format!("{:?}", tr.lean);
-                if tr.ctor != format!("{}.mk", tr.lean) {
+                if tr.ctor != ctor_full(&tr.lean, "mk") {
                     let _ = write!(opts, ", ctor = {:?}", tr.ctor);
                 }
                 opts.push_str(", trivial");
@@ -913,7 +1070,7 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                 } else {
                     String::new()
                 };
-                let derives = derive_lines(&tr.lean, &m, &BTreeMap::new(), &pre)?;
+                let derives = derive_lines(&tr.lean, &m, &derived, &pre)?;
                 let _ = writeln!(
                     body,
                     "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{} {{\n    {fattr}{}: {},\n}}\n",
@@ -925,6 +1082,7 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
             }
             Ty::Struct(s) => {
                 count += 1;
+                macro_items.insert(s.name.to_string());
                 if s.tag != 0 {
                     return Err(format!(
                         "{module}: {}: a structure of tag {}",
@@ -933,15 +1091,20 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                 }
                 check_layout(&s.lean, &s.fields, s.shape)?;
                 let m = marker(&s.name);
-                if !m.derives.is_empty() && m.kind.as_deref() != Some("structure") {
+                // An `inductive` of one constructor is described to its derives as one.
+                let inductive = m.kind.as_deref() == Some("inductive");
+                if !m.derives.is_empty() && !inductive && m.kind.as_deref() != Some("structure") {
                     return Err(format!(
                         "{module}: {}: derives of kind {:?}",
                         s.lean, m.kind
                     ));
                 }
                 let mut opts = format!("{:?}", s.lean);
-                if s.ctor != format!("{}.mk", s.lean) {
+                if s.ctor != ctor_full(&s.lean, "mk") {
                     let _ = write!(opts, ", ctor = {:?}", s.ctor);
+                }
+                if inductive {
+                    opts.push_str(", inductive");
                 }
                 if s.view != format!("{}View", s.name) {
                     let _ = write!(opts, ", view = {}", s.view);
@@ -973,6 +1136,48 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                     "mk",
                     vec![format!("mk = <{rust} as {api}>::mk({})", args.join(", "))],
                 );
+                if inductive {
+                    let short = if s.lean.contains("._@.") {
+                        "mk".to_string()
+                    } else {
+                        s.ctor.rsplit('.').next().unwrap_or("mk").to_string()
+                    };
+                    let mut cs = short.chars();
+                    let variant: String = cs
+                        .next()
+                        .map(|c| c.to_uppercase().chain(cs).collect())
+                        .unwrap_or_default();
+                    let binders: Vec<String> = s
+                        .fields
+                        .iter()
+                        .map(|f| {
+                            format!(
+                                "{}: {} = {:?}",
+                                f.ident,
+                                tokens_text(f.ty.to_token_stream()),
+                                f.lean
+                            )
+                        })
+                        .collect();
+                    // abi-gen wrote the inductive's constructor function (`mk_`), which a
+                    // structure's view does not have; no derive of these types builds one.
+                    derived.insert(
+                        "ctor",
+                        vec![format!(
+                            "ctor = {short:?}, variant = {variant}, mk = <{rust} as {api}>::mk_({}), fields({})",
+                            args.join(", "),
+                            binders.join(", ")
+                        )],
+                    );
+                    derived.insert(
+                        "reprctor",
+                        vec![format!(
+                            "reprctor = {:?}, variant = {variant}, args({})",
+                            s.ctor,
+                            args.join(", ")
+                        )],
+                    );
+                }
                 let derives = derive_lines(&s.lean, &m, &derived, &pre)?;
                 let fields: String = s
                     .fields
@@ -988,8 +1193,12 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
             }
             Ty::Inductive(d) => {
                 count += 1;
+                macro_items.insert(d.name.to_string());
                 let m = marker(&d.name);
-                if !m.derives.is_empty() && m.kind.as_deref() != Some("inductive") {
+                // A structure whose fields are all erased: one boxed constructor.
+                let structure = m.kind.as_deref() == Some("structure")
+                    && matches!(d.ctors.as_slice(), [c] if c.shape.is_none());
+                if !m.derives.is_empty() && !structure && m.kind.as_deref() != Some("inductive") {
                     return Err(format!(
                         "{module}: {}: derives of kind {:?}",
                         d.lean, m.kind
@@ -1013,7 +1222,9 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                 if d.api != format!("{}Api", d.name) {
                     let _ = write!(opts, ", api = {}", d.api);
                 }
-                if d.ctors.iter().all(|c| c.shape.is_none()) {
+                if structure {
+                    opts.push_str(", structure");
+                } else if d.ctors.iter().all(|c| c.shape.is_none()) {
                     opts.push_str(", inductive");
                 }
                 let g = gparams(&d.gs);
@@ -1022,9 +1233,13 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                 let mut derived: BTreeMap<&str, Vec<String>> = BTreeMap::new();
                 let mut variants = String::new();
                 for c in &d.ctors {
-                    let short_name = c.full.strip_prefix(&format!("{}.", d.lean)).ok_or(
-                        format!("{module}: {}: not a constructor of {}", c.full, d.lean),
-                    )?;
+                    let short_name = &ctor_short(&d.lean, &c.full).ok_or(format!(
+                        "{module}: {}: not a constructor of {}",
+                        c.full, d.lean
+                    ))?;
+                    if structure {
+                        derived.insert("mk", vec![format!("mk = <{rust} as {api}>::{}()", c.func)]);
+                    }
                     let tuple = !c.fields.is_empty()
                         && c.fields
                             .iter()
@@ -1061,7 +1276,7 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                         args.join(", ")
                     ));
                     let mut vopts = Vec::new();
-                    if short_name != lower_first(&c.variant.to_string()) {
+                    if *short_name != lower_first(&c.variant.to_string()) {
                         vopts.push(format!("{short_name:?}"));
                     }
                     if c.func != snake_fn(short_name) {
@@ -1079,7 +1294,12 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                             "({})",
                             c.fields
                                 .iter()
-                                .map(|f| ty_text(&f.ty, &pre))
+                                .map(|f| match &f.place {
+                                    Place::Enm(r, _) => {
+                                        format!("#[lean(scalar = {r})] {}", ty_text(&f.ty, &pre))
+                                    }
+                                    _ => ty_text(&f.ty, &pre),
+                                })
                                 .collect::<Vec<_>>()
                                 .join(", ")
                         )
@@ -1093,13 +1313,12 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                                 .join(" ")
                         )
                     };
-                    if tuple && c.fields.iter().any(|f| matches!(f.place, Place::Enm(..))) {
-                        return Err(format!(
-                            "{module}: {}: an enumeration in a tuple constructor",
-                            c.full
-                        ));
-                    }
                     let _ = writeln!(variants, "    {vattr}{}{fields},", c.variant);
+                }
+                if structure {
+                    // Described as a structure: no constructor items.
+                    derived.remove("ctor");
+                    derived.remove("reprctor");
                 }
                 let derives = derive_lines(&d.lean, &m, &derived, &pre)?;
                 let _ = writeln!(
@@ -1134,10 +1353,9 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
                             "{module}: {full}: index {idx}, not its position {k}"
                         ));
                     }
-                    let short_name = full
-                        .strip_prefix(&format!("{}.", e.lean))
+                    let short_name = &ctor_short(&e.lean, full)
                         .ok_or(format!("{module}: {full}: not a constructor of {}", e.lean))?;
-                    let vattr = if short_name != lower_first(&v.to_string()) {
+                    let vattr = if *short_name != lower_first(&v.to_string()) {
                         format!("#[lean({short_name:?})]\n    ")
                     } else {
                         String::new()
@@ -1156,8 +1374,10 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
     }
     let mut kinds = String::new();
     for n in &marker_order {
-        let (gs, _) = &markers[n];
-        if gs.is_empty() {
+        let (gs, _, text) = &markers[n];
+        if !macro_items.contains(n) {
+            let _ = writeln!(kinds, "    {text}");
+        } else if gs.is_empty() {
             let _ = writeln!(kinds, "    pub struct {n};");
         } else {
             let _ = writeln!(
@@ -1174,21 +1394,40 @@ fn migrate(module: &str) -> Result<(PathBuf, usize), String> {
     let text = format!(
         "//! Lean module `{module}`: its structures and inductive types as Rust items (spec 016 FR68):\n//! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and\n//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).\n\n{body}/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{kinds}}}\n"
     );
-    std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
-    std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
-    rustfmt(&out)?;
-    write_tests(module, &rel, &tests)?;
-    Ok((out, count))
+    Ok((text, unique_test_names(&tests), count))
 }
 
-fn rustfmt(p: &Path) -> Result<(), String> {
+/// Test names made unique within a module (`Lean.OptionDecl`'s and `Lean.Option.Decl`'s both
+/// read `lean_option_decl`): a repeated name gets `_2`, `_3`, ….
+fn unique_test_names(tests: &str) -> String {
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut out = String::new();
+    for line in tests.lines() {
+        if let Some(name) = line
+            .strip_prefix("fn ")
+            .and_then(|l| l.strip_suffix("() {"))
+        {
+            let n = seen.entry(name.to_string()).or_default();
+            *n += 1;
+            if *n > 1 {
+                let _ = writeln!(out, "fn {name}_{n}() {{");
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+fn rustfmt(paths: &[PathBuf]) -> Result<(), String> {
     let st = std::process::Command::new("rustfmt")
         .args(["--edition", "2024"])
-        .arg(p)
+        .args(paths)
         .status()
         .map_err(|e| format!("rustfmt: {e}"))?;
     if !st.success() {
-        return Err(format!("rustfmt {} failed", p.display()));
+        return Err(format!("rustfmt failed on {} files", paths.len()));
     }
     Ok(())
 }
@@ -1404,7 +1643,7 @@ fn enum_test(e: &DslEnum) -> String {
 
 /// Writes module `module`'s layout tests into `src/macro_abi_tests.rs` (one submodule per
 /// migrated module, sorted).
-fn write_tests(module: &str, rel: &str, tests: &str) -> Result<(), String> {
+fn write_tests(new: &[(String, String, String)]) -> Result<(), String> {
     let path = Path::new("crates/lean-types/src/macro_abi_tests.rs");
     let header = "//! spec 016 FR68: the layout tests of the modules `cargo xtask migrate-types-to-macro` moved to\n//! `#[lean_struct]`/`#[lean_enum]`: each type's objects, built through the macros' constructors,\n//! hold their fields where abi-gen's generated views put them (written by the migration from the\n//! views' places, which lean-layout recomputed from the fields' types).\n\n";
     let old = std::fs::read_to_string(path).unwrap_or_default();
@@ -1424,27 +1663,81 @@ fn write_tests(module: &str, rel: &str, tests: &str) -> Result<(), String> {
             e.push('\n');
         }
     }
-    let modname = rel.replace("::", "_").replace("r#", "");
-    sections.insert(
-        module.to_string(),
-        format!(
-            "/// Lean module `{module}`.\nmod {modname} {{\n    use crate::{rel}::*;\n\n{}}}\n\n",
-            tests
-                .lines()
-                .map(|l| if l.is_empty() {
-                    String::new()
+    for (module, rel, tests) in new {
+        if tests.is_empty() {
+            continue;
+        }
+        let modname = rel.replace("::", "_").replace("r#", "");
+        sections.insert(
+            module.to_string(),
+            format!(
+                "/// Lean module `{module}`.\n{}mod {modname} {{\n    use crate::{rel}::*;\n\n{}}}\n\n",
+                // Lake's views compile only with lean-types' `lake` feature.
+                if module.starts_with("Lake") {
+                    "#[cfg(feature = \"lake\")]\n"
                 } else {
-                    format!("    {l}")
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        ),
-    );
+                    ""
+                },
+                tests
+                    .lines()
+                    .map(|l| if l.is_empty() {
+                        String::new()
+                    } else {
+                        format!("    {l}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        );
+    }
     let mut text = String::from(header);
     for s in sections.values() {
         text.push_str(s.trim_end());
         text.push_str("\n\n");
     }
     std::fs::write(path, text.trim_end().to_string() + "\n").map_err(|e| e.to_string())?;
-    rustfmt(path)
+    rustfmt(&[path.to_path_buf()])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR68: a hygienic type's constructor keeps the macro scopes last, as `Name.mkStr`
+    /// puts them (`Lean.Widget.RpcEncodablePacket.strict._@…` of
+    /// `Lean.Widget.RpcEncodablePacket._@…`), both ways.
+    #[test]
+    fn hygienic_constructor_names_keep_their_scopes_last() {
+        let t = "Lean.Widget.RpcEncodablePacket._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1";
+        let c = "Lean.Widget.RpcEncodablePacket.strict._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1";
+        assert_eq!(ctor_full(t, "strict"), c);
+        assert_eq!(ctor_short(t, c).as_deref(), Some("strict"));
+        assert_eq!(
+            ctor_full("Lean.MessageData", "ofGoal"),
+            "Lean.MessageData.ofGoal"
+        );
+        assert_eq!(
+            ctor_short("Lean.MessageData", "Lean.MessageData.ofGoal").as_deref(),
+            Some("ofGoal")
+        );
+        assert_eq!(ctor_short("Lean.MessageData", "Lean.Other.ofGoal"), None);
+    }
+
+    /// spec 016 FR68: a migrated module names its own items without its path, but its child
+    /// modules' items by their full path (the migrated items are mounted beside the children).
+    #[test]
+    fn own_paths_shorten_but_child_module_paths_stay() {
+        let pre = "crate::lean_std::time::date_time::";
+        assert_eq!(
+            short(
+                "crate::Thunk<crate::lean_std::time::date_time::DateTime>, crate::lean_std::time::date_time::timestamp::Timestamp",
+                pre
+            ),
+            "crate::Thunk<DateTime>, crate::lean_std::time::date_time::timestamp::Timestamp"
+        );
+        assert_eq!(
+            short("crate::lean::message::r#Type", "crate::lean::message::"),
+            "r#Type"
+        );
+    }
 }

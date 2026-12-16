@@ -112,6 +112,7 @@ impl Store {
 }
 
 /// One stored field of a constructor.
+#[derive(Clone)]
 pub(crate) struct Field {
     pub(crate) ident: Ident,
     /// The Lean field (or binder) name.
@@ -251,6 +252,15 @@ pub(crate) fn store_of(ty: &Type, opts: &FieldOpts) -> Store {
         "usize" => Store::USize { cast: false },
         "isize" => Store::USize { cast: true },
         _ => Store::Object,
+    }
+}
+
+/// The full name of constructor `short` of type `lean`: `Lean.Name.mk`, the macro scopes of a
+/// hygienic type name kept last (`T.mk._@.M._hyg.1` for `T._@.M._hyg.1`, as `Name.mkStr` puts them).
+pub(crate) fn ctor_full(lean: &str, short: &str) -> String {
+    match lean.split_once("._@.") {
+        Some((base, scopes)) => format!("{base}.{short}._@.{scopes}"),
+        None => format!("{lean}.{short}"),
     }
 }
 
@@ -468,7 +478,13 @@ pub(crate) struct ItemOpts {
     pub(crate) view: Option<Ident>,
     pub(crate) api: Option<Ident>,
     pub(crate) trivial: bool,
+    /// A `#[lean_struct]` whose Lean type is an `inductive` of one constructor (its derives
+    /// describe it so), or a `#[lean_enum]` that is an inductive although its constructors are
+    /// all nullary.
     pub(crate) inductive: bool,
+    /// A `#[lean_enum]` of one nullary constructor whose Lean type is a `structure` (every field
+    /// erased: `box(0)` at run time), described so to its derives.
+    pub(crate) structure: bool,
 }
 
 impl Parse for ItemOpts {
@@ -486,6 +502,7 @@ impl Parse for ItemOpts {
             match k.to_string().as_str() {
                 "trivial" => o.trivial = true,
                 "inductive" => o.inductive = true,
+                "structure" => o.structure = true,
                 "ctor" => {
                     input.parse::<Token![=]>()?;
                     o.ctor = Some(input.parse::<LitStr>()?.value());
@@ -501,7 +518,7 @@ impl Parse for ItemOpts {
                 _ => {
                     return Err(syn::Error::new(
                         k.span(),
-                        "expected `ctor = \"..\"`, `view = V`, `api = A`, `trivial` or `inductive`",
+                        "expected `ctor = \"..\"`, `view = V`, `api = A`, `trivial`, `inductive` or `structure`",
                     ));
                 }
             }
@@ -512,10 +529,10 @@ impl Parse for ItemOpts {
 
 /// `#[lean_struct("Lean.Name", ..)]` on `item`.
 pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens> {
-    if opts.inductive {
+    if opts.structure {
         return Err(syn::Error::new(
             item.ident.span(),
-            "`inductive` goes on a `#[lean_enum]`",
+            "`structure` goes on a `#[lean_enum]` of one nullary constructor",
         ));
     }
     let derives = crate::lean_derive::take(&mut item.attrs)?;
@@ -553,7 +570,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
         .collect();
     let (fields, layout) = lay_out(raw, name.span())?;
     let lean = &opts.lean;
-    let ctor = opts.ctor.clone().unwrap_or_else(|| format!("{lean}.mk"));
+    let ctor = opts.ctor.clone().unwrap_or_else(|| ctor_full(lean, "mk"));
     let view = opts
         .view
         .clone()
@@ -562,15 +579,42 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
         .api
         .clone()
         .unwrap_or_else(|| format_ident!("{}Api", name));
-    let derive_carrier = crate::lean_derive::structure_carrier(
-        &derives,
-        &name,
-        &api,
-        &gs,
-        lean,
-        &fields,
-        opts.trivial,
-    )?;
+    let derive_carrier = if opts.inductive {
+        // One constructor, described as an inductive's (`mk` and its fields).
+        let short = match lean.split_once("._@.") {
+            Some(_) => "mk".to_string(),
+            None => ctor.rsplit('.').next().unwrap_or("mk").to_string(),
+        };
+        let variant = {
+            let mut cs = short.chars();
+            let first: String = cs
+                .next()
+                .map(|c| c.to_uppercase().collect())
+                .unwrap_or_default();
+            format_ident!("{}{}", first, cs.as_str())
+        };
+        let k = crate::lean_enum::Ctor {
+            variant,
+            lean: short,
+            func: format_ident!("mk"),
+            tag: 0,
+            fields: Some((fields.clone(), layout.clone())),
+            tuple: false,
+            docs: Vec::new(),
+        };
+        crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, lean, &[k])?
+    } else {
+        crate::lean_derive::structure_carrier(
+            &derives,
+            &name,
+            &api,
+            &gs,
+            lean,
+            &fields,
+            opts.trivial,
+            &format_ident!("mk"),
+        )?
+    };
     let body = if opts.trivial {
         trivial(&opts, &name, &api, &vis, &gs, &fields, &ctor, &docs)?
     } else {

@@ -5280,7 +5280,9 @@ fn safe_views(
         );
     }
     // spec 016 FR68: a module `cargo xtask migrate-types-to-macro` moved to `#[lean_struct]`/
-    // `#[lean_enum]` items is its own file outside `src/gen`, which its parent names by `#[path]`.
+    // `#[lean_enum]` items is its own file outside `src/gen`: a leaf module's parent names it by
+    // `#[path]`; a module with child modules keeps its generated file for them, which mounts the
+    // migrated items and re-exports them (`kinds::T` included) at the module's path.
     if is_default {
         for m in &modules {
             let Some(hand) = crate::migrate_types::migrated_file(m) else {
@@ -5291,18 +5293,42 @@ fn safe_views(
                 .split("::")
                 .map(|p| p.trim_start_matches("r#"))
                 .collect();
-            files.remove(&(parts.join("/") + ".rs"));
             let n = parts.len();
-            let parent_file = if n == 1 {
-                "mod.rs".to_string()
-            } else {
-                parts[..n - 1].join("/") + ".rs"
-            };
+            let own = parts.join("/") + ".rs";
             let target = hand
                 .strip_prefix("crates/lean-types/src")
                 .map_err(|e| e.to_string())?
                 .display()
                 .to_string();
+            let text = files.get(&own).cloned().unwrap_or_default();
+            let kids: Vec<&str> = text
+                .lines()
+                .filter(|l| {
+                    l.starts_with("#[path = ") || l.starts_with("pub mod ") && l.ends_with(';')
+                })
+                .collect();
+            if !kids.is_empty() {
+                let head: String = text
+                    .lines()
+                    .take_while(|l| l.starts_with("//"))
+                    .map(|l| format!("{l}\n"))
+                    .collect();
+                let path = format!("{}{target}", "../".repeat(n));
+                files.insert(
+                    own,
+                    format!(
+                        "{head}\n#[path = \"{path}\"]\nmod migrated;\npub use migrated::*;\n\n{}\n",
+                        kids.join("\n")
+                    ),
+                );
+                continue;
+            }
+            files.remove(&own);
+            let parent_file = if n == 1 {
+                "mod.rs".to_string()
+            } else {
+                parts[..n - 1].join("/") + ".rs"
+            };
             let path = format!("{}{target}", "../".repeat((n - 1).max(1)));
             let leaf = rel.rsplit("::").next().unwrap_or_default();
             let decl = format!("pub mod {leaf};\n");
