@@ -586,6 +586,73 @@ impl slean_build::lake::offer::InProcess for Loader {
     fn post_update_hooks(&self, args: &[String]) -> i32 {
         post_update_hooks(args) as i32
     }
+
+    fn config_string(
+        &self,
+        root: &slean_build::lake::offer::RootLoad,
+        lang: u8,
+    ) -> Result<(std::path::PathBuf, String), ()> {
+        let cfg = root_load_config(root).ok_or(())?;
+        let r = load_package_sym(cfg, LArray::<Obj>::new().into_obj());
+        let c = r.ctor().ok_or(())?;
+        replay_log(c.field(1), root.out_lv, root.ansi);
+        if c.tag() != 0 {
+            return Err(());
+        }
+        let pkg = c.field(0).clone();
+        // `Package.configFile` (field 7).
+        let config_file =
+            std::path::PathBuf::from(LString::cast_ref(pkg.ctor().ok_or(())?.field(7)).as_str());
+        let r = package_mk_config_string(pkg, lang, LArray::<Obj>::new().into_obj());
+        let c = r.ctor().ok_or(())?;
+        replay_log(c.field(1), root.out_lv, root.ansi);
+        if c.tag() != 0 {
+            return Err(());
+        }
+        Ok((
+            config_file,
+            LString::cast_ref(c.field(0)).as_str().to_string(),
+        ))
+    }
+}
+
+/// spec 031 FR39: the root's `LoadConfig` as `LakeOptions.mkLoadConfig` makes it for
+/// `translate-config` (the configuration file `-f`'s or `lakefile`, its language detected by
+/// `resolveConfigFile`; `-K`'s options).
+fn root_load_config(root: &slean_build::lake::offer::RootLoad) -> Option<Obj> {
+    let installs = find_install_q();
+    let field = |o: &Obj, i: usize| o.ctor().expect("a pair").field(i).clone();
+    let (elan, rest) = (field(&installs, 0), field(&installs, 1));
+    let (lean, lake) = (field(&rest, 0), field(&rest, 1));
+    let unwrap = |o: Obj| o.ctor().map(|c| c.field(0).clone());
+    let env = env_compute(unwrap(lake)?, unwrap(lean)?, elan, &none()).ok()?;
+    let dir = root.dir.display().to_string();
+    let fields = [
+        env,
+        none(),
+        path(&dir).into_obj(),
+        Nat::from_u64(0).into_obj(),
+        // `Name.anonymous`.
+        Obj::boxed(0),
+        path(".").into_obj(),
+        path(&dir).into_obj(),
+        path(&root.config_file).into_obj(),
+        path(&join(&dir, &root.config_file)).into_obj(),
+        none(),
+        path("lake-manifest.json").into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        config_opts(&root.opts),
+        empty_options(),
+        LString::new("").into_obj(),
+        LString::new("").into_obj(),
+    ];
+    Some(
+        Obj::new_ctor(0, fields, 3)
+            .u8(0, 0)
+            .u8(1, 0)
+            .u8(2, 1)
+            .finish(),
+    )
 }
 
 lean_obj::import! {
@@ -593,6 +660,8 @@ lean_obj::import! {
     fn load_package_sym(cfg: Obj, log: Obj) -> Obj = "l_Lake_loadPackage";
     /// `Lake.Package.prettyName pkg`.
     fn package_pretty_name(pkg: Obj) -> LString = "l_Lake_Package_prettyName";
+    /// `Lake.Package.mkConfigString pkg lang` (`LogIO`; `ConfigLang`: 0 `lean`, 1 `toml`).
+    fn package_mk_config_string(pkg: Obj, lang: u8, log: Obj) -> Obj = "l_Lake_Package_mkConfigString";
 }
 
 /// A `LogIO` log replayed on standard error at `out_lv`, in the ANSI mode `ansi` (each entry at

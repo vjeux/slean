@@ -45,7 +45,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
       build Lake runs after slean described the workspace must refresh its region archive; and
       `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
-      `lake update` and `lake resolve-deps` must run natively as Lake's own do.
+      `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
+      Lake's own do.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -3566,6 +3567,66 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake resolve-deps natively, as Lake's own (FR38)",
         rd_wrong.is_empty(),
         rd_wrong.join("\n\n"),
+    );
+    // 41. `lake translate-config` natively (spec 031 FR39), against Lake's own in a copy of the
+    // same workspace for each case: a `lakefile.lean` to TOML (the old configuration kept as
+    // `.bak`), to an output file, a `lakefile.toml` (`-f`) to Lean (Lean's pretty printer), and
+    // Lake's errors (no language, an unknown one, extra arguments, an existing output): the same
+    // exit code, output and files.
+    let tc = scratch.join("translate");
+    let _ = std::fs::remove_dir_all(&tc);
+    let tc_lean = "import Lake\nopen Lake DSL\n\npackage t where\n  version := v!\"0.1.0\"\n  leanOptions := #[⟨`pp.unicode.fun, true⟩]\n\nrequire a from git \"https://example.com/a\" @ \"main\"\n\n@[default_target]\nlean_lib T where\n  roots := #[`T]\n\nlean_exe hello where\n  root := `Main\n";
+    let tc_toml = "name = \"u\"\nversion = \"0.1.0\"\ndefaultTargets = [\"U\"]\n\n[leanOptions]\npp.unicode.fun = true\n\n[[require]]\nname = \"a\"\ngit = \"https://example.com/a\"\nrev = \"main\"\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_exe]]\nname = \"hello\"\nroot = \"Main\"\n";
+    let mut tc_wrong = Vec::new();
+    let tc_cases: &[(&str, &[&str])] = &[
+        ("toml", &["translate-config", "toml"]),
+        ("output file", &["translate-config", "toml", "out.toml"]),
+        (
+            "toml to lean",
+            &["translate-config", "lean", "-f", "u.toml"],
+        ),
+        ("no language", &["translate-config"]),
+        ("unknown language", &["translate-config", "yaml"]),
+        ("extra arguments", &["translate-config", "toml", "a", "b"]),
+        ("existing output", &["translate-config", "lean"]),
+    ];
+    for (i, (label, args)) in tc_cases.iter().enumerate() {
+        let (n, o) = (tc.join(format!("{i}")), tc.join(format!("{i}-own")));
+        for d in [&n, &o] {
+            self::write(&d.join("lakefile.lean"), tc_lean)?;
+            self::write(&d.join("u.toml"), tc_toml)?;
+        }
+        let rn = run_in(&n, &lake, args, &[native_env[0]])?;
+        let ro = run_in(
+            &o,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let (own, native) = (
+            o.to_string_lossy().to_string(),
+            n.to_string_lossy().to_string(),
+        );
+        let same = |s: &str| s.replace(&own, &native);
+        let files = |d: &Path| {
+            let mut t = tree_bytes(d);
+            t.retain(|k, _| !k.starts_with(".lake"));
+            t
+        };
+        if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err))
+            || files(&n) != files(&o)
+        {
+            tc_wrong.push(format!(
+                "{label}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
+            ));
+        }
+    }
+    step(
+        41,
+        "lake translate-config natively, as Lake's own (FR39)",
+        tc_wrong.is_empty(),
+        tc_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

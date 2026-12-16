@@ -43,6 +43,29 @@ pub trait InProcess: Sync {
         let _ = args;
         1
     }
+
+    /// spec 031 FR39: the root package of `lake <args>` (`loadPackage` of `mkLoadConfig`'s
+    /// configuration: `-d`, `-f`, `-K`; its log printed at `out_lv`, in the ANSI mode `ansi`) and
+    /// its configuration in the language `lang` (0 `lean`, 1 `toml`; `Package.mkConfigString`):
+    /// the package's configuration file and the text; `Err` when either failed (its errors
+    /// printed).
+    fn config_string(&self, root: &RootLoad, lang: u8) -> Result<(PathBuf, String), ()> {
+        let _ = (root, lang);
+        Err(())
+    }
+}
+
+/// spec 031 FR39: the root package to load (`LakeOptions.mkLoadConfig`).
+#[derive(Clone, Debug)]
+pub struct RootLoad {
+    /// The workspace directory (`-d`), resolved.
+    pub dir: PathBuf,
+    /// The configuration file relative to it (`-f`, else `lakefile`, its language detected).
+    pub config_file: String,
+    /// `-K`'s options (`lakeOpts`).
+    pub opts: Vec<(String, String)>,
+    pub out_lv: u8,
+    pub ansi: u8,
 }
 
 /// spec 031 FR34: a dependency to load (Lake/Load/Resolve.lean's `mkDepLoadConfig`).

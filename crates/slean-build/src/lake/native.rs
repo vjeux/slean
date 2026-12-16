@@ -227,6 +227,11 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(code);
     }
+    if inv.command.as_deref() == Some("translate-config") {
+        let code = super::translate::run(&mut inv)?;
+        log_native(args);
+        return Ok(code);
+    }
     if matches!(
         inv.command.as_deref(),
         Some("update" | "upgrade" | "resolve-deps")

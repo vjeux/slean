@@ -323,7 +323,7 @@ impl Logger {
     }
 
     /// `error msg`: logged, then the command fails (exit 1).
-    fn error(&self, msg: &str) -> i32 {
+    pub(super) fn error(&self, msg: &str) -> i32 {
         self.log(3, msg);
         1
     }
