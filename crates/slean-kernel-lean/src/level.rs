@@ -11,10 +11,10 @@ use lean_obj::Value as _;
 use std::sync::OnceLock;
 
 lean_obj::import! {
-    fn lean_level_hash(l: &Obj) -> u32 = "lean_level_hash";
-    fn lean_level_depth(l: &Obj) -> u32 = "lean_level_depth";
-    fn lean_level_has_mvar(l: &Obj) -> u8 = "lean_level_has_mvar";
-    fn lean_level_has_param(l: &Obj) -> u8 = "lean_level_has_param";
+    fn lean_level_hash(l: Obj) -> u32 = "lean_level_hash";
+    fn lean_level_depth(l: Obj) -> u32 = "lean_level_depth";
+    fn lean_level_has_mvar(l: Obj) -> u8 = "lean_level_has_mvar";
+    fn lean_level_has_param(l: Obj) -> u8 = "lean_level_has_param";
     fn lean_level_mk_zero(u: Obj) -> Obj = "lean_level_mk_zero";
     fn lean_level_mk_succ(l: Obj) -> Obj = "lean_level_mk_succ";
     fn lean_level_mk_param(n: Obj) -> Obj = "lean_level_mk_param";
@@ -99,10 +99,10 @@ fn zero_data() -> u64 {
         let z = Obj::boxed(0);
         // Lean's `Level` accessors on the scalar `Level.zero`; they allocate nothing.
         let (h, d, m, p) = (
-            lean_level_hash(&z),
-            lean_level_depth(&z),
-            lean_level_has_mvar(&z),
-            lean_level_has_param(&z),
+            lean_level_hash(z.clone()),
+            lean_level_depth(z.clone()),
+            lean_level_has_mvar(z.clone()),
+            lean_level_has_param(z.clone()),
         );
         // `lean_level_mk_data`'s layout: hash, then the flags at bits 32 and 33, the depth from
         // bit 40.

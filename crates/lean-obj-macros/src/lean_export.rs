@@ -52,7 +52,7 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     })
 }
 
-/// `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; }`.
+/// `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; export "D" = ::krate::f; }`.
 pub(crate) struct PortsTable;
 
 impl Parse for PortsTable {
@@ -68,10 +68,22 @@ impl Parse for PortsTable {
                     input.parse::<Token![=]>()?;
                     input.parse::<LitStr>()?;
                 }
+                // Another crate's `#[lean_export]` function, of a module this crate swaps.
+                "export" => {
+                    input.parse::<LitStr>()?;
+                    input.parse::<Token![=]>()?;
+                    let p: syn::Path = input.parse()?;
+                    if p.leading_colon.is_none() {
+                        return Err(syn::Error::new_spanned(
+                            p,
+                            "an `export` names another crate's function: `::crate::path::f`",
+                        ));
+                    }
+                }
                 w => {
                     return Err(syn::Error::new(
                         k.span(),
-                        format!("`{w}`: expected `module`, `owns` or `unreferenced`"),
+                        format!("`{w}`: expected `module`, `owns`, `unreferenced` or `export`"),
                     ));
                 }
             }

@@ -30,7 +30,7 @@ lean_obj::import! {
     /// `Lean.Linter.getAllCodeQualityEntries env`
     fn get_all_code_quality_entries(env: &Obj) -> Obj = "l_Lean_Linter_getAllCodeQualityEntries";
     /// `Lean.LeanOptions.ofArray`
-    fn lean_options_of_array(opts: Obj) -> Obj = "l_Lean_LeanOptions_ofArray";
+    fn lean_options_of_array(opts: &Obj) -> Obj = "l_Lean_LeanOptions_ofArray";
     /// `Lean.Core.CoreM.toIO x ctx s`: the result and the final state, an exception as a user
     /// error.
     fn core_m_to_io(x: Obj, ctx: Obj, s: Obj) -> Result<Obj, IoError> = "l_Lean_Core_CoreM_toIO___redArg";
@@ -184,7 +184,7 @@ pub fn lean_opt_overrides(args: &Obj) -> Obj {
         let value = Obj::new_ctor(1, [], 1).u8(0, 0).finish();
         base.push(Obj::new_ctor(0, [n.into_obj(), value], 0).finish());
     }
-    lean_options_of_array(LArray::from_vec(base).into_obj())
+    lean_options_of_array(&LArray::from_vec(base).into_obj())
 }
 
 /// `Lake.BuiltinLint.collectTextLints env pkgRoot` (private): the recorded text-linter entries of

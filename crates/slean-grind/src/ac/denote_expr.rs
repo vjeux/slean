@@ -16,8 +16,8 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     // `outOfBounds` and `PersistentArray.get!` (`vars[x]!` with `instInhabitedExpr`).
-    fn out_of_bounds(inh: Obj) -> Expr = "l_outOfBounds___redArg"(inh);
-    fn pa_get_bang(inh: Obj, pa: Obj, i: Obj) -> Expr = "l_Lean_PersistentArray_get_x21___redArg"(inh, pa, i);
+    fn out_of_bounds(inh: &Obj) -> Expr = "l_outOfBounds___redArg"(inh);
+    fn pa_get_bang(inh: &Obj, pa: &Obj, i: &Obj) -> Expr = "l_Lean_PersistentArray_get_x21___redArg"(inh, pa, i);
 }
 
 lean_obj::global! {
@@ -42,12 +42,12 @@ pub(crate) fn vars_get_bang(vars: &Obj, x: &Nat) -> Expr {
     let size = PersistentArray::<Obj>::cast_ref(vars).size();
     if x < size {
         pa_get_bang(
-            INST_INHABITED_EXPR.get().clone(),
-            vars.clone(),
-            x.clone().into_obj(),
+            INST_INHABITED_EXPR.get(),
+            vars,
+            &x.clone().into_obj(),
         )
     } else {
-        out_of_bounds(INST_INHABITED_EXPR.get().clone())
+        out_of_bounds(INST_INHABITED_EXPR.get())
     }
 }
 

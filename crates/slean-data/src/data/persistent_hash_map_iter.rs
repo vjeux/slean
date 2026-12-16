@@ -21,8 +21,8 @@ type PEntry = Entry<Obj, Obj, PNode>;
 
 lean_obj::import! {
     fn array_to_subarray(a: Obj, start: Obj, stop: Obj) -> Obj = "l_Array_toSubarray___redArg";
-    fn subarray_drop(s: Obj, n: Obj) -> Obj = "l_Subarray_drop___redArg";
-    fn subarray_get(s: Obj, i: Obj) -> Obj = "l_Subarray_get___redArg";
+    fn subarray_drop(s: Obj, n: &Obj) -> Obj = "l_Subarray_drop___redArg";
+    fn subarray_get(s: &Obj, i: &Obj) -> Obj = "l_Subarray_get___redArg";
 }
 
 /// `as.toSubarray`: all of `as`.
@@ -84,8 +84,8 @@ fn step_obj(it: Obj) -> Obj {
         if subarray_size(es).is_zero() {
             return skip_step(rest);
         }
-        let next = Obj::new_ctor(1, [subarray_drop(es.clone(), one), rest], 0).finish();
-        let e = subarray_get(es.clone(), zero);
+        let next = Obj::new_ctor(1, [subarray_drop(es.clone(), &one), rest], 0).finish();
+        let e = subarray_get(es, &zero);
         match e.ctor() {
             None => skip_step(next),
             Some(c) if c.tag() == 0 => {
@@ -105,17 +105,15 @@ fn step_obj(it: Obj) -> Obj {
         let next = Obj::new_ctor(
             2,
             [
-                subarray_drop(keys.clone(), one.clone()),
-                subarray_drop(vals.clone(), one),
+                subarray_drop(keys.clone(), &one),
+                subarray_drop(vals.clone(), &one),
                 rest,
             ],
             0,
         )
         .finish();
-        let pair = lean_types::Prod::<Obj, Obj>::new(
-            subarray_get(keys.clone(), zero.clone()),
-            subarray_get(vals.clone(), zero),
-        );
+        let pair =
+            lean_types::Prod::<Obj, Obj>::new(subarray_get(keys, &zero), subarray_get(vals, &zero));
         yield_step(next, pair.into_obj())
     }
 }

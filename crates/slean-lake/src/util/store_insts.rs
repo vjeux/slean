@@ -30,8 +30,8 @@ fn pure(monad: &Obj, x: Obj) -> Obj {
 }
 
 lean_obj::import! {
-    fn tree_const_get(cmp: Obj, m: &Obj, k: &Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___redArg";
-    fn tree_get(cmp: Obj, m: &Obj, k: &Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_get_x3f___redArg";
+    fn tree_const_get(cmp: Obj, m: Obj, k: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___redArg";
+    fn tree_get(cmp: Obj, m: Obj, k: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_get_x3f___redArg";
     fn tree_insert(cmp: Obj, k: Obj, v: Obj, m: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_insert___redArg";
     fn rb_array_insert(cmp: Obj, a: Obj, k: Obj, v: Obj) -> Obj = "l_Lake_RBArray_insert___redArg";
     pap fn modify_get_pap(e1: Obj, e2: Obj, e3: Obj, r: Obj, f: Obj) -> Closure = "l_ST_Prim_Ref_modifyGetUnsafe___boxed" / 6;
@@ -133,7 +133,7 @@ pub fn inst_rb_array_state_t(cmp: Obj, monad: lean_types::init::prelude::Monad<O
 
 /// Its `fetch? k`: `(m.find? k, m)` (the array's map, `RBArray`'s field 0).
 pub fn inst_rb_array_state_t_lam_0(monad: Obj, cmp: Obj, k: Obj, s: Obj) -> Obj {
-    let r = tree_const_get(cmp, &field(&s, 0), &k);
+    let r = tree_const_get(cmp, field(&s, 0), k);
     pure(&monad, pair(r, s))
 }
 
@@ -158,7 +158,7 @@ pub fn inst_rb_array_state_ref_t(
 
 /// `fun m => (m.find? k, m)`.
 pub fn inst_rb_array_state_ref_t_lam_0(cmp: Obj, k: Obj, s: Obj) -> Obj {
-    let r = tree_const_get(cmp, &field(&s, 0), &k);
+    let r = tree_const_get(cmp, field(&s, 0), k);
     pair(r, s)
 }
 
@@ -188,7 +188,7 @@ pub fn inst_tree_state_t(cmp: Obj, monad: lean_types::init::prelude::Monad<Obj>)
 
 /// Its `fetch? k`: `modifyGet fun m => (m.get? k, m)`.
 pub fn inst_tree_state_t_lam_0(monad: Obj, cmp: Obj, k: Obj, s: Obj) -> Obj {
-    let r = tree_get(cmp, &s, &k);
+    let r = tree_get(cmp, s.clone(), k);
     pure(&monad, pair(r, s))
 }
 
@@ -213,7 +213,7 @@ pub fn inst_tree_state_ref_t(
 
 /// `fun m => (m.get? k, m)`.
 pub fn inst_tree_state_ref_t_lam_0(cmp: Obj, k: Obj, s: Obj) -> Obj {
-    let r = tree_get(cmp, &s, &k);
+    let r = tree_get(cmp, s.clone(), k);
     pair(r, s)
 }
 

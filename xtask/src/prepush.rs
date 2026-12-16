@@ -582,6 +582,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 FR20: verify every crate's ports.txt has no stale marks or overridden perf holds.
     eprintln!("pre-push: ports-check");
     crate::ports_check::run(std::iter::empty())?;
+    // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR (seconds).
+    eprintln!("pre-push: abi-verify");
+    crate::lean_export::verify_cmd(std::iter::empty())?;
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.

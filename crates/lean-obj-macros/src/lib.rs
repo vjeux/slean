@@ -7,143 +7,10 @@
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
-use syn::parse::{Parse, ParseStream};
-use syn::punctuated::Punctuated;
-use syn::{
-    Attribute, FnArg, GenericParam, Ident, LitInt, LitStr, Pat, ReturnType, Signature, Token, Type,
-    Visibility, parenthesized,
-};
+use syn::{FnArg, GenericParam, Ident, Pat, ReturnType, Type};
 
-/// One argument of the compiled function's C call, in compiled order.
-enum CArg {
-    /// A parameter of the Rust signature, by name.
-    Own(Ident),
-    /// An erased argument: `box(0)`.
-    Erased,
-    /// A monad handle's trailing arguments: `m..N`, optionally `owned(i, ..)` for the slots the
-    /// callee takes owned (the rest are borrowed, `@&`) and `scalar(i, ..)` for the slots it takes
-    /// as an unboxed `uint8_t` (a scalar reader's value: `ScalarReaderLayer`). `value`: a
-    /// value-state handle (`MacroM`, spec 016 FR33): its context, then its state moved out for
-    /// the call, which returns an `EStateM.Result` whose state goes back into the handle.
-    Slots {
-        handle: Ident,
-        count: usize,
-        owned: Vec<usize>,
-        scalar: Vec<usize>,
-        value: bool,
-    },
-}
-
-impl Parse for CArg {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        if input.peek(Token![_]) {
-            input.parse::<Token![_]>()?;
-            return Ok(CArg::Erased);
-        }
-        let name: Ident = input.parse()?;
-        if !input.peek(Token![..]) {
-            return Ok(CArg::Own(name));
-        }
-        input.parse::<Token![..]>()?;
-        let count: LitInt = input.parse()?;
-        let mut owned = Vec::new();
-        let mut scalar = Vec::new();
-        let mut value = false;
-        while input.peek(Ident) {
-            let kw: Ident = input.parse()?;
-            if kw == "value" {
-                value = true;
-                continue;
-            }
-            let list = if kw == "owned" {
-                &mut owned
-            } else if kw == "scalar" {
-                &mut scalar
-            } else {
-                return Err(syn::Error::new(
-                    kw.span(),
-                    "expected `owned(...)`, `scalar(...)` or `value`",
-                ));
-            };
-            let inner;
-            parenthesized!(inner in input);
-            for i in Punctuated::<LitInt, Token![,]>::parse_terminated(&inner)? {
-                list.push(i.base10_parse()?);
-            }
-        }
-        Ok(CArg::Slots {
-            handle: name,
-            count: count.base10_parse()?,
-            owned,
-            scalar,
-            value,
-        })
-    }
-}
-
-/// `pub fn name(params) -> R = "symbol"(c args);`, the C argument list optional (then the
-/// parameters in order); or `pub pap fn name(params) -> Closure = "symbol" / arity;`, the closure
-/// of a partial application of `symbol` (of `arity` object parameters) over the parameters.
-struct Import {
-    attrs: Vec<Attribute>,
-    vis: Visibility,
-    sig: Signature,
-    symbol: LitStr,
-    call: Option<Vec<CArg>>,
-    pap: Option<syn::LitInt>,
-}
-
-impl Parse for Import {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let attrs = input.call(Attribute::parse_outer)?;
-        let vis = input.parse()?;
-        let is_pap = input.peek(syn::Ident) && input.fork().parse::<syn::Ident>()? == "pap";
-        if is_pap {
-            input.parse::<syn::Ident>()?;
-        }
-        let sig: Signature = input.parse()?;
-        input.parse::<Token![=]>()?;
-        let symbol = input.parse()?;
-        let pap = if is_pap {
-            input.parse::<Token![/]>()?;
-            Some(input.parse()?)
-        } else {
-            None
-        };
-        let call = if !is_pap && input.peek(syn::token::Paren) {
-            let inner;
-            parenthesized!(inner in input);
-            Some(
-                Punctuated::<CArg, Token![,]>::parse_terminated(&inner)?
-                    .into_iter()
-                    .collect(),
-            )
-        } else {
-            None
-        };
-        input.parse::<Token![;]>()?;
-        Ok(Import {
-            attrs,
-            vis,
-            sig,
-            symbol,
-            call,
-            pap,
-        })
-    }
-}
-
-struct Imports(Vec<Import>);
-
-impl Parse for Imports {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut items = Vec::new();
-        while !input.is_empty() {
-            items.push(input.parse()?);
-        }
-        Ok(Imports(items))
-    }
-}
+// The grammar of `import!` (shared with xtask's abi-verify, spec 016 FR70).
+use lean_export_abi::import::{CArg, Import, Imports};
 
 /// Whether `ty` mentions one of the generic type parameters `generics`: its C type is then an
 /// object pointer (a polymorphic value is always boxed), since a foreign declaration cannot name
@@ -267,7 +134,7 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
             .ok_or_else(|| syn::Error::new(name.span(), "not a parameter"))
     };
     let call: Vec<CArg> = match call {
-        Some(c) => c.iter().map(clone_carg).collect(),
+        Some(c) => c.clone(),
         None => params.iter().map(|(n, _)| CArg::Own(n.clone())).collect(),
     };
     let obj = quote!(*mut ::lean_obj::ffi::lean_object);
@@ -476,26 +343,6 @@ fn expand(item: &Import) -> syn::Result<Tokens> {
     })
 }
 
-fn clone_carg(a: &CArg) -> CArg {
-    match a {
-        CArg::Own(n) => CArg::Own(n.clone()),
-        CArg::Erased => CArg::Erased,
-        CArg::Slots {
-            handle,
-            count,
-            owned,
-            scalar,
-            value,
-        } => CArg::Slots {
-            handle: handle.clone(),
-            count: *count,
-            owned: owned.clone(),
-            scalar: scalar.clone(),
-            value: *value,
-        },
-    }
-}
-
 /// Calls into compiled Lean (tier-2 glue). Each item is the safe Rust signature of a compiled
 /// declaration, its C symbol and, when it differs from the parameters in order, its C argument
 /// list in compiled order: parameter names, `_` for an erased argument (`box(0)`), and `m..N`
@@ -542,9 +389,11 @@ pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// spec 016 FR67: `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; }`, the
-/// lines of a crate's port list that name no function (a module swapped whole, a module owned, a
-/// declaration no compiled code references), read by xtask; expands to nothing.
+/// spec 016 FR67: `lean_ports! { module "M"; owns "M"; unreferenced "D" = "reason"; export "D" =
+/// ::krate::path::f; }`, the lines of a crate's port list that name no function of its own (a
+/// module swapped whole, a module owned, a declaration no compiled code references, another
+/// crate's `#[lean_export]` function of a module this crate swaps), read by xtask; expands to
+/// nothing.
 #[proc_macro]
 pub fn lean_ports(input: TokenStream) -> TokenStream {
     match syn::parse::<lean_export::PortsTable>(input) {

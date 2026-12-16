@@ -81,7 +81,7 @@ fn profileit_io<T: Value>(
 
 lean_obj::import! {
     /// `Lean.withImporting act` (`IO`): `act` with the importing flag set.
-    fn with_importing_raw(a: Obj, act: Obj) -> Obj = "l_Lean_withImporting___boxed";
+    fn with_importing_raw(a: Obj, act: Obj) -> Obj = "l_Lean_withImporting___boxed"(a, act, _);
 }
 
 /// `withImporting act`.

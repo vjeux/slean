@@ -28,7 +28,7 @@ lean_obj::import! {
     /// `compare` on `SystemTime` (`Ordering`: lt 0, eq 1, gt 2).
     fn system_time_ord(a: &Obj, b: &Obj) -> u8 = "l_IO_FS_instOrdSystemTime_ord";
     /// `SystemTime`'s `Repr` (the precedence is unused).
-    fn system_time_repr(t: Obj) -> Obj = "l_IO_FS_instReprSystemTime_repr___redArg";
+    fn system_time_repr(t: &Obj) -> Obj = "l_IO_FS_instReprSystemTime_repr___redArg";
     /// `FilePath.pathExists` (`BaseIO`).
     pap fn path_exists_pap() -> Closure = "l_System_FilePath_pathExists___boxed" / 2;
     /// `computeBinFileHash` (`IO`).
@@ -223,7 +223,7 @@ pub fn mtime_repr_aux_1(
     t: &impl Value,
     _prec: &lean_obj::Nat,
 ) -> lean_types::init::data::format::basic::Format {
-    Value::from_obj(system_time_repr(t.as_obj().clone()))
+    Value::from_obj(system_time_repr(t.as_obj()))
 }
 
 /// `Lake.MTime.instMin._lam_0` (`minOfLe`).

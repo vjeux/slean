@@ -115,7 +115,7 @@ mod check_goal_imports {
         /// `Lean.Meta.CheckTactic.matchCheckGoalType stx goalType`: `(val, type, u)`.
         pub fn match_check_goal_type(
             m: &mut lean_types::monad::MetaM<'_>,
-            stx: lean_types::init::prelude::Syntax,
+            stx: &lean_types::init::prelude::Syntax,
             goal_type: lean_types::lean::expr::Expr,
         ) -> core::result::Result<
             lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::level::Level>>,
@@ -288,11 +288,8 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                 [next] => {
                     let goal_ty =
                         slean_meta::tactic_util::exports::get_type(m.inner_mut(), next.clone())?;
-                    let p = check_goal_imports::match_check_goal_type(
-                        m.inner_mut(),
-                        stx.clone(),
-                        goal_ty,
-                    )?;
+                    let p =
+                        check_goal_imports::match_check_goal_type(m.inner_mut(), &stx, goal_ty)?;
                     let val = p.fst().clone();
                     let eq = m.inner_mut().with_reducible(|mm| {
                         slean_meta::meta_basic::exports::is_expr_def_eq(
@@ -396,8 +393,7 @@ pub fn elab_check_tactic_failure(
                            g: &lean_types::lean::expr::MVarId|
              -> TermResult<MessageData> {
                 let goal_ty = slean_meta::tactic_util::exports::get_type(m.inner_mut(), g.clone())?;
-                let p =
-                    check_goal_imports::match_check_goal_type(m.inner_mut(), stx.clone(), goal_ty)?;
+                let p = check_goal_imports::match_check_goal_type(m.inner_mut(), &stx, goal_ty)?;
                 Ok(slean_data::vocab::message_format::indent_expr_port(
                     p.fst().clone(),
                 ))

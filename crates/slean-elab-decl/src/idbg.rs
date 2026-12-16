@@ -1037,7 +1037,7 @@ lean_obj::import! {
     /// `IO.wait task` (a `BaseIO` value).
     fn io_wait(t: Obj) -> Obj = "lean_io_wait"(t, _);
     /// `IO.sleep ms`.
-    fn io_sleep(ms: u32) -> Obj = "l_IO_sleep"(ms, _);
+    fn io_sleep(ms: u32) -> Obj = "l_IO_sleep"(ms);
 }
 
 /// `Std.Net.IPv4Addr.ofParts a b c d` (Std/Net/Addr.lean): `{ octets := #v[a, b, c, d] }`.

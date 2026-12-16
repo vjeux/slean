@@ -798,7 +798,7 @@ pub mod misc2 {
 
     lean_obj::import! {
         pap fn lift_lam_0_pap(ctx: Obj, lift: Obj) -> Closure = "l_Lean_instAddMessageContextOfMonadLift___redArg___lam__0" / 3;
-        fn persistent_array_for_m(inst_monad: Obj, t: Obj, f: Obj, i: Obj) -> Obj = "l_Lean_PersistentArray_forM___redArg";
+        fn persistent_array_for_m(inst_monad: Obj, t: Obj, f: Obj, i: &Obj) -> Obj = "l_Lean_PersistentArray_forM___redArg";
     }
 
     /// `instAddMessageContextOfMonadLift`: `⟨fun msg => liftM (addMessageContext msg)⟩`.
@@ -825,7 +825,7 @@ pub mod misc2 {
             inst_monad.into_obj(),
             log.unreported().clone().into_obj(),
             f,
-            Nat::small(0).into_obj(),
+            &Nat::small(0).into_obj(),
         )
     }
 

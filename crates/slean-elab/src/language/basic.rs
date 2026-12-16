@@ -602,7 +602,7 @@ mod leftover_paps {
             "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
         /// `SnapshotTask.cancelRec._redArg._lam_0 inst` (the recursion at `SnapshotTree`).
         pub pap fn cancel_rec_lam_0(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0___boxed" / 3;
+            "l_Lean_Language_SnapshotTask_cancelRec___redArg___lam__0___boxed" / 4;
         /// `SnapshotTask.cancelRec._redArg._lam_1 inst instMonadBaseIO rec`: the children's
         /// cancellation once the task's snapshot is there.
         pub pap fn cancel_rec_lam_1(inst: lean_obj::Obj, monad: lean_obj::Obj, rec: lean_obj::Obj) -> lean_obj::closure::Closure =

@@ -504,10 +504,10 @@ const LEVEL_KINDS: [LevelKind; 6] = [
 // Lean's exported `Level` accessors (`src/Lean/Level.lean`), for `Level.zero`, which is a
 // boxed scalar without a stored data word.
 lean_obj::import! {
-    fn lean_level_hash(l: &Level) -> u32 = "lean_level_hash";
-    fn lean_level_depth(l: &Level) -> u32 = "lean_level_depth";
-    fn lean_level_has_mvar(l: &Level) -> bool = "lean_level_has_mvar";
-    fn lean_level_has_param(l: &Level) -> bool = "lean_level_has_param";
+    fn lean_level_hash(l: Level) -> u32 = "lean_level_hash";
+    fn lean_level_depth(l: Level) -> u32 = "lean_level_depth";
+    fn lean_level_has_mvar(l: Level) -> bool = "lean_level_has_mvar";
+    fn lean_level_has_param(l: Level) -> bool = "lean_level_has_param";
 }
 
 /// C++ `level`'s accessors.
@@ -547,10 +547,10 @@ fn zero_data() -> (u32, u32, bool, bool) {
         let zero = ObjRef::boxed(0);
         let z = Level::cast_ref(&zero);
         (
-            lean_level_hash(z),
-            lean_level_depth(z),
-            lean_level_has_mvar(z),
-            lean_level_has_param(z),
+            lean_level_hash(z.clone()),
+            lean_level_depth(z.clone()),
+            lean_level_has_mvar(z.clone()),
+            lean_level_has_param(z.clone()),
         )
     })
 }

@@ -14,9 +14,9 @@ lean_obj::import! {
     /// `Std.Tactic.BVDecide.BVExpr.un._override`
     pub fn l_Std_Tactic_BVDecide_BVExpr_un___override(w: lean_obj::Obj, op: lean_obj::Obj, operand: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_un___override";
     /// `Std.Tactic.BVDecide.BVExpr.append._override`
-    pub fn l_Std_Tactic_BVDecide_BVExpr_append___override(l: lean_obj::Obj, r: lean_obj::Obj, w: lean_obj::Obj, lhs: lean_obj::Obj, rhs: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_append___override";
+    pub fn l_Std_Tactic_BVDecide_BVExpr_append___override(l: lean_obj::Obj, r: lean_obj::Obj, w: lean_obj::Obj, lhs: lean_obj::Obj, rhs: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_append___override"(l, r, w, lhs, rhs, _);
     /// `Std.Tactic.BVDecide.BVExpr.replicate._override`
-    pub fn l_Std_Tactic_BVDecide_BVExpr_replicate___override(w: lean_obj::Obj, w_prime: lean_obj::Obj, n: lean_obj::Obj, expr: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_replicate___override";
+    pub fn l_Std_Tactic_BVDecide_BVExpr_replicate___override(w: lean_obj::Obj, w_prime: lean_obj::Obj, n: lean_obj::Obj, expr: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_replicate___override"(w, w_prime, n, expr, _);
     /// `Std.Tactic.BVDecide.BVExpr.shiftLeft._override`
     pub fn l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override(m: lean_obj::Obj, n: lean_obj::Obj, lhs: lean_obj::Obj, rhs: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Tactic_BVDecide_BVExpr_shiftLeft___override";
     /// `Std.Tactic.BVDecide.BVExpr.shiftRight._override`

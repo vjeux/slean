@@ -71,7 +71,7 @@ lean_obj::import! {
     /// `Pass.init`'s `run` (its lambda; its first argument is unused).
     pap fn init_run_pap(x: Obj) -> Closure = "l_Lean_Compiler_LCNF_Pass_init___lam__0___boxed" / 7;
     /// `Pass.trace`'s `run` (`pure`, its lambda).
-    pap fn trace_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_trace___lam__0___boxed" / 5;
+    pap fn trace_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_trace___lam__0___boxed" / 6;
     /// `Pass.saveBase`'s `run` (its lambda).
     pap fn save_base_run_pap() -> Closure = "l_Lean_Compiler_LCNF_Pass_saveBase___lam__0___boxed" / 6;
     /// `Pass.saveMono`'s `run` (its lambda).

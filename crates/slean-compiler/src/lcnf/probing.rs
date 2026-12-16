@@ -23,7 +23,7 @@ lean_obj::import! {
     /// `Array.qsort as lt lo hi`.
     fn array_qsort(as_: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj = "l_Array_qsort___redArg";
     /// `Std.HashMap.emptyWithCapacity capacity`.
-    fn hash_map_empty_with_capacity(capacity: Obj) -> Obj = "l_Std_HashMap_emptyWithCapacity___redArg";
+    fn hash_map_empty_with_capacity(capacity: &Obj) -> Obj = "l_Std_HashMap_emptyWithCapacity___redArg";
     /// `Std.DHashMap.Internal.Raw₀.Const.get? m a` over `BEq` and `Hashable` instances.
     fn hash_map_get_q(beq: Obj, hash: Obj, m: &Obj, a: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg";
     /// `Std.DHashMap.Internal.Raw₀.insert m a b` over `BEq` and `Hashable` instances.
@@ -133,7 +133,7 @@ pub fn count_unique(
     data: LArray<Obj>,
 ) -> Res<LArray<Prod<Obj, Nat>>> {
     let (beq, hash) = (beq.into_obj(), hash.into_obj());
-    let mut map = hash_map_empty_with_capacity(Nat::from_u64(data.len() as u64).into_obj());
+    let mut map = hash_map_empty_with_capacity(&Nat::from_u64(data.len() as u64).into_obj());
     for d in data.iter() {
         let count = match hash_map_get_q(beq.clone(), hash.clone(), &map, d.clone()).ctor() {
             Some(c) => Nat::cast_ref(c.field(0)).add(&Nat::from_u64(1)),

@@ -12,6 +12,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod import;
+
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
 use std::fmt::Write as _;

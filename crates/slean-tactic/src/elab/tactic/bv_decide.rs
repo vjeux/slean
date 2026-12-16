@@ -867,7 +867,7 @@ pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticRes
 lean_obj::import! {
     /// `LRAT.trim proof` (Lean.Meta.Tactic.BVDecide.LRAT.Trim).
     fn lrat_trim(
-        proof: LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
+        proof: &LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
     ) -> lean_types::init::prelude::Except<
         LString,
         LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
@@ -1011,7 +1011,7 @@ pub fn eval_bv_trace(
             lean_calls::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(ctx.lrat_path()) // lean-calls: spec 036 FR4 (v4.35 held)
         });
         let proof = lift_io_grind(g, proof)?;
-        let trimmed = match lrat_trim(proof).view() {
+        let trimmed = match lrat_trim(&proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
             lean_types::init::prelude::ExceptView::Error { a0 } => {
                 Err(slean_init::system::init::system::io_error::user_error(a0.clone()))

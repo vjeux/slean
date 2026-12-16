@@ -1614,7 +1614,7 @@ pub mod lctx_inst {
     use lean_types::lean::metavar_context::MonadMCtx;
 
     lean_obj::import! {
-        fn local_context_fold_l_m(inst_monad: Obj, lctx: Obj, f: Obj, init: Obj, start: Obj) -> Obj = "l_Lean_LocalContext_foldlM___redArg";
+        fn local_context_fold_l_m(inst_monad: Obj, lctx: Obj, f: Obj, init: Obj, start: &Obj) -> Obj = "l_Lean_LocalContext_foldlM___redArg";
         fn inst_inhabited_of_monad(inst_monad: Obj, x: Obj) -> Obj = "l_instInhabitedOfMonad___redArg";
         pap fn quick_cmp_pap() -> Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
         pap fn lam_0_pap(cmp: Obj, aux: Obj, fvar_id: Obj, acc: Obj, user_name: Obj, pure: Obj, inh: Obj) -> Closure = "l_Lean_instantiateLCtxMVars___redArg___lam__0___boxed" / 8;
@@ -1675,7 +1675,7 @@ pub mod lctx_inst {
             lctx.into_obj(),
             f.into_obj(),
             EMPTY_LCTX.get().clone().into_obj(),
-            Nat::small(0).into_obj(),
+            &Nat::small(0).into_obj(),
         )
     }
 
@@ -2676,7 +2676,7 @@ pub mod level_mvar_to_param_insts {
         pap fn hash_pap() -> Closure = "l_Lean_ExprStructEq_hash___boxed" / 1;
         pap fn cache_lam_0_pap(beq: Obj, hash: Obj) -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__0___boxed" / 5;
         pap fn cache_lam_1_pap(beq: Obj, hash: Obj) -> Closure = "l_Lean_MetavarContext_LevelMVarToParam_instMonadCacheExprStructEqExprM___lam__1___boxed" / 6;
-        fn hash_map_get_q(beq: Obj, hash: Obj, m: Obj, k: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg";
+        fn hash_map_get_q(beq: Obj, hash: Obj, m: &Obj, k: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___redArg";
         fn hash_map_insert(beq: Obj, hash: Obj, m: Obj, k: Obj, v: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
     }
 
@@ -2762,7 +2762,7 @@ pub mod level_mvar_to_param_insts {
         /// `findCached? key`: `(st.cache.get? key, st)`.
         pub fn lmp_cache_lam_0(beq: Obj, hash: Obj, key: Obj, _ctx: &Obj, st: Obj) -> Obj {
             let cache = st.ctor().expect("LevelMVarToParam.State").field(3).clone();
-            pair(hash_map_get_q(beq, hash, cache, key), st)
+            pair(hash_map_get_q(beq, hash, &cache, key), st)
         }
         /// `cache key val`: `((), { st with cache := st.cache.insert key val })`.
         pub fn lmp_cache_lam_1(

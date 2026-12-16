@@ -470,7 +470,7 @@ lean_obj::import! {
     pap fn prod_repr_pap(alpha: Obj, beta: Obj, inst_a: Obj, inst_b: Obj) -> Closure = "l_Prod_repr___boxed" / 6;
     pap fn inst_repr_tuple_of_repr_pap(inst: Obj) -> Closure = "l_instReprTupleOfRepr___redArg___lam__0" / 3;
     fn list_repr(inst: Obj, l: Obj) -> Obj = "l_List_repr___redArg";
-    fn repr_add_app_paren(f: Obj, prec: Obj) -> Obj = "l_Repr_addAppParen";
+    fn repr_add_app_paren(f: Obj, prec: &Obj) -> Obj = "l_Repr_addAppParen";
 }
 /// `instance [Repr α] [Repr β] : Repr (RBMap α β cmp)`: `Repr.addAppParen ("Lean.rbmapOf " ++
 /// repr m.toList) prec`, the pairs' instance `Prod.repr` over `instReprTupleOfRepr` as compiled
@@ -491,7 +491,7 @@ pub fn inst_repr(
                 list.into_obj(),
             )),
         );
-        repr_add_app_paren(fmt.into_obj(), args[1].clone())
+        repr_add_app_paren(fmt.into_obj(), &args[1])
     })
     .into_obj()
 }

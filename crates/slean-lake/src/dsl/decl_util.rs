@@ -31,7 +31,7 @@ lean_obj::import! {
     /// `Lean.mkIdentFrom`
     fn mk_ident_from(src: &Syntax, val: Name, canonical: bool) -> Syntax = "l_Lean_mkIdentFrom";
     /// `Lean.TSyntax.getString`
-    fn tsyntax_get_string(stx: Syntax) -> LString = "l_Lean_TSyntax_getString";
+    fn tsyntax_get_string(stx: &Syntax) -> LString = "l_Lean_TSyntax_getString";
     /// `Lean.TSyntax.getId`
     pub(crate) fn tsyntax_get_id(stx: &Syntax) -> Name = "l_Lean_TSyntax_getId";
     /// `Lean.Syntax.getHeadInfo`
@@ -91,7 +91,7 @@ pub(crate) fn expand_ident_or_str_as_ident_s(stx: Syntax) -> Syntax {
     }
     if quote::is_of_kind(&x, &name("str")) {
         use lean_types::init::prelude::NameApi;
-        let s = tsyntax_get_string(x.clone());
+        let s = tsyntax_get_string(&x);
         return mk_ident_from(&x, Name::str(Name::anonymous(), s), false);
     }
     Syntax::missing()

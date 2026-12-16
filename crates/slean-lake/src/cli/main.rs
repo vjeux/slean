@@ -2653,7 +2653,7 @@ fn lake_lint_cmd(c: &mut Cli) -> R<()> {
 
 lean_obj::import! {
     /// `Lake.CacheMap.load file platformIndependent` (`LogIO`)
-    fn cache_map_load(file: Obj, platform_independent: Obj, log: Obj) -> Obj = "l_Lake_CacheMap_load___boxed";
+    fn cache_map_load(file: Obj, platform_independent: Obj, log: Obj) -> Obj = "l_Lake_CacheMap_load___boxed"(file, platform_independent, log, _);
     /// `Lake.Cache.writeMap cache scope map service? remoteScope? overwrite`
     fn cache_write_map(cache: Obj, scope: Obj, map: &Obj, service: Obj, remote_scope: Obj, overwrite: u8) -> Result<Obj, IoError> = "l_Lake_Cache_writeMap";
 }

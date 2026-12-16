@@ -83,7 +83,7 @@ fn get_const_info(
 lean_obj::import! {
     fn get_other_decl_base_type(m: &mut CoreM<'_>, n: Name, us: lean_types::List<lean_types::lean::level::Level>) -> Result<lean_types::lean::expr::Expr, Exception> =
         "l_Lean_Compiler_LCNF_getOtherDeclBaseType"(n, us, m..2);
-    fn map_decl_ext_insert(ext: &MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>, allow_overwrite: bool) -> lean_types::lean::environment::LeanEnvironment =
+    fn map_decl_ext_insert(ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>, allow_overwrite: bool) -> lean_types::lean::environment::LeanEnvironment =
         "l_Lean_MapDeclarationExtension_insert"(_, ext, env, n, v, allow_overwrite);
 }
 
@@ -268,7 +268,7 @@ pub fn set_has_trivial_structure_q(
     };
     let ext = info_ext.clone();
     let n = decl_name.clone();
-    m.modify_env(move |env| map_decl_ext_insert(&ext, env, n, v, false));
+    m.modify_env(move |env| map_decl_ext_insert(ext.clone(), env, n, v, false));
     Ok(())
 }
 

@@ -321,7 +321,7 @@ lean_obj::import! {
     pub pap fn state_ref_t_lam_1_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
         "l_Lean_Compiler_LCNF_instMonadCodeBindStateRefT_x27OfSTWorld___redArg___lam__1___boxed" / 5;
     pub pap fn compiler_m_code_bind_pap() -> lean_obj::closure::Closure =
-        "l_Lean_Compiler_LCNF_CompilerM_codeBind___boxed" / 6;
+        "l_Lean_Compiler_LCNF_CompilerM_codeBind___boxed" / 8;
 }
 
 /// Entries for the generated exports (`ports.txt`, tactic-do's section).

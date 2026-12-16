@@ -1732,7 +1732,7 @@ lean_obj::import! {
     pap fn decode_toml_pattern_lam(is_pattern: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlPatternOfIsPattern___redArg___lam__0" / 4;
     /// `Lake.Pattern.decodeToml (presets := presets) v`, as `decodeVersionTags` inlines it (the
     /// compiler's specialization at `PathPatDescr.decodeToml`'s).
-    fn pattern_decode_toml_spec(v: Obj, presets: Obj, es: Obj) -> Obj = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0";
+    fn pattern_decode_toml_spec(v: Obj, presets: &Obj, es: Obj) -> Obj = "l_Lake_Pattern_decodeToml___at___00Lake_Toml_decodeKeyval___at___00Lake_PathPatDescr_decodeToml_spec__0_spec__0";
 }
 
 /// `Lake.decodeFieldCore name decode t val cfg` (`DecodeM σ`): `decode val`, then on success the
@@ -1795,7 +1795,7 @@ pub fn inst_decode_toml_pattern_of_is_pattern(is_pattern: Obj, decode: Obj) -> O
 pub fn decode_version_tags(v: Obj, es: Es) -> Res<Obj> {
     res(pattern_decode_toml_spec(
         v,
-        crate::config::pattern::version_tag_presets(),
+        &crate::config::pattern::version_tag_presets(),
         es.into_obj(),
     ))
 }

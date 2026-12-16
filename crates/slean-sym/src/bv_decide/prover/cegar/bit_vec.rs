@@ -48,7 +48,7 @@ slean_version::if_lt_4_36! {
 
 lean_obj::import! {
     /// `reconstructCounterExample aig assignment atomsAssignment` (Prover/Basic.lean).
-    fn reconstruct_counter_example(aig: AIG<BVBit>, assignment: LArray<Prod<Boxed<bool>, Nat>>, atoms: Obj) -> CexArray =
+    fn reconstruct_counter_example(aig: AIG<BVBit>, assignment: &LArray<Prod<Boxed<bool>, Nat>>, atoms: &Obj) -> CexArray =
         "l_Lean_Meta_Tactic_BVDecide_reconstructCounterExample"(aig, assignment, atoms);
     /// `lratBitblaster ctx g reflectionResult` (Prover/Bitblast.lean).
     fn lrat_bitblaster(l: &mut LemmaM<'_>, ctx: TacticContext, g: MVarId, r: ReflectionResult) -> Result<Except<BvCounterExample, LString>, Exception> =
@@ -391,7 +391,7 @@ fn check_bit_vec_body(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
                 d.inner_mut().inner_mut(),
             )?;
             let equations =
-                reconstruct_counter_example(entry.aig().clone(), assignment, atoms.into_obj());
+                reconstruct_counter_example(entry.aig().clone(), &assignment, &atoms.into_obj());
             Ok(Except::error(equations))
         }
         Status::Unsatisfiable => {

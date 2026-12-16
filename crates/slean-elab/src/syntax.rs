@@ -1290,7 +1290,7 @@ pub mod pd_entries {
 pub(crate) mod es_imports {
     lean_obj::import! {
         /// `checkTraceOption.go inherited opts opt` (private).
-        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
+        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: &lean_types::init::prelude::Name) -> bool =
             "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
         /// `runTermElabM x` (CommandElabM).
         pub fn run_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
@@ -1415,7 +1415,7 @@ pub(crate) fn cmd_trace(
     .expect("IO.Ref");
     let inherited = r.get();
     let opt = lean_calls::init::prelude::name_append_core(&name(&["trace"]), cls.clone());
-    if es_imports::check_trace_option_go(&inherited, &opts, opt) {
+    if es_imports::check_trace_option_go(&inherited, &opts, &opt) {
         es_imports::add_trace(m, cls.clone(), msg())?;
     }
     Ok(())

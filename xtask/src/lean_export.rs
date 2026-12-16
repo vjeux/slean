@@ -62,6 +62,9 @@ pub(crate) struct PortsTable {
     pub modules: Vec<String>,
     pub owns: Vec<String>,
     pub unreferenced: Vec<(String, String)>,
+    /// `export "Lean.X" = ::other_crate::path::f;`: a declaration of a module this crate swaps,
+    /// ported by another crate's `#[lean_export]` function.
+    pub exports: Vec<(String, String)>,
 }
 
 /// A crate's functions and port table.
@@ -144,6 +147,31 @@ fn is_lean_export(a: &syn::Attribute) -> bool {
         .is_some_and(|s| s.ident == "lean_export")
 }
 
+/// Whether a macro of items compiles its body on the default Lean version: a version gate
+/// (`slean_version::if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`) that includes it, or any other
+/// macro (`lean_items!`); `if_else_ge_*` (two branches) is not read.
+fn on_default_version(path: &syn::Path) -> bool {
+    let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
+        return true;
+    };
+    let default = slean_version::LeanMinor::ALL
+        .iter()
+        .find(|m| m.is_default())
+        .map_or(0, |m| m.minor());
+    let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
+    if name.starts_with("if_else_") {
+        false
+    } else if let Some(v) = n("if_ge_4_") {
+        default >= v
+    } else if let Some(v) = n("if_lt_4_") {
+        default < v
+    } else if let Some(v) = n("if_4_") {
+        default == v
+    } else {
+        true
+    }
+}
+
 fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     fn tree(t: &syn::UseTree, out: &mut HashMap<String, String>) {
         match t {
@@ -194,6 +222,18 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
                     let why: syn::LitStr = input.parse()?;
                     t.unreferenced.push((v.value(), why.value()));
                 }
+                "export" => {
+                    input.parse::<syn::Token![=]>()?;
+                    let p: syn::Path = input.parse()?;
+                    if p.leading_colon.is_none() {
+                        return Err(syn::Error::new(
+                            k.span(),
+                            "lean_ports!: an `export` names another crate's function: `::crate::path::f`",
+                        ));
+                    }
+                    let path = quote::quote!(#p).to_string().replace(' ', "");
+                    t.exports.push((v.value(), path));
+                }
                 w => return Err(syn::Error::new(k.span(), format!("lean_ports!: `{w}`"))),
             }
             input.parse::<syn::Token![;]>()?;
@@ -201,6 +241,94 @@ fn parse_table(tokens: proc_macro2::TokenStream, t: &mut PortsTable) -> Result<(
         Ok(())
     };
     syn::parse::Parser::parse2(parser, tokens).map_err(|e| e.to_string())
+}
+
+/// The function an `export` entry names in another crate (`::slean_data::a::b::f`), with its
+/// `#[lean_export]`: read from that crate's file for module `a::b` (`src/a/b.rs`, `src/a/b/mod.rs`,
+/// or an inline module of a parent's file); its path stays absolute.
+fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
+    let segs: Vec<&str> = path.trim_start_matches("::").split("::").collect();
+    let Some((krate, rest)) = segs.split_first() else {
+        return Err(format!("{path}: not a path"));
+    };
+    let Some((_, module)) = rest.split_last() else {
+        return Err(format!("{path}: not a function's path"));
+    };
+    let dir = root.join("crates").join(krate.replace('_', "-"));
+    let src = dir.join("src");
+    let local = rest.join("::");
+    for k in (0..=module.len()).rev() {
+        let prefix = module[..k].join("/");
+        let candidates = if k == 0 {
+            vec![src.join("lib.rs")]
+        } else {
+            vec![
+                src.join(format!("{prefix}.rs")),
+                src.join(&prefix).join("mod.rs"),
+            ]
+        };
+        for f in candidates {
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
+            let mut renames = HashMap::new();
+            collect_renames(&parsed.items, &mut renames);
+            let lines: Vec<&str> = text.lines().collect();
+            let mut found = CrateSource::default();
+            walk(
+                &parsed.items,
+                &module[..k].join("::"),
+                &f,
+                &lines,
+                &std::sync::Arc::new(renames),
+                &mut found,
+            )?;
+            if let Some(mut site) = found.fns.into_iter().find(|s| s.rust == local) {
+                site.rust = path.to_string();
+                return Ok(site);
+            }
+        }
+    }
+    Err(format!("{path}: no such function in {}", dir.display()))
+}
+
+/// The functions other crates' `lean_ports!` tables name (`export`), by absolute path: their
+/// own crate's port list leaves them out.
+fn claimed_by_others(root: &Path, krate: &str) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(rd) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        if e.file_name().to_string_lossy() == krate {
+            continue;
+        }
+        let lib = e.path().join("src").join("lib.rs");
+        let Ok(text) = std::fs::read_to_string(&lib) else {
+            continue;
+        };
+        if !text.contains("lean_ports!") {
+            continue;
+        }
+        let Ok(parsed) = syn::parse_file(&text) else {
+            continue;
+        };
+        let mut t = PortsTable::default();
+        for item in &parsed.items {
+            if let syn::Item::Macro(m) = item
+                && m.mac
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|s| s.ident == "lean_ports")
+            {
+                let _ = parse_table(m.mac.tokens.clone(), &mut t);
+            }
+        }
+        out.extend(t.exports.into_iter().map(|(_, p)| p));
+    }
+    out
 }
 
 /// The first line of a function after its attributes, and its indentation in `lines`.
@@ -276,8 +404,11 @@ fn walk(
                 {
                     parse_table(m.mac.tokens.clone(), &mut out.table)
                         .map_err(|e| format!("{}: {e}", file.display()))?;
-                } else if let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
-                    // A macro of items (`lean_items! { … }`, `if_ge_4_35! { … }`).
+                } else if on_default_version(&m.mac.path)
+                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
+                {
+                    // A macro of items (`lean_items! { … }`, `if_ge_4_35! { … }`) the default
+                    // version compiles.
                     walk(&f.items, module, file, lines, renames, out)?;
                 }
             }
@@ -287,11 +418,65 @@ fn walk(
     Ok(())
 }
 
+/// The source files of a crate that only another Lean version compiles: a module declared inside a
+/// version gate that excludes the default version (`slean_version::if_ge_4_37! { pub mod v437; }`),
+/// with every file under it (`v437.rs`, `v437/`).
+fn gated_out(files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for f in files {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        if !text.contains("if_") {
+            continue;
+        }
+        let Ok(parsed) = syn::parse_file(&text) else {
+            continue;
+        };
+        // Where this file's `mod x;` items live.
+        let dir = match f.file_name().and_then(|n| n.to_str()) {
+            Some("lib.rs" | "main.rs" | "mod.rs") => f.parent().map(Path::to_path_buf),
+            _ => Some(f.with_extension("")),
+        };
+        let Some(dir) = dir else {
+            continue;
+        };
+        for item in &parsed.items {
+            let syn::Item::Macro(m) = item else {
+                continue;
+            };
+            if on_default_version(&m.mac.path) {
+                continue;
+            }
+            let Ok(body) = syn::parse2::<syn::File>(m.mac.tokens.clone()) else {
+                continue;
+            };
+            for i in &body.items {
+                if let syn::Item::Mod(md) = i
+                    && md.content.is_none()
+                {
+                    out.push(dir.join(format!("{}.rs", md.ident)));
+                    out.push(dir.join(md.ident.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A crate's source files the default Lean version compiles, sorted.
+fn default_files(src: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    rs_files(src, &mut files);
+    let gated = gated_out(&files);
+    files.retain(|f| !gated.iter().any(|g| f == g || f.starts_with(g)));
+    files
+}
+
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let src = dir.join("src");
-    let mut files = Vec::new();
-    rs_files(&src, &mut files);
+    let files = default_files(&src);
     let mut out = CrateSource::default();
     for f in files {
         let rel = f.strip_prefix(&src).unwrap_or(&f);
@@ -311,6 +496,42 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
             &std::sync::Arc::new(renames),
             &mut out,
         )?;
+    }
+    // Another crate's table may name one of these functions (its module is that crate's): it is
+    // that crate's port, not this one's.
+    let root = dir.parent().and_then(Path::parent).unwrap_or(Path::new(""));
+    let name = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let claimed = claimed_by_others(root, &name);
+    if !claimed.is_empty() {
+        let ident = name.replace('-', "_");
+        for f in &mut out.fns {
+            if f.attr.is_some() && claimed.contains(&format!("::{ident}::{}", f.rust)) {
+                f.attr = None;
+            }
+        }
+    }
+    // This crate's table's `export` entries: other crates' functions.
+    for (lean, path) in out.table.exports.clone() {
+        let site = foreign_fn(root, &path)?;
+        match &site.attr {
+            Some((_, a)) if a.lean == lean => out.fns.push(site),
+            Some((_, a)) => {
+                return Err(format!(
+                    "{}: lean_ports! export \"{lean}\" names {path}, whose #[lean_export] is \"{}\"",
+                    dir.display(),
+                    a.lean
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "{}: lean_ports! export \"{lean}\" names {path}, which has no #[lean_export]",
+                    dir.display()
+                ));
+            }
+        }
     }
     Ok(out)
 }
@@ -816,6 +1037,242 @@ pub(crate) fn write_section(
     set_attributes(&edits)
 }
 
+// ---- Checking import! against the IR
+
+/// One `lean_obj::import!` item: where it is, its C symbol, and what it passes (the C arguments,
+/// or a `pap`'s arity).
+struct ImportSite {
+    file: PathBuf,
+    line: usize,
+    symbol: String,
+    passed: Result<Vec<lean_export_abi::import::Passed>, usize>,
+}
+
+fn is_import_macro(path: &syn::Path) -> bool {
+    path.segments.last().is_some_and(|s| s.ident == "import")
+}
+
+fn import_sites_of(
+    tokens: proc_macro2::TokenStream,
+    file: &Path,
+    out: &mut Vec<ImportSite>,
+    errors: &mut Vec<String>,
+) {
+    match syn::parse2::<lean_export_abi::import::Imports>(tokens) {
+        Ok(items) => {
+            for item in &items.0 {
+                let line = item.sig.ident.span().start().line;
+                let passed = match &item.pap {
+                    Some(arity) => match arity.base10_parse::<usize>() {
+                        Ok(n) => Err(n),
+                        Err(e) => {
+                            errors.push(format!("{}:{line}: {e}", file.display()));
+                            continue;
+                        }
+                    },
+                    None => match lean_export_abi::import::passed(item) {
+                        Ok(p) => Ok(p),
+                        Err(e) => {
+                            errors.push(format!("{}:{line}: {e}", file.display()));
+                            continue;
+                        }
+                    },
+                };
+                out.push(ImportSite {
+                    file: file.to_path_buf(),
+                    line,
+                    symbol: item.symbol.value(),
+                    passed,
+                });
+            }
+        }
+        Err(e) => errors.push(format!(
+            "{}:{}: import!: {e}",
+            file.display(),
+            e.span().start().line
+        )),
+    }
+}
+
+fn walk_imports(
+    items: &[syn::Item],
+    file: &Path,
+    out: &mut Vec<ImportSite>,
+    errors: &mut Vec<String>,
+) {
+    for item in items {
+        match item {
+            syn::Item::Macro(m) if is_import_macro(&m.mac.path) => {
+                import_sites_of(m.mac.tokens.clone(), file, out, errors)
+            }
+            syn::Item::Macro(m) => {
+                // A macro of items (`if_ge_4_35! { … }`), when the default version compiles it.
+                if on_default_version(&m.mac.path)
+                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
+                {
+                    walk_imports(&f.items, file, out, errors);
+                }
+            }
+            syn::Item::Mod(m) => {
+                if let Some((_, items)) = &m.content {
+                    walk_imports(items, file, out, errors);
+                }
+            }
+            syn::Item::Fn(f) => {
+                for s in &f.block.stmts {
+                    match s {
+                        syn::Stmt::Item(i) => {
+                            walk_imports(std::slice::from_ref(i), file, out, errors)
+                        }
+                        syn::Stmt::Macro(m) if is_import_macro(&m.mac.path) => {
+                            import_sites_of(m.mac.tokens.clone(), file, out, errors)
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// spec 016 FR70: every `lean_obj::import!` item of the workspace checked against its callee's
+/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
+/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
+/// one is no C argument): their number, and each one's ownership, so that no import borrows what
+/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
+/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
+/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+pub(crate) fn check_imports(
+    root: &Path,
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+) -> Result<(usize, Vec<String>), String> {
+    use slean_ir::interp::Env as _;
+    use slean_ir::types::IrType;
+    let mut sites = Vec::new();
+    let mut errors = Vec::new();
+    let mut crates: Vec<PathBuf> = std::fs::read_dir(root.join("crates"))
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    crates.sort();
+    for c in crates {
+        for f in default_files(&c.join("src")) {
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            if !text.contains("import!") {
+                continue;
+            }
+            match syn::parse_file(&text) {
+                Ok(parsed) => walk_imports(&parsed.items, &f, &mut sites, &mut errors),
+                Err(e) => errors.push(format!("{}: {e}", f.display())),
+            }
+        }
+    }
+    let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
+    let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
+    for m in env.module_infos() {
+        let Ok(ir) = lean_abi_gen::calls::module_ir(search, &m.name.to_string()) else {
+            continue;
+        };
+        for d in &ir.decls {
+            let s = env
+                .export_name(d.name())
+                .unwrap_or_else(|| env.symbol_stem(d.name()));
+            if needed.contains(s.as_str()) {
+                params.insert(
+                    s,
+                    d.params()
+                        .iter()
+                        .map(|p| (p.ty.clone(), p.borrow))
+                        .collect(),
+                );
+            }
+        }
+    }
+    let mut checked = 0;
+    for s in &sites {
+        let Some(ps) = params.get(&s.symbol) else {
+            continue;
+        };
+        checked += 1;
+        let at = format!("{}:{}: import of {}", s.file.display(), s.line, s.symbol);
+        errors.extend(
+            import_mismatches(&s.passed, ps)
+                .into_iter()
+                .map(|e| format!("{at}: {e}")),
+        );
+    }
+    Ok((checked, errors))
+}
+
+/// What differs between what an import passes (its C arguments, or a `pap`'s arity) and its
+/// callee's IR parameters (a void one is no C argument); empty when they agree.
+fn import_mismatches(
+    passed: &Result<Vec<lean_export_abi::import::Passed>, usize>,
+    params: &[(slean_ir::types::IrType, bool)],
+) -> Vec<String> {
+    use lean_export_abi::import::Passed;
+    use slean_ir::types::IrType;
+    let c: Vec<&(IrType, bool)> = params.iter().filter(|(t, _)| *t != IrType::Void).collect();
+    let mut errors = Vec::new();
+    match passed {
+        Err(arity) => {
+            if c.len() != *arity {
+                errors.push(format!(
+                    "pap of arity {arity}, but it takes {} C arguments",
+                    c.len()
+                ));
+            } else if let Some(i) = c.iter().position(|(t, b)| t.is_scalar() || *b) {
+                errors.push(format!(
+                    "a pap's callee takes owned objects, but argument {i} is {}",
+                    if c[i].0.is_scalar() {
+                        "a scalar"
+                    } else {
+                        "borrowed"
+                    }
+                ));
+            }
+        }
+        Ok(passed) => {
+            if passed.len() != c.len() {
+                errors.push(format!(
+                    "passes {} C arguments, the IR takes {}",
+                    passed.len(),
+                    c.len()
+                ));
+                return errors;
+            }
+            for (i, (p, (t, borrow))) in passed.iter().zip(c.iter().copied()).enumerate() {
+                let ok = match t {
+                    IrType::Struct(..) | IrType::Union(..) => true,
+                    // An irrelevant argument the callee neither reads nor releases: callers pass
+                    // `box(0)`, as `_` or an owned `Obj`.
+                    IrType::Erased => *p != Passed::Scalar,
+                    // A tagged value (a boxed `_boxed` form's world): `box(0)` passes as `_`.
+                    IrType::Tagged if *p == Passed::Erased => true,
+                    t if t.is_scalar() => matches!(p, Passed::Scalar | Passed::Owned),
+                    _ if *borrow => *p == Passed::Borrowed,
+                    _ => *p == Passed::Owned,
+                };
+                if !ok {
+                    let ir = match t {
+                        IrType::Erased => "erased".to_string(),
+                        t if t.is_scalar() => format!("a scalar ({t:?})"),
+                        _ if *borrow => "borrowed (@&)".to_string(),
+                        _ => "owned".to_string(),
+                    };
+                    errors.push(format!("C argument {i} is passed {p:?}, the IR's is {ir}"));
+                }
+            }
+        }
+    }
+    errors
+}
+
 // ---- migrate-ports-to-macro
 
 /// `cargo xtask migrate-ports-to-macro <crate>`.
@@ -837,7 +1294,11 @@ fn exports_items(dir: &Path) -> Result<(HashMap<String, String>, HashMap<String,
             let rest = l.trim().strip_prefix("global ")?;
             let (sym, path) = rest.trim_end_matches(';').split_once(" = ")?;
             let sym = sym.split(':').next()?.trim().to_string();
-            Some((path.trim().strip_prefix("crate::")?.to_string(), sym))
+            let path = path.trim();
+            Some((
+                path.strip_prefix("crate::").unwrap_or(path).to_string(),
+                sym,
+            ))
         })
         .collect();
     Ok((blocks.into_iter().collect(), globals))
@@ -863,6 +1324,7 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             .map(String::from),
     )?;
     let (blocks, globals) = exports_items(dir)?;
+    let root = dir.parent().and_then(Path::parent).unwrap_or(Path::new(""));
     let src = scan(dir)?;
     let sites: HashMap<&str, &FnSite> = src.fns.iter().map(|f| (f.rust.as_str(), f)).collect();
     let mut table = src.table.clone();
@@ -905,15 +1367,32 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             continue;
         }
         // `(unchecked)` and `(value-only)`, check mode's flags, went with it (PLAN Phase 1 #4).
-        let Some(f) = sites.get(p.rust.as_str()) else {
-            errors.push(format!(
-                "{}: no function {} in {}",
-                p.lean,
-                p.rust,
-                dir.display()
-            ));
-            continue;
+        // An absolute path is another crate's function: its attribute goes there, this crate's
+        // table names it (`export`).
+        let foreign = p.rust.starts_with("::");
+        let site = if foreign {
+            match foreign_fn(root, &p.rust) {
+                Ok(s) => s,
+                Err(e) => {
+                    errors.push(format!("{}: {e}", p.lean));
+                    continue;
+                }
+            }
+        } else {
+            match sites.get(p.rust.as_str()) {
+                Some(s) => (*s).clone(),
+                None => {
+                    errors.push(format!(
+                        "{}: no function {} in {}",
+                        p.lean,
+                        p.rust,
+                        dir.display()
+                    ));
+                    continue;
+                }
+            }
         };
+        let f = &site;
         if f.attr.is_some() {
             errors.push(format!(
                 "{}: {} already has a #[lean_export]",
@@ -958,7 +1437,10 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
             ));
             continue;
         };
-        edits.push(((*f).clone(), args));
+        if foreign {
+            table.exports.push((p.lean.clone(), p.rust.clone()));
+        }
+        edits.push((site, args));
     }
     if !errors.is_empty() {
         return Err(format!(
@@ -970,13 +1452,15 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
     }
     set_attributes(&edits)?;
     let lib = dir.join("src").join("lib.rs");
-    if !(table.modules.is_empty() && table.owns.is_empty() && table.unreferenced.is_empty())
-        && src.table.modules.is_empty()
-        && src.table.owns.is_empty()
-        && src.table.unreferenced.is_empty()
-    {
+    let table_empty = |t: &PortsTable| {
+        t.modules.is_empty()
+            && t.owns.is_empty()
+            && t.unreferenced.is_empty()
+            && t.exports.is_empty()
+    };
+    if !table_empty(&table) && table_empty(&src.table) {
         let mut t = String::from(
-            "\n// spec 016 FR67: the lines of this crate's port list that name no function.\nlean_obj::lean_ports! {\n",
+            "\n// spec 016 FR67: the lines of this crate's port list that name no function of its own.\nlean_obj::lean_ports! {\n",
         );
         for m in &table.modules {
             t.push_str(&format!("    module {m:?};\n"));
@@ -986,6 +1470,9 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         }
         for (d, why) in &table.unreferenced {
             t.push_str(&format!("    unreferenced {d:?} = {why:?};\n"));
+        }
+        for (d, path) in &table.exports {
+            t.push_str(&format!("    export {d:?} = {path};\n"));
         }
         t.push_str("}\n");
         let lib_text =
@@ -1065,6 +1552,89 @@ mod tests {
         };
         let e = args_from_block(block, &f, &base).unwrap_err();
         assert!(e.contains("x0: &Name (IR: Name)"), "{e}");
+    }
+
+    /// spec 016 FR70: an import's ownership is checked against its callee's IR: a borrow of what
+    /// the callee consumes (`Expr.numObjs e`, Dec 16: a double free), an owned argument it only
+    /// borrows (a leak), a missing argument, and a pap's arity are each reported; `_` and an owned
+    /// `box(0)` pass an erased argument, `_` a `_boxed` form's world.
+    #[test]
+    fn an_imports_ownership_is_the_irs() {
+        use lean_export_abi::import::Passed::*;
+        use slean_ir::types::IrType;
+        let obj = |borrow| (IrType::Object, borrow);
+        // `Lean.Expr.numObjs (e : Expr) : IO Nat`: `(Object, Void)`.
+        let num_objs = [obj(false), (IrType::Void, false)];
+        assert_eq!(
+            import_mismatches(&Ok(vec![Borrowed]), &num_objs),
+            ["C argument 0 is passed Borrowed, the IR's is owned"]
+        );
+        assert!(import_mismatches(&Ok(vec![Owned]), &num_objs).is_empty());
+        assert_eq!(
+            import_mismatches(&Ok(vec![Owned]), &[obj(true)]),
+            ["C argument 0 is passed Owned, the IR's is borrowed (@&)"]
+        );
+        let boxed = [obj(false), obj(false), (IrType::Tagged, false)];
+        assert_eq!(
+            import_mismatches(&Ok(vec![Owned, Owned]), &boxed),
+            ["passes 2 C arguments, the IR takes 3"]
+        );
+        assert!(import_mismatches(&Ok(vec![Owned, Owned, Erased]), &boxed).is_empty());
+        assert!(
+            import_mismatches(
+                &Ok(vec![Owned, Erased]),
+                &[(IrType::Erased, false), obj(false)]
+            )
+            .len()
+                == 1
+        );
+        assert!(
+            import_mismatches(
+                &Ok(vec![Owned, Owned]),
+                &[(IrType::Erased, false), obj(false)]
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            import_mismatches(&Err(3), &[obj(false), obj(false), obj(false), obj(false)]),
+            ["pap of arity 3, but it takes 4 C arguments"]
+        );
+    }
+
+    /// spec 016 FR67: a crate's table names another crate's attributed function (`export`): it is
+    /// this crate's port, read from that function's attribute, and not its own crate's.
+    #[test]
+    fn an_export_entry_names_another_crates_function() {
+        let root = std::env::temp_dir().join(format!("lean-export-{}", std::process::id()));
+        let a = root.join("crates/a/src");
+        let b = root.join("crates/b/src");
+        std::fs::create_dir_all(a.join("m")).unwrap();
+        std::fs::create_dir_all(b.join("gen")).unwrap();
+        std::fs::write(
+            a.join("lib.rs"),
+            "pub mod m;\n#[lean_obj::lean_export(\"A.own\")]\npub fn own(n: Name) -> Name { n }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            a.join("m.rs"),
+            "#[lean_obj::lean_export(\"X.f\", boxed)]\npub fn f(n: &Name) -> bool { true }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            b.join("lib.rs"),
+            "lean_obj::lean_ports! {\n    export \"X.f\" = ::a::m::f;\n}\n",
+        )
+        .unwrap();
+        std::fs::write(b.join("gen/exports.rs"), "").unwrap();
+        let sb = scan(&root.join("crates/b")).unwrap();
+        let t = render_text(&sb);
+        assert!(t.contains("X.f = ::a::m::f\n"), "{t}");
+        let f = sb.exports().find(|f| f.args().lean == "X.f").unwrap();
+        assert_eq!(f.args().render(), "\"X.f\", boxed");
+        let sa = scan(&root.join("crates/a")).unwrap();
+        let own: Vec<&str> = sa.exports().map(|f| f.args().lean.as_str()).collect();
+        assert_eq!(own, ["A.own"]);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 016 FR67: an attributed crate's port list reads as ports.txt did: hand entries, the

@@ -434,7 +434,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     let size_msg = trace("size", text(&proof_size.to_string()), vec![]);
     let occs = num_apps(
         d.value().clone(),
-        threshold(slean_env::lean_globals::lean::core_m::THRESHOLD.get()),
+        &threshold(slean_env::lean_globals::lean::core_m::THRESHOLD.get()),
     )
     .map_err(|e| io_err(m, e))?;
     let mut children = vec![size_msg];
@@ -469,7 +469,7 @@ lean_obj::import! {
     /// `Lean.Expr.numObjs e`.
     fn num_objs(e: Expr) -> core::result::Result<Nat, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numObjs";
     /// `Lean.Expr.numApps e threshold`.
-    fn num_apps(e: Expr, threshold: Nat) -> core::result::Result<LArray<Prod<Name, Nat>>, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numApps";
+    fn num_apps(e: Expr, threshold: &Nat) -> core::result::Result<LArray<Prod<Name, Nat>>, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numApps";
 }
 
 /// `addNonRecAux docCtx preDef compile all ..`: the predefinition as a non-recursive declaration

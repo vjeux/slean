@@ -368,9 +368,9 @@ pub mod entries4 {
 
 lean_obj::import! {
     /// `mkPanicMessageWithDecl modName declName line col msg`.
-    fn mk_panic_message_with_decl(m: lean_obj::LString, d: lean_obj::LString, line: lean_obj::Nat, col: lean_obj::Nat, msg: lean_obj::LString) -> lean_obj::LString = "l_mkPanicMessageWithDecl";
+    fn mk_panic_message_with_decl(m: &lean_obj::LString, d: &lean_obj::LString, line: lean_obj::Nat, col: lean_obj::Nat, msg: &lean_obj::LString) -> lean_obj::LString = "l_mkPanicMessageWithDecl";
     /// `Expr.numObjs e` (IO).
-    fn expr_num_objs(e: &Expr) -> Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numObjs";
+    fn expr_num_objs(e: Expr) -> Result<lean_obj::Nat, lean_types::init::system::io_error::Error> = "l_Lean_Expr_numObjs";
     /// `ShareCommon.shareCommon' e`.
     fn share_common_quick(e: Expr) -> Expr = "lean_sharecommon_quick";
     /// `ofFormatWithInfosM`'s lazy body, the format action captured.
@@ -415,8 +415,8 @@ pub fn maybe_prepend_expr_sizes_native(
         );
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
     };
-    let n1 = expr_num_objs(&e).map_err(|err| io_err(m, err))?;
-    let n2 = expr_num_objs(&share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
+    let n1 = expr_num_objs(e.clone()).map_err(|err| io_err(m, err))?;
+    let n2 = expr_num_objs(share_common_quick(e.clone())).map_err(|err| io_err(m, err))?;
     let size = slean_data::vocab::expr3::size_without_sharing(&e);
     let t = |s: &str| Format::text(lean_obj::LString::new(s));
     let n = |k: &lean_obj::Nat| {
@@ -467,11 +467,11 @@ pub fn of_const(e: Expr) -> MessageData {
         let default =
             MessageData::compose(header, slean_data::vocab::message_format::of_expr_port(e));
         let msg = mk_panic_message_with_decl(
-            lean_obj::LString::new("Lean.PrettyPrinter"),
-            lean_obj::LString::new("Lean.MessageData.ofConst"),
+            &lean_obj::LString::new("Lean.PrettyPrinter"),
+            &lean_obj::LString::new("Lean.MessageData.ofConst"),
             lean_obj::Nat::small(156),
             lean_obj::Nat::small(4),
-            lean_obj::LString::new("not a constant"),
+            &lean_obj::LString::new("not a constant"),
         );
         let inst =
             lean_types::init::prelude::Inhabited::<MessageData>::from_obj(default.into_obj());

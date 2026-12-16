@@ -1547,10 +1547,26 @@ pub(crate) fn override_glue(c: &CtorView) -> Option<(bool, String)> {
             ),
         ));
     }
+    // spec 016 FR70: an erased field (a proof) is still a C argument of `_override`, passed as
+    // `box(0)`: the call list names it `_` (a void one is none).
+    let call = if c.fields.iter().any(|f| matches!(f.place, Field::Erased)) {
+        let args: Vec<String> = c
+            .fields
+            .iter()
+            .filter(|f| !matches!(f.place, Field::Void))
+            .map(|f| match f.place {
+                Field::Erased => "_".to_string(),
+                _ => f.ident.to_string(),
+            })
+            .collect();
+        format!("({})", args.join(", "))
+    } else {
+        String::new()
+    };
     Some((
         false,
         format!(
-            "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\";\n",
+            "    /// `{}._override`\n    pub fn {sym}({}) -> lean_obj::Obj = \"{sym}\"{call};\n",
             c.lean_name,
             params.join(", ")
         ),

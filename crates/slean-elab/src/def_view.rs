@@ -344,7 +344,7 @@ pub fn mk_def_view_of_opaque(
 mod instance_imports {
     lean_obj::import! {
         /// `checkTraceOption.go inherited opts opt` (private).
-        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
+        pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: &lean_types::init::prelude::Name) -> bool =
             "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
         /// `toAttributeKind stx`, as a MacroM closure.
         pub pap fn to_attribute_kind(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_toAttributeKind___boxed" / 3;
@@ -397,7 +397,7 @@ pub(crate) fn cmd_tracing_enabled(m: &mut CommandM<'_>, opt: &Name) -> CommandRe
     Ok(instance_imports::check_trace_option_go(
         &r.get(),
         &opts,
-        opt.clone(),
+        &opt,
     ))
 }
 

@@ -1671,7 +1671,7 @@ fn write_exports(
     if verify {
         crates.retain(|d| crate::lean_export::is_attributed(d));
     }
-    if crates.is_empty() {
+    if crates.is_empty() && !verify {
         eprintln!("abi-gen: no crates/*/ports.txt");
         return Ok(());
     }
@@ -1834,6 +1834,19 @@ fn write_exports(
     // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
     // modules.
     let mut init_std_objs: Option<InitStdObjects> = None;
+    // spec 016 FR70: `--verify` also checks every import!'s ownership annotations against the IR.
+    if verify {
+        let (n, errors) =
+            crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
+        if !errors.is_empty() {
+            return Err(format!(
+                "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016 FR70):\n  {}",
+                errors.len(),
+                errors.join("\n  ")
+            ));
+        }
+        eprintln!("abi-verify: {n} import! items match the IR");
+    }
     for dir in crates {
         let tc = std::time::Instant::now();
         let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
