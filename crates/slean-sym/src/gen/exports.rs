@@ -26,9 +26,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Cadical_Basic, meta_initialize_Lean_Cadical_Basic, initialize_Lean_Cadical_Basic;
     imports [
         Lean_Cadical_Internal: runtime_initialize_Lean_Cadical_Internal, initialize_Lean_Cadical_Internal;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Init_Data_ToString] meta [];
+    phases runtime [runtime_initialize_Lean_Cadical_Internal, runtime_initialize_Init_Data_ToString_Name] meta [];
     forward [
     ];
     aliases [];
@@ -5852,27 +5852,24 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, meta_initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim, initialize_Lean_Meta_Tactic_BVDecide_LRAT_Trim;
     imports [
         Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
         Init_Data_Range_Polymorphic_Fin: runtime_initialize_Init_Data_Range_Polymorphic_Fin, initialize_Init_Data_Range_Polymorphic_Fin;
         Init_Data_Range_Polymorphic_Char: runtime_initialize_Init_Data_Range_Polymorphic_Char, initialize_Init_Data_Range_Polymorphic_Char;
         Init_Data_Range_Polymorphic_UInt: runtime_initialize_Init_Data_Range_Polymorphic_UInt, initialize_Init_Data_Range_Polymorphic_UInt;
         Init_Data_Range_Polymorphic_SInt: runtime_initialize_Init_Data_Range_Polymorphic_SInt, initialize_Init_Data_Range_Polymorphic_SInt;
         Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
     ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt, runtime_initialize_Init_Data_Array_Subarray_Split] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt, runtime_initialize_Init_Data_Array_Subarray_Split] meta [];
     forward [
     ];
     aliases [];
@@ -7062,24 +7059,22 @@ lean_obj::export! {
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
         Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
         Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];

@@ -2055,13 +2055,14 @@ lean_obj::export! {
     module lean_compiler_namedemangling = "Lean.Compiler.NameDemangling";
     initializers runtime_initialize_Lean_Compiler_NameDemangling, meta_initialize_Lean_Compiler_NameDemangling, initialize_Lean_Compiler_NameDemangling;
     imports [
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
+        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
         Lean_Data_NameTrie: runtime_initialize_Lean_Data_NameTrie, initialize_Lean_Data_NameTrie;
         Lean_Compiler_NameMangling: runtime_initialize_Lean_Compiler_NameMangling, initialize_Lean_Compiler_NameMangling;
     ];
-    phases runtime [runtime_initialize_Init_While, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Compiler_NameMangling] meta [];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Compiler_NameMangling] meta [];
     forward [
     ];
     aliases [];

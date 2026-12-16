@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8f0cb1c33b6f5e10
+//! ports.txt fingerprint: 865c8f63ac30e752
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -1658,11 +1658,12 @@ lean_obj::export! {
     module init_data_array_basic = "Init.Data.Array.Basic";
     initializers runtime_initialize_Init_Data_Array_Basic, meta_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
     imports [
-        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
+        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
         Init_GetElem: runtime_initialize_Init_GetElem, initialize_Init_GetElem;
         Init_Data_Array_Set: runtime_initialize_Init_Data_Array_Set, initialize_Init_Data_Array_Set;
     ];
-    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Init_GetElem, runtime_initialize_Init_Data_Array_Set] meta [runtime_initialize_Init_MetaTypes];
+    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Init_GetElem, runtime_initialize_Init_Data_Array_Set] meta [runtime_initialize_Init_MetaTypes];
     forward [
         l_Array_all(O, O, O, O, O) -> u8; // Array.all def (Erased, Object, Object, @& TObject, TObject) : UInt8
         l_Array_allDiff(O, O, O) -> u8; // Array.allDiff def (Erased, Object, @& Object) : UInt8
@@ -2191,10 +2192,11 @@ lean_obj::export! {
         Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
-        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
-        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
+        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix] meta [];
     forward [
         l_Array_toSubarray(O, O, O, O) -> O; // Array.toSubarray def (Erased, Object, TObject, TObject) : Object
         l_Subarray_all(O, O, O) -> u8; // Subarray.all def (Erased, Object, Object) : UInt8
@@ -8640,10 +8642,8 @@ lean_obj::export! {
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
         Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
-        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
-        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_WFExtrinsicFix] meta [];
     forward [
         l_String_Internal_ofToSliceWithProof(O, O) -> O; // String.Internal.ofToSliceWithProof def (@& Object, @& TObject) : TObject
         l_String_Internal_ofToSliceWithProof___boxed(O, O) -> O; // String.Internal.ofToSliceWithProof (boxed)
@@ -8876,9 +8876,8 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
-        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos] meta [];
     forward [
         l_String_Slice_Pattern_CharPred_Decidable_instBackwardPatternForallCharPropOfDecidablePred(O, O) -> O; // String.Slice.Pattern.CharPred.Decidable.instBackwardPatternForallCharPropOfDecidablePred def (Erased, Object) : Object
         l_String_Slice_Pattern_CharPred_Decidable_instBackwardPatternForallCharPropOfDecidablePred___redArg(O) -> O; // String.Slice.Pattern.CharPred.Decidable.instBackwardPatternForallCharPropOfDecidablePred._redArg def (Object) : Object
@@ -8929,10 +8928,9 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
-        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Vector_Basic] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Vector_Basic] meta [];
     forward [
         l_String_Slice_Pattern_BackwardSliceSearcher_endsWith(O, O) -> u8; // String.Slice.Pattern.BackwardSliceSearcher.endsWith def (@& Object, @& Object) : UInt8
         l_String_Slice_Pattern_BackwardSliceSearcher_endsWith___boxed(O, O) -> O; // String.Slice.Pattern.BackwardSliceSearcher.endsWith (boxed)
@@ -9173,15 +9171,13 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
-        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
         Init_Data_String_Pattern_Pred: runtime_initialize_Init_Data_String_Pattern_Pred, initialize_Init_Data_String_Pattern_Pred;
         Init_Data_String_Pattern_String: runtime_initialize_Init_Data_String_Pattern_String, initialize_Init_Data_String_Pattern_String;
         Init_Data_String_Subslice: runtime_initialize_Init_Data_String_Subslice, initialize_Init_Data_String_Subslice;
-        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
         Init_Data_String_Iterate: runtime_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_String_Pattern_Pred, runtime_initialize_Init_Data_String_Pattern_String, runtime_initialize_Init_Data_String_Subslice, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Compare] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_String_Pattern_Pred, runtime_initialize_Init_Data_String_Pattern_String, runtime_initialize_Init_Data_String_Subslice, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Compare] meta [];
     forward [
         l_String_Slice_Pos_revSkipWhile(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile def (Erased, @& Object, TObject, @& TObject, Object) : TObject
         l_String_Slice_Pos_revSkipWhile___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile (boxed)
@@ -13727,10 +13723,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Omega_Constraint, meta_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
     imports [
         Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
         Init_Omega_Int: runtime_initialize_Init_Omega_Int, initialize_Init_Omega_Int;
     ];
-    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega_Int] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Omega_Int] meta [];
     forward [
         l_Lean_Omega_Constraint_add(O, O) -> O; // Lean.Omega.Constraint.add def (Object, Object) : Object
         l_Lean_Omega_Constraint_div(O, O) -> O; // Lean.Omega.Constraint.div def (Object, TObject) : Object
@@ -13917,9 +13912,8 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Omega_LinearCombo, meta_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
     imports [
         Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
     ];
-    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_ToString_Macro] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs] meta [];
     forward [
         l_Lean_Omega_LinearCombo_eval(O, O) -> O; // Lean.Omega.LinearCombo.eval def (@& Object, TObject) : TObject
         l_Lean_Omega_LinearCombo_eval___boxed(O, O) -> O; // Lean.Omega.LinearCombo.eval (boxed)
@@ -15548,12 +15542,13 @@ lean_obj::export! {
     module init_system_io = "Init.System.IO";
     initializers runtime_initialize_Init_System_IO, meta_initialize_Init_System_IO, initialize_Init_System_IO;
     imports [
-        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
+        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
+        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
         Init_System_IOError: runtime_initialize_Init_System_IOError, initialize_Init_System_IOError;
         Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
     ];
-    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Init_System_IOError, runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Init_System_IOError, runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
     forward [
         l_BaseIO_map(O, O, O, O) -> O; // BaseIO.map def (Erased, Erased, TObject, Object, Void) : TObject
         l_BaseIO_mapTasks(O, O, O, O, O, u8) -> O; // BaseIO.mapTasks def (Erased, Erased, Object, TObject, TObject, UInt8, Void) : Object
@@ -16623,9 +16618,8 @@ lean_obj::export! {
     imports [
         Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
     forward [
     ];
     aliases [];
@@ -19065,9 +19059,8 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Internal_Order_Basic, meta_initialize_Std_Internal_Order_Basic, initialize_Std_Internal_Order_Basic;
     imports [
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Init_Internal_Order_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -19295,9 +19288,8 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Internal_Parsec_Basic, meta_initialize_Std_Internal_Parsec_Basic, initialize_Std_Internal_Parsec_Basic;
     imports [
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_ToString_Macro] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra] meta [];
     forward [
         l_Std_Internal_Parsec_Error_ctorElim(O, O, O, O, O) -> O; // Std.Internal.Parsec.Error.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Std_Internal_Parsec_Error_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Internal.Parsec.Error.ctorElim (boxed)
@@ -19658,20 +19650,18 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sat_AIG_Basic, meta_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     imports [
         Std_Data_HashSet_Basic: runtime_initialize_Std_Data_HashSet_Basic, initialize_Std_Data_HashSet_Basic;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic] meta [];
     forward [
         l_Std_Sat_AIG_BinaryInput_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
         l_Std_Sat_AIG_BinaryInput_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast (boxed)
@@ -19832,10 +19822,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sat_AIG_CNF, meta_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
     imports [
         Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Sat_AIG_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Sat_AIG_Basic] meta [];
     forward [
         l_Std_Sat_AIG_toCNF_State_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
         l_Std_Sat_AIG_toCNF_State_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast (boxed)
@@ -19987,18 +19977,16 @@ lean_obj::export! {
         Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
         Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
         Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
         Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
@@ -20010,7 +19998,7 @@ lean_obj::export! {
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
         l_Std_Broadcast_Error_alreadyClosed_elim(O, u8, O, O) -> O; // Std.Broadcast.Error.alreadyClosed.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Std_Broadcast_Error_alreadyClosed_elim___boxed(O, O, O, O) -> O; // Std.Broadcast.Error.alreadyClosed.elim (boxed)
@@ -20180,18 +20168,16 @@ lean_obj::export! {
         Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
         Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
         Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
         Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
@@ -20201,7 +20187,7 @@ lean_obj::export! {
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
         l_Std_CancellationReason_cancel_elim(O, O, O, O) -> O; // Std.CancellationReason.cancel.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Std_CancellationReason_cancel_elim___redArg(O, O) -> O; // Std.CancellationReason.cancel.elim._redArg def (TObject, TObject) : TObject
@@ -20470,9 +20456,8 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sync_Mutex, meta_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
     imports [
         Std_Sync_Basic: runtime_initialize_Std_Sync_Basic, initialize_Std_Sync_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Std_Sync_Basic, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Std_Sync_Basic] meta [];
     forward [
         l_Std_Condvar_waitUntil(O, O, O, O, O, O) -> O; // Std.Condvar.waitUntil def (Erased, Object, TObject, TObject, TObject, TObject) : TObject
         l_Std_Condvar_waitUntil___redArg(O, O, O, O, O) -> O; // Std.Condvar.waitUntil._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
@@ -20679,8 +20664,6 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_BVExpr_extract_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Std_Tactic_BVDecide_BVExpr_extract_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim (boxed)
         l_Std_Tactic_BVDecide_BVExpr_extract_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim._redArg def (Object, TObject) : TObject
-        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec def (@& Object, @& Object) : UInt8
-        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec (boxed)
         l_Std_Tactic_BVDecide_BVExpr_instHashable(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable def (@& TObject) : Object
         l_Std_Tactic_BVDecide_BVExpr_instHashable___boxed(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable (boxed)
         l_Std_Tactic_BVDecide_BVExpr_instHashable___redArg() -> O; // Std.Tactic.BVDecide.BVExpr.instHashable._redArg def (Void) : Object
@@ -20736,8 +20719,6 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_instDecidableEqBVBinOp___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinOp (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVBinPred(u8, u8) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBinPred def (UInt8, UInt8) : UInt8
         l_Std_Tactic_BVDecide_instDecidableEqBVBinPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinPred (boxed)
-        l_Std_Tactic_BVDecide_instDecidableEqBVBit(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBit def (@& Object, @& Object) : UInt8
-        l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBit (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVPred(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred def (@& Object, @& Object) : UInt8
         l_Std_Tactic_BVDecide_instDecidableEqBVPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVPred (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVPred_decEq(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred.decEq def (@& Object, @& Object) : UInt8
@@ -20750,7 +20731,7 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr (boxed)
         l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg(O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec, l_Std_Tactic_BVDecide_instHashableBVBit, l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instReprBVBit];
+    aliases [l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instReprBVBit];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -20779,17 +20760,27 @@ lean_obj::export! {
         fn l_Std_Tactic_BVDecide_instHashableBVBit_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> u64;
         boxed l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed;
     }
+    global l_Std_Tactic_BVDecide_instHashableBVBit = crate::derived::std_tactic_bvdecide_inst_hashable_bvbit;
     port "Std.Tactic.BVDecide.instDecidableEqBVBit.decEq" = crate::derived::std_tactic_bvdecide_inst_decidable_eq_bvbit_dec_eq {
         fn l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool;
         boxed l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq___boxed;
+    }
+    port "Std.Tactic.BVDecide.instDecidableEqBVBit" = crate::derived::std_tactic_bvdecide_inst_decidable_eq_bvbit {
+        fn l_Std_Tactic_BVDecide_instDecidableEqBVBit(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool;
+        boxed l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed;
     }
     port "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash" = crate::derived::std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_hash {
         fn l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> u64;
         boxed l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed;
     }
+    global l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec = crate::derived::std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec;
     port "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq" = crate::derived::std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec_dec_eq {
         fn l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool;
         boxed l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq___boxed;
+    }
+    port "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec" = crate::derived::std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec {
+        fn l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool;
+        boxed l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed;
     }
     port "Std.Tactic.BVDecide.BVExpr.var._override" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::var_override {
         fn l_Std_Tactic_BVDecide_BVExpr_var___override(x0: lean_obj::Nat, x1: lean_obj::Nat) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr;
@@ -20901,23 +20892,21 @@ lean_obj::export! {
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
-        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Std_Do_Triple_SpecLemmas: runtime_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
         Std_Tactic_Do: runtime_initialize_Std_Tactic_Do, initialize_Std_Tactic_Do;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Do_Triple_SpecLemmas, runtime_initialize_Std_Tactic_Do] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Do_Triple_SpecLemmas, runtime_initialize_Std_Tactic_Do] meta [];
     forward [
     ];
     aliases [];
@@ -20999,10 +20988,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, meta_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
     imports [
         Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
-        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
+        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
         Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
     ];
-    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Internal_Parsec] meta [];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Internal_Parsec] meta [];
     forward [
         l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero(O, O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero def (Erased, Object, Object) : Object
         l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero___redArg(O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero._redArg def (Object, Object) : Object
@@ -23519,10 +23508,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Time_Format_DateFormat, meta_initialize_Std_Time_Format_DateFormat, initialize_Std_Time_Format_DateFormat;
     imports [
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
         Std_Time_Date_Unit_Weekday: runtime_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
     ];
-    phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
+    phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
     forward [
     ];
     aliases [];
@@ -25107,11 +25095,17 @@ lean_obj::export! {
     module std_time_zoned_database_tzif = "Std.Time.Zoned.Database.TzIf";
     initializers runtime_initialize_Std_Time_Zoned_Database_TzIf, meta_initialize_Std_Time_Zoned_Database_TzIf, initialize_Std_Time_Zoned_Database_TzIf;
     imports [
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
+        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
+        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
         Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
         Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
     ];
-    phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
     forward [
         l_Std_Time_TimeZone_TZif_parse(O) -> O; // Std.Time.TimeZone.TZif.parse def (Object) : Object
     ];
@@ -25176,9 +25170,8 @@ lean_obj::export! {
     imports [
         Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Std_Time_Zoned_Database_Basic: runtime_initialize_Std_Time_Zoned_Database_Basic, initialize_Std_Time_Zoned_Database_Basic;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Time_Zoned_Database_Basic, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Time_Zoned_Database_Basic] meta [];
     forward [
         l_Std_Time_Database_Windows_getZoneRules(O) -> O; // Std.Time.Database.Windows.getZoneRules def (@& Object, Void) : Object
         l_Std_Time_Database_Windows_getZoneRules___boxed(O, O) -> O; // Std.Time.Database.Windows.getZoneRules (boxed)

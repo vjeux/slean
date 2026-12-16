@@ -10605,10 +10605,9 @@ lean_obj::export! {
         Init_Data_Ord_SInt: runtime_initialize_Init_Data_Ord_SInt, initialize_Init_Data_Ord_SInt;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
-        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
         Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
     ];
-    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord_SInt, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Lean_Data_Json] meta [];
+    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord_SInt, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Lean_Data_Json] meta [];
     forward [
     ];
     aliases [];
