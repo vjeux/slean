@@ -3107,6 +3107,93 @@ pub fn run(args: &Args) -> Result<(), String> {
         hp_wrong.is_empty(),
         hp_wrong.join("\n\n"),
     );
+    // 57. `lake pack`, `lake unpack` and `lake upload` natively (spec 031 FR42): the build
+    // directory archived (to the default `.lake/<buildArchive>`, and verbosely to a file named),
+    // unpacked into an emptied build directory, a missing archive's failure (`tar`'s output and
+    // Lake's error), and an upload whose `gh` fails (a `gh` that is `false`, so nothing leaves the
+    // machine); each natively, with Lake's own output, exit code and build directory.
+    let pk = scratch.join("pack");
+    self::write(
+        &pk.join("lakefile.toml"),
+        "name = \"pk\"\ndefaultTargets = [\"Pk\"]\n\n[[lean_lib]]\nname = \"Pk\"\n",
+    )?;
+    self::write(&pk.join("Pk.lean"), "def pk := 1\n")?;
+    run_in(&pk, &lake, &["build"], &native_env)?;
+    let pk_bin = pk.join("bin");
+    std::fs::create_dir_all(&pk_bin).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(pk_bin.join("gh"));
+    let false_bin = ["/usr/bin/false", "/bin/false"]
+        .into_iter()
+        .find(|p| Path::new(p).exists())
+        .ok_or("no `false` to stand for `gh`")?;
+    std::os::unix::fs::symlink(false_bin, pk_bin.join("gh")).map_err(|e| e.to_string())?;
+    let pk_path = format!(
+        "{}:{}",
+        pk_bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let pk_log = pk.join("native.log");
+    let pk_log_arg = format!("lake-native={}", pk_log.to_string_lossy());
+    let pk_build = pk.join(".lake/build");
+    let pk_build0 = pk.join("build0");
+    let _ = std::fs::remove_dir_all(&pk_build0);
+    copy_tree_into(&pk_build, &pk_build0)?;
+    let mut pk_wrong = Vec::new();
+    for (case, cmd, empty_build) in [
+        ("pack", &["pack"][..], false),
+        (
+            "pack verbosely to a file",
+            &["pack", "-v", "named.tgz"],
+            false,
+        ),
+        (
+            "unpack into an emptied build directory",
+            &["unpack", "named.tgz"],
+            true,
+        ),
+        ("unpack a missing archive", &["unpack", "nope.tgz"], true),
+        ("upload, gh failing", &["upload", "v1"], false),
+    ] {
+        let mut sides = Vec::new();
+        for native in [false, true] {
+            let _ = std::fs::remove_dir_all(&pk_build);
+            if !empty_build {
+                copy_tree_into(&pk_build0, &pk_build)?;
+            }
+            let _ = std::fs::remove_file(&pk_log);
+            let mut env = vec![native_env[0], ("PATH", pk_path.as_str())];
+            if native {
+                env.push(("SLEAN_LOG", pk_log_arg.as_str()));
+            } else {
+                env.push(("SLEAN_OFF", "lake-native"));
+            }
+            let o = run_in(&pk, &lake, cmd, &env)?;
+            let path = std::fs::read_to_string(&pk_log).unwrap_or_default();
+            sides.push((o, path, tree_files(&pk_build, "build")?));
+        }
+        let (own, n) = (&sides[0], &sides[1]);
+        if (n.0.code, &n.0.out, &n.0.err, &n.2) != (own.0.code, &own.0.out, &own.0.err, &own.2)
+            || !n.1.lines().last().is_some_and(|l| l.starts_with("native:"))
+        {
+            pk_wrong.push(format!(
+                "{case} (lake {}): {}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                n.1,
+                n.0.code,
+                n.0.out,
+                n.0.err,
+                own.0.code,
+                own.0.out,
+                own.0.err
+            ));
+        }
+    }
+    step(
+        57,
+        "lake pack, unpack and upload natively, as Lake's own (FR42)",
+        pk_wrong.is_empty(),
+        pk_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

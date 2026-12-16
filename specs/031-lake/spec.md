@@ -52,6 +52,7 @@ slean's `lake` MUST be 100% pure Rust — zero Lean-generated C and zero compile
 - **FR36 — `lake serve` natively.** `lake serve [-- args]` MUST load the workspace natively (a `lakefile.toml` workspace, or a `lakefile.lean` workspace whose load a build recorded) and run the toolchain's `lean --server` with the workspace's augmented environment (`Workspace.augmentedEnvVars`, what `lake env` prints), the root package's `moreGlobalServerArgs` and the arguments after `--`, exiting with its exit code; a missing manifest is created first, with Lake's messages. A workspace Lake would fail to load (Lake then falls back to plain `lean --server`, warning) or would load with messages goes to Lake.
 - **FR37 — As many jobs at once as Lake.** A native build MUST run at most as many jobs at once as Lean's task pool has threads, which bounds Lake's own build: `LEAN_NUM_THREADS` when it is a positive number, else the machine's parallelism.
 - **FR41 — Lake's usage, version and help natively.** `lake` (the usage), `lake --version` (`uiVersionString`), `lake help [<command>]` and a `-h`/`--help` among the leading options (the command's help, or the usage without one) MUST print Lake's own text natively, exit code 0.
+- **FR42 — `lake pack`, `lake unpack` and `lake upload` natively.** `lake pack [<file>]` MUST archive the root package's build directory with `tar` into the file (by default `.lake/<buildArchive>`), `lake unpack [<file>]` MUST unpack it into the build directory, and `lake upload <tag>` MUST pack, then upload the archive with `gh release upload <tag> <archive> --clobber` (`-R <releaseRepo>` when configured), natively, with Lake's log: on success the entries at the out level, on failure every entry and exit code 1. macOS and a missing argument go to Lake.
 
 ## Verification plan
 
@@ -94,6 +95,7 @@ slean's `lake` MUST be 100% pure Rust — zero Lean-generated C and zero compile
 | FR36 | `xtask lake-slean-check` step 55 (server arguments from the package and from the command line, and none; a workspace without its manifest: natively, with Lake's own output and exit code) | integration |
 | FR37 | `jobs_follow_lean_num_threads` | unit |
 | FR41 | `xtask lake-slean-check` step 56 (the usage, the version, every command's help through the help command and through the help options with leading options: natively, with Lake's own output and exit code) | integration |
+| FR42 | `xtask lake-slean-check` step 57 (packing to the default file and verbosely to a named one, unpacking into an emptied build directory, a missing archive, an upload whose release tool fails: natively, with Lake's own output, exit code and build directory) | integration |
 
 ## Decision log
 

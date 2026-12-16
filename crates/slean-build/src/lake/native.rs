@@ -181,6 +181,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if inv.command.as_deref() == Some("serve") {
         return lake_serve(&mut inv, args);
     }
+    if matches!(inv.command.as_deref(), Some("pack" | "unpack" | "upload")) {
+        return lake_pack(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -739,6 +742,119 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     };
     log_native(args);
     Ok(code)
+}
+
+/// Lake's printing of a CLI command's `LogIO` log (on standard error): on success, the entries at
+/// or above the out level (`--log-level`, else `trace` with `-v`, `warning` with `-q`, else
+/// `info`); on failure, every entry. The command's exit code (1 on failure).
+fn print_cli_log(log: &[super::trace::LogEntry], ok: bool, inv: &Invocation) -> i32 {
+    let min = inv.opts.log_level.unwrap_or(if inv.opts.verbose {
+        0
+    } else if inv.opts.quiet {
+        2
+    } else {
+        1
+    });
+    let mut out = String::new();
+    for e in log {
+        if !ok || super::cli_args::level_rank(&e.level).unwrap_or(1) >= min {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+    }
+    use std::io::Write;
+    let _ = std::io::stderr().lock().write_all(out.as_bytes());
+    i32::from(!ok)
+}
+
+/// `lake pack [<file>]`, `lake unpack [<file>]` and `lake upload <tag>` natively (spec 031 FR42,
+/// Lake/CLI/Actions.lean `Package.pack`, `unpack`, `uploadRelease`): the root package's build
+/// directory archived with `tar` into the file (by default `.lake/<buildArchive>`), unpacked from
+/// it, or packed and uploaded to the release with `gh release upload <tag> <archive> --clobber`
+/// (`-R <releaseRepo>` when configured), with Lake's log. macOS (where Lake's `tar` leaves out
+/// `._` files) and a missing argument go to Lake.
+fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let cmd = inv.command.clone().unwrap_or_default();
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    if cfg!(target_os = "macos") {
+        return Err(format!("{cmd}: macOS").into());
+    }
+    let arity_ok = match cmd.as_str() {
+        "upload" => inv.args.len() == 1,
+        _ => inv.args.len() <= 1,
+    };
+    if !arity_ok {
+        return Err(format!("{cmd}: arguments").into());
+    }
+    let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
+    let root = ws.root();
+    let archive = super::build_cache::build_archive(root, &toolchain.target);
+    let default_file = root.dir.join(".lake").join(&archive);
+    let file = match (cmd.as_str(), inv.args.first()) {
+        ("upload", _) | (_, None) => default_file.clone(),
+        (_, Some(f)) => PathBuf::from(f),
+    };
+    if manifest_missing {
+        let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+        create_manifest(&dir, root)?;
+    }
+    log_native(args);
+    let build_dir = path_str(&root.build_dir());
+    let info = |m: String| super::trace::LogEntry {
+        level: "info".into(),
+        message: m,
+    };
+    let tar = std::path::Path::new("tar");
+    let mut log = Vec::new();
+    // `Package.pack` (`tar`: the file's parent created, the directory's contents archived).
+    let pack = |file: &std::path::Path, log: &mut Vec<super::trace::LogEntry>| -> bool {
+        log.push(info(format!("packing {}", file.display())));
+        if let Some(d) = file.parent().filter(|d| !d.as_os_str().is_empty()) {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let a = ["-cvv", "-z", "-f", &path_str(file), "-C", &build_dir, "."].map(String::from);
+        let (l, ok) = super::exe::run_proc_quiet(tar, &a);
+        log.extend(l);
+        ok
+    };
+    let ok = match cmd.as_str() {
+        "pack" => pack(&file, &mut log),
+        "unpack" => {
+            log.push(info(format!("unpacking {}", file.display())));
+            let _ = std::fs::create_dir_all(&build_dir);
+            let a = ["-xvvz", "-f", &path_str(&file), "-C", &build_dir].map(String::from);
+            let (l, ok) = super::exe::run_proc_quiet(tar, &a);
+            log.extend(l);
+            ok
+        }
+        _ => {
+            let tag = inv.args[0].clone();
+            pack(&default_file, &mut log) && {
+                log.push(info(format!("uploading {tag}:{archive}")));
+                let mut a: Vec<String> = [
+                    "release",
+                    "upload",
+                    &tag,
+                    &path_str(&default_file),
+                    "--clobber",
+                ]
+                .map(String::from)
+                .to_vec();
+                if let Some(repo) = &root.config.release_repo {
+                    a.extend(["-R".to_string(), repo.clone()]);
+                }
+                let (l, ok) = super::exe::run_proc(std::path::Path::new("gh"), &a);
+                log.extend(l);
+                ok
+            }
+        }
+    };
+    Ok(print_cli_log(&log, ok, inv))
 }
 
 /// Lake's `subArgs`: what follows `--`, which the command line's leading options may have read
