@@ -66,7 +66,6 @@ lean_obj::export! {
     hook fn l_SleanAbi_hookHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::abi_selftest::hook_head_beta original slean_abi_hook_original module "SleanAbi.Hook";
     hook fn l_SleanAbi_hookHeadBetaB(e: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::abi_selftest::hook_head_beta_b original slean_abi_hook_original owned module "SleanAbi.Hook" boxed l_SleanAbi_hookHeadBetaB___boxed;
     native fn l_SleanAbi_papNameAppend(n: lean_types::init::prelude::Name) -> lean_obj::closure::Closure = crate::abi_selftest::pap_name_append;
-    native fn l_SleanAbi_registrations(u: lean_obj::Obj) -> lean_obj::LString = crate::abi_selftest::registrations;
 }
 
 lean_obj::import! {
@@ -78,14 +77,6 @@ lean_obj::import! {
 /// function, which Lean applies.
 pub fn pap_name_append(n: lean_types::init::prelude::Name) -> lean_obj::closure::Closure {
     name_append_pap(n)
-}
-
-/// `SleanAbi.registrations ()`: the startup check of registrations (spec 016 FR23), run after
-/// every initializer; its report starts with `registrations ok` or `registrations FAILED`.
-pub fn registrations(_u: lean_obj::Obj) -> lean_obj::LString {
-    match slean_leanobj::port::check_registrations() {
-        Ok(r) | Err(r) => lean_obj::LString::new(&r),
-    }
 }
 
 /// `SleanAbi.hookHeadBetaB`'s Rust side: a hook whose entry borrows its argument while its
@@ -161,7 +152,6 @@ pub fn entry_points() -> Vec<*const ()> {
         l_SleanAbi_hookHeadBetaB as *const (),
         l_SleanAbi_hookHeadBetaB___boxed as *const (),
         l_SleanAbi_papNameAppend as *const (),
-        l_SleanAbi_registrations as *const (),
         l_SleanAbi_callsNatMkInstAdd as *const (),
         l_SleanAbi_callsInferType as *const (),
         l_SleanAbi_callsInferType___boxed as *const (),
