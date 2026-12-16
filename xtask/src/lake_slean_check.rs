@@ -3465,6 +3465,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["script", "doc", "a", "b"],
         &["run", "nope/x"],
         &["version-tags", "x"],
+        &["cache", "get", "--repo=invalid"],
+        &["cache", "get", "--repo=!/invalid"],
+        &["cache", "get", "--max-revs=x"],
+        &["cache", "add", "a.jsonl", "--scope=s"],
+        &["cache", "add", "a.jsonl", "--service=bogus"],
+        &["cache", "unstage", "dir", "--repo=o/r"],
+        &["cache", "services", "--service=x"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(

@@ -637,36 +637,62 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
                     "--service" => co.service = Some(v),
                     "--scope" => co.scope = Some(Scope::Str(v)),
                     "--repo" => {
-                        // `validateRepo?`.
+                        // `validateRepo?`, with Lake's messages (sic).
                         let parts: Vec<&str> = v.split('/').collect();
-                        let ok = v
+                        let err = if !v
                             .chars()
                             .all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c))
-                            && parts.len() == 2
-                            && parts[0].len() <= 39
-                            && parts[1].len() <= 100;
-                        if !ok {
-                            return Err("cache: --repo".into());
+                        {
+                            Some("invalid characters in repository name")
+                        } else if parts.len() != 2 {
+                            Some("invalid repository name; must contain exactly one '/'")
+                        } else if parts[0].len() > 39 {
+                            Some(
+                                "invalid repository name; owner must be at most 390 characters long",
+                            )
+                        } else if parts[1].len() > 100 {
+                            Some(
+                                "invalid repository name; owner must be at most 100 characters long",
+                            )
+                        } else {
+                            None
+                        };
+                        if let Some(e) = err {
+                            return Err(Delegated::cli(e));
                         }
                         co.scope = Some(Scope::Repo(v));
                     }
-                    "--platform" if v.chars().count() <= 100 => co.platform = Some(v),
+                    "--platform" => {
+                        if v.chars().count() > 100 {
+                            return Err(Delegated::cli(
+                                "invalid platform; platform is expected to be at most 100 characters long",
+                            ));
+                        }
+                        co.platform = Some(v);
+                    }
                     "--toolchain" => {
-                        // `CacheToolchain.ofString` normalizes what looks like a version.
-                        let b = v.as_bytes();
-                        let version_like = v.contains(':')
-                            || b.first().is_some_and(u8::is_ascii_digit)
-                            || (b.len() >= 2 && b[0] == b'v' && b[1].is_ascii_digit())
-                            || v.starts_with("nightly-")
-                            || v.starts_with("pr-release-");
-                        if version_like || v.chars().count() > 256 {
-                            return Err("cache: --toolchain".into());
+                        // `CacheToolchain.ofString`: `normalizeToolchain`; empty is none.
+                        let v = if v.is_empty() {
+                            v
+                        } else {
+                            super::cache_service::normalize_toolchain(&v)
+                        };
+                        if v.chars().count() > 256 {
+                            return Err(Delegated::cli(
+                                "invalid toolchain version; toolchain is expected to be at most 256 characters long",
+                            ));
                         }
                         co.toolchain = Some(v);
                     }
                     "--rev" => co.rev = Some(v),
                     "--max-revs" => {
-                        co.max_revs = v.parse().map_err(|_| "cache: --max-revs")?;
+                        // `String.toNat?`.
+                        if v.is_empty() || !v.bytes().all(|b| b.is_ascii_digit()) {
+                            return Err(Delegated::cli(
+                                "argument to `--max-revs` should be a natural number",
+                            ));
+                        }
+                        co.max_revs = v.parse().unwrap_or(u64::MAX);
                     }
                     _ => return Err(format!("cache: {o}").into()),
                 }
@@ -700,11 +726,11 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         co.fail_on_warning = inv.opts.fail_level.is_some_and(|l| l <= 2);
         return lake_cache_transfer(inv, args, sub, &rest, co);
     }
-    if transfer_opts {
-        return Err(format!("cache {sub}: transfer options").into());
-    }
+    // The other subcommands ignore the transfer options, but `unstage` and `add`, which record
+    // mappings under a service and remote scope.
+    let _ = transfer_opts;
     if matches!(sub, "stage" | "unstage" | "add") {
-        return lake_cache_files(inv, args, sub, &rest, overwrite, package);
+        return lake_cache_files(inv, args, sub, &rest, overwrite, package, &co);
     }
     if sub == "help" {
         // `cache.help`: the help of its first argument.
@@ -954,8 +980,35 @@ fn lake_cache_files(
     rest: &[String],
     overwrite: Option<bool>,
     package: Option<String>,
+    co: &super::cache_service::Opts,
 ) -> Result<i32, Delegated> {
-    use super::cache_cmd::{Copied, copy_file, load_map, output_descrs, write_map};
+    use super::cache_cmd::{Copied, copy_file, load_map, output_descrs, write_map_as};
+    // `unstage` and `add`: `--scope`/`--repo` need `--service`, a service of the system
+    // configuration (checked after the workspace's load, as Lake does).
+    let service_check =
+        |ws: &Workspace, manifest_missing: bool| -> Result<Option<String>, Delegated> {
+            let fail = |msg: String| -> Result<Option<String>, Delegated> {
+                if manifest_missing {
+                    create_manifest(
+                        &PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or(".")),
+                        ws.root(),
+                    )?;
+                }
+                Err(Delegated::cli(msg))
+            };
+            if co.scope.is_some() && co.service.is_none() {
+                return fail("`--scope` and `--repo` require `--service`".into());
+            }
+            let Some(name) = &co.service else {
+                return Ok(None);
+            };
+            let cfg = super::cache_service::load_lake_config()
+                .map_err(|e| format!("cache {sub}: {}", e.0))?;
+            if cfg.find(name).is_none() {
+                return fail(super::cache_service::service_not_found(name, &cfg));
+            }
+            Ok(Some(name.clone()))
+        };
     // `takeArg`, `takeArg?` and `noArgsRem`, before anything is loaded.
     let (needed, optional): (&[&str], usize) = match sub {
         "stage" => (&["mappings", "staging directory"], 0),
@@ -1016,6 +1069,7 @@ fn lake_cache_files(
         ("unstage", [staging, pkg @ ..]) if pkg.len() <= 1 && package.is_none() => {
             let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "cache unstage")?;
             let scope = scope_of(&ws, pkg.first())?;
+            let service = service_check(&ws, manifest_missing)?;
             let staging = PathBuf::from(staging);
             let entries = load_map(&staging.join("outputs.jsonl"))
                 .map_err(|e| format!("cache unstage: {e}"))?;
@@ -1057,21 +1111,36 @@ fn lake_cache_files(
                 eprintln!("error: failed to copy all outputs to the staging directory");
                 return Ok(1);
             }
-            write_map(&cache, &scope, &entries, overwrite)
-                .map_err(|e| format!("cache unstage: {e}"))?;
+            write_map_as(
+                &cache,
+                &scope,
+                &entries,
+                service.as_deref(),
+                co.scope.as_ref(),
+                overwrite,
+            )
+            .map_err(|e| format!("cache unstage: {e}"))?;
             Ok(0)
         }
         ("add", [mappings]) => {
             let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "cache add")?;
             let scope = scope_of(&ws, package.as_ref())?;
+            let service = service_check(&ws, manifest_missing)?;
             let entries =
                 load_map(&PathBuf::from(mappings)).map_err(|e| format!("cache add: {e}"))?;
             if manifest_missing {
                 create_manifest(&root, ws.root())?;
             }
             log_native(args);
-            write_map(&cache, &scope, &entries, overwrite.unwrap_or(true))
-                .map_err(|e| format!("cache add: {e}"))?;
+            write_map_as(
+                &cache,
+                &scope,
+                &entries,
+                service.as_deref(),
+                co.scope.as_ref(),
+                overwrite.unwrap_or(true),
+            )
+            .map_err(|e| format!("cache add: {e}"))?;
             Ok(0)
         }
         _ => Err(format!("cache {sub}: arguments").into()),

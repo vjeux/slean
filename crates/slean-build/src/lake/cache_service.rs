@@ -151,6 +151,100 @@ pub fn artifact_url(hash: Hash, s: &Service, scope: &Scope) -> String {
     }
 }
 
+/// `StdVer.parse` then `toString`: `major.minor.patch` (each a natural number, printed without
+/// leading zeros), with an optional `-<special>` of letters, digits, `.` and `-`.
+fn std_ver(s: &str) -> Option<String> {
+    let (core, special) = match s.split_once('-') {
+        Some((c, sp)) => (c, Some(sp)),
+        None => (s, None),
+    };
+    let nums: Vec<&str> = core.split('.').collect();
+    if nums.len() != 3
+        || nums
+            .iter()
+            .any(|n| n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let nums: Vec<u64> = nums.iter().map(|n| n.parse().unwrap_or(0)).collect();
+    let mut out = format!("{}.{}.{}", nums[0], nums[1], nums[2]);
+    if let Some(sp) = special {
+        if sp.is_empty()
+            || !sp
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        {
+            return None;
+        }
+        out = format!("{out}-{sp}");
+    }
+    Some(out)
+}
+
+/// `Date.ofString?`: `YYYY-MM-DD` with a valid month and day.
+fn date_of(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let (y, m, d) = (
+        s[..4].parse::<u32>().ok()?,
+        s[5..7].parse::<u32>().ok()?,
+        s[8..].parse::<u32>().ok()?,
+    );
+    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| format!("{y:04}-{m:02}-{d:02}"))
+}
+
+/// `normalizeToolchain` (`ToolchainVer.ofString`, then `toString`): a release, nightly or PR
+/// release of Lean's official origins in its canonical form, anything else as it is.
+pub fn normalize_toolchain(ver: &str) -> String {
+    const DEF: &str = "leanprover/lean4";
+    const PR: &str = "leanprover/lean4-pr-releases";
+    let (origin, tag) = match ver.split_once(':') {
+        Some((o, t)) => (o, t),
+        None => ("", ver),
+    };
+    let no_origin = origin.is_empty();
+    if let Some(v) = tag.strip_prefix('v') {
+        if let Some(sv) = std_ver(v)
+            && (no_origin || origin == DEF)
+        {
+            return format!("{DEF}:v{sv}");
+        }
+    } else if let Some(rest) = tag.strip_prefix("nightly-") {
+        let date = rest.get(..10).and_then(date_of);
+        let rev = rest
+            .get(10..)
+            .and_then(|r| r.strip_prefix("-rev"))
+            .and_then(|r| r.parse::<u64>().ok());
+        if let Some(date) = date
+            && (rest.chars().count() <= 10 || rev.is_some())
+        {
+            let ok = no_origin
+                || origin
+                    .strip_prefix(DEF)
+                    .is_some_and(|s| s.is_empty() || s == "-nightly");
+            if ok {
+                return format!(
+                    "{DEF}:nightly-{date}{}",
+                    rev.map(|r| format!("-rev{r}")).unwrap_or_default()
+                );
+            }
+        }
+    } else if let Some(n) = tag.strip_prefix("pr-release-") {
+        if let Ok(n) = n.parse::<u64>()
+            && (no_origin || origin == PR)
+        {
+            return format!("{PR}:pr-release-{n}");
+        }
+    } else if let Some(sv) = std_ver(ver)
+        && (no_origin || origin == DEF)
+    {
+        return format!("{DEF}:v{sv}");
+    }
+    ver.to_string()
+}
+
 /// `toolchain2Dir`: a toolchain name as a directory name (`/` as `--`, `:` as `---`).
 pub fn toolchain_to_dir(t: &str) -> String {
     t.replace('/', "--").replace(':', "---")
@@ -1075,13 +1169,19 @@ pub fn load_lake_config() -> Result<LakeConfig, Unported> {
 }
 
 /// `serviceNotFound`.
-fn service_not_found(name: &str, cfg: &LakeConfig) -> String {
+pub fn service_not_found(name: &str, cfg: &LakeConfig) -> String {
     let names = cfg.names();
-    let mut msg = format!("service `{name}` not found in system configuration");
-    if !names.is_empty() {
-        msg = format!("{msg}; available services: {}", names.join(", "));
+    let msg = format!("service `{name}` not found in system configuration");
+    if names.is_empty() {
+        format!("{msg}; no services configured")
+    } else {
+        // (Lake folds the names in with no separator but their indent.)
+        names
+            .iter()
+            .fold(format!("{msg}; configured services:\n"), |m, n| {
+                format!("{m}  {n}")
+            })
     }
-    msg
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
@@ -1532,6 +1632,35 @@ pub fn package_rev(log: &mut Log, dir: &Path, fail_on_warning: bool) -> Result<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR44: a toolchain option as `normalizeToolchain` reads it.
+    #[test]
+    fn toolchains_normalize_as_lakes() {
+        assert_eq!(normalize_toolchain("bar"), "bar");
+        assert_eq!(normalize_toolchain("v4.36.0"), "leanprover/lean4:v4.36.0");
+        assert_eq!(normalize_toolchain("4.36.0"), "leanprover/lean4:v4.36.0");
+        assert_eq!(
+            normalize_toolchain("leanprover/lean4:v4.36.0-rc1"),
+            "leanprover/lean4:v4.36.0-rc1"
+        );
+        assert_eq!(
+            normalize_toolchain("nightly-2026-03-17"),
+            "leanprover/lean4:nightly-2026-03-17"
+        );
+        assert_eq!(
+            normalize_toolchain("leanprover/lean4-nightly:nightly-2026-03-17-rev2"),
+            "leanprover/lean4:nightly-2026-03-17-rev2"
+        );
+        assert_eq!(
+            normalize_toolchain("pr-release-123"),
+            "leanprover/lean4-pr-releases:pr-release-123"
+        );
+        assert_eq!(
+            normalize_toolchain("fork/lean4:v4.36.0"),
+            "fork/lean4:v4.36.0"
+        );
+        assert_eq!(normalize_toolchain("vX"), "vX");
+    }
 
     /// spec 031 FR44: the URLs of an artifact and a revision, on Reservoir and an S3 bucket, as
     /// Lake's `artifactUrl` and `revisionUrl` build them.
