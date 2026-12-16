@@ -448,15 +448,6 @@ fn link_entries(from: &Path, to: &Path, except: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// `SLEAN_OFF` with `item` added to the switches this process inherited, for a child that must
-/// keep them and also switch `item` off.
-pub fn slean_off_with(item: &str) -> String {
-    match std::env::var("SLEAN_OFF") {
-        Ok(v) if !v.trim().is_empty() => format!("{v},{item}"),
-        _ => item.to_string(),
-    }
-}
-
 #[cfg(all(test, unix))]
 mod cache_home_tests {
     /// spec 040 FR17: a run's cache home keeps the caches it owns (an oracle pass's images) to

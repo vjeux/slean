@@ -91,7 +91,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(0) => {}
         Some(n) => println!("filled the region cache with its Lean core ({n} modules)"),
         None => println!(
-            "the region cache is off (SLEAN_OFF=regions): each `lean` decodes the Lean core it imports"
+            "no region cache (no writable cache directory): each `lean` decodes the Lean core it imports"
         ),
     }
     println!("use it with `elan default {repo}:{tag}`, or `{repo}:{tag}` in lean-toolchain");

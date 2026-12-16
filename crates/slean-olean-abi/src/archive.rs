@@ -1,6 +1,6 @@
 //! Region archives on the import path: [`crate::reader::read_file_with`] maps an archived region from
 //! its directory's archive instead of opening its file (the format and the builder are
-//! [`slean_olean::archive`]). `SLEAN_OFF=region-archives` turns them off.
+//! [`slean_olean::archive`]).
 
 use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{
@@ -32,12 +32,6 @@ thread_local! {
     /// The directory this thread looked up last and what serves it: a module's parts come one
     /// after the other, and they need no lock then.
     static LAST: std::cell::RefCell<Option<(Vec<u8>, Serving)>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Whether archives are used (`SLEAN_OFF=region-archives` turns them off).
-fn enabled() -> bool {
-    static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| !slean_config::off("region-archives"))
 }
 
 /// spec 011 FR26: the archive holding the content-addressed region `path` (a region cache entry's):
@@ -99,7 +93,7 @@ fn is_abs_path(bytes: &[u8]) -> bool {
 /// The entry an archive in one of `path`'s directories holds for it, whatever its identity.
 pub(crate) fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let bytes = path.as_bytes();
-    if !enabled() || !is_abs_path(bytes) {
+    if !is_abs_path(bytes) {
         return None;
     }
     let first = bytes.iter().rposition(|&c| is_sep_byte(c))?;

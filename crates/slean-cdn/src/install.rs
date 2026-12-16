@@ -246,7 +246,7 @@ fn hex(b: &[u8]) -> String {
 /// as the first `lean` to import them would (one process at a time per store, bounded), so that no
 /// build pays for it: the delta's base is found in `over`'s directory, the toolchain's `lib/lean`,
 /// or in the packages' own. The number of modules written (0: no store installed, or all were
-/// cached), or `None` when the region cache is off (`SLEAN_OFF=regions`).
+/// cached), or `None` when there is no region cache (no writable cache directory).
 pub fn fill_store(
     done: &Installed,
     over: Option<&Path>,

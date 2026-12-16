@@ -10,7 +10,7 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       kept as `.olean`) and a file importing them, then checks that the importing file prints
       what it prints over `.olean` files when the modules are held in their own `.slean` files
       (written by `lean -o M.slean`) and in a directory's `.store.slean`: read through the region
-      cache (filled on the first run, mapped on the next) and in memory (SLEAN_OFF=regions),
+      cache (filled on the first run, mapped on the next) and in memory (a cache home that cannot be made),
       and through --setup import artifacts in the shape Lake writes for .olean files (each path
       the module's .slean, as many parts read as listed); that SLEAN_OLEAN=1 reads a module's
       .olean when it exists and a module held only natively from its store or own .slean; that a
@@ -190,7 +190,12 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     let cache_home = dir.join("cache");
     let cache_s = cache_home.to_string_lossy().into_owned();
     let cache = slean_config::cache_dir_in(&cache_home, "regions");
-    let off_regions = crate::util::slean_off_with("regions");
+    // In memory: a cache home that cannot be made (under a file) is no cache (spec 038 FR7).
+    let no_cache = dir
+        .join("B.lean")
+        .join("cache")
+        .to_string_lossy()
+        .into_owned();
     let with_cache = [("LEAN_PATH", "own"), ("XDG_CACHE_HOME", cache_s.as_str())];
     same(
         "own files, the cache filled",
@@ -228,7 +233,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["B.lean"],
-            &[("LEAN_PATH", "own"), ("SLEAN_OFF", off_regions.as_str())],
+            &[("LEAN_PATH", "own"), ("XDG_CACHE_HOME", no_cache.as_str())],
         ),
     )?;
     // `SLEAN_OLEAN=1` prefers a module's `.olean` (C here) and reads one held only natively (A, M)
@@ -301,7 +306,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["--setup", "setup-own.json", "B.lean"],
-            &[("SLEAN_OFF", off_regions.as_str())],
+            &[("XDG_CACHE_HOME", no_cache.as_str())],
         ),
     )?;
     // (a) A directory's store holding all three modules, made of their `.olean` files.
@@ -404,7 +409,10 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             lean,
             dir,
             &["B.lean"],
-            &[("LEAN_PATH", "store"), ("SLEAN_OFF", off_regions.as_str())],
+            &[
+                ("LEAN_PATH", "store"),
+                ("XDG_CACHE_HOME", no_cache.as_str()),
+            ],
         ),
     )?;
     // `SLEAN_OLEAN=1` with modules only in a store (a release toolchain's core): read from it.

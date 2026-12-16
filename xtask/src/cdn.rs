@@ -374,7 +374,7 @@ fn get(args: &Args) -> Result<(), String> {
             t.elapsed().as_secs_f64()
         ),
         None => {
-            eprintln!("cdn get: {project}: the region cache is off (SLEAN_OFF=regions)")
+            eprintln!("cdn get: {project}: no region cache (no writable cache directory)")
         }
     }
     eprintln!(

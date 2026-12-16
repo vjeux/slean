@@ -246,18 +246,6 @@ pub const LOG_AREAS: &[Entry] = &[
 /// spec 007 FR5: the features of `SLEAN_OFF`.
 pub const OFF_FEATURES: &[Entry] = &[
     e(
-        "regions",
-        "The region cache (spec 038 DEC-2): each import decodes the stores it reads.",
-    ),
-    e(
-        "module-summaries",
-        "The logs of module files' summaries (imports, module system; spec 017 FR27): an import reads each file's objects.",
-    ),
-    e(
-        "olean-validated",
-        "The record of validated region files (spec 017 FR22): every region is walked.",
-    ),
-    e(
         "aot",
         "Ahead-of-time libraries: neither built by `slean build` nor loaded (spec 015 FR4).",
     ),
@@ -316,14 +304,6 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "spec-freeze",
         "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
-    ),
-    e(
-        "region-archives",
-        "Region archives on the import path: each region is read from its own file (spec 038 DEC-2).",
-    ),
-    e(
-        "db-cache",
-        "The cache of unpacked compact databases (spec 018 FR11): each is unpacked into memory.",
     ),
 ];
 
