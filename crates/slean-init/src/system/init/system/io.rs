@@ -823,3 +823,88 @@ pub fn eprintln_aux(s: LString) -> IoResult<()> {
     let err = lean_calls::init::system::io::get_stderr();
     stream_put_str(&err, with_newline(s))
 }
+
+// ----- `BaseIO.toIO`, `EIO.toBaseIO`, `instMonadBaseIO`, `instInhabitedEIO`,
+// `instMonadExceptOfEIO`, `IO.TaskState.toString`, `IO.FS.DirEntry.path` (Init/System/IO.lean).
+
+/// `BaseIO.toIO act`: `act`, run as an `IO` action (a `BaseIO` action returns its value as it is:
+/// it has no error to carry).
+pub fn base_io_to_io(act: Obj) -> IoResult<Obj> {
+    Ok(run_base_io(&act))
+}
+
+/// `EIO.toBaseIO act`: `act` run, its result or error as an `Except`.
+pub fn eio_to_base_io(act: Obj) -> Except<Obj, Obj> {
+    match run_eio(&act) {
+        Ok(a) => Except::ok(a),
+        Err(e) => Except::error(e),
+    }
+}
+
+/// `instMonadBaseIO`'s `pure` (`instMonadBaseIO._aux_5`).
+pub fn inst_monad_base_io_pure(a: &Obj) -> Obj {
+    a.clone()
+}
+
+/// `instInhabitedEIO`'s `default` (`instInhabitedEIO._aux_1`): an action throwing `ε`'s default
+/// (`EStateM`'s `Inhabited`, `fun s => .error default s`).
+pub fn inst_inhabited_eio_default(
+    inst: lean_types::init::prelude::Inhabited<Obj>,
+) -> Result<Obj, Obj> {
+    // `Inhabited ε` is a structure of one field: its default
+    Err(inst.into_obj())
+}
+
+/// `instMonadExceptOfEIO`'s `throw` (`instMonadExceptOfEIO._aux_1`).
+pub fn inst_monad_except_of_eio_throw(e: Obj) -> Result<Obj, Obj> {
+    Err(e)
+}
+
+/// `instMonadExceptOfEIO`'s `tryCatch` (`instMonadExceptOfEIO._aux_3`): `body` run, and on an
+/// error `handler` run on it.
+pub fn inst_monad_except_of_eio_try_catch(body: Obj, handler: Obj) -> Result<Obj, Obj> {
+    match run_eio(&body) {
+        Ok(a) => Ok(a),
+        Err(e) => decode_est_out(Closure::from_obj(handler).apply2(e, Obj::boxed(0))),
+    }
+}
+
+lean_obj::import! {
+    /// `instMonadExceptOfEIO`'s methods' boxed entries (the ports above), as closures.
+    pap fn eio_throw_pap() -> Closure = "l_instMonadExceptOfEIO___aux__1___boxed" / 4;
+    pap fn eio_try_catch_pap() -> Closure = "l_instMonadExceptOfEIO___aux__3___boxed" / 5;
+}
+
+/// The dictionary `instMonadExceptOfEIO` returns, built once as compiled code builds its closed
+/// term: closures over its methods' entries, each given its erased type arguments (no Rust
+/// closures: an import image may hold the dictionary).
+static INST_MONAD_EXCEPT_OF_EIO: lean_obj::LeanLazy<lean_types::init::prelude::MonadExceptOf<Obj>> =
+    lean_obj::LeanLazy::new(|| {
+        use lean_types::init::prelude::{MonadExceptOf, MonadExceptOfApi as _};
+        let erased = |c: Closure| c.apply1(Obj::boxed(0));
+        MonadExceptOf::mk(erased(eio_throw_pap()), erased(eio_try_catch_pap()))
+    });
+
+/// `instMonadExceptOfEIO` (`MonadExceptOf ε (EIO ε)`).
+pub fn inst_monad_except_of_eio() -> lean_types::init::prelude::MonadExceptOf<Obj> {
+    INST_MONAD_EXCEPT_OF_EIO.get().clone()
+}
+
+/// `IO.TaskState.toString`.
+pub fn task_state_to_string(s: lean_types::init::system::io::TaskState) -> LString {
+    use lean_types::init::system::io::TaskState;
+    LString::new(match s {
+        TaskState::Waiting => "waiting",
+        TaskState::Running => "running",
+        TaskState::Finished => "finished",
+    })
+}
+
+/// `IO.FS.DirEntry.path entry`: `entry.root / entry.fileName`.
+pub fn dir_entry_path(entry: lean_types::init::system::io::DirEntry) -> FilePath {
+    use lean_types::init::system::io::DirEntryApi as _;
+    super::file_path::join(
+        entry.root().clone(),
+        FilePath::mk(entry.file_name().clone()),
+    )
+}

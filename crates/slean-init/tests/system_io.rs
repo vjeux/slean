@@ -235,3 +235,87 @@ fn walks_visit_the_directories_enter_accepts() {
     assert_eq!(walk(not_b), want);
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// spec 002 FR29: `ST.Prim.Ref.set`, `modifyUnsafe` and `modifyGetUnsafe` (over the runtime's
+/// `take`, `put` and `swap`), `IO.TaskState.toString` and `IO.FS.DirEntry.path`.
+#[test]
+fn references_task_states_and_directory_entries() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::system::io::{DirEntry, DirEntryApi as _, TaskState};
+    use slean_init::system::init::system::st;
+    init();
+    let r = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(1));
+    st::prim_ref_set(&r, Obj::boxed(2));
+    assert_eq!(
+        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        Some(2)
+    );
+    let add_ten = Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 10));
+    st::prim_ref_modify_unsafe(&r, add_ten.into_obj());
+    assert_eq!(
+        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        Some(12)
+    );
+    // `(old, old + 1)`: returns the old value and stores the next
+    let bump = Closure::from_fn(1, |a| {
+        let v = a[0].unbox().unwrap();
+        Obj::new_ctor(0, [Obj::boxed(v), Obj::boxed(v + 1)], 0).finish()
+    });
+    assert_eq!(
+        st::prim_ref_modify_get_unsafe(&r, bump.into_obj()).unbox(),
+        Some(12)
+    );
+    assert_eq!(
+        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        Some(13)
+    );
+    assert_eq!(
+        io::task_state_to_string(TaskState::Running).as_str(),
+        "running"
+    );
+    assert_eq!(
+        io::task_state_to_string(TaskState::Finished).as_str(),
+        "finished"
+    );
+    let entry = DirEntry::mk(
+        FilePath::mk(LString::new("/tmp/dir")),
+        LString::new("f.lean"),
+    );
+    assert_eq!(
+        io::dir_entry_path(entry).to_string().as_str(),
+        if cfg!(windows) {
+            "/tmp/dir\\f.lean"
+        } else {
+            "/tmp/dir/f.lean"
+        }
+    );
+}
+
+/// spec 002 FR29: `EIO.toBaseIO` turns an action's error into `Except.error`, `BaseIO.toIO` runs a
+/// `BaseIO` action, and `instMonadExceptOfEIO`'s `tryCatch` runs its handler on an error only.
+#[test]
+fn eio_actions_convert_and_catch() {
+    use lean_obj::Obj;
+    use lean_obj::closure::Closure;
+    use lean_types::init::prelude::{ExceptApi as _, ExceptView};
+    init();
+    // an `EIO` action: the world, then an `EStateM`-shaped result (`lean_obj::closure::est_out`)
+    let failing = Closure::from_fn(1, |_| lean_obj::closure::est_out(Err(Obj::boxed(3))));
+    let ok = Closure::from_fn(1, |_| lean_obj::closure::est_out(Ok(Obj::boxed(4))));
+    match io::eio_to_base_io(failing.clone().into_obj()).view() {
+        ExceptView::Error { .. } => {}
+        _ => panic!("the error"),
+    }
+    // a `BaseIO` action returns its value as it is
+    let base = Closure::from_fn(1, |_| Obj::boxed(5));
+    assert_eq!(io::base_io_to_io(base.into_obj()).unwrap().unbox(), Some(5));
+    let handler = Closure::from_fn(2, |a| {
+        lean_obj::closure::est_out(Ok(Obj::boxed(a[0].unbox().unwrap() * 100)))
+    });
+    let caught =
+        io::inst_monad_except_of_eio_try_catch(failing.into_obj(), handler.clone().into_obj());
+    assert_eq!(caught.unwrap().unbox(), Some(300));
+    let untouched = io::inst_monad_except_of_eio_try_catch(ok.into_obj(), handler.into_obj());
+    assert_eq!(untouched.unwrap().unbox(), Some(4));
+}
