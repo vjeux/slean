@@ -466,10 +466,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "A directory: solver answers are kept there and reused (opt-in; spec 028 FR8).",
     ),
     e(
-        "precompile",
-        "`clang`: Lake's precompiled libraries are built with clang as stock Lake does (spec 031 DEC-6).",
-    ),
-    e(
         "record-trace-ext",
         "An extension name: where each recorded whole read of it comes from (with `record-names`).",
     ),

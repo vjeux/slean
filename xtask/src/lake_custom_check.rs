@@ -1,5 +1,6 @@
 //! `cargo xtask lake-custom-check`: slean's `lake build` against Lean's in a `lakefile.lean`
-//! workspace whose library needs a custom target (spec 031 FR20).
+//! workspace whose library needs a custom target (spec 031 FR86: user Lake code runs in
+//! slean-lake, the one Lake).
 
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
@@ -8,12 +9,11 @@ use std::process::{Command, Stdio};
 pub const USAGE: &str = "  lake-custom-check [--slean BIN] [--reference LAKE]
       Checks slean's `lake build` against Lean's (--reference, default $LEAN_SYSROOT/bin/lake)
       in a generated `lakefile.lean` workspace whose library `needs` a custom `target` (spec 031
-      FR20): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
+      FR86): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
       target's input edited under `--no-build`, then built, no-op again). Exit codes, stdout and
       stderr (each copy's directory as `<ws>`, durations aside, lines in any order) must be
-      identical, and every step but the stale `--no-build` must have run natively
-      (SLEAN_LOG=lake-native: the probe builds the custom target when it needs building); a
-      library no step builds needs a target that writes on every fetch, which must never run.
+      identical; a library no step builds needs a target that writes on every fetch, which must
+      never run.
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
 ";
 
@@ -34,7 +34,7 @@ fn comparable(text: &str) -> Vec<String> {
 }
 
 /// A monitor line with its job counter (`[69/74]`) as `[_/_]`: Lake's total grows as jobs register,
-/// slean's native report knows it from the start.
+/// in the order parallel jobs register.
 fn without_counter(line: &str) -> String {
     let Some(i) = line.find('[') else {
         return line.to_string();
@@ -106,25 +106,14 @@ pub(crate) fn generate_custom(dir: &Path) -> Result<(), String> {
     write(&dir.join("Other.lean"), "def o : Nat := 0\n")
 }
 
-/// Runs `lake <args>` (`lake` at `exe`) in `dir`: its outcome, and the last line slean's native
-/// path logged (`native: …` or `delegated …`), if any.
-fn run_lake(
-    exe: &Path,
-    dir: &Path,
-    args: &[&str],
-    log: &Path,
-) -> Result<(Outcome, String), String> {
-    let _ = std::fs::remove_file(log);
+/// Runs `lake <args>` (`lake` at `exe`) in `dir`: its outcome.
+fn run_lake(exe: &Path, dir: &Path, args: &[&str]) -> Result<Outcome, String> {
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
         .env_remove("SLEAN_OFF")
         // Each `lake` with its own toolchain (`LEAN_SYSROOT` would point both at one `lean`).
         .env_remove("LEAN_SYSROOT")
-        .env(
-            "SLEAN_LOG",
-            crate::util::list_env("SLEAN_LOG", &[format!("lake-native={}", log.display())]),
-        )
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -148,20 +137,11 @@ fn run_lake(
         let s = s.replace(".slean", ".olean");
         without_times(&s).replace(" (<time>)", "")
     };
-    let path = std::fs::read_to_string(log)
-        .unwrap_or_default()
-        .lines()
-        .last()
-        .unwrap_or("")
-        .to_string();
-    Ok((
-        Outcome {
-            code: o.status.code().unwrap_or(-1),
-            out: norm(&o.stdout),
-            err: norm(&o.stderr),
-        },
-        path,
-    ))
+    Ok(Outcome {
+        code: o.status.code().unwrap_or(-1),
+        out: norm(&o.stdout),
+        err: norm(&o.stderr),
+    })
 }
 
 fn edit_data(dir: &Path) -> Result<(), String> {
@@ -172,16 +152,15 @@ fn keep(_: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Each step (spec 031 FR20), whether slean must have built natively, its arguments. A build
-/// whose custom target needs building is native too: the probe builds it with Lake's own code.
-const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, bool, &[&str])] = &[
-    ("first build", keep, true, &["build"]),
-    ("no-op", keep, true, &["build"]),
-    ("verbose no-op", keep, true, &["build", "-v"]),
+/// Each step (spec 031 FR86): its name, the edit before it, its arguments.
+const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, &[&str])] = &[
+    ("first build", keep, &["build"]),
+    ("no-op", keep, &["build"]),
+    ("verbose no-op", keep, &["build", "-v"]),
     // Lake ends a stale `--no-build` with `IO.Process.exit 3`.
-    ("stale no-build", edit_data, false, &["build", "--no-build"]),
-    ("input edited", keep, true, &["build"]),
-    ("no-op again", keep, true, &["build"]),
+    ("stale no-build", edit_data, &["build", "--no-build"]),
+    ("input edited", keep, &["build"]),
+    ("no-op again", keep, &["build"]),
 ];
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -205,24 +184,22 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for dir in [&ours, &theirs] {
         generate_custom(dir)?;
     }
-    let log = scratch.join("native.log");
     let mut failures = Vec::new();
-    for (i, (name, edit, native, step_args)) in CUSTOM_STEPS.iter().enumerate() {
+    for (i, (name, edit, step_args)) in CUSTOM_STEPS.iter().enumerate() {
         for dir in [&ours, &theirs] {
             edit(dir)?;
         }
-        let (s, path) = run_lake(&lake, &ours, step_args, &log)?;
-        let (r, _) = run_lake(&reference, &theirs, step_args, &log)?;
+        let s = run_lake(&lake, &ours, step_args)?;
+        let r = run_lake(&reference, &theirs, step_args)?;
         let same = s.code == r.code
             && comparable(&s.out) == comparable(&r.out)
             && comparable(&s.err) == comparable(&r.err);
         println!(
-            "{:>2}. {name:<14} lake {:<10} exit {}  {}  slean: {}",
+            "{:>2}. {name:<14} lake {:<10} exit {}  {}",
             i + 1,
             step_args.join(" "),
             s.code,
             if same { "same as Lean's" } else { "DIFFERENT" },
-            if path.is_empty() { "?" } else { &path }
         );
         if !same {
             let dir = scratch.join(format!("step{}", i + 1));
@@ -236,12 +213,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 dir.display()
             ));
         }
-        if *native && !path.starts_with("native") {
-            failures.push(format!("step {} ({name}): not native ({path})", i + 1));
-        }
     }
-    // No step built `Other`, so nothing may have fetched `mark` (spec 031 FR20: only the plan's
-    // libraries are probed).
+    // No step built `Other`, so nothing may have fetched `mark` (spec 031 FR86: Lake fetches only
+    // what a build needs).
     for (side, dir) in [("slean", &ours), ("Lean", &theirs)] {
         if dir.join("mark.txt").exists() {
             failures.push(format!(
@@ -260,7 +234,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 031 FR20: slean's and Lean's builds are compared without the durations Lake's monitor
+    /// spec 031 FR86: slean's and Lean's builds are compared without the durations Lake's monitor
     /// prints, which no two runs share, and without the order in which parallel jobs finish.
     #[test]
     fn monitor_durations_are_not_compared() {

@@ -1299,7 +1299,7 @@ fn cdn_fill(opts: &Obj, ws: &Obj) {
         return;
     }
     let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    if let Ok(toolchain) = slean_build::lake::build::Toolchain::detect(&root) {
+    if let Ok(toolchain) = slean_build::lake::toolchain::Toolchain::detect(&root) {
         slean_build::lake::cdn::fill_root(&root, &toolchain);
     }
 }

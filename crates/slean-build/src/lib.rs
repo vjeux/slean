@@ -9,8 +9,6 @@
 #![forbid(unsafe_code)]
 
 pub mod aot;
-pub mod children;
 pub mod cli;
-pub mod dag;
 pub mod lake;
 pub use slean_record as record;

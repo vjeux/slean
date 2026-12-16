@@ -9,42 +9,15 @@
 //! goes to `SLEAN_LOG=cdn=<file>`, and any failure leaves the build to build what it must, as stock Lean
 //! does.
 
-use super::build::{Plan, Toolchain};
-use super::workspace::Workspace;
+use super::toolchain::Toolchain;
 use std::path::Path;
 
-/// The dependency modules `plan` needs that were never built here (no trace file): only those
-/// make a fetch worth it, so that a build with its imports built stays offline (FR4).
-pub fn unbuilt_dependency_modules(plan: &Plan) -> usize {
-    plan.modules
-        .iter()
-        .filter(|m| m.pkg != 0 && !m.trace_file.exists())
-        .count()
-}
-
-/// Before planning: installs the channel's object when `SLEAN_CDN` names a channel and some
-/// dependency package of `ws` was never built here (no build directory: a fresh clone, which
-/// Lake would otherwise build, or fetch from Reservoir first). Returns whether anything was
-/// installed.
-pub fn fill_workspace(ws: &Workspace, toolchain: &Toolchain) -> bool {
-    let unbuilt = ws
-        .packages
-        .iter()
-        .filter(|p| p.ws_idx != 0 && !p.build_dir().exists())
-        .count();
-    // The channel was checked for these revisions already (FR4): what it did not provide (a
-    // package no module imports, or one its object lacks) is Lake's to build, and a build stays
-    // offline.
-    let root = &ws.root().dir;
-    if unbuilt > 0 && checked_already(root, &toolchain_key(toolchain)) {
-        return false;
-    }
-    fill_if(unbuilt, "dependency packages never built", root, toolchain)
-}
-
-/// spec 037 FR4, spec 031 FR84: [`fill_workspace`] for slean-lake's `lake build`, `exe` and
-/// `test` once their workspace is loaded: the workspace at `root` as its manifest lists its
-/// packages (`slean_cdn::install::packages`), with `toolchain`'s Lean.
+/// spec 037 FR4, spec 031 FR84: before slean-lake's `lake build`, `exe` and `test` build, once
+/// their workspace is loaded: installs the channel's object when `SLEAN_CDN` names a channel and
+/// some dependency package of the workspace at `root` (as its manifest lists them,
+/// `slean_cdn::install::packages`) was never built here (no build directory: a fresh clone, which
+/// Lake would otherwise build, or fetch from Reservoir first), with `toolchain`'s Lean. Returns
+/// whether anything was installed.
 pub fn fill_root(root: &Path, toolchain: &Toolchain) -> bool {
     let Ok(packages) = slean_cdn::install::packages(root) else {
         return false;
@@ -191,20 +164,6 @@ fn record_check(ws: &Path, toolchain: &str, reached: bool) {
     } else {
         std::fs::write(offline_marker(ws), format!("{}\n{pins}", now_secs()))
     };
-}
-
-/// Before building: installs the channel's object when `SLEAN_CDN` names a channel and some
-/// dependency module `plan` needs was never built (FR4); else does nothing. Returns whether
-/// anything was installed.
-pub fn fill(plan: &Plan) -> bool {
-    let unbuilt = unbuilt_dependency_modules(plan);
-    let root = &plan.ws.root().dir;
-    // As in `fill_workspace`: the channel checked for these revisions already, what is still
-    // unbuilt is Lake's to build (an object never writes a trace for a module it lacks).
-    if unbuilt > 0 && checked_already(root, &toolchain_key(&plan.toolchain)) {
-        return false;
-    }
-    fill_if(unbuilt, "dependency modules unbuilt", root, &plan.toolchain)
 }
 
 /// `lake --no-cdn` (spec 037 FR4): this process fetches nothing, whatever `SLEAN_CDN` says.

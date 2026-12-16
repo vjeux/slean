@@ -1,7 +1,7 @@
 //! spec 031 FR19: `lean --version`'s line is kept by the lean binary's identity, so a cold
 //! `lake build` starts no `lean` for it once known, and a changed binary is asked again.
 
-use slean_build::lake::build::{lean_version_line, version_cache_entry};
+use slean_build::lake::toolchain::{lean_version_line, version_cache_entry};
 
 /// spec 031 FR19: a known entry answers without starting the binary (the fake `lean` here is
 /// not even executable), and a changed binary (another size and modification time) has another

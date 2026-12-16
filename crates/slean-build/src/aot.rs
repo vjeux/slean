@@ -12,7 +12,6 @@
 //! any of their library directories and loads it only while every hash is current. Lake's own
 //! directories are never written.
 
-use crate::lake::build::Plan;
 use crate::lake::hash::{Name as LakeName, NamePart};
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -23,6 +22,98 @@ use slean_ir::name::{Comp, Name};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+
+/// spec 015, spec 031 FR84: the workspace as the AOT library sees it, once slean's `lake build`
+/// (slean-lake, the one Lake) built it: its packages as its manifest lists them (the root first:
+/// `slean_cdn::install::packages`), each package module whose IR is in its library directory (a
+/// module's `.ir`, else, outside the module system, its `.olean`), and the toolchain's sysroot.
+pub struct AotWorkspace {
+    pub packages: Vec<AotPackage>,
+    pub modules: Vec<AotModule>,
+    pub sysroot: PathBuf,
+}
+
+/// A package of an [`AotWorkspace`]: its name (as the root's library is named) and its build and
+/// library directories.
+pub struct AotPackage {
+    pub name: String,
+    pub build_dir: PathBuf,
+    pub lib_dir: PathBuf,
+}
+
+/// A package module of an [`AotWorkspace`]: its name, its package and its IR's file.
+pub struct AotModule {
+    pub name: LakeName,
+    pub pkg: usize,
+    pub ir: PathBuf,
+}
+
+impl AotWorkspace {
+    /// The workspace at `dir`, its packages' library directories scanned for their modules'
+    /// IR, with the toolchain `sysroot`.
+    pub fn scan(dir: &Path, sysroot: &Path) -> Result<AotWorkspace, String> {
+        let listed = slean_cdn::install::packages(dir)?;
+        let mut packages = Vec::new();
+        let mut modules = Vec::new();
+        for (name, build_dir) in listed {
+            let lib_dir = build_dir.join("lib").join("lean");
+            let pkg = packages.len();
+            let mut found: HashMap<String, PathBuf> = HashMap::new();
+            let mut stack = vec![lib_dir.clone()];
+            while let Some(d) = stack.pop() {
+                let Ok(rd) = std::fs::read_dir(&d) else {
+                    continue;
+                };
+                for e in rd.flatten() {
+                    let path = e.path();
+                    if path.is_dir() {
+                        stack.push(path);
+                        continue;
+                    }
+                    let Ok(rel) = path.strip_prefix(&lib_dir) else {
+                        continue;
+                    };
+                    let rel = rel.to_string_lossy().replace('\\', "/");
+                    // A module's `.ir` wins over its `.olean` (the module system's IR file).
+                    if let Some(stem) = rel.strip_suffix(".ir") {
+                        found.insert(stem.to_string(), path.clone());
+                    } else if let Some(stem) = rel.strip_suffix(".olean") {
+                        found.entry(stem.to_string()).or_insert(path.clone());
+                    }
+                }
+            }
+            let mut names: Vec<String> = found.keys().cloned().collect();
+            names.sort();
+            for stem in names {
+                let ir = found[&stem].clone();
+                let name = LakeName(
+                    stem.split('/')
+                        .map(|c| NamePart::Str(c.to_string()))
+                        .collect(),
+                );
+                modules.push(AotModule { name, pkg, ir });
+            }
+            packages.push(AotPackage {
+                name,
+                build_dir,
+                lib_dir,
+            });
+        }
+        if packages.is_empty() {
+            return Err(format!("{}: no workspace", dir.display()));
+        }
+        Ok(AotWorkspace {
+            packages,
+            modules,
+            sysroot: sysroot.to_path_buf(),
+        })
+    }
+
+    /// The packages' library directories, the root's first (`Workspace.leanPath`).
+    fn lean_path(&self) -> Vec<PathBuf> {
+        self.packages.iter().map(|p| p.lib_dir.clone()).collect()
+    }
+}
 
 /// What `slean build --aot` did.
 pub struct AotReport {
@@ -250,7 +341,7 @@ fn remove_if_exists(p: &Path) -> Result<(), String> {
 /// member, Lake's) has the IR hash its object in the overlay, else the base, was compiled from.
 /// Then every signature an object read is unchanged too, since signatures come from the IR.
 fn up_to_date(
-    plan: &Plan,
+    plan: &AotWorkspace,
     by_name: &HashMap<Name, (usize, PathBuf)>,
     lib: &Path,
     overlay: &Path,
@@ -276,7 +367,7 @@ fn up_to_date(
     let mut overlay_dirs = HashSet::new();
     for (name, (i, ir)) in by_name {
         let m = &plan.modules[*i];
-        let dir = plan.ws.packages[m.pkg].build_dir().join("slean");
+        let dir = plan.packages[m.pkg].build_dir.join("slean");
         let obj = dir.join(format!("{name}.o"));
         let (recorded_ir, h, _) = members.remove(&obj)?;
         if recorded_ir != *ir || aot::ir_hash(ir).ok()? != h || !obj.is_file() {
@@ -311,8 +402,8 @@ fn up_to_date(
 
 /// The directory of the root package's library, trace and manifest, and of the background
 /// update's generation, lock and log.
-pub fn root_dir(plan: &Plan) -> PathBuf {
-    plan.ws.root().build_dir().join("slean")
+pub fn root_dir(plan: &AotWorkspace) -> PathBuf {
+    plan.packages[0].build_dir.join("slean")
 }
 
 /// What a superseded update returns: a newer build started its own.
@@ -356,7 +447,7 @@ pub fn lock(dir: &Path) -> Result<std::fs::File, String> {
 /// detached, its output appended to `aot.log`) and returns its generation: the build does not
 /// wait for it (spec 015 FR7).
 pub fn spawn_update(
-    plan: &Plan,
+    plan: &AotWorkspace,
     dir: &Path,
     jobs: usize,
     targets: &[String],
@@ -401,7 +492,7 @@ pub fn spawn_update(
 
 /// The background update of generation `generation`: waits for any earlier update, then
 /// builds the library unless a newer build superseded it ([`SUPERSEDED`]).
-pub fn update(plan: &Plan, jobs: usize, generation: u64) -> Result<AotReport, String> {
+pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotReport, String> {
     let root = root_dir(plan);
     let _lock = lock(&root)?;
     let superseded = || read_generation(&root) > generation;
@@ -413,7 +504,7 @@ pub fn update(plan: &Plan, jobs: usize, generation: u64) -> Result<AotReport, St
 
 /// Compiles the package modules of `plan` that are out of date and links the library, in the
 /// foreground (`slean build --aot`): after any background update, and stopping it.
-pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
+pub fn build(plan: &AotWorkspace, jobs: usize) -> Result<AotReport, String> {
     let root = root_dir(plan);
     next_generation(&root)?;
     let _lock = lock(&root)?;
@@ -423,38 +514,27 @@ pub fn build(plan: &Plan, jobs: usize) -> Result<AotReport, String> {
 /// [`build`] with a cancellation check, consulted before each object, the link and the
 /// manifests (nothing is replaced once it says so).
 fn build_with(
-    plan: &Plan,
+    plan: &AotWorkspace,
     jobs: usize,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<AotReport, String> {
     // slean-ir builds Lean objects for literals while compiling.
     slean_ir::abi::initialize_runtime_module()?;
-    let ws = &plan.ws;
     let compiler = aot::compiler_key();
-    let core_lib = plan.toolchain.sysroot.join("lib").join("lean");
-    let mut search = ws.lean_path();
+    let core_lib = plan.sysroot.join("lib").join("lean");
+    let mut search = plan.lean_path();
     search.push(core_lib.clone());
     // The plan's modules of packages (not Lean's own, bootstrap packages), with the file
     // holding their IR: a module's `.ir`, else (not in the module system) its `.olean`.
     let mut by_name: HashMap<Name, (usize, PathBuf)> = HashMap::new();
     for (i, m) in plan.modules.iter().enumerate() {
-        if ws.packages[m.pkg].id().is_none() {
-            continue;
-        }
-        let ir = if m.ir.is_file() {
-            m.ir.clone()
-        } else if m.olean.is_file() {
-            m.olean.clone()
-        } else {
-            continue;
-        };
-        by_name.insert(ir_name(&m.name), (i, ir));
+        by_name.insert(ir_name(&m.name), (i, m.ir.clone()));
     }
     if by_name.is_empty() {
         return Err("no package module with IR to compile".to_string());
     }
-    let root_dir = ws.root().build_dir().join("slean");
-    let root_name = ws.root().pretty_name().replace(['/', '\\'], "_");
+    let root_dir = plan.packages[0].build_dir.join("slean");
+    let root_name = plan.packages[0].name.replace(['/', '\\'], "_");
     let lib = root_dir.join(format!(
         "lib{root_name}.slean{}",
         std::env::consts::DLL_SUFFIX
@@ -478,7 +558,7 @@ fn build_with(
     for info in env.module_infos() {
         let (ir, dir) = if let Some((i, ir)) = by_name.get(&info.name) {
             let m = &plan.modules[*i];
-            let dir = ws.packages[m.pkg].build_dir().join("slean");
+            let dir = plan.packages[m.pkg].build_dir.join("slean");
             if !pkg_dirs.contains(&dir) {
                 pkg_dirs.push(dir.clone());
             }

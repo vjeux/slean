@@ -1,25 +1,13 @@
-//! Lake compatibility: configuration, workspaces, module headers, traces and builds that are
-//! bit-for-bit compatible with Lake v4.36.0 (`src/lake` in the Lean repository).
+//! Rust primitives slean's Lake (slean-lake, spec 031 FR84) and tools reuse: Lake's hashes,
+//! traces and module headers, `.slean` modules (spec 038), downloaded archives (FR18), the
+//! CDN (spec 037) and the toolchain.
 
-pub mod ansi;
 pub mod archive;
-pub mod build;
-pub mod build_cache;
-pub mod cache_cmd;
-pub mod cache_service;
 pub mod cdn;
-pub mod config;
-pub mod exe;
 pub mod hash;
-pub mod header;
 pub mod lean_json;
-pub mod lean_json_parse;
-pub mod mangle;
 pub mod slean_files;
-pub mod std_ver;
-pub mod toml;
+pub mod toolchain;
 pub mod trace;
-pub mod ver_range;
-pub mod workspace;
 
 pub use archive::ARCHIVE_MARKER;

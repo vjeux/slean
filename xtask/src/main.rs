@@ -42,7 +42,6 @@ mod kimina;
 mod lake_archive_check;
 mod lake_cdn_check;
 mod lake_custom_check;
-mod lake_precompile_check;
 mod lake_slean_check;
 mod lander;
 mod layout_fields;
@@ -181,7 +180,6 @@ fn usage() -> String {
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         dead_code::USAGE,
-        lake_precompile_check::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
         scoreboard::USAGE,
@@ -293,7 +291,6 @@ fn main() {
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("dead-code") => dead_code::run_cmd(args),
-        Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("bench-summary") => bench_summary::run(args),
         Some("scoreboard") => scoreboard::run(args),
