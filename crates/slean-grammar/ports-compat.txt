@@ -15,8 +15,6 @@
 <=4.35 Lean.Parser.Command.versoCommentBody.parenthesizer = hold
 <=4.35 Lean.Parser.Command.contractDeclVal = manual::command_contract_decl_val_v435
 <=4.34 Lean.Parser.Command.contractDeclVal = hold
-<=4.34 Lean.Parser.Command.declaration.formatter = hold
-<=4.34 Lean.Parser.Command.declaration.parenthesizer = hold
 <=4.34 Lean.Parser.Command.inductive = hold
 <=4.34 Lean.Parser.Command.inductive.formatter = hold
 <=4.34 Lean.Parser.Command.inductive.parenthesizer = hold
@@ -24,8 +22,15 @@
 <=4.34 Lean.Parser.Command.coinductive.formatter = hold
 <=4.34 Lean.Parser.Command.coinductive.parenthesizer = hold
 <=4.34 Lean.Parser.Command.definition = hold
-<=4.34 Lean.Parser.Command.definition.formatter = hold
-<=4.34 Lean.Parser.Command.definition.parenthesizer = hold
+# v4.35's `contractDeclVal` has no `many throwsClause` child: `definition`'s v4.36 formatter and
+# parenthesizer call v4.36's `contractDeclVal` ones directly (port-drift --callers), which fail on
+# v4.35's node ("parenthesize: uncaught backtrack exception", tests/elab/formatTerm.lean), and
+# `declaration`'s call `definition`'s directly: v4.35 runs the compiled originals of both, which
+# reach the held v4.35 clause formatters and parenthesizers.
+<=4.35 Lean.Parser.Command.declaration.formatter = hold
+<=4.35 Lean.Parser.Command.declaration.parenthesizer = hold
+<=4.35 Lean.Parser.Command.definition.formatter = hold
+<=4.35 Lean.Parser.Command.definition.parenthesizer = hold
 <=4.34 Lean.Parser.Command.optDeclSig = hold
 <=4.34 Lean.Parser.Command.optDeclSig.formatter = hold
 <=4.34 Lean.Parser.Command.optDeclSig.parenthesizer = hold
