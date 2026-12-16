@@ -62,3 +62,21 @@ pub fn inst_hadd_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
 pub fn inst_hsub_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
     Nat::cast_ref(p).sub(&byte_size(s)).into_obj()
 }
+
+/// `String.instDecidableLeRaw p q`: `p.byteIdx ≤ q.byteIdx`.
+pub fn inst_decidable_le_raw(
+    p: &lean_types::init::prelude::PosRaw,
+    q: &lean_types::init::prelude::PosRaw,
+) -> bool {
+    use lean_obj::Value as _;
+    lean_obj::Nat::cast_ref(p.as_obj()) <= lean_obj::Nat::cast_ref(q.as_obj())
+}
+
+/// `String.instDecidableLtRaw p q`: `p.byteIdx < q.byteIdx`.
+pub fn inst_decidable_lt_raw(
+    p: &lean_types::init::prelude::PosRaw,
+    q: &lean_types::init::prelude::PosRaw,
+) -> bool {
+    use lean_obj::Value as _;
+    lean_obj::Nat::cast_ref(p.as_obj()) < lean_obj::Nat::cast_ref(q.as_obj())
+}

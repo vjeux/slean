@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: de47d6f56aa2d42c
+//! ports.txt fingerprint: 2f9b707d4fbc20ab
 
 lean_obj::export! {
     module init = "Init";
@@ -31,7 +31,7 @@ lean_obj::export! {
         Init_Data_Char_Ordinal: runtime_initialize_Init_Data_Char_Ordinal, initialize_Init_Data_Char_Ordinal;
         Init_Data_String_Extra: runtime_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
         Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
-        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_Data_String_Lemmas: runtime_initialize_Init_Data_String_Lemmas, initialize_Init_Data_String_Lemmas;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
         Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Init_Data_String_Hashable: runtime_initialize_Init_Data_String_Hashable, initialize_Init_Data_String_Hashable;
@@ -51,8 +51,9 @@ lean_obj::export! {
         Init_Data_SInt_IntToBitVec: runtime_initialize_Init_Data_SInt_IntToBitVec, initialize_Init_Data_SInt_IntToBitVec;
         Init_Data_SInt_Package: runtime_initialize_Init_Data_SInt_Package, initialize_Init_Data_SInt_Package;
         Init_Data_Float: runtime_initialize_Init_Data_Float, initialize_Init_Data_Float;
+        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Init_Data_OfScientific: runtime_initialize_Init_Data_OfScientific, initialize_Init_Data_OfScientific;
         Init_Data_Format_Instances: runtime_initialize_Init_Data_Format_Instances, initialize_Init_Data_Format_Instances;
         Init_Data_Format_Syntax: runtime_initialize_Init_Data_Format_Syntax, initialize_Init_Data_Format_Syntax;
@@ -62,6 +63,7 @@ lean_obj::export! {
         Init_Data_Range_Polymorphic_Char: runtime_initialize_Init_Data_Range_Polymorphic_Char, initialize_Init_Data_Range_Polymorphic_Char;
         Init_Data_Range_Polymorphic_UInt: runtime_initialize_Init_Data_Range_Polymorphic_UInt, initialize_Init_Data_Range_Polymorphic_UInt;
         Init_Data_Range_Polymorphic_SInt: runtime_initialize_Init_Data_Range_Polymorphic_SInt, initialize_Init_Data_Range_Polymorphic_SInt;
+        Init_Data_Order: runtime_initialize_Init_Data_Order, initialize_Init_Data_Order;
         Init_Data_Rat: runtime_initialize_Init_Data_Rat, initialize_Init_Data_Rat;
         Init_Data_Dyadic_Basic: runtime_initialize_Init_Data_Dyadic_Basic, initialize_Init_Data_Dyadic_Basic;
         Init_System_Uri: runtime_initialize_Init_System_Uri, initialize_Init_System_Uri;
@@ -77,7 +79,7 @@ lean_obj::export! {
         Init_Try: runtime_initialize_Init_Try, initialize_Init_Try;
         Init_Task: runtime_initialize_Init_Task, initialize_Init_Task;
     ];
-    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Notation, runtime_initialize_Init_Tactics, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_Nat_Power2_Basic, runtime_initialize_Init_Data_Nat_Power2_Lemmas, runtime_initialize_Init_Data_Nat_Internal_SOM, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_Char_Ordinal, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_Data_String_Hashable, runtime_initialize_Init_Data_List_Sort_Basic, runtime_initialize_Init_Data_List_Sort_Impl, runtime_initialize_Init_Data_Int_Package, runtime_initialize_Init_Data_Array_QSort_Basic, runtime_initialize_Init_Data_Array_InsertionSort, runtime_initialize_Init_Data_Array_BasicAux, runtime_initialize_Init_Data_Array_Range, runtime_initialize_Init_Data_Array_Sort_Basic, runtime_initialize_Init_Data_ByteArray_Extra, runtime_initialize_Init_Data_FloatArray_Basic, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_Data_Float_Float32, runtime_initialize_Init_Data_SInt_IntToBitVec, runtime_initialize_Init_Data_SInt_Package, runtime_initialize_Init_Data_Float, runtime_initialize_Init_Data_Random, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_OfScientific, runtime_initialize_Init_Data_Format_Instances, runtime_initialize_Init_Data_Format_Syntax, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt, runtime_initialize_Init_Data_Rat, runtime_initialize_Init_Data_Dyadic_Basic, runtime_initialize_Init_System_Uri, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Init_Dynamic, runtime_initialize_Init_ShareCommon, runtime_initialize_Init_Simproc, runtime_initialize_Init_CbvSimproc, runtime_initialize_Init_Sym_Simp_SimprocDSL, runtime_initialize_Init_Sym_DSimp_DSimprocDSL, runtime_initialize_Init_Syntax, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_Try, runtime_initialize_Init_Task] meta [runtime_initialize_Init_Try];
+    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Notation, runtime_initialize_Init_Tactics, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Nat_Bitwise, runtime_initialize_Init_Data_Nat_Power2_Basic, runtime_initialize_Init_Data_Nat_Power2_Lemmas, runtime_initialize_Init_Data_Nat_Internal_SOM, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_Char_Ordinal, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_Lemmas, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_Data_String_Hashable, runtime_initialize_Init_Data_List_Sort_Basic, runtime_initialize_Init_Data_List_Sort_Impl, runtime_initialize_Init_Data_Int_Package, runtime_initialize_Init_Data_Array_QSort_Basic, runtime_initialize_Init_Data_Array_InsertionSort, runtime_initialize_Init_Data_Array_BasicAux, runtime_initialize_Init_Data_Array_Range, runtime_initialize_Init_Data_Array_Sort_Basic, runtime_initialize_Init_Data_ByteArray_Extra, runtime_initialize_Init_Data_FloatArray_Basic, runtime_initialize_Init_Data_UInt_Log2, runtime_initialize_Init_Data_UInt_IntToBitVec, runtime_initialize_Init_Data_Float_Float32, runtime_initialize_Init_Data_SInt_IntToBitVec, runtime_initialize_Init_Data_SInt_Package, runtime_initialize_Init_Data_Float, runtime_initialize_Init_Data_Option_Coe, runtime_initialize_Init_Data_Random, runtime_initialize_Init_Data_ToString, runtime_initialize_Init_Data_OfScientific, runtime_initialize_Init_Data_Format_Instances, runtime_initialize_Init_Data_Format_Syntax, runtime_initialize_Init_Data_Vector_OfFn, runtime_initialize_Init_Data_Vector_Range, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt, runtime_initialize_Init_Data_Order, runtime_initialize_Init_Data_Rat, runtime_initialize_Init_Data_Dyadic_Basic, runtime_initialize_Init_System_Uri, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Init_Dynamic, runtime_initialize_Init_ShareCommon, runtime_initialize_Init_Simproc, runtime_initialize_Init_CbvSimproc, runtime_initialize_Init_Sym_Simp_SimprocDSL, runtime_initialize_Init_Sym_DSimp_DSimprocDSL, runtime_initialize_Init_Syntax, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_Try, runtime_initialize_Init_Task] meta [runtime_initialize_Init_Try];
     forward [
     ];
     aliases [];
@@ -1843,12 +1845,11 @@ lean_obj::export! {
     module init_data_array_basic = "Init.Data.Array.Basic";
     initializers runtime_initialize_Init_Data_Array_Basic, meta_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
     imports [
-        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
-        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
+        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
         Init_GetElem: runtime_initialize_Init_GetElem, initialize_Init_GetElem;
         Init_Data_Array_Set: runtime_initialize_Init_Data_Array_Set, initialize_Init_Data_Array_Set;
     ];
-    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Init_GetElem, runtime_initialize_Init_Data_Array_Set] meta [runtime_initialize_Init_MetaTypes];
+    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Init_GetElem, runtime_initialize_Init_Data_Array_Set] meta [runtime_initialize_Init_MetaTypes];
     forward [
         l_Array_all(O, O, O, O, O) -> u8; // Array.all def (Erased, Object, Object, @& TObject, TObject) : UInt8
         l_Array_allDiff(O, O, O) -> u8; // Array.allDiff def (Erased, Object, @& Object) : UInt8
@@ -2483,10 +2484,11 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
         Init_Data_ToString_Extra: runtime_initialize_Init_Data_ToString_Extra, initialize_Init_Data_ToString_Extra;
-        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
+        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
+        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Nat_Div_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Iterators_Consumers] meta [];
     forward [
         l_Array_mergeSort(O, O, O) -> O; // Array.mergeSort def (Erased, Object, Object) : Object
         l_Array_mergeSort___redArg(O, O) -> O; // Array.mergeSort._redArg def (Object, Object) : Object
@@ -2510,11 +2512,10 @@ lean_obj::export! {
         Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
-        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
-        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
-        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
     forward [
         l_Array_toSubarray(O, O, O, O) -> O; // Array.toSubarray def (Erased, Object, TObject, TObject) : Object
         l_Subarray_all(O, O, O) -> u8; // Subarray.all def (Erased, Object, Object) : UInt8
@@ -3248,16 +3249,11 @@ lean_obj::export! {
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_ByteArray_Basic: runtime_initialize_Init_Data_ByteArray_Basic, initialize_Init_Data_ByteArray_Basic;
         Init_Data_Array_Lex_Basic: runtime_initialize_Init_Data_Array_Lex_Basic, initialize_Init_Data_Array_Lex_Basic;
-        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
-        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_Ord_UInt: runtime_initialize_Init_Data_Ord_UInt, initialize_Init_Data_Ord_UInt;
         Init_Data_UInt_Package: runtime_initialize_Init_Data_UInt_Package, initialize_Init_Data_UInt_Package;
     ];
-    phases runtime [runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_ByteArray_Basic, runtime_initialize_Init_Data_Array_Lex_Basic, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_UInt_Package] meta [];
+    phases runtime [runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_ByteArray_Basic, runtime_initialize_Init_Data_Array_Lex_Basic, runtime_initialize_Init_Data_Ord_UInt, runtime_initialize_Init_Data_UInt_Package] meta [];
     forward [
-        l_ByteArray_instDecidableLE(O, O) -> u8; // ByteArray.instDecidableLE def (@& Object, @& Object) : UInt8
-        l_ByteArray_instDecidableLE___boxed(O, O) -> O; // ByteArray.instDecidableLE (boxed)
-        l_ByteArray_instDecidableLT(O, O) -> u8; // ByteArray.instDecidableLT def (@& Object, @& Object) : UInt8
-        l_ByteArray_instDecidableLT___boxed(O, O) -> O; // ByteArray.instDecidableLT (boxed)
     ];
     extern_boxed [
         l_ByteArray_compare___boxed = lean_byte_array_compare(O borrowed, O borrowed) -> u8; // ByteArray.compare (boxed, over its extern symbol)
@@ -3267,6 +3263,22 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_ByteArray_instLT "ByteArray.instLT", constant l_ByteArray_instLE "ByteArray.instLE", constant l___private_Init_Data_ByteArray_Lex_0__ByteArray_instTransNotLt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt", constant l_ByteArray_instLinearOrderPackage "ByteArray.instLinearOrderPackage"] meta [];
+    port "ByteArray.instDecidableLE" = crate::core_data::init::data::byte_array::lex::byte_array_inst_decidable_le {
+        fn l_ByteArray_instDecidableLE(x0: &lean_types::ByteArray, x1: &lean_types::ByteArray) -> bool;
+        boxed l_ByteArray_instDecidableLE___boxed;
+    }
+    port "ByteArray.instDecidableLT" = crate::core_data::init::data::byte_array::lex::byte_array_inst_decidable_lt {
+        fn l_ByteArray_instDecidableLT(x0: &lean_types::ByteArray, x1: &lean_types::ByteArray) -> bool;
+        boxed l_ByteArray_instDecidableLT___boxed;
+    }
+    port "ByteArray.instLinearOrderPackage._lam_0" = crate::core_data::init::data::byte_array::lex::byte_array_linear_order_min_lam {
+        fn l_ByteArray_instLinearOrderPackage___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ByteArray_instLinearOrderPackage___lam__0___boxed;
+    }
+    port "ByteArray.instLinearOrderPackage._lam_1" = crate::core_data::init::data::byte_array::lex::byte_array_linear_order_max_lam {
+        fn l_ByteArray_instLinearOrderPackage___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_ByteArray_instLinearOrderPackage___lam__1___boxed;
+    }
     global l_ByteArray_instLE = crate::gen_constants::c_l_bytearray_instle;
     global l_ByteArray_instLT = crate::gen_constants::c_l_bytearray_instlt;
     global l_ByteArray_instLinearOrderPackage = crate::gen_constants::c_l_bytearray_instlinearorderpackage;
@@ -3359,15 +3371,19 @@ lean_obj::export! {
         l_Char_ofOrdinal___boxed(O) -> O; // Char.ofOrdinal (boxed)
         l_Char_ordinal(u32) -> O; // Char.ordinal def (UInt32) : TObject
         l_Char_ordinal___boxed(O) -> O; // Char.ordinal (boxed)
-        l_Char_succMany_x3f(O, u32) -> O; // Char.succMany? def (@& TObject, UInt32) : TObject
-        l_Char_succMany_x3f___boxed(O, O) -> O; // Char.succMany? (boxed)
-        l_Char_succ_x3f(u32) -> O; // Char.succ? def (UInt32) : TObject
-        l_Char_succ_x3f___boxed(O) -> O; // Char.succ? (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Char_numSurrogates "Char.numSurrogates", constant l_Char_numCodePoints "Char.numCodePoints", constant l_Char_succ_x3f___closed__0___boxed__const__1 "Char.succ?._closed_0._boxed_const_1" box u32 57344] meta [];
+    port "Char.succ?" = crate::core_data::init::data::char::ordinal::char_succ_q {
+        fn l_Char_succ_x3f(x0: char) -> lean_types::Option<lean_types::Boxed<u32>>;
+        boxed l_Char_succ_x3f___boxed;
+    }
+    port "Char.succMany?" = crate::core_data::init::data::char::ordinal::char_succ_many_q {
+        fn l_Char_succMany_x3f(x0: &lean_obj::Nat, x1: char) -> lean_types::Option<lean_types::Boxed<u32>>;
+        boxed l_Char_succMany_x3f___boxed;
+    }
     global l_Char_numCodePoints = crate::gen_constants::c_l_char_numcodepoints;
     global l_Char_numSurrogates = crate::gen_constants::c_l_char_numsurrogates;
     global l_Char_succ_x3f___closed__0___boxed__const__1 = crate::gen_constants::c_l_char_succ_x3f_closed_0_boxed_const_1;
@@ -3389,7 +3405,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Int_Pow, runtime_initialize_Init_Data_Nat_Bitwise_Lemmas, runtime_initialize_Init_Data_Rat_Basic] meta [];
     forward [
-        l_Dyadic_add(O, O) -> O; // Dyadic.add def (TObject, TObject) : TObject
         l_Dyadic_ble(O, O) -> u8; // Dyadic.ble def (@& TObject, @& TObject) : UInt8
         l_Dyadic_ble___boxed(O, O) -> O; // Dyadic.ble (boxed)
         l_Dyadic_blt(O, O) -> u8; // Dyadic.blt def (@& TObject, @& TObject) : UInt8
@@ -3401,28 +3416,15 @@ lean_obj::export! {
         l_Dyadic_instDecidableLE___boxed(O, O) -> O; // Dyadic.instDecidableLE (boxed)
         l_Dyadic_instDecidableLT(O, O) -> u8; // Dyadic.instDecidableLT def (@& TObject, @& TObject) : UInt8
         l_Dyadic_instDecidableLT___boxed(O, O) -> O; // Dyadic.instDecidableLT (boxed)
-        l_Dyadic_instNatCast___lam__0(O) -> O; // Dyadic.instNatCast._lam_0 def (TObject) : TObject
         l_Dyadic_instOfNat(O) -> O; // Dyadic.instOfNat def (TObject) : TObject
-        l_Dyadic_mul(O, O) -> O; // Dyadic.mul def (@& TObject, TObject) : TObject
-        l_Dyadic_mul___boxed(O, O) -> O; // Dyadic.mul (boxed)
-        l_Dyadic_neg(O) -> O; // Dyadic.neg def (TObject) : TObject
-        l_Dyadic_ofInt(O) -> O; // Dyadic.ofInt def (TObject) : TObject
-        l_Dyadic_ofIntWithPrec(O, O) -> O; // Dyadic.ofIntWithPrec def (TObject, @& TObject) : TObject
-        l_Dyadic_ofIntWithPrec___boxed(O, O) -> O; // Dyadic.ofIntWithPrec (boxed)
         l_Dyadic_ofOdd_elim(O, O, O, O) -> O; // Dyadic.ofOdd.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Dyadic_ofOdd_elim___redArg(O, O) -> O; // Dyadic.ofOdd.elim._redArg def (TObject, TObject) : TObject
-        l_Dyadic_pow(O, O) -> O; // Dyadic.pow def (TObject, TObject) : TObject
         l_Dyadic_precision(O) -> O; // Dyadic.precision def (@& TObject) : TObject
         l_Dyadic_precision___boxed(O) -> O; // Dyadic.precision (boxed)
         l_Dyadic_roundDown(O, O) -> O; // Dyadic.roundDown def (@& TObject, @& TObject) : TObject
         l_Dyadic_roundDown___boxed(O, O) -> O; // Dyadic.roundDown (boxed)
         l_Dyadic_roundUp(O, O) -> O; // Dyadic.roundUp def (@& TObject, @& TObject) : TObject
         l_Dyadic_roundUp___boxed(O, O) -> O; // Dyadic.roundUp (boxed)
-        l_Dyadic_shiftLeft(O, O) -> O; // Dyadic.shiftLeft def (TObject, @& TObject) : TObject
-        l_Dyadic_shiftLeft___boxed(O, O) -> O; // Dyadic.shiftLeft (boxed)
-        l_Dyadic_shiftRight(O, O) -> O; // Dyadic.shiftRight def (TObject, @& TObject) : TObject
-        l_Dyadic_shiftRight___boxed(O, O) -> O; // Dyadic.shiftRight (boxed)
-        l_Dyadic_sub(O, O) -> O; // Dyadic.sub def (TObject, TObject) : TObject
         l_Dyadic_toRat(O) -> O; // Dyadic.toRat def (TObject) : Object
         l_Dyadic_zero_elim(O, O, O, O) -> O; // Dyadic.zero.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Dyadic_zero_elim___redArg(O, O) -> O; // Dyadic.zero.elim._redArg def (TObject, TObject) : TObject
@@ -3441,6 +3443,46 @@ lean_obj::export! {
     port "instDecidableEqDyadic.decEq" = crate::derived::inst_decidable_eq_dyadic_dec_eq {
         fn l_instDecidableEqDyadic_decEq(x0: &lean_types::init::data::dyadic::basic::Dyadic, x1: &lean_types::init::data::dyadic::basic::Dyadic) -> bool;
         boxed l_instDecidableEqDyadic_decEq___boxed;
+    }
+    port "Dyadic.ofIntWithPrec" = crate::core_data::init::data::dyadic::basic::dyadic_of_int_with_prec {
+        fn l_Dyadic_ofIntWithPrec(x0: lean_obj::Int, x1: &lean_obj::Int) -> lean_types::init::data::dyadic::basic::Dyadic;
+        boxed l_Dyadic_ofIntWithPrec___boxed;
+    }
+    port "Dyadic.ofInt" = crate::core_data::init::data::dyadic::basic::dyadic_of_int {
+        fn l_Dyadic_ofInt(x0: lean_obj::Int) -> lean_types::init::data::dyadic::basic::Dyadic;
+    }
+    port "Dyadic.add" = crate::core_data::init::data::dyadic::basic::dyadic_add {
+        fn l_Dyadic_add(x0: lean_types::init::data::dyadic::basic::Dyadic, x1: lean_types::init::data::dyadic::basic::Dyadic) -> lean_types::init::data::dyadic::basic::Dyadic;
+    }
+    port "Dyadic.mul" = crate::core_data::init::data::dyadic::basic::dyadic_mul {
+        fn l_Dyadic_mul(x0: &lean_types::init::data::dyadic::basic::Dyadic, x1: lean_types::init::data::dyadic::basic::Dyadic) -> lean_types::init::data::dyadic::basic::Dyadic;
+        boxed l_Dyadic_mul___boxed;
+    }
+    port "Dyadic.pow" = crate::core_data::init::data::dyadic::basic::dyadic_pow {
+        fn l_Dyadic_pow(x0: lean_types::init::data::dyadic::basic::Dyadic, x1: lean_obj::Nat) -> lean_types::init::data::dyadic::basic::Dyadic;
+    }
+    port "Dyadic.neg" = crate::core_data::init::data::dyadic::basic::dyadic_neg {
+        fn l_Dyadic_neg(x0: lean_types::init::data::dyadic::basic::Dyadic) -> lean_types::init::data::dyadic::basic::Dyadic;
+    }
+    port "Dyadic.sub" = crate::core_data::init::data::dyadic::basic::dyadic_sub {
+        fn l_Dyadic_sub(x0: lean_types::init::data::dyadic::basic::Dyadic, x1: lean_types::init::data::dyadic::basic::Dyadic) -> lean_types::init::data::dyadic::basic::Dyadic;
+    }
+    port "Dyadic.shiftLeft" = crate::core_data::init::data::dyadic::basic::dyadic_shift_left {
+        fn l_Dyadic_shiftLeft(x0: lean_types::init::data::dyadic::basic::Dyadic, x1: &lean_obj::Int) -> lean_types::init::data::dyadic::basic::Dyadic;
+        boxed l_Dyadic_shiftLeft___boxed;
+    }
+    port "Dyadic.shiftRight" = crate::core_data::init::data::dyadic::basic::dyadic_shift_right {
+        fn l_Dyadic_shiftRight(x0: lean_types::init::data::dyadic::basic::Dyadic, x1: &lean_obj::Int) -> lean_types::init::data::dyadic::basic::Dyadic;
+        boxed l_Dyadic_shiftRight___boxed;
+    }
+    port "Dyadic.instNatCast._lam_0" = crate::core_data::init::data::dyadic::basic::dyadic_nat_cast_lam {
+        fn l_Dyadic_instNatCast___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Dyadic.instHShiftLeftNat._lam_0" = crate::core_data::init::data::dyadic::basic::dyadic_shift_left_nat_lam {
+        fn l_Dyadic_instHShiftLeftNat___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Dyadic.instHShiftRightNat._lam_0" = crate::core_data::init::data::dyadic::basic::dyadic_shift_right_nat_lam {
+        fn l_Dyadic_instHShiftRightNat___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Dyadic_instAdd = crate::gen_constants::c_l_dyadic_instadd;
     global l_Dyadic_instHShiftLeftInt = crate::gen_constants::c_l_dyadic_insthshiftleftint;
@@ -4290,6 +4332,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_FloatArray_empty "FloatArray.empty", constant l_FloatArray_instInhabited "FloatArray.instInhabited", constant l_FloatArray_instEmptyCollection "FloatArray.instEmptyCollection"] meta [constant l_FloatArray_get___auto__1 "FloatArray.get._auto_1", constant l_FloatArray_uset___auto__1 "FloatArray.uset._auto_1", constant l_FloatArray_set___auto__1 "FloatArray.set._auto_1"];
+    port "FloatArray.instGetElemNatFloatLtSize._lam_0" = crate::core_data::init::data::float_array::basic::float_array_get_elem_nat_lam {
+        fn l_FloatArray_instGetElemNatFloatLtSize___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: _ O) -> f64;
+        boxed l_FloatArray_instGetElemNatFloatLtSize___lam__0___boxed;
+    }
+    port "FloatArray.instGetElemUSizeFloatLtNatToNatSize._lam_0" = crate::core_data::init::data::float_array::basic::float_array_get_elem_usize_lam {
+        fn l_FloatArray_instGetElemUSizeFloatLtNatToNatSize___lam__0(x0: &lean_obj::Obj, x1: usize, x2: _ O) -> f64;
+        boxed l_FloatArray_instGetElemUSizeFloatLtNatToNatSize___lam__0___boxed;
+    }
+    port "instToStringFloatArray._lam_0" = crate::core_data::init::data::float_array::basic::inst_to_string_float_array_lam {
+        fn l_instToStringFloatArray___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_instToStringFloatArray___lam__0___boxed;
+    }
     global l_FloatArray_empty = crate::gen_constants::c_l_floatarray_empty;
     global l_FloatArray_instEmptyCollection = crate::gen_constants::c_l_floatarray_instemptycollection;
     global l_FloatArray_instGetElemNatFloatLtSize = crate::gen_constants::c_l_floatarray_instgetelemnatfloatltsize;
@@ -5157,6 +5211,8 @@ lean_obj::export! {
         Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
         Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
         Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
@@ -5167,7 +5223,7 @@ lean_obj::export! {
         Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
         Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Array_Subarray] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Array_Subarray] meta [];
     forward [
     ];
     aliases [];
@@ -7005,16 +7061,31 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Lemmas] meta [];
     forward [
-        l_UInt16_instOrd___lam__0___boxed(O, O) -> O; // UInt16.instOrd._lam_0 (boxed)
-        l_UInt32_instOrd___lam__0___boxed(O, O) -> O; // UInt32.instOrd._lam_0 (boxed)
-        l_UInt64_instOrd___lam__0___boxed(O, O) -> O; // UInt64.instOrd._lam_0 (boxed)
-        l_UInt8_instOrd___lam__0___boxed(O, O) -> O; // UInt8.instOrd._lam_0 (boxed)
-        l_USize_instOrd___lam__0___boxed(O, O) -> O; // USize.instOrd._lam_0 (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "UInt8.instOrd._lam_0" = crate::core_data::init::data::ord::u_int::uint8_inst_ord_lam {
+        fn l_UInt8_instOrd___lam__0(x0: u8, x1: u8) -> u8;
+        boxed l_UInt8_instOrd___lam__0___boxed;
+    }
+    port "UInt16.instOrd._lam_0" = crate::core_data::init::data::ord::u_int::uint16_inst_ord_lam {
+        fn l_UInt16_instOrd___lam__0(x0: u16, x1: u16) -> u8;
+        boxed l_UInt16_instOrd___lam__0___boxed;
+    }
+    port "UInt32.instOrd._lam_0" = crate::core_data::init::data::ord::u_int::uint32_inst_ord_lam {
+        fn l_UInt32_instOrd___lam__0(x0: u32, x1: u32) -> u8;
+        boxed l_UInt32_instOrd___lam__0___boxed;
+    }
+    port "UInt64.instOrd._lam_0" = crate::core_data::init::data::ord::u_int::uint64_inst_ord_lam {
+        fn l_UInt64_instOrd___lam__0(x0: u64, x1: u64) -> u8;
+        boxed l_UInt64_instOrd___lam__0___boxed;
+    }
+    port "USize.instOrd._lam_0" = crate::core_data::init::data::ord::u_int::usize_inst_ord_lam {
+        fn l_USize_instOrd___lam__0(x0: usize, x1: usize) -> u8;
+        boxed l_USize_instOrd___lam__0___boxed;
+    }
     global l_UInt16_instOrd = crate::gen_constants::c_l_uint16_instord;
     global l_UInt32_instOrd = crate::gen_constants::c_l_uint32_instord;
     global l_UInt64_instOrd = crate::gen_constants::c_l_uint64_instord;
@@ -7127,7 +7198,6 @@ lean_obj::export! {
         l_Std_FactoryInstances_instMinOfOrd___redArg(O) -> O; // Std.FactoryInstances.instMinOfOrd._redArg def (Object) : TObject
         l_Std_FactoryInstances_instOrdOfDecidableLE(O, O, O) -> O; // Std.FactoryInstances.instOrdOfDecidableLE def (Erased, Tagged, Object) : Object
         l_Std_FactoryInstances_instOrdOfDecidableLE___redArg(O) -> O; // Std.FactoryInstances.instOrdOfDecidableLE._redArg def (Object) : Object
-        l_Std_FactoryInstances_instOrdOfDecidableLE___redArg___lam__0___boxed(O, O, O) -> O; // Std.FactoryInstances.instOrdOfDecidableLE._redArg._lam_0 (boxed)
         l_Std_LinearOrderPackage_ofLE(O, O) -> O; // Std.LinearOrderPackage.ofLE def (Erased, Object) : Object
         l_Std_LinearOrderPackage_ofLE___redArg(O) -> O; // Std.LinearOrderPackage.ofLE._redArg def (Object) : Object
         l_Std_LinearOrderPackage_ofOrd(O, O) -> O; // Std.LinearOrderPackage.ofOrd def (Erased, Object) : Object
@@ -7163,6 +7233,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Std_Packages_PreorderOfLEArgs_le___autoParam "Std.Packages.PreorderOfLEArgs.le._autoParam", constant l_Std_Packages_PreorderOfLEArgs_decidableLE___autoParam "Std.Packages.PreorderOfLEArgs.decidableLE._autoParam", constant l_Std_Packages_PreorderOfLEArgs_lt___autoParam "Std.Packages.PreorderOfLEArgs.lt._autoParam", constant l_Std_Packages_PreorderOfLEArgs_beq___autoParam "Std.Packages.PreorderOfLEArgs.beq._autoParam", constant l_Std_Packages_PreorderOfLEArgs_lt__iff___autoParam "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam", constant l_Std_Packages_PreorderOfLEArgs_decidableLT___autoParam "Std.Packages.PreorderOfLEArgs.decidableLT._autoParam", constant l_Std_Packages_PreorderOfLEArgs_beq__iff__le__and__ge___autoParam "Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam", constant l_Std_Packages_PreorderOfLEArgs_le__refl___autoParam "Std.Packages.PreorderOfLEArgs.le_refl._autoParam", constant l_Std_Packages_PreorderOfLEArgs_le__trans___autoParam "Std.Packages.PreorderOfLEArgs.le_trans._autoParam", constant l_Std_PreorderPackage_ofLE___auto__1 "Std.PreorderPackage.ofLE._auto_1", constant l_Std_Packages_PartialOrderOfLEArgs_le__antisymm___autoParam "Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam", constant l_Std_PartialOrderPackage_ofLE___auto__1 "Std.PartialOrderPackage.ofLE._auto_1", constant l_Std_Packages_LinearPreorderOfLEArgs_ord___autoParam "Std.Packages.LinearPreorderOfLEArgs.ord._autoParam", constant l_Std_Packages_LinearPreorderOfLEArgs_le__total___autoParam "Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam", constant l_Std_Packages_LinearPreorderOfLEArgs_isLE__compare___autoParam "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam", constant l_Std_Packages_LinearPreorderOfLEArgs_isGE__compare___autoParam "Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam", constant l_Std_LinearPreorderPackage_ofLE___auto__1 "Std.LinearPreorderPackage.ofLE._auto_1", constant l_Std_Packages_LinearOrderOfLEArgs_min___autoParam "Std.Packages.LinearOrderOfLEArgs.min._autoParam", constant l_Std_Packages_LinearOrderOfLEArgs_max___autoParam "Std.Packages.LinearOrderOfLEArgs.max._autoParam", constant l_Std_Packages_LinearOrderOfLEArgs_min__eq___autoParam "Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam", constant l_Std_Packages_LinearOrderOfLEArgs_max__eq___autoParam "Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam", constant l_Std_LinearOrderPackage_ofLE___auto__1 "Std.LinearOrderPackage.ofLE._auto_1", constant l_Std_Packages_LinearPreorderOfOrdArgs_ord___autoParam "Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_transOrd___autoParam "Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_le___autoParam "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_lawfulOrderOrd___autoParam "Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_decidableLE___autoParam "Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_lt___autoParam "Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_lt__iff___autoParam "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_decidableLT___autoParam "Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_beq___autoParam "Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam", constant l_Std_Packages_LinearPreorderOfOrdArgs_beq__iff___autoParam "Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam", constant l_Std_LinearPreorderPackage_ofOrd___auto__1 "Std.LinearPreorderPackage.ofOrd._auto_1", constant l_Std_Packages_LinearOrderOfOrdArgs_eq__of__compare___autoParam "Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam", constant l_Std_Packages_LinearOrderOfOrdArgs_min___autoParam "Std.Packages.LinearOrderOfOrdArgs.min._autoParam", constant l_Std_Packages_LinearOrderOfOrdArgs_max___autoParam "Std.Packages.LinearOrderOfOrdArgs.max._autoParam", constant l_Std_Packages_LinearOrderOfOrdArgs_min__eq___autoParam "Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam", constant l_Std_Packages_LinearOrderOfOrdArgs_max__eq___autoParam "Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam", constant l_Std_LinearOrderPackage_ofOrd___auto__1 "Std.LinearOrderPackage.ofOrd._auto_1"];
+    port "Std.FactoryInstances.instOrdOfDecidableLE._redArg._lam_0" = crate::core_data::init::data::order::package_factories::inst_ord_of_decidable_le_lam {
+        fn l_Std_FactoryInstances_instOrdOfDecidableLE___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Std_FactoryInstances_instOrdOfDecidableLE___redArg___lam__0___boxed;
+    }
     global l_Std_LinearOrderPackage_ofLE___auto__1 = crate::gen_constants::c_l_std_linearorderpackage_ofle_auto_1;
     global l_Std_LinearOrderPackage_ofOrd___auto__1 = crate::gen_constants::c_l_std_linearorderpackage_oford_auto_1;
     global l_Std_LinearPreorderPackage_ofLE___auto__1 = crate::gen_constants::c_l_std_linearpreorderpackage_ofle_auto_1;
@@ -7312,6 +7386,18 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Char_instLeast_x3f___closed__0___boxed__const__1 "Char.instLeast?._closed_0._boxed_const_1" box u32 0, constant l_Char_instLeast_x3f "Char.instLeast?"] meta [];
+    port "Char.instHasSize._lam_0" = crate::core_data::init::data::range::polymorphic::char::char_has_size_lam {
+        fn l_Char_instHasSize___lam__0(x0: u32, x1: u32) -> lean_obj::Obj;
+        boxed l_Char_instHasSize___lam__0___boxed;
+    }
+    port "Char.instHasSize_1._lam_0" = crate::core_data::init::data::range::polymorphic::char::char_has_size_1_lam {
+        fn l_Char_instHasSize__1___lam__0(x0: u32, x1: u32) -> lean_obj::Obj;
+        boxed l_Char_instHasSize__1___lam__0___boxed;
+    }
+    port "Char.instHasSize_2._lam_0" = crate::core_data::init::data::range::polymorphic::char::char_has_size_2_lam {
+        fn l_Char_instHasSize__2___lam__0(x0: u32) -> lean_obj::Obj;
+        boxed l_Char_instHasSize__2___lam__0___boxed;
+    }
     global l_Char_instHasSize = crate::gen_constants::c_l_char_insthassize;
     global l_Char_instHasSize__1 = crate::gen_constants::c_l_char_insthassize_1;
     global l_Char_instHasSize__2 = crate::gen_constants::c_l_char_insthassize_2;
@@ -7371,8 +7457,10 @@ lean_obj::export! {
         Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_Iterators_Consumers_Loop] meta [];
     forward [
         l_Std_Rcc_Internal_iter(O, O, O) -> O; // Std.Rcc.Internal.iter def (Erased, @& Object, Object) : Object
         l_Std_Rcc_Internal_iter___boxed(O, O, O) -> O; // Std.Rcc.Internal.iter (boxed)
@@ -7486,14 +7574,16 @@ lean_obj::export! {
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
         Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
         Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
         Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
         Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Array_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
     ];
     aliases [];
@@ -9347,8 +9437,10 @@ lean_obj::export! {
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
         Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_WFExtrinsicFix] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Iterators_Consumers_Collect] meta [];
     forward [
         l_String_Internal_ofToSliceWithProof(O, O) -> O; // String.Internal.ofToSliceWithProof def (@& Object, @& TObject) : TObject
         l_String_Internal_ofToSliceWithProof___boxed(O, O) -> O; // String.Internal.ofToSliceWithProof (boxed)
@@ -9466,11 +9558,12 @@ lean_obj::export! {
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
         Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
         Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
         Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Grind, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Length] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Grind, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
     ];
     aliases [];
@@ -9485,14 +9578,12 @@ lean_obj::export! {
     imports [
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
-        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_Data_UInt_Basic: runtime_initialize_Init_Data_UInt_Basic, initialize_Init_Data_UInt_Basic;
-        Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
+        Init_Data_Ord_UInt: runtime_initialize_Init_Data_Ord_UInt, initialize_Init_Data_Ord_UInt;
         Init_Data_ByteArray_Lex: runtime_initialize_Init_Data_ByteArray_Lex, initialize_Init_Data_ByteArray_Lex;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_ByteArray_Lex, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Nat_Compare] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_UInt, runtime_initialize_Init_Data_ByteArray_Lex, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Nat_Compare] meta [];
     forward [
     ];
     aliases [];
@@ -9602,6 +9693,14 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_String_Pos_Raw_instTransLe "String.Pos.Raw.instTransLe", constant l_String_Pos_Raw_instLinearOrderPackage "String.Pos.Raw.instLinearOrderPackage"] meta [];
+    port "String.Pos.Raw.instLinearOrderPackage._lam_0" = crate::core_data::init::data::string::order_instances::pos_raw_linear_order_min_lam {
+        fn l_String_Pos_Raw_instLinearOrderPackage___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_String_Pos_Raw_instLinearOrderPackage___lam__0___boxed;
+    }
+    port "String.Pos.Raw.instLinearOrderPackage._lam_1" = crate::core_data::init::data::string::order_instances::pos_raw_linear_order_max_lam {
+        fn l_String_Pos_Raw_instLinearOrderPackage___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_String_Pos_Raw_instLinearOrderPackage___lam__1___boxed;
+    }
     global l_String_Internal_tacticOrder = crate::gen_constants::c_l_string_internal_tacticorder;
     global l_String_Pos_Raw_instLinearOrderPackage = crate::gen_constants::c_l_string_pos_raw_instlinearorderpackage;
     global l_String_Pos_Raw_instTransLe = crate::gen_constants::c_l_string_pos_raw_insttransle;
@@ -9619,8 +9718,9 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop] meta [];
     forward [
         l_String_Slice_Pattern_CharPred_Decidable_instBackwardPatternForallCharPropOfDecidablePred(O, O) -> O; // String.Slice.Pattern.CharPred.Decidable.instBackwardPatternForallCharPropOfDecidablePred def (Erased, Object) : Object
         l_String_Slice_Pattern_CharPred_Decidable_instBackwardPatternForallCharPropOfDecidablePred___redArg(O) -> O; // String.Slice.Pattern.CharPred.Decidable.instBackwardPatternForallCharPropOfDecidablePred._redArg def (Object) : Object
@@ -9671,9 +9771,10 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Vector_Basic] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Vector_Basic] meta [];
     forward [
         l_String_Slice_Pattern_BackwardSliceSearcher_endsWith(O, O) -> u8; // String.Slice.Pattern.BackwardSliceSearcher.endsWith def (@& Object, @& Object) : UInt8
         l_String_Slice_Pattern_BackwardSliceSearcher_endsWith___boxed(O, O) -> O; // String.Slice.Pattern.BackwardSliceSearcher.endsWith (boxed)
@@ -9752,10 +9853,6 @@ lean_obj::export! {
         l_String_Pos_Raw_offsetBy___boxed(O, O) -> O; // String.Pos.Raw.offsetBy (boxed)
         l_String_Pos_Raw_unoffsetBy(O, O) -> O; // String.Pos.Raw.unoffsetBy def (@& TObject, @& TObject) : TObject
         l_String_Pos_Raw_unoffsetBy___boxed(O, O) -> O; // String.Pos.Raw.unoffsetBy (boxed)
-        l_String_instDecidableLeRaw(O, O) -> u8; // String.instDecidableLeRaw def (@& TObject, @& TObject) : UInt8
-        l_String_instDecidableLeRaw___boxed(O, O) -> O; // String.instDecidableLeRaw (boxed)
-        l_String_instDecidableLtRaw(O, O) -> u8; // String.instDecidableLtRaw def (@& TObject, @& TObject) : UInt8
-        l_String_instDecidableLtRaw___boxed(O, O) -> O; // String.instDecidableLtRaw (boxed)
     ];
     extern_boxed [
         l_String_getUTF8Byte___boxed = lean_string_get_byte_fast(O borrowed, O, void) -> u8; // String.getUTF8Byte (boxed, over its extern symbol)
@@ -9794,6 +9891,14 @@ lean_obj::export! {
     port "String.instHSubRaw._lam_0" = crate::core_data::init::data::string::pos_raw::inst_hsub_raw_string_lam {
         fn l_String_instHSubRaw___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_String_instHSubRaw___lam__0___boxed;
+    }
+    port "String.instDecidableLeRaw" = crate::core_data::init::data::string::pos_raw::inst_decidable_le_raw {
+        fn l_String_instDecidableLeRaw(x0: &lean_types::init::prelude::PosRaw, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l_String_instDecidableLeRaw___boxed;
+    }
+    port "String.instDecidableLtRaw" = crate::core_data::init::data::string::pos_raw::inst_decidable_lt_raw {
+        fn l_String_instDecidableLtRaw(x0: &lean_types::init::prelude::PosRaw, x1: &lean_types::init::prelude::PosRaw) -> bool;
+        boxed l_String_instDecidableLtRaw___boxed;
     }
     global l_String_instHAddCharRaw = crate::gen_constants::c_l_string_insthaddcharraw;
     global l_String_instHAddRaw = crate::gen_constants::c_l_string_insthaddraw;
@@ -9910,13 +10015,15 @@ lean_obj::export! {
         Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_Iterators_Consumers_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Loop, initialize_Init_Data_Iterators_Consumers_Loop;
         Init_Data_String_Pattern_Pred: runtime_initialize_Init_Data_String_Pattern_Pred, initialize_Init_Data_String_Pattern_Pred;
         Init_Data_String_Pattern_String: runtime_initialize_Init_Data_String_Pattern_String, initialize_Init_Data_String_Pattern_String;
         Init_Data_String_Subslice: runtime_initialize_Init_Data_String_Subslice, initialize_Init_Data_String_Subslice;
+        Init_Data_Iterators_Consumers_Collect: runtime_initialize_Init_Data_Iterators_Consumers_Collect, initialize_Init_Data_Iterators_Consumers_Collect;
         Init_Data_String_Iterate: runtime_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
         Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_String_Pattern_Pred, runtime_initialize_Init_Data_String_Pattern_String, runtime_initialize_Init_Data_String_Subslice, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Compare] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_String_Pattern_Pred, runtime_initialize_Init_Data_String_Pattern_String, runtime_initialize_Init_Data_String_Subslice, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Compare] meta [];
     forward [
         l_String_Slice_Pos_revSkipWhile(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile def (Erased, @& Object, TObject, @& TObject, Object) : TObject
         l_String_Slice_Pos_revSkipWhile___boxed(O, O, O, O, O) -> O; // String.Slice.Pos.revSkipWhile (boxed)
@@ -10477,10 +10584,10 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Data_ToString, meta_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
     imports [
         Init_Data_ToString_Basic: runtime_initialize_Init_Data_ToString_Basic, initialize_Init_Data_ToString_Basic;
-        Init_Meta: runtime_initialize_Init_Meta, initialize_Init_Meta;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
         Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Name] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_ToString_Name] meta [];
     forward [
     ];
     aliases [];
@@ -10979,13 +11086,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_BitVec_BasicAux, runtime_initialize_Init_Data_Fin_Basic] meta [];
     forward [
-        l_UInt16_toNat___boxed(O) -> O; // UInt16.toNat (boxed)
-        l_UInt64_toNat___boxed(O) -> O; // UInt64.toNat (boxed)
-        l_UInt8_toNat___boxed(O) -> O; // UInt8.toNat (boxed)
-        l_USize_toNat___boxed(O) -> O; // USize.toNat (boxed)
     ];
     extern_boxed [
         l_UInt16_ofNat___boxed = lean_uint16_of_nat(O borrowed) -> u16; // UInt16.ofNat (boxed, over its extern symbol)
+        l_UInt16_toNat___boxed = lean_uint16_to_nat(u16) -> O; // UInt16.toNat (boxed, over its extern symbol)
         l_UInt16_toUInt32___boxed = lean_uint16_to_uint32(u16) -> u32; // UInt16.toUInt32 (boxed, over its extern symbol)
         l_UInt16_toUInt64___boxed = lean_uint16_to_uint64(u16) -> u64; // UInt16.toUInt64 (boxed, over its extern symbol)
         l_UInt16_toUInt8___boxed = lean_uint16_to_uint8(u16) -> u8; // UInt16.toUInt8 (boxed, over its extern symbol)
@@ -10996,9 +11100,11 @@ lean_obj::export! {
         l_UInt32_toUInt64___boxed = lean_uint32_to_uint64(u32) -> u64; // UInt32.toUInt64 (boxed, over its extern symbol)
         l_UInt32_toUInt8___boxed = lean_uint32_to_uint8(u32) -> u8; // UInt32.toUInt8 (boxed, over its extern symbol)
         l_UInt64_ofNat___boxed = lean_uint64_of_nat(O borrowed) -> u64; // UInt64.ofNat (boxed, over its extern symbol)
+        l_UInt64_toNat___boxed = lean_uint64_to_nat(u64) -> O; // UInt64.toNat (boxed, over its extern symbol)
         l_UInt64_toUInt16___boxed = lean_uint64_to_uint16(u64) -> u16; // UInt64.toUInt16 (boxed, over its extern symbol)
         l_UInt64_toUInt32___boxed = lean_uint64_to_uint32(u64) -> u32; // UInt64.toUInt32 (boxed, over its extern symbol)
         l_UInt64_toUInt8___boxed = lean_uint64_to_uint8(u64) -> u8; // UInt64.toUInt8 (boxed, over its extern symbol)
+        l_UInt8_toNat___boxed = lean_uint8_to_nat(u8) -> O; // UInt8.toNat (boxed, over its extern symbol)
         l_UInt8_toUInt16___boxed = lean_uint8_to_uint16(u8) -> u16; // UInt8.toUInt16 (boxed, over its extern symbol)
         l_UInt8_toUInt32___boxed = lean_uint8_to_uint32(u8) -> u32; // UInt8.toUInt32 (boxed, over its extern symbol)
         l_UInt8_toUInt64___boxed = lean_uint8_to_uint64(u8) -> u64; // UInt8.toUInt64 (boxed, over its extern symbol)
@@ -11007,6 +11113,7 @@ lean_obj::export! {
         l_USize_decLt___boxed = lean_usize_dec_lt(usize, usize) -> u8; // USize.decLt (boxed, over its extern symbol)
         l_USize_ofNat___boxed = lean_usize_of_nat(O borrowed) -> usize; // USize.ofNat (boxed, over its extern symbol)
         l_USize_sub___boxed = lean_usize_sub(usize, usize) -> usize; // USize.sub (boxed, over its extern symbol)
+        l_USize_toNat___boxed = lean_usize_to_nat(usize) -> O; // USize.toNat (boxed, over its extern symbol)
     ];
     aliases [];
     globals [];
@@ -11621,8 +11728,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Data_Vector_OfFn, meta_initialize_Init_Data_Vector_OfFn, initialize_Init_Data_Vector_OfFn;
     imports [
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_Vector_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Vector_Lemmas] meta [];
     forward [
         l_Vector_ofFnM(O, O, O, O, O) -> O; // Vector.ofFnM def (Erased, Erased, TObject, Object, TObject) : TObject
         l_Vector_ofFnM___redArg(O, O, O) -> O; // Vector.ofFnM._redArg def (TObject, Object, TObject) : TObject
@@ -11641,8 +11749,9 @@ lean_obj::export! {
         Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Init_Data_Array_Range: runtime_initialize_Init_Data_Array_Range, initialize_Init_Data_Array_Range;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Array_Range] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Array_Range, runtime_initialize_Init_Data_Vector_Lemmas] meta [];
     forward [
     ];
     aliases [];
@@ -15077,9 +15186,10 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Omega_Constraint, meta_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
     imports [
         Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
         Init_Omega_Int: runtime_initialize_Init_Omega_Int, initialize_Init_Omega_Int;
     ];
-    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Omega_Int] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega_Int] meta [];
     forward [
         l_Lean_Omega_Constraint_add(O, O) -> O; // Lean.Omega.Constraint.add def (Object, Object) : Object
         l_Lean_Omega_Constraint_div(O, O) -> O; // Lean.Omega.Constraint.div def (Object, TObject) : Object
@@ -15266,8 +15376,9 @@ lean_obj::export! {
     initializers runtime_initialize_Init_Omega_LinearCombo, meta_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
     imports [
         Init_Omega_Coeffs: runtime_initialize_Init_Omega_Coeffs, initialize_Init_Omega_Coeffs;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
     ];
-    phases runtime [runtime_initialize_Init_Omega_Coeffs] meta [];
+    phases runtime [runtime_initialize_Init_Omega_Coeffs, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
         l_Lean_Omega_LinearCombo_eval(O, O) -> O; // Lean.Omega.LinearCombo.eval def (@& Object, TObject) : TObject
         l_Lean_Omega_LinearCombo_eval___boxed(O, O) -> O; // Lean.Omega.LinearCombo.eval (boxed)
@@ -15738,12 +15849,6 @@ lean_obj::export! {
         l_String_rawEndPos___boxed(O) -> O; // String.rawEndPos (boxed)
         l_String_utf8EncodeChar(u32) -> O; // String.utf8EncodeChar def (UInt32) : TObject
         l_String_utf8EncodeChar___boxed(O) -> O; // String.utf8EncodeChar (boxed)
-        l_UInt16_toBitVec___boxed(O) -> O; // UInt16.toBitVec (boxed)
-        l_UInt32_toBitVec___boxed(O) -> O; // UInt32.toBitVec (boxed)
-        l_UInt32_toNat___boxed(O) -> O; // UInt32.toNat (boxed)
-        l_UInt64_toBitVec___boxed(O) -> O; // UInt64.toBitVec (boxed)
-        l_UInt8_toBitVec___boxed(O) -> O; // UInt8.toBitVec (boxed)
-        l_USize_toBitVec___boxed(O) -> O; // USize.toBitVec (boxed)
         l_decEq(O, O, O, O) -> u8; // decEq def (Erased, Object, TObject, TObject) : UInt8
         l_decEq___boxed(O, O, O, O) -> O; // decEq (boxed)
         l_decEq___redArg(O, O, O) -> u8; // decEq._redArg def (Object, TObject, TObject) : UInt8
@@ -15975,23 +16080,29 @@ lean_obj::export! {
         l_UInt16_decEq___boxed = lean_uint16_dec_eq(u16, u16) -> u8; // UInt16.decEq (boxed, over its extern symbol)
         l_UInt16_ofBitVec___boxed = lean_uint16_of_nat_mk(O) -> u16; // UInt16.ofBitVec (boxed, over its extern symbol)
         l_UInt16_ofNatLT___boxed = lean_uint16_of_nat(O borrowed, void) -> u16; // UInt16.ofNatLT (boxed, over its extern symbol)
+        l_UInt16_toBitVec___boxed = lean_uint16_to_nat(u16) -> O; // UInt16.toBitVec (boxed, over its extern symbol)
         l_UInt32_decEq___boxed = lean_uint32_dec_eq(u32, u32) -> u8; // UInt32.decEq (boxed, over its extern symbol)
         l_UInt32_decLe___boxed = lean_uint32_dec_le(u32, u32) -> u8; // UInt32.decLe (boxed, over its extern symbol)
         l_UInt32_decLt___boxed = lean_uint32_dec_lt(u32, u32) -> u8; // UInt32.decLt (boxed, over its extern symbol)
         l_UInt32_ofBitVec___boxed = lean_uint32_of_nat_mk(O) -> u32; // UInt32.ofBitVec (boxed, over its extern symbol)
         l_UInt32_ofNatLT___boxed = lean_uint32_of_nat(O borrowed, void) -> u32; // UInt32.ofNatLT (boxed, over its extern symbol)
+        l_UInt32_toBitVec___boxed = lean_uint32_to_nat(u32) -> O; // UInt32.toBitVec (boxed, over its extern symbol)
+        l_UInt32_toNat___boxed = lean_uint32_to_nat(u32) -> O; // UInt32.toNat (boxed, over its extern symbol)
         l_UInt64_decEq___boxed = lean_uint64_dec_eq(u64, u64) -> u8; // UInt64.decEq (boxed, over its extern symbol)
         l_UInt64_ofBitVec___boxed = lean_uint64_of_nat_mk(O) -> u64; // UInt64.ofBitVec (boxed, over its extern symbol)
         l_UInt64_ofNatLT___boxed = lean_uint64_of_nat(O borrowed, void) -> u64; // UInt64.ofNatLT (boxed, over its extern symbol)
+        l_UInt64_toBitVec___boxed = lean_uint64_to_nat(u64) -> O; // UInt64.toBitVec (boxed, over its extern symbol)
         l_UInt8_decEq___boxed = lean_uint8_dec_eq(u8, u8) -> u8; // UInt8.decEq (boxed, over its extern symbol)
         l_UInt8_decLe___boxed = lean_uint8_dec_le(u8, u8) -> u8; // UInt8.decLe (boxed, over its extern symbol)
         l_UInt8_decLt___boxed = lean_uint8_dec_lt(u8, u8) -> u8; // UInt8.decLt (boxed, over its extern symbol)
         l_UInt8_ofBitVec___boxed = lean_uint8_of_nat_mk(O) -> u8; // UInt8.ofBitVec (boxed, over its extern symbol)
         l_UInt8_ofNatLT___boxed = lean_uint8_of_nat(O borrowed, void) -> u8; // UInt8.ofNatLT (boxed, over its extern symbol)
         l_UInt8_ofNat___boxed = lean_uint8_of_nat(O borrowed) -> u8; // UInt8.ofNat (boxed, over its extern symbol)
+        l_UInt8_toBitVec___boxed = lean_uint8_to_nat(u8) -> O; // UInt8.toBitVec (boxed, over its extern symbol)
         l_USize_decEq___boxed = lean_usize_dec_eq(usize, usize) -> u8; // USize.decEq (boxed, over its extern symbol)
         l_USize_ofBitVec___boxed = lean_usize_of_nat_mk(O) -> usize; // USize.ofBitVec (boxed, over its extern symbol)
         l_USize_ofNatLT___boxed = lean_usize_of_nat(O borrowed, void) -> usize; // USize.ofNatLT (boxed, over its extern symbol)
+        l_USize_toBitVec___boxed = lean_usize_to_nat(usize) -> O; // USize.toBitVec (boxed, over its extern symbol)
         l_getObjTagNat___boxed = lean_obj_tag_nat(void, O borrowed) -> O; // getObjTagNat (boxed, over its extern symbol)
         l_isScalarObj___boxed = lean_is_scalar(void, O) -> u8; // isScalarObj (boxed, over its extern symbol)
         l_mixHash___boxed = lean_uint64_mix_hash(u64, u64) -> u64; // mixHash (boxed, over its extern symbol)
@@ -17005,13 +17116,12 @@ lean_obj::export! {
     module init_system_io = "Init.System.IO";
     initializers runtime_initialize_Init_System_IO, meta_initialize_Init_System_IO, initialize_Init_System_IO;
     imports [
-        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
-        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
+        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
         Init_System_IOError: runtime_initialize_Init_System_IOError, initialize_Init_System_IOError;
         Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
     ];
-    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Init_System_IOError, runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Init_System_IOError, runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
     forward [
         l_BaseIO_map(O, O, O, O) -> O; // BaseIO.map def (Erased, Erased, TObject, Object, Void) : TObject
         l_BaseIO_mapTasks(O, O, O, O, O, u8) -> O; // BaseIO.mapTasks def (Erased, Erased, Object, TObject, TObject, UInt8, Void) : Object
@@ -18081,8 +18191,9 @@ lean_obj::export! {
     imports [
         Init_System_FilePath: runtime_initialize_Init_System_FilePath, initialize_Init_System_FilePath;
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    phases runtime [runtime_initialize_Init_System_FilePath, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_While] meta [];
     forward [
     ];
     aliases [];
@@ -20621,8 +20732,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Internal_Order_Basic, meta_initialize_Std_Internal_Order_Basic, initialize_Std_Internal_Order_Basic;
     imports [
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_Internal_Order_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While] meta [];
     forward [
     ];
     aliases [];
@@ -20850,8 +20962,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Internal_Parsec_Basic, meta_initialize_Std_Internal_Parsec_Basic, initialize_Std_Internal_Parsec_Basic;
     imports [
         Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra] meta [];
+    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
         l_Std_Internal_Parsec_Error_ctorElim(O, O, O, O, O) -> O; // Std.Internal.Parsec.Error.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
         l_Std_Internal_Parsec_Error_ctorElim___boxed(O, O, O, O, O) -> O; // Std.Internal.Parsec.Error.ctorElim (boxed)
@@ -21212,18 +21325,20 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sat_AIG_Basic, meta_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     imports [
         Std_Data_HashSet_Basic: runtime_initialize_Std_Data_HashSet_Basic, initialize_Std_Data_HashSet_Basic;
-        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
-        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
+        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
+        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas] meta [];
     forward [
         l_Std_Sat_AIG_BinaryInput_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
         l_Std_Sat_AIG_BinaryInput_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.BinaryInput.cast (boxed)
@@ -21385,10 +21500,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sat_AIG_CNF, meta_initialize_Std_Sat_AIG_CNF, initialize_Std_Sat_AIG_CNF;
     imports [
         Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Std_Sat_AIG_Basic: runtime_initialize_Std_Sat_AIG_Basic, initialize_Std_Sat_AIG_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Sat_AIG_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Sat_AIG_Basic] meta [];
     forward [
         l_Std_Sat_AIG_toCNF_State_cast(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast def (Erased, @& Object, @& Object, @& Object, @& Object, Object, Erased) : Object
         l_Std_Sat_AIG_toCNF_State_cast___boxed(O, O, O, O, O, O, O) -> O; // Std.Sat.AIG.toCNF.State.cast (boxed)
@@ -21578,16 +21693,18 @@ lean_obj::export! {
         Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
         Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
-        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
-        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
+        Init_Data_Iterators_Consumers: runtime_initialize_Init_Data_Iterators_Consumers, initialize_Init_Data_Iterators_Consumers;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
         Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
         Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
         Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
+        Init_Data_Range_Polymorphic_Lemmas: runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, initialize_Init_Data_Range_Polymorphic_Lemmas;
         Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
         Std_Data_DTreeMap_Slice: runtime_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
         Std_Data_TreeMap_Slice: runtime_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
@@ -21597,7 +21714,7 @@ lean_obj::export! {
         Init_Data_Random: runtime_initialize_Init_Data_Random, initialize_Init_Data_Random;
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
     ];
-    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
+    phases runtime [runtime_initialize_Init_Core, runtime_initialize_Std_Data_DHashMap_Internal_Defs, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Init_While, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Array_Subarray_Split, runtime_initialize_Std_Data_DTreeMap_Slice, runtime_initialize_Std_Data_TreeMap_Slice, runtime_initialize_Std_Data_TreeSet_Slice, runtime_initialize_Std_Tactic_Do, runtime_initialize_Std_Sync_Mutex, runtime_initialize_Init_Data_Random, runtime_initialize_Init_System_Promise] meta [];
     forward [
         l_Std_CancellationReason_cancel_elim(O, O, O, O) -> O; // Std.CancellationReason.cancel.elim def (Erased, TObject, Erased, TObject) : TObject
         l_Std_CancellationReason_cancel_elim___redArg(O, O) -> O; // Std.CancellationReason.cancel.elim._redArg def (TObject, TObject) : TObject
@@ -21862,8 +21979,9 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Sync_Mutex, meta_initialize_Std_Sync_Mutex, initialize_Std_Sync_Mutex;
     imports [
         Std_Sync_Basic: runtime_initialize_Std_Sync_Basic, initialize_Std_Sync_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Std_Sync_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Sync_Basic, runtime_initialize_Init_While] meta [];
     forward [
         l_Std_Condvar_waitUntil(O, O, O, O, O, O) -> O; // Std.Condvar.waitUntil def (Erased, Object, TObject, TObject, TObject, TObject) : TObject
         l_Std_Condvar_waitUntil___redArg(O, O, O, O, O) -> O; // Std.Condvar.waitUntil._redArg def (Object, TObject, TObject, TObject, TObject) : TObject
@@ -22279,10 +22397,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, meta_initialize_Std_Tactic_BVDecide_LRAT_Parser, initialize_Std_Tactic_BVDecide_LRAT_Parser;
     imports [
         Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
     ];
-    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Internal_Parsec] meta [];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Internal_Parsec] meta [];
     forward [
         l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero(O, O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero def (Erased, Object, Object) : Object
         l_Std_Tactic_BVDecide_LRAT_Parser_Binary_manyTillNegOrZero___redArg(O, O) -> O; // Std.Tactic.BVDecide.LRAT.Parser.Binary.manyTillNegOrZero._redArg def (Object, Object) : Object
@@ -24777,9 +24895,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Time_Format_DateFormat, meta_initialize_Std_Time_Format_DateFormat, initialize_Std_Time_Format_DateFormat;
     imports [
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Data_Vector_Lemmas: runtime_initialize_Init_Data_Vector_Lemmas, initialize_Init_Data_Vector_Lemmas;
         Std_Time_Date_Unit_Weekday: runtime_initialize_Std_Time_Date_Unit_Weekday, initialize_Std_Time_Date_Unit_Weekday;
     ];
-    phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
+    phases runtime [runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Vector_Lemmas, runtime_initialize_Std_Time_Date_Unit_Weekday] meta [];
     forward [
     ];
     aliases [];
@@ -26364,17 +26483,11 @@ lean_obj::export! {
     module std_time_zoned_database_tzif = "Std.Time.Zoned.Database.TzIf";
     initializers runtime_initialize_Std_Time_Zoned_Database_TzIf, meta_initialize_Std_Time_Zoned_Database_TzIf, initialize_Std_Time_Zoned_Database_TzIf;
     imports [
-        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
-        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
-        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
-        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
-        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
-        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
-        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Std_Internal_Parsec: runtime_initialize_Std_Internal_Parsec, initialize_Std_Internal_Parsec;
         Init_Data_ByteArray_Extra: runtime_initialize_Init_Data_ByteArray_Extra, initialize_Init_Data_ByteArray_Extra;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
+    phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Std_Internal_Parsec, runtime_initialize_Init_Data_ByteArray_Extra] meta [];
     forward [
         l_Std_Time_TimeZone_TZif_parse(O) -> O; // Std.Time.TimeZone.TZif.parse def (Object) : Object
     ];
@@ -26439,8 +26552,9 @@ lean_obj::export! {
     imports [
         Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
         Std_Time_Zoned_Database_Basic: runtime_initialize_Std_Time_Zoned_Database_Basic, initialize_Std_Time_Zoned_Database_Basic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Time_Zoned_Database_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Std_Time_Zoned_Database_Basic, runtime_initialize_Init_While] meta [];
     forward [
         l_Std_Time_Database_Windows_getZoneRules(O) -> O; // Std.Time.Database.Windows.getZoneRules def (@& Object, Void) : Object
         l_Std_Time_Database_Windows_getZoneRules___boxed(O, O) -> O; // Std.Time.Database.Windows.getZoneRules (boxed)

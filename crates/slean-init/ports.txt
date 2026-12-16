@@ -1474,6 +1474,42 @@ instPowNat._redArg._lam_0 = core_data::init::prelude::inst_pow_nat_lam
 instSMulOfMul._redArg._lam_0 = core_data::init::prelude::inst_smul_of_mul_lam
 Init.NotationExtra = module
 
+# -- core_data: the Init modules elaborator core swapped whole, the functions and compiled lambdas their generated constants call (spec 002 FR28) --
+ByteArray.instDecidableLE = core_data::init::data::byte_array::lex::byte_array_inst_decidable_le
+ByteArray.instDecidableLT = core_data::init::data::byte_array::lex::byte_array_inst_decidable_lt
+ByteArray.instLinearOrderPackage._lam_0 = core_data::init::data::byte_array::lex::byte_array_linear_order_min_lam
+ByteArray.instLinearOrderPackage._lam_1 = core_data::init::data::byte_array::lex::byte_array_linear_order_max_lam
+Char.succ? = core_data::init::data::char::ordinal::char_succ_q
+Char.succMany? = core_data::init::data::char::ordinal::char_succ_many_q
+Dyadic.ofIntWithPrec = core_data::init::data::dyadic::basic::dyadic_of_int_with_prec
+Dyadic.ofInt = core_data::init::data::dyadic::basic::dyadic_of_int
+Dyadic.add = core_data::init::data::dyadic::basic::dyadic_add
+Dyadic.mul = core_data::init::data::dyadic::basic::dyadic_mul
+Dyadic.pow = core_data::init::data::dyadic::basic::dyadic_pow
+Dyadic.neg = core_data::init::data::dyadic::basic::dyadic_neg
+Dyadic.sub = core_data::init::data::dyadic::basic::dyadic_sub
+Dyadic.shiftLeft = core_data::init::data::dyadic::basic::dyadic_shift_left
+Dyadic.shiftRight = core_data::init::data::dyadic::basic::dyadic_shift_right
+Dyadic.instNatCast._lam_0 = core_data::init::data::dyadic::basic::dyadic_nat_cast_lam
+Dyadic.instHShiftLeftNat._lam_0 = core_data::init::data::dyadic::basic::dyadic_shift_left_nat_lam
+Dyadic.instHShiftRightNat._lam_0 = core_data::init::data::dyadic::basic::dyadic_shift_right_nat_lam
+FloatArray.instGetElemNatFloatLtSize._lam_0 = core_data::init::data::float_array::basic::float_array_get_elem_nat_lam
+FloatArray.instGetElemUSizeFloatLtNatToNatSize._lam_0 = core_data::init::data::float_array::basic::float_array_get_elem_usize_lam
+instToStringFloatArray._lam_0 = core_data::init::data::float_array::basic::inst_to_string_float_array_lam
+Std.FactoryInstances.instOrdOfDecidableLE._redArg._lam_0 = core_data::init::data::order::package_factories::inst_ord_of_decidable_le_lam
+UInt8.instOrd._lam_0 = core_data::init::data::ord::u_int::uint8_inst_ord_lam
+UInt16.instOrd._lam_0 = core_data::init::data::ord::u_int::uint16_inst_ord_lam
+UInt32.instOrd._lam_0 = core_data::init::data::ord::u_int::uint32_inst_ord_lam
+UInt64.instOrd._lam_0 = core_data::init::data::ord::u_int::uint64_inst_ord_lam
+USize.instOrd._lam_0 = core_data::init::data::ord::u_int::usize_inst_ord_lam
+Char.instHasSize._lam_0 = core_data::init::data::range::polymorphic::char::char_has_size_lam
+Char.instHasSize_1._lam_0 = core_data::init::data::range::polymorphic::char::char_has_size_1_lam
+Char.instHasSize_2._lam_0 = core_data::init::data::range::polymorphic::char::char_has_size_2_lam
+String.Pos.Raw.instLinearOrderPackage._lam_0 = core_data::init::data::string::order_instances::pos_raw_linear_order_min_lam
+String.Pos.Raw.instLinearOrderPackage._lam_1 = core_data::init::data::string::order_instances::pos_raw_linear_order_max_lam
+String.instDecidableLeRaw = core_data::init::data::string::pos_raw::inst_decidable_le_raw
+String.instDecidableLtRaw = core_data::init::data::string::pos_raw::inst_decidable_lt_raw
+
 # -- core_data: FR53's translated helpers, now ported from their Lean source (spec 002 FR7, FR28) --
 instMonadControlTOfPure._redArg = core_data::init::control::basic::monad_control_t_of_pure_red_arg
 instMonadControlTOfPure._redArg._lam_0 = core_data::init::control::basic::monad_control_t_of_pure_lam_0

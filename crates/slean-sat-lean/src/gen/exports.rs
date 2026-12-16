@@ -10,10 +10,10 @@ lean_obj::export! {
     initializers runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, meta_initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker, initialize_Std_Tactic_BVDecide_LRAT_Internal_Checker;
     imports [
         Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
-        Init_Data_ToString_Name: runtime_initialize_Init_Data_ToString_Name, initialize_Init_Data_ToString_Name;
+        Init_Data_ToString: runtime_initialize_Init_Data_ToString, initialize_Init_Data_ToString;
         Std_Tactic_BVDecide_LRAT_Internal_Assignment: runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment, initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment;
     ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString, runtime_initialize_Std_Tactic_BVDecide_LRAT_Internal_Assignment] meta [];
     forward [
     ];
     aliases [];

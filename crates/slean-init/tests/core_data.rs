@@ -4279,3 +4279,126 @@ fn notation_prelude_and_grind_lambdas_compute_as_their_instances_do() {
     );
     assert!(Int::from_obj(r) == Int::from_i64(-12));
 }
+
+/// spec 002 FR28: the functions and compiled lambdas of the Init modules elaborator core swapped
+/// whole compute as their Lean sources do: Dyadic arithmetic (Init/Data/Dyadic/Basic.lean),
+/// `Char.succ?`/`succMany?` skipping the surrogates, character range sizes, `ByteArray`'s
+/// lexicographic order, `String.Pos.Raw`'s min/max, the unsigned `Ord`s, `instOrdOfDecidableLE`.
+#[test]
+fn swapped_init_modules_functions_compute_as_their_sources_do() {
+    use dyadic::basic as dy;
+    use lean_obj::closure::Closure;
+    use lean_obj::{Int, Obj};
+    use lean_types::init::data::dyadic::basic::{Dyadic, DyadicView};
+    use slean_init::core_data::init::data::{byte_array, char, dyadic, ord, order, range, string};
+    let parts = |d: &Dyadic| match d.view() {
+        DyadicView::Zero => None,
+        DyadicView::OfOdd { n, k } => Some((n.to_i64().unwrap(), k.to_i64().unwrap())),
+    };
+    let i = |v: i64| Int::from_i64(v);
+    // 12 = 3 * 2^2: `ofOdd 3 (-2)`; 0 is `zero`.
+    assert_eq!(parts(&dy::dyadic_of_int(i(12))), Some((3, -2)));
+    assert_eq!(parts(&dy::dyadic_of_int(i(0))), None);
+    // 1 + 1/2 = 3/2: `ofOdd 3 1`; 3/2 - 3/2 = 0; (3/2) * (3/2) = 9/4.
+    let half = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(1));
+    let three_halves = dy::dyadic_add(dy::dyadic_of_int(i(1)), half);
+    assert_eq!(parts(&three_halves), Some((3, 1)));
+    assert_eq!(
+        parts(&dy::dyadic_sub(three_halves.clone(), three_halves.clone())),
+        None
+    );
+    assert_eq!(
+        parts(&dy::dyadic_mul(&three_halves, three_halves.clone())),
+        Some((9, 2))
+    );
+    assert_eq!(
+        parts(&dy::dyadic_pow(three_halves.clone(), Nat::small(3))),
+        Some((27, 3))
+    );
+    assert_eq!(
+        parts(&dy::dyadic_pow(Dyadic::zero(), Nat::small(0))),
+        Some((1, 0))
+    );
+    assert_eq!(parts(&dy::dyadic_neg(three_halves.clone())), Some((-3, 1)));
+    assert_eq!(
+        parts(&dy::dyadic_shift_left(three_halves, &i(3))),
+        Some((3, -2))
+    );
+    // 1/2 + 1/4 = 3/4 (different precisions), 6 + 1/2 = 13/2.
+    let quarter = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(2));
+    let h = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(1));
+    assert_eq!(parts(&dy::dyadic_add(h.clone(), quarter)), Some((3, 2)));
+    assert_eq!(
+        parts(&dy::dyadic_add(dy::dyadic_of_int(i(6)), h)),
+        Some((13, 1))
+    );
+    // Characters around the surrogates.
+    let c = |v: u32| std::char::from_u32(v).unwrap();
+    let some_val = |o: lean_types::Option<lean_types::Boxed<u32>>| {
+        o.into_obj()
+            .ctor()
+            .map(|k| k.field(0).unbox().unwrap() as u32)
+    };
+    use char::ordinal as co;
+    assert_eq!(some_val(co::char_succ_q(c(0xd7fe))), Some(0xd7ff));
+    assert_eq!(some_val(co::char_succ_q(c(0xd7ff))), Some(0xe000));
+    assert_eq!(some_val(co::char_succ_q(c(0x10ffff))), None);
+    assert_eq!(
+        some_val(co::char_succ_many_q(&Nat::small(2), c(0xd7fe))),
+        Some(0xe000)
+    );
+    assert_eq!(
+        some_val(co::char_succ_many_q(&Nat::small(1), c(0x10ffff))),
+        None
+    );
+    let n = |o: Obj| Nat::from_obj(o).to_u64().unwrap();
+    use range::polymorphic::char as rc;
+    assert_eq!(n(rc::char_has_size_lam(0xd7ff, 0xe000)), 2);
+    assert_eq!(n(rc::char_has_size_1_lam(0x61, 0x63)), 2);
+    assert_eq!(n(rc::char_has_size_2_lam(0x10ffff)), 1);
+    // ByteArray's lexicographic order.
+    let ba = |b: &[u8]| lean_types::ByteArray::from_obj(LByteArray::from_slice(b).into_obj());
+    use byte_array::lex as bl;
+    assert!(bl::byte_array_inst_decidable_lt(&ba(&[1, 2]), &ba(&[1, 3])));
+    assert!(bl::byte_array_inst_decidable_lt(&ba(&[1]), &ba(&[1, 0])));
+    assert!(bl::byte_array_inst_decidable_le(&ba(&[2]), &ba(&[2])));
+    assert!(!bl::byte_array_inst_decidable_le(&ba(&[3]), &ba(&[2, 9])));
+    let (x, y) = (ba(&[1]).into_obj(), ba(&[0, 5]).into_obj());
+    let bytes = |o: Obj| LByteArray::cast_ref(&o).as_slice().to_vec();
+    assert_eq!(bytes(bl::byte_array_linear_order_min_lam(&x, &y)), [0, 5]);
+    assert_eq!(bytes(bl::byte_array_linear_order_max_lam(&x, &y)), [1]);
+    // String.Pos.Raw and the unsigned orders.
+    use string::order_instances as so;
+    assert_eq!(
+        n(so::pos_raw_linear_order_min_lam(
+            &Obj::boxed(3),
+            &Obj::boxed(5)
+        )),
+        3
+    );
+    assert_eq!(
+        n(so::pos_raw_linear_order_max_lam(
+            &Obj::boxed(3),
+            &Obj::boxed(5)
+        )),
+        5
+    );
+    assert_eq!(
+        (
+            ord::u_int::uint8_inst_ord_lam(1, 2),
+            ord::u_int::uint64_inst_ord_lam(7, 7),
+            ord::u_int::usize_inst_ord_lam(9, 2)
+        ),
+        (0, 1, 2)
+    );
+    let le =
+        Closure::from_fn(2, |a| Obj::boxed((a[0].unbox() <= a[1].unbox()) as usize)).into_obj();
+    let cmp = |a, b| {
+        order::package_factories::inst_ord_of_decidable_le_lam(
+            le.clone(),
+            Obj::boxed(a),
+            Obj::boxed(b),
+        )
+    };
+    assert_eq!((cmp(1, 2), cmp(2, 2), cmp(3, 2)), (0, 1, 2));
+}

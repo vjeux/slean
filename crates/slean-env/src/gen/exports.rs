@@ -1604,8 +1604,9 @@ lean_obj::export! {
         Lean_LoadDynlib: runtime_initialize_Lean_LoadDynlib, initialize_Lean_LoadDynlib;
         Lean_CompactedRegion: runtime_initialize_Lean_CompactedRegion, initialize_Lean_CompactedRegion;
         Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Setup, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_InstantiateLevelParams, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_CompactedRegion, runtime_initialize_Init_Dynamic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Setup, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_InstantiateLevelParams, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_CompactedRegion, runtime_initialize_Init_Dynamic, runtime_initialize_Init_While] meta [];
     forward [
     ];
     extern_boxed [
@@ -3439,14 +3440,13 @@ lean_obj::export! {
     module lean_monadenv = "Lean.MonadEnv";
     initializers runtime_initialize_Lean_MonadEnv, meta_initialize_Lean_MonadEnv, initialize_Lean_MonadEnv;
     imports [
-        Init_Control_Except: runtime_initialize_Init_Control_Except, initialize_Init_Control_Except;
-        Init_Control_Option: runtime_initialize_Init_Control_Option, initialize_Init_Control_Option;
+        Init_Control_Do: runtime_initialize_Init_Control_Do, initialize_Init_Control_Do;
         Lean_Elab_Exception: runtime_initialize_Lean_Elab_Exception, initialize_Lean_Elab_Exception;
         Lean_Log: runtime_initialize_Lean_Log, initialize_Lean_Log;
         Lean_AuxRecursor: runtime_initialize_Lean_AuxRecursor, initialize_Lean_AuxRecursor;
         Lean_Compiler_Old: runtime_initialize_Lean_Compiler_Old, initialize_Lean_Compiler_Old;
     ];
-    phases runtime [runtime_initialize_Init_Control_Except, runtime_initialize_Init_Control_Option, runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Log, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Compiler_Old] meta [];
+    phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lean_Elab_Exception, runtime_initialize_Lean_Log, runtime_initialize_Lean_AuxRecursor, runtime_initialize_Lean_Compiler_Old] meta [];
     forward [
     ];
     extern_boxed [

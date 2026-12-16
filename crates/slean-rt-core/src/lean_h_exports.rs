@@ -570,6 +570,13 @@ obj_exports! {
     fn lean_int32_to_int(a: u32) -> lean_obj_res { lean_int64_to_int(a as i32 as i64) }
     fn lean_int64_to_int_sint(a: u64) -> lean_obj_res { lean_int64_to_int(a as i64) }
     fn lean_isize_to_int(a: usize) -> lean_obj_res { lean_int64_to_int(a as isize as i64) }
+    // `UInt8.toBitVec` ... `USize.toBitVec`'s C symbols (`lean.h` inlines): their boxed forms are
+    // built in Rust over them (spec 002 FR28; frontend, a small interface fix in runtime's crate).
+    fn lean_uint8_to_nat(a: u8) -> lean_obj_res { crate::lean::lean_usize_to_nat(a as usize) }
+    fn lean_uint16_to_nat(a: u16) -> lean_obj_res { crate::lean::lean_usize_to_nat(a as usize) }
+    fn lean_uint32_to_nat(a: u32) -> lean_obj_res { crate::lean::lean_usize_to_nat(a as usize) }
+    fn lean_uint64_to_nat(a: u64) -> lean_obj_res { crate::lean::lean_uint64_to_nat(a) }
+    fn lean_usize_to_nat(a: usize) -> lean_obj_res { crate::lean::lean_usize_to_nat(a) }
     fn lean_uint8_of_nat_mk(a: lean_obj_arg) -> u8 { let r = lean_uint8_of_nat(a); lean_dec(a); r }
     fn lean_uint16_of_nat_mk(a: lean_obj_arg) -> u16 { let r = lean_uint16_of_nat(a); lean_dec(a); r }
     fn lean_uint32_of_nat_mk(a: lean_obj_arg) -> u32 { let r = lean_uint32_of_nat(a); lean_dec(a); r }
