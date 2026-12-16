@@ -36,3 +36,10 @@ pub fn try_catch(
         }
     }
 }
+
+/// `instance : ToString Error` (Basic.lean)'s `toString` (`instToStringError._lam_0`):
+/// `unexpected end of input`, or the message.
+pub fn inst_to_string_error_lam_0(e: &Obj) -> Obj {
+    use lean_types::lean_std::internal::parsec::basic::Error;
+    lean_obj::LString::new(&super::string::error_text(Error::cast_ref(e))).into_obj()
+}

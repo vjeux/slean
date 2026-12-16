@@ -17,14 +17,6 @@ use lean_types::lean_std::sat::aig::basic::{
     Fanin, Ref, RefApi,
 };
 
-lean_obj::import! {
-    /// `instHashableDecl`'s `hash` (derived: spec 002 FR17 leaves it to lean-derive, which does
-    /// not derive parametric types yet).
-    fn decl_hash(erased: Obj, inst: Obj, decl: Obj) -> u64 = "l_Std_Sat_AIG_instHashableDecl_hash";
-    /// `instDecidableEqDecl`'s `decEq` (derived, as above).
-    fn decl_dec_eq(erased: Obj, inst: Obj, a: Obj, b: Obj) -> u8 = "l_Std_Sat_AIG_instDecidableEqDecl_decEq";
-}
-
 /// `Hashable (Decl α)` and `instBEqOfDecidableEq` over `DecidableEq (Decl α)`, from `α`'s
 /// instances: the cache map's key operations.
 struct DeclKeys<'a> {
@@ -34,10 +26,10 @@ struct DeclKeys<'a> {
 
 impl KeyOps for DeclKeys<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        decl_hash(Obj::boxed(0), self.hash.clone(), k.clone())
+        lean_types::derive_hand::aig_decl_hash_by_inst(Hashable::cast_ref(self.hash), Decl::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        decl_dec_eq(Obj::boxed(0), self.deq.clone(), a.clone(), b.clone()) != 0
+        lean_types::derive_hand::aig_decl_dec_eq_by_inst(self.deq, Decl::cast_ref(a), Decl::cast_ref(b))
     }
 }
 

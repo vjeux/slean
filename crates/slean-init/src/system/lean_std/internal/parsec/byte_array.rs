@@ -19,3 +19,50 @@ pub fn skip_ws(it: Iterator) -> Iterator {
         Iterator::mk(it.array().clone(), Nat::from_u64(i as u64))
     }
 }
+
+// `instance : Input ByteArray.Iterator UInt8 Nat` (ByteArray.lean): its fields, in order (the
+// compiler's `_lam_0` .. `_lam_5`), over ByteArray.Iterator (Init/Data/ByteArray/Basic.lean).
+
+/// The iterator's array and position.
+fn parts(it: &lean_obj::Obj) -> (&LByteArray, Option<usize>) {
+    let it = Iterator::cast_ref(it);
+    (
+        LByteArray::cast_ref(it.array().as_obj()),
+        it.idx().to_u64().map(|i| i as usize),
+    )
+}
+
+/// `pos it := it.pos` (`Iterator.idx`).
+pub fn inst_input_iterator_uint8_nat_lam_0(it: &lean_obj::Obj) -> lean_obj::Obj {
+    Iterator::cast_ref(it).idx().clone().into_obj()
+}
+
+/// `next it := it.next`: one byte on, unconditionally.
+pub fn inst_input_iterator_uint8_nat_lam_1(it: lean_obj::Obj) -> lean_obj::Obj {
+    let it = Iterator::from_obj(it);
+    let idx = it.idx().add(&Nat::small(1));
+    Iterator::mk(it.array().clone(), idx).into_obj()
+}
+
+/// `curr it := it.curr`: the byte at the position, `default` (0) past the end.
+pub fn inst_input_iterator_uint8_nat_lam_2(it: &lean_obj::Obj) -> u8 {
+    let (array, i) = parts(it);
+    i.and_then(|i| array.as_slice().get(i).copied())
+        .unwrap_or(0)
+}
+
+/// `hasNext it := it.hasNext`: the position is before the end.
+pub fn inst_input_iterator_uint8_nat_lam_3(it: &lean_obj::Obj) -> u8 {
+    let (array, i) = parts(it);
+    u8::from(i.is_some_and(|i| i < array.as_slice().len()))
+}
+
+/// `next' it h := it.next' h`: one byte on.
+pub fn inst_input_iterator_uint8_nat_lam_4(it: lean_obj::Obj) -> lean_obj::Obj {
+    inst_input_iterator_uint8_nat_lam_1(it)
+}
+
+/// `curr' it h := it.curr' h`: the byte at the position (in bounds by `h`).
+pub fn inst_input_iterator_uint8_nat_lam_5(it: &lean_obj::Obj) -> u8 {
+    inst_input_iterator_uint8_nat_lam_2(it)
+}

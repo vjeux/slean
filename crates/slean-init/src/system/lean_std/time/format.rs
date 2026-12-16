@@ -1143,6 +1143,14 @@ pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
     ))
 }
 
+/// `Std.Time.DateTime.toLeanDateTimeWithZoneString zdt`: `Formats.leanDateTimeWithZone`
+/// (`uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ`) of its fields (Format.lean; IR, Dec 15: for
+/// `instance : Repr DateTime`).
+pub fn to_lean_date_time_with_zone_string(zdt: DateTime) -> LString {
+    let f = Fields::of(&zdt);
+    LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ", &f))
+}
+
 /// `Std.Time.DateTime.fromISO8601String input`: `Formats.iso8601.parse input`.
 pub fn from_iso8601_string(input: LString) -> Except<LString, DateTime> {
     let format = crate::gen_constants::c_l_std_time_formats_iso8601();
