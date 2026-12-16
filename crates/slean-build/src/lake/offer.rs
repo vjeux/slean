@@ -26,6 +26,43 @@ pub trait InProcess: Sync {
     /// workspace. `Err` is the exit code of the command the loader ran itself instead: a command
     /// line it does not run exactly as Lake would, or a load that failed (its errors printed).
     fn describe(&self, args: &[String]) -> Result<(String, Box<dyn Session>), i32>;
+
+    /// spec 031 FR34: the configuration of a dependency's `lakefile.lean`, loaded as Lake's
+    /// `Workspace.addDepPackage'` loads it (its log printed at `load`'s level), as the TOML
+    /// `translate-config` writes, and whether it declares `post_update` hooks; `Err` when the load
+    /// failed (its errors printed).
+    fn load_package(&self, load: &PackageLoad) -> Result<(String, bool), ()> {
+        let _ = load;
+        Err(())
+    }
+
+    /// spec 031 FR34: the `post_update` hooks of every package of the workspace `lake <args>`
+    /// loads from its manifest (`Package.runPostUpdateHooks`, in the workspace's order): the exit
+    /// code (1 when a hook failed, its errors printed).
+    fn post_update_hooks(&self, args: &[String]) -> i32 {
+        let _ = args;
+        1
+    }
+}
+
+/// spec 031 FR34: a dependency to load (Lake/Load/Resolve.lean's `mkDepLoadConfig`).
+#[derive(Clone, Debug)]
+pub struct PackageLoad {
+    pub ws_dir: PathBuf,
+    pub pkg_dir: PathBuf,
+    pub rel_pkg_dir: String,
+    /// The configuration file, resolved (`lakefile.lean`).
+    pub rel_config_file: String,
+    pub rel_manifest_file: String,
+    pub name: String,
+    pub scope: String,
+    pub remote_url: String,
+    /// The requirement's `options` (`lakeOpts`).
+    pub opts: Vec<(String, String)>,
+    pub pkg_idx: usize,
+    /// The log's level (`LogLevel`'s rank) and `AnsiMode` (0 auto, 1 on, 2 off).
+    pub out_lv: u8,
+    pub ansi: u8,
 }
 
 /// spec 031 FR35: a workspace [`InProcess`] loaded.
@@ -47,6 +84,11 @@ pub fn set_in_process(loader: &'static dyn InProcess) {
 
 fn in_process() -> Option<&'static dyn InProcess> {
     IN_PROCESS.get().copied()
+}
+
+/// The registered loader (`None` outside Lean's `main`).
+pub fn loader() -> Option<&'static dyn InProcess> {
+    in_process()
 }
 
 /// What Lake loaded: the root's directory, each package's configuration by its (canonical)

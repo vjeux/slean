@@ -60,7 +60,7 @@ pub(super) struct Delegated {
 
 impl Delegated {
     /// The loader is needed, and it runs only inside Lean's `main`.
-    fn in_lean() -> Delegated {
+    pub(super) fn in_lean() -> Delegated {
         Delegated {
             why: "lake loader: inside Lean's main".into(),
             args: None,
@@ -131,6 +131,11 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     if matches!(inv.command.as_deref(), Some("new" | "init")) {
         let new = inv.command.as_deref() == Some("new");
         let code = super::init::run(&mut inv, new)?;
+        log_native(args);
+        return Ok(code);
+    }
+    if matches!(inv.command.as_deref(), Some("update" | "upgrade")) {
+        let code = super::update::run(&mut inv, args)?;
         log_native(args);
         return Ok(code);
     }
@@ -1269,6 +1274,15 @@ pub(super) fn lean_toolchain() -> String {
 
 /// `Lean.githash` of the Lean release slean implements.
 const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
+
+/// `findElanInstall?` (Lake/Config/InstallPath.lean): Elan, when `ELAN_HOME` is set (as Elan's
+/// proxies set it), as `ELAN` names it, else `elan` on `PATH`; `None` without `ELAN_HOME` or with
+/// a blank `ELAN`.
+pub(super) fn elan_binary() -> Option<String> {
+    std::env::var_os("ELAN_HOME")?;
+    let elan = env_var("ELAN").unwrap_or_else(|| "elan".to_string());
+    (!elan.trim().is_empty()).then_some(elan)
+}
 
 fn env_var(k: &str) -> Option<String> {
     std::env::var(k).ok()

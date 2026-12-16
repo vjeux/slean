@@ -564,6 +564,143 @@ impl slean_build::lake::offer::InProcess for Loader {
             Err(code) => Err(code as i32),
         }
     }
+
+    fn load_package(
+        &self,
+        load: &slean_build::lake::offer::PackageLoad,
+    ) -> Result<(String, bool), ()> {
+        let cfg = dep_load_config(load).ok_or(())?;
+        let r = load_package_sym(cfg, LArray::<Obj>::new().into_obj());
+        let c = r.ctor().ok_or(())?;
+        // `LogIO`'s result: 0 `ok a log`, 1 `error pos log`; a `Log` is its array of entries.
+        replay_log(c.field(1), load.out_lv, load.ansi);
+        if c.tag() != 0 {
+            return Err(());
+        }
+        let pkg = c.field(0);
+        // `Package.postUpdateHooks` (field 20).
+        let hooks = !LArray::<Obj>::cast_ref(pkg.ctor().ok_or(())?.field(20)).is_empty();
+        Ok((crate::describe::package_toml(pkg), hooks))
+    }
+
+    fn post_update_hooks(&self, args: &[String]) -> i32 {
+        post_update_hooks(args) as i32
+    }
+}
+
+lean_obj::import! {
+    /// `Lake.loadPackage cfg` (`LogIO`: the log in, an `EResult` out).
+    fn load_package_sym(cfg: Obj, log: Obj) -> Obj = "l_Lake_loadPackage";
+    /// `Lake.Package.prettyName pkg`.
+    fn package_pretty_name(pkg: Obj) -> LString = "l_Lake_Package_prettyName";
+}
+
+/// A `LogIO` log replayed on standard error at `out_lv`, in the ANSI mode `ansi` (each entry at
+/// or above the level).
+fn replay_log(log: &Obj, out_lv: u8, ansi: u8) {
+    for e in LArray::<Obj>::cast_ref(log).iter() {
+        out_stream_log_entry(&Obj::boxed(1), e, out_lv, ansi);
+    }
+}
+
+/// spec 031 FR34: the `LoadConfig` of a dependency's `lakefile.lean` (Lake/Load/Resolve.lean's
+/// `mkDepLoadConfig`, its language known), its `lakeOpts` the requirement's options and, as in an
+/// update, `reconfigure`.
+fn dep_load_config(load: &slean_build::lake::offer::PackageLoad) -> Option<Obj> {
+    let installs = find_install_q();
+    let field = |o: &Obj, i: usize| o.ctor().expect("a pair").field(i).clone();
+    let (elan, rest) = (field(&installs, 0), field(&installs, 1));
+    let (lean, lake) = (field(&rest, 0), field(&rest, 1));
+    let unwrap = |o: Obj| o.ctor().map(|c| c.field(0).clone());
+    let env = env_compute(unwrap(lake)?, unwrap(lean)?, elan, &none()).ok()?;
+    let s = |p: &std::path::Path| p.display().to_string();
+    let fields = [
+        env,
+        none(),
+        path(&s(&load.ws_dir)).into_obj(),
+        Nat::from_u64(load.pkg_idx as u64).into_obj(),
+        lean_calls::init::meta::defs::string_to_name(LString::new(&load.name)).into_obj(),
+        path(&load.rel_pkg_dir).into_obj(),
+        path(&s(&load.pkg_dir)).into_obj(),
+        path(&load.rel_config_file).into_obj(),
+        path(&s(&load.pkg_dir.join(&load.rel_config_file))).into_obj(),
+        // `configLang? := some .lean`.
+        some(Obj::boxed(0)),
+        path(&load.rel_manifest_file).into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        config_opts(&load.opts),
+        empty_options(),
+        LString::new(&load.scope).into_obj(),
+        LString::new(&load.remote_url).into_obj(),
+    ];
+    Some(
+        Obj::new_ctor(0, fields, 3)
+            .u8(0, 1)
+            .u8(1, 0)
+            .u8(2, 1)
+            .finish(),
+    )
+}
+
+/// spec 031 FR34: `ws.runLakeT do ws.packages.forM (·.runPostUpdateHooks)` (Lake/Load/Resolve.lean)
+/// on the workspace an update's command line `args` loads from its new manifest: each package's
+/// hooks after `<package>: running post-update hooks`, each hook's log replayed. Its exit code.
+fn post_update_hooks(args: &[String]) -> u32 {
+    // The update's options with `build` for its command: the same load.
+    let mut seen_command = false;
+    let line: Vec<String> = args
+        .iter()
+        .filter_map(|a| {
+            if a.starts_with('-') || a.is_empty() {
+                Some(a.clone())
+            } else if !seen_command {
+                seen_command = true;
+                Some("build".to_string())
+            } else {
+                None
+            }
+        })
+        .collect();
+    let Some(inv) = parse(&line) else {
+        return 1;
+    };
+    let Some(cfg) = load_config(&inv, &inv.rest) else {
+        return 1;
+    };
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        return 1;
+    };
+    let packages = ws.ctor().expect("a Workspace").field(4).clone();
+    for pkg in LArray::<Obj>::cast_ref(&packages).iter() {
+        let hooks = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(20));
+        if hooks.is_empty() {
+            continue;
+        }
+        let msg = format!(
+            "{}: running post-update hooks",
+            package_pretty_name(pkg.clone()).as_str()
+        );
+        out_stream_log_entry(&Obj::boxed(1), &entry(1, &msg), inv.out_lv(), inv.ansi);
+        for hook in hooks.iter() {
+            // `hook.get.fn pkg : LakeT LogIO PUnit`, run with the workspace as its context, an
+            // empty log and the world.
+            let f = Closure::from_obj(hook.clone());
+            let r = f.apply(vec![
+                pkg.clone(),
+                ws.clone(),
+                LArray::<Obj>::new().into_obj(),
+                Obj::boxed(0),
+            ]);
+            let Some(c) = r.ctor() else {
+                return 1;
+            };
+            replay_log(c.field(1), inv.out_lv(), inv.ansi);
+            if c.tag() != 0 {
+                return 1;
+            }
+        }
+    }
+    0
 }
 
 impl slean_build::lake::offer::Session for Loaded {

@@ -49,6 +49,7 @@ pub mod offer;
 pub mod slean_files;
 pub mod toml;
 pub mod trace;
+pub mod update;
 pub mod workspace;
 
 pub use archive::ARCHIVE_MARKER;

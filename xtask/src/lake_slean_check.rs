@@ -44,7 +44,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       answer slean's probes, and load once, printing as Lake's own build does, for `build` and
       `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
       build Lake runs after slean described the workspace must refresh its region archive; and
-      `lake new` and `lake init` must create, natively, what Lake's own CLI creates.
+      `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
+      `lake update` must update a workspace natively as Lake's own does.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -2480,6 +2481,160 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake new and lake init natively, as Lake's own CLI (FR33)",
         init_wrong.is_empty(),
         init_wrong.join("\n\n"),
+    );
+    // 39. `lake update` natively (spec 031 FR34), against Lake's own (`SLEAN_OFF=lake-native`) in
+    // a copy of the same workspace, step by step: a `lakefile.toml` root requiring a Git package
+    // (which requires another, inherited), a path package and a Git `lakefile.lean` package with a
+    // `post_update` hook (loaded and run in process, FR35); a first update, a no-op one, one after
+    // an upstream commit, a verbose one, a selective one (`lake update b`), an unknown package,
+    // and a dependency asking for a newer toolchain (written, then exit 4: no Elan). Each the same
+    // exit code, standard output and error (the copies' directory names aside), manifest and
+    // `lean-toolchain`. Git looks no higher than the check's directory.
+    let upd = scratch.join("update");
+    let _ = std::fs::remove_dir_all(&upd);
+    let upd_s = upd.to_string_lossy().to_string();
+    let git_env = |dir: &Path, args: &[&str]| -> Result<(), String> {
+        let s = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_CEILING_DIRECTORIES", &upd_s)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("git: {e}"))?;
+        if s.success() {
+            Ok(())
+        } else {
+            Err(format!("git {}: {s}", args.join(" ")))
+        }
+    };
+    let toolchain_line = "leanprover/lean4:v4.36.0\n";
+    let repo = |name: &str, files: &[(&str, &str)]| -> Result<PathBuf, String> {
+        let d = upd.join(name);
+        for (f, text) in files {
+            self::write(&d.join(f), text)?;
+        }
+        self::write(&d.join("lean-toolchain"), toolchain_line)?;
+        git_env(&d, &["init", "-q"])?;
+        git_env(&d, &["add", "-A"])?;
+        git_env(&d, &["commit", "-qm", "one"])?;
+        Ok(d)
+    };
+    let a = repo(
+        "a",
+        &[
+            (
+                "lakefile.toml",
+                "name = \"a\"\n\n[[lean_lib]]\nname = \"A\"\n",
+            ),
+            ("A.lean", "def a := 1\n"),
+        ],
+    )?;
+    let b = repo(
+        "b",
+        &[
+            (
+                "lakefile.toml",
+                "name = \"b\"\n\n[[require]]\nname = \"a\"\ngit = \"../a\"\nrev = \"main\"\n\n[[lean_lib]]\nname = \"B\"\n",
+            ),
+            ("B.lean", "def b := 1\n"),
+        ],
+    )?;
+    repo(
+        "c",
+        &[
+            (
+                "lakefile.lean",
+                "import Lake\nopen Lake DSL\n\npackage c\n\npost_update pkg do\n  IO.println s!\"hook ran for {pkg.name}\"\n\nlean_lib C\n",
+            ),
+            ("C.lean", "def c := 1\n"),
+        ],
+    )?;
+    self::write(
+        &upd.join("p/lakefile.toml"),
+        "name = \"p\"\n\n[[lean_lib]]\nname = \"P\"\n",
+    )?;
+    self::write(&upd.join("p/P.lean"), "def p := 1\n")?;
+    let root_toml = format!(
+        "name = \"w\"\n\n[[require]]\nname = \"b\"\ngit = \"{upd_s}/b\"\nrev = \"main\"\n\n[[require]]\nname = \"p\"\npath = \"../p\"\n\n[[require]]\nname = \"c\"\ngit = \"{upd_s}/c\"\nrev = \"main\"\n\n[[lean_lib]]\nname = \"W\"\n"
+    );
+    let (wn, wo) = (upd.join("w"), upd.join("w-own"));
+    for w in [&wn, &wo] {
+        self::write(&w.join("lakefile.toml"), &root_toml)?;
+        self::write(&w.join("lean-toolchain"), toolchain_line)?;
+        self::write(&w.join("W.lean"), "def w := 1\n")?;
+    }
+    let mut upd_wrong = Vec::new();
+    // Without `ELAN_HOME`, Lake finds no Elan (`findElanInstall?`): a toolchain update exits with 4.
+    let run_upd = |dir: &Path, args: &[&str], own: bool| -> Result<Outcome, String> {
+        let mut c = Command::new(&lake);
+        c.args(args)
+            .current_dir(dir)
+            .env("SLEAN_CDN", "0")
+            .env("GIT_CEILING_DIRECTORIES", &upd_s)
+            .env_remove("ELAN_HOME")
+            .env_remove("SLEAN_OFF")
+            .envs([native_env[0]]);
+        if own {
+            c.env("SLEAN_OFF", "lake-native");
+        }
+        let o = c.output().map_err(|e| format!("{}: {e}", lake.display()))?;
+        Ok(Outcome {
+            code: o.status.code().unwrap_or(-1),
+            out: String::from_utf8_lossy(&o.stdout).into_owned(),
+            err: String::from_utf8_lossy(&o.stderr).into_owned(),
+        })
+    };
+    let mut upd_case = |label: &str, args: &[&str]| -> Result<(), String> {
+        let rn = run_upd(&wn, args, false)?;
+        let ro = run_upd(&wo, args, true)?;
+        let own_name = wo.to_string_lossy().to_string();
+        let native_name = wn.to_string_lossy().to_string();
+        let same = |s: &str| s.replace(&own_name, &native_name);
+        let read = |w: &Path, f: &str| std::fs::read_to_string(w.join(f)).unwrap_or_default();
+        let (mn, mo) = (
+            read(&wn, "lake-manifest.json"),
+            read(&wo, "lake-manifest.json"),
+        );
+        let (tn, to) = (read(&wn, "lean-toolchain"), read(&wo, "lean-toolchain"));
+        if (rn.code, &rn.out, &rn.err) != (ro.code, &same(&ro.out), &same(&ro.err))
+            || mn != same(&mo)
+            || tn != to
+        {
+            upd_wrong.push(format!(
+                "{label}: natively exit {}:\n{}{}\nmanifest:\n{mn}\nLake's own exit {}:\n{}{}\nmanifest:\n{mo}",
+                rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
+            ));
+        }
+        Ok(())
+    };
+    upd_case("first update", &["update"])?;
+    upd_case("no-op update", &["update"])?;
+    self::write(&a.join("A.lean"), "def a := 2\n")?;
+    git_env(&a, &["commit", "-qam", "two"])?;
+    upd_case("upstream commit", &["update"])?;
+    self::write(&a.join("A.lean"), "def a := 3\n")?;
+    git_env(&a, &["commit", "-qam", "three"])?;
+    upd_case("verbose", &["update", "-v"])?;
+    self::write(&a.join("A.lean"), "def a := 4\n")?;
+    git_env(&a, &["commit", "-qam", "four"])?;
+    upd_case("selective", &["update", "b"])?;
+    upd_case("unknown package", &["update", "zzz"])?;
+    self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
+    git_env(&b, &["commit", "-qam", "toolchain"])?;
+    upd_case("newer toolchain", &["update"])?;
+    step(
+        39,
+        "lake update natively, as Lake's own (FR34)",
+        upd_wrong.is_empty(),
+        upd_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

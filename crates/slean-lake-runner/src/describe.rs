@@ -227,3 +227,10 @@ mod tests {
         );
     }
 }
+
+/// spec 031 FR34: a loaded package's configuration as the TOML `translate-config` writes
+/// (`Package.mkTomlConfig`, `Toml.ppTable`).
+pub fn package_toml(pkg: &Obj) -> String {
+    let table = package_mk_toml_config(pkg.clone(), rb_dict_empty(&Obj::boxed(0)));
+    pp_table(&table).as_str().to_string()
+}

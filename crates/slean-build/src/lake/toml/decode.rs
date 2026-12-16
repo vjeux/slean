@@ -915,10 +915,11 @@ impl D {
         let name = self
             .req(t, "name", ref_, |d, v| d.string(v))
             .map(|s| legal_or_simple_name(&s));
-        let rev = self.try_opt(t, "rev", |d, v| d.string(v));
+        let mut rev = self.try_opt(t, "rev", |d, v| d.string(v));
+        let mut copy = false;
         let src: Option<DependencySrc> = (|| -> E<Option<DependencySrc>> {
             if let Some(dir) = self.opt(t, "path", |d, v| d.file_path(v))? {
-                let _ = self.opt(t, "copy", |d, v| d.bool(v))?;
+                copy = self.opt(t, "copy", |d, v| d.bool(v))?.unwrap_or(false);
                 return Ok(Some(DependencySrc::Path(dir)));
             }
             if let Some(g) = t.get("git") {
@@ -950,7 +951,16 @@ impl D {
             }
             match t.get("source") {
                 None => Ok(None),
-                Some(s) => self.keyval("source", |d| d.dependency_src(s)).map(Some),
+                Some(s) => self.keyval("source", |d| d.dependency_src(s)).map(
+                    |(src, src_rev, src_copy)| {
+                        // A `source`'s own `rev` and `copy` (`DependencySrc.decodeToml`).
+                        if matches!(src, DependencySrc::Git { .. }) {
+                            rev = src_rev;
+                        }
+                        copy = src_copy;
+                        Some(src)
+                    },
+                ),
             }
         })()
         .unwrap_or(None);
@@ -981,11 +991,12 @@ impl D {
             rev,
             src,
             opts: opts.unwrap_or_default(),
+            copy,
         })
     }
 
-    /// `DependencySrc.decodeToml`.
-    fn dependency_src(&mut self, v: &Value) -> E<DependencySrc> {
+    /// `DependencySrc.decodeToml`: the source, a Git source's `rev` and a path source's `copy`.
+    fn dependency_src(&mut self, v: &Value) -> E<(DependencySrc, Option<String>, bool)> {
         let t = self.table(v)?;
         let ref_ = v.range().start;
         let Some(type_val) = t.get("type") else {
@@ -998,11 +1009,11 @@ impl D {
                 let dir = self
                     .req(t, "dir", 0, |d, v| d.file_path(v))
                     .unwrap_or_default();
-                let _ = self.try_opt(t, "copy", |d, v| d.bool(v));
+                let copy = self.try_opt(t, "copy", |d, v| d.bool(v));
                 if self.errs.len() > i {
                     Err(())
                 } else {
-                    Ok(DependencySrc::Path(dir))
+                    Ok((DependencySrc::Path(dir), None, copy.unwrap_or(false)))
                 }
             }
             "git" => {
@@ -1010,12 +1021,12 @@ impl D {
                 let url = self
                     .req(t, "url", ref_, |d, v| d.string(v))
                     .unwrap_or_default();
-                let _ = self.try_opt(t, "rev", |d, v| d.string(v));
+                let rev = self.try_opt(t, "rev", |d, v| d.string(v));
                 let sub_dir = self.try_opt(t, "subDir", |d, v| d.string(v));
                 if self.errs.len() > i {
                     Err(())
                 } else {
-                    Ok(DependencySrc::Git { url, sub_dir })
+                    Ok((DependencySrc::Git { url, sub_dir }, rev, false))
                 }
             }
             _ => self.err(type_val.range().start, "expected one of 'path' or 'git'"),

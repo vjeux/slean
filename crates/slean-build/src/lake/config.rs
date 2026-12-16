@@ -273,9 +273,13 @@ pub struct LeanExeConfig {
 pub struct Dependency {
     pub name: Name,
     pub scope: String,
+    /// A Git source's input revision (`inputRev?`): the requirement's `rev`, or its `source`'s.
     pub rev: Option<String>,
     pub src: Option<DependencySrc>,
     pub opts: Vec<(String, String)>,
+    /// A path source's `copy` (spec 031 FR34: `lake update` copies the directory into the
+    /// packages directory).
+    pub copy: bool,
 }
 
 #[derive(Clone, Debug)]

@@ -264,13 +264,13 @@ fn readme_contents(pkg: &str, math: bool) -> String {
 
 /// Lake's `LoggerIO` on standard error at the command's out level (`-q`, `-v`, `--log-level`),
 /// with ANSI colors per `--ansi`/`--no-ansi` or a terminal (`LogEntry.toString`).
-struct Logger {
+pub(super) struct Logger {
     out_rank: u8,
     ansi: bool,
 }
 
 impl Logger {
-    fn new(inv: &Invocation) -> Logger {
+    pub(super) fn new(inv: &Invocation) -> Logger {
         use std::io::IsTerminal;
         Logger {
             out_rank: inv.opts.log_level.unwrap_or(if inv.opts.verbose {
@@ -287,7 +287,17 @@ impl Logger {
         }
     }
 
-    fn log(&self, rank: u8, msg: &str) {
+    /// The out level's rank (0 trace to 3 error).
+    pub(super) fn out_rank(&self) -> u8 {
+        self.out_rank
+    }
+
+    /// Lake's `AnsiMode` for a loader that logs as this logger does: 1 (on) or 2 (off).
+    pub(super) fn ansi_mode(&self) -> u8 {
+        if self.ansi { 1 } else { 2 }
+    }
+
+    pub(super) fn log(&self, rank: u8, msg: &str) {
         if rank < self.out_rank {
             return;
         }
