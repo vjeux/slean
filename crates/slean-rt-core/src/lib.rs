@@ -27,6 +27,7 @@ pub(crate) use slean_rt_macros::abi;
 pub mod alloc;
 pub mod apply;
 pub mod float;
+pub mod frame;
 pub mod hash;
 pub mod init;
 pub mod init_snapshot;

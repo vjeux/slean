@@ -1,402 +1,350 @@
-//! `Std.Mutex`, `Std.RecursiveMutex`, `Std.SharedMutex` and `Std.Condvar` primitives: external
-//! objects wrapping pthread primitives on Unix and Win32 `SRWLOCK` / `CRITICAL_SECTION` /
-//! `CONDITION_VARIABLE` on Windows. Ported from `src/runtime/mutex.cpp` (Lean 4, Apache 2.0).
+//! `Std.Mutex`, `Std.RecursiveMutex`, `Std.SharedMutex` and `Std.Condvar` (`src/runtime/mutex.cpp`,
+//! Lean 4, Apache 2.0): external objects holding Rust locks. Lean code locks in one call and
+//! unlocks in another, so a lock is an atomic state word, not a guard held across calls. Taking a
+//! free lock is one compare-and-swap and freeing one with nobody waiting a store and a load, as
+//! glibc's pthread primitives the C++ runtime uses; a thread that must wait parks on a std
+//! `Condvar` ([`Parking`]), and only an unlock that sees waiters wakes one. Every entry is safe Rust
+//! over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use crate::abi;
-use crate::lean::*;
-use core::ffi::c_void;
-use std::sync::OnceLock;
+use crate::frame::{Borrowed, External, Owned, class_once};
+use std::sync::atomic::{
+    AtomicBool, AtomicIsize, AtomicU64, AtomicUsize,
+    Ordering::{Relaxed, SeqCst},
+};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 
-struct Classes {
-    mutex: usize,
-    recmutex: usize,
-    sharedmutex: usize,
-    condvar: usize,
+/// `m`'s state, a poisoned lock's included (no Lean code runs under it).
+fn state<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-static CLASSES: OnceLock<Classes> = OnceLock::new();
+/// Waits on `cv`, `g` released meanwhile.
+fn wait<'a, T>(cv: &Condvar, g: MutexGuard<'a, T>) -> MutexGuard<'a, T> {
+    cv.wait(g).unwrap_or_else(|e| e.into_inner())
+}
 
-#[cfg(unix)]
-unsafe extern "C-unwind" fn mutex_finalizer(p: *mut c_void) {
-    // SAFETY: the external object's data: a pthread mutex boxed by `new_mutex`, no longer
-    // locked (its object is being freed), destroyed then unboxed once.
-    unsafe {
-        libc::pthread_mutex_destroy(p as *mut libc::pthread_mutex_t);
-        drop(Box::from_raw(p as *mut libc::pthread_mutex_t));
+/// Where the threads that cannot take a lock wait. A waiter counts itself and retries under `m`; an
+/// unlocker that frees the lock and then sees a waiter takes `m` before it notifies, so a waiter
+/// that counted itself and failed to take the lock is already waiting on `cv` (the count's and the
+/// lock word's operations are sequentially consistent: an unlocker that sees no waiter freed the
+/// lock before any waiter's retry, which then takes it).
+#[derive(Default)]
+struct Parking {
+    waiters: AtomicUsize,
+    m: Mutex<()>,
+    cv: Condvar,
+}
+
+impl Parking {
+    /// Waits until `take()` succeeds.
+    fn wait_until(&self, mut take: impl FnMut() -> bool) {
+        let mut g = state(&self.m);
+        self.waiters.fetch_add(1, SeqCst);
+        while !take() {
+            g = wait(&self.cv, g);
+        }
+        self.waiters.fetch_sub(1, SeqCst);
+    }
+    /// Wakes one waiter, if any (after the lock was freed).
+    fn wake_one(&self) {
+        if self.waiters.load(SeqCst) > 0 {
+            let _g = state(&self.m);
+            self.cv.notify_one();
+        }
+    }
+    /// Wakes every waiter, if any (after the lock was freed).
+    fn wake_all(&self) {
+        if self.waiters.load(SeqCst) > 0 {
+            let _g = state(&self.m);
+            self.cv.notify_all();
+        }
     }
 }
 
-#[cfg(unix)]
-unsafe extern "C-unwind" fn rwlock_finalizer(p: *mut c_void) {
-    // SAFETY: the external object's data: a pthread rwlock boxed by `lean_io_basesharedmutex_new`,
-    // no longer held (its object is being freed), destroyed then unboxed once.
-    unsafe {
-        libc::pthread_rwlock_destroy(p as *mut libc::pthread_rwlock_t);
-        drop(Box::from_raw(p as *mut libc::pthread_rwlock_t));
+/// `Std.BaseMutex`: locked or not.
+#[derive(Default)]
+pub struct BaseMutex {
+    locked: AtomicBool,
+    parking: Parking,
+}
+
+impl BaseMutex {
+    fn try_lock(&self) -> bool {
+        self.locked
+            .compare_exchange(false, true, SeqCst, Relaxed)
+            .is_ok()
+    }
+    fn lock(&self) {
+        if !self.try_lock() {
+            self.parking.wait_until(|| self.try_lock());
+        }
+    }
+    fn unlock(&self) {
+        self.locked.store(false, SeqCst);
+        self.parking.wake_one();
     }
 }
 
-#[cfg(unix)]
-unsafe extern "C-unwind" fn condvar_finalizer(p: *mut c_void) {
-    // SAFETY: the external object's data: a pthread condvar boxed by `lean_io_condvar_new`, no
-    // longer waited on (its object is being freed), destroyed then unboxed once.
-    unsafe {
-        libc::pthread_cond_destroy(p as *mut libc::pthread_cond_t);
-        drop(Box::from_raw(p as *mut libc::pthread_cond_t));
+impl External for BaseMutex {
+    fn class() -> *mut crate::lean::lean_external_class {
+        static C: OnceLock<usize> = OnceLock::new();
+        class_once::<Self>(&C)
     }
 }
 
-#[cfg(windows)]
-unsafe extern "C-unwind" fn srwlock_finalizer(p: *mut c_void) {
-    // SAFETY: the external object's data: a boxed `SRWLOCK` (needs no OS destroy), unboxed once.
-    unsafe {
-        drop(Box::from_raw(
-            p as *mut windows_sys::Win32::System::Threading::SRWLOCK,
-        ));
+/// `Std.Condvar`: a count of notifications and of waiters. A waiter returns once the count moved
+/// past the one it saw (a `notify_one` can wake more than one waiter: a spurious wake-up, which
+/// `Condvar.wait` allows); a notification with nobody waiting wakes nothing.
+#[derive(Default)]
+pub struct BaseCondvar {
+    /// (notifications, waiters)
+    counts: Mutex<(u64, usize)>,
+    cv: Condvar,
+}
+
+impl External for BaseCondvar {
+    fn class() -> *mut crate::lean::lean_external_class {
+        static C: OnceLock<usize> = OnceLock::new();
+        class_once::<Self>(&C)
     }
 }
 
-#[cfg(windows)]
-unsafe extern "C-unwind" fn recmutex_finalizer(p: *mut c_void) {
-    use windows_sys::Win32::System::Threading::{CRITICAL_SECTION, DeleteCriticalSection};
-    // SAFETY: the external object's data: a boxed initialized `CRITICAL_SECTION`, no longer held,
-    // deleted then unboxed once.
-    unsafe {
-        DeleteCriticalSection(p as *mut CRITICAL_SECTION);
-        drop(Box::from_raw(p as *mut CRITICAL_SECTION));
+/// The calling thread's token (never 0), naming a recursive mutex's owner.
+fn thread_token() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    thread_local! {
+        static TOKEN: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
     }
-}
-
-#[cfg(windows)]
-unsafe extern "C-unwind" fn condvar_finalizer(p: *mut c_void) {
-    // SAFETY: the external object's data: a boxed `CONDITION_VARIABLE` (needs no OS destroy),
-    // unboxed once.
-    unsafe {
-        drop(Box::from_raw(
-            p as *mut windows_sys::Win32::System::Threading::CONDITION_VARIABLE,
-        ));
-    }
-}
-
-unsafe extern "C-unwind" fn noop_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
-
-fn classes() -> &'static Classes {
-    #[cfg(unix)]
-    let (m_fin, rm_fin, sm_fin) = (
-        mutex_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-        mutex_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-        rwlock_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-    );
-    #[cfg(windows)]
-    let (m_fin, rm_fin, sm_fin) = (
-        srwlock_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-        recmutex_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-        srwlock_finalizer as unsafe extern "C-unwind" fn(*mut c_void),
-    );
-    CLASSES.get_or_init(|| Classes {
-        mutex: lean_register_external_class(Some(m_fin), Some(noop_foreach)) as usize,
-        recmutex: lean_register_external_class(Some(rm_fin), Some(noop_foreach)) as usize,
-        sharedmutex: lean_register_external_class(Some(sm_fin), Some(noop_foreach)) as usize,
-        condvar: lean_register_external_class(Some(condvar_finalizer), Some(noop_foreach)) as usize,
+    TOKEN.with(|t| {
+        if t.get() == 0 {
+            t.set(NEXT.fetch_add(1, Relaxed));
+        }
+        t.get()
     })
 }
 
-#[cfg(unix)]
-unsafe fn new_mutex(recursive: bool) -> *mut libc::pthread_mutex_t {
-    // SAFETY: a boxed zeroed mutex that `pthread_mutex_init` initializes, with a local attribute
-    // initialized before use and destroyed after.
-    unsafe {
-        let m = Box::into_raw(Box::new(core::mem::zeroed::<libc::pthread_mutex_t>()));
-        let mut attr: libc::pthread_mutexattr_t = core::mem::zeroed();
-        libc::pthread_mutexattr_init(&mut attr);
-        if recursive {
-            libc::pthread_mutexattr_settype(&mut attr, libc::PTHREAD_MUTEX_RECURSIVE);
+/// `Std.BaseRecursiveMutex`: its owner's token (0 when free) and how many times it locked it (read
+/// and written by the owner alone).
+#[derive(Default)]
+pub struct BaseRecursiveMutex {
+    owner: AtomicU64,
+    depth: AtomicUsize,
+    parking: Parking,
+}
+
+impl BaseRecursiveMutex {
+    /// Takes the mutex for `me` unless another thread owns it.
+    fn try_take(&self, me: u64) -> bool {
+        if self.owner.load(SeqCst) == me {
+            // the owner alone writes the depth: no read-modify-write
+            self.depth.store(self.depth.load(Relaxed) + 1, Relaxed);
+            return true;
         }
-        libc::pthread_mutex_init(m, &attr);
-        libc::pthread_mutexattr_destroy(&mut attr);
-        m
-    }
-}
-
-#[inline(always)]
-unsafe fn data<T>(o: b_lean_obj_arg) -> *mut T {
-    // SAFETY: `o` is a borrowed external object (the caller's contract), whose data pointer reads.
-    unsafe { lean_get_external_data(o) as *mut T }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basemutex_new() -> lean_obj_res {
-    // SAFETY: a fresh external object of the mutex class owning a newly initialized mutex.
-    unsafe {
-        #[cfg(unix)]
-        let ptr = new_mutex(false) as *mut c_void;
-        #[cfg(windows)]
-        let ptr = Box::into_raw(Box::new(
-            windows_sys::Win32::System::Threading::SRWLOCK_INIT,
-        )) as *mut c_void;
-        lean_alloc_external(classes().mutex as *mut lean_external_class, ptr)
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basemutex_lock(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.Mutex` (an external object of that class), its data the mutex
-    // its `_new` initialized.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_mutex_lock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::AcquireSRWLockExclusive(data(m));
-    }
-    lean_box(0)
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basemutex_try_lock(m: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_basemutex_lock`.
-    unsafe {
-        #[cfg(unix)]
-        {
-            (libc::pthread_mutex_trylock(data(m)) == 0) as u8
+        let taken = self.owner.compare_exchange(0, me, SeqCst, Relaxed).is_ok();
+        if taken {
+            self.depth.store(1, Relaxed);
         }
-        #[cfg(windows)]
-        {
-            windows_sys::Win32::System::Threading::TryAcquireSRWLockExclusive(data(m)) as u8
+        taken
+    }
+}
+
+impl External for BaseRecursiveMutex {
+    fn class() -> *mut crate::lean::lean_external_class {
+        static C: OnceLock<usize> = OnceLock::new();
+        class_once::<Self>(&C)
+    }
+}
+
+/// `Std.BaseSharedMutex`: `-1` for its writer, else its readers' count.
+#[derive(Default)]
+pub struct BaseSharedMutex {
+    holders: AtomicIsize,
+    parking: Parking,
+}
+
+impl BaseSharedMutex {
+    fn try_write(&self) -> bool {
+        self.holders
+            .compare_exchange(0, -1, SeqCst, Relaxed)
+            .is_ok()
+    }
+    fn try_read(&self) -> bool {
+        let mut h = self.holders.load(SeqCst);
+        while h >= 0 {
+            match self.holders.compare_exchange(h, h + 1, SeqCst, Relaxed) {
+                Ok(_) => return true,
+                Err(now) => h = now,
+            }
         }
+        false
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basemutex_unlock(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.Mutex`, its data the mutex its `_new` initialized.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_mutex_unlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::ReleaseSRWLockExclusive(data(m));
-    }
-    lean_box(0)
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_condvar_new() -> lean_obj_res {
-    // SAFETY: a boxed zeroed condvar initialized and owned by a fresh external object of the
-    // condvar class.
-    unsafe {
-        #[cfg(unix)]
-        let ptr = {
-            let c = Box::into_raw(Box::new(core::mem::zeroed::<libc::pthread_cond_t>()));
-            libc::pthread_cond_init(c, core::ptr::null());
-            c as *mut c_void
-        };
-        #[cfg(windows)]
-        let ptr = Box::into_raw(Box::new(
-            windows_sys::Win32::System::Threading::CONDITION_VARIABLE_INIT,
-        )) as *mut c_void;
-        lean_alloc_external(classes().condvar as *mut lean_external_class, ptr)
+impl External for BaseSharedMutex {
+    fn class() -> *mut crate::lean::lean_external_class {
+        static C: OnceLock<usize> = OnceLock::new();
+        class_once::<Self>(&C)
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_condvar_wait(
-    c: b_lean_obj_arg,
-    m: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: `c` and `m` are a borrowed `Std.Condvar` and the `Std.Mutex` the caller holds
-    // (external objects of those classes), their data initialized by their `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_cond_wait(data(c), data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::SleepConditionVariableSRW(
-            data(c),
-            data(m),
-            windows_sys::Win32::System::Threading::INFINITE,
-            0,
-        );
-    }
-    lean_box(0)
+fn mutex(m: Borrowed<'_>) -> &BaseMutex {
+    m.external().expect("a Std.Mutex")
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_condvar_notify_one(c: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `c` is a borrowed `Std.Condvar`, its data initialized by `lean_io_condvar_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_cond_signal(data(c));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::WakeConditionVariable(data(c));
-    }
-    lean_box(0)
+fn condvar(c: Borrowed<'_>) -> &BaseCondvar {
+    c.external().expect("a Std.Condvar")
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_condvar_notify_all(c: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `c` is a borrowed `Std.Condvar`, its data initialized by `lean_io_condvar_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_cond_broadcast(data(c));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::WakeAllConditionVariable(data(c));
-    }
-    lean_box(0)
+fn rec_mutex(m: Borrowed<'_>) -> &BaseRecursiveMutex {
+    m.external().expect("a Std.RecursiveMutex")
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_baserecmutex_new() -> lean_obj_res {
-    // SAFETY: a fresh external object of the recursive-mutex class owning a newly initialized
-    // recursive mutex.
-    unsafe {
-        #[cfg(unix)]
-        let ptr = new_mutex(true) as *mut c_void;
-        #[cfg(windows)]
-        let ptr = {
-            use windows_sys::Win32::System::Threading::{
-                CRITICAL_SECTION, InitializeCriticalSection,
-            };
-            let cs = Box::into_raw(Box::new(core::mem::zeroed::<CRITICAL_SECTION>()));
-            InitializeCriticalSection(cs);
-            cs as *mut c_void
-        };
-        lean_alloc_external(classes().recmutex as *mut lean_external_class, ptr)
+fn shared_mutex(m: Borrowed<'_>) -> &BaseSharedMutex {
+    m.external().expect("a Std.SharedMutex")
+}
+
+#[abi(frame)]
+pub fn lean_io_basemutex_new() -> Owned {
+    Owned::external(BaseMutex::default())
+}
+
+#[abi(frame)]
+pub fn lean_io_basemutex_lock(m: Borrowed<'_>) {
+    mutex(m).lock()
+}
+
+#[abi(frame)]
+pub fn lean_io_basemutex_try_lock(m: Borrowed<'_>) -> bool {
+    mutex(m).try_lock()
+}
+
+#[abi(frame)]
+pub fn lean_io_basemutex_unlock(m: Borrowed<'_>) {
+    mutex(m).unlock()
+}
+
+#[abi(frame)]
+pub fn lean_io_condvar_new() -> Owned {
+    Owned::external(BaseCondvar::default())
+}
+
+/// `Condvar.wait c m`: releases `m` (which the caller holds), waits for a notification and takes `m`
+/// again. The count is read and the waiter counted before `m` is released, under the counts' lock a
+/// notifier takes too, so a notification made once `m` is free is not missed.
+#[abi(frame)]
+pub fn lean_io_condvar_wait(c: Borrowed<'_>, m: Borrowed<'_>) {
+    let (c, m) = (condvar(c), mutex(m));
+    let mut n = state(&c.counts);
+    let seen = n.0;
+    n.1 += 1;
+    m.unlock();
+    while n.0 == seen {
+        n = wait(&c.cv, n);
+    }
+    n.1 -= 1;
+    drop(n);
+    m.lock();
+}
+
+#[abi(frame)]
+pub fn lean_io_condvar_notify_one(c: Borrowed<'_>) {
+    let c = condvar(c);
+    let mut n = state(&c.counts);
+    n.0 += 1;
+    if n.1 > 0 {
+        drop(n);
+        c.cv.notify_one();
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_baserecmutex_lock(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.RecursiveMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_mutex_lock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::EnterCriticalSection(data(m));
+#[abi(frame)]
+pub fn lean_io_condvar_notify_all(c: Borrowed<'_>) {
+    let c = condvar(c);
+    let mut n = state(&c.counts);
+    n.0 += 1;
+    if n.1 > 0 {
+        drop(n);
+        c.cv.notify_all();
     }
-    lean_box(0)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_baserecmutex_try_lock(m: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_baserecmutex_lock`.
-    unsafe {
-        #[cfg(unix)]
-        {
-            (libc::pthread_mutex_trylock(data(m)) == 0) as u8
-        }
-        #[cfg(windows)]
-        {
-            (windows_sys::Win32::System::Threading::TryEnterCriticalSection(data(m)) != 0) as u8
+#[abi(frame)]
+pub fn lean_io_baserecmutex_new() -> Owned {
+    Owned::external(BaseRecursiveMutex::default())
+}
+
+#[abi(frame)]
+pub fn lean_io_baserecmutex_lock(m: Borrowed<'_>) {
+    let m = rec_mutex(m);
+    let me = thread_token();
+    if !m.try_take(me) {
+        m.parking.wait_until(|| m.try_take(me));
+    }
+}
+
+#[abi(frame)]
+pub fn lean_io_baserecmutex_try_lock(m: Borrowed<'_>) -> bool {
+    rec_mutex(m).try_take(thread_token())
+}
+
+#[abi(frame)]
+pub fn lean_io_baserecmutex_unlock(m: Borrowed<'_>) {
+    let m = rec_mutex(m);
+    // only its owner unlocks it (another thread's unlock does nothing)
+    if m.owner.load(SeqCst) == thread_token() {
+        let depth = m.depth.load(Relaxed) - 1;
+        m.depth.store(depth, Relaxed);
+        if depth == 0 {
+            m.owner.store(0, SeqCst);
+            m.parking.wake_one();
         }
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_baserecmutex_unlock(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.RecursiveMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_mutex_unlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::LeaveCriticalSection(data(m));
-    }
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_new() -> Owned {
+    Owned::external(BaseSharedMutex::default())
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_new() -> lean_obj_res {
-    // SAFETY: a boxed initialized rwlock owned by a fresh external object of the shared-mutex class.
-    unsafe {
-        #[cfg(unix)]
-        let ptr = {
-            let l = Box::into_raw(Box::new(core::mem::zeroed::<libc::pthread_rwlock_t>()));
-            libc::pthread_rwlock_init(l, core::ptr::null());
-            l as *mut c_void
-        };
-        #[cfg(windows)]
-        let ptr = Box::into_raw(Box::new(
-            windows_sys::Win32::System::Threading::SRWLOCK_INIT,
-        )) as *mut c_void;
-        lean_alloc_external(classes().sharedmutex as *mut lean_external_class, ptr)
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_write(m: Borrowed<'_>) {
+    let m = shared_mutex(m);
+    if !m.try_write() {
+        m.parking.wait_until(|| m.try_write());
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_write(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.SharedMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_rwlock_wrlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::AcquireSRWLockExclusive(data(m));
-    }
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_try_write(m: Borrowed<'_>) -> bool {
+    shared_mutex(m).try_write()
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_try_write(m: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_basesharedmutex_write`.
-    unsafe {
-        #[cfg(unix)]
-        {
-            (libc::pthread_rwlock_trywrlock(data(m)) == 0) as u8
-        }
-        #[cfg(windows)]
-        {
-            windows_sys::Win32::System::Threading::TryAcquireSRWLockExclusive(data(m)) as u8
-        }
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_unlock_write(m: Borrowed<'_>) {
+    let m = shared_mutex(m);
+    m.holders.store(0, SeqCst);
+    m.parking.wake_all();
+}
+
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_read(m: Borrowed<'_>) {
+    let m = shared_mutex(m);
+    if !m.try_read() {
+        m.parking.wait_until(|| m.try_read());
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_unlock_write(
-    m: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.SharedMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_rwlock_unlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::ReleaseSRWLockExclusive(data(m));
-    }
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_try_read(m: Borrowed<'_>) -> bool {
+    shared_mutex(m).try_read()
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_read(m: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.SharedMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_rwlock_rdlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::AcquireSRWLockShared(data(m));
+#[abi(frame)]
+pub fn lean_io_basesharedmutex_unlock_read(m: Borrowed<'_>) {
+    let m = shared_mutex(m);
+    if m.holders.fetch_sub(1, SeqCst) == 1 {
+        // the last reader: a writer may wait
+        m.parking.wake_all();
     }
-    lean_box(0)
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_try_read(m: b_lean_obj_arg) -> u8 {
-    // SAFETY: as `lean_io_basesharedmutex_read`.
-    unsafe {
-        #[cfg(unix)]
-        {
-            (libc::pthread_rwlock_tryrdlock(data(m)) == 0) as u8
-        }
-        #[cfg(windows)]
-        {
-            windows_sys::Win32::System::Threading::TryAcquireSRWLockShared(data(m)) as u8
-        }
-    }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_basesharedmutex_unlock_read(
-    m: b_lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: `m` is a borrowed `Std.SharedMutex`, its data initialized by `_new`.
-    unsafe {
-        #[cfg(unix)]
-        libc::pthread_rwlock_unlock(data(m));
-        #[cfg(windows)]
-        windows_sys::Win32::System::Threading::ReleaseSRWLockShared(data(m));
-    }
-    lean_box(0)
 }
