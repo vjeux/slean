@@ -159,7 +159,7 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
         }
     };
     for e in entries("Lean.IR.declMapExt")? {
-        out.decls.push(d.decl(e)?);
+        out.decls.push(d.decl(e, None)?);
     }
     for e in entries("Lean.regularInitAttr")? {
         out.init_decls

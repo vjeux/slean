@@ -52,25 +52,40 @@ fn str_bytes(s: &LObj) -> &[u8] {
     unsafe { abi::lean_string_bytes(raw(s)) }
 }
 
-/// Persistent Lean `Name` objects of function ids.
+/// Persistent Lean `Name` objects of function ids. A name is made from the object of its longest
+/// proper prefix when that was made already, one constructor for the last component (spec 015
+/// FR34: a constant's closed terms, `c._closed_<i>`, are named after it, and each one the
+/// interpreter loads is looked up by its name).
 fn name_obj(f: FnId) -> LName {
     static C: OnceLock<RwLock<FxMap<FnId, Held<LName>>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
     if let Some(n) = c.read().unwrap().get(&f) {
         return n.0.clone();
     }
-    let n = lean_name(&name_of(f));
+    let name = name_of(f);
+    let comps = name.comps();
+    let parent = comps
+        .len()
+        .checked_sub(1)
+        .filter(|&k| k > 0)
+        .and_then(|k| crate::code::interned(&Name::from_comps(comps[..k].to_vec())))
+        .and_then(|p| c.read().unwrap().get(&p).map(|h| h.0.clone()));
+    let n = match parent {
+        Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
+        None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
+    };
     c.write().unwrap().insert(f, Held(n.clone()));
     n
 }
 
-/// A new persistent Lean `Name`. Lean's C++ interpreter passes the IR's own name objects to the
-/// environment queries, so building these is not counted in heartbeats.
-fn lean_name(n: &Name) -> LName {
+/// A new persistent Lean `Name`: `base` (persistent, or anonymous) extended by `comps`. Lean's C++
+/// interpreter passes the IR's own name objects to the environment queries, so building these is
+/// not counted in heartbeats.
+fn lean_name_from(base: LName, comps: &[Comp]) -> LName {
     abi::without_heartbeats(|| {
-        let mut o: LName = Value::from_obj(LObj::boxed(0));
+        let mut o = base;
         // Lean's constructors compute the cached hash.
-        for c in n.comps() {
+        for c in comps {
             o = match c {
                 Comp::Str(s) => lprelude::mk_str(o, LString::new(s)),
                 Comp::Num(i) => lprelude::mk_num(o, Nat::small(*i as usize)),
@@ -198,11 +213,12 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
         .decl_signature(LiveObj(raw(d)), Some(name))
         .map_err(|e| e.to_string())?;
     let r = Held(d.clone());
+    let decl_name = sig.name.clone();
     let source: crate::code::BodySource = Box::new(move || {
         // The whole `Held` (`Send`), not its field.
         let r = &r;
         let decl = Decoder::new()
-            .decl(LiveObj(raw(&r.0)))
+            .decl(LiveObj(raw(&r.0)), Some(decl_name.clone()))
             .map_err(|e| e.to_string())?;
         crate::code::compile_body(&decl)
     });
@@ -218,13 +234,9 @@ fn lazy_code(d: &LObj, known: Option<FnId>) -> Result<Code, String> {
     )
 }
 
-/// The code of the (borrowed) `Decl` object `d`, compiling it on first use.
-fn decl_code(d: &LObj) -> Arc<Code> {
-    decl_code_of(d, None)
-}
-
-/// [`decl_code`] of a declaration found for the function `known`, if given (see [`lazy_code`]).
-fn decl_code_of(d: &LObj, known: Option<FnId>) -> Arc<Code> {
+/// The code of the (borrowed) `Decl` object `d`, compiling it on first use; `known` is the
+/// function it was found for, if any (see [`lazy_code`]).
+fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
     {
@@ -403,7 +415,7 @@ impl LeanEnv {
         let opt = self.find_decl(f, boxed);
         // The declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
         opt.get()
-            .map(|d| decl_code_of(d.as_obj(), (!boxed).then_some(f)))
+            .map(|d| decl_code(d.as_obj(), (!boxed).then_some(f)))
     }
 
     /// An `Option Name` query of `f`, decoded.
@@ -570,7 +582,7 @@ impl Env for LeanEnv {
     unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
         let p = o as RawLean;
         // SAFETY: a `Decl` object stored by `closure_decl`, alive while the closure is.
-        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+        decl_code(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, None)
     }
 
     fn main_returns_uint32(&self) -> bool {
@@ -646,7 +658,7 @@ fn decoded_decl(d: &LObj) -> Option<Arc<crate::types::Decl>> {
     if persistent && let Some(x) = cache.read().unwrap().get(&d.addr()) {
         return Some(x.clone());
     }
-    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d))).ok()?);
+    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
     if persistent {
         cache.write().unwrap().insert(d.addr(), decl.clone());
     }

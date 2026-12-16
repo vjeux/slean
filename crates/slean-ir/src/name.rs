@@ -197,7 +197,18 @@ impl Name {
 
     /// `Name.mangle pre`: the C symbol of this name with the given prefix (usually `l_`).
     pub fn mangle(&self, pre: &str) -> String {
-        let mut r = String::from(pre);
+        // Room for the usual symbol (a separator per component, few escapes): growing the string
+        // a character at a time cost as much as mangling it.
+        let len: usize = self
+            .0
+            .iter()
+            .map(|c| match c {
+                Comp::Str(s) => s.len() + 4,
+                Comp::Num(_) => 8,
+            })
+            .sum();
+        let mut r = String::with_capacity(pre.len() + len);
+        r.push_str(pre);
         mangle_aux(&self.0, &mut r);
         r
     }
@@ -281,24 +292,35 @@ pub fn mangle_str(s: &str) -> String {
 /// them) is copied whole (spec 015 FR34: the interpreter mangles the name of every constant it
 /// loads to look its symbol up).
 fn mangle_str_into(s: &str, r: &mut String) {
-    if s.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        r.push_str(s);
-        return;
-    }
-    for c in s.chars() {
-        let v = c as u32;
+    // Runs of letters and digits are copied whole; `_` doubles and any other character is
+    // escaped by its code point in lowercase hexadecimal, written by hand (`write!` cost more
+    // than the rest of a symbol lookup).
+    let mut run = 0;
+    for (i, c) in s.char_indices() {
         if c.is_ascii_alphanumeric() {
-            r.push(c);
-        } else if c == '_' {
-            r.push_str("__");
-        } else if v < 0x100 {
-            let _ = write!(r, "_x{v:02x}");
-        } else if v < 0x10000 {
-            let _ = write!(r, "_u{v:04x}");
-        } else {
-            let _ = write!(r, "_U{v:08x}");
+            continue;
+        }
+        r.push_str(&s[run..i]);
+        run = i + c.len_utf8();
+        let v = c as u32;
+        let (tag, digits) = match v {
+            0x5f => {
+                r.push_str("__");
+                continue;
+            }
+            0..0x100 => ('x', 2),
+            0x100..0x10000 => ('u', 4),
+            _ => ('U', 8),
+        };
+        r.push('_');
+        r.push(tag);
+        for k in (0..digits).rev() {
+            r.push(char::from(
+                b"0123456789abcdef"[(v >> (4 * k)) as usize & 15],
+            ));
         }
     }
+    r.push_str(&s[run..]);
 }
 
 fn check_lower_hex(k: usize, s: &[u8]) -> bool {
@@ -480,6 +502,27 @@ mod tests {
         );
     }
 
+    /// `String.Internal.mangle` as Lean writes it, a character at a time (the reference for
+    /// [`mangle_str_into`]).
+    fn reference_mangle_str(s: &str) -> String {
+        let mut r = String::new();
+        for c in s.chars() {
+            let v = c as u32;
+            if c.is_ascii_alphanumeric() {
+                r.push(c);
+            } else if c == '_' {
+                r.push_str("__");
+            } else if v < 0x100 {
+                let _ = write!(r, "_x{v:02x}");
+            } else if v < 0x10000 {
+                let _ = write!(r, "_u{v:04x}");
+            } else {
+                let _ = write!(r, "_U{v:08x}");
+            }
+        }
+        r
+    }
+
     /// `Name.mangleAux` as Lean writes it, one string per component (the reference for
     /// [`mangle_aux`], which mangles in place).
     fn reference_mangle(n: &[Comp]) -> String {
@@ -488,7 +531,7 @@ mod tests {
         };
         match last {
             Comp::Str(s) => {
-                let m = mangle_str(s);
+                let m = reference_mangle_str(s);
                 if init.is_empty() {
                     if check_disambiguation(m.as_bytes()) {
                         format!("00{m}")
@@ -527,6 +570,7 @@ mod tests {
             Comp::Str("\u{3b1}\u{2081}".into()),
             Comp::Str("a\u{271d}".into()),
             Comp::Str("b'".into()),
+            Comp::Str("a.b c\u{ab}\u{7f}\u{100}\u{ffff}\u{10000}".into()),
             Comp::Str("".into()),
             Comp::Str("_".into()),
             Comp::Num(0),

@@ -120,6 +120,12 @@ pub fn intern(n: &Name) -> FnId {
     id
 }
 
+/// The id of a function name interned before, without interning it.
+pub fn interned(n: &Name) -> Option<FnId> {
+    let i = interner().read().unwrap();
+    i.by_addr.get(&n.addr()).or_else(|| i.ids.get(n)).copied()
+}
+
 /// The name of a function id.
 pub fn name_of(id: FnId) -> Name {
     interner().read().unwrap().names[id as usize].clone()

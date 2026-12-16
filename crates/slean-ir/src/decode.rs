@@ -212,10 +212,11 @@ impl Decoder {
         if chain.is_empty() {
             return Ok(base);
         }
-        let mut comps = base.comps().to_vec();
+        let mut comps = Vec::with_capacity(base.comps().len() + chain.len());
+        comps.extend_from_slice(base.comps());
         let mut name = base;
         let mut fresh_persistent = Vec::new();
-        for &c in chain.iter().rev() {
+        for (i, &c) in chain.iter().enumerate().rev() {
             let comp = match c.tag()? {
                 1 => Comp::Str(c.field(1)?.arc_str()?),
                 2 => match self.nat(c.field(1)?)? {
@@ -225,11 +226,20 @@ impl Decoder {
                 t => return err(format!("invalid Name tag {t}")),
             };
             comps.push(comp);
-            name = Name::from_comps(comps.clone());
+            // The whole name (the last) takes the components; each prefix copies them.
+            name = Name::from_comps(if i == 0 {
+                std::mem::take(&mut comps)
+            } else {
+                comps.clone()
+            });
+            // A persistent name is found in the process's cache ([`persistent_name`]) from now
+            // on; only the others are this decoder's (spec 015 FR34: every declaration's decoder
+            // grew its own map of the names the process already held).
             if c.persistent() {
                 fresh_persistent.push((c.addr(), name.clone()));
+            } else {
+                self.names.insert(c.addr(), name.clone());
             }
-            self.names.insert(c.addr(), name.clone());
         }
         if !fresh_persistent.is_empty() {
             persistent_names().write().unwrap().extend(fresh_persistent);
@@ -600,8 +610,13 @@ impl Decoder {
         }
     }
 
-    pub fn decl<V: View>(&mut self, o: V) -> Result<Decl> {
-        let name = self.name(o.field(0)?)?;
+    /// A `Decl`, its name decoded unless the caller gives it (the name it looked the declaration up
+    /// by, as [`Decoder::decl_signature`] takes it).
+    pub fn decl<V: View>(&mut self, o: V, name: Option<Name>) -> Result<Decl> {
+        let name = match name {
+            Some(n) => n,
+            None => self.name(o.field(0)?)?,
+        };
         let params = self.params(o.field(1)?)?;
         let ty = self.ir_type(o.field(2)?)?;
         match o.tag()? {

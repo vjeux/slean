@@ -413,7 +413,7 @@ impl FileEnv {
         self.index.get(f).map(|&(m, p)| {
             let img = &self.mods[m].img;
             Decoder::new()
-                .decl(FileObj { img, ptr: p })
+                .decl(FileObj { img, ptr: p }, Some(f.clone()))
                 .map_err(|e| format!("decoding the IR of {f}: {e}"))
         })
     }
@@ -450,7 +450,7 @@ impl Env for FileEnv {
         let code = self.index.get(&name).map(|&(m, p)| {
             let img = &self.mods[m].img;
             let decl = Decoder::new()
-                .decl(FileObj { img, ptr: p })
+                .decl(FileObj { img, ptr: p }, Some(name.clone()))
                 .unwrap_or_else(|e| {
                     crate::interp::throw(format!("decoding the IR of {name}: {e}"))
                 });
