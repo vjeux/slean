@@ -152,6 +152,9 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     ) {
         return lake_clean_or_check(&mut inv, args);
     }
+    if inv.command.as_deref() == Some("cache") {
+        return lake_cache(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -399,6 +402,99 @@ fn run_exe_target(
         return Ok(code);
     }
     Ok(spawn_with_env(&file, exe_args, &vars))
+}
+
+/// `Lake.Env.lakeCache?` (Lake/Config/Env.lean `addCacheDirs`): `LAKE_CACHE_DIR` (empty: none),
+/// else the elan toolchain's (`ELAN_HOME` set, `ELAN` not blank: `toolchains/<toolchain>/lake/cache`
+/// of Lake's toolchain, `ELAN_TOOLCHAIN` else this Lean's), else the system cache's `lake`
+/// (`XDG_CACHE_HOME`, else `~/.cache`).
+fn lake_env_cache(env_var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    match env_var("LAKE_CACHE_DIR") {
+        Some(d) if d.is_empty() => return None,
+        Some(d) => return Some(PathBuf::from(d)),
+        None => {}
+    }
+    if let Some(home) = env_var("ELAN_HOME")
+        && !env_var("ELAN")
+            .unwrap_or_else(|| "elan".into())
+            .trim()
+            .is_empty()
+    {
+        let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
+        if !toolchain.is_empty() {
+            // `ElanInstall.toolchainDir`: the name with `/` as `--` and `:` as `---`.
+            let dir = toolchain.replace('/', "--").replace(':', "---");
+            return Some(
+                PathBuf::from(home)
+                    .join("toolchains")
+                    .join(dir)
+                    .join("lake")
+                    .join("cache"),
+            );
+        }
+    }
+    let cache_home = env_var("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env_var("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    Some(cache_home.join("lake"))
+}
+
+/// `lake cache …` natively (spec 031 FR31, Lake/CLI/Main.lean `cacheCli`): `clean` (the
+/// workspace's cache directory removed: `Workspace.lakeCache`, the environment's else the root
+/// package's `.lake/cache`; without a workspace configuration, the environment's) and `services`
+/// (the names of the cache services the system configuration declares: Reservoir's without one). The
+/// other subcommands, a system configuration to decode, and the error cases go to Lake.
+fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    let (sub, rest) = match inv.args.split_first() {
+        Some((s, r)) => (s.as_str(), r),
+        None => return Err("cache: no subcommand".into()),
+    };
+    // `noArgsRem`: Lake reports them.
+    if !rest.is_empty() {
+        return Err(format!("cache {sub}: arguments").into());
+    }
+    match sub {
+        "clean" => {
+            let root = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+            let env_cache = lake_env_cache(&env_var);
+            let has_config = super::config::find_config_file(&root, None).is_some();
+            let dir = match (has_config, env_cache) {
+                (true, c) => c.unwrap_or_else(|| root.join(".lake").join("cache")),
+                (false, Some(c)) => c,
+                // "no cache to delete; …": Lake reports it.
+                (false, None) => return Err("cache clean: no cache".into()),
+            };
+            if let Err(e) = std::fs::remove_dir_all(&dir)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(format!("cache clean: {}: {e}", dir.display()).into());
+            }
+            log_native(args);
+            Ok(0)
+        }
+        "services" => {
+            // `Lake.Env.lakeConfig?`: `LAKE_CONFIG`, else `~/.lake/config.toml`; a configuration
+            // to decode is Lake's.
+            let config = env_var("LAKE_CONFIG")
+                .map(PathBuf::from)
+                .or_else(|| env_var("HOME").map(|h| PathBuf::from(h).join(".lake/config.toml")));
+            if config.is_some_and(|c| c.exists()) {
+                return Err("cache services: a system configuration".into());
+            }
+            log_native(args);
+            // `LoadedLakeConfig.mkDefault`: Reservoir's service alone.
+            println!("reservoir");
+            Ok(0)
+        }
+        _ => Err(format!("cache {sub}: not covered").into()),
+    }
 }
 
 /// `lake clean [pkg...]` (`Workspace.clean`, `Package.clean`: each package's build directory

@@ -2636,6 +2636,76 @@ pub fn run(args: &Args) -> Result<(), String> {
         upd_wrong.is_empty(),
         upd_wrong.join("\n\n"),
     );
+    // 53. `lake cache clean` and `lake cache services` natively (spec 031 FR31): the workspace's
+    // cache directory removed (the environment's, `LAKE_CACHE_DIR`; with it empty, the root
+    // package's `.lake/cache`), and no services listed without a system configuration; each
+    // natively, with Lake's own output, exit code and remaining directories.
+    let cc = scratch.join("cache-cmd");
+    let mut cc_wrong = Vec::new();
+    let cc_log = cc.join("native.log");
+    let cc_log_arg = format!("lake-native={}", cc_log.to_string_lossy());
+    let cc_home = cc.join("home");
+    std::fs::create_dir_all(&cc_home).map_err(|e| e.to_string())?;
+    let cc_home_s = cc_home.to_string_lossy().into_owned();
+    for (case, cmd) in [
+        ("env-dir", &["cache", "clean"][..]),
+        ("local", &["cache", "clean"]),
+        ("services", &["cache", "services"]),
+    ] {
+        let mut outcomes = Vec::new();
+        for side in ["native", "own"] {
+            let d = cc.join(case).join(side);
+            self::write(&d.join("lakefile.toml"), "name = \"c\"\n")?;
+            let env_dir = cc.join(case).join(format!("{side}-cache"));
+            self::write(&env_dir.join("artifacts/x.art"), "x")?;
+            self::write(&d.join(".lake/cache/artifacts/y.art"), "y")?;
+            let env_dir_s = env_dir.to_string_lossy().into_owned();
+            let cache_dir = if case == "env-dir" {
+                env_dir_s.as_str()
+            } else {
+                ""
+            };
+            let _ = std::fs::remove_file(&cc_log);
+            let mut env = vec![
+                native_env[0],
+                ("LAKE_CACHE_DIR", cache_dir),
+                ("HOME", cc_home_s.as_str()),
+            ];
+            if side == "native" {
+                env.push(("SLEAN_LOG", cc_log_arg.as_str()));
+            } else {
+                env.push(("SLEAN_OFF", "lake-native"));
+            }
+            let o = run_in(&d, &lake, cmd, &env)?;
+            let path = std::fs::read_to_string(&cc_log).unwrap_or_default();
+            let left = (env_dir.exists(), d.join(".lake/cache").exists());
+            outcomes.push((o, path, left));
+        }
+        let (n, own) = (&outcomes[0], &outcomes[1]);
+        if (n.0.code, &n.0.out, &n.0.err, n.2) != (own.0.code, &own.0.out, &own.0.err, own.2)
+            || !n.1.lines().last().is_some_and(|l| l.starts_with("native:"))
+        {
+            cc_wrong.push(format!(
+                "{case} (lake {}): {}native exit {} (env cache, local cache left: {:?}):\n{}{}\nLake's own exit {} ({:?}):\n{}{}",
+                cmd.join(" "),
+                n.1,
+                n.0.code,
+                n.2,
+                n.0.out,
+                n.0.err,
+                own.0.code,
+                own.2,
+                own.0.out,
+                own.0.err
+            ));
+        }
+    }
+    step(
+        53,
+        "lake cache clean and services natively, as Lake's own (FR31)",
+        cc_wrong.is_empty(),
+        cc_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
