@@ -989,6 +989,14 @@ fn build_toolchain(
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
+    // spec 035 FR4, DEC-9: the default Lean version's Linux and macOS releases carry the library
+    // slean builds from Lean's sources, and so take nothing from a stock toolchain.
+    if !bundles_c_compiler(
+        lean,
+        Platform::host().ok_or("release build: this machine has no elan target")?,
+    ) {
+        cmd.arg("--library-from-source");
+    }
     if let Some(s) = stock {
         cmd.args(["--toolchain-base", s]);
     }
