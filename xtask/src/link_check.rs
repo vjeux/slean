@@ -143,6 +143,137 @@ fn index_unprefixed(index: &mut BTreeMap<String, (String, char)>) {
     }
 }
 
+/// spec 002 FR28/FR29: every symbol the crates' export glue reaches in a compiled original at run
+/// time, with its module: each `module` block's `forward [...]` entries and the names left in its
+/// `aliases [...]` and `globals [...]` (a Rust-computed global is a `global X = ...` line instead).
+/// `init_std` keeps Init's and Std's modules, otherwise only the others.
+fn forwarded_symbols(root: &Path, init_std: bool) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    let mut files: Vec<PathBuf> = dirs
+        .filter_map(|e| e.ok().map(|e| e.path().join("src/gen/exports.rs")))
+        .filter(|p| p.is_file())
+        .collect();
+    files.sort();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        for (module, sym) in glue_forwarded(&text) {
+            let in_init_std = module == "Init"
+                || module == "Std"
+                || module.starts_with("Init.")
+                || module.starts_with("Std.");
+            if in_init_std == init_std || init_std {
+                out.push((module, sym));
+            }
+        }
+    }
+    out
+}
+
+/// The C symbols Rust code names (`import!`'s `= "l_x"`, generated constants' imports and globals,
+/// lean-calls), outside the export glue's own forwarder, alias and global lists.
+fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut stack = vec![root.join("crates")];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "target" && n != "tests") {
+                    stack.push(p);
+                }
+                continue;
+            }
+            if p.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&p).unwrap_or_default();
+            let glue = p.ends_with("gen/exports.rs");
+            symbols_named_in(&text, glue, &mut out);
+        }
+    }
+    out
+}
+
+/// Adds the quoted `l_` symbols `text` names; in export glue, not those of its `forward [...]`,
+/// `aliases [...]` and `globals [...]` lists (which name what the original provides).
+fn symbols_named_in(text: &str, glue: bool, out: &mut BTreeSet<String>) {
+    let mut in_forward = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if glue {
+            if t == "forward [" {
+                in_forward = true;
+                continue;
+            }
+            if in_forward {
+                if t.starts_with("];") || t == "]" {
+                    in_forward = false;
+                }
+                continue;
+            }
+            if t.starts_with("aliases [") || t.starts_with("globals [") {
+                continue;
+            }
+        }
+        let mut rest = line;
+        while let Some(i) = rest.find("\"l_") {
+            let tail = &rest[i + 1..];
+            let end = tail
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(tail.len());
+            out.insert(tail[..end].to_string());
+            rest = &tail[end..];
+        }
+    }
+}
+
+/// The (module, symbol) pairs an export glue file reaches in compiled originals (see
+/// [`forwarded_symbols`]).
+fn glue_forwarded(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut in_forward = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("module ")
+            && let Some((_, m)) = rest.split_once(" = \"")
+        {
+            module = m.trim_end_matches(';').trim_end_matches('"').to_string();
+            in_forward = false;
+            continue;
+        }
+        if t == "forward [" {
+            in_forward = true;
+            continue;
+        }
+        if in_forward {
+            if t.starts_with("];") || t == "]" {
+                in_forward = false;
+            } else if let Some((sym, _)) = t.split_once('(')
+                && sym.starts_with("l_")
+            {
+                out.push((module.clone(), sym.trim().to_string()));
+            }
+            continue;
+        }
+        for list in ["aliases [", "globals ["] {
+            if let Some(rest) = t.strip_prefix(list) {
+                let names = rest.trim_end_matches(';').trim_end_matches(']');
+                for n in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                    out.push((module.clone(), n.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// slean-cli's link command without Lean's compiled implementation.
 struct NoImplLink {
     linker: String,
@@ -1702,13 +1833,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The linker's report, kept beside unresolved.tsv: its `>>> referenced by` lines name the
     // Rust function (or generated glue) behind each unresolved symbol.
     std::fs::write(tmp.join("link-stderr.txt"), &stderr).map_err(|e| e.to_string())?;
-    let undefined = undefined_symbols(&stderr);
+    let mut undefined = undefined_symbols(&stderr);
     if !ok && undefined.is_empty() {
         return Err(format!(
             "link-check: the link failed without an undefined symbol:\n{}",
             stderr.lines().take(30).collect::<Vec<_>>().join("\n")
         ));
     }
+    // spec 002 FR28/FR29: a swapped module's forwarders (`forward [...]`), alias statics and
+    // original-computed globals reach its compiled original at run time (`original_addr`), not at
+    // link time, so the link never names them; an all-Rust binary aborts on each. They are
+    // unported as surely as an unresolved symbol (runtime's catch, Dec 15).
+    // Only those Rust code reaches count: a forwarder that only another compiled original calls
+    // has no caller once no original is linked.
+    let referenced = rust_referenced_symbols(&root);
+    let forwarded = forwarded_symbols(&root, init_std);
+    let forwarded_module: BTreeMap<String, String> = forwarded
+        .iter()
+        .filter(|(_, s)| referenced.contains(s))
+        .map(|(m, s)| (s.clone(), m.clone()))
+        .collect();
+    let n_forwarded = forwarded_module
+        .keys()
+        .filter(|s| !undefined.contains(*s))
+        .count();
+    undefined.extend(forwarded_module.keys().cloned());
     let head = Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
         .current_dir(&root)
@@ -1740,18 +1889,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         symbol_index(&[lib.join("libLean.rsp"), lib.join("libLeanOriginals.rsp")])?
     };
-    let owner_of = |s: &str| {
+    let module_of = |s: &str| -> Option<String> {
         index
             .get(s)
-            .map(|(m, _)| crate::porting::owner(m).to_string())
+            .map(|(m, _)| m.clone())
+            .or_else(|| forwarded_module.get(s).cloned())
+    };
+    let owner_of = |s: &str| {
+        module_of(s)
+            .map(|m| crate::porting::owner(&m).to_string())
             .unwrap_or_else(|| "(not Lean's)".into())
     };
     // owner -> module -> symbols
     let mut by_owner: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for s in &undefined {
-        let module = index
-            .get(s)
-            .map_or("(not Lean's)".to_string(), |(m, _)| m.clone());
+        let module = module_of(s).unwrap_or_else(|| "(not Lean's)".to_string());
         *by_owner
             .entry(owner_of(s))
             .or_default()
@@ -1759,7 +1911,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .or_default() += 1;
     }
     println!(
-        "link-check at {head}: {} unresolved symbols without {without}\n\n| owner | symbols | modules | most |\n|---|--:|--:|---|",
+        "link-check at {head}: {} unresolved symbols without {without} ({n_forwarded} of them reached only through a swapped module's forwarders, alias statics or original globals)\n\n| owner | symbols | modules | most |\n|---|--:|--:|---|",
         undefined.len()
     );
     let mut rows: Vec<(&String, &BTreeMap<String, usize>)> = by_owner.iter().collect();
@@ -1783,13 +1935,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let all: String = {
         let mut rows: Vec<(String, String, &String)> = undefined
             .iter()
-            .map(|s| {
-                (
-                    owner_of(s).to_string(),
-                    index.get(s).map_or(String::new(), |(m, _)| m.clone()),
-                    s,
-                )
-            })
+            .map(|s| (owner_of(s).to_string(), module_of(s).unwrap_or_default(), s))
             .collect();
         rows.sort();
         rows.iter()
@@ -2017,6 +2163,41 @@ mod tests {
         let p = super::ported_in(glue);
         let want = ["l_f", "l_f___redArg", "l_f___boxed", "lean_string_trim"];
         assert_eq!(p, want.into_iter().map(String::from).collect(), "{p:?}");
+    }
+
+    /// spec 002 FR29: only the symbols Rust code names count (a forwarder only originals call has no
+    /// caller in an all-Rust binary).
+    #[test]
+    fn only_rust_s_named_symbols_count() {
+        let mut out = std::collections::BTreeSet::new();
+        super::symbols_named_in(
+            "    forward [\n        l_fwd(O) -> O;\n    ];\n    aliases [l_al];\n    fn f(a: O) -> O = \"l_used\";\n",
+            true,
+            &mut out,
+        );
+        super::symbols_named_in("pap fn p() -> Closure = \"l_pap\" / 2;", false, &mut out);
+        assert_eq!(
+            out.into_iter().collect::<Vec<_>>(),
+            vec!["l_pap".to_string(), "l_used".to_string()]
+        );
+    }
+
+    /// spec 002 FR29: the glue's forwarders, alias statics and original globals count as unported
+    /// (they reach the compiled original at run time, so the link never names them).
+    #[test]
+    fn the_glue_s_forwarders_count_as_unported() {
+        let text = "lean_obj::export! {\n    module init_core = \"Init.Core\";\n    forward [\n        \
+                    l_And_elim(O, O) -> O; // And.elim\n    ];\n    aliases [l_a, l_b];\n    \
+                    globals [];\n    global l_c = crate::gen_constants::c_l_c;\n}\n";
+        let got = super::glue_forwarded(text);
+        assert_eq!(
+            got,
+            vec![
+                ("Init.Core".to_string(), "l_And_elim".to_string()),
+                ("Init.Core".to_string(), "l_a".to_string()),
+                ("Init.Core".to_string(), "l_b".to_string()),
+            ]
+        );
     }
 
     /// spec 002 FR31: an original's renamed definition (`slean_lean_<symbol>`) indexes the
