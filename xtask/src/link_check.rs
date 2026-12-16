@@ -172,6 +172,45 @@ fn forwarded_symbols(root: &Path, init_std: bool) -> Vec<(String, String)> {
     out
 }
 
+/// Every IR declaration's C symbol (`l_` mangled) under the library directory `lib` (a toolchain's
+/// lib/lean), with its module (its `.ir` file's path).
+fn ir_symbol_modules(lib: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let mut stack = vec![lib.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            if p.extension().is_none_or(|x| x != "ir") {
+                continue;
+            }
+            let Ok(rel) = p.strip_prefix(lib) else {
+                continue;
+            };
+            let module = rel
+                .with_extension("")
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(".");
+            let Ok(ir) = slean_ir::load::read_ir_file(&p) else {
+                continue;
+            };
+            for d in &ir.decls {
+                out.entry(d.name().mangle("l_"))
+                    .or_insert_with(|| module.clone());
+            }
+        }
+    }
+    out
+}
+
 /// The C symbols Rust code names (`import!`'s `= "l_x"`, generated constants' imports and globals,
 /// lean-calls), outside the export glue's own forwarder, alias and global lists.
 fn rust_referenced_symbols(root: &Path) -> BTreeSet<String> {
@@ -1937,11 +1976,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         symbol_index(&[lib.join("libLean.rsp"), lib.join("libLeanOriginals.rsp")])?
     };
+    // A symbol no compiled object of the build names (a compiler-made helper only Rust's generated
+    // code reaches, once no original is linked) is attributed by the IR of the toolchain's library:
+    // the module whose IR declares it.
+    let unattributed = undefined
+        .iter()
+        .any(|s| !index.contains_key(s) && !forwarded_module.contains_key(s));
+    let ir_modules = if unattributed {
+        ir_symbol_modules(&root.join("target/slean-toolchain/lib/lean"))
+    } else {
+        BTreeMap::new()
+    };
     let module_of = |s: &str| -> Option<String> {
         index
             .get(s)
             .map(|(m, _)| m.clone())
             .or_else(|| forwarded_module.get(s).cloned())
+            .or_else(|| {
+                let base = s.strip_suffix("___boxed").unwrap_or(s);
+                ir_modules.get(base).cloned()
+            })
     };
     let owner_of = |s: &str| {
         module_of(s)
