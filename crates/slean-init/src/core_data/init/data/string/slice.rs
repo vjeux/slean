@@ -84,14 +84,21 @@ fn pos(i: usize) -> lean_obj::Obj {
     Nat::small(i).into_obj()
 }
 
-/// The character starting at byte `i` of `b` (a valid position before the end).
+/// The character starting at byte `i` of `b` (a valid position before the end): its first byte
+/// gives its length, and only those bytes are decoded. spec 002 FR29: decoding the rest of the
+/// slice for each character made walking a slice quadratic (`core::str::from_utf8` was 1.1% of
+/// Iris' `Algebra.CMRA` under its style linters, which walk every line). Not a character's
+/// start: `'A'`, as before.
 fn char_at(b: &[u8], i: usize) -> char {
-    std::str::from_utf8(&b[i..])
+    let width = match b[i] {
+        x if x < 0x80 => 1,
+        x if x >= 0xF0 => 4,
+        x if x >= 0xE0 => 3,
+        x if x >= 0xC0 => 2,
+        _ => 1,
+    };
+    std::str::from_utf8(&b[i..(i + width).min(b.len())])
         .ok()
-        .or_else(|| {
-            let e = std::str::from_utf8(&b[i..]).err()?;
-            std::str::from_utf8(&b[i..i + e.valid_up_to()]).ok()
-        })
         .and_then(|t| t.chars().next())
         .unwrap_or('A')
 }

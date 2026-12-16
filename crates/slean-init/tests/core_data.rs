@@ -2856,6 +2856,30 @@ fn slice_positions_match_lean() {
         sl::pos_raw_is_valid_for_slice(&sc, &raw(3))
             && sl::pos_raw_is_valid_for_slice(&sc, &raw(6))
     );
+    // a slice walked character by character: each step decodes one character (1 to 4 bytes),
+    // whatever follows it
+    let long = format!("{}é€😀z", "ab".repeat(5000));
+    let sl_long = string_to_slice(s(&long));
+    let (mut i, mut got) = (0usize, String::new());
+    while let Some(c) = sl::slice_pos_get_q(&sl_long, &p(i)).get() {
+        got.push(char::from_u32(c.get()).unwrap());
+        i = off(sl::slice_pos_next(&sl_long, &p(i))) as usize;
+    }
+    assert_eq!(got, long);
+    assert_eq!(i, long.len());
+    assert_eq!(
+        sl::slice_pos_get_q(&sl_long, &p(10002))
+            .get()
+            .map(|c| c.get()),
+        Some('€' as u32)
+    );
+    // not a character's start (inside `é`): 'A', as before
+    assert_eq!(
+        sl::slice_pos_get_q(&sl_long, &p(10001))
+            .get()
+            .map(|c| c.get()),
+        Some('A' as u32)
+    );
     assert_eq!(off(fp::slice_pos_le(&sc, raw(2))), 1);
     assert_eq!(off(fp::slice_pos_le(&sc, raw(99))), 6);
     assert_eq!(off(fp::slice_pos_prevn(&sc, p(5), Nat::small(2))), 3);
