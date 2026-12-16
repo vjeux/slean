@@ -78,6 +78,76 @@ defaultFacets = ["leanArts"]
     )
 }
 
+/// How often a running `lake` of the library build reports where it is: its log's last line, so that
+/// a long build (a CI runner's, whose step shows no log) is seen to move.
+const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// How long a `lake` of the library build may write nothing to its log before it is stopped as stuck,
+/// with its last line: Lake writes a line per job, and no job of Lean's library takes a hundredth of
+/// this (9.5 s at most on one x86_64 Linux machine, Dec 16; a Windows dry run went past 3.5 hours
+/// with nothing shown).
+const STALL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// spec 004 FR31: runs `cmd` with its output in `log`, reporting the log's last line every `every`
+/// (as `label`), and stopping it as stuck when the log has not grown for `stall`.
+fn run_logged(
+    cmd: &mut Command,
+    log: &Path,
+    label: &str,
+    every: std::time::Duration,
+    stall: std::time::Duration,
+) -> Result<std::process::ExitStatus, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let file = std::fs::File::create(log).map_err(|e| io(log, e))?;
+    let mut child = cmd
+        .stdout(file.try_clone().map_err(|e| io(log, e))?)
+        .stderr(file)
+        .spawn()
+        .map_err(|e| format!("{label}: {e}"))?;
+    let started = std::time::Instant::now();
+    let (mut reported, mut size, mut grew) = (started, 0u64, started);
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| format!("{label}: {e}"))? {
+            return Ok(status);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200).min(stall / 4));
+        let now = std::time::Instant::now();
+        let len = std::fs::metadata(log).map(|m| m.len()).unwrap_or(0);
+        if len != size {
+            (size, grew) = (len, now);
+        }
+        if now.duration_since(grew) >= stall {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!(
+                "spec 004 FR31: `{label}` wrote nothing to {} for {} s, stopped as stuck; its last line: {}",
+                log.display(),
+                stall.as_secs(),
+                last_line(log)
+            ));
+        }
+        if now.duration_since(reported) >= every {
+            reported = now;
+            eprintln!(
+                "library: `{label}`, {:.0} min: {}",
+                now.duration_since(started).as_secs_f64() / 60.0,
+                last_line(log)
+            );
+        }
+    }
+}
+
+/// The last line of `log` with text, at most 200 characters.
+fn last_line(log: &Path) -> String {
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let line = text
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("");
+    line.trim().chars().take(200).collect()
+}
+
 /// `p`, a directory under `base`, relative to it.
 fn relative_to<'a>(p: &'a Path, base: &Path) -> Result<&'a Path, String> {
     p.strip_prefix(base)
@@ -268,12 +338,13 @@ pub(crate) fn build_and_install(
             cmd.env(k, v);
         }
         let log = out.join(log);
-        let file = std::fs::File::create(&log).map_err(|e| io(&log, e))?;
-        let status = cmd
-            .stdout(file.try_clone().map_err(|e| io(&log, e))?)
-            .stderr(file)
-            .status()
-            .map_err(|e| format!("lake: {e}"))?;
+        let status = run_logged(
+            &mut cmd,
+            &log,
+            &format!("lake {}", args.join(" ")),
+            PROGRESS_EVERY,
+            STALL,
+        )?;
         if !status.success() {
             let text = std::fs::read_to_string(&log).unwrap_or_default();
             let tail: Vec<&str> = text.lines().rev().take(30).collect();
@@ -436,6 +507,41 @@ mod tests {
 
     /// spec 004 FR31: the bootstrap package names Lean's nine libraries, Lean's options and Lean
     /// arguments, and the source and build directories it is given.
+    /// spec 004 FR31: a library build's `lake` that writes nothing for its stall time is stopped as
+    /// stuck (not waited for), with its log's last line; one that ends is waited for, its log kept.
+    #[cfg(unix)]
+    #[test]
+    fn a_stuck_library_build_is_stopped_with_its_last_line() {
+        use std::time::{Duration, Instant};
+        let dir = std::env::temp_dir().join(format!("slean-run-logged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("x.log");
+        let mut done = std::process::Command::new("echo");
+        done.arg("[1/1] Built X");
+        let minute = Duration::from_secs(60);
+        let st = super::run_logged(&mut done, &log, "echo", minute, minute).unwrap();
+        assert!(st.success());
+        assert_eq!(super::last_line(&log), "[1/1] Built X");
+        let mut stuck = std::process::Command::new("sleep");
+        stuck.arg("30");
+        let t = Instant::now();
+        let e = super::run_logged(
+            &mut stuck,
+            &log,
+            "sleep 30",
+            minute,
+            Duration::from_millis(400),
+        )
+        .unwrap_err();
+        assert!(e.contains("stopped as stuck"), "{e}");
+        assert!(
+            t.elapsed() < Duration::from_secs(20),
+            "stopped, not waited for"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_bootstrap_package_mirrors_lean_s() {
         let t = super::lakefile(
