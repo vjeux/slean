@@ -889,7 +889,20 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
     )
     .expect("scopedEnvExtensionsRef: an IO.Ref");
     let exts = LArray::<Obj>::from_obj(exts_ref.get());
-    exts_ref.set(exts.push(r.clone().into_obj()).into_obj());
+    // spec 011 FR30: registered again under its name, it keeps its place
+    let again = exts.iter().position(|e| {
+        use lean_types::lean::scoped_env_extension::{
+            ScopedEnvExtensionApi as _, ScopedEnvExtensionDescrApi as _,
+        };
+        lean_calls::init::prelude::name_beq(Ext::cast_ref(e).descr().name(), r.descr().name())
+    });
+    exts_ref.set(
+        match again {
+            Some(i) => exts.set(i, r.clone().into_obj()),
+            None => exts.push(r.clone().into_obj()),
+        }
+        .into_obj(),
+    );
     Ok(r)
 }
 
