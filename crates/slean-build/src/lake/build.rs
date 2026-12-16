@@ -1234,8 +1234,17 @@ fn resolve_target(
         }
         return Ok(());
     }
+    // spec 031 FR80: a facet the native build does not know (`Foo.Bar:print_src`) is not part of a
+    // name (outside its `«»` escapes).
+    if has_facet(rest) {
+        return Err(format!("unknown target '{t}'"));
+    }
     if let Some(m) = rest.strip_prefix('+') {
-        let name = Name::from_dotted(m);
+        // `String.toName`, escapes included (`Challenge.«12.34».«5»`).
+        let name = super::config::string_to_name(m);
+        if name.is_anonymous() {
+            return Err(format!("unknown module '{m}'"));
+        }
         let found = match pkg {
             Some(_) => pkgs
                 .iter()
@@ -1250,7 +1259,7 @@ fn resolve_target(
         ws,
         t,
         &pkgs,
-        Name::from_dotted(rest),
+        super::config::legal_or_simple_name(rest),
         pkg.is_none(),
         roots,
         exes,
@@ -2359,7 +2368,7 @@ impl Plan {
     ) {
         let pre = self
             .by_name
-            .get(&Name::from_dotted(name))
+            .get(&super::config::legal_or_simple_name(name))
             .map(|&i| self.module_system_warnings(i))
             .unwrap_or_default();
         let log: Vec<&LogEntry> = pre.iter().chain(log.iter()).collect();
@@ -2446,7 +2455,10 @@ impl Plan {
         log: &[LogEntry],
         opts: &BuildOptions,
     ) {
-        let i = self.by_name.get(&Name::from_dotted(name)).copied();
+        let i = self
+            .by_name
+            .get(&super::config::legal_or_simple_name(name))
+            .copied();
         let pre = i
             .map(|i| self.module_system_warnings(i))
             .unwrap_or_default();
@@ -5903,6 +5915,23 @@ pub fn lean_version_line(lean: &Path, cache: Option<&Path>) -> Result<String, St
 mod tests {
     use super::*;
 
+    /// spec 031 FR80: a target names a facet only with a `:` outside its name's escapes, and names
+    /// a module as Lake's `String.toName` reads it (`Challenge.«12.34».«5»`).
+    #[test]
+    fn target_facets_and_escaped_names() {
+        assert!(has_facet("Foo.Bar:print_src"));
+        assert!(has_facet("+«a:b».c:o"));
+        assert!(!has_facet("+«a:b».c"));
+        assert!(!has_facet("Challenge.«12.34».«5»"));
+        let n = crate::lake::config::string_to_name("Challenge.«12.34».«5»");
+        assert_eq!(n.0.len(), 3);
+        assert_eq!(n.to_string(), "Challenge.«12.34».«5»");
+        assert_eq!(
+            crate::lake::config::legal_or_simple_name("lean-svm").to_string(),
+            "«lean-svm»"
+        );
+    }
+
     fn job(caption: &str) -> ProbeJob {
         ProbeJob {
             caption: caption.into(),
@@ -6113,7 +6142,7 @@ fn ltar_module(ws: &Workspace, spec: &str) -> Option<Name> {
     if m.contains('/') || m.starts_with('@') {
         return None;
     }
-    let name = Name::from_dotted(m);
+    let name = super::config::legal_or_simple_name(m);
     let root = ws.root();
     if !explicit
         && (root.config.lean_libs.iter().any(|l| l.name == name)
@@ -6166,7 +6195,7 @@ fn facet_target(ws: &Workspace, t: &str) -> Option<FacetTarget> {
         _ => return None,
     };
     let module = match base.strip_prefix('+') {
-        Some(m) => Some(Name::from_dotted(m)),
+        Some(m) => Some(super::config::string_to_name(m)).filter(|n| !n.is_anonymous()),
         // `resolvePath?`: an existing file whose module the workspace builds.
         None => std::fs::canonicalize(base)
             .ok()
@@ -6214,4 +6243,19 @@ fn facet_target(ws: &Workspace, t: &str) -> Option<FacetTarget> {
         }
         _ => None,
     }
+}
+
+/// spec 031 FR80: whether a target spec names a facet (a `:` outside the `«»` escapes of its
+/// name).
+fn has_facet(t: &str) -> bool {
+    let mut escaped = false;
+    for c in t.chars() {
+        match c {
+            '«' => escaped = true,
+            '»' => escaped = false,
+            ':' if !escaped => return true,
+            _ => {}
+        }
+    }
+    false
 }

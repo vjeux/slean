@@ -5781,10 +5781,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         let t = d.join("toml");
         self::write(
             &t.join("lakefile.toml"),
-            "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n",
+            "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n[[lean_lib]]\nname = \"Challenge\"\nglobs = [\"Challenge.+\"]\n",
         )?;
         self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
         self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
+        // (Lean's tests/lake/tests/challenge-numeric-namespace: a name that needs escaping.)
+        self::write(
+            &t.join("Challenge").join("12.34").join("5.lean"),
+            "theorem foo : 1 + 1 = 2 := rfl\n",
+        )?;
     }
     let bi_cases: Vec<(&str, &str, Vec<&str>)> = vec![
         ("an importer", "", vec!["build", "+Lib.B"]),
@@ -5803,16 +5808,22 @@ pub fn run(args: &Args) -> Result<(), String> {
         ),
         ("the missing module itself", "", vec!["build", "+Lib.Bogus"]),
         ("a library target", "toml", vec!["build", "Lib"]),
+        (
+            "a module whose name needs escaping",
+            "toml",
+            vec!["build", "+Challenge.«12.34».«5»"],
+        ),
     ];
     for (label, sub, args) in &bi_cases {
         let _ = std::fs::remove_file(&bi_log);
         let (dn, d_o) = (bi.join("n").join(sub), bi.join("o").join(sub));
-        let rn = run_in(
-            &dn,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_LOG", bi_log_arg.as_str())],
-        )?;
+        let mut env = vec![native_env[0], ("SLEAN_LOG", bi_log_arg.as_str())];
+        // (A module whose name has a component with a dot is not held in a `.slean` yet, Lake's own
+        // build included: `.olean` files, for the name's resolution alone.)
+        if label.contains("escaping") {
+            env.push(("SLEAN_OLEAN", "1"));
+        }
+        let rn = run_in(&dn, &lake, args, &env)?;
         let how = std::fs::read_to_string(&bi_log).unwrap_or_default();
         let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
@@ -5821,6 +5832,22 @@ pub fn run(args: &Args) -> Result<(), String> {
                 "{label} (lake {}): natively {rn:?} ({}), stock Lake {ro:?}",
                 args.join(" "),
                 how.trim()
+            ));
+        }
+    }
+    // A facet the native build does not know is not read as a module whose source is missing
+    // (Lean's tests/lake/tests/targets): Lake's error, whoever runs it.
+    {
+        let args = ["build", "+Lib.B1:print_src"];
+        let rn = run_in(&bi.join("n"), &lake, &args, &[native_env[0]])?;
+        let ro = run_in(&bi.join("o"), &lake, &args, &[native_env[0], REFERENCE])?;
+        let (rn, ro) = (
+            without_durations(&rn, &bi.join("n")),
+            without_durations(&ro, &bi.join("o")),
+        );
+        if rn != ro {
+            bi_wrong.push(format!(
+                "an unknown module facet (lake build +Lib.B1:print_src): slean {rn:?}, stock Lake {ro:?}"
             ));
         }
     }
