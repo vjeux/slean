@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 66ccf7d288f4ecec
+//! ports.txt fingerprint: 95565f900fb47006
 
 lean_obj::export! {
     module init = "Init";
@@ -9120,8 +9120,9 @@ lean_obj::export! {
     imports [
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_SInt_Lemmas: runtime_initialize_Init_Data_SInt_Lemmas, initialize_Init_Data_SInt_Lemmas;
+        Init_Data_Ord_SInt: runtime_initialize_Init_Data_Ord_SInt, initialize_Init_Data_Ord_SInt;
     ];
-    phases runtime [runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_SInt_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_SInt_Lemmas, runtime_initialize_Init_Data_Ord_SInt] meta [];
     forward [
     ];
     aliases [];
@@ -22852,8 +22853,6 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_BVExpr_extract_elim(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Std_Tactic_BVDecide_BVExpr_extract_elim___boxed(O, O, O, O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim (boxed)
         l_Std_Tactic_BVDecide_BVExpr_extract_elim___redArg(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.extract.elim._redArg def (Object, TObject) : TObject
-        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(O, O) -> u8; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec def (@& Object, @& Object) : UInt8
-        l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed(O, O) -> O; // Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec (boxed)
         l_Std_Tactic_BVDecide_BVExpr_instHashable(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable def (@& TObject) : Object
         l_Std_Tactic_BVDecide_BVExpr_instHashable___boxed(O) -> O; // Std.Tactic.BVDecide.BVExpr.instHashable (boxed)
         l_Std_Tactic_BVDecide_BVExpr_instHashable___redArg() -> O; // Std.Tactic.BVDecide.BVExpr.instHashable._redArg def (Void) : Object
@@ -22909,8 +22908,6 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_instDecidableEqBVBinOp___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinOp (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVBinPred(u8, u8) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBinPred def (UInt8, UInt8) : UInt8
         l_Std_Tactic_BVDecide_instDecidableEqBVBinPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBinPred (boxed)
-        l_Std_Tactic_BVDecide_instDecidableEqBVBit(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVBit def (@& Object, @& Object) : UInt8
-        l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVBit (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVPred(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred def (@& Object, @& Object) : UInt8
         l_Std_Tactic_BVDecide_instDecidableEqBVPred___boxed(O, O) -> O; // Std.Tactic.BVDecide.instDecidableEqBVPred (boxed)
         l_Std_Tactic_BVDecide_instDecidableEqBVPred_decEq(O, O) -> u8; // Std.Tactic.BVDecide.instDecidableEqBVPred.decEq def (@& Object, @& Object) : UInt8
@@ -22923,7 +22920,7 @@ lean_obj::export! {
         l_Std_Tactic_BVDecide_instReprBVBit_repr___boxed(O, O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr (boxed)
         l_Std_Tactic_BVDecide_instReprBVBit_repr___redArg(O) -> O; // Std.Tactic.BVDecide.instReprBVBit.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec, l_Std_Tactic_BVDecide_instHashableBVBit, l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instReprBVBit];
+    aliases [l_Std_Tactic_BVDecide_instHashableBVPred, l_Std_Tactic_BVDecide_instReprBVBit];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -22952,17 +22949,27 @@ lean_obj::export! {
         fn l_Std_Tactic_BVDecide_instHashableBVBit_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> u64;
         boxed l_Std_Tactic_BVDecide_instHashableBVBit_hash___boxed;
     }
+    global l_Std_Tactic_BVDecide_instHashableBVBit = crate::derived::std_tactic_bvdecide_inst_hashable_bvbit;
     port "Std.Tactic.BVDecide.instDecidableEqBVBit.decEq" = crate::derived::std_tactic_bvdecide_inst_decidable_eq_bvbit_dec_eq {
         fn l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool;
         boxed l_Std_Tactic_BVDecide_instDecidableEqBVBit_decEq___boxed;
+    }
+    port "Std.Tactic.BVDecide.instDecidableEqBVBit" = crate::derived::std_tactic_bvdecide_inst_decidable_eq_bvbit {
+        fn l_Std_Tactic_BVDecide_instDecidableEqBVBit(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool;
+        boxed l_Std_Tactic_BVDecide_instDecidableEqBVBit___boxed;
     }
     port "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash" = crate::derived::std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_hash {
         fn l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> u64;
         boxed l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed;
     }
+    global l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec = crate::derived::std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec;
     port "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq" = crate::derived::std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec_dec_eq {
         fn l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool;
         boxed l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec_decEq___boxed;
+    }
+    port "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec" = crate::derived::std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec {
+        fn l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec(x0: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x1: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool;
+        boxed l_Std_Tactic_BVDecide_BVExpr_instDecidableEqPackedBitVec___boxed;
     }
     port "Std.Tactic.BVDecide.BVExpr.var._override" = crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed::var_override {
         fn l_Std_Tactic_BVDecide_BVExpr_var___override(x0: lean_obj::Nat, x1: lean_obj::Nat) -> lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVExpr;

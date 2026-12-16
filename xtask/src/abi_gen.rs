@@ -6072,6 +6072,58 @@ fn derived_exports(
             .get_mut(c)
             .expect("a derived crate")
             .push(format!("{decl} = derived::{fname}"));
+        // Its instance, as the monomorphic loop above builds it: a constant instance
+        // (`instHashableBVBit := ⟨instHashableBVBit.hash⟩`) is the closure over its one method; a
+        // `DecidableEq` instance is a function with the method's parameters (`fun a b => decEq a
+        // b`, the class being the function type), so it is the method's export itself. A
+        // parametric instance object (a function of the parameter's instance returning the
+        // closure) stays compiled.
+        let Some((inst, method)) = decl.rsplit_once('.') else {
+            continue;
+        };
+        if hand_ported.contains(inst) {
+            skipped.push(format!("{inst} (hand-ported)"));
+            continue;
+        }
+        let Some(df) = tdb.derived_fns.get(*decl) else {
+            continue;
+        };
+        if method == "decEq" && df.arity == params.len() {
+            // Its own function (two entries naming one function in one module collide in the
+            // glue).
+            let fi = snake_decl(inst);
+            let names: Vec<&str> = params.iter().map(|(n, _)| *n).collect();
+            derived_text(&mut code, c, &derived_module(tdb, decl)).push_str(&format!(
+                "/// `{inst}`: `fun a b => decEq a b`, the class being the function type.\npub fn {fi}({}) -> {ret} {{\n    {fname}({})\n}}\n",
+                sig.join(", "),
+                names.join(", ")
+            ));
+            entries
+                .get_mut(c)
+                .expect("a derived crate")
+                .push(format!("{inst} = derived::{fi}"));
+        } else if df.inst_const && df.arity > 0 {
+            let class_name = match method {
+                "hash" => "Hashable",
+                "beq" => "BEq",
+                _ => continue,
+            };
+            let (Some(cp), Some((_, ity))) = (tdb.view_path(class_name), params.first()) else {
+                continue;
+            };
+            let ity = ity.trim_start_matches('&');
+            let fi = snake_decl(inst);
+            let cty = format!("lean_types::{cp}<{ity}>");
+            derived_text(&mut code, c, &derived_module(tdb, decl)).push_str(&format!(
+                "lean_obj::import! {{\n    /// The closure compiled code builds over `{decl}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{}\" / {};\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> {cty} {{\n    <{cty} as lean_types::{cp}Api<{ity}>>::mk(lean_obj::Value::into_obj({fi}_closure()))\n}}\n",
+                df.closure_sym, df.arity
+            ));
+            entries
+                .get_mut(c)
+                .expect("a derived crate")
+                .push(format!("{inst} = derived::{fi}"));
+            globals.insert(format!("{inst} = derived::{fi}"));
+        }
     }
     // spec 002 FR17 with spec 016 FR46: a derived default of a type without parameters whose
     // kernel value has no Rust translation (its value holds closures: "a function", a monadic
