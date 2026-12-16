@@ -59,6 +59,8 @@ pub(super) struct Delegated {
     in_lean: bool,
     /// spec 031 FR45: Lake's `CliError` message, printed natively as `error: <msg>` (exit 1).
     error: Option<String>,
+    /// spec 031 FR35: the in-process loader ran the command itself, with this exit code.
+    ran: Option<i32>,
 }
 
 impl Delegated {
@@ -69,6 +71,7 @@ impl Delegated {
             args: None,
             in_lean: true,
             error: None,
+            ran: None,
         }
     }
 
@@ -79,6 +82,18 @@ impl Delegated {
             args: None,
             in_lean: false,
             error: Some(msg.into()),
+            ran: None,
+        }
+    }
+
+    /// spec 031 FR35: Lake's in-process loader ran the command, with exit code `code`.
+    pub(super) fn ran(code: i32) -> Delegated {
+        Delegated {
+            why: "lake loader: ran the command".into(),
+            args: None,
+            in_lean: false,
+            error: None,
+            ran: Some(code),
         }
     }
 }
@@ -99,6 +114,7 @@ impl From<String> for Delegated {
             args: None,
             in_lean: false,
             error: None,
+            ran: None,
         }
     }
 }
@@ -138,6 +154,14 @@ pub fn try_lake(args: &[String]) -> Lake {
             log_native(args);
             eprintln!("error: {msg}");
             Lake::Ran(1)
+        }
+        Err(Delegated {
+            ran: Some(code),
+            why,
+            ..
+        }) => {
+            log_line(&format!("delegated ({why}): lake {}", args.join(" ")));
+            Lake::Ran(code)
         }
         Err(d) => {
             log_line(&format!("delegated ({}): lake {}", d.why, args.join(" ")));
@@ -192,7 +216,7 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         && !inv.opts.wants_help
         && inv.opts.config_file.is_none()
     {
-        return lake_env(&inv).ok_or_else(|| "env: not covered".into());
+        return lake_env(&inv, args);
     }
     if inv.command.as_deref() == Some("setup-file") {
         return setup_file(&mut inv, args);
@@ -407,32 +431,42 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     let Some((spec, exe_args)) = inv.args.split_first() else {
         return Err("exe: no executable target".into());
     };
-    let loaded = load_recorded_or_toml(inv, "exe")?;
+    let loaded = load_recorded_or_toml(inv, args, "exe")?;
     run_exe_target(inv, args, spec, exe_args, loaded)
 }
 
-/// The workspace of a command that does not describe it (`exe`, `test`, `lint`): its
-/// `lakefile.toml` files decoded, or a `lakefile.lean` workspace's recorded description (FR26);
-/// and whether its manifest is missing.
+/// The workspace of a command that does not describe it (`exe`, `test`, `lint`, …): its
+/// `lakefile.toml` files decoded, or a `lakefile.lean` workspace's description (FR26: the one a
+/// build recorded, else Lake's loader run in process, printing what Lake's load prints: spec 031
+/// FR35, FR45); and whether its manifest is missing. With `-K`/`-R`, which change what the
+/// elaboration makes, the loader always runs. A load the loader runs the command for instead
+/// gives its exit code ([`Delegated::ran`]).
 fn load_recorded_or_toml(
     inv: &Invocation,
+    args: &[String],
     what: &str,
 ) -> Result<(Workspace, Toolchain, bool), Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     if needs_lake_loader(&dir) {
-        // `-K`/`-R` change what the elaboration makes: not the recorded load's.
-        if !inv.opts.other.is_empty() {
-            return Err(format!("{what}: lakefile.lean with -K/-R").into());
-        }
         let sysroot = lake_sysroot().ok_or_else(|| format!("{what}: no sysroot"))?;
-        let key = super::describe_cache::key(&dir, &sysroot)
-            .ok_or_else(|| format!("{what}: no description key"))?;
-        let text = super::describe_cache::lookup(&key)
-            .ok_or_else(|| format!("{what}: no recorded description"))?;
-        let d = super::offer::parse_description(&text)
-            .map_err(|e| format!("{what}: description: {e}"))?;
-        let (ws, toolchain) = described_workspace(&d)?;
-        Ok((ws, toolchain, false))
+        let changes_load = inv
+            .opts
+            .other
+            .iter()
+            .any(|o| matches!(o.as_str(), "-K" | "-R" | "--reconfigure"));
+        let offer = if changes_load {
+            super::offer::offer(args)
+        } else {
+            super::offer::offer_cached(args, &dir, &sysroot)
+        };
+        match offer {
+            super::offer::Offer::Ran(code) => Err(Delegated::ran(code)),
+            super::offer::Offer::InLean => Err(Delegated::in_lean()),
+            super::offer::Offer::Described(p) => {
+                let (ws, toolchain) = described_workspace(&p.description)?;
+                Ok((ws, toolchain, false))
+            }
+        }
     } else {
         load_toml_workspace(&dir)
     }
@@ -766,7 +800,8 @@ fn lake_cache_transfer(
         }
     }
     let root_dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, &format!("cache {sub}"))?;
+    let (ws, toolchain, manifest_missing) =
+        load_recorded_or_toml(inv, args, &format!("cache {sub}"))?;
     let pkgs: Vec<cs::Pkg> = ws
         .packages
         .iter()
@@ -932,7 +967,7 @@ fn lake_cache_files(
             Ok(0)
         }
         ("unstage", [staging, pkg @ ..]) if pkg.len() <= 1 && package.is_none() => {
-            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache unstage")?;
+            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "cache unstage")?;
             let scope = scope_of(&ws, pkg.first())?;
             let staging = PathBuf::from(staging);
             let entries = load_map(&staging.join("outputs.jsonl"))
@@ -980,7 +1015,7 @@ fn lake_cache_files(
             Ok(0)
         }
         ("add", [mappings]) => {
-            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "cache add")?;
+            let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "cache add")?;
             let scope = scope_of(&ws, package.as_ref())?;
             let entries =
                 load_map(&PathBuf::from(mappings)).map_err(|e| format!("cache add: {e}"))?;
@@ -1028,13 +1063,13 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     }
     // The check commands' `noArgsRem` comes after `loadPackage`, which prints nothing.
     if cmd != "clean" && !inv.args.is_empty() {
-        let _ = load_recorded_or_toml(inv, &cmd)?;
+        let _ = load_recorded_or_toml(inv, args, &cmd)?;
         return Err(Delegated::cli(format!(
             "unexpected arguments: {}",
             inv.args.join(" ")
         )));
     }
-    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
+    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, &cmd)?;
     let root = ws.root();
     let code = match cmd.as_str() {
         "check-build" => i32::from(root.config.default_targets.is_empty()),
@@ -1345,7 +1380,7 @@ fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             inv.args[1..].join(" ")
         )));
     }
-    let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
+    let (ws, toolchain, manifest_missing) = load_recorded_or_toml(inv, args, &cmd)?;
     let root = ws.root();
     let archive = super::build_cache::build_archive(root, &toolchain.target);
     let default_file = root.dir.join(".lake").join(&archive);
@@ -1451,7 +1486,7 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             inv.args.join(" ")
         )));
     }
-    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, "serve")?;
+    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "serve")?;
     let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
     // `loadWorkspace`: a missing manifest created, as Lake says.
     if manifest_missing {
@@ -1487,7 +1522,7 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
         return Err("option -h/-J/-f".into());
     }
-    let loaded = load_recorded_or_toml(inv, what)?;
+    let loaded = load_recorded_or_toml(inv, args, what)?;
     // spec 031 FR45: Lake's errors after `loadWorkspace` (a missing manifest created first, as it
     // says).
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
@@ -1980,6 +2015,7 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
                         args: relayed,
                         in_lean: false,
                         error: None,
+                        ran: None,
                     });
                 }
             }
@@ -1991,9 +2027,15 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         args: relayed.clone(),
         in_lean: false,
         error: None,
+        ran: None,
     };
-    run_setup_file(&dir, &file, header, inv, args)
-        .map_err(|d| if d.error.is_some() { d } else { relay(d.why) })
+    run_setup_file(&dir, &file, header, inv, args).map_err(|d| {
+        if d.error.is_some() || d.ran.is_some() {
+            d
+        } else {
+            relay(d.why)
+        }
+    })
 }
 
 /// [`setup_file`] once its arguments and header are read.
@@ -2395,30 +2437,27 @@ fn path_str(p: &std::path::Path) -> String {
 /// workspace with a manifest whose packages all use `lakefile.toml`, or a workspace that needs
 /// Lake's loader whose plain load is recorded (spec 031 FR26: the description a build recorded,
 /// as `lake exe` reads it).
-fn lake_env(inv: &Invocation) -> Option<i32> {
-    let exe = std::env::current_exe().ok()?;
-    let bin = exe.parent()?;
+fn lake_env(inv: &Invocation, cli_args: &[String]) -> Result<i32, Delegated> {
+    let exe = std::env::current_exe().map_err(|e| format!("env: {e}"))?;
+    let bin = exe.parent().ok_or("env: no bin")?;
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     let ws = if needs_lake_loader(&dir) {
-        let sysroot = lake_sysroot()?;
-        let key = super::describe_cache::key(&dir, &sysroot)?;
-        let text = super::describe_cache::lookup(&key)?;
-        let d = super::offer::parse_description(&text).ok()?;
-        Some(described_workspace(&d).ok()?.0)
+        // A recorded description, else Lake's loader in process (spec 031 FR35, FR45).
+        Some(load_recorded_or_toml(inv, cli_args, "env")?.0)
     } else if dir.join("lakefile.toml").exists() {
         if !dir.join("lake-manifest.json").is_file() || !all_packages_toml(&dir) {
-            return None;
+            return Err("env: not covered".into());
         }
-        Some(Workspace::load(&dir, &bin.join("lake")).ok()?)
+        Some(Workspace::load(&dir, &bin.join("lake")).map_err(|e| format!("env: {}", e.0))?)
     } else {
         None
     };
-    let vars = augmented_env(ws.as_ref())?;
+    let vars = augmented_env(ws.as_ref()).ok_or("env: environment")?;
     let mut args = vec!["env".to_string()];
     args.extend(inv.args.iter().cloned());
     log_native(&args);
     if let Some((cmd, rest)) = inv.args.split_first() {
-        return Some(spawn_with_env(cmd, rest, &vars));
+        return Ok(spawn_with_env(cmd, rest, &vars));
     }
     let mut out = String::new();
     for (k, v) in &vars {
@@ -2426,7 +2465,7 @@ fn lake_env(inv: &Invocation) -> Option<i32> {
     }
     use std::io::Write;
     let _ = std::io::stdout().lock().write_all(out.as_bytes());
-    Some(0)
+    Ok(0)
 }
 
 /// Runs `cmd` with `rest` under Lake's augmented environment `vars` (`Lake.env`: each variable set,
