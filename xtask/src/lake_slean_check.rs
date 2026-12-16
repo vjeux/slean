@@ -5920,6 +5920,62 @@ pub fn run(args: &Args) -> Result<(), String> {
         ft_wrong.is_empty(),
         ft_wrong.join("\n\n"),
     );
+    // 77. `setup-file` verbosely, natively (spec 031 FR82): every job, and the setup job with its
+    // `file identified as module` for a workspace module (none for a file outside it), building and
+    // then replaying the imports, the option before or after the command. Each natively
+    // (`SLEAN_LOG`), with stock Lake's output and exit code.
+    let sv = scratch.join("setup-verbose");
+    let _ = std::fs::remove_dir_all(&sv);
+    let mut sv_wrong = Vec::new();
+    let sv_log = sv.join("native.log");
+    let sv_log_arg = format!("lake-native={}", sv_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = sv.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("Lib").join("A.lean"), "def a := 1\n")?;
+        self::write(&d.join("Lib.lean"), "import Lib.A\ndef b := a\n")?;
+        self::write(&d.join("Ext.lean"), "import Lib\n")?;
+    }
+    let (svn, svo) = (sv.join("n"), sv.join("o"));
+    for args in [
+        vec!["-v", "setup-file", "Lib.lean"],
+        vec!["-v", "setup-file", "Ext.lean"],
+        vec!["setup-file", "Ext.lean", "-v"],
+    ] {
+        let _ = std::fs::remove_file(&sv_log);
+        let rn = run_in(
+            &svn,
+            &lake,
+            &args,
+            &[native_env[0], ("SLEAN_LOG", sv_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&sv_log).unwrap_or_default();
+        let ro = run_in(&svo, &lake, &args, &[native_env[0], REFERENCE])?;
+        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        let rn = Outcome {
+            code: rn.code,
+            out: rn.out.replace(".slean", ".olean"),
+            err: rn.err.replace(".slean", ".olean"),
+        };
+        let (rn, ro) = (without_durations(&rn, &svn), without_durations(&ro, &svo));
+        if rn != ro || !how.contains("native:") {
+            sv_wrong.push(format!(
+                "lake {}: natively {rn:?} ({}), stock Lake {ro:?}",
+                args.join(" "),
+                how.trim()
+            ));
+        }
+    }
+    step(
+        77,
+        "setup-file verbosely, natively, as stock Lake (FR82)",
+        sv_wrong.is_empty(),
+        sv_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

@@ -2640,10 +2640,8 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     {
         return Err("option -f".into());
     }
-    // Verbose adds `file identified as module` and every job; a terminal gets ANSI progress.
-    if inv.opts.verbose {
-        return Err("option -v".into());
-    }
+    // (spec 031 FR82: verbosely, every job and the setup job's `file identified as module`; a
+    // terminal gets ANSI progress.)
     {
         use std::io::IsTerminal;
         if std::io::stderr().is_terminal() {
@@ -2870,7 +2868,7 @@ fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation)
         jobs: lake_jobs(&env_var),
         rehash: inv.opts.rehash,
         no_build: inv.opts.no_build,
-        verbose: false,
+        verbose: inv.opts.verbose,
         quiet: inv.opts.quiet,
         dry_run: false,
         silent: false,

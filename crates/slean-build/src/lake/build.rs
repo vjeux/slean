@@ -3766,6 +3766,18 @@ impl Plan {
                     &format!("✖ [{n}/{n}] Running {caption}\n{identified}error: {msg}\n"),
                 );
                 report.logged_failures.push(caption);
+            } else if setup.is_ok() && opts.lake_output && opts.verbose && report.ok() {
+                // spec 031 FR82: verbosely, the setup job is shown, with `setupServerModule`'s
+                // `logVerbose` for a workspace module.
+                let n = self.lake_job_count();
+                let out = match &e.module {
+                    Some((_, _, m)) => format!(
+                        "ℹ [{n}/{n}] Ran setup-file {}\ntrace: file identified as module: {m}\n",
+                        e.given
+                    ),
+                    None => format!("✔ [{n}/{n}] Ran setup-file {}\n", e.given),
+                };
+                lake_write(opts, &out);
             }
             *setup_out = Some(setup);
         }
