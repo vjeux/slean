@@ -51,20 +51,14 @@ const THIN_ENTRY: &str = "slean_thin_entry";
 /// A thin DLL's own `slean_lib_main`, which jumps to the main DLL's.
 const THIN_MAIN: &str = "slean_thin_main";
 
-/// Whether a program compiled against Lean may import `name` from the library: Lean's compiled
-/// functions and data (`l_`, and `lp_` for a package's), the runtime's C ABI, and the module
-/// initializers.
+/// Whether a program compiled against Lean, or a shim compiled for it, may import `name` from the
+/// library.
 pub fn exportable(name: &str) -> bool {
-    [
-        "l_",
-        "lp_",
-        "lean_",
-        "initialize_",
-        "runtime_initialize_",
-        "meta_initialize_",
-    ]
-    .iter()
-    .any(|p| name.starts_with(p))
+    // Everything the symbol table holds (`build_win_symtab`'s Lean-ABI names, which a Linux
+    // library exports dynamically: Lean's compiled functions and data, `lp_` for a package's, the
+    // runtime's C ABI, the module initializers, and slean's own C entry points such as the
+    // `slean_aot_resolve` that compiled shims call), but the lookup the main DLL exports itself.
+    !name.is_empty() && !name.starts_with("slean_win_symtab")
 }
 
 /// Whether `name` must be exported by the main DLL itself: its data (a stub can only stand for a
@@ -475,9 +469,10 @@ mod tests {
         v
     }
 
-    /// spec 035 FR10: the main DLL exports the data, the C ABI and the initializers whatever the
-    /// count of functions, then functions by family (Init and the rest, Std, Lean, Lake); the
-    /// symbol table's other names are no export.
+    /// spec 035 FR10: the main DLL exports the data, the C ABI (slean's own C entry points included,
+    /// which compiled shims call) and the initializers whatever the count of functions, then
+    /// functions by family (Init and the rest, Std, Lean, Lake); the lookup is exported by its own
+    /// object, not by the plan.
     #[test]
     fn the_main_dll_exports_data_abi_and_initializers_first() {
         let table = names(&[
@@ -489,6 +484,7 @@ mod tests {
             "lean_alloc_small",
             "initialize_Init_Prelude",
             "slean_win_symtab_lookup",
+            "slean_aot_resolve",
             "l___private_Lean_Elab_0__foo",
         ]);
         let data: BTreeSet<String> = ["l_Lean_instInhabited".to_string()].into();
@@ -501,6 +497,7 @@ mod tests {
                 "initialize_Init_Prelude",
                 "l_Lean_instInhabited",
                 "lean_alloc_small",
+                "slean_aot_resolve",
                 "l_List_map",
                 "l_Std_HashMap_insert",
                 "l_Lean_Meta_run",

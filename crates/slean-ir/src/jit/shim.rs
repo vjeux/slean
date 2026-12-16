@@ -202,7 +202,7 @@ pub fn build(
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let undefined = undefined_symbols(plugin)?;
     let what = plugin.display().to_string();
-    build_for(&undefined, &what, search_path, cache, has, key, false)
+    build_for(&undefined, &what, search_path, cache, has, key, None)
 }
 
 /// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
@@ -227,10 +227,40 @@ pub fn exe_shim_link_args(file: &str, init: &str) -> Vec<String> {
     }
 }
 
+/// spec 035 FR10 on Windows: the linker arguments of an executable's shim DLL `file` (in `cache`)
+/// whose module initializer is `init`: a module definition naming the DLL (whose link writes a
+/// temporary file) and exporting the initializer also as [`EXE_SHIM_INIT`] (lld's MinGW driver has
+/// no `--defsym`), and its import library, written beside it ([`import_library`]), which the
+/// executable links.
+pub fn exe_shim_windows_args(cache: &Path, file: &str, init: &str) -> Result<Vec<String>, String> {
+    let def = cache.join(format!("{file}.def"));
+    std::fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    std::fs::write(
+        &def,
+        format!("LIBRARY {file}\nEXPORTS\n  {EXE_SHIM_INIT} = {init}\n"),
+    )
+    .map_err(|e| format!("{}: {e}", def.display()))?;
+    Ok(vec![
+        def.display().to_string(),
+        format!(
+            "-Wl,--out-implib,{}",
+            import_library(&cache.join(file)).display()
+        ),
+    ])
+}
+
+/// The import library of the DLL `dll` (spec 035 FR10 on Windows): `<dll>.a` beside it.
+pub fn import_library(dll: &Path) -> PathBuf {
+    let mut name = dll.file_name().unwrap_or_default().to_os_string();
+    name.push(".a");
+    dll.with_file_name(name)
+}
+
 /// spec 035 FR10: the shim of an executable whose objects import the symbols `undefined` (`what`
-/// names it in errors), linked against slean's `libleanshared` (whose symbols `has` accepts): as
-/// [`build`]'s, but its SONAME its file name (the executable needs it by that name, beside it) and
-/// its module initializer also exported as [`EXE_SHIM_INIT`].
+/// names it in errors), linked against slean's `libleanshared` (whose symbols `has` accepts; on
+/// Windows through the import libraries `link` names): as [`build`]'s, but its SONAME its file
+/// name (the executable needs it by that name, beside it) and its module initializer also exported
+/// as [`EXE_SHIM_INIT`].
 pub fn build_exe_shim(
     undefined: &[String],
     what: &str,
@@ -238,11 +268,13 @@ pub fn build_exe_shim(
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
     key: &crate::jit::seal::Key,
+    link: &[String],
 ) -> Result<Option<(PathBuf, Name)>, String> {
-    build_for(undefined, what, search_path, cache, has, key, true)
+    build_for(undefined, what, search_path, cache, has, key, Some(link))
 }
 
-/// [`build`] and [`build_exe_shim`]: the shim of the imports `undefined`.
+/// [`build`] and [`build_exe_shim`] (`exe`: an executable's, with these linker arguments): the shim
+/// of the imports `undefined`.
 fn build_for(
     undefined: &[String],
     what: &str,
@@ -250,9 +282,9 @@ fn build_for(
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
     key: &crate::jit::seal::Key,
-    exe: bool,
+    exe: Option<&[String]>,
 ) -> Result<Option<(PathBuf, Name)>, String> {
-    let prefix = if exe {
+    let prefix = if exe.is_some() {
         "SleanExeShim"
     } else {
         "SleanPluginShim"
@@ -262,19 +294,30 @@ fn build_for(
     };
     let lib = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
     // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
-    // rebuilt over.
-    if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
+    // rebuilt over. An executable's on Windows also needs its import library.
+    if lib.exists()
+        && crate::jit::seal::verify_with(key, &lib).is_ok()
+        && (exe.is_none() || !cfg!(windows) || import_library(&lib).is_file())
+    {
         return Ok(Some((lib, name)));
     }
     let pid = std::process::id();
     let dir = cache.join(format!("{name}.{pid}.d"));
     // An executable's shim (spec 035 FR10): needed by its file name, and its initializer under the
     // name slean's `lean_initialize` looks up.
-    let extra: Vec<String> = if exe {
-        let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
-        exe_shim_link_args(&format!("{name}{}", std::env::consts::DLL_SUFFIX), &init)
-    } else {
-        vec![]
+    let extra: Vec<String> = match exe {
+        Some(link) => {
+            let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
+            let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
+            let mut v = if cfg!(windows) {
+                exe_shim_windows_args(cache, &file, &init)?
+            } else {
+                exe_shim_link_args(&file, &init)
+            };
+            v.extend(link.iter().cloned());
+            v
+        }
+        None => vec![],
     };
     // Linked into place, sealed under `key` (spec 003 FR14).
     let built = compile_objects(undefined, what, search_path, has, &name, &dir)
@@ -645,6 +688,28 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR10 on Windows: an executable's shim DLL is named by its module definition (its
+    /// link writes a temporary file), exports its initializer also as `slean_exe_shim_initialize`
+    /// (lld's MinGW driver has no `--defsym`), and writes its import library beside it for the
+    /// executable's link.
+    #[test]
+    fn windows_exe_shims_export_their_initializer_and_write_an_import_library() {
+        let d = std::env::temp_dir().join(format!("slean-exe-shim-win-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let args =
+            exe_shim_windows_args(&d, "SleanExeShim_ab.dll", "initialize_SleanExeShim_ab").unwrap();
+        let def = std::fs::read_to_string(&args[0]).unwrap();
+        assert_eq!(
+            def,
+            "LIBRARY SleanExeShim_ab.dll\nEXPORTS\n  slean_exe_shim_initialize = \
+             initialize_SleanExeShim_ab\n"
+        );
+        let implib = import_library(&d.join("SleanExeShim_ab.dll"));
+        assert_eq!(implib, d.join("SleanExeShim_ab.dll.a"));
+        assert_eq!(args[1], format!("-Wl,--out-implib,{}", implib.display()));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 015 FR18: a toolchain whose `lib/lean` holds a core store and no `.ir` files (a
     /// release, spec 035 FR8) has its modules' IR written once into the cache, byte for byte the

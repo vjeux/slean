@@ -140,17 +140,6 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         .iter()
         .any(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
     {
-        if cfg!(windows) {
-            let missing: Vec<&String> = needed
-                .iter()
-                .filter(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
-                .take(8)
-                .collect();
-            return Err(format!(
-                "spec 035 FR10: the program calls functions slean's DLLs do not export \
-                 ({missing:?}...), which needs a shim, and Windows builds none yet"
-            ));
-        }
         let exe = output(args).ok_or("spec 035 FR10: a link that needs a shim names no output")?;
         let exe_dir = match exe.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
@@ -166,7 +155,14 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             .into_iter()
             .chain([lib_dir.clone()])
             .collect();
-        let built = crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key)?;
+        // On Windows the shim links against slean's DLLs through their import libraries.
+        let link = if cfg!(windows) {
+            shared_link_flags(&lib_dir.display().to_string(), true)
+        } else {
+            vec![]
+        };
+        let built =
+            crate::jit::shim::build_exe_shim(&needed, &what, &search, &cache, &has, &key, &link)?;
         if let Some((shim, name)) = built {
             let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
             std::fs::create_dir_all(&exe_dir).map_err(|e| format!("{}: {e}", exe_dir.display()))?;
@@ -182,6 +178,14 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
                     dst.display().to_string(),
                     "-Wl,-rpath,@loader_path".to_string(),
                 ]);
+            } else if cfg!(windows) {
+                // the shim's import library, written beside the cached shim; Windows finds the
+                // DLL beside the executable
+                out.push(
+                    crate::jit::shim::import_library(&shim)
+                        .display()
+                        .to_string(),
+                );
             } else {
                 out.extend([
                     "-L".to_string(),
