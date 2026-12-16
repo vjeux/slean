@@ -623,6 +623,20 @@ pub fn probe_file(ws: &Path) -> Option<PathBuf> {
     found.into_iter().next()
 }
 
+/// FR9: the files a no-op rebuild created, changed or deleted, from the tree's listings before and
+/// after it.
+fn noop_changes(
+    before: &BTreeMap<String, compare::Stamp>,
+    after: &BTreeMap<String, compare::Stamp>,
+) -> Vec<String> {
+    after
+        .iter()
+        .filter(|(k, v)| before.get(*k) != Some(*v))
+        .map(|(k, _)| k.clone())
+        .chain(before.keys().filter(|k| !after.contains_key(*k)).cloned())
+        .collect()
+}
+
 /// What a build needs besides the package.
 pub struct BuildSetup<'a> {
     pub cache: &'a Path,
@@ -796,28 +810,36 @@ pub fn build_side(
         std::fs::read_to_string(&stderr).unwrap_or_default()
     );
     let log = compare::normalize_log(&text, &reps);
-    // FR9: a successful build is followed by a no-op rebuild in the same tree, which measures what
-    // Lake itself costs (loading, planning, checking every trace) and must write nothing.
+    // FR9: a successful build is followed by two no-op rebuilds in the same tree, which must write
+    // nothing; the second measures what Lake itself costs (loading, planning, checking every
+    // trace), the first having done what a process does once after a build (slean saves its
+    // import images then, in the background: spec 011 FR15).
     let noop = if o.exit == Exit::Code(0) {
-        let before = compare::listing(&work)?;
-        let nout = b.logs.join(format!("{}-{}.noop.stdout", b.side, b.round));
-        let nerr = b.logs.join(format!("{}-{}.noop.stderr", b.side, b.round));
-        let n = process::run_split(&spec, &nout, &nerr)?;
-        let after = compare::listing(&work)?;
-        let mut changed: Vec<String> = after
-            .iter()
-            .filter(|(k, v)| before.get(*k) != Some(*v))
-            .map(|(k, _)| k.clone())
-            .chain(before.keys().filter(|k| !after.contains_key(*k)).cloned())
-            .collect();
+        let mut changed: Vec<String> = Vec::new();
+        let mut first_exit = None;
+        let mut last = None;
+        for (i, what) in ["noop-first", "noop"].into_iter().enumerate() {
+            let before = compare::listing(&work)?;
+            let nout = b.logs.join(format!("{}-{}.{what}.stdout", b.side, b.round));
+            let nerr = b.logs.join(format!("{}-{}.{what}.stderr", b.side, b.round));
+            let n = process::run_split(&spec, &nout, &nerr)?;
+            let after = compare::listing(&work)?;
+            changed.extend(noop_changes(&before, &after));
+            if i == 0 {
+                first_exit = Some(n.exit);
+            }
+            last = Some((n, nout, nerr));
+        }
         changed.sort();
+        changed.dedup();
+        let (n, nout, nerr) = last.expect("two no-op rebuilds");
         let ntext = format!(
             "{}\n{}",
             std::fs::read_to_string(&nout).unwrap_or_default(),
             std::fs::read_to_string(&nerr).unwrap_or_default()
         );
         Some(NoopRun {
-            exit: n.exit,
+            exit: first_exit.filter(|e| *e != Exit::Code(0)).unwrap_or(n.exit),
             usage: n.usage,
             jobs: compare::normalize_log(&ntext, &reps).jobs,
             changed,
@@ -1210,6 +1232,24 @@ mod replacement_tests {
 #[cfg(test)]
 mod reuse_tests {
     use super::*;
+
+    /// spec 041 FR9: a no-op rebuild's changes are the files it created, changed or deleted, which
+    /// both no-op rebuilds (the first, then the measured one) must leave empty.
+    #[test]
+    fn noop_changes_are_the_files_created_changed_or_deleted() {
+        let listing = |entries: &[(&str, compare::Stamp)]| {
+            entries
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let before = listing(&[("a", (1, 1)), ("b", (2, 2)), ("c", (3, 3))]);
+        assert!(noop_changes(&before, &before).is_empty());
+        let after = listing(&[("a", (1, 1)), ("b", (2, 9)), ("d", (4, 4))]);
+        let mut changed = noop_changes(&before, &after);
+        changed.sort();
+        assert_eq!(changed, ["b", "c", "d"]);
+    }
 
     /// spec 031 FR85: the probed module is the root package's module built last (its newest
     /// trace), at its source beside the workspace's root, else under a library's own source
