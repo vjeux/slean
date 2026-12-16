@@ -2002,6 +2002,18 @@ pub enum TraceResult { Success, Failure, Error }
         assert!(e.contains("Lean.TraceResult: in the IR"), "{e}");
         let renamed = file.replace("Failure, Error", "Failed, Error");
         assert!(verify_text("Lean.Message", view, &renamed, "message.rs").is_err());
+        // A constructor's `fn = name` and rustfmt's trailing comma in generic arguments are no
+        // difference.
+        let laid_out = file
+            .replace(
+                "Success, Failure",
+                "#[lean(\"success\", fn = succeeded)] Success, Failure",
+            )
+            .replace(
+                "crate::Option<crate::Boxed<TraceResult>>",
+                "crate::Option<crate::Boxed<TraceResult,>,>",
+            );
+        verify_text("Lean.Message", view, &laid_out, "message.rs").unwrap();
     }
 
     /// spec 016 FR68: a migrated module names its own items without its path, but its child
@@ -2061,6 +2073,9 @@ fn norm_ty(t: &Type, pre: &str) -> String {
         .filter(|c| !c.is_whitespace())
         .collect::<String>()
         .replace(&p, "")
+        // rustfmt's trailing comma in generic arguments laid out over lines.
+        .replace(",>", ">")
+        .replace(",)", ")")
 }
 
 fn field_descs(fields: &[DslField], pre: &str) -> Vec<FieldDesc> {
@@ -2207,9 +2222,13 @@ fn written_field(attrs: &[Attribute], ident: &str) -> Result<(String, Option<Str
                 if input.peek(LitStr) {
                     lean = Some(input.parse::<LitStr>()?.value());
                 } else {
-                    let _k: Ident = input.parse()?;
+                    // `scalar = u8`, or a constructor's `fn = name`.
+                    let k = <Ident as syn::ext::IdentExt>::parse_any(input)?;
                     input.parse::<Token![=]>()?;
-                    scalar = Some(input.parse::<Ident>()?.to_string());
+                    let v: Ident = input.parse()?;
+                    if k == "scalar" {
+                        scalar = Some(v.to_string());
+                    }
                 }
                 if !input.is_empty() {
                     input.parse::<Token![,]>()?;
