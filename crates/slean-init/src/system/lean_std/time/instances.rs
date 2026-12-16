@@ -519,3 +519,80 @@ pub fn date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
 pub fn inst_inhabited_date_time_private_1_lam_0(_unit: Obj) -> Obj {
     crate::gen_constants::c_l_std_time_instinhabitedplaindatetime_default()
 }
+
+/// `Duration.toNanoseconds y` as a `Nanosecond.Offset` (a unit value is its `Int`).
+fn duration_nanos_offset(y: &Obj) -> lean_types::lean_std::time::internal::unit_val::UnitVal {
+    lean_types::lean_std::time::internal::unit_val::UnitVal::from_obj(duration_nanos(y).into_obj())
+}
+
+/// `instance : HAdd DateTime Duration DateTime`'s `hAdd x y := x.addNanoseconds y.toNanoseconds`
+/// (DateTime.lean).
+pub fn date_time_inst_hadd_duration_lam_0(x: Obj, y: &Obj) -> Obj {
+    use lean_types::lean_std::time::date_time::DateTime;
+    super::calendar::date_time_add_nanoseconds(DateTime::from_obj(x), &duration_nanos_offset(y))
+        .into_obj()
+}
+
+/// `instance : HSub DateTime Duration DateTime`'s `hSub x y := x.subNanoseconds y.toNanoseconds`
+/// (DateTime.lean; `instHSubDuration_1`, after `HSub DateTime DateTime Duration`).
+pub fn date_time_inst_hsub_duration_1_lam_0(x: Obj, y: &Obj) -> Obj {
+    use lean_types::lean_std::time::date_time::DateTime;
+    super::calendar::date_time_sub_nanoseconds(DateTime::from_obj(x), &duration_nanos_offset(y))
+        .into_obj()
+}
+
+/// `instance : HAdd PlainDateTime Duration PlainDateTime`'s `hAdd x y := addNanoseconds x
+/// y.toNanoseconds` (DateTime/PlainDateTime.lean).
+pub fn plain_date_time_inst_hadd_duration_lam_0(x: Obj, y: &Obj) -> Obj {
+    use lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+    super::calendar::plain_date_time_add_nanoseconds(
+        PlainDateTime::from_obj(x),
+        &duration_nanos_offset(y),
+    )
+    .into_obj()
+}
+
+/// `instance : HSub PlainDateTime PlainDateTime Duration`'s `hSub x y := x.toWallTime -
+/// y.toWallTime` (DateTime/PlainDateTime.lean).
+pub fn plain_date_time_inst_hsub_duration_lam_0(x: Obj, y: Obj) -> Obj {
+    use lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
+    let wall = |o: Obj| super::date_time::plain_date_time_to_wall(&PlainDateTime::from_obj(o));
+    let d = wall(x) - wall(y);
+    let b = i128::from(BILLION);
+    let n = Int::from_i64((d / b) as i64)
+        .mul(&Int::from_i64(BILLION))
+        .add(&Int::from_i64((d % b) as i64));
+    duration_of_nanos(n)
+}
+
+/// `instance : ToString Duration` (Duration.lean): the sign, the seconds, the nanoseconds after a
+/// point (nine digits, `leftPad`) unless they are zero, then `s`.
+pub fn inst_to_string_duration_lam_0(s: Obj) -> Obj {
+    use std::cmp::Ordering;
+    let c = s.ctor().expect("a Duration");
+    let (secs, nanos) = (int(c.field(0)).clone(), int(c.field(1)).clone());
+    let zero = Int::from_i64(0);
+    let (sign, secs, nanos) = if secs.cmp(&zero) == Ordering::Greater {
+        ("", secs, nanos)
+    } else if secs.cmp(&zero) == Ordering::Less || nanos.cmp(&zero) == Ordering::Less {
+        ("-", zero.sub(&secs), zero.sub(&nanos))
+    } else {
+        ("", secs, nanos)
+    };
+    let mut out = format!("{sign}{}", secs.to_string());
+    if int(c.field(1)).cmp(&zero) != Ordering::Equal {
+        let digits = nanos.to_string();
+        out.push('.');
+        out.push_str(&"0".repeat(9usize.saturating_sub(digits.chars().count())));
+        out.push_str(&digits);
+    }
+    out.push('s');
+    LString::new(&out).into_obj()
+}
+
+/// `instance : Repr Duration`'s `reprPrec s := reprPrec (toString s)` (Duration.lean;
+/// `instReprDuration_1`): the string's `Repr`, its quoted text.
+pub fn inst_repr_duration_1_lam_0(s: Obj, _prec: &Obj) -> Obj {
+    let text = LString::from_obj(inst_to_string_duration_lam_0(s));
+    Format::text(crate::core_data::init::data::repr::string_quote(text)).into_obj()
+}

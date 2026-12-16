@@ -490,3 +490,19 @@ mod tests {
         assert_eq!(reason(&toks[1]).and_then(|r| r.unbox()), Some(1));
     }
 }
+
+/// `instance : ToString CancellationReason` (Std/Sync/CancellationToken.lean): `deadline`,
+/// `shutdown`, `cancel`, or `custom("<msg>")` (the nullary constructors are the scalars 0 to 2,
+/// `custom` constructor 3).
+pub fn inst_to_string_cancellation_reason_lam_0(r: &Obj) -> Obj {
+    let s = match r.unbox() {
+        Some(0) => "deadline".to_owned(),
+        Some(1) => "shutdown".to_owned(),
+        Some(2) => "cancel".to_owned(),
+        _ => {
+            let msg = lean_obj::LString::cast_ref(r.ctor().expect("custom").field(0));
+            format!("custom(\"{}\")", msg.as_str())
+        }
+    };
+    lean_obj::LString::new(&s).into_obj()
+}
