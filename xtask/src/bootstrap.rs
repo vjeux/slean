@@ -1,26 +1,24 @@
-//! `cargo xtask bootstrap` (spec 002 FR31): whether slean bootstraps with no stage0. B0 (slean
-//! with no Lean-generated C and no IR compiled from the release) builds Lean's library from source
-//! with no module file of the release in sight; B1 (slean whose cold tail is compiled from that
-//! library's IR) builds the library again; and the two libraries are the same. Each step either
-//! runs or names the piece it is missing, and the command fails unless every step ran and the
-//! libraries agree.
+//! `cargo xtask bootstrap` (spec 002 FR31): whether slean bootstraps with no stage0. slean is
+//! built by cargo with no compiled Lean code of any kind (spec 002 FR28-FR30: neither C nor `.ir`
+//! of Lean, Lake, Init or Std); it builds Lean's library from raw sources in a toolchain holding
+//! no module file; and a second clean build reproduces every module. Each step either runs or
+//! names the piece it is missing, and the command fails unless every step ran.
 
 use crate::util::{self, Args};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
-    "  bootstrap [--out DIR] [--b0 TOOLCHAIN] [--library-src DIR] [--lean-version V] [--jobs N]
-      spec 002 FR31: the stage0-free bootstrap end to end, naming the first missing piece:
-      (1) B0, slean with no Lean-generated C and no IR compiled from the release, built with
-      `xtask slean` then `xtask link-check --init-std --b0` (spec 002 FR30's run-time resolver);
-      --b0 DIR names a toolchain to stand in for it instead, reported as missing; (2) B0 builds Lean's library from
-      source (--library-src, default the version's pinned sources) in a copy of its toolchain whose
-      lib/lean holds no module file; (3) B1, `xtask slean --cold-tail --cold-tail-ir-from` that
-      library (rebuilding target/slean-toolchain); (4) B1 builds the library again in a copy of its
-      toolchain with no module file, each module's .slean the same as step 2's. Works in DIR
-      (default target/bootstrap); fails unless every step ran and the libraries agree. Two builds
-      agree when each module's .slean is the same or holds the same module but for theorem proofs
-      (spec 001 DEC-7). --compare A B compares two builds' lib/lean only.
+    "  bootstrap [--out DIR] [--library-src DIR] [--lean-version V] [--jobs N] | --compare A B
+      spec 002 FR31: the stage0-free bootstrap end to end, naming each missing piece: (1) slean
+      built by cargo (`xtask slean`) and linked with no compiled Lean code (C or `.ir`) of Lean,
+      Lake, Init or Std: `xtask link-check --init-std` must leave no symbol unresolved (else the
+      count, by owner, of what Rust still reaches in compiled Lean: target/link-check/unresolved.tsv);
+      (2) that slean builds Lean's library (Init, Std, Lean, Lake) from raw sources
+      (--library-src, default the version's pinned sources) in a copy of its toolchain whose
+      lib/lean holds no .olean, .slean or .ir file; (3) a second clean build, in another such copy,
+      reproduces every module: each module's .slean the same, or the same module but for theorem
+      proofs (spec 001 DEC-7, slean_olean::equiv). Works in DIR (default target/bootstrap); fails
+      unless every step ran. --compare A B compares two builds' lib/lean only.
 ";
 
 /// A step's outcome, for the report.
@@ -34,24 +32,10 @@ enum Step {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
         args,
-        &[
-            "out",
-            "b0",
-            "library-src",
-            "lean-version",
-            "jobs",
-            "compare",
-        ],
+        &["out", "library-src", "lean-version", "jobs", "compare"],
     )?;
-    args.check(&[
-        "out",
-        "b0",
-        "library-src",
-        "lean-version",
-        "jobs",
-        "compare",
-    ])?;
-    // --compare A B: only the fixpoint's comparison, of two library builds' lib/lean.
+    args.check(&["out", "library-src", "lean-version", "jobs", "compare"])?;
+    // --compare A B: only step 3's comparison, of two library builds' lib/lean.
     if let Some(a) = args.value("compare") {
         let b = args
             .positional
@@ -79,68 +63,37 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(d) => PathBuf::from(d),
         None => crate::lean_src::ensure(minor)?.join("src"),
     };
-    let mut steps: Vec<(&str, Step)> = Vec::new();
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let jobs = util::jobs(&args).to_string();
+    let mut steps: Vec<(&str, Step)> = vec![];
 
-    // (1) B0: slean linked with no Init/Std C and no cold tail, its unported Init/Std functions
-    // resolved at run time from IR (spec 002 FR30's resolver: `xtask link-check --init-std --b0`,
-    // perf-jit's). `--b0 DIR` names a toolchain to stand in for it instead.
-    let b0 = match args.value("b0") {
-        Some(d) => {
-            let d = PathBuf::from(d);
+    // (1) slean, built by cargo, and whether it is pure Rust.
+    if let Err(e) = run_xtask(&root, &["slean", "--jobs", &jobs], &out.join("slean.log")) {
+        steps.push(("slean", Step::Failed(e)));
+        return report(&steps);
+    }
+    steps.push(("pure Rust", pure_rust(&root, &out, &jobs)?));
+    let tc = root.join("target/slean-toolchain");
+
+    // (2) The library from raw sources, in a copy of the toolchain with no module file.
+    let first = out.join("library-1");
+    let tc1 = out.join("toolchain");
+    let removed = empty_toolchain(&tc, &tc1)?;
+    eprintln!(
+        "bootstrap: {} copied without its {removed} module files",
+        tc1.display()
+    );
+    let library = match crate::library_src::build_and_install(&tc1, &src, &first, &[]) {
+        Ok(b) => {
             steps.push((
-                "B0",
-                Step::Missing(format!(
-                    "a B0 of this tree (`xtask link-check --init-std --b0`): stood in for by {}",
-                    d.display()
+                "library",
+                Step::Ran(format!(
+                    "{} modules from {} in {:.0} s",
+                    b.modules,
+                    src.display(),
+                    b.seconds
                 )),
             ));
-            d
-        }
-        None => match build_b0(&root, &out, util::jobs(&args)) {
-            Ok(d) => {
-                steps.push((
-                    "B0",
-                    Step::Ran(format!(
-                        "slean with no Init/Std C and no cold tail ({})",
-                        d.display()
-                    )),
-                ));
-                d
-            }
-            Err(e) => {
-                steps.push(("B0", Step::Failed(e)));
-                return report(&steps);
-            }
-        },
-    };
-    if !b0.join("bin/lean").is_file() {
-        return Err(format!("bootstrap: {}: no bin/lean", b0.display()));
-    }
-    // (1b) The closure, measured: B0 builds the library with the release's IR as its resolver's
-    // fallback (`SLEAN_INTERNAL_B0_IR`, never imports) and logs every symbol it resolves or fills
-    // (`SLEAN_LOG=b0-resolve=`); those first needed before their module's `.slean` was written are
-    // what the lanes still owe (functions and data alike, `xtask link-check --hits --built`).
-    if args.value("b0").is_none() {
-        steps.push(("closure", measure_closure(&root, &out, &b0, &src, minor)?));
-    }
-
-    // (2) The library from source, by B0, with no module file of the release in its lib/lean.
-    let tc = out.join("toolchain");
-    let skipped = empty_toolchain(&b0, &tc)?;
-    eprintln!(
-        "bootstrap: {} copied without its {skipped} module files",
-        tc.display()
-    );
-    let first = out.join("library-1");
-    let library = match crate::library_src::build_and_install(&tc, &src, &first, &[]) {
-        Ok(b) => {
-            let s = format!(
-                "{} modules built from {} in {:.0} s, no release module file in sight",
-                b.modules,
-                src.display(),
-                b.seconds
-            );
-            steps.push(("library", Step::Ran(s)));
             true
         }
         Err(e) => {
@@ -149,70 +102,32 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
 
-    // (3) B1: slean whose cold tail is compiled from that library's IR (its `.slean` files, read
-    // through slean-ir's `slean_ir_dir`), linked by `xtask slean` into target/slean-toolchain.
-    let built = first.join("build/lib/lean");
-    let mut b1: Option<PathBuf> = None;
-    if library {
-        let log = out.join("b1.log");
-        let file = std::fs::File::create(&log).map_err(|e| format!("{}: {e}", log.display()))?;
-        let status =
-            std::process::Command::new(std::env::current_exe().map_err(|e| format!("xtask: {e}"))?)
-                .args(["slean", "--jobs", &util::jobs(&args).to_string()])
-                .args(["--cold-tail", "--cold-tail-ir-from"])
-                .arg(&built)
-                .current_dir(&root)
-                .stdout(file.try_clone().map_err(|e| e.to_string())?)
-                .stderr(file)
-                .status()
-                .map_err(|e| format!("xtask slean: {e}"))?;
-        if status.success() {
-            let tc1 = out.join("toolchain-b1");
-            empty_toolchain(&root.join("target/slean-toolchain"), &tc1)?;
-            steps.push((
-                "B1",
-                Step::Ran(format!(
-                    "the cold tail compiled from {} ({})",
-                    built.display(),
-                    tc1.display()
-                )),
-            ));
-            b1 = Some(tc1);
-        } else {
-            steps.push((
-                "B1",
-                Step::Failed(format!(
-                    "`xtask slean --cold-tail --cold-tail-ir-from {}` ({status}; {})",
-                    built.display(),
-                    log.display()
-                )),
-            ));
-        }
-    }
-
-    // (4) The library again, by B1 in its own toolchain with no module file (by B0's toolchain,
-    // which holds the first library, when B1 could not be built), each module's `.slean` the same
-    // as the first build's.
+    // (3) A second clean build reproduces every module.
     if library {
         let second = out.join("library-2");
-        let by = b1.as_deref().unwrap_or(&tc);
-        let who = if b1.is_some() { "B1" } else { "B0" };
-        match crate::library_src::build_and_install(by, &src, &second, &[]) {
+        let tc2 = out.join("toolchain-2");
+        empty_toolchain(&tc, &tc2)?;
+        match crate::library_src::build_and_install(&tc2, &src, &second, &[]) {
             Ok(_) => {
-                let c = compare_libraries(&built, &second.join("build/lib/lean"))?;
+                let c = compare_libraries(
+                    &first.join("build/lib/lean"),
+                    &second.join("build/lib/lean"),
+                )?;
+                for m in &c.differ {
+                    eprintln!("bootstrap: {m} differs");
+                }
                 steps.push((
-                    "fixpoint",
+                    "reproduced",
                     if c.differ.is_empty() && c.only_first.is_empty() && c.only_second.is_empty() {
-                        Step::Ran(format!("{who}'s library: {}", c.describe()))
+                        Step::Ran(c.describe())
                     } else {
-                        Step::Failed(format!("{who}'s library: {}", c.describe()))
+                        Step::Failed(c.describe())
                     },
                 ));
             }
-            Err(e) => steps.push(("fixpoint", Step::Failed(format!("{who}'s library: {e}")))),
+            Err(e) => steps.push(("reproduced", Step::Failed(e))),
         }
     }
-
     report(&steps)
 }
 
@@ -240,118 +155,76 @@ fn report(steps: &[(&str, Step)]) -> Result<(), String> {
     }
 }
 
-/// `xtask bootstrap`'s step 1b (see `run`): the declarations B0 needed before their module was
-/// built, measured on a library build whose resolver falls back on the release's IR.
-fn measure_closure(
-    root: &Path,
-    out: &Path,
-    b0: &Path,
-    src: &Path,
-    minor: slean_version::LeanMinor,
-) -> Result<Step, String> {
-    let Some(release) = crate::stdlib::official_toolchain_for(minor) else {
-        return Ok(Step::Missing(
-            "the release's toolchain, whose IR the measuring build falls back on".into(),
-        ));
-    };
-    let tc = out.join("toolchain-measure");
-    empty_toolchain(b0, &tc)?;
-    let log = out.join("b0-resolve");
-    let _ = std::fs::remove_file(&log);
-    let lib0 = out.join("library-0");
-    let env = [
-        (
-            "SLEAN_INTERNAL_B0_IR",
-            release.join("lib/lean").into_os_string(),
-        ),
-        ("SLEAN_LOG", format!("b0-resolve={}", log.display()).into()),
-    ];
-    if let Err(e) = crate::library_src::build_and_install(&tc, src, &lib0, &env) {
-        return Ok(Step::Failed(format!(
-            "B0 could not build the library even with the release's IR to fall back on: {e}"
-        )));
-    }
-    let built = lib0.join("build/lib/lean");
-    let status =
-        std::process::Command::new(std::env::current_exe().map_err(|e| format!("xtask: {e}"))?)
-            .args(["link-check", "--hits"])
-            .arg(&log)
-            .arg("--built")
-            .arg(&built)
-            .current_dir(root)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .map_err(|e| format!("xtask link-check: {e}"))?;
-    if !status.success() {
-        return Ok(Step::Failed(format!(
-            "`xtask link-check --hits {}` ({status})",
-            log.display()
-        )));
-    }
-    let tsv = root.join("target/link-check/bootstrap.tsv");
-    let rows: Vec<String> = std::fs::read_to_string(&tsv)
-        .map_err(|e| format!("{}: {e}", tsv.display()))?
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(|l| l.split('\t').skip(1).collect::<Vec<_>>().join(" "))
-        .collect();
-    Ok(if rows.is_empty() {
-        Step::Ran("no declaration is needed before its module is built".into())
+/// Runs `xtask <args>` in the repository, its output in `log`.
+fn run_xtask(root: &Path, args: &[&str], log: &Path) -> Result<(), String> {
+    let xtask = std::env::current_exe().map_err(|e| format!("xtask: {e}"))?;
+    let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let status = std::process::Command::new(&xtask)
+        .args(args)
+        .current_dir(root)
+        .stdout(file.try_clone().map_err(|e| e.to_string())?)
+        .stderr(file)
+        .status()
+        .map_err(|e| format!("xtask {}: {e}", args[0]))?;
+    if status.success() {
+        Ok(())
     } else {
-        Step::Missing(format!(
-            "{} declarations needed before their module is built, functions and data ({}{}; all in {})",
-            rows.len(),
-            rows.iter().take(8).cloned().collect::<Vec<_>>().join(", "),
-            if rows.len() > 8 { ", ..." } else { "" },
-            tsv.display()
+        Err(format!(
+            "`xtask {}` ({status}; {})",
+            args.join(" "),
+            log.display()
         ))
-    })
+    }
 }
 
-/// Builds B0 at `<out>/b0`: `xtask slean`, then `xtask link-check --init-std --b0 <out>/b0`, which
-/// relinks that build's `lean` with no Init/Std C and no cold tail (spec 002 FR30). Its link command
-/// comes from `cargo rustc --print=link-args`, which prints nothing for a fresh slean-cli, so
-/// slean-cli's main file is touched first.
-fn build_b0(root: &Path, out: &Path, jobs: usize) -> Result<PathBuf, String> {
-    let xtask = std::env::current_exe().map_err(|e| format!("xtask: {e}"))?;
-    let run = |args: &[&str], log: &Path| -> Result<(), String> {
-        let file = std::fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
-        let status = std::process::Command::new(&xtask)
-            .args(args)
-            .current_dir(root)
-            .stdout(file.try_clone().map_err(|e| e.to_string())?)
-            .stderr(file)
-            .status()
-            .map_err(|e| format!("xtask {}: {e}", args[0]))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!(
-                "`xtask {}` ({status}; {})",
-                args.join(" "),
-                log.display()
-            ))
-        }
-    };
-    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    run(
-        &["slean", "--jobs", &jobs.to_string()],
-        &out.join("b0-slean.log"),
-    )?;
+/// Step 1's verdict: `xtask link-check --init-std` relinks slean with no compiled Lean code of
+/// Lean, Lake, Init or Std; a clean link is pure Rust, else the unresolved count is what Rust still
+/// reaches in compiled Lean, by owner. Its link command comes from `cargo rustc
+/// --print=link-args`, which prints nothing for a fresh slean-cli, so its main file is touched
+/// first.
+fn pure_rust(root: &Path, out: &Path, jobs: &str) -> Result<Step, String> {
     let main = root.join("crates/slean-cli/src/main.rs");
     std::fs::File::options()
         .append(true)
         .open(&main)
         .and_then(|f| f.set_modified(std::time::SystemTime::now()))
         .map_err(|e| format!("{}: {e}", main.display()))?;
-    let dir = out.join("b0");
-    let d = dir.to_string_lossy().into_owned();
-    run(
-        &["link-check", "--init-std", "--b0", &d],
-        &out.join("b0.log"),
-    )?;
-    Ok(dir)
+    let log = out.join("link-check.log");
+    if let Err(e) = run_xtask(root, &["link-check", "--init-std", "--jobs", jobs], &log) {
+        return Ok(Step::Failed(e));
+    }
+    let text = std::fs::read_to_string(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+    Ok(link_check_verdict(&text))
+}
+
+/// Reads `xtask link-check --init-std`'s report: a clean link, or its unresolved count and the
+/// owners with the most.
+fn link_check_verdict(text: &str) -> Step {
+    if text.contains(": slean links without ") {
+        return Step::Ran("slean links with no compiled Lean code (C or .ir)".into());
+    }
+    let count = text
+        .lines()
+        .find_map(|l| {
+            let (_, rest) = l.split_once(": ")?;
+            let (n, tail) = rest.split_once(' ')?;
+            tail.starts_with("unresolved symbols")
+                .then(|| n.to_string())
+        })
+        .unwrap_or_else(|| "some".into());
+    let owners: Vec<String> = text
+        .lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| owner") && !l.starts_with("|---"))
+        .take(5)
+        .filter_map(|l| {
+            let cells: Vec<&str> = l.trim_matches('|').split('|').map(str::trim).collect();
+            Some(format!("{} {}", cells.first()?, cells.get(1)?))
+        })
+        .collect();
+    Step::Missing(format!(
+        "{count} symbols Rust reaches in compiled Lean ({}); all in target/link-check/unresolved.tsv",
+        owners.join(", ")
+    ))
 }
 
 /// Whether a file of a toolchain's `lib/lean` is a module's (what a library build makes or the
@@ -526,6 +399,25 @@ pub(crate) fn slean_image(path: &Path, module: &str) -> Result<slean_olean::imag
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR31: step 1 reads link-check's report: a clean link is pure Rust, otherwise the
+    /// count and its owners.
+    #[test]
+    fn the_pure_rust_step_reads_link_check() {
+        assert_eq!(
+            link_check_verdict(
+                "link-check at 1234abcd: slean links without Lean's compiled implementation"
+            ),
+            Step::Ran("slean links with no compiled Lean code (C or .ir)".into())
+        );
+        let text = "link-check at 1234abcd: 1128 unresolved symbols without Lean's compiled implementation (585 of them ...)\n\n| owner | symbols | modules | most |\n|---|--:|--:|---|\n| frontend | 322 | 132 | Init.Prelude 36 |\n| runtime | 229 | 46 | Std.Time 26 |\n";
+        assert_eq!(
+            link_check_verdict(text),
+            Step::Missing(
+                "1128 symbols Rust reaches in compiled Lean (frontend 322, runtime 229); all in target/link-check/unresolved.tsv".into()
+            )
+        );
+    }
 
     fn scratch(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("slean-bootstrap-{tag}-{}", std::process::id()));
