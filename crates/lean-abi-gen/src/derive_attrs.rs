@@ -207,6 +207,54 @@ pub const PARAMETRIC_HAND_DERIVED: &[(&str, &str, &[(&str, &str)], &str)] = &[
         ],
         "bool",
     ),
+    (
+        "Std.Tactic.BVDecide.instHashableBVBit.hash",
+        "bv_bit_hash",
+        &[(
+            "x",
+            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
+        )],
+        "u64",
+    ),
+    (
+        "Std.Tactic.BVDecide.instDecidableEqBVBit.decEq",
+        "bv_bit_dec_eq",
+        &[
+            (
+                "a",
+                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
+            ),
+            (
+                "b",
+                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit",
+            ),
+        ],
+        "bool",
+    ),
+    (
+        "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash",
+        "packed_bit_vec_hash",
+        &[(
+            "x",
+            "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
+        )],
+        "u64",
+    ),
+    (
+        "Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq",
+        "packed_bit_vec_dec_eq",
+        &[
+            (
+                "a",
+                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
+            ),
+            (
+                "b",
+                "&lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec",
+            ),
+        ],
+        "bool",
+    ),
 ];
 /// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
 /// scalar's derived default, a scalar constant (spec 016 FR36).
