@@ -849,6 +849,32 @@ fn run_exe_target(
 /// else the elan toolchain's (`ELAN_HOME` set, `ELAN` not blank: `toolchains/<toolchain>/lake/cache`
 /// of Lake's toolchain, `ELAN_TOOLCHAIN` else this Lean's), else the system cache's `lake`
 /// (`XDG_CACHE_HOME`, else `~/.cache`).
+/// `Env.lakeSystemCache?` (`addCacheDirs`): `LAKE_CACHE_DIR` when set (none when empty), else
+/// the system's (`XDG_CACHE_HOME`, else `~/.cache`, then `lake`), whatever the toolchain.
+fn lake_system_cache(env_var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    match env_var("LAKE_CACHE_DIR") {
+        Some(d) if d.is_empty() => return None,
+        Some(d) => return Some(PathBuf::from(d)),
+        None => {}
+    }
+    let cache_home = env_var("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env_var("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    Some(cache_home.join("lake"))
+}
+
+/// `Workspace.lakeCache` (`computeLakeCache`): a bootstrap root's is the system cache, any other
+/// root's the environment's (`lakeCache?`); else the root's `.lake/cache`.
+fn ws_lake_cache(ws: &Workspace) -> PathBuf {
+    let root = ws.root();
+    let env_cache = if root.config.bootstrap {
+        lake_system_cache(&env_var)
+    } else {
+        lake_env_cache(&env_var)
+    };
+    env_cache.unwrap_or_else(|| root.dir.join(".lake").join("cache"))
+}
+
 fn lake_env_cache(env_var: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     match env_var("LAKE_CACHE_DIR") {
         Some(d) if d.is_empty() => return None,
@@ -2473,7 +2499,7 @@ fn artifact_cache_writes(ws: &Workspace) -> Option<super::build::ArtCache> {
         })
         .collect();
     Some(super::build::ArtCache {
-        dir: workspace_cache_dir(&ws.root().dir),
+        dir: ws_lake_cache(ws),
         pkgs,
     })
 }
@@ -3371,10 +3397,7 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
     } else {
         sys.clone()
     };
-    // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
-    if ws.is_some_and(|w| w.root().config.bootstrap) {
-        return Err(EnvError::Lake("bootstrap root"));
-    }
+    // (A bootstrap root, Lean's own: the system cache, and no `LEAN_GITHASH`.)
     // `toJson env.pkgUrlMap |>.compress`: the names as `Name.toString` prints them, in order.
     let url_map_json = super::lean_json::compress(&serde_json::Value::Object(
         url_map
@@ -3500,10 +3523,15 @@ fn augmented_env(ws: Option<&Workspace>) -> Result<Vec<(&'static str, Option<Str
     let root = ws.map(|w| w.root());
     let (cache_dir, artifact_cache, restore_artifacts) = match root {
         // `Workspace.lakeCache` and the root package's settings under the environment's.
+        // (`computeLakeCache`: a bootstrap root's is the system cache.)
         Some(r) => (
             Some(
-                lake_cache
-                    .unwrap_or_else(|| join_rel(&join_rel(&path_str(&r.dir), ".lake"), "cache")),
+                if r.config.bootstrap {
+                    lake_system_cache(&env_var).map(|p| path_str(&p))
+                } else {
+                    lake_cache
+                }
+                .unwrap_or_else(|| join_rel(&join_rel(&path_str(&r.dir), ".lake"), "cache")),
             ),
             show_bool(env_bool("LAKE_ARTIFACT_CACHE").or(r.config.enable_artifact_cache)),
             show_bool(env_bool("LAKE_RESTORE_ARTIFACTS").or(r.config.restore_all_artifacts)),

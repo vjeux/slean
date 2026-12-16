@@ -4993,7 +4993,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         od_wrong.is_empty(),
         od_wrong.join("\n\n"),
     );
-    // 65. `LAKE_OVERRIDE_LEAN` in `lake env` (spec 031 FR26, `findInstall?`): Lean's installation
+    // 65. `LAKE_OVERRIDE_LEAN` and a bootstrap root (`computeLakeCache`: the system cache, no
+    // `LEAN_GITHASH`) in `lake env` (spec 031 FR26, `findInstall?`): Lean's installation
     // is `findLeanInstall?`'s (`LEAN_SYSROOT`, else `LEAN`'s `lean --print-prefix`), Lake's stays
     // the running one's: `LEAN`, `LEAN_SYSROOT`, `LEAN_AR`, `LEAN_CC`, `LEAN_GITHASH` (`lean
     // --githash`), `PATH` (Lake's `bin`, then Lean's) and the shared library path from Lean's, the
@@ -5011,6 +5012,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     std::fs::copy(echo, ov_sys.join("bin/lean")).map_err(|e| e.to_string())?;
     let ov_ws = ov.join("ws");
     self::write(&ov_ws.join("lakefile.toml"), "name = \"ov\"\n")?;
+    // A bootstrap root (Lean's own): the system cache, no `LEAN_GITHASH` (`computeLakeCache`).
+    self::write(
+        &ov.join("boot/lakefile.toml"),
+        "name = \"boot\"\nbootstrap = true\n",
+    )?;
     std::fs::create_dir_all(ov.join("bare")).map_err(|e| e.to_string())?;
     let ov_log = ov.join("native.log");
     let ov_log_arg = format!("lake-native={}", ov_log.to_string_lossy());
@@ -5054,6 +5060,8 @@ pub fn run(args: &Args) -> Result<(), String> {
                 ("LEAN_GITHASH", "abc"),
             ],
         ),
+        ("boot", vec![]),
+        ("boot", vec![("LAKE_CACHE_DIR", "")]),
     ] {
         let d = ov.join(dir);
         let _ = std::fs::remove_file(&ov_log);
