@@ -876,3 +876,198 @@ mod tests {
         assert_eq!((j, int(&v)), (5, -44));
     }
 }
+
+// ----- `GenericFormat.parse` (private `parser`, `DateBuilder.insert` and `DateBuilder.build`)
+
+use lean_types::lean_std::time::date_time::DateTime;
+use lean_types::lean_std::time::zoned::time_zone::{TimeZone, TimeZoneApi as _};
+
+/// The values a format's modifiers parsed (`DateBuilder`): each modifier's last value by its
+/// constructor's tag, a short zone name (`z`) apart as the abbreviation.
+struct DateBuilder {
+    slots: Vec<Option<Obj>>,
+    zabbrev: Option<Obj>,
+}
+
+impl DateBuilder {
+    fn new() -> DateBuilder {
+        DateBuilder {
+            slots: vec![None; 36],
+            zabbrev: None,
+        }
+    }
+
+    /// `DateBuilder.insert date modifier data`.
+    fn insert(&mut self, modifier: &Obj, data: Obj) {
+        let c = modifier.ctor().expect("a Modifier");
+        // `z` (tag 30) of `ZoneName.short` (0) is the abbreviation
+        if c.tag() == 30 && c.u8(0) == 0 {
+            self.zabbrev = Some(data);
+        } else {
+            self.slots[usize::from(c.tag())] = Some(data);
+        }
+    }
+
+    fn get(&self, tag: usize) -> Option<&Obj> {
+        self.slots[tag].as_ref()
+    }
+
+    fn int(&self, tag: usize) -> Option<i128> {
+        self.get(tag).map(int128)
+    }
+
+    /// `DateBuilder.build builder aw` (`aw`: `.only tz` when given, else `.any`): the zone from the
+    /// offset and name modifiers, the year from `u`, `y` and its era, or `Y`, the hour from a
+    /// 12-hour clock with its marker or from `H` or `k`, the time from `N` or `A` when given;
+    /// `None` when the day does not fit the month.
+    fn build(&self, aw: Option<&TimeZone>) -> Option<DateTime> {
+        use super::date_time::{month_days, of_plain_date_time, plain_time_of_nanos};
+        use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};
+        use lean_types::lean_std::time::date_time::plain_date_time::{
+            PlainDateTime, PlainDateTimeApi as _,
+        };
+        use lean_types::lean_std::time::time::plain_time::{PlainTime, PlainTimeApi as _};
+        use lean_types::lean_std::time::zoned::time_zone::Offset;
+        // O, X, x, Z
+        let offset = [32, 33, 34, 35]
+            .iter()
+            .find_map(|&t| self.int(t))
+            .unwrap_or(0);
+        let iso = || super::zoned::offset_to_iso_string(Offset::from_obj(int_obj(offset)), true);
+        // V, v, z
+        let name = [29, 31, 30]
+            .iter()
+            .find_map(|&t| self.get(t))
+            .map_or_else(iso, |s| LString::cast_ref(s).clone());
+        let abbreviation = self
+            .zabbrev
+            .as_ref()
+            .map_or_else(iso, |s| LString::cast_ref(s).clone());
+        let tz = TimeZone::mk(Offset::from_obj(int_obj(offset)), name, abbreviation, false);
+        // M, L; d; G (`bce` is 0)
+        let month = self.int(4).or_else(|| self.int(5)).unwrap_or(0);
+        let day = self.int(6).unwrap_or(0);
+        let ce = self.get(0).is_none_or(|e| e.unbox() != Some(0));
+        // u, then y by its era, then Y
+        let year = self
+            .int(1)
+            .or_else(|| self.int(2).map(|y| if ce { y } else { -(y + 1) }))
+            .or_else(|| self.int(9))
+            .unwrap_or(0);
+        // a, then b (am, pm, noon, midnight), then B (midnight, night, morning, noon, …):
+        // 0 for am, 1 for pm
+        let marker = self
+            .get(16)
+            .map(|a| a.unbox().unwrap_or(0))
+            .or_else(|| {
+                self.get(17)
+                    .map(|b| usize::from(matches!(b.unbox(), Some(1 | 2))))
+            })
+            .or_else(|| {
+                self.get(18)
+                    .map(|b| usize::from(!matches!(b.unbox(), Some(0..=2))))
+            });
+        // `HourMarker.toAbsolute`
+        let absolute = |m: usize, t: i128| match (m, t) {
+            (0, 12) => 0,
+            (0, t) => t,
+            (_, 12) => 12,
+            (_, t) => (t + 12).rem_euclid(24),
+        };
+        let hour = marker
+            .and_then(|m| {
+                self.int(19)
+                    .map(|h| absolute(m, h))
+                    .or_else(|| self.int(20).map(|k| absolute(m, k + 1)))
+            })
+            .or_else(|| self.int(22))
+            .or_else(|| self.int(21).map(|k| k - 1))
+            .unwrap_or(0);
+        let minute = self.int(23).unwrap_or(0);
+        let second = self.int(24).unwrap_or(0);
+        let nano = self.int(27).or_else(|| self.int(25)).unwrap_or(0);
+        let time = match (self.int(28), self.int(26)) {
+            (Some(n), _) => plain_time_of_nanos(n),
+            (None, Some(ms)) => plain_time_of_nanos(ms * 1_000_000),
+            (None, None) => PlainTime::mk(
+                int_obj(hour),
+                int_obj(minute),
+                int_obj(second),
+                int_obj(nano),
+            ),
+        };
+        let leap =
+            year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0);
+        if day > month_days(leap, month) {
+            return None;
+        }
+        let date = PlainDate::mk(
+            Int::cast_ref(&int_obj(year)).clone(),
+            int_obj(month),
+            int_obj(day),
+        );
+        let zone = aw.cloned().unwrap_or(tz);
+        let rules = super::date_time::zone_rules_of_time_zone(&zone);
+        Some(of_plain_date_time(PlainDateTime::mk(date, time), rules))
+    }
+}
+
+fn int128(o: &Obj) -> i128 {
+    let i = Int::cast_ref(o);
+    i.to_i64()
+        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
+}
+
+fn int_obj(v: i128) -> Obj {
+    if let Ok(v) = i64::try_from(v) {
+        return Int::from_i64(v).into_obj();
+    }
+    // beyond 64 bits: in base 2^62
+    let base = 1i128 << 62;
+    Int::cast_ref(&int_obj(v.div_euclid(base)))
+        .mul(&Int::from_i64(base as i64))
+        .add(&Int::from_i64(v.rem_euclid(base) as i64))
+        .into_obj()
+}
+
+/// `GenericFormat.parse format input` (`aw`: the format's awareness, `.only tz` or `.any`), run:
+/// each literal matched, each modifier parsed into the date builder, the date built ("could not
+/// parse the date" when it is invalid), then the end of the input; an error is
+/// `offset <byte>: <message>`.
+pub(crate) fn generic_parse(
+    format: &Obj,
+    aw: Option<&TimeZone>,
+    input: &str,
+) -> Result<DateTime, String> {
+    let cfg = config(field(format, 0));
+    let run = || -> R<DateTime> {
+        let mut builder = DateBuilder::new();
+        let mut i = 0;
+        let mut parts = field(format, 1);
+        while let Some(cell) = parts.ctor() {
+            let part = cell.field(0).ctor().expect("a FormatPart");
+            if part.tag() == 0 {
+                (i, ()) = pstring(input, i, LString::cast_ref(part.field(0)).as_str())?;
+            } else {
+                let (j, v) = parse_with_r(&cfg, part.field(0), input, i)?;
+                builder.insert(part.field(0), v);
+                i = j;
+            }
+            parts = cell.field(1);
+        }
+        let Some(date) = builder.build(aw) else {
+            return fail(i, "could not parse the date");
+        };
+        if i != input.len() {
+            return fail(i, "expected end of input");
+        }
+        Ok((i, date))
+    };
+    run().map(|(_, d)| d).map_err(|(at, e)| {
+        let msg = match e {
+            PErr::Eof => "unexpected end of input".to_string(),
+            PErr::Other(m) => m,
+        };
+        format!("offset {at}: {msg}")
+    })
+}

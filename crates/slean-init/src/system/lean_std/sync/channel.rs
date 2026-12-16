@@ -31,16 +31,16 @@ fn none() -> Obj {
     Obj::boxed(0)
 }
 
-fn some(v: Obj) -> Obj {
+pub(super) fn some(v: Obj) -> Obj {
     Obj::new_ctor(1, [v], 0).finish()
 }
 
-fn option(o: &Obj) -> Option<Obj> {
+pub(super) fn option(o: &Obj) -> Option<Obj> {
     o.ctor().map(|c| c.field(0).clone())
 }
 
 /// `Except.ok v`.
-fn ok(v: Obj) -> Obj {
+pub(super) fn ok(v: Obj) -> Obj {
     Obj::new_ctor(1, [v], 0).finish()
 }
 
@@ -55,14 +55,14 @@ fn closed_error() -> Obj {
 }
 
 /// A boxed `Bool`.
-fn bool_of(o: &Obj) -> bool {
+pub(super) fn bool_of(o: &Obj) -> bool {
     o.unbox() == Some(1)
 }
 
 // ----- `Std.Queue` (src/Init/Data/Queue.lean): `eList` (enqueued, newest first), `dList` (to
 // dequeue, oldest first).
 
-fn queue_empty() -> Obj {
+pub(super) fn queue_empty() -> Obj {
     Obj::new_ctor(0, [Obj::boxed(0), Obj::boxed(0)], 0).finish()
 }
 
@@ -95,7 +95,7 @@ fn enqueue(q: &Obj, v: Obj) -> Obj {
 }
 
 /// `q.dequeue?`: the head of `dList`, else of `eList.reverse` (whose rest becomes the `dList`).
-fn dequeue(q: &Obj) -> Option<(Obj, Obj)> {
+pub(super) fn dequeue(q: &Obj) -> Option<(Obj, Obj)> {
     let c = q.ctor().expect("a Queue");
     if let Some(d) = c.field(1).ctor() {
         let rest = Obj::new_ctor(0, [c.field(0).clone(), d.field(1).clone()], 0).finish();
@@ -114,7 +114,7 @@ fn dequeue(q: &Obj) -> Option<(Obj, Obj)> {
 // ----- `Mutex.atomically`
 
 /// `m.atomically f`: `f` run on the state's reference with the base mutex held.
-fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
+pub(super) fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
     let c = m.ctor().expect("a Mutex");
     let (r, base) = (Ref::<Obj, Obj>::cast_ref(c.field(0)), c.field(1));
     lean_calls::lean_std::sync::mutex::lock(base);
@@ -128,11 +128,11 @@ fn atomically<R>(m: &Obj, f: impl FnOnce(&Ref<Obj, Obj>) -> R) -> R {
     f(r)
 }
 
-fn get(r: &Ref<Obj, Obj>) -> Obj {
+pub(super) fn get(r: &Ref<Obj, Obj>) -> Obj {
     lean_calls::init::system::st::r_ref_get_(r)
 }
 
-fn set(r: &Ref<Obj, Obj>, v: Obj) {
+pub(super) fn set(r: &Ref<Obj, Obj>, v: Obj) {
     let _ = lean_calls::init::system::st::r_ref_swap(r, v);
 }
 
@@ -146,7 +146,7 @@ fn promise_new() -> Obj {
     lean_calls::init::system::promise::new::<Obj>().into_obj()
 }
 
-fn promise_resolve(p: &Obj, v: Obj) {
+pub(super) fn promise_resolve(p: &Obj, v: Obj) {
     use lean_types::init::system::promise::Promise;
     let _ = lean_calls::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
 }
@@ -195,7 +195,7 @@ fn bind_task(
 
 /// `waiter.race lose win`: the waiter's promise when this call wins the race (`finished` was false,
 /// and is now set), `None` when it loses.
-fn race(waiter: &Obj) -> Option<Obj> {
+pub(super) fn race(waiter: &Obj) -> Option<Obj> {
     let c = waiter.ctor().expect("a Waiter");
     let finished = Ref::<Obj, Obj>::cast_ref(c.field(0));
     // `finished.modifyGet fun s => (s == false, true)`

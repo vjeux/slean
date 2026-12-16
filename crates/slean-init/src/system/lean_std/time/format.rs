@@ -1084,3 +1084,70 @@ mod tests {
         assert_eq!(e, Some((10, "expected end of input".to_string())));
     }
 }
+
+// ----- Format.lean's fixed formats (`Formats.*`): `GenericFormat.format`, or `formatBuilder`
+// given the values the Lean source passes
+
+/// The `Fields` of a civil date-time (`formatBuilder`'s values; the formats below read no zone).
+fn plain_fields(date: Option<&PlainDate>, time: &PlainTime) -> Fields {
+    Fields {
+        y: date.map_or(0, |d| d.year().to_i64().unwrap_or(0)),
+        m: date.map_or(0, |d| int(d.month())),
+        d: date.map_or(0, |d| int(d.day())),
+        hour: int(time.hour()),
+        minute: int(time.minute()),
+        second: int(time.second()),
+        nano: int(time.nanosecond()),
+        offset: 0,
+        name: String::new(),
+        abbreviation: String::new(),
+    }
+}
+
+/// A format the Lean source spells (`datespec("…")`), applied to `f`.
+fn format_spec(spec: &str, f: &Fields) -> String {
+    format_parts(&spec_parse(spec).expect("a valid format"), f)
+}
+
+/// `Std.Time.DateTime.toISO8601String date`: `Formats.iso8601.format date`
+/// (`uuuu-MM-dd'T'HH:mm:ssXXX`).
+pub fn to_iso8601_string(date: DateTime) -> LString {
+    LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ssXXX", &Fields::of(&date)))
+}
+
+/// `Std.Time.PlainTime.toLeanTime24Hour input`: `HH:mm:ss.SSSSSSSSS`
+/// (`Formats.leanTime24Hour.formatBuilder` of the hour, minute, second and nanosecond).
+pub fn to_lean_time24_hour(input: PlainTime) -> LString {
+    LString::new(&format_spec(
+        "HH:mm:ss.SSSSSSSSS",
+        &plain_fields(None, &input),
+    ))
+}
+
+/// `Std.Time.PlainDateTime.toLeanDateTimeString pdt`: `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS`
+/// (`Formats.leanDateTime24Hour.formatBuilder`).
+pub fn to_lean_date_time_string(pdt: PlainDateTime) -> LString {
+    let f = plain_fields(Some(pdt.date()), pdt.time());
+    LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS", &f))
+}
+
+/// `Std.Time.DateTime.toLeanDateTimeWithIdentifierString zdt`:
+/// `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'['zzzz']'` (`formatBuilder` given the zone's name, which it
+/// prints as it is).
+pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
+    let f = Fields::of(&zdt);
+    LString::new(&format!(
+        "{}[{}]",
+        format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS", &f),
+        zdt.timezone().name().as_str()
+    ))
+}
+
+/// `Std.Time.DateTime.fromISO8601String input`: `Formats.iso8601.parse input`.
+pub fn from_iso8601_string(input: LString) -> Except<LString, DateTime> {
+    let format = crate::gen_constants::c_l_std_time_formats_iso8601();
+    match super::parse::generic_parse(&format, None, input.as_str()) {
+        Ok(date) => Except::ok(date),
+        Err(e) => Except::error(LString::new(&e)),
+    }
+}

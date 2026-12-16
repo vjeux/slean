@@ -15,6 +15,74 @@ lean_inductive! {
     }
 }
 
+/// `Std.CancellationToken`, represented by its field `state`.
+impl lean_obj::Kind for kinds::CancellationToken {
+    type View<'a> =
+        &'a crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::cancellation_token::State>;
+    fn view(
+        o: &lean_obj::Obj,
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::cancellation_token::State>
+    {
+        <crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::cancellation_token::State> as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
+}
+
+pub type CancellationToken = lean_obj::Lean<kinds::CancellationToken>;
+
+/// Constructor and field of [`CancellationToken`].
+pub trait CancellationTokenApi: Sized {
+    /// `Std.CancellationToken.mk`
+    fn mk(
+        state: crate::lean_std::sync::mutex::Mutex<
+            crate::lean_std::sync::cancellation_token::State,
+        >,
+    ) -> Self;
+    fn state(
+        &self,
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::cancellation_token::State>;
+}
+
+impl CancellationTokenApi for CancellationToken {
+    fn mk(
+        state: crate::lean_std::sync::mutex::Mutex<
+            crate::lean_std::sync::cancellation_token::State,
+        >,
+    ) -> Self {
+        lean_obj::Lean::from_obj(lean_obj::Value::into_obj(state))
+    }
+    fn state(
+        &self,
+    ) -> &crate::lean_std::sync::mutex::Mutex<crate::lean_std::sync::cancellation_token::State>
+    {
+        self.view()
+    }
+}
+
+lean_inductive! {
+    "Std.CancellationToken.Consumer" Consumer ConsumerView ConsumerApi []
+    boxed {
+    }
+    units {
+    }
+    objs {
+        "Std.CancellationToken.Consumer.normal" Normal normal 0 shape(1, 0) { "promise" promise: obj(crate::init::system::promise::Promise<lean_obj::Obj>, 0); } [0 [promise] 0 []];
+        "Std.CancellationToken.Consumer.select" Select select 1 shape(1, 0) { "finished" finished: obj(crate::lean_std::r#async::select::Waiter<lean_obj::Obj>, 0); } [1 [finished] 0 []];
+    }
+}
+
+lean_structure! {
+    "Std.CancellationToken.State" State StateView StateApi []
+    tag 0 shape(2, 0)
+    mk "Std.CancellationToken.State.mk" [0 [reason, consumers] 0 []]
+    {
+        "reason" reason: obj(crate::Option<crate::lean_std::sync::cancellation_token::CancellationReason>, 0);
+        "consumers" consumers: obj(crate::init::data::queue::Queue<crate::lean_std::sync::cancellation_token::Consumer>, 1);
+    }
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::BEq, lean_derive::Repr)]
@@ -28,4 +96,7 @@ pub mod kinds {
     #[lean(ctor = "custom", variant = Custom, mk = <crate::lean_std::sync::cancellation_token::CancellationReason as crate::lean_std::sync::cancellation_token::CancellationReasonApi>::custom(msg), fields(msg: lean_obj::LString = "msg"))]
     #[lean(reprctor = "Std.CancellationReason.custom", variant = Custom, args(msg))]
     pub struct CancellationReason;
+    pub struct CancellationToken;
+    pub struct Consumer;
+    pub struct State;
 }

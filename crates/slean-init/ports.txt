@@ -221,6 +221,7 @@ Std.Channel.recv = system::lean_std::sync::channel::recv
 Std.Channel.sync = system::lean_std::sync::channel::sync
 Std.Channel.Sync.send = system::lean_std::sync::channel::sync_send
 Std.Channel.forAsync = system::lean_std::sync::channel::for_async
+Std.CancellationContext.cancel = system::lean_std::sync::cancellation::cancel
 # Modules the all-Rust link needs for their initializers only (spec 016 FR31): ported modules import them,
 # and no Rust calls a function of theirs (spec 002 FR29).
 Std.Internal.Order.Basic = module
@@ -268,6 +269,15 @@ Std.Internal.Order.Prop = module
 Std.Time.Duration.ofNanoseconds = system::lean_std::time::duration::of_nanoseconds
 Std.Time.TimeZone.Offset.toIsoString = system::lean_std::time::zoned::offset_to_iso_string
 Std.Time.TimeZone.TransitionSpec.toEpochDay = system::lean_std::time::zoned::transition_spec_to_epoch_day
+Std.Time.DateTime.ofTimestamp = system::lean_std::time::date_time::of_timestamp
+Std.Time.DateTime.now = system::lean_std::time::date_time::now
+Std.Time.PlainDate.now = system::lean_std::time::date_time::plain_date_now
+Std.Time.DateTime.toPlainDate = system::lean_std::time::date_time::to_plain_date
+Std.Time.DateTime.fromISO8601String = system::lean_std::time::format::from_iso8601_string
+Std.Time.DateTime.toISO8601String = system::lean_std::time::format::to_iso8601_string
+Std.Time.DateTime.toLeanDateTimeWithIdentifierString = system::lean_std::time::format::to_lean_date_time_with_identifier_string
+Std.Time.PlainDateTime.toLeanDateTimeString = system::lean_std::time::format::to_lean_date_time_string
+Std.Time.PlainTime.toLeanTime24Hour = system::lean_std::time::format::to_lean_time24_hour
 Std.Time.Timestamp.addNanoseconds = system::lean_std::time::calendar::timestamp_add_nanoseconds
 Std.Time.Timestamp.addMilliseconds = system::lean_std::time::calendar::timestamp_add_milliseconds
 Std.Time.Timestamp.addSeconds = system::lean_std::time::calendar::timestamp_add_seconds

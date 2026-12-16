@@ -1845,6 +1845,8 @@ SeqRight
 ShareCommon.StateFactoryBuilder
 Sigma
 Std.Async.TCP.Socket.Client
+Std.CancellationContext
+Std.CancellationReason
 Std.Channel
 Std.DHashMap
 Std.DHashMap.Internal.AssocList
