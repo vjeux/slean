@@ -59,6 +59,7 @@ macro_rules! stats {
 
 pub mod init_state;
 pub mod key_files;
+pub mod manifest;
 pub mod verify;
 
 /// A 128-bit digest: the first 16 bytes of BLAKE3 over the concatenation of what was written.
@@ -1367,8 +1368,8 @@ fn load_aot_libraries() {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_import_image_native_inits() -> lean_obj_res {
     let b = NATIVE_LIBRARIES.load(std::sync::atomic::Ordering::Acquire);
-    // SAFETY: allocates a fresh `EST.Out` result through the runtime.
-    unsafe { lean_io_result_mk_ok(lean_box(usize::from(b))) }
+    use slean_rt::frame::Owned;
+    Owned::io_ok(Owned::boxed(usize::from(b))).into_raw()
 }
 
 /// The image file of an import fingerprint.
@@ -1528,6 +1529,12 @@ pub fn expire_markers(dir: &Path, days: u64) {
             "files" => {
                 !p.with_extension("img").exists() && age(&p).is_some_and(|a| a.as_secs() > 600)
             }
+            // spec 011 FR26: a manifest whose image is gone
+            "manifest" => {
+                let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+                manifest::key_of(dir, stem).is_none_or(|k| !dir.join(format!("{k}.img")).exists())
+                    && age(&p).is_some_and(|a| a.as_secs() > 600)
+            }
             _ => false,
         };
         if old {
@@ -1625,6 +1632,17 @@ pub unsafe extern "C" fn slean_import_image_load(
             };
             log_event("hit", &fp);
             touch(&marker_path(&path));
+            // spec 011 FR26: a hit after the walk writes the manifest the next import finds the image with
+            note_manifest(
+                &dir,
+                &fp,
+                &files,
+                import_shape(
+                    lean_obj::ffi::borrow(&module_names),
+                    lean_obj::ffi::borrow(&regions),
+                    &dep_regions(regions),
+                ),
+            );
             Some(env)
         })();
         let r = match found {
@@ -2008,6 +2026,17 @@ pub unsafe extern "C" fn slean_import_image_save(
                     return None;
                 }
                 evict(path.parent()?, max_bytes(), &path);
+                // spec 011 FR26: the manifest of a hit without the walk, under the import's pre-key
+                note_manifest(
+                    path.parent()?,
+                    &fp,
+                    &files,
+                    import_shape(
+                        lean_obj::ffi::borrow(&module_names),
+                        lean_obj::ffi::borrow(&regions),
+                        &dep_regions(regions),
+                    ),
+                );
                 Some(())
             };
             // spec 011 FR15: written by a child process, off the import's critical path; the
@@ -2650,6 +2679,46 @@ mod save_policy_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 011 FR26: a manifest whose image is gone expires (ten minutes after it was written); one
+    /// whose image is there, or a younger one, stays.
+    #[test]
+    fn a_manifest_expires_with_its_image() {
+        let dir = temp_dir("policy-manifest");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let key = [3u8; 32];
+        for (pk, img, aged) in [
+            ("pk1", "e", true),
+            ("pk2", "gone", true),
+            ("pk3", "gone", false),
+        ] {
+            let m = manifest::Manifest {
+                key: img.into(),
+                roots: vec![],
+                files: vec![],
+                regions: vec![],
+                inputs: vec![],
+            };
+            manifest::write(&dir, pk, &m, &key);
+            if aged {
+                std::fs::File::options()
+                    .write(true)
+                    .open(manifest::path(&dir, pk))
+                    .unwrap()
+                    .set_modified(old)
+                    .unwrap();
+            }
+        }
+        std::fs::write(dir.join("e.img"), b"").unwrap();
+        expire_markers(&dir, 30);
+        let mut left: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["e.img", "pk1.manifest", "pk3.manifest"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 011 FR25: a full directory keeps images used since a new key appeared, and gives
     /// way to it when its least recently used image is older than the key.
     #[test]
@@ -2945,4 +3014,359 @@ mod save_follows_tests {
         assert!(!save_follows(&path, Some(&always), true, ""));
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+// ----- spec 011 FR26: a hit without the import's walk -----
+
+/// The pre-key of the current import and its search path (set by [`slean_import_image_fast`], for
+/// the save that may follow its miss to write the image's manifest under).
+static PREKEY: std::sync::Mutex<Option<(String, Vec<String>)>> = std::sync::Mutex::new(None);
+
+/// spec 011 FR26: the rest of an import's pre-key, after its imports, options, trust level, flags
+/// and Lake's artifacts: the search path, and the binary and its libraries (each by identity).
+fn prekey_tail(d: &mut Digest, search: &[String]) -> String {
+    d.u64(search.len() as u64);
+    for s in search {
+        d.bytes(s.as_bytes());
+    }
+    d.binary(&sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id)));
+    d.finish()
+}
+
+/// spec 011 FR26: `slean_import_image_fast : Array Import → Options → UInt32 → UInt32 → Array
+/// String → (arts : _) → IO (Option Environment)` (the import's search path, Lake's artifacts): the
+/// environment of an import image, before the import's walk, when the manifest its save wrote
+/// under this import's pre-key ([`manifest`]) still holds: the image's record of the files it covers
+/// checks (`key_files::check`, as a hit after the walk), each root package is still found in the
+/// same search-path entry, every other file that decided the regions is as it was, and each region
+/// maps at its base address. The regions are mapped unread: the image's authenticated record vouches
+/// for every file's identity, which the process that saved the image read validated (spec 017
+/// FR22). `none` otherwise, nothing left mapped: the import then walks as before.
+///
+/// # Safety
+/// Called by compiled Lean with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_fast(
+    imports: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    search: b_lean_obj_arg,
+    arts: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the objects have the declared types and stay borrowed for the call (the caller's
+    // contract): the search path's strings are read below their `lean_string_size`, the imports,
+    // options and artifacts digested as plain data. Each region is mapped unread under
+    // `map_vouched`'s contract: the image's authenticated record checked its file's identity just
+    // before (and the manifest, sealed under the same key, names the file). When the hit cannot
+    // finish, the regions mapped are released before any of their objects was handed out.
+    unsafe {
+        *PREKEY.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        let found = (|| {
+            let dir = image_dir()?;
+            load_aot_libraries();
+            let search: Vec<String> = (0..lean_array_size(search))
+                .map(|i| {
+                    let s = lean_array_get_core(search, i);
+                    let b =
+                        std::slice::from_raw_parts(lean_string_cstr(s), lean_string_size(s) - 1);
+                    String::from_utf8_lossy(b).into_owned()
+                })
+                .collect();
+            let mut d = Digest::new();
+            d.bytes(b"slean import prekey v1");
+            d.u64(trust_level as u64);
+            d.u64(flags as u64);
+            let digested = d
+                .object(imports)
+                .and_then(|()| d.object(opts))
+                .and_then(|()| d.object(arts));
+            if let Err(why) = digested {
+                stats!("slean-image: no pre-key: {why}");
+                return None;
+            }
+            let pk = prekey_tail(&mut d, &search);
+            *PREKEY.lock().unwrap_or_else(|e| e.into_inner()) = Some((pk.clone(), search.clone()));
+            let key = verify::load_key()?;
+            let m = fast_hit_checks(&dir, &pk, &search, &key)?;
+            let img = dir.join(format!("{}.img", m.key));
+            let ids = manifest::identities(&m);
+            let files: Vec<key_files::KeyFile> = m
+                .files
+                .iter()
+                .zip(&ids)
+                .map(|(p, id)| key_files::KeyFile {
+                    path: p.clone(),
+                    id: *id,
+                    mapped: None,
+                })
+                .collect();
+            if let Err(why) = key_files::check(&img, &files, &key) {
+                log_event_why("fast-reject", &m.key, &why);
+                return None;
+            }
+            let release = |done: &[&manifest::Region]| {
+                for r in done {
+                    let p = std::str::from_utf8(m.region_path(r)).unwrap_or_default();
+                    slean_olean_abi::reader::forget_vouched(p, r.base);
+                    slean_olean_abi::reader::release(r.base as *mut u8, r.size as usize, true);
+                }
+            };
+            slean_olean_abi::reader::reserve_vouched(m.regions.len());
+            let mut mapped: Vec<&manifest::Region> = Vec::with_capacity(m.regions.len());
+            for r in &m.regions {
+                // a region cache entry's region: not in the record, its archive an input (checked)
+                let id = match r.file {
+                    Some(i) => ids.get(i as usize).copied().flatten(),
+                    None => slean_olean_abi::archive::FileId::of_path(&r.path),
+                };
+                let ok = std::str::from_utf8(m.region_path(r)).ok().zip(id);
+                let mapped_one = ok.and_then(|(p, id)| {
+                    slean_olean_abi::reader::map_vouched(
+                        p,
+                        id,
+                        r.base,
+                        r.size,
+                        r.data_off,
+                        r.data_size,
+                    )
+                });
+                if mapped_one.is_none() {
+                    release(&mapped);
+                    log_event_why(
+                        "fast-reject",
+                        &m.key,
+                        &format!(
+                            "{} could not be mapped at its base address",
+                            String::from_utf8_lossy(m.region_path(r))
+                        ),
+                    );
+                    return None;
+                }
+                mapped.push(r);
+            }
+            let views: Vec<RegionView> = m
+                .regions
+                .iter()
+                .map(|r| RegionView {
+                    begin: r.base as usize,
+                    size: r.size as usize,
+                    base_addr: r.base as usize,
+                })
+                .collect();
+            match load_image_why(&img, &m.key, views) {
+                Ok((env, state)) => {
+                    init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+                    note_import();
+                    // the `.slean` files the walk would have read modules from (their proof caches)
+                    slean_olean::archive::note_inputs_as(&m.inputs);
+                    log_event("fast-hit", &m.key);
+                    touch(&marker_path(&img));
+                    Some(env)
+                }
+                Err(why) => {
+                    release(&mapped);
+                    log_event_why("fast-reject", &m.key, &why);
+                    None
+                }
+            }
+        })();
+        let r = match found {
+            Some(env) => {
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
+
+/// spec 011 FR26: the manifest under the pre-key `pk`, when it authenticates under `key`, its image
+/// is there, every root package is still found in the same search-path entry, every other file that
+/// decided the regions is as it was, and no region's range is held by a mapping of the process (made
+/// before the import: a thread's stack, the allocator's; the walk reads such a region elsewhere).
+fn fast_hit_checks(
+    dir: &Path,
+    pk: &str,
+    search: &[String],
+    key: &[u8; 32],
+) -> Option<manifest::Manifest> {
+    let m = manifest::read(dir, pk, key)?;
+    if !dir.join(format!("{}.img", m.key)).exists() {
+        return None;
+    }
+    let why = if !manifest::roots_hold(&m, search) {
+        Some("a root package is found elsewhere".to_string())
+    } else if !manifest::inputs_hold(&m) {
+        Some("a `.slean`, a store or a region cache entry changed".to_string())
+    } else {
+        manifest::mapped_ranges()
+            .and_then(|ranges| manifest::first_collision(&m, &ranges))
+            .map(|(i, (s, e))| {
+                let r = &m.regions[i];
+                format!(
+                    "{} ({:#x}-{:#x}) overlaps the mapping {s:#x}-{e:#x}",
+                    String::from_utf8_lossy(m.region_path(r)),
+                    r.base,
+                    r.base + r.size
+                )
+            })
+    };
+    match why {
+        Some(why) => {
+            log_event_why("fast-reject", &m.key, &why);
+            None
+        }
+        None => Some(m),
+    }
+}
+
+/// spec 011 FR26: what a manifest records of an import's walk: each region's file and range, and the
+/// root package of each module (its name's first component).
+pub struct ImportShape {
+    regions: Vec<(Vec<u8>, RegionView)>,
+    roots: Vec<Vec<u8>>,
+}
+
+/// spec 011 FR26: the [`ImportShape`] of an import's `module_names` and `regions` (`Array Name`,
+/// `Array CompactedRegion`; `views`, their ranges); `None` for a module name without a string root.
+pub fn import_shape(
+    module_names: &lean_obj::LArray<lean_obj::Obj>,
+    regions: &lean_obj::LArray<lean_obj::Obj>,
+    views: &[RegionView],
+) -> Option<ImportShape> {
+    use lean_obj::Value as _;
+    let mut rs = Vec::with_capacity(views.len());
+    for (r, v) in regions.iter().zip(views) {
+        // a `CompactedRegion`'s first field is its file name
+        let fname = r.ctor()?.fields().first()?.clone();
+        rs.push((lean_obj::LString::cast_ref(&fname).as_bytes().to_vec(), *v));
+    }
+    let mut roots: Vec<Vec<u8>> = Vec::new();
+    for n in module_names.iter() {
+        // `Name.str p s` (tag 1) and `Name.num p i` (tag 2), down to `Name.anonymous` (a scalar)
+        let mut n = n.clone();
+        let mut first: Option<Vec<u8>> = None;
+        while let Some(c) = n.ctor() {
+            let fields = c.fields();
+            first = match (c.tag(), fields.get(1)) {
+                (1, Some(s)) => Some(lean_obj::LString::cast_ref(s).as_bytes().to_vec()),
+                _ => None,
+            };
+            let prefix = fields.first()?.clone();
+            n = prefix;
+        }
+        let r = first?;
+        if !roots.contains(&r) {
+            roots.push(r);
+        }
+    }
+    Some(ImportShape { regions: rs, roots })
+}
+
+/// spec 011 FR26: writes the manifest of the image `fp` (saved, or hit after the walk) under the pre-key
+/// of the import [`slean_import_image_fast`] tried, unless the manifest there already names it.
+fn note_manifest(dir: &Path, fp: &str, files: &[key_files::KeyFile], shape: Option<ImportShape>) {
+    let pending = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some((pk, search)) = pending else {
+        stats!("slean-image: no manifest for {fp}: the import computed no pre-key");
+        return;
+    };
+    if manifest::key_of(dir, &pk).as_deref() == Some(fp) {
+        return;
+    }
+    let Some(key) = verify::load_key() else {
+        return;
+    };
+    let made = shape
+        .ok_or_else(|| "a module name without a string root".to_string())
+        .and_then(|s| manifest_of(fp, files, &s, &search));
+    match made {
+        Ok(m) => manifest::write(dir, &pk, &m, &key),
+        Err(why) => stats!("slean-image: no manifest for {fp}: {why}"),
+    }
+}
+
+/// spec 011 FR26: the manifest of the image `key` just saved or hit, for the import whose pre-key
+/// [`slean_import_image_fast`] computed: an error when one of its regions is not at its base address
+/// or was not validated in this process, or a root package is not found.
+fn manifest_of(
+    key: &str,
+    files: &[key_files::KeyFile],
+    shape: &ImportShape,
+    search: &[String],
+) -> Result<manifest::Manifest, String> {
+    let index: std::collections::HashMap<&[u8], u32> = files
+        .iter()
+        .enumerate()
+        .map(|(i, f)| (f.path.as_slice(), i as u32))
+        .collect();
+    let mut ca_inputs: Vec<(Vec<u8>, Option<slean_olean_abi::archive::FileId>)> = Vec::new();
+    let mut rs = Vec::with_capacity(shape.regions.len());
+    for (path, v) in &shape.regions {
+        let p =
+            std::str::from_utf8(path).map_err(|_| "a region path that is not UTF-8".to_string())?;
+        if v.begin != v.base_addr {
+            return Err(format!("{p} is not at its base address"));
+        }
+        // A region cache entry's region: its identity is its path (not in the image's record);
+        // its archive's identity is an input, and so is the `.slean` it was decoded from.
+        if slean_olean_abi::archive::content_addressed(p) {
+            let (file, id) = slean_olean_abi::archive::content_archive(p)
+                .ok_or_else(|| format!("{p}: no content-addressed archive"))?;
+            ca_inputs.push((file, Some(id)));
+        }
+        let (data_off, data_size) = slean_olean_abi::reader::region_data_section(v.begin)
+            .ok_or_else(|| format!("{p} was not validated in this process"))?;
+        let file = index.get(path.as_slice()).copied();
+        rs.push(manifest::Region {
+            file,
+            path: if file.is_some() {
+                Vec::new()
+            } else {
+                path.clone()
+            },
+            base: v.base_addr as u64,
+            size: v.size as u64,
+            data_off,
+            data_size,
+        });
+    }
+    let roots = shape
+        .roots
+        .iter()
+        .map(|r| {
+            manifest::resolve_root(search, r)
+                .map(|i| (r.clone(), i))
+                .ok_or_else(|| {
+                    format!(
+                        "the root package {} is not on the search path",
+                        String::from_utf8_lossy(r)
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    // the search path's stores (whether each is there), and what decided the `.slean` reads
+    let mut inputs = slean_olean::archive::inputs();
+    for d in search {
+        let p = Path::new(d).join(".store.slean");
+        let p = p.as_os_str().as_encoded_bytes().to_vec();
+        let id = slean_olean_abi::archive::FileId::of_path(&p);
+        inputs.push((p, id));
+    }
+    if !ca_inputs.is_empty() && slean_olean::archive::inputs().is_empty() {
+        return Err("content-addressed regions without the `.slean` they were read from".into());
+    }
+    inputs.extend(ca_inputs);
+    inputs.sort_by(|a, b| a.0.cmp(&b.0));
+    inputs.dedup_by(|a, b| a.0 == b.0);
+    Ok(manifest::Manifest {
+        key: key.to_owned(),
+        roots,
+        files: files.iter().map(|f| f.path.clone()).collect(),
+        regions: rs,
+        inputs,
+    })
 }

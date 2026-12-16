@@ -172,6 +172,14 @@ fn read_held(
     limit: usize,
 ) -> Result<Parts, IoError> {
     note_held(held.path());
+    // spec 011 FR26: what decided that the module is read from this `.slean` (an import image's
+    // manifest records it): the file, the `.olean` path beside it, and the search path's stores (a
+    // delta store's base is found among them)
+    slean_olean::archive::note_input(held.path().as_os_str().as_encoded_bytes());
+    slean_olean::archive::note_input(olean.as_os_str().as_encoded_bytes());
+    for d in search() {
+        slean_olean::archive::note_input(d.join(STORE_FILE).as_os_str().as_encoded_bytes());
+    }
     let fail = |e: slean_db::Error| {
         crate::module_data::user_error(&format!("failed to read '{}': {e}", held.path().display()))
     };
@@ -427,6 +435,8 @@ struct ProofIndex {
     caches: Vec<slean_db::values::ProofCache>,
     /// Each key's cache (the first file noted that stores it).
     keys: HashMap<[u8; 32], u32>,
+    /// Whether the `.slean` files an import image's manifest recorded were noted (spec 011 FR26).
+    replayed: bool,
 }
 
 fn proof_index() -> &'static std::sync::Mutex<ProofIndex> {
@@ -450,6 +460,18 @@ fn note_held(path: &Path) {
 /// process imported modules from (each file's cache mapped once, looked up in place), if any.
 pub fn proof_entry(key: &[u8; 32]) -> Option<Vec<u8>> {
     let mut ix = proof_index().lock().unwrap_or_else(|e| e.into_inner());
+    // spec 011 FR26: an import image hit without the walk read no `.slean`: the files its manifest
+    // recorded the walk reading modules from stand for them
+    if !ix.replayed {
+        ix.replayed = true;
+        for (p, id) in slean_olean::archive::inputs() {
+            let path = PathBuf::from(String::from_utf8_lossy(&p).as_ref());
+            if id.is_some() && p.ends_with(b".slean") && !ix.seen.contains(&path) {
+                ix.seen.insert(path.clone());
+                ix.pending.push(path);
+            }
+        }
+    }
     for f in std::mem::take(&mut ix.pending) {
         if let Ok(Some(c)) = slean_db::values::ProofCache::of_path(&f) {
             let at = ix.caches.len() as u32;

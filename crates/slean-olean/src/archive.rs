@@ -501,6 +501,11 @@ impl Archive {
         self.content.then_some(self.id)
     }
 
+    /// The archive file's own identity, when it was opened.
+    pub fn id(&self) -> FileId {
+        self.id
+    }
+
     /// The entry of `rel` (a path relative to the archive's directory). A large archive (a library
     /// directory's: Mathlib's holds 44,000 regions, each looked up by an import) answers through a
     /// hash index of its names built on its first lookup (the binary search was 2.6% of an `import
@@ -582,6 +587,12 @@ impl Archive {
 
     pub fn map_anywhere(&self, e: &Entry) -> Option<*mut u8> {
         self.map_with(e, true)
+    }
+
+    /// Maps `e`'s region at its base address, or `None` when that cannot be (the address taken):
+    /// an import image's hit that maps its regions without reading them (spec 011 FR26).
+    pub fn map_at_base(&self, e: &Entry) -> Option<*mut u8> {
+        self.map_with(e, false).filter(|&p| p as u64 == e.base_addr)
     }
 
     fn map_with(&self, e: &Entry, anywhere: bool) -> Option<*mut u8> {
@@ -1736,6 +1747,43 @@ struct IrRegions {
 fn ir_regions() -> &'static std::sync::Mutex<IrRegions> {
     static R: std::sync::OnceLock<std::sync::Mutex<IrRegions>> = std::sync::OnceLock::new();
     R.get_or_init(Default::default)
+}
+
+/// spec 011 FR26: the files other than region files whose state decided which regions this process
+/// read (a `.slean` it read a module from, the `.olean` path beside it, the search path's stores),
+/// each with its identity when first noted (`None`: no file there).
+fn inputs_noted() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, Option<FileId>>> {
+    static I: std::sync::OnceLock<
+        std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, Option<FileId>>>,
+    > = std::sync::OnceLock::new();
+    I.get_or_init(Default::default)
+}
+
+/// spec 011 FR26: notes `path` (its identity now, or that there is no file) among the files that
+/// decided this import's regions: an import image's manifest records them, and a hit without the
+/// walk requires each as it was.
+pub fn note_input(path: &[u8]) {
+    let mut m = inputs_noted().lock().unwrap_or_else(|e| e.into_inner());
+    if !m.contains_key(path) {
+        m.insert(path.into(), FileId::of_path(path));
+    }
+}
+
+/// spec 011 FR26: notes the files an import image's manifest recorded, as they were then (a hit without
+/// the walk, which checked each): what the walk would have noted.
+pub fn note_inputs_as(inputs: &[(Vec<u8>, Option<FileId>)]) {
+    let mut m = inputs_noted().lock().unwrap_or_else(|e| e.into_inner());
+    for (p, id) in inputs {
+        m.entry(p.as_slice().into()).or_insert(*id);
+    }
+}
+
+/// spec 011 FR26: the files [`note_input`] noted, with their identities then, sorted by path.
+pub fn inputs() -> Vec<(Vec<u8>, Option<FileId>)> {
+    let m = inputs_noted().lock().unwrap_or_else(|e| e.into_inner());
+    let mut v: Vec<(Vec<u8>, Option<FileId>)> = m.iter().map(|(p, i)| (p.to_vec(), *i)).collect();
+    v.sort_by(|a, b| a.0.cmp(&b.0));
+    v
 }
 
 /// Notes the IR region file `path` of identity `id`, mapped at `start` for `size` bytes.

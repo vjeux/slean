@@ -53,6 +53,10 @@ lean_obj::import! {
     /// spec 011 FR19: after a restore, the `[init]` declarations whose values the image left out (they
     /// held an external object), in their original order: the importer runs each again.
     fn import_image_init_take_rerun() -> LArray<Obj> = "slean_import_image_init_take_rerun";
+    /// spec 011 FR26: the environment of an import image found before the walk, through the manifest its
+    /// save wrote under the import's pre-key (the imports, options, trust level, flags, the search
+    /// path `search` and Lake's artifacts `arts`), when it still holds; none otherwise (nothing mapped).
+    fn import_image_fast(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, search: &LArray<LString>, arts: &Obj) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_fast";
 }
 
 /// spec 011 FR19: the declaration name an image's state keeps as an array of its components
@@ -180,30 +184,10 @@ fn import_modules_with_image(
             for p in plugins.iter() {
                 slean_env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
             }
-            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
-            let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
-                lean_types::lean::environment::ImportState::mk(
-                    lean_containers::HashMapExt::empty(),
-                    LArray::new(),
-                ),
-            );
-            slean_env::module_data::import_modules_core(
-                &imports,
-                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                arts,
-                level < 2,
-                false,
-                &st,
-            )?;
-            let s = lean_calls::init::system::st::r_ref_get_(&st);
-            let (module_names, regions) = image_key(&s);
             // the import level; `leakEnv` and `loadExts` are set
             let flags = 0x300 | level as u32;
-            if let Some(env) =
-                import_image_load(&imports, &opts, trust_level, flags, &module_names, &regions)?
-                    .get()
-                    .cloned()
-            {
+            // What a hit does after the image is loaded, found before the walk or after it.
+            let on_hit = |env: LeanEnvironment| -> Result<LeanEnvironment, IoError> {
                 let native = import_image_native_inits()?;
                 // spec 011 FR19: the image keeps what the initializers changed (builtin references,
                 // `[init]` values), restored instead of running them, unless compiled modules'
@@ -244,15 +228,53 @@ fn import_modules_with_image(
                         })?;
                     }
                 }
+                if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
+                    hook(args);
+                }
+                Ok(env)
+            };
+            // spec 011 FR26: an image found before the walk, through the manifest its save wrote
+            let search = LArray::from_vec(
+                slean_data::util::path::search_path_dirs()
+                    .iter()
+                    .map(|d| LString::new(d))
+                    .collect(),
+            );
+            if let Some(env) =
+                import_image_fast(&imports, &opts, trust_level, flags, &search, &arts)?
+                    .get()
+                    .cloned()
+            {
+                return on_hit(env);
+            }
+            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
+            let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
+                lean_types::lean::environment::ImportState::mk(
+                    lean_containers::HashMapExt::empty(),
+                    LArray::new(),
+                ),
+            );
+            slean_env::module_data::import_modules_core(
+                &imports,
+                lean_types::lean::environment::OLeanLevel::from_repr(level),
+                arts,
+                level < 2,
+                false,
+                &st,
+            )?;
+            let s = lean_calls::init::system::st::r_ref_get_(&st);
+            let (module_names, regions) = image_key(&s);
+            if let Some(env) =
+                import_image_load(&imports, &opts, trust_level, flags, &module_names, &regions)?
+                    .get()
+                    .cloned()
+            {
                 // spec 017 FR27: the import state is leaked with the environment (`leakEnv`): freeing
                 // it would read the root of every module part, mapped from its file, and each first read
                 // of a file page makes the 64 KiB around it resident (olean/db, a small interface fix).
                 std::mem::forget(s);
                 std::mem::forget(st);
-                if let (Some(hook), Some(args)) = (PRELOAD_HOOK.get(), hook_args.clone()) {
-                    hook(args);
-                }
-                return Ok(env);
+                return on_hit(env);
             }
             // spec 011 FR19: what the modules' initializers change (they run in `finalize_import`) is
             // recorded for the image saved below; the builtin tables' parked entries (spec 017 FR24)

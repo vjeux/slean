@@ -346,6 +346,93 @@ pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<
     paths.map(|p| ids.get(p).copied()).collect()
 }
 
+/// spec 011 FR26: the data section (its offset in the region, its size) of the region this process
+/// read at `begin` and validated, for an import image's manifest; `None` for any other address.
+pub fn region_data_section(begin: usize) -> Option<(u64, u64)> {
+    let v = validated().lock().unwrap();
+    let r = v.get(&begin)?;
+    Some(((r.data_at.checked_sub(begin)?) as u64, r.data_size))
+}
+
+/// spec 011 FR26: room for `n` more regions [`map_vouched`] notes, made once rather than as they come.
+pub fn reserve_vouched(n: usize) {
+    identities().lock().unwrap().reserve(n);
+    validated().lock().unwrap().reserve(n);
+}
+
+/// spec 011 FR26: maps the region file `path` (identity `id`) at its base address `base`, its `size`
+/// bytes, from its directory's archive or else from the file, without reading its header or
+/// looking it up in the record of validated files, and notes it as [`read_file_with`] notes a region
+/// it read (its identity, its data section `data_off`, `data_size` for the regions read later with it
+/// as a dependency, an IR file's range). `None` when it cannot be mapped there (nothing then mapped).
+///
+/// # Safety
+/// The caller has checked, against an import image's authenticated record (spec 003 FR14), that the
+/// file at `path` has the identity `id` of a file the process that saved the image read validated
+/// (spec 017 FR22): the record vouches for its bytes, which are mapped unread.
+pub unsafe fn map_vouched(
+    path: &str,
+    id: FileId,
+    base: u64,
+    size: u64,
+    data_off: u64,
+    data_size: u64,
+) -> Option<()> {
+    if data_off.checked_add(data_size)? > size || size == 0 {
+        return None;
+    }
+    let buffer = match crate::archive::archived(path) {
+        Some((a, e)) => {
+            let same =
+                e.base_addr == base && e.size == size && (a.content_addressed() || e.source == id);
+            if !same {
+                return None;
+            }
+            a.map_at_base(&e)?
+        }
+        None => {
+            let file = std::fs::File::open(path).ok()?;
+            let meta = file.metadata().ok()?;
+            if FileId::of_metadata(&meta) != id || meta.len() != size {
+                return None;
+            }
+            #[cfg(unix)]
+            let fd = std::os::fd::AsRawFd::as_raw_fd(&file);
+            #[cfg(windows)]
+            let fd = std::os::windows::io::AsRawHandle::as_raw_handle(&file) as isize;
+            slean_olean::archive::map_at(fd, 0, size as usize, base, false)
+                .filter(|&p| p as u64 == base)?
+        }
+    };
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.as_bytes().into(), id);
+    validated().lock().unwrap().insert(
+        buffer as usize,
+        Validated {
+            data_base: base + data_off,
+            data_size,
+            data_at: buffer as usize + data_off as usize,
+            policy: Policy::DATA,
+            starts: StartsOf::Cached,
+        },
+    );
+    if path.ends_with(".ir") || path.ends_with(".ir.sig") {
+        slean_olean::archive::note_ir_region(buffer as usize, size as usize, path.as_bytes(), id);
+    }
+    crate::archive::note_hit();
+    note_read(true, false);
+    Some(())
+}
+
+/// spec 011 FR26: forgets what [`map_vouched`] noted of the region `path` mapped at `base` (a hit
+/// without the walk that cannot finish), before the caller releases it ([`release`]).
+pub fn forget_vouched(path: &str, base: u64) {
+    identities().lock().unwrap().remove(path.as_bytes());
+    slean_olean::archive::forget_region(base as usize);
+}
+
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
 /// checks of a file, then the same processing. `None` when the mapped bytes are not the region
 /// the entry describes (the caller reads the file instead).

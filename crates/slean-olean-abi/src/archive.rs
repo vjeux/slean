@@ -40,6 +40,15 @@ fn enabled() -> bool {
     *E.get_or_init(|| !slean_config::off("region-archives"))
 }
 
+/// spec 011 FR26: the archive holding the content-addressed region `path` (a region cache entry's):
+/// its file and its identity.
+pub fn content_archive(path: &str) -> Option<(Vec<u8>, FileId)> {
+    let (a, _) = archived(path).filter(|(a, _)| a.content_addressed())?;
+    let dir = std::path::Path::new(path).parent()?;
+    let file = dir.join(slean_olean::archive::FILE_NAME);
+    Some((file.as_os_str().as_encoded_bytes().to_vec(), a.id()))
+}
+
 static HITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Counts a region mapped from an archive (see [`hits`]).
@@ -88,7 +97,7 @@ fn is_abs_path(bytes: &[u8]) -> bool {
 }
 
 /// The entry an archive in one of `path`'s directories holds for it, whatever its identity.
-fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
+pub(crate) fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     let bytes = path.as_bytes();
     if !enabled() || !is_abs_path(bytes) {
         return None;
