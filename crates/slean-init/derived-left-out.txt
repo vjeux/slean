@@ -8,6 +8,8 @@ IO.FS.instInhabitedStream
 IO.FS.instInhabitedStream.default
 Lean.Macro.instInhabitedMethods
 Lean.Macro.instInhabitedMethods.default
+Std.Http.instInhabitedChunk
+Std.Http.instInhabitedChunk.default
 Std.Time.TimeZone.instInhabitedLocalTimeType
 Std.Time.TimeZone.instInhabitedLocalTimeType.default
 Std.Time.TimeZone.instInhabitedTransition

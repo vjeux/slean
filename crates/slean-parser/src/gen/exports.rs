@@ -389,7 +389,7 @@ lean_obj::export! {
         Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
         Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
     ];
-    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray_Split];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_Range_Polymorphic_Lemmas, runtime_initialize_Init_Data_Iterators_Consumers, runtime_initialize_Init_Data_Array_Subarray_Split];
     forward [
     ];
     aliases [];
@@ -455,8 +455,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_DocString_Links, meta_initialize_Lean_DocString_Links, initialize_Lean_DocString_Links;
     imports [
         Lean_Syntax: runtime_initialize_Lean_Syntax, initialize_Lean_Syntax;
+        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_Syntax] meta [];
+    phases runtime [runtime_initialize_Lean_Syntax, runtime_initialize_Init_While] meta [];
     forward [
     ];
     aliases [];

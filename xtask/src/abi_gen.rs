@@ -7784,6 +7784,8 @@ struct InitChains {
     /// modules a crate's export glue initializes in Rust (its previous generation's blocks)
     rust: std::collections::BTreeSet<String>,
     search: Vec<PathBuf>,
+    /// the C symbols of Lean globals Rust code reads (`static X: T = "l_x";`, in every crate)
+    rust_read: std::collections::HashSet<String>,
     work: std::cell::RefCell<std::collections::HashMap<String, bool>>,
     reach_memo:
         std::cell::RefCell<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
@@ -7815,10 +7817,44 @@ impl InitChains {
                 }
             }
         }
+        let mut rust_read = std::collections::HashSet::new();
+        let mut stack = vec![PathBuf::from("crates")];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    if p.file_name().is_some_and(|n| n != "target" && n != "tests") {
+                        stack.push(p);
+                    }
+                    continue;
+                }
+                if p.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&p) else {
+                    continue;
+                };
+                for line in text.lines() {
+                    let t = line.trim();
+                    if !(t.starts_with("static ") || t.starts_with("pub static ")) {
+                        continue;
+                    }
+                    if let Some((_, rest)) = t.split_once("= \"l_")
+                        && let Some((sym, _)) = rest.split_once('"')
+                    {
+                        rust_read.insert(format!("l_{sym}"));
+                    }
+                }
+            }
+        }
         InitChains {
             module_of_stem,
             imports,
             rust,
+            rust_read,
             search: search.to_vec(),
             work: Default::default(),
             reach_memo: Default::default(),
@@ -7831,9 +7867,22 @@ impl InitChains {
         if let Some(&w) = self.work.borrow().get(module) {
             return w;
         }
+        // Steps of its own (`[init]`, computed constants), or a global Rust reads: a closed term
+        // or a simple ground value is no init step of slean's (Rust computes its own on demand),
+        // but Lean's C initializer stores it, and a Rust reader of the global (a swapped module's
+        // generated constant, an `import!` static) needs it stored first. A compiled reader is
+        // safe either way: its own initializer runs its imports'.
         let w = lean_abi_gen::calls::init_schedule(&self.search, module)
             .map(|s| !s.is_empty())
-            .unwrap_or(true);
+            .unwrap_or(true)
+            || lean_abi_gen::calls::module_ir(&self.search, module)
+                .map(|ir| {
+                    ir.decls.iter().any(|d| {
+                        matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty())
+                            && self.rust_read.contains(&d.name().mangle("l_"))
+                    })
+                })
+                .unwrap_or(true);
         self.work.borrow_mut().insert(module.to_string(), w);
         w
     }
@@ -7977,6 +8026,7 @@ mod tests {
             .map(|(m, v)| (m.to_string(), v))
             .collect(),
             rust: std::collections::BTreeSet::new(),
+            rust_read: Default::default(),
             search: vec![],
             work: std::cell::RefCell::new(
                 [
