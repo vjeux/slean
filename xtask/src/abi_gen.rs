@@ -5624,6 +5624,10 @@ fn derived_exports(
             skipped.push(format!("{decl} (hand-ported)"));
             continue;
         }
+        // The derive's (a migrated parametric type's instance, spec 016 FR69): its module's line.
+        if other_gen.contains(*decl) {
+            continue;
+        }
         let fname = snake_decl(decl);
         let sig: Vec<String> = params.iter().map(|(n, t)| format!("{n}: {t}")).collect();
         let args: Vec<String> = params.iter().map(|(n, _)| format!("&{n}")).collect();
