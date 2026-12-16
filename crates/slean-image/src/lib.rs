@@ -1824,23 +1824,22 @@ pub unsafe extern "C" fn slean_import_image_load(
             let path = dir.join(format!("{fp}.img"));
             if !path.exists() {
                 log_event("miss", &fp);
-                // spec 011 FR29: how far the import is from the images there (its best base)
-                if slean_config::log("image").is_some() {
-                    let m = module_set(set, lean_obj::ffi::borrow(&module_names));
-                    let base = bases::find_best_subset_base(&dir, &m);
-                    let delta = bases::delta(&m, base.as_ref());
-                    let b = base.map_or_else(|| "-".to_string(), |b| b.key);
-                    log_event_why("base", &fp, &format!("{b} {delta}"));
-                }
-                SAVE_FOLLOWS.store(
-                    save_follows(
-                        &path,
-                        std::env::var_os("SLEAN_IMAGES").as_deref(),
-                        first_import(),
-                        &build_epoch().unwrap_or_default(),
-                    ),
-                    std::sync::atomic::Ordering::Relaxed,
+                // spec 011 FR29: the import's best base and how far it is from it
+                let m = module_set(set, lean_obj::ffi::borrow(&module_names));
+                let base = bases::find_best_subset_base(&dir, &m);
+                let delta = bases::delta(&m, base.as_ref());
+                let b = base.as_ref().map_or("-", |b| b.key.as_str());
+                log_event_why("base", &fp, &format!("{b} {delta}"));
+                let follows = save_follows(
+                    &path,
+                    std::env::var_os("SLEAN_IMAGES").as_deref(),
+                    first_import(),
+                    &build_epoch().unwrap_or_default(),
                 );
+                SAVE_FOLLOWS.store(follows, std::sync::atomic::Ordering::Relaxed);
+                // spec 011 FR31: the base the import extends, unless its save writes an image
+                // (the cold import records what its initializers change, FR19)
+                *EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()) = base.filter(|_| !follows);
                 return None;
             }
             // spec 011 FR18: the files whose change time moved since the save still hold its bytes
@@ -3157,6 +3156,113 @@ mod region_identity_tests {
 /// spec 011 FR19: whether the last import's miss will be followed by a save that writes an image
 /// ([`save_follows`]), which the recording of the initializers' state is for.
 static SAVE_FOLLOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 011 FR31: the best base the last miss found, when no save follows it: the image the import
+/// extends.
+static EXTEND_BASE: std::sync::Mutex<Option<bases::BaseMatch>> = std::sync::Mutex::new(None);
+
+/// spec 011 FR31: `slean_import_image_extend_base : Option (String × Nat)` (no world argument; the
+/// importer calls it right after a miss): the image the import extends, its key and its module
+/// count, the base the miss found when no save follows; taken (a second call answers none).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_import_image_extend_base() -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let base = EXTEND_BASE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    match base {
+        // `some (key, modules)`
+        Some(b) => {
+            let pair = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    lean_obj::LString::new(&b.key).into_obj(),
+                    lean_obj::Nat::small(b.modules as usize).into_obj(),
+                ],
+                0,
+            )
+            .finish();
+            lean_obj::Obj::new_ctor(1, [pair], 0).finish()
+        }
+        None => lean_obj::Obj::boxed(0),
+    }
+}
+
+/// spec 011 FR31: `slean_import_image_load_base (key : @& String) (opts : @& Options) (trustLevel :
+/// UInt32) (flags : UInt32) (moduleNames : @& Array Name) (regions : @& Array CompactedRegion)
+/// (allRegions : @& Array CompactedRegion) : IO (Option Environment)`: the base image `key`, the
+/// import of its first `moduleNames` (the importer's first modules, `regions` theirs, data parts
+/// then IR parts, as the image's key named them), its files checked against the record of the
+/// files its key covers (FR18), and its references into the importer's mapped regions
+/// (`allRegions`) checked as a hit's are; `none` when it does not hold. Its initializers' state is
+/// kept for `slean_import_image_init_restore` (FR19).
+///
+/// # Safety
+/// Called with the declared argument types, the objects borrowed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_image_load_base(
+    key: b_lean_obj_arg,
+    opts: b_lean_obj_arg,
+    trust_level: u32,
+    flags: u32,
+    module_names: b_lean_obj_arg,
+    regions: b_lean_obj_arg,
+    all_regions: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the arguments have the declared types, borrowed for the call; the dependency regions
+    // are the importer's parts, mapped for the process.
+    unsafe {
+        let found = (|| {
+            let dir = image_dir()?;
+            let fp = CStr::from_ptr(lean_string_cstr(key) as *const std::ffi::c_char)
+                .to_str()
+                .ok()?
+                .to_owned();
+            let path = dir.join(format!("{fp}.img"));
+            // the files the base's key covers: its regions, then the binary and its libraries (its
+            // imports are part of the key, not of the files)
+            let no_imports = lean_mk_empty_array();
+            let files = import_fingerprint(
+                no_imports,
+                opts,
+                trust_level,
+                flags,
+                module_names,
+                regions,
+                Stage::Load,
+            )
+            .map(|(_, files, _)| files);
+            lean_dec(no_imports);
+            let files = files.ok()?;
+            let checked = verify::load_key()
+                .ok_or_else(|| "no image key".to_string())
+                .and_then(|k| key_files::check(&path, &files, &k));
+            if let Err(why) = checked {
+                log_event_why("base-reject", &fp, &why);
+                return None;
+            }
+            match load_image_why(&path, &fp, dep_regions(all_regions)) {
+                Ok((env, state)) => {
+                    init_state::set_loaded(state.map(|s| lean_obj::ffi::from_raw(s)));
+                    log_event("base-hit", &fp);
+                    touch(&marker_path(&path));
+                    Some(env)
+                }
+                Err(why) => {
+                    log_event_why("base-reject", &fp, &why);
+                    None
+                }
+            }
+        })();
+        let r = match found {
+            Some(env) => {
+                let some = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(some, 0, env);
+                some
+            }
+            None => lean_box(0),
+        };
+        lean_io_result_mk_ok(r)
+    }
+}
 
 /// spec 011 FR19: whether [`slean_import_image_save`] would write the image at `path` after this
 /// miss: the checks it makes before compacting, without their side effects (a first sighting's
