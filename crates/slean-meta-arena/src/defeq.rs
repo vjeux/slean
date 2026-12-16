@@ -201,12 +201,18 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     if !has_mvar(chk, t) && !has_mvar(chk, s) {
-        // No metavariable: nothing to assign, the checker's verdict.
-        let r = chk.is_def_eq(t, s)?;
-        if !r && C::may_unify_by_hint(chk, t, s) {
-            return decline("isDefEq: a unification hint may apply");
+        // No metavariable: nothing to assign, the checker's verdict. One the checker declines
+        // (a metavariable in the local context decides it) takes Meta's steps below.
+        match chk.is_def_eq(t, s) {
+            Ok(r) => {
+                if !r && C::may_unify_by_hint(chk, t, s) {
+                    return decline("isDefEq: a unification hint may apply");
+                }
+                return Ok(r);
+            }
+            Err(e) if e.failure == slean_kernel::Failure::Decline => {}
+            Err(e) => return Err(e),
         }
-        return Ok(r);
     }
     when_undef!(is_def_eq_quick(chk, t, s)?);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);

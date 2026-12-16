@@ -462,13 +462,103 @@ fn use_fo_approx<C: ArenaCtx>(
     if fo_approx(chk, mvar, args, v)? {
         return Ok(true);
     }
-    // `processConstApprox`
-    let d = &chk.ctx.mctx().decls()[idx];
-    if d.num_scope_args as usize != args.len() && !chk.ctx.config().const_approx {
+    process_const_approx(chk, idx, mvar, args, pattern_prefix, v)
+}
+
+/// `forallBoundedTelescope ty n`: the free variables of `ty`'s first `n` binders (fewer when it
+/// has fewer, after `whnf`), each a fresh name.
+pub(crate) fn forall_bounded_telescope<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    n: usize,
+) -> R<Vec<ExprId>> {
+    let mut xs = Vec::new();
+    let mut t = ty;
+    while xs.len() < n {
+        if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+            let w = chk.whnf(t)?;
+            if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                break;
+            }
+            t = w;
+        }
+        let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t) else {
+            unreachable!()
+        };
+        chk.ctx.mctx_mut().bump_fresh();
+        let x = chk.mk_local_decl(name, d, bi);
+        xs.push(x);
+        t = chk.instantiate_body(b, x);
+    }
+    Ok(xs)
+}
+
+/// `instantiateForall ty ps`: `ty`'s first binders (after `whnf`) instantiated with `ps`.
+fn instantiate_forall<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    ps: &[ExprId],
+) -> R<Option<ExprId>> {
+    let mut t = ty;
+    for &p in ps {
+        let w = chk.whnf(t)?;
+        let ExprView::Pi(_, _, b, _) = chk.st.expr_view(w) else {
+            return Ok(None);
+        };
+        t = chk.instantiate_body(b, p);
+    }
+    Ok(Some(t))
+}
+
+/// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders.
+fn assign_const<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mvar: ExprId,
+    ty: ExprId,
+    n: usize,
+    v: ExprId,
+) -> R<bool> {
+    let xs = forall_bounded_telescope(chk, ty, n)?;
+    if xs.len() != n {
         return Ok(false);
     }
-    let _ = pattern_prefix;
-    decline("processConstApprox: assignConst")
+    let v = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
+    check_types_and_assign(chk, mvar, v)
+}
+
+/// `processConstApprox mvar args patternVarPrefix v`
+fn process_const_approx<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    idx: usize,
+    mvar: ExprId,
+    args: &[ExprId],
+    pattern_prefix: usize,
+    v: ExprId,
+) -> R<bool> {
+    let d = &chk.ctx.mctx().decls()[idx];
+    let (ty, num_scope_args) = (d.ty, d.num_scope_args as usize);
+    if num_scope_args != args.len() && !chk.ctx.config().const_approx {
+        return Ok(false);
+    }
+    if pattern_prefix == 0 {
+        return assign_const(chk, mvar, ty, args.len(), v);
+    }
+    let prefix = &args[..pattern_prefix];
+    let Some(ty2) = instantiate_forall(chk, ty, prefix)? else {
+        return decline("processConstApprox: instantiateForall: too many parameters");
+    };
+    let suffix = args.len() - prefix.len();
+    let xs = forall_bounded_telescope(chk, ty2, suffix)?;
+    if xs.len() != suffix {
+        return assign_const(chk, mvar, ty, args.len(), v);
+    }
+    let v1 = mk_lambda_fvars_with_let_deps(chk, &xs, v)?;
+    let v2 = match check_assignment(chk, idx, mvar, prefix, v1)? {
+        Checked::Ok(v2) => v2,
+        Checked::Fail => return assign_const(chk, mvar, ty, args.len(), v),
+    };
+    let v3 = mk_lambda_fvars_with_let_deps(chk, prefix, v2)?;
+    check_types_and_assign(chk, mvar, v3)
 }
 
 /// `processAssignment mvarApp v`: `mvarApp`'s head an unassigned metavariable.
@@ -503,12 +593,14 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
             _ => return use_fo_approx(chk, idx, mvar, &args, i, v),
         }
     }
+    // `useFOApprox` takes the value as given; the rest its instantiation (A4).
+    let v0 = v;
     let v = inst(chk, v);
     if chk.st.app_head(v) == mvar {
-        return use_fo_approx(chk, idx, mvar, &args, args.len(), v);
+        return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
     }
     match check_assignment(chk, idx, mvar, &args, v)? {
-        Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v),
+        Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
         Checked::Ok(v) => {
             let v = mk_lambda_fvars_with_let_deps(chk, &args, v)?;
             check_types_and_assign(chk, mvar, v)
