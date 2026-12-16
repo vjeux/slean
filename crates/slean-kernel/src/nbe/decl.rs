@@ -804,7 +804,8 @@ fn check_nbe_impl<
                         // it reached (spec 014 FR28).
                         let retry = w.vk.heavy_gate().and_then(|g| {
                             let mut q = deferred.lock().unwrap_or_else(|p| p.into_inner());
-                            let &(k, ticket, bytes) = q.front()?;
+                            let &(k, ticket, reached) = q.front()?;
+                            let bytes = super::heavy::retry_reservation(reached, g.budget());
                             g.try_reserve(ticket, bytes).then(|| {
                                 q.pop_front();
                                 in_flight.fetch_add(1, Ordering::SeqCst);
