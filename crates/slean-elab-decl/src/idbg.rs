@@ -1038,8 +1038,15 @@ lean_obj::import! {
     fn io_wait(t: Obj) -> Obj = "lean_io_wait"(t, _);
     /// `IO.sleep ms`.
     fn io_sleep(ms: u32) -> Obj = "l_IO_sleep"(ms, _);
-    /// `Std.Net.IPv4Addr.ofParts a b c d`.
-    fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> lean_types::lean_std::net::addr::IPv4Addr = "l_Std_Net_IPv4Addr_ofParts";
+}
+
+/// `Std.Net.IPv4Addr.ofParts a b c d` (Std/Net/Addr.lean): `{ octets := #v[a, b, c, d] }`.
+fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> lean_types::lean_std::net::addr::IPv4Addr {
+    use lean_types::init::data::vector::basic::{Vector, VectorApi as _};
+    use lean_types::lean_std::net::addr::{IPv4Addr, IPv4AddrApi as _};
+    use lean_types::{Boxed, BoxedApi as _};
+    let octets = [a, b, c, d].map(Boxed::new);
+    IPv4Addr::mk(Vector::mk(LArray::from_vec(octets.to_vec())))
 }
 
 /// `(Async.ofPromise action).toIO >>= AsyncTask.block`: the promise's value, its error, or Lean's
