@@ -415,21 +415,37 @@ impl Report {
             return String::new();
         }
         let mut s = format!(
-            "\n## A/B experiment (spec 041 FR23): slean plain vs `{}`\n\nEach package's slean builds alternate plain, A/B, plain, A/B … from the same prepared tree; the best run of each mode counts. Ratios are plain ÷ A/B (above 1: the A/B environment is faster).\n\n| package | A/B Lean results | plain wall | A/B wall | wall ratio | plain CPU | A/B CPU | CPU ratio | plain Ginstr | A/B Ginstr | instr ratio | load1 plain / A/B |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+            "\n## A/B experiment (spec 041 FR23): slean plain vs `{}`\n\nEach package's slean builds alternate plain, A/B, plain, A/B … from the same prepared tree; the last round both modes ran counts (run 1 fills each mode's own caches, so later rounds are equally warm on both sides; a best run per mode could pair one mode's cold run with the other's warm one), and every round's instruction ratio is listed. Ratios are plain ÷ A/B (above 1: the A/B environment is faster).\n\n| package | A/B Lean results | plain wall | A/B wall | wall ratio | plain CPU | A/B CPU | CPU ratio | plain Ginstr | A/B Ginstr | instr ratio | instr ratio by round | load1 plain / A/B |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
             self.ab_env.join(" ")
         );
         let (mut walls, mut cpus, mut instrs) = (vec![], vec![], vec![]);
         let cpu = |r: &SideRun| r.usage.user_s + r.usage.sys_s;
         for p in &self.packages {
-            let (Some(a), Some(b)) = (best(&p.slean), best(&p.slean_ab)) else {
+            // The same round of both modes: the last one both ran.
+            let rounds = p.slean.len().min(p.slean_ab.len());
+            if rounds == 0 {
                 continue;
-            };
+            }
+            let (a, b) = (&p.slean[rounds - 1], &p.slean_ab[rounds - 1]);
             let ratio = |x: f64, y: f64| if y > 0.0 { x / y } else { 0.0 };
             let (w, c) = (ratio(a.usage.wall_s, b.usage.wall_s), ratio(cpu(a), cpu(b)));
-            let i = match (a.usage.instructions, b.usage.instructions) {
-                (Some(x), Some(y)) if y > 0 => Some(x as f64 / y as f64),
-                _ => None,
-            };
+            let instr_ratio =
+                |a: &SideRun, b: &SideRun| match (a.usage.instructions, b.usage.instructions) {
+                    (Some(x), Some(y)) if y > 0 => Some(x as f64 / y as f64),
+                    _ => None,
+                };
+            let i = instr_ratio(a, b);
+            let by_round = p
+                .slean
+                .iter()
+                .zip(&p.slean_ab)
+                .map(|(a, b)| {
+                    instr_ratio(a, b)
+                        .map(|r| format!("{r:.2}x"))
+                        .unwrap_or_else(|| "-".into())
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             if w > 0.0 {
                 walls.push(w);
             }
@@ -450,7 +466,7 @@ impl Report {
                     .unwrap_or_else(|| "-".into())
             };
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {w:.2}x | {} | {} | {c:.2}x | {} | {} | {} | {} / {} |\n",
+                "| {} | {} | {} | {} | {w:.2}x | {} | {} | {c:.2}x | {} | {} | {} | {by_round} | {} / {} |\n",
                 p.name,
                 p.ab_verdict.map(|v| v.as_str()).unwrap_or("-"),
                 secs(a.usage.wall_s),
@@ -774,6 +790,54 @@ mod tests {
         }
         assert_eq!(geomean(&[]), None);
         assert_eq!(secs(125.0), "2m05s");
+    }
+
+    /// spec 041 FR23: the A/B table compares the same round of both modes (the last one both
+    /// ran), never one mode's cold run 1 with the other's warm run 2, and lists every round's
+    /// instruction ratio.
+    #[test]
+    fn ab_table_compares_runs_of_the_same_round() {
+        let r = |wall: f64, ginstr: u64| {
+            let mut x = run(wall, 0);
+            x.usage.instructions = Some(ginstr * 1_000_000_000);
+            x
+        };
+        let p = PackageResult {
+            name: "x/a".into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::LeanMatch,
+            problems: vec![],
+            prepared: None,
+            reference: vec![r(100.0, 3000)],
+            reference_cached: false,
+            // TauCeti's Dec 15 shape: the A/B mode's cold run is its fastest by wall.
+            slean: vec![r(65.0, 1711), r(50.0, 947)],
+            olean_diffs: vec![],
+            slean_ab: vec![r(49.0, 1781), r(56.0, 1115)],
+            ab_verdict: Some(Verdict::LeanMatch),
+            notes: vec![],
+        };
+        let rep = Report {
+            tier: "smoke".into(),
+            manifest: "m.json".into(),
+            reference: "Lean (version 4.36.0)".into(),
+            slean: Some("abc".into()),
+            jobs: 8,
+            rounds: 1,
+            cpus: None,
+            machine: machine(),
+            started_utc: "2026-12-15T07:00:00Z".into(),
+            out_of_the_box: true,
+            ab_env: vec!["SLEAN_DEBUG=fork-server".into()],
+            packages: vec![p],
+        };
+        let md = rep.ab_markdown();
+        // Round 2 against round 2: 947 ÷ 1115 = 0.85, not 947 ÷ 1781 = 0.53.
+        assert!(md.contains("| 947 | 1115 | 0.85x | 0.96x, 0.85x |"), "{md}");
+        assert!(!md.contains("0.53x"), "{md}");
     }
 }
 
