@@ -12,7 +12,7 @@
 //! Recursion is replaced by explicit stacks: Lean's compiled code recurses on its own stack, and a
 //! deep expression must not overflow a Rust thread's.
 
-use crate::aig::{Aig, Fanin, FxHashMap};
+use crate::aig::{Aig, AigOps, Fanin, FxHashMap};
 use std::ops::Not;
 
 /// An expression's id in [`Problem`].
@@ -226,23 +226,67 @@ impl Problem {
 
 /// `BVLogicalExpr.bitblast root`: the AIG and the reference to its output.
 pub fn bitblast(p: &Problem, root: BoolId) -> (Aig<BvBit>, Fanin) {
-    let mut b = Blaster {
-        p,
-        aig: Aig::new(),
-        memo: vec![None; p.bv.len()],
-    };
-    let out = b.blast_bool(root);
-    (b.aig, out)
+    let mut aig = Aig::new();
+    let out = Blaster::new(p, &mut aig, &mut NoCache).blast_bool(root);
+    (aig, out)
 }
 
-struct Blaster<'p> {
+/// `BVPred.bitblast aig ⟨pred, cache⟩` (Circuit/Impl/Pred.lean): the predicate's reference, its
+/// operands' bits taken from `cache` when an equal expression was blasted before (by this call
+/// or an earlier one) and added to it otherwise, every new gate added to `aig`. CEGAR's
+/// `bitblastWithCache` runs it on Lean's own AIG and `BVExpr.Cache` (slean-init's `AigOps` and
+/// `ExprCache` over those objects), one predicate at a time.
+pub fn bitblast_pred<G: AigOps<Atom = BvBit>, C: ExprCache>(
+    p: &Problem,
+    pred: Pred,
+    aig: &mut G,
+    cache: &mut C,
+) -> Fanin {
+    Blaster::new(p, aig, cache).blast_pred(pred)
+}
+
+/// A `BVExpr.Cache` that outlives one bitblast: Lean's, carried from one predicate to the next
+/// (`bitblastWithCache`). Looked up before an expression's operands are blasted, as `goCache`
+/// does, and given each expression blasted, after its operands, in `goCache`'s order.
+pub trait ExprCache {
+    /// `cache.get? expr` for the expression `id`.
+    fn get(&mut self, id: BvId) -> Option<Vec<Fanin>>;
+    /// `cache.insert expr refs` for the expression `id`.
+    fn insert(&mut self, id: BvId, refs: &[Fanin]);
+}
+
+/// No cache beyond the bitblast's own memo: a whole formula's (`BVLogicalExpr.bitblast` starts
+/// from the empty cache and keeps none).
+pub struct NoCache;
+
+impl ExprCache for NoCache {
+    #[inline]
+    fn get(&mut self, _: BvId) -> Option<Vec<Fanin>> {
+        None
+    }
+    #[inline]
+    fn insert(&mut self, _: BvId, _: &[Fanin]) {}
+}
+
+struct Blaster<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> {
     p: &'p Problem,
-    aig: Aig<BvBit>,
-    /// `BVExpr.Cache`, by expression id.
+    aig: &'a mut G,
+    /// The cache beyond this bitblast ([`NoCache`] for a whole formula).
+    cache: &'a mut C,
+    /// `BVExpr.Cache` within this bitblast, by expression id.
     memo: Vec<Option<Vec<Fanin>>>,
 }
 
-impl Blaster<'_> {
+impl<'p, 'a, G: AigOps<Atom = BvBit>, C: ExprCache> Blaster<'p, 'a, G, C> {
+    fn new(p: &'p Problem, aig: &'a mut G, cache: &'a mut C) -> Self {
+        Blaster {
+            p,
+            aig,
+            cache,
+            memo: vec![None; p.bv.len()],
+        }
+    }
+
     /// `bitblastWithCache.go`: the boolean structure, walked as a tree (Lean has no cache at this
     /// level).
     fn blast_bool(&mut self, root: BoolId) -> Fanin {
@@ -297,8 +341,8 @@ impl Blaster<'_> {
                 let l = self.blast_bv(lhs);
                 let r = self.blast_bv(rhs);
                 match op {
-                    BinPred::Eq => mk_eq(&mut self.aig, &l, &r),
-                    BinPred::Ult => mk_ult(&mut self.aig, &l, &r),
+                    BinPred::Eq => mk_eq(&mut *self.aig, &l, &r),
+                    BinPred::Ult => mk_ult(&mut *self.aig, &l, &r),
                 }
             }
             Pred::GetLsbD { expr, idx } => {
@@ -327,6 +371,11 @@ impl Blaster<'_> {
             let p = self.p;
             let node = p.bv_node(id);
             if !expanded {
+                // `goCache`: the cache first, the operands only on a miss.
+                if let Some(v) = self.cache.get(id) {
+                    self.memo[id as usize] = Some(v);
+                    continue;
+                }
                 stack.push((id, true));
                 let (ops, n) = node.operands();
                 for &op in ops[..n].iter().rev() {
@@ -337,6 +386,7 @@ impl Blaster<'_> {
                 continue;
             }
             let v = self.blast_node(node);
+            self.cache.insert(id, &v);
             self.memo[id as usize] = Some(v);
         }
         self.memo[root as usize].clone().expect("blasted")
@@ -367,7 +417,7 @@ impl Blaster<'_> {
             BvNode::Bin { lhs, op, rhs, .. } => {
                 let l = self.operand(lhs).to_vec();
                 let r = self.operand(rhs).to_vec();
-                let aig = &mut self.aig;
+                let aig = &mut *self.aig;
                 match op {
                     BinOp::And => aig.zip(&l, &r, |a, x, y| a.mk_and(x, y)),
                     BinOp::Or => aig.zip(&l, &r, |a, x, y| a.mk_or(x, y)),
@@ -380,7 +430,7 @@ impl Blaster<'_> {
             }
             BvNode::Un { op, expr, .. } => {
                 let e = self.operand(expr).to_vec();
-                let aig = &mut self.aig;
+                let aig = &mut *self.aig;
                 match op {
                     UnOp::Not => blast_not(&e),
                     UnOp::RotateLeft(d) => blast_rotate_left(&e, d),
@@ -411,17 +461,17 @@ impl Blaster<'_> {
             BvNode::ShiftLeft { lhs, rhs, .. } => {
                 let l = self.operand(lhs).to_vec();
                 let r = self.operand(rhs).to_vec();
-                blast_arbitrary_shift(&mut self.aig, &l, &r, Shift::Left)
+                blast_arbitrary_shift(&mut *self.aig, &l, &r, Shift::Left)
             }
             BvNode::ShiftRight { lhs, rhs, .. } => {
                 let l = self.operand(lhs).to_vec();
                 let r = self.operand(rhs).to_vec();
-                blast_arbitrary_shift(&mut self.aig, &l, &r, Shift::Right)
+                blast_arbitrary_shift(&mut *self.aig, &l, &r, Shift::Right)
             }
             BvNode::ArithShiftRight { lhs, rhs, .. } => {
                 let l = self.operand(lhs).to_vec();
                 let r = self.operand(rhs).to_vec();
-                blast_arbitrary_shift(&mut self.aig, &l, &r, Shift::Arith)
+                blast_arbitrary_shift(&mut *self.aig, &l, &r, Shift::Arith)
             }
         }
     }
@@ -535,8 +585,8 @@ enum Shift {
 
 /// `blastShiftLeft`, `blastShiftRight` and `blastArithShiftRight`: one `twoPowShift` stage per
 /// distance bit, the stage for bit `pow` shifting by `2 ^ pow` when the bit is set.
-fn blast_arbitrary_shift<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
+fn blast_arbitrary_shift<G: AigOps>(
+    aig: &mut G,
     input: &[Fanin],
     distance: &[Fanin],
     kind: Shift,
@@ -545,7 +595,7 @@ fn blast_arbitrary_shift<A: Eq + std::hash::Hash + Clone>(
     if n == 0 {
         return input.to_vec();
     }
-    let two_pow_shift = |aig: &mut Aig<A>, lhs: &[Fanin], pow: u64| -> Vec<Fanin> {
+    let two_pow_shift = |aig: &mut G, lhs: &[Fanin], pow: u64| -> Vec<Fanin> {
         if pow < n {
             // `2 ^ pow` saturated: past 63 it exceeds every width.
             let d = if pow < 64 { 1u64 << pow } else { u64::MAX };
@@ -569,23 +619,13 @@ fn blast_arbitrary_shift<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `mkFullAdderOut`: `(lhs ^ rhs) ^ cin`.
-fn mk_full_adder_out<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: Fanin,
-    rhs: Fanin,
-    cin: Fanin,
-) -> Fanin {
+fn mk_full_adder_out<G: AigOps>(aig: &mut G, lhs: Fanin, rhs: Fanin, cin: Fanin) -> Fanin {
     let sub = aig.mk_xor(lhs, rhs);
     aig.mk_xor(sub, cin)
 }
 
 /// `mkFullAdderCarry`: `((lhs ^ rhs) ∧ cin) ∨ (lhs ∧ rhs)`.
-fn mk_full_adder_carry<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: Fanin,
-    rhs: Fanin,
-    cin: Fanin,
-) -> Fanin {
+fn mk_full_adder_carry<G: AigOps>(aig: &mut G, lhs: Fanin, rhs: Fanin, cin: Fanin) -> Fanin {
     let sub = aig.mk_xor(lhs, rhs);
     let lor = aig.mk_and(sub, cin);
     let ror = aig.mk_and(lhs, rhs);
@@ -593,11 +633,7 @@ fn mk_full_adder_carry<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `blastAdd`: a ripple-carry adder, the operand with fewer constant bits on the left.
-fn blast_add<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Vec<Fanin> {
+fn blast_add<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
     let (lhs, rhs) = if aig.count_known(lhs) < aig.count_known(rhs) {
         (lhs, rhs)
     } else {
@@ -617,11 +653,7 @@ fn blast_add<A: Eq + std::hash::Hash + Clone>(
 
 /// `blastMul`: shift-and-add over the right operand's bits (the one with more constant bits), a
 /// constant `false` bit skipped.
-fn blast_mul<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Vec<Fanin> {
+fn blast_mul<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
     let (lhs, rhs) = if aig.count_known(lhs) < aig.count_known(rhs) {
         (lhs, rhs)
     } else {
@@ -645,34 +677,26 @@ fn blast_mul<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `blastNeg`: `~x + 1`.
-fn blast_neg<A: Eq + std::hash::Hash + Clone>(aig: &mut Aig<A>, v: &[Fanin]) -> Vec<Fanin> {
+fn blast_neg<G: AigOps>(aig: &mut G, v: &[Fanin]) -> Vec<Fanin> {
     let not = blast_not(v);
     let one = blast_const(v.len() as u64, 1);
     blast_add(aig, &not, &one)
 }
 
 /// `blastSub`: `lhs + -rhs`.
-fn blast_sub<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Vec<Fanin> {
+fn blast_sub<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
     let neg = blast_neg(aig, rhs);
     blast_add(aig, lhs, &neg)
 }
 
 /// `BVPred.mkEq`: the conjunction, from `true`, of the bitwise equalities.
-fn mk_eq<A: Eq + std::hash::Hash + Clone>(aig: &mut Aig<A>, lhs: &[Fanin], rhs: &[Fanin]) -> Fanin {
+fn mk_eq<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Fanin {
     let bits = aig.zip(lhs, rhs, |a, x, y| a.mk_beq(x, y));
     aig.fold(&bits, |a, x, y| a.mk_and(x, y))
 }
 
 /// `BVPred.mkUlt`: no carry out of `lhs + ~rhs + 1` (`mkOverflowBit`).
-fn mk_ult<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Fanin {
+fn mk_ult<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Fanin {
     let rhs_not = blast_not(rhs);
     let mut cin = Fanin::constant(true);
     for i in 0..lhs.len() {
@@ -691,11 +715,7 @@ fn blast_shift_concat(v: &[Fanin], bit: Fanin) -> Vec<Fanin> {
 
 /// `blastUdiv.go aig w n d w 0 zero zero`: `w` steps of `blastDivSubtractShift` from a zero
 /// quotient and remainder (its `wr` counter feeds no circuit), the dividend's bits from the top.
-fn blast_udiv_go<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    n: &[Fanin],
-    d: &[Fanin],
-) -> (Vec<Fanin>, Vec<Fanin>) {
+fn blast_udiv_go<G: AigOps>(aig: &mut G, n: &[Fanin], d: &[Fanin]) -> (Vec<Fanin>, Vec<Fanin>) {
     let w = n.len();
     let mut q = blast_const(w as u64, 0);
     let mut r = q.clone();
@@ -713,11 +733,7 @@ fn blast_udiv_go<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `blastUdiv`: the shift-subtract quotient, `0` for a zero divisor.
-fn blast_udiv<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Vec<Fanin> {
+fn blast_udiv<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
     let w = lhs.len() as u64;
     let zero = blast_const(w, 0);
     let discr = mk_eq(aig, rhs, &zero);
@@ -726,11 +742,7 @@ fn blast_udiv<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `blastUmod`: the shift-subtract remainder, `lhs` for a zero divisor.
-fn blast_umod<A: Eq + std::hash::Hash + Clone>(
-    aig: &mut Aig<A>,
-    lhs: &[Fanin],
-    rhs: &[Fanin],
-) -> Vec<Fanin> {
+fn blast_umod<G: AigOps>(aig: &mut G, lhs: &[Fanin], rhs: &[Fanin]) -> Vec<Fanin> {
     let zero = blast_const(lhs.len() as u64, 0);
     let discr = mk_eq(aig, rhs, &zero);
     let (_, r) = blast_udiv_go(aig, lhs, rhs);
@@ -738,7 +750,7 @@ fn blast_umod<A: Eq + std::hash::Hash + Clone>(
 }
 
 /// `blastClz`: from `w`, each bit from the lowest up selecting `w - 1 - curr` when set.
-fn blast_clz<A: Eq + std::hash::Hash + Clone>(aig: &mut Aig<A>, x: &[Fanin]) -> Vec<Fanin> {
+fn blast_clz<G: AigOps>(aig: &mut G, x: &[Fanin]) -> Vec<Fanin> {
     let w = x.len() as u64;
     let mut acc = blast_const(w, w);
     for curr in 0..w {
@@ -750,7 +762,7 @@ fn blast_clz<A: Eq + std::hash::Hash + Clone>(aig: &mut Aig<A>, x: &[Fanin]) -> 
 
 /// `blastCpop`: each bit zero-extended to `w` bits (`blastExtractAndExtend`), then summed by a
 /// tree of adders (`blastCpopTree`).
-fn blast_cpop<A: Eq + std::hash::Hash + Clone>(aig: &mut Aig<A>, x: &[Fanin]) -> Vec<Fanin> {
+fn blast_cpop<G: AigOps>(aig: &mut G, x: &[Fanin]) -> Vec<Fanin> {
     let w = x.len() as u64;
     if w > 1 {
         let mut layer: Vec<Fanin> = Vec::with_capacity((w * w) as usize);
