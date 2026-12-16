@@ -206,7 +206,10 @@ pub fn get_proof_inst_info_of_fvar_q(
 pub fn get_proof_inst_info_of_expr_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<ProofInstInfo>> {
     match e.view() {
         ExprView::Const { decl_name, .. } => get_proof_inst_info_q(s, decl_name.clone()),
-        ExprView::Fvar { fvar_id } => get_proof_inst_info_of_fvar_q(s, fvar_id.clone()),
+        // v4.35 has no case for a local function (spec 036 FR4).
+        ExprView::Fvar { fvar_id } if slean_version::if_else_ge_4_36!({ true } else { false }) => {
+            get_proof_inst_info_of_fvar_q(s, fvar_id.clone())
+        }
         _ => Ok(LOption::none()),
     }
 }

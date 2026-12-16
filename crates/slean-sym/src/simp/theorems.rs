@@ -524,10 +524,13 @@ pub fn get_simp_theorem_names_parts(
         );
         return slean_meta::imports::throw_error_meta(m, msg);
     }
-    if crate::alpha_share_common_safe::is_unfold_reducible_candidate(
-        m.inner().env(),
-        decl_name.clone(),
-    ) {
+    // v4.35 has no reducible-definition case: `Simp.ignoreEquations` refuses it below (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ true } else { false })
+        && crate::alpha_share_common_safe::is_unfold_reducible_candidate(
+            m.inner().env(),
+            decl_name.clone(),
+        )
+    {
         let msg = slean_core::m!(
             "`",
             slean_core::rt::message::MessageData::from_obj(
@@ -557,6 +560,10 @@ pub fn get_simp_theorem_names_parts(
         let msg = cannot_use(decl_name, "it does not have equational theorems");
         return slean_meta::imports::throw_error_meta(m, msg);
     };
+    // v4.35 returns the equational theorems alone, with no unfolding theorem (spec 036 FR4).
+    if slean_version::if_else_ge_4_36!({ false } else { true }) {
+        return Ok((eqns, None));
+    }
     if slean_meta::completion_name::is_recursive_definition(m.inner(), decl_name) {
         return Ok((eqns, None));
     }

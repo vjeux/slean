@@ -359,10 +359,14 @@ fn to_have_go(
             })
             .collect();
         let ty = consume_forall_n(&t, var_pos.len());
-        let val = share(
-            s,
-            slean_data::vocab::expr2::beta(args[i].clone(), LArray::from_vec(ys)),
-        )?;
+        let ys = LArray::from_vec(ys);
+        // v4.35 applies the variables with `betaRev`, the last one first (spec 036 FR4).
+        let applied = slean_version::if_else_ge_4_36!({
+            slean_data::vocab::expr2::beta(args[i].clone(), ys)
+        } else {
+            slean_data::vocab::expr2::beta_rev(args[i].clone(), &ys, false, false)
+        });
+        let val = share(s, applied)?;
         return with_let_decl_sym(s, n, ty, val, true, |s, x| {
             let x = share(s, x)?;
             let mut xs = xs.clone();

@@ -7,7 +7,7 @@
 //! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
 use crate::eta::eta_reduce;
-use crate::offset::{is_offset2, is_quasi_offset};
+use crate::offset::is_offset2;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::Prod;
@@ -109,7 +109,11 @@ fn push_args(
             Key::arrow()
         }
         ExprView::Const { decl_name, .. } => {
-            if !root && (is_offset2(decl_name, e) || is_quasi_offset(e)) {
+            // v4.35 keys a quasi-offset term by its head (spec 036 FR4).
+            if !root
+                && (is_offset2(decl_name, e)
+                    || slean_version::if_else_ge_4_36!({ crate::offset::is_quasi_offset(e) } else { false }))
+            {
                 return Key::star();
             }
             let n = get_app_num_args(e);

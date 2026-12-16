@@ -340,6 +340,22 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
                 .clone(),
         ),
     ];
+    // v4.35's table has no component classes (`Add Nat`, `Pow Int Nat`, `NatPow Int`, `Neg Int`, ...):
+    // only the heterogeneous operators and the orders (spec 036 FR4).
+    let entries: Vec<(Expr, Expr)> = slean_version::if_else_ge_4_36!({ entries } else {
+        entries
+            .into_iter()
+            .filter(|(k, _)| {
+                let lean_types::lean::expr::ExprView::Const { decl_name, .. } = k.get_app_fn().view()
+                else {
+                    return true;
+                };
+                !["Add", "Sub", "Mul", "Div", "Mod", "Pow", "NatPow", "Neg"]
+                    .iter()
+                    .any(|s| *decl_name == Name::str(Name::anonymous(), lean_obj::LString::new(s)))
+            })
+            .collect()
+    });
     entries.into_iter().fold(
         lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
         |m, (k, v)| m.insert(k, v),
