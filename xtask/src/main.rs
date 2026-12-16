@@ -13,6 +13,7 @@ mod ci_watch;
 mod closure_audit;
 mod cold_tail;
 mod compiler_diff;
+mod core_modules;
 mod core_selftest;
 mod corpus;
 mod daemon_check;
@@ -156,6 +157,7 @@ fn usage() -> String {
         merge_lines::USAGE,
         link_check::USAGE,
         bootstrap::USAGE,
+        core_modules::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
         fast_gate::USAGE,
@@ -275,6 +277,7 @@ fn main() {
         Some("env-check") => env_check::run(args),
         Some("cold-tail") => cold_tail::run(args),
         Some("bootstrap") => bootstrap::run(args),
+        Some("core-modules") => core_modules::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),

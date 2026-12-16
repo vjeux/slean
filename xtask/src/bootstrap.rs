@@ -409,17 +409,17 @@ fn empty_toolchain(from: &Path, to: &Path) -> Result<usize, String> {
 
 /// Two library builds' `.slean` files, module by module.
 #[derive(Debug, Default, PartialEq)]
-struct Comparison {
-    same: usize,
+pub(crate) struct Comparison {
+    pub(crate) same: usize,
     /// Different bytes, the same module but for theorem proofs (spec 001 DEC-7).
-    equivalent: usize,
-    differ: Vec<String>,
-    only_first: Vec<String>,
-    only_second: Vec<String>,
+    pub(crate) equivalent: usize,
+    pub(crate) differ: Vec<String>,
+    pub(crate) only_first: Vec<String>,
+    pub(crate) only_second: Vec<String>,
 }
 
 impl Comparison {
-    fn describe(&self) -> String {
+    pub(crate) fn describe(&self) -> String {
         let few = |v: &[String]| v.iter().take(10).cloned().collect::<Vec<_>>().join(", ");
         let mut parts = vec![format!("{} modules identical", self.same)];
         if self.equivalent > 0 {
@@ -454,7 +454,7 @@ impl Comparison {
 }
 
 /// Compares the `.slean` files under `a` and `b` byte for byte, by path relative to each.
-fn compare_libraries(a: &Path, b: &Path) -> Result<Comparison, String> {
+pub(crate) fn compare_libraries(a: &Path, b: &Path) -> Result<Comparison, String> {
     let sleans = |dir: &Path| -> Result<std::collections::BTreeSet<PathBuf>, String> {
         let mut files = Vec::new();
         util::walk(dir, &mut files);
@@ -504,7 +504,7 @@ fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
 
 /// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
 /// `.olean.private` parts when it has them (spec 038's part files, `slean_db::native`).
-fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
+pub(crate) fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
     let held = slean_db::native::Held::Own(path.to_path_buf());
     let files = slean_db::native::module_files(&held, module, &Vec::new)
         .map_err(|e| format!("{}: {e}", path.display()))?;
