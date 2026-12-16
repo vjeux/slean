@@ -1848,10 +1848,10 @@ impl Plan {
 
     /// `computeModuleDeps` over a module's imported libraries (`mkLoadOrder`: each library after
     /// its dependencies, depth first): the `dynlibs` and the `plugins` of its setup, the toolchain's
-    /// `libLake_shared` first among the plugins on Linux and macOS, and the libraries loaded. A
-    /// library unpacked from a downloaded archive, or linked with one, is never loaded (spec 031
-    /// FR18: its modules' IR runs in the interpreter, as with Lake's own build). `Err` when another
-    /// one is not there to load (Lake would build it).
+    /// `libLake_shared` first among the plugins on Linux and macOS, and the libraries loaded. `Err`
+    /// when one of them is not there to load (Lake would build it), or is a library unpacked from
+    /// a downloaded archive or linked with one (spec 031 FR18: never loaded, and Lake's own build
+    /// links the latter without the archive's, so their importers' traces are Lake's).
     #[allow(clippy::type_complexity)]
     fn load_order(
         &self,
@@ -1880,24 +1880,21 @@ impl Plan {
             go(self, n, &mut seen, &mut order, memo);
         }
         // spec 031 FR18: an archive's libraries, and those linked with one (their initializers
-        // would call the archive's), are never loaded.
-        let mut archived: HashSet<LibNode> = HashSet::new();
+        // would call the archive's), are never loaded, and Lake's build links the latter without
+        // the archive's: their importers' traces are Lake's to compute (veil, whose lean-smt links
+        // lean-cvc5's release: a native no-op rebuilt 39 modules).
         for &n in &order {
             let (file, _, _) = self.lib_node_file(n);
-            if super::archive::in_archive(&file)
-                || self
-                    .lib_node_deps(n, memo)
-                    .iter()
-                    .any(|d| archived.contains(d))
-            {
-                archived.insert(n);
+            // (Its dependencies come first in `order`: one of them archived returned already.)
+            if super::archive::in_archive(&file) {
+                return Err(format!(
+                    "{}: a downloaded archive's library, or one linked with it, which is never loaded (FR18)",
+                    file.display()
+                ));
             }
         }
         let (mut dynlibs, mut plugins, mut libs) = (Vec::new(), Vec::new(), Vec::new());
         for n in order {
-            if archived.contains(&n) {
-                continue;
-            }
             let (file, plugin, key) = self.lib_node_file(n);
             if !file.is_file() {
                 return Err(format!(

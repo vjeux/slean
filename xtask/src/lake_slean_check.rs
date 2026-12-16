@@ -2191,7 +2191,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     let (cx4, cx4_path) = cx_run(&cx_native)?;
     // The library's build directory as a downloaded archive leaves it (spec 031 FR18: its native
     // binaries removed, the directory marked), Lake's own build after it: an edited importer that
-    // runs none of the C is built natively, loading nothing (an archive's library never is).
+    // runs none of the C goes to Lake, whose build links and traces around the archive's library
+    // (veil's lean-smt, linked without lean-cvc5's release: native traces differed).
     let (cx5, _) = cx_run(&cx_own)?;
     let cx_build = cx_dep.join(".lake/build");
     let mut stack = vec![cx_build.clone()];
@@ -2216,8 +2217,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     let (cx6, cx6_path) = cx_run(&cx_native)?;
     let cx6_setup =
         std::fs::read_to_string(cx_root.join(".lake/build/ir/R.setup.json")).unwrap_or_default();
-    // A no-op after Lake's own build there (veil's, whose lean-cvc5 is a downloaded release): native,
-    // rebuilding nothing, with Lake's own no-op output.
+    // A no-op after Lake's own build there (veil's, whose lean-cvc5 is a downloaded release): Lake's,
+    // with Lake's own no-op output.
     let (cx7, _) = cx_run(&cx_own)?;
     let (cx8, cx8_path) = cx_run(&cx_native)?;
     let (cx9, _) = cx_run(&cx_own)?;
@@ -2237,10 +2238,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             && cx4_path.contains("needs building")
             && cx5.code == 0
             && cx6.code == 0
-            && cx6_path.starts_with("native:")
-            && !cx6_setup.contains(".so")
+            && cx6_path.contains("never loaded (FR18)")
             && cx7.code == 0
-            && cx8_path.starts_with("native:")
+            && cx8_path.contains("never loaded (FR18)")
             && (cx8.code, &cx8.out, &cx8.err) == (cx9.code, &cx9.out, &cx9.err),
         format!(
             "first build (exit {}): {cx1_path}\n{}{}\nedited importer (exit {}): {cx2_path}\n{}{}\nsetup: {cx_setup}\nLake's own build after it (exit {}):\n{}{}\nedited library module (exit {}): {cx4_path}\n{}{}\nas an archive (exit {}): {cx6_path}\n{}{}\nsetup: {cx6_setup}\nits no-op after Lake's own build (exit {}): {cx8_path}\n{}{}\nLake's own no-op (exit {}):\n{}{}",
