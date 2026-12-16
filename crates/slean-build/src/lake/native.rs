@@ -46,7 +46,7 @@ pub enum Lake {
 }
 
 /// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
-struct Delegated {
+pub(super) struct Delegated {
     why: String,
     args: Option<Vec<String>>,
 }
@@ -67,8 +67,8 @@ impl From<&str> for Delegated {
 /// `lake build [lib targets]` and `lake setup-file` (see `setup_file`), with Lake's monitor
 /// output, in workspaces whose plan slean-build supports (no executables, custom targets or
 /// native code): configured by `lakefile.toml` (decoded with Lake's exact messages), or by
-/// `lakefile.lean` through Lake's own loader (see `offer`); and `lake env [cmd args...]` (see
-/// `lake_env`).
+/// `lakefile.lean` through Lake's own loader (see `offer`); `lake env [cmd args...]` (see
+/// `lake_env`); and `lake new`/`lake init` (see `init`).
 pub fn try_lake(args: &[String]) -> Lake {
     // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
     // Lake gives); `SLEAN_OFF=lake-native` turns it off.
@@ -108,6 +108,12 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     }
     if inv.command.as_deref() == Some("setup-file") {
         return setup_file(&mut inv, args);
+    }
+    if matches!(inv.command.as_deref(), Some("new" | "init")) {
+        let new = inv.command.as_deref() == Some("new");
+        let code = super::init::run(&mut inv, new)?;
+        log_native(args);
+        return Ok(code);
     }
     if matches!(inv.command.as_deref(), Some("exe" | "exec")) {
         return lake_exe(&inv, args);
@@ -1223,7 +1229,7 @@ fn log_line(line: &str) {
 /// `Lean.toolchain` of the Lean release slean implements (`Init/Meta/Defs.lean`: the origin, `:v`
 /// and the release, `leanprover/lean4:v4.36.0`, `leanprover/lean4:v4.37.0-rc2`; no `v` before
 /// v4.36.0), which Lake reports when it is collocated with its Lean.
-fn lean_toolchain() -> String {
+pub(super) fn lean_toolchain() -> String {
     let v = if slean_version::HAS_TOOLCHAIN_V_PREFIX {
         "v"
     } else {

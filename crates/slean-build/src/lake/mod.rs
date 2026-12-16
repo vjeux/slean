@@ -41,6 +41,7 @@ pub mod fork_server {
 }
 pub mod hash;
 pub mod header;
+pub mod init;
 pub mod lean_json;
 pub mod mangle;
 pub mod native;

@@ -43,7 +43,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       code; and slean-lake-runner's entry must offer such a workspace as slean-lake's CLI does, and
       answer slean's probes, and load once, printing as Lake's own build does, for `build` and
       `setup-file` alike; and SLEAN_LOG=import-bases must report a plan's fork-server bases; and a
-      build Lake runs after slean described the workspace must refresh its region archive.
+      build Lake runs after slean described the workspace must refresh its region archive; and
+      `lake new` and `lake init` must create, natively, what Lake's own CLI creates.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -2371,6 +2372,114 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake clean and the check commands natively, as Lake's own (FR30)",
         cl_wrong.is_empty(),
         cl_wrong.join("\n\n"),
+    );
+    // 38. `lake new` and `lake init` natively (spec 031 FR33): every template and configuration
+    // language (the math ones `--offline`), names Lake escapes or camel-cases, `init` naming the
+    // package after its directory, an initialized package, and Lake's argument errors, as Lake's
+    // own CLI runs them (`SLEAN_OFF=lake-native`): the same exit code, standard output and error,
+    // and the same files (a `.git` directory's presence, not its contents). Git looks no higher
+    // than the check's directory, so each new package gets its repository.
+    let init_dir = scratch.join("init");
+    let _ = std::fs::remove_dir_all(&init_dir);
+    let init_ceiling = init_dir.to_string_lossy().to_string();
+    let init_cases: &[(&str, &[&str])] = &[
+        ("std", &["new", "hello"]),
+        ("stdlean", &["new", "hello", "std.lean"]),
+        ("exe", &["new", "my_tool", "exe"]),
+        ("exelean", &["new", "my_tool", "EXE.Lean"]),
+        ("lib", &["new", "my-lib", "lib"]),
+        ("liblean", &["new", "Foo.Bar", "lib.lean"]),
+        ("math", &["new", "mathy", "math", "--offline"]),
+        ("mathlean", &["new", "mathy", "math.lean", "--offline"]),
+        ("mathlax", &["new", "laxy", "math-lax", "--offline"]),
+        (
+            "mathlaxlean",
+            &["new", "laxy", "math-lax.lean", "--offline"],
+        ),
+        ("escaped", &["new", "1 weird", "std.lean"]),
+        ("initdir", &["init"]),
+        ("initnamed", &["init", "named", "exe"]),
+        ("reserved", &["new", "Lake"]),
+        ("illegal", &["new", "a/b"]),
+        ("dots", &["new", ".."]),
+        ("template", &["new", "x", "web"]),
+        ("language", &["new", "x", "lib.yaml"]),
+        ("noname", &["new"]),
+        ("extra", &["new", "x", "lib", "extra"]),
+    ];
+    let mut init_wrong = Vec::new();
+    for (label, args) in init_cases {
+        let (n, o) = (
+            init_dir.join("native").join(label),
+            init_dir.join("own").join(label),
+        );
+        std::fs::create_dir_all(&n).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&o).map_err(|e| e.to_string())?;
+        let git = ("GIT_CEILING_DIRECTORIES", init_ceiling.as_str());
+        let mut rounds = vec![args.to_vec()];
+        if *label == "initnamed" {
+            // A second `init`: the package is initialized already.
+            rounds.push(args.to_vec());
+        }
+        for (round, a) in rounds.iter().enumerate() {
+            let rn = run_in(&n, &lake, a, &[native_env[0], git])?;
+            let ro = run_in(
+                &o,
+                &lake,
+                a,
+                &[native_env[0], git, ("SLEAN_OFF", "lake-native")],
+            )?;
+            let shown = |r: &Outcome, d: &Path| {
+                let d = d.to_string_lossy();
+                (
+                    r.code,
+                    r.out.replace(&*d, "<ws>"),
+                    r.err.replace(&*d, "<ws>"),
+                )
+            };
+            if shown(&rn, &n) != shown(&ro, &o) {
+                init_wrong.push(format!(
+                    "{label} (run {round}): natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                    rn.code, rn.out, rn.err, ro.code, ro.out, ro.err
+                ));
+            }
+        }
+        let files = |d: &Path| {
+            let mut t = tree_bytes(d);
+            let git_dirs: Vec<String> = t
+                .keys()
+                .filter(|k| k.starts_with(".git/") || k.contains("/.git/"))
+                .cloned()
+                .collect();
+            let has_git = !git_dirs.is_empty();
+            for k in git_dirs {
+                t.remove(&k);
+            }
+            (t, has_git)
+        };
+        let (fnat, fown) = (files(&n), files(&o));
+        if fnat != fown {
+            let names = |t: &(std::collections::BTreeMap<String, Vec<u8>>, bool)| {
+                t.0.keys().cloned().collect::<Vec<_>>().join(", ") + &format!(" (git {})", t.1)
+            };
+            let differing: Vec<&String> = fnat
+                .0
+                .iter()
+                .filter(|(k, v)| fown.0.get(*k) != Some(v))
+                .map(|(k, _)| k)
+                .collect();
+            init_wrong.push(format!(
+                "{label}: files natively [{}], Lake's own [{}]; differing: {differing:?}",
+                names(&fnat),
+                names(&fown)
+            ));
+        }
+    }
+    step(
+        38,
+        "lake new and lake init natively, as Lake's own CLI (FR33)",
+        init_wrong.is_empty(),
+        init_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
