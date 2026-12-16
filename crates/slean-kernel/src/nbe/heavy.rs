@@ -100,13 +100,13 @@ impl HeavyGate {
     }
 
     /// Takes room for the `bytes` a deferred declaration of `ticket` reached: when the heavy
-    /// workers leave it, hold nothing, or are all younger (it is then the oldest, and they stop
-    /// at their next growth).
+    /// workers leave it, or hold nothing. Not past the budget for being older than them all: the
+    /// younger ones were to stop at their next growth, but a worker whose regions keep it flat
+    /// (FR30) does not grow, and three such declarations, each let in past the budget, held
+    /// 106 GiB of a 45 GiB budget for 20 minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
     pub(crate) fn try_reserve(&self, ticket: u64, bytes: usize) -> bool {
         let mut st = self.lock();
-        let room = st.used + bytes <= self.budget
-            || st.heavy.is_empty()
-            || st.heavy.first().is_some_and(|&t| ticket < t);
+        let room = st.used + bytes <= self.budget || st.heavy.is_empty();
         if room {
             st.heavy.insert(ticket);
             st.used += bytes;
@@ -203,10 +203,10 @@ mod tests {
         assert_eq!(gate.held(), (50, 1));
     }
 
-    /// spec 014 FR28: a deferred declaration older than every heavy worker running takes its
-    /// room past the budget (they are deferred at their next growth).
+    /// spec 014 FR28: a deferred declaration waits for room, older than the heavy workers running
+    /// as it may be (they may never grow again to stop), or for none to hold anything.
     #[test]
-    fn the_oldest_deferred_declaration_runs_past_the_budget() {
+    fn a_deferred_declaration_waits_for_room_even_when_oldest() {
         let gate = HeavyGate::new(100);
         let (mut a, mut b) = (0, 0);
         assert!(gate.grow(&mut a, 10));
@@ -214,13 +214,16 @@ mod tests {
         assert!(gate.grow(&mut a, 70));
         assert!(!gate.grow(&mut b, 30), "b is deferred");
         gate.release(b, 40);
-        assert!(!gate.try_reserve(b, 40), "a is older and holds the budget");
+        assert!(!gate.try_reserve(b, 40), "a holds the budget");
         gate.release(a, 80);
         let mut c = 0;
         assert!(gate.grow(&mut c, 90));
-        assert!(gate.try_reserve(b, 40), "b is older than c");
-        assert_eq!(gate.held(), (130, 2));
-        assert!(!gate.grow(&mut c, 40), "c is deferred at its next growth");
+        // b is older than c, which may stop growing (its regions keep it flat): b waits.
+        assert!(!gate.try_reserve(b, 40), "no room");
+        assert_eq!(gate.held(), (90, 1));
+        gate.release(c, 90);
+        assert!(gate.try_reserve(b, 40), "the heavy workers hold nothing");
+        assert_eq!(gate.held(), (40, 1));
     }
 
     /// spec 014 FR28: the room under a cgroup's limits is the least over it and its ancestors
