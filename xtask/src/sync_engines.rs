@@ -71,7 +71,6 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-init",
     "slean-kernel-lean",
     "slean-lake",
-    "slean-lake-runner",
     "slean-leanchecker",
     "slean-leanexport",
     "slean-leanir",

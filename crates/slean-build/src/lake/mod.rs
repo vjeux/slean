@@ -3,19 +3,15 @@
 
 pub mod ansi;
 pub mod archive;
-pub mod bases;
 pub mod build;
 pub mod build_cache;
 pub mod cache_cmd;
 pub mod cache_service;
 pub mod cdn;
-pub mod cli_args;
 pub mod config;
-pub mod describe_cache;
 pub mod exe;
 #[cfg(unix)]
 pub mod fork_server;
-pub mod help;
 /// spec 030 FR29: no fork-server off Unix (no `fork`): every module job runs in a fresh process.
 #[cfg(not(unix))]
 pub mod fork_server {
@@ -44,17 +40,13 @@ pub mod fork_server {
 }
 pub mod hash;
 pub mod header;
-pub mod init;
 pub mod lean_json;
 pub mod lean_json_parse;
 pub mod mangle;
-pub mod native;
-pub mod offer;
 pub mod slean_files;
+pub mod std_ver;
 pub mod toml;
 pub mod trace;
-pub mod translate;
-pub mod update;
 pub mod ver_range;
 pub mod workspace;
 

@@ -942,8 +942,14 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
 }
 
 fn get_lean_num_threads() -> u32 {
-    if let Ok(n) = std::env::var("LEAN_NUM_THREADS") {
-        // `atoi`: leading digits, 0 if none
+    lean_num_threads(std::env::var("LEAN_NUM_THREADS").ok().as_deref())
+}
+
+/// spec 031 FR37: the task pool's thread count, which bounds a Lake build's jobs at once:
+/// `LEAN_NUM_THREADS` read as Lean's runtime reads it (`atoi`: leading digits, 0 if none), else
+/// the machine's parallelism.
+fn lean_num_threads(var: Option<&str>) -> u32 {
+    if let Some(n) = var {
         let digits: String = n
             .trim_start()
             .chars()
@@ -954,6 +960,20 @@ fn get_lean_num_threads() -> u32 {
     std::thread::available_parallelism()
         .map(|n| n.get() as u32)
         .unwrap_or(1)
+}
+
+#[cfg(test)]
+mod lean_num_threads_tests {
+    /// spec 031 FR37: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`), else the machine's
+    /// parallelism.
+    #[test]
+    fn lean_num_threads_reads_as_leans_atoi() {
+        assert_eq!(super::lean_num_threads(Some("8")), 8);
+        assert_eq!(super::lean_num_threads(Some("  3x")), 3);
+        assert_eq!(super::lean_num_threads(Some("x")), 0);
+        assert_eq!(super::lean_num_threads(Some("")), 0);
+        assert!(super::lean_num_threads(None) >= 1);
+    }
 }
 
 #[abi]

@@ -61,7 +61,7 @@ fn lane_owner(krate: &str) -> &'static str {
         "slean-elab" | "slean-elab-decl" | "slean-server" | "slean-doc" => "frontend",
         "slean-env" => "olean/db",
         "slean-compiler" | "slean-compiler-ir" => "IR / compiler",
-        "slean-lake" | "slean-lake-runner" | "slean-build" => "build / lake",
+        "slean-lake" | "slean-build" => "build / lake",
         "slean-parser" | "slean-pp" | "slean-grammar" => "runtime / parser",
         "slean-init" | "slean-data" | "slean-core" | "slean-sat-lean" => "init / runtime",
         _ => "other",

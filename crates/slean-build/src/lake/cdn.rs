@@ -42,6 +42,24 @@ pub fn fill_workspace(ws: &Workspace, toolchain: &Toolchain) -> bool {
     fill_if(unbuilt, "dependency packages never built", root, toolchain)
 }
 
+/// spec 037 FR4, spec 031 FR84: [`fill_workspace`] for slean-lake's `lake build`, `exe` and
+/// `test` once their workspace is loaded: the workspace at `root` as its manifest lists its
+/// packages (`slean_cdn::install::packages`), with `toolchain`'s Lean.
+pub fn fill_root(root: &Path, toolchain: &Toolchain) -> bool {
+    let Ok(packages) = slean_cdn::install::packages(root) else {
+        return false;
+    };
+    let unbuilt = packages
+        .iter()
+        .skip(1)
+        .filter(|(_, build)| !build.exists())
+        .count();
+    if unbuilt > 0 && checked_already(root, &toolchain_key(toolchain)) {
+        return false;
+    }
+    fill_if(unbuilt, "dependency packages never built", root, toolchain)
+}
+
 /// Where a workspace records the revisions whose object was installed into it.
 fn marker(ws: &Path) -> std::path::PathBuf {
     ws.join(".lake").join("slean-cdn")

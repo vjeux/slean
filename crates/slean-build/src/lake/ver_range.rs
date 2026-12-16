@@ -2,7 +2,7 @@
 //! src/lake/Lake/Config/Dependency.lean; Copyright Mac Malone, Apache 2.0): a requirement's
 //! `version` (spec 031 FR53), parsed with Lake's messages and tested against Reservoir's versions.
 
-use super::update::StdVer;
+use super::std_ver::StdVer;
 
 /// `ComparatorOp`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

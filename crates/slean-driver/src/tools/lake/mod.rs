@@ -2,9 +2,9 @@
 //!
 //! Lean's own Lake: its Lean code, compiled to C by Lean, linked with slean's runtime and IR
 //! interpreter (`cargo xtask slean` builds it into the toolchain's `bin/lake`), its modules
-//! replaced one by one by Rust (slean-lake's ports; `slean-build`'s build engine for the
-//! commands it covers natively), with Lake's own test suite as the bar. Its `main` (`LakeMain`)
-//! is Rust: [`slean_lake::lake_main`], run as Lean's generated C `main` runs it.
+//! replaced one by one by Rust (slean-lake's ports), with Lake's own test suite as the bar. Its
+//! `main` (`LakeMain`) is Rust: [`slean_lake::lake_main`], run as Lean's generated C `main` runs
+//! it. spec 031 FR84 (DEC-1): slean-lake is the one Lake: every command enters its `cli`.
 
 use std::ffi::CString;
 
@@ -40,18 +40,13 @@ fn keep_entry_points() {
 }
 
 #[cfg(slean_lake_linked)]
-fn run(args: Vec<CString>, in_lean: bool) -> i32 {
+fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 031 FR35: a workspace that needs Lake's loader is loaded in this process, inside Lean's
-    // `main`: the native path runs again there, with slean-lake-runner's loader registered.
-    if in_lean {
-        return slean_lake::lake_main::run_with(args, slean_lake_runner::entry::main_in_lean);
-    }
     slean_lake::lake_main::run(args)
 }
 
 #[cfg(not(slean_lake_linked))]
-fn run(_args: Vec<CString>, _in_lean: bool) -> i32 {
+fn run(_args: Vec<CString>) -> i32 {
     eprintln!("lake: built without Lake (build it with `cargo xtask slean`)");
     1
 }
@@ -92,15 +87,13 @@ pub fn main() -> ! {
             .collect();
         let _ = writeln!(f, "{}", line.join(" "));
     }
-    // The commands the Rust Lake covers run natively (slean-build's `lake::native`;
-    // `SLEAN_OFF=lake-native` turns that off); the rest go to Lean's Lake below, with the
-    // arguments the native path hands over when it consumed input they now carry.
+    // slean's own options (`--olean`, `--no-cdn`) are taken out; every command then enters
+    // slean-lake's `cli` (spec 031 FR84).
     let utf8: Option<Vec<String>> = std::env::args_os()
         .skip(1)
         .map(|a| a.into_string().ok())
         .collect();
     let mut relayed = None;
-    let mut in_lean = false;
     // spec 038 FR2: `lake --olean` is `SLEAN_OLEAN=1 lake`: `.olean` files, for Lean's own tools and
     // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
     if let Some(utf8) = &utf8
@@ -124,21 +117,14 @@ pub fn main() -> ! {
         let status = cmd.args(rest).env("SLEAN_OLEAN", "1").status();
         std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
     }
-    // v4.33 and v4.34: Lake is Lean's compiled code, with no native path (spec 036 FR4).
-    if let Some(mut utf8) = utf8.filter(|_| slean_version::LEAN_MINOR >= 35) {
+    if let Some(mut utf8) = utf8 {
         // `--olean` with `SLEAN_OLEAN=1` already set: nothing more to do.
         let given = utf8.len();
         utf8.retain(|a| a != "--olean");
         // spec 037 FR4: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
         slean_build::lake::cdn::take_no_cdn(&mut utf8);
         if utf8.len() != given {
-            relayed = Some(utf8.clone());
-        }
-        match slean_build::lake::native::try_lake(&utf8) {
-            slean_build::lake::native::Lake::Ran(code) => std::process::exit(code),
-            // Without arguments of its own, Lean's Lake gets these (`--no-cdn`, `--olean` taken out).
-            slean_build::lake::native::Lake::Delegate(args) => relayed = args.or(relayed),
-            slean_build::lake::native::Lake::InLean => in_lean = true,
+            relayed = Some(utf8);
         }
     }
     let program = std::env::args_os().next().unwrap_or_default();
@@ -151,5 +137,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    std::process::exit(run(args, in_lean));
+    std::process::exit(run(args));
 }

@@ -307,49 +307,6 @@ impl Workspace {
         )
     }
 
-    /// Loads the workspace rooted at `root_dir` with the configurations Lake loaded: each
-    /// `lakefile.lean` package's configuration is the TOML `described` holds for its directory
-    /// (what `translate-config` writes for it), and `lakefile.toml` files are decoded as usual.
-    pub fn load_described(
-        root_dir: &Path,
-        d: &super::offer::Description,
-        lake: &Path,
-    ) -> Result<Workspace, ConfigError> {
-        Workspace::load_described_rooted(root_dir, None, d, lake)
-    }
-
-    /// [`Workspace::load_described`] with the root's configuration file `root_config` (relative
-    /// to `root_dir`, as `-f` names it) when given.
-    pub fn load_described_rooted(
-        root_dir: &Path,
-        root_config: Option<&Path>,
-        d: &super::offer::Description,
-        lake: &Path,
-    ) -> Result<Workspace, ConfigError> {
-        let config_of = |file: &Path| {
-            if file.extension().and_then(|e| e.to_str()) == Some("toml") {
-                return config::load_config(file, lake);
-            }
-            let dir = file
-                .parent()
-                .and_then(|d| std::fs::canonicalize(d).ok())
-                .unwrap_or_default();
-            match d.configs.get(&dir) {
-                Some(toml) => {
-                    described_config(toml, d.facets.get(&dir), d.targets.get(&dir)).map(|mut c| {
-                        c.scripts = d.scripts.get(&dir).cloned().unwrap_or_default();
-                        c
-                    })
-                }
-                None => Err(ConfigError(format!(
-                    "{}: not in Lake's description of the workspace",
-                    file.display()
-                ))),
-            }
-        };
-        Workspace::load_with(root_dir, root_config, &config_of, lake)
-    }
-
     fn load_with(
         root_dir: &Path,
         root_config: Option<&Path>,

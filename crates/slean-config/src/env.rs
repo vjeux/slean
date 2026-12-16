@@ -218,10 +218,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
-        "lake-native",
-        "Each `lake` invocation: run natively (`native: …`) or handed to Lean's Lake (`delegated: …`).",
-    ),
-    e(
         "import-order",
         "Each import's module order (`importModulesCore`'s, the toolchain's modules included): one line per import, its file and the modules (spec 030 FR28).",
     ),
@@ -312,10 +308,6 @@ pub const OFF_FEATURES: &[Entry] = &[
     e(
         "daemon-fast",
         "The build daemon's fast path for edits inside one command (spec 030 FR18).",
-    ),
-    e(
-        "lake-native",
-        "slean's Rust Lake: every `lake` command goes to Lean's Lake.",
     ),
     e(
         "aot-inline",

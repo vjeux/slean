@@ -2249,7 +2249,7 @@ impl Plan {
     /// its own as Lake's jobs run. A GitHub release that fails to fetch warns in `extraDep`, which
     /// `--wfail` makes a failure: Lake's build reports it.
     fn fetch_build_caches(&mut self, f: &FetchOpts) -> Result<(), String> {
-        let no_cache = super::native::lake_no_cache();
+        let no_cache = lake_no_cache();
         let toolchain = super::build_cache::lake_toolchain(&f.lean_toolchain);
         let mut reached: Vec<usize> = self.modules.iter().map(|m| m.pkg).collect();
         reached.sort_unstable();
@@ -2854,7 +2854,7 @@ impl Plan {
             // Lake's `extraDep` job of a dependency without a build directory fetches its build
             // cache first (`Package.maybeFetchBuildCache`; `LAKE_NO_CACHE` turns it off): its
             // cloud release under `preferReleaseBuild`, ...
-            let no_cache = super::native::lake_no_cache();
+            let no_cache = lake_no_cache();
             // (spec 031 FR29: unless the native path fetched it, `fetch_build_caches`.)
             if p.config.prefer_release_build
                 && p.ws_idx != 0
@@ -6039,6 +6039,18 @@ fn resolve_artifact(
         let _ = std::fs::set_permissions(&path, perms);
     }
     Ok(())
+}
+
+/// Lake's `Env.noCache`: `LAKE_NO_CACHE` (a boolean, `envToBool?`), off by default.
+fn lake_no_cache() -> bool {
+    std::env::var("LAKE_NO_CACHE")
+        .ok()
+        .and_then(|v| match v.to_ascii_lowercase().as_str() {
+            "y" | "yes" | "t" | "true" | "on" | "1" => Some(true),
+            "n" | "no" | "f" | "false" | "off" | "0" => Some(false),
+            _ => None,
+        })
+        .unwrap_or(false)
 }
 
 fn hash_file(p: &Path) -> PathBuf {
