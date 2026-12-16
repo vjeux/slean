@@ -53,6 +53,16 @@ struct State {
     last_tested: Option<String>,
 }
 
+/// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
+/// apart), or that they did not run.
+pub fn tests_verdict(ran: bool, none_failing: bool) -> &'static str {
+    match (ran, none_failing) {
+        (false, _) => "DID NOT RUN",
+        (true, true) => "PASS",
+        (true, false) => "FAIL",
+    }
+}
+
 /// spec 004 FR6: where a bisection of new failures starts: the last tested head, at which each of
 /// them passed, else the last green one (Dec 16, cycle 213: from the last green head, tests/lake/
 /// tests/ltar was blamed on its first break, which a fix had cleared before it broke again).
@@ -422,10 +432,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "lean-tests",
             "--landing-gate",
             "--full-corpus",
+            "--startup-report-only",
             "--json",
             &report_s,
         ],
     )?;
+    // spec 004 FR6: whether Lean's tests ran (their report exists): a startup gate failing is
+    // reported and fails the cycle, but never stops the tests (Dec 16: cycles 233 and 234 read
+    // "0 failing" from a gate that stopped at the import gate before any test).
+    let tests_ran = report.exists();
     let mut failing = failing_items(&report);
     // spec 004 FR6: our own regression suite, its failures prefixed.
     let st_report = state_path().with_file_name("post-merge-slean-tests.json");
@@ -478,11 +493,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let ok = ok || (!flaky.is_empty() && failing.is_empty());
     println!(
         "post-merge: {head}: lean-tests {} ({} failing, {} new) in {} s",
-        if ok { "PASS" } else { "FAIL" },
+        tests_verdict(tests_ran, failing.is_empty()),
         failing.len(),
         fresh.len(),
         t0.elapsed().as_secs()
     );
+    if tests_ran && failing.is_empty() && !ok {
+        println!(
+            "post-merge: {head}: the landing gate failed beyond its tests (a startup gate, above)"
+        );
+    }
     // Each culprit with the new failures it caused (spec 004 FR6).
     let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
@@ -2173,6 +2193,15 @@ mod tests {
         assert!(
             a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
         );
+    }
+
+    /// spec 004 FR6: the lean-tests line gives the tests' own verdict, apart from a startup
+    /// gate's, or says they did not run (positive control: run with none failing passes).
+    #[test]
+    fn the_tests_verdict_is_the_tests_own() {
+        assert_eq!(super::tests_verdict(true, true), "PASS");
+        assert_eq!(super::tests_verdict(true, false), "FAIL");
+        assert_eq!(super::tests_verdict(false, true), "DID NOT RUN");
     }
 
     /// spec 004 FR6: a bisection of new failures starts at the last tested head, where they all

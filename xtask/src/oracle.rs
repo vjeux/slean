@@ -65,6 +65,11 @@ struct OracleArgs {
     /// selection.
     #[arg(long)]
     full_corpus: bool,
+    /// With --landing-gate: a failing startup gate is reported and fails the gate once the tests
+    /// have run, instead of stopping it first (post-merge, spec 004 FR6: a startup regression must
+    /// not hide the tests' verdict).
+    #[arg(long)]
+    startup_report_only: bool,
     /// Only the tests that reach these Lean modules (comma-separated; a trailing `*` matches a
     /// prefix), from the coverage index that `cargo xtask oracle coverage` builds.
     #[arg(long)]
@@ -820,9 +825,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 004 FR2: startup is part of the gate: `lean` on an empty file against main's count
         // (perf/startup-gate.txt), failing over +5% (Dec 10: a tenfold startup regression passed every
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
+        let mut startup_failure: Option<String> = None;
         if let Some(b) = bin.as_ref().filter(|_| core) {
             let t = std::time::Instant::now();
-            println!("{}", crate::startup::check(b, &crate::util::repo_root())?);
+            match crate::startup::check(b, &crate::util::repo_root()) {
+                Ok(s) => println!("{s}"),
+                Err(e) if a.startup_report_only => {
+                    println!("gate startup: {e}");
+                    startup_failure = Some(e);
+                }
+                Err(e) => return Err(e),
+            }
             println!("gate startup: {} s", t.elapsed().as_secs());
             // spec 032: the proof-state snapshot RPC end to end (`cargo xtask snapshot test`,
             // about 15 s): the server's hooks and the splice-back agreement with the reference.
@@ -1013,6 +1026,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!("gate ide-smoke: {} s", t.elapsed().as_secs());
                 r
             }
+            (v, _) => v,
+        };
+        // spec 004 FR6: a startup gate reported only (post-merge) fails the gate once the tests ran.
+        let verdict = match (verdict, startup_failure) {
+            (Ok(()), Some(e)) => Err(e),
             (v, _) => v,
         };
         // spec 004 FR16: the verdict, its counts and wall time, for `cargo xtask submit` to carry
