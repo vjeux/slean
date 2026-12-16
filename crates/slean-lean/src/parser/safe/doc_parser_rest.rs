@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-use lean_calls::lean::parser::extra;
 use lean_containers::phash_map::PersistentHashMapExt;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
@@ -115,9 +114,10 @@ pub fn ord_unordered_compare(a: u8, b: u8) -> u8 {
 
 /// `metadataContents`: a metadata block's fields, those of a structure instance.
 pub fn metadata_contents() -> Parser {
-    use lean_calls::lean::parser::term::basic as term;
-    term::struct_inst_fields(extra::sep_by_indent(
-        term::STRUCT_INST_FIELD.get().clone(),
+    crate::grammar::term_basic::term_struct_inst_fields(crate::grammar::extra::sep_by_indent(
+        crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD
+            .get()
+            .clone(),
         LString::new(", "),
         super::basic::symbol(&LString::new(", ")),
         true,

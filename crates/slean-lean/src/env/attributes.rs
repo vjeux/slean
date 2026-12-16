@@ -296,7 +296,7 @@ pub fn get_attribute_impl(
 }
 /// `getAttributeImpl`'s error for an attribute the environment does not know.
 fn unknown_attribute_msg(attr_name: Name) -> lean_obj::LString {
-    let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+    let n = slean_init::core_data::init::data::to_string::name::name_to_string(attr_name, true);
     lean_obj::LString::new(&format!("Unknown attribute `{}`", n.as_str()))
 }
 /// `ofExcept (getAttributeImpl env attrName)`'s error at `AttrM`: `throwError` of the message.
@@ -388,8 +388,12 @@ pub fn ensure_no_args(
     use lean_types::init::prelude::SyntaxView;
     let k = get_kind(stx.clone());
     let eq = |a: &Name, s: &str| lean_calls::init::prelude::name_beq(a, &name_of(s));
-    let none_at =
-        |i: u64| lean_calls::init::meta::defs::is_none(&get_arg(&stx, &lean_obj::Nat::from_u64(i)));
+    let none_at = |i: u64| {
+        slean_init::core_data::init::meta::defs::syntax_is_none(&get_arg(
+            &stx,
+            &lean_obj::Nat::from_u64(i),
+        ))
+    };
     if eq(&k, "Lean.Parser.Attr.simple") && none_at(1) && none_at(2) {
         return Ok(());
     }
@@ -417,7 +421,7 @@ pub fn get_ident_q(
     let eq = |a: &Name, s: &str| lean_calls::init::prelude::name_beq(a, &name_of(s));
     if eq(&k, "Lean.Parser.Attr.simple") {
         let a1 = get_arg(&stx, &lean_obj::Nat::small(1));
-        if !lean_calls::init::meta::defs::is_none(&a1) {
+        if !slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
             let a10 = get_arg(&a1, &lean_obj::Nat::small(0));
             if is_ident(&a10) {
                 return Ok(lean_types::Option::some(a10));
@@ -462,7 +466,7 @@ pub fn get_id(
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<Name> {
     let id = get_ident(m, stx)?;
-    Ok(lean_calls::init::prelude::get_id(&id))
+    Ok(slean_init::core_data::init::prelude::syntax_get_id(&id))
 }
 
 /// `Attribute.Builtin.getPrio stx`: the optional priority of a `simple` attribute.
@@ -487,11 +491,11 @@ pub fn get_attr_param_opt_prio(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_obj::Nat> {
-    if lean_calls::init::meta::defs::is_none(&stx) {
+    if slean_init::core_data::init::meta::defs::syntax_is_none(&stx) {
         return Ok(lean_obj::Nat::small(1000));
     }
-    let arg = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(0));
-    match lean_calls::init::meta::defs::is_nat_lit_q(&arg).get() {
+    let arg = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(0));
+    match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg).get() {
         Some(p) => Ok(p.clone()),
         None => {
             let msg = crate::m!(
@@ -565,14 +569,14 @@ pub fn update_env_attributes_impl(
 
 /// `throw (IO.userError msg)`.
 fn io_user_error<T>(msg: &str) -> Result<T, lean_types::init::system::io_error::Error> {
-    Err(lean_calls::init::system::io_error::user_error(
+    Err(slean_init::system::init::system::io_error::user_error(
         lean_obj::LString::new(msg),
     ))
 }
 
 /// `toString n` for a name (escaped, as `s!` interpolates it).
 fn name_str(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -1017,7 +1021,7 @@ static RTA_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 pub fn rta_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let n = lean_obj::Nat::from_u64(TagSet::from_obj(s).size() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RTA_STATS_PREFIX.get().clone()), text).into_obj()
 }
 
@@ -1277,7 +1281,7 @@ pub fn rpae_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = ParamState::from_obj(s);
     let n = lean_obj::Nat::from_u64(ParamMap::cast_ref(s.snd()).size() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RPAE_STATS_PREFIX.get().clone()), text).into_obj()
 }
 
@@ -1618,7 +1622,7 @@ static REA_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 pub fn rea_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let n = lean_obj::Nat::from_u64(ParamMap::from_obj(s).size() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(REA_STATS_PREFIX.get().clone()), text).into_obj()
 }
 
@@ -1831,9 +1835,10 @@ pub fn get_builtin_attribute_impl(
     match m.get(&attr_name) {
         Some(a) => Ok(a.clone()),
         None => {
-            let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+            let n =
+                slean_init::core_data::init::data::to_string::name::name_to_string(attr_name, true);
             let msg = format!("Unknown attribute `{}`", n.as_str());
-            Err(lean_calls::init::system::io_error::user_error(
+            Err(slean_init::system::init::system::io_error::user_error(
                 lean_obj::LString::new(&msg),
             ))
         }
@@ -1903,7 +1908,8 @@ pub fn ensure_attr_decl_is_meta(
             s.env().clone(),
         )
     });
-    if is_module && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env, decl_name.clone()) {
+    if is_module && !crate::compiler_ir::compiler::meta_attr::is_marked_meta(env, decl_name.clone())
+    {
         let msg = md_compose(M_CANNOT_ADD.get().clone(), of_name(&attr_name));
         let msg = md_compose(msg, M_DECLARATION.get().clone());
         let msg = md_compose(msg, of_const_name(&decl_name));
@@ -1931,10 +1937,11 @@ pub fn register_attribute_of_builder(
     let attr = mk_attribute_impl_of_entry(entry.clone())?;
     let name = attr.to_attribute_impl_core().name().clone();
     if is_attribute(env.clone(), &name) {
-        return Err(lean_calls::init::system::io_error::user_error(
+        return Err(slean_init::system::init::system::io_error::user_error(
             lean_obj::LString::new(&format!(
                 "Invalid builtin attribute declaration: `{}` has already been used",
-                lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
+                    .as_str()
             )),
         ));
     }
@@ -2109,7 +2116,9 @@ pub mod rest_entries {
     ) -> Result<lean_types::Option<Name>, lean_types::lean::exception::Exception> {
         let ident = crate::env::attributes::get_ident_q(m, stx)?;
         Ok(match ident.get() {
-            Some(i) => lean_types::Option::some(lean_calls::init::prelude::get_id(i)),
+            Some(i) => {
+                lean_types::Option::some(slean_init::core_data::init::prelude::syntax_get_id(i))
+            }
             None => lean_types::Option::none(),
         })
     }
@@ -2139,7 +2148,7 @@ pub mod instance_lams {
             Ok(v) => Ok(v),
             Err(e) => {
                 use lean_types::init::data::format::basic::{Format, FormatApi as _};
-                let s = lean_calls::init::system::io_error::to_string(
+                let s = slean_init::system::init::system::io_error::to_string(
                     lean_types::init::system::io_error::Error::from_obj(e),
                 );
                 let r = m.ctx().r#ref().clone();

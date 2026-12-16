@@ -2027,7 +2027,7 @@ pub(crate) fn io_error_exception(
 pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
     let s = crate::env::environment::dbg_format_async_state(env);
-    match lean_calls::init::system::io::eprintln_aux(s) {
+    match slean_init::system::init::system::io::eprintln_aux(s) {
         Ok(_) => Ok(()),
         Err(e) => Err(io_error_exception(m, e)),
     }
@@ -2311,7 +2311,7 @@ pub fn expand_in_cmd(
     );
     let section = node(SECTION.get(), vec![header, atom("section"), empty.clone()]);
     let end_local = Syntax::from_obj(
-        lean_calls::lean::parser::command::end_local_scope_syntax(Nat::from_u64(1)).into_obj(),
+        crate::grammar::command_hand::end_local_scope_syntax_entry(Nat::from_u64(1)).into_obj(),
     );
     let end = node(END.get(), vec![atom("end"), empty]);
     R::ok(

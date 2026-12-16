@@ -909,7 +909,7 @@ pub fn rseu_stats_lam(s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::scoped_env_extension::StateStackApi;
     let n = Nat::from_u64(Stack::cast_ref(s).new_entries().iter().count() as u64);
-    let text = Format::text(lean_calls::init::data::repr::repr_fast(n));
+    let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RSEU_STATS_PREFIX.get().clone()), text).into_obj()
 }
 
@@ -1111,7 +1111,7 @@ lean_obj::import! {
 
 /// The `EST.Out` of `throw default` (`IO.Error`'s default: a user error).
 fn inhabited_default_throw() -> Obj {
-    lean_obj::closure::est_out(Err(lean_calls::init::system::io_error::user_error(
+    lean_obj::closure::est_out(Err(slean_init::system::init::system::io_error::user_error(
         lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"),
     )
     .into_obj()))
@@ -1138,7 +1138,7 @@ pub fn ied_lam_3(_env: &Obj, e: Obj) -> Obj {
 /// `ScopedEnvExtension.instInhabitedDescr` (given the entry's default, `Inhabited α`): the default
 /// name, initial state and imported entry, `addEntry := fun s _ => s`, and the fields' defaults.
 pub fn inst_inhabited_descr(d: Obj) -> Descr {
-    let err = lean_calls::init::system::io_error::INST_INHABITED_ERROR
+    let err = slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR
         .get()
         .clone();
     lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(

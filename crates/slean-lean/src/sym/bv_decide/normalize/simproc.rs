@@ -283,7 +283,7 @@ fn nat_lit(n: &Nat) -> Expr {
 }
 
 fn pow2(w: &Nat) -> Nat {
-    lean_calls::init::prelude::pow(&Nat::small(2), w)
+    slean_rt_std::nat::pow(&Nat::small(2), w)
 }
 
 /// `n#w`'s value: `n % 2^w`.

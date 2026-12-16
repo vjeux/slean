@@ -1999,7 +1999,7 @@ pub fn mk_grind_params(
             filter,
             lean_types::Option::none(),
         );
-        let suggestions = lean_calls::lean::library_suggestions::basic::select(
+        let suggestions = crate::server::library_suggestions::basic::select(
             m.inner_mut(),
             mvar_id,
             ls_config,

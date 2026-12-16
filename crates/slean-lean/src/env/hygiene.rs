@@ -38,7 +38,10 @@ fn sup(n: &Nat) -> String {
 /// `Name.appendAfter n suffix`; a name with macro scopes goes through Init's `modifyBase`.
 fn append_after(n: &Name, suffix: &str) -> Name {
     if has_macro_scopes(n) {
-        return lean_calls::init::meta::defs::append_after(n.clone(), LString::new(suffix));
+        return slean_init::core_data::init::meta::defs::name_append_after(
+            n.clone(),
+            LString::new(suffix),
+        );
     }
     match n.view() {
         NameView::Str { pre, str } => Name::str(

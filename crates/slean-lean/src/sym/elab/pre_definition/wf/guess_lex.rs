@@ -1381,14 +1381,14 @@ pub fn report_termination_measures(
                 lean_types::Option::none(),
                 lean_types::Option::none(),
             );
-            lean_calls::lean::meta::tactic::try_this::add_suggestion(
+            crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                 m.inner_mut(),
                 r,
                 suggestion,
                 lean_types::Option::none(),
                 lean_obj::LString::new("Try this:"),
                 lean_types::Option::none(),
-                lean_types::lean::meta::hint::DiffGranularity::None as u8,
+                lean_types::lean::meta::hint::DiffGranularity::None,
                 crate::lean_globals::lean::message::NIL.get().clone(),
             )?;
         }
@@ -1639,7 +1639,7 @@ impl<T> RecApps<'_, T> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = expr.clone();
-                if let Some(stx) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(e)
+                if let Some(stx) = crate::elab::rec_app_syntax::get_rec_app_syntax_entry(e)
                     .get()
                     .cloned()
                 {
@@ -1728,7 +1728,7 @@ impl<T> RecApps<'_, T> {
                 Ok(())
             }
             _ => {
-                lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(
+                crate::elab::pre_definition::basic::ensure_no_rec_fn(
                     m,
                     LArray::from_vec(vec![self.rec_fn_name.clone()]),
                     e.clone(),
@@ -1805,7 +1805,7 @@ pub fn collect_rec_calls(
     use crate::sym::elab::pre_definition::util::c;
     let s = crate::meta::basic_state::exports::save_state(m)?;
     let r = (|| -> Res<LArray<_>> {
-        lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+        crate::elab::pre_definition::basic::add_as_axiom(
             m,
             slean_version::if_else_ge_4_37!({ unary_pre_def.clone() } else { &unary_pre_def }),
         )?;
@@ -2140,7 +2140,7 @@ fn eval_rec_call_tactic(
                 raw
             }
         };
-        lean_calls::lean::elab::tactic::basic::eval_tactic(t, stx)?;
+        crate::tactic::elab::tactic::basic::exports::eval_tactic_export(t, stx)?;
         Ok(())
     })
 }
@@ -2263,7 +2263,7 @@ pub fn eval_rec_call(
                 Name::anonymous(),
             );
             let mvar_id = crate::data::vocab::expr::mvar_id_bang(&mvar);
-            let mvar_id = lean_calls::lean::meta::tactic::cleanup::cleanup_core(
+            let mvar_id = crate::tactic::meta::tactic::cleanup::exports::cleanup_core(
                 m,
                 mvar_id,
                 LArray::new(),
@@ -2300,7 +2300,7 @@ pub fn eval_rec_call(
                                         .map_err(|e| e.into_obj())
                                 });
                                 let remaining =
-                                    lean_calls::lean::elab::tactic::basic::run(t, goal, tac.into_obj())?;
+                                    crate::tactic::elab::tactic::basic::exports::tactic_run(t, goal, tac.into_obj())?;
                                 for _ in remaining.iter() {
                                     return crate::sym::elab::pre_definition::util::throw(
                                         t.inner_mut(),
@@ -2312,7 +2312,7 @@ pub fn eval_rec_call(
                             .map(|()| lean_obj::Obj::boxed(0))
                             .map_err(|e| e.into_obj())
                         });
-                        lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
+                        crate::elab::term::term_elab_m::with_decl_name(
                             t,
                             caller_name,
                             body.into_obj(),
@@ -2344,7 +2344,7 @@ pub fn eval_rec_call(
                                         ),
                                         of_str(" proof. Goal:"),
                                     ),
-                                    lean_calls::lean::elab::tactic::basic::goals_to_message_data(
+                                    crate::tactic::elab::tactic::basic::exports::goals_to_message_data(
                                         lean_types::List::from_vec(vec![g]),
                                     ),
                                 ),

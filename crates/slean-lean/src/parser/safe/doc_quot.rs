@@ -18,7 +18,6 @@ use super::types::{
     has_error, input_at_end, input_get, input_next, input_of, mk_eoi_error, mk_error_at,
     mk_unexpected_error, set_pos, stack_back, state_pos,
 };
-use lean_calls::lean::parser::extra;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::List;
@@ -88,12 +87,12 @@ fn alts(ps: &[Parser]) -> Parser {
 
 /// `many p`.
 fn many(p: Parser) -> Parser {
-    extra::many(p)
+    crate::grammar::extra::many(p)
 }
 
 /// `many1 p`.
 fn many1(p: Parser) -> Parser {
-    extra::many1(p)
+    crate::grammar::extra::many1(p)
 }
 
 lean_obj::import! {
@@ -350,7 +349,6 @@ pub fn number_atom() -> Parser {
 }
 
 static METADATA_CONTENTS: LeanLazy<Parser> = LeanLazy::new(|| {
-    use lean_calls::lean::parser::term::basic as term;
     with_antiquot(
         &mk_antiquot(
             &s("metadataContents"),
@@ -358,8 +356,10 @@ static METADATA_CONTENTS: LeanLazy<Parser> = LeanLazy::new(|| {
             true,
             false,
         ),
-        &term::struct_inst_fields(extra::sep_by_indent(
-            term::STRUCT_INST_FIELD.get().clone(),
+        &crate::grammar::term_basic::term_struct_inst_fields(crate::grammar::extra::sep_by_indent(
+            crate::lean_globals::lean::parser::term::basic::STRUCT_INST_FIELD
+                .get()
+                .clone(),
             s(", "),
             super::basic::symbol(&s(", ")),
             true,
@@ -866,7 +866,9 @@ static ROLE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Inline.role"),
         &seq(&[
             atom_of(s("{")),
-            extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             many(
                 crate::lean_globals::lean::doc_string::syntax::ARG
                     .get()
@@ -1020,8 +1022,8 @@ static CODEBLOCK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
             crate::lean_globals::lean::doc_string::syntax::CODE_BLOCK_FENCE
                 .get()
                 .clone(),
-            extra::optional(andthen(
-                extra::IDENT.get(),
+            crate::grammar::extra::optional(andthen(
+                crate::lean_globals::lean::parser::extra::IDENT.get(),
                 &many(
                     crate::lean_globals::lean::doc_string::syntax::ARG
                         .get()
@@ -1051,7 +1053,9 @@ static DIRECTIVE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
             crate::lean_globals::lean::doc_string::syntax::DIRECTIVE_DELIMITER
                 .get()
                 .clone(),
-            extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             many(
                 crate::lean_globals::lean::doc_string::syntax::ARG
                     .get()
@@ -1153,7 +1157,9 @@ static COMMAND_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
         &dn("Block.command"),
         &seq(&[
             atom_of(s("{")),
-            extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT
+                .get()
+                .clone(),
             many(
                 crate::lean_globals::lean::doc_string::syntax::ARG
                     .get()

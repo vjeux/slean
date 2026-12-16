@@ -243,8 +243,11 @@ pub fn compute_dot_query_q(
     if type_names.is_empty() {
         return Ok(None);
     }
-    let identifier =
-        lean_calls::init::data::string::basic::raw_extract(text.source(), &pos, &tail_pos);
+    let identifier = slean_rt_std::string::utf8_extract(
+        text.source(),
+        ::lean_obj::retype_ref(&pos),
+        ::lean_obj::retype_ref(&tail_pos),
+    );
     Ok(Some(Query::mk(
         LeanModuleQuery::mk(identifier, all_except(&type_names)),
         ctx.clone(),

@@ -32,7 +32,7 @@ use lean_types::{Boxed, Prod};
 
 /// `2 ^ k`.
 fn pow2(k: &Nat) -> Nat {
-    lean_calls::init::prelude::pow(&Nat::small(2), k)
+    slean_rt_std::nat::pow(&Nat::small(2), k)
 }
 
 type Res<T> = Result<T, Exception>;

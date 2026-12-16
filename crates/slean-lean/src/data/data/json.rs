@@ -505,7 +505,7 @@ pub fn to_float(n: JsonNumber) -> f64 {
 /// not decode panics (the default `0`).
 pub fn from_positive_float_bang(x: f64) -> JsonNumber {
     let s = float_to_string(x);
-    match lean_calls::init::meta::defs::decode_scientific_lit_val_q(&s)
+    match slean_init::core_data::init::meta::defs::decode_scientific_lit_val_q(&s)
         .get()
         .cloned()
     {
@@ -514,7 +514,7 @@ pub fn from_positive_float_bang(x: f64) -> JsonNumber {
             of_scientific(m, rest.fst().get(), rest.snd().clone())
         }
         None => {
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Data.Json.Basic"),
                 &LString::new("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.fromPositiveFloat!"),
                 nat(164),
@@ -522,7 +522,10 @@ pub fn from_positive_float_bang(x: f64) -> JsonNumber {
                 &LString::new(&format!("Failed to parse {}", s.as_str())),
             );
             let d = lean_types::init::prelude::Inhabited::mk(inst_inhabited_json_number());
-            lean_calls::init::prelude::panic::<JsonNumber>(&d, msg)
+            ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
+                ::lean_obj::retype_ref(&d),
+                msg,
+            ))
         }
     }
 }
@@ -845,7 +848,7 @@ pub fn render(j: Json) -> Format {
 }
 /// `Json.pretty j lineWidth`.
 pub fn pretty(j: Json, line_width: &Nat) -> LString {
-    lean_calls::init::data::format::basic::pretty(
+    slean_init::core_data::init::data::format::basic::pretty(
         render_u(&j),
         line_width,
         Nat::small(0),

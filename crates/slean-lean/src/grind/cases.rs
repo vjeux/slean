@@ -14,7 +14,6 @@ use crate::grind::meta_calls::{infer_type, whnf};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use lean_calls::lean::meta::tactic::cases::generalize_indices_prime;
 use lean_containers::PersistentHashMapExt;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -311,7 +310,12 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
         let info =
             crate::meta::recursor_info::exports::mk_recursor_info(m, cases_on, LOption::none())?;
         if crate::meta::recursor_info::exports::num_indices(&info) > Nat::small(0) {
-            let s = generalize_indices_prime(m, mvar_id.clone(), e.clone(), LOption::none())?;
+            let s = crate::tactic::meta::tactic::cases::exports::generalize_indices_prime(
+                m,
+                mvar_id.clone(),
+                e.clone(),
+                LOption::none(),
+            )?;
             let sid = s.mvar_id().clone();
             let indices: Vec<FVarId> = s.indices_f_var_ids().iter().cloned().collect();
             let fv = s.fvar_id().clone();

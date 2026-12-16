@@ -801,7 +801,7 @@ fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
                 trace(m, MATCH_MATCH.get(), || {
                     m!("Match.contradiction:\n", of_goal(mvar_id))
                 })?;
-                if lean_calls::lean::meta::tactic::contradiction::contradiction_core(
+                if crate::tactic::meta::tactic::contradiction::exports::contradiction_core(
                     m,
                     mvar_id.clone(),
                     default_contradiction_config(),
@@ -842,7 +842,7 @@ fn cases(
     fvar_id: &FVarId,
     interesting_ctors: Option<Vec<Name>>,
 ) -> R<Vec<CasesSubgoal>> {
-    let r = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+    let r = crate::tactic::meta::tactic::cases::exports::mvar_cases(
         m,
         mvar_id.clone(),
         fvar_id.clone(),

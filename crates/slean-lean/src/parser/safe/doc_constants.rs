@@ -7,7 +7,6 @@
 use super::basic::{
     andthen, atomic, mk_antiquot, mk_parser, node_with_antiquot, orelse, symbol, with_antiquot,
 };
-use lean_calls::lean::parser::extra;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -148,7 +147,7 @@ static ARG_VAL_STR: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.str"),
         &n("ArgVal.str"),
-        extra::STR_LIT.get(),
+        crate::lean_globals::lean::parser::extra::STR_LIT.get(),
         false,
     )
 });
@@ -161,7 +160,7 @@ static ARG_VAL_IDENT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.ident"),
         &n("ArgVal.ident"),
-        extra::IDENT.get(),
+        crate::lean_globals::lean::parser::extra::IDENT.get(),
         false,
     )
 });
@@ -174,7 +173,7 @@ static ARG_VAL_NUM: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.num"),
         &n("ArgVal.num"),
-        extra::NUM_LIT.get(),
+        crate::lean_globals::lean::parser::extra::NUM_LIT.get(),
         false,
     )
 });
@@ -224,7 +223,7 @@ static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
         &n("Arg.named"),
         &seq(&[
             sym("("),
-            extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
             sym(" := "),
             crate::lean_globals::lean::doc_string::syntax::ARG_VAL
                 .get()
@@ -249,7 +248,7 @@ static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
         &s("named_no_paren"),
         &n("Arg.named_no_paren"),
         &seq(&[
-            extra::IDENT.get().clone(),
+            crate::lean_globals::lean::parser::extra::IDENT.get().clone(),
             sym(" := "),
             crate::lean_globals::lean::doc_string::syntax::ARG_VAL
                 .get()
@@ -272,7 +271,7 @@ static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_on"),
         &n("Arg.flag_on"),
-        &seq(&[sym("+"), extra::IDENT.get().clone()]),
+        &seq(&[sym("+"), crate::lean_globals::lean::parser::extra::IDENT.get().clone()]),
         false,
     )
 });
@@ -290,7 +289,7 @@ static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_off"),
         &n("Arg.flag_off"),
-        &seq(&[sym("-"), extra::IDENT.get().clone()]),
+        &seq(&[sym("-"), crate::lean_globals::lean::parser::extra::IDENT.get().clone()]),
         false,
     )
 });

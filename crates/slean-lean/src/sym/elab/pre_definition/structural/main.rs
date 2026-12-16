@@ -85,7 +85,7 @@ pub fn with_rec_funs_as_axioms<R>(
     crate::meta::imports::meta_modify_env(m, |_| unlocked);
     let r = (|| -> Res<R> {
         for p in pre_defs {
-            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+            crate::elab::pre_definition::basic::add_as_axiom(
                 m,
                 slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
             )?;
@@ -135,7 +135,7 @@ fn pre_def_bang(pre_defs: &[PreDefinition], i: usize) -> PreDefinition {
         Some(p) => p.clone(),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            lean_calls::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
+            crate::lean_globals::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
                 .get()
                 .default()
                 .clone()
@@ -257,7 +257,7 @@ pub fn elim_mutual_recursion(
             if is_ind_pred {
                 let params: Vec<Expr> = get_app(&brec_on_const.get(&Nat::small(0))).1;
                 let p = with_rec_funs_as_axioms(m, pre_defs, |m| {
-                    lean_calls::lean::elab::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_f(
+                    crate::elab::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_f(
                         m,
                         LArray::from_vec(rec_arg_infos.to_vec()),
                         positions.clone(),
@@ -301,11 +301,10 @@ pub fn elim_mutual_recursion(
                     UNDERSCORE_F.get().clone(),
                 );
                 let lam = mk_lambda_fvars(m, xs, f_arg.clone())?;
-                let f_value =
-                    lean_calls::lean::elab::pre_definition::basic::erase_rec_app_syntax_expr(
-                        m.inner_mut(),
-                        lam,
-                    )?;
+                let f_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
+                    m.inner_mut(),
+                    lam,
+                )?;
                 let ty = m.infer_type(f_value.clone())?;
                 let f_type = crate::meta::let_to_have::exports::let_to_have(m, ty)?;
                 let env = m.inner().env();
@@ -407,12 +406,14 @@ pub fn elim_mutual_recursion(
         let k = |m: &mut MetaM<'_>, fun_types: Vec<Expr>| -> Res<Vec<PreDefinition>> {
             let mut motives = Vec::with_capacity(rec_arg_infos.len());
             for (idx, r) in rec_arg_infos.iter().enumerate() {
-                motives.push(lean_calls::lean::elab::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive(
-                    m,
-                    r.clone(),
-                    get_bang(&values, idx),
-                    get_bang(&fun_types, idx),
-                )?);
+                motives.push(
+                    crate::elab::pre_definition::structural::ind_pred::mk_ind_pred_b_rec_on_motive(
+                        m,
+                        r.clone(),
+                        get_bang(&values, idx),
+                        get_bang(&fun_types, idx),
+                    )?,
+                );
             }
             body(m, fun_types, motives)
         };
@@ -540,7 +541,7 @@ pub fn infer_rec_arg_pos(
     let pre_defs: Vec<PreDefinition> = with_rec_funs_as_axioms(m, pre_defs, |m| {
         let mut out = Vec::with_capacity(pre_defs.len());
         for p in pre_defs {
-            let v = lean_calls::lean::elab::pre_definition::structural::preprocess::preprocess(
+            let v = crate::elab::pre_definition::structural::preprocess::preprocess(
                 m.inner_mut(),
                 p.value().clone(),
                 LArray::from_vec(fn_names.clone()),
@@ -805,7 +806,10 @@ fn structural_recursion_v436(
         )?;
     }
     for p in &pre_defs_non_rec {
-        let p = pb::erase_rec_app_syntax(m.inner_mut().inner_mut(), p.clone())?;
+        let p = crate::elab::pre_definition::basic::erase_rec_app_syntax(
+            m.inner_mut().inner_mut(),
+            p.clone(),
+        )?;
         let r = slean_version::if_else_ge_4_36!({
             pb::add_non_rec(
                 m,
@@ -841,19 +845,27 @@ fn structural_recursion_v436(
     }
     let mut erased = Vec::with_capacity(pre_defs.len());
     for p in pre_defs {
-        erased.push(pb::erase_rec_app_syntax(
+        erased.push(crate::elab::pre_definition::basic::erase_rec_app_syntax(
             m.inner_mut().inner_mut(),
             p.clone(),
         )?);
     }
-    pb::add_and_compile_partial_rec(m, doc_ctx.clone(), LArray::from_vec(erased.clone()))?;
+    crate::elab::pre_definition::basic::add_and_compile_partial_rec(
+        m,
+        doc_ctx.clone(),
+        LArray::from_vec(erased.clone()),
+    )?;
     let decl_names = LArray::from_vec(erased.iter().map(|p| p.decl_name().clone()).collect());
     for (pre_def, rec_arg_pos) in erased.iter().zip(rec_arg_poss.iter()) {
         let mut pre_def = pre_def.clone();
         if pre_def.kind() as u8 != 2
             && !crate::meta::infer_type::is_prop(m.inner_mut(), pre_def.r#type())?
         {
-            pre_def = pb::abstract_nested_proofs(m.inner_mut(), pre_def, true)?;
+            pre_def = crate::elab::pre_definition::basic::abstract_nested_proofs(
+                m.inner_mut(),
+                pre_def,
+                true,
+            )?;
             crate::sym::elab::pre_definition::structural::eqns::register_eqns_info(
                 m.inner_mut().inner_mut(),
                 &pre_def,
@@ -883,7 +895,11 @@ fn structural_recursion_v436(
             p.decl_name().clone(),
         )?;
     }
-    pb::apply_attributes_of(m, &LArray::from_vec(pre_defs_non_rec), 1)?;
+    crate::elab::pre_definition::basic::apply_attributes_of(
+        m,
+        &LArray::from_vec(pre_defs_non_rec),
+        lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
+    )?;
     Ok(())
 }
 
@@ -947,14 +963,14 @@ pub fn report_term_measure(m: &mut MetaM<'_>, pre_def: PreDefinition, rec_arg_po
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         m.inner_mut(),
         r,
         s,
         lean_types::Option::none(),
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         crate::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())

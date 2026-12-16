@@ -305,20 +305,20 @@ pub fn mk_ematch_theorem_and_suggest(
     if !is_param || code_action {
         let core = m.inner_mut();
         if st.suggestions.len() == 1 {
-            lean_calls::lean::meta::tactic::try_this::add_suggestion(
+            crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                 core,
                 r.clone(),
                 st.suggestions[0].clone(),
                 LOption::none(),
                 LString::new("Try this:"),
                 LOption::none(),
-                lean_types::lean::meta::hint::DiffGranularity::None as u8,
+                lean_types::lean::meta::hint::DiffGranularity::None,
                 crate::core::rt::message::of_format(
                     lean_types::init::data::format::basic::Format::nil(),
                 ),
             )?;
         } else {
-            lean_calls::lean::meta::tactic::try_this::add_suggestions(
+            crate::tactic_meta::meta::tactic::try_this::exports::add_suggestions(
                 core,
                 r.clone(),
                 LArray::from_vec(st.suggestions.clone()),
@@ -326,7 +326,7 @@ pub fn mk_ematch_theorem_and_suggest(
                 LString::new("Try these:"),
                 &LOption::none(),
                 LOption::none(),
-                lean_types::lean::meta::hint::DiffGranularity::None as u8,
+                lean_types::lean::meta::hint::DiffGranularity::None,
                 crate::core::rt::message::of_format(
                     lean_types::init::data::format::basic::Format::nil(),
                 ),

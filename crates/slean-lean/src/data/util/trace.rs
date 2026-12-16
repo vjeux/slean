@@ -28,7 +28,7 @@ static PROFILER_USE_HEARTBEATS: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name("trace.profiler.useHeartbeats"));
 
 fn trace_name(cls: &Name) -> Name {
-    lean_calls::init::prelude::name_append(TRACE.get().clone(), cls.clone())
+    slean_init::core_data::init::prelude::name_append(TRACE.get().clone(), cls.clone())
 }
 /// `Options.get? opts opt` at `Bool`.
 fn get_bool_q(opts: &Options, k: &Name) -> Option<bool> {
@@ -685,7 +685,7 @@ pub fn add_trace_node(
         get_ref(inst_ref.as_obj()),
         vec![r#ref.into_obj(), with_ref, body],
         |c, old| {
-            let r = lean_calls::init::prelude::replace_ref(
+            let r = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(&c[0]),
                 Syntax::cast_ref(&old),
             );
@@ -1208,7 +1208,7 @@ pub fn with_trace_node_prime(
             ctor.field(0).ctor().expect("a Prod").field(1).clone()
         } else {
             let e = lean_types::lean::exception::Exception::cast_ref(ctor.field(0));
-            lean_calls::lean::exception::to_message_data(e.clone()).into_obj()
+            crate::env::exception::to_message_data(e.clone()).into_obj()
         };
         Dict::of(&c[0]).pure(m)
     });
@@ -1299,7 +1299,7 @@ pub fn with_trace_node_before(
                     get_ref(&insts.rf),
                     vec![r.clone(), with_ref, m],
                     |c, old| {
-                        let r = lean_calls::init::prelude::replace_ref(
+                        let r = slean_init::core_data::init::prelude::replace_ref(
                             Syntax::cast_ref(&c[0]),
                             Syntax::cast_ref(&old),
                         );
@@ -1476,19 +1476,23 @@ pub fn add_trace_as_messages(
                         let get = get_ref(&c[0]);
                         d.bind_with(get, vec![d.inst(), m, e.clone()], |c, cur| {
                             let e = TraceElem::cast_ref(&c[2]);
-                            let r = lean_calls::init::prelude::replace_ref(
+                            let r = slean_init::core_data::init::prelude::replace_ref(
                                 e.r#ref(),
                                 Syntax::cast_ref(&cur),
                             );
-                            let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false)
-                                .get()
+                            let pos = match slean_init::core_data::init::prelude::syntax_get_pos_q(
+                                &r, false,
+                            )
+                            .get()
                             {
                                 Some(p) => p.clone(),
                                 None => lean_types::init::prelude::PosRaw::mk(Nat::from_u64(0)),
                             };
                             let end_pos =
-                                match lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false)
-                                    .get()
+                                match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+                                    &r, false,
+                                )
+                                .get()
                                 {
                                     Some(p) => p.clone(),
                                     None => pos.clone(),
@@ -1782,8 +1786,8 @@ impl TraceQuot {
     ) -> Syntax {
         Syntax::ident(
             self.info.clone(),
-            lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
-            lean_calls::init::prelude::lean_add_macro_scope(
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(raw)),
+            slean_init::core_data::init::prelude::add_macro_scope(
                 self.main_module.clone(),
                 val,
                 self.scope.clone(),
@@ -1811,16 +1815,18 @@ impl TraceQuot {
 /// `quote n` (`Quote Name`): `` `n `` as a name literal when it can be written so, else
 /// `quoteNameMk n`.
 fn quote_name(n: Name) -> Syntax {
-    match lean_calls::init::meta::defs::get_escaped_name_parts_q(
+    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
         lean_types::List::from_vec(vec![]),
         n.clone(),
     )
     .get()
     {
-        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n).into_obj()),
+        None => {
+            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
+        }
         Some(parts) => {
             let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = lean_calls::init::meta::defs::mk_name_lit(
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
                 LString::new(&format!("`{}", parts.join("."))),
                 lean_types::init::prelude::SourceInfo::none(),
             );
@@ -1844,12 +1850,15 @@ pub fn expand_trace_macro(
 ) -> Obj {
     let c = ctx.as_obj().ctor().expect("a Macro.Context");
     let q = TraceQuot {
-        info: lean_calls::init::prelude::from_ref(Syntax::cast_ref(c.field(5)), false),
+        info: slean_init::core_data::init::prelude::source_info_from_ref(
+            Syntax::cast_ref(c.field(5)),
+            false,
+        ),
         main_module: Name::from_obj(c.field(1).clone()),
         scope: Nat::from_obj(c.field(2).clone()),
     };
-    let is_interpolated =
-        lean_calls::init::prelude::get_kind(s.clone()) == name("interpolatedStrKind");
+    let is_interpolated = slean_init::core_data::init::prelude::syntax_get_kind(s.clone())
+        == name("interpolatedStrKind");
     let msg = if is_interpolated {
         q.node(name("Lean.termM!_"), vec![q.atom("m!"), s])
     } else {
@@ -1872,8 +1881,9 @@ pub fn expand_trace_macro(
     };
     let null = |args: Vec<Syntax>| q.node(name("null"), args);
     let cls = q.ident("cls", name("cls"), vec![]);
-    let cls_name =
-        lean_calls::init::prelude::erase_macro_scopes(&lean_calls::init::prelude::get_id(id));
+    let cls_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(id),
+    );
     // `let cls := `id`.
     let let_id_decl = q.node(
         name("Lean.Parser.Term.letIdDecl"),

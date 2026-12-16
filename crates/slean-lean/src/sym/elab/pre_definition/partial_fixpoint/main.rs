@@ -165,7 +165,7 @@ pub fn un_replace_rec_apps(
     }
     crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
-            lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+            crate::elab::pre_definition::basic::add_as_axiom(
                 m,
                 slean_version::if_else_ge_4_37!({ (*p).clone() } else { p }),
             )?;

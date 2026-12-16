@@ -6,7 +6,6 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
-use lean_calls::lean as lc;
 use lean_obj::Nat;
 use lean_types::lean::data::declaration_range::{
     DeclarationLocation, DeclarationLocationApi as _, DeclarationRange, DeclarationRangeApi as _,
@@ -132,7 +131,7 @@ fn cnst(n: &Name, us: Vec<Level>) -> Expr {
 fn throw_abort_command<T>() -> MetaResult<T> {
     use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
     use lean_types::lean::exception::{Exception, ExceptionApi as _};
-    let id = lc::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+    let id = crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
         .get()
         .clone();
     Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))

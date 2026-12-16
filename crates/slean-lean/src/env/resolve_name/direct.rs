@@ -287,7 +287,7 @@ fn unresolve_name_core<'a, H: TraceM<'a>>(
     let n = crate::core::private_name::private_to_user_name(n);
     let mut candidate = Name::anonymous();
     for c in components_rev(n).iter() {
-        candidate = lean_calls::init::prelude::name_append_core(c, candidate);
+        candidate = slean_init::core_data::init::prelude::name_append_core(c, candidate);
         if let Some(r) = try_resolve(h, n0, &mut *filter, view, candidate.clone())? {
             return Ok(Some(r));
         }
@@ -419,7 +419,7 @@ fn text_msg(s: &str) -> MessageData {
 
 /// `withRef r` of a reference: `replaceRef r (← getRef)`.
 fn with_ref_of<'a, H: TraceM<'a>>(h: &H, r: &Syntax) -> Syntax {
-    lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref())
+    slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref())
 }
 
 /// `throwErrorAt r msg`: at `replaceRef r (← getRef)`, through `add`.
@@ -454,7 +454,8 @@ fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
         id.clone(),
     );
     if !allow_empty && nss.iter().next().is_none() {
-        let id = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+        let id =
+            slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true);
         let msg = text_msg(&format!("unknown namespace `{}`", id.as_str()));
         return throw_error_at(h, r, msg, add);
     }
@@ -552,14 +553,14 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
         )),
         (Some(c), None) => Ok(c.clone()),
         _ => {
-            let f = lean_calls::init::data::format::syntax::format_stx(
+            let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 id.clone(),
                 LOption::none(),
                 false,
             );
-            let s = lean_calls::init::data::format::basic::pretty(
+            let s = slean_init::core_data::init::data::format::basic::pretty(
                 f,
-                &lean_calls::init::data::format::basic::DEF_WIDTH
+                &slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
                     .get()
                     .clone(),
                 lean_obj::Nat::small(0),

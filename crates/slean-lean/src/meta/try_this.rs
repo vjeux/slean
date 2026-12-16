@@ -8,7 +8,6 @@
 
 use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
-use lean_calls::lean as lc;
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::Format;
 use lean_types::lean::data::lsp::basic::{TextEdit, TextEditApi as _};
@@ -51,7 +50,7 @@ pub fn suggestion_text_pretty(m: &mut CoreM<'_>, s: &SuggestionText) -> CoreResu
     match s.view() {
         SuggestionTextView::Tsyntax { kind, a1 } => {
             let (kind, stx) = (kind.clone(), a1.raw().clone());
-            lc::pretty_printer::pp_category(m, kind, stx)
+            crate::pp::pretty_printer::entries2::pp_category(m, kind, stx)
         }
         SuggestionTextView::String { a0 } => Ok(Format::text(a0.clone())),
     }
@@ -72,7 +71,7 @@ pub fn pretty_extra(
                 Some(n) => n,
                 None => Nat::small(get_input_width(&m.options())),
             };
-            let f = lc::pretty_printer::pp_category(m, kind, stx)?;
+            let f = crate::pp::pretty_printer::entries2::pp_category(m, kind, stx)?;
             Ok(slean_init::core_data::init::data::format::basic::pretty(
                 f, &w, indent, column,
             ))

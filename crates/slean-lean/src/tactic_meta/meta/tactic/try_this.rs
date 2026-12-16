@@ -996,7 +996,8 @@ pub fn try_this_provider(
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let vid = lean_calls::lean::server::file_worker::utils::versioned_identifier(doc);
+    let vid =
+        crate::server::server::file_worker::utils::editable_document_versioned_identifier(doc);
     let range = params.range().clone();
     let caps = vec![text.into_obj(), vid.into_obj(), range.into_obj()];
     let f = lean_obj::closure::Closure::from_fn_with(caps, 3, |caps, mut args| {
@@ -1045,7 +1046,7 @@ pub fn try_this_provider(
             .push(LazyCodeAction::mk(eager, lean_types::Option::none()))
             .into_obj()
     });
-    let tree = lean_calls::lean::server::snapshots::info_tree(snap);
+    let tree = crate::server::server::snapshots::snapshot_info_tree(snap);
     slean_version::if_else_ge_4_35!({
         lean_obj::retype(crate::elab::info_tree::util::fold_info(
             f.into_obj(),

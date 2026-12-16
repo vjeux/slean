@@ -1335,8 +1335,8 @@ pub mod entries_quotation {
             Obj,
             Obj,
         >(
-            lean_calls::init::prelude::inst_monad_functor(),
-            lean_calls::init::prelude::inst_monad_lift(),
+            slean_init::core_data::init::prelude::reader_t_inst_monad_functor(),
+            slean_init::core_data::init::prelude::reader_t_inst_monad_lift(),
             st_q,
         );
         let to_monad_ref = rd_q.to_monad_ref().clone();

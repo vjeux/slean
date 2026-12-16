@@ -98,7 +98,7 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
     while i > 0 {
         let ExprView::App { r#fn, arg } = e.view() else {
             // `| _, _, _ => panic! "too few arguments at"` (Expr.lean 1246:27): `#[]`
-            let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Expr"),
                 &LString::new("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop"),
                 Nat::small(1246),
@@ -199,7 +199,7 @@ pub mod entries {
 
 /// `panic! msg` at `declName line:col` of `Lean.Expr`, returning `default : Expr`.
 fn expr_panic(decl: &str, line: u64, col: u64, msg: &str) -> Expr {
-    let m = lean_calls::init::util::mk_panic_message_with_decl(
+    let m = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Expr"),
         &LString::new(decl),
         Nat::from_u64(line),
@@ -521,7 +521,7 @@ pub fn mk_fresh_fvar_id(
     ngen: lean_types::init::meta::defs::MonadNameGenerator<lean_obj::Obj>,
 ) -> lean_obj::Obj {
     let d = crate::data::monad::Dict::new(&inst);
-    let x = lean_calls::init::meta::defs::mk_fresh_id(inst.clone(), ngen);
+    let x = slean_init::core_data::init::meta::defs::mk_fresh_id(inst.clone(), ngen);
     d.bind_with(x, vec![d.inst()], |c, n| {
         crate::data::monad::Dict::of(&c[0]).pure(n)
     })

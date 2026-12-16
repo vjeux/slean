@@ -50,7 +50,7 @@ pub fn mk_ind_pred_b_rec_on_motive(
     m.with_ctx(&ctx, |m| {
         let ty = crate::data::vocab::expr::mk_app_n(fun_type, &xs);
         let p =
-            lean_calls::lean::elab::pre_definition::structural::rec_arg_info::pick_indices_major(
+            crate::sym::elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major(
                 rec_arg_info,
                 xs.clone(),
             );
@@ -645,7 +645,7 @@ pub fn mk_ind_pred_b_rec_on_f(
         None,
         false,
         |m, xs, value| {
-            let p = lean_calls::lean::elab::pre_definition::structural::rec_arg_info::pick_indices_major(
+            let p = crate::sym::elab::pre_definition::structural::rec_arg_info::entry_pick_indices_major(
             rec_arg_info.clone(),
             LArray::from_vec(xs.to_vec()),
         );

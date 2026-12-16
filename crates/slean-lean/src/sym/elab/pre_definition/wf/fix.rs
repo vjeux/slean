@@ -46,7 +46,7 @@ fn name_eq(a: &Name, b: &Name) -> bool {
 fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
     use lean_types::lean::core_m::ContextApi;
     let r = m.inner().ctx().r#ref().clone();
-    let ty = lean_calls::lean::elab::rec_app_syntax::mk_rec_app_with_syntax(decreasing_prop, r);
+    let ty = crate::elab::rec_app_syntax::mk_rec_app_with_syntax(decreasing_prop, r);
     let mvar = crate::meta::imports::mk_fresh_expr_mvar(
         m,
         Some(ty),
@@ -54,7 +54,12 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
         Name::anonymous(),
     )?;
     let id = crate::data::vocab::expr::mvar_id_bang(&mvar);
-    lean_calls::lean::meta::tactic::cleanup::cleanup(m, id, LArray::from_vec(Vec::new()), true)?;
+    crate::tactic::meta::tactic::cleanup::exports::cleanup(
+        m,
+        id,
+        LArray::from_vec(Vec::new()),
+        true,
+    )?;
     Ok(mvar)
 }
 
@@ -312,9 +317,7 @@ impl Rec<'_> {
                 })
             }
             ExprView::Mdata { data_0: data, expr } => {
-                if let Some(stx) =
-                    lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(e).get()
-                {
+                if let Some(stx) = crate::elab::rec_app_syntax::get_rec_app_syntax_entry(e).get() {
                     let (b, stx) = (expr.clone(), stx.clone());
                     with_ref(m, &stx, |m| self.r#loop(m, f, &b))
                 } else {
@@ -415,7 +418,7 @@ impl Rec<'_> {
                 Ok(crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2))
             }
             _ => {
-                lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(
+                crate::elab::pre_definition::basic::ensure_no_rec_fn(
                     m,
                     LArray::from_vec(vec![self.rec_fn_name.clone()]),
                     e.clone(),
@@ -951,7 +954,7 @@ fn apply_default_decr_tactic_lam_0(m: &mut lean_types::monad::TacticM<'_>) -> Re
         TACTIC_DECREASING_TACTIC.get().clone(),
         Syntax::atom(info, lean_obj::LString::new("decreasing_tactic")),
     );
-    lean_calls::lean::elab::tactic::basic::eval_tactic(m, stx)?;
+    crate::tactic::elab::tactic::basic::exports::eval_tactic_export(m, stx)?;
     Ok(())
 }
 
@@ -968,9 +971,13 @@ pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> 
                 .map_err(|e| e.into_obj())
         },
     );
-    let remaining = lean_calls::lean::elab::tactic::basic::run(m, mvar_id, tac.into_obj())?;
+    let remaining =
+        crate::tactic::elab::tactic::basic::exports::tactic_run(m, mvar_id, tac.into_obj())?;
     if remaining.iter().next().is_some() {
-        lean_calls::lean::elab::tactic::basic::report_unsolved_goals(m.inner_mut(), remaining)?;
+        crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
+            m.inner_mut(),
+            remaining,
+        )?;
     }
     Ok(())
 }
@@ -1105,7 +1112,7 @@ fn solve_decreasing_goals_fn(
                 let ty = crate::meta::imports::mvar_id_get_decl(m.inner_mut(), goal.clone())?
                     .r#type()
                     .clone();
-                let Some(r) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(&ty)
+                let Some(r) = crate::elab::rec_app_syntax::get_rec_app_syntax_entry(&ty)
                     .get()
                     .cloned()
                 else {
@@ -1156,7 +1163,7 @@ fn solve_decreasing_goals_fn(
                     let tac_ref = lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone();
                     let tactic = lean_types::init::prelude::Syntax::cast_ref(&caps[2]).clone();
                     (|| -> Res<()> {
-                        lean_calls::lean::elab::tactic::basic::set_goals(
+                        crate::tactic::elab::tactic::basic::exports::set_goals(
                             m,
                             lean_types::List::from_vec(goals.iter().cloned().collect()),
                         )?;
@@ -1169,12 +1176,14 @@ fn solve_decreasing_goals_fn(
                             |m, caps, _| {
                                 let tactic =
                                     lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone();
-                                lean_calls::lean::elab::tactic::basic::eval_tactic(m, tactic)
-                                    .map(|_| Obj::boxed(0))
-                                    .map_err(|e| e.into_obj())
+                                crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
+                                    m, tactic,
+                                )
+                                .map(|_| Obj::boxed(0))
+                                .map_err(|e| e.into_obj())
                             },
                         );
-                        lean_calls::lean::elab::tactic::basic::with_tactic_info_context::<Obj>(
+                        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
                             m,
                             tac_ref,
                             inner.into_obj(),
@@ -1184,13 +1193,13 @@ fn solve_decreasing_goals_fn(
                     .map(|()| Obj::boxed(0))
                     .map_err(|e| e.into_obj())
                 });
-                let remaining = lean_calls::lean::elab::tactic::basic::run(
+                let remaining = crate::tactic::elab::tactic::basic::exports::tactic_run(
                     m,
                     goals[0].clone(),
                     tac.into_obj(),
                 )?;
                 if remaining.iter().next().is_some() {
-                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                    crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
                         m.inner_mut(),
                         remaining,
                     )?;
@@ -1246,7 +1255,7 @@ pub fn solve_decreasing_goals(
                         .map(|()| Obj::boxed(0))
                         .map_err(|e| e.into_obj())
                 });
-                lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(
+                crate::elab::term::term_elab_m::with_decl_name(
                     t,
                     fun_name.clone(),
                     body.into_obj(),

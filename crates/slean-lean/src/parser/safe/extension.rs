@@ -30,7 +30,7 @@ fn error<T: Value>(msg: String) -> Except<LString, T> {
 }
 
 fn name_to_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
@@ -388,7 +388,7 @@ pub fn mk_parser_state(input: &LString) -> ParserState {
 
 /// `mkCategoryAntiquotParser kind`: `mkAntiquot kind.toString kind (isPseudoKind := true)`.
 pub fn mk_category_antiquot_parser(kind: &Name) -> Parser {
-    let s = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
     b::mk_antiquot(&s, kind, true, true)
 }
 
@@ -464,15 +464,16 @@ pub fn get_parser_priority(args: &lean_types::init::prelude::Syntax) -> Except<L
         0 => Except::ok(Nat::small(0)),
         1 => {
             let arg = a.get(0).cloned().expect("one argument");
-            match lean_calls::init::meta::defs::is_nat_lit_q(&arg).get() {
+            match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg).get() {
                 Some(prio) => Except::ok(prio.clone()),
                 None => {
-                    let shown = lean_calls::init::data::format::syntax::format_stx(
-                        arg,
-                        LOption::none(),
-                        false,
-                    );
-                    let shown = lean_calls::init::data::format::basic::pretty(
+                    let shown =
+                        slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+                            arg,
+                            LOption::none(),
+                            false,
+                        );
+                    let shown = slean_init::core_data::init::data::format::basic::pretty(
                         shown,
                         &Nat::small(120),
                         Nat::small(0),
@@ -536,11 +537,11 @@ fn adapt_uncacheable(
 }
 
 fn kind_is(stx: &Syntax, parts: &[&str]) -> bool {
-    lean_calls::init::prelude::get_kind(stx.clone()) == b::name(parts)
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == b::name(parts)
 }
 
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `withNamespaces ids addOpenSimple p` (private): the namespaces opened, their scoped parser
@@ -591,7 +592,7 @@ fn with_namespaces(
 }
 
 fn ids_of(stx: &Syntax) -> Vec<Name> {
-    lean_calls::init::prelude::get_args(stx)
+    slean_init::core_data::init::prelude::syntax_get_args(stx)
         .iter()
         .map(lean_calls::init::prelude::get_id)
         .collect()
@@ -636,10 +637,10 @@ pub fn with_open_decl_fn(p: &Closure, c: &ParserContext, s: ParserState) -> Pars
 
 /// `optionValueToDataValue? val` (private).
 pub fn option_value_to_data_value(val: &Syntax) -> Option<DataValue> {
-    if let Some(s) = lean_calls::init::meta::defs::is_str_lit_q(val).get() {
+    if let Some(s) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(val).get() {
         return Some(DataValue::of_string(s.clone()));
     }
-    if let Some(n) = lean_calls::init::meta::defs::is_nat_lit_q(val).get() {
+    if let Some(n) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(val).get() {
         return Some(DataValue::of_nat(n.clone()));
     }
     match val.view() {
@@ -659,8 +660,8 @@ fn with_set_option_value_fn_core(
 ) -> ParserState {
     match option_value_to_data_value(val_stx) {
         Some(v) => {
-            let key = lean_calls::init::prelude::erase_macro_scopes(
-                &lean_calls::init::prelude::get_id(name_stx),
+            let key = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(name_stx),
             );
             adapt_uncacheable(
                 |core| {
@@ -749,7 +750,7 @@ pub fn resolve_parser_name_core(
             }
         }
     }
-    let erased = lean_calls::init::prelude::erase_macro_scopes(val);
+    let erased = slean_init::core_data::init::prelude::name_erase_macro_scopes(val);
     if is_parser_category(env, &erased) {
         return vec![ParserResolution::category(erased)];
     }
@@ -829,13 +830,13 @@ pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) ->
     }
     let ini_sz = super::types::state_stack_size(&s);
     let show = || {
-        let f = lean_calls::init::data::format::syntax::format_stx(
+        let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
             parser_name.clone(),
             LOption::none(),
             false,
         );
-        let w = lean_calls::init::data::format::basic::DEF_WIDTH.get();
-        lean_calls::init::data::format::basic::pretty(f, w, Nat::small(0), Nat::small(0))
+        let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
+        slean_init::core_data::init::data::format::basic::pretty(f, w, Nat::small(0), Nat::small(0))
             .as_str()
             .to_owned()
     };
@@ -1218,7 +1219,7 @@ type IoResult<T> = Result<T, IoError>;
 type NameMap<V> = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, V>;
 
 fn user_error(s: String) -> IoError {
-    lean_calls::init::system::io_error::user_error(LString::new(&s))
+    slean_init::system::init::system::io_error::user_error(LString::new(&s))
 }
 
 fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
@@ -2275,7 +2276,7 @@ pub fn parser_attribute_add(
         Ok(r) => r,
         Err(e) => {
             let r = m.ctx().r#ref().clone();
-            let msg = msg_of_string(lean_calls::init::system::io_error::to_string(e));
+            let msg = msg_of_string(slean_init::system::init::system::io_error::to_string(e));
             return Err(lean_types::lean::exception::Exception::error(r, msg));
         }
     };
@@ -2405,7 +2406,7 @@ pub fn declare_builtin_parser(
     ]
     .into_iter()
     .fold(c(add_fn_name), Expr::app);
-    lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name, val).map(|_| ())
+    crate::compiler_ir::compiler::init_attr::declare_builtin(m, decl_name, val).map(|_| ())
 }
 
 /// Port entries of the builtin parser declarations.
@@ -2468,7 +2469,7 @@ pub fn mk_parser_of_constant_unsafe(
     let env = ctx.env();
     let opts = ctx.opts();
     let shown = || {
-        lean_calls::init::data::to_string::name::to_string(const_name.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(const_name.clone(), true)
             .as_str()
             .to_string()
     };
@@ -2729,7 +2730,7 @@ pub fn eval_parser_const_unsafe_rs(
         Err(e) => match eval_fallback.get() {
             Some(f) => super::types::run(&lean_obj::closure::Closure::from_obj(f.clone()), &c, s),
             None => {
-                let msg = lean_calls::init::system::io_error::to_string(e);
+                let msg = slean_init::system::init::system::io_error::to_string(e);
                 super::types::mk_unexpected_error(s, msg, List::nil(), true)
             }
         },

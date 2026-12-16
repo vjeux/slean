@@ -11,7 +11,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::Obj;
 use lean_types::lean::declaration::{
     AxiomVal, AxiomValApi as _, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
@@ -132,7 +131,9 @@ pub fn native_eq_true(
             List::cons(aux_decl_name.clone(), List::nil()),
         ));
         let n = aux_decl_name.clone();
-        crate::meta::imports::meta_modify_env(m, |env| lc::compiler::meta_attr::mark_meta(env, n));
+        crate::meta::imports::meta_modify_env(m, |env| {
+            crate::compiler_ir::compiler::meta_attr::mark_meta(env, n)
+        });
         let added = with_bool_option(m, O_ELAB_ASYNC.get(), false, &|m| {
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {

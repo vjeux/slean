@@ -451,7 +451,7 @@ fn upward_and_elim(
 /// off.
 pub fn default_norm_cast_config() -> lean_types::init::meta_types::NormCastConfig {
     use lean_types::init::meta_types::{NormCastConfigApi as _, SimpConfigApi as _};
-    let c = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+    let c = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
         .get()
         .clone()
         .with_zeta(false)

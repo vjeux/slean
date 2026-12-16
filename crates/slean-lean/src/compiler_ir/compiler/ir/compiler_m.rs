@@ -43,12 +43,14 @@ fn async_mode(ext: &Ext) -> lean_types::lean::environment::AsyncMode {
 pub fn log_entry_fmt_ref(e: &LogEntry) -> Format {
     match e.view() {
         LogEntryView::Step { cls, decls } => {
-            let head = lean_calls::init::data::format::basic::bracket(
+            let head = slean_init::core_data::init::data::format::basic::bracket(
                 LString::new("["),
-                Format::text(lean_calls::init::data::to_string::name::to_string(
-                    cls.clone(),
-                    true,
-                )),
+                Format::text(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        cls.clone(),
+                        true,
+                    ),
+                ),
                 LString::new("]"),
             );
             let body = decls.iter().fold(Format::nil(), |fmt, d| {
@@ -130,7 +132,7 @@ pub fn log_decls_aux(
 
 /// `Lean.IR.logDecls`: logs `decls` under `trace.compiler.ir.<cls>`.
 pub fn log_decls(m: &mut CoreM<'_>, cls: Name, decls: LArray<Decl>) -> Res<Obj> {
-    let opt = lean_calls::init::prelude::name_append(
+    let opt = slean_init::core_data::init::prelude::name_append(
         crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME
             .get()
             .clone(),

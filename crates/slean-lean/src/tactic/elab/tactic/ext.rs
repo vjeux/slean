@@ -57,7 +57,7 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
         let ty = tgt.get_app_args().into_iter().next().expect("three arguments");
         let s = m.save_state()?;
         let lemmas: LArray<ExtTheorem> =
-            lean_calls::lean::meta::tactic::ext::get_ext_theorems(m, ty.clone())?;
+            crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(m, ty.clone())?;
         for lem in lemmas.iter() {
             let decl_name = lem.decl_name().clone();
             let attempt = lean_obj::except::try_catch(
@@ -1347,7 +1347,7 @@ fn ext_attr_add_term(
         t.inner().inner().ctx().to_cold().curr_namespace().clone()
     };
     let ext = lean_obj::Value::from_obj(
-        lean_calls::lean::meta::tactic::ext::EXT_EXTENSION
+        crate::lean_globals::lean::meta::tactic::ext::EXT_EXTENSION
             .get()
             .clone(),
     );
@@ -1418,20 +1418,20 @@ pub fn ext_attr_erase(
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let decl = Name::from_obj(decl);
     let ext = ScopedEnvExtension::<ExtTheorem, ExtTheorem, ExtTheorems>::from_obj(
-        lean_calls::lean::meta::tactic::ext::EXT_EXTENSION
+        crate::lean_globals::lean::meta::tactic::ext::EXT_EXTENSION
             .get()
             .clone(),
     );
     let env = crate::core::rt::core_m::CoreOps::env(c);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let s = crate::core::rt::compat::scoped_ext_get_state(
-        lean_calls::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
+        crate::lean_globals::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,
         &async_mode,
         false,
     );
-    if !lean_calls::lean::meta::tactic::ext::contains(&s, decl.clone()) {
+    if !crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_contains(&s, decl.clone()) {
         return crate::core::rt::monad_env::throw_error(
             c,
             m!(
@@ -1441,7 +1441,7 @@ pub fn ext_attr_erase(
             ),
         );
     }
-    let s = lean_calls::lean::meta::tactic::ext::erase_core(s, decl);
+    let s = crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_erase_core(s, decl);
     let f =
         lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone())
             .into_obj();

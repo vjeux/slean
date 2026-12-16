@@ -208,11 +208,7 @@ pub fn elab_wf_rel(
             .map_err(|e| e.into_obj())
         },
     );
-    lean_calls::lean::elab::term::term_elab_m::with_decl_name::<lean_obj::Obj>(
-        m,
-        unary_pre_def_name,
-        body.into_obj(),
-    )
+    crate::elab::term::term_elab_m::with_decl_name(m, unary_pre_def_name, body.into_obj())
 }
 
 #[allow(clippy::too_many_arguments)]

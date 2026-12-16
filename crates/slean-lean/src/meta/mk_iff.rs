@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi as _, ApplyNewGoals};
@@ -451,7 +450,7 @@ fn shape_of_lean(s: &LShape) -> Shape {
 pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mvar.clone())?;
     let (h, mvar2) = (r.fst().clone(), r.snd().clone());
-    let subgoals = lc::meta::tactic::cases::m_var_id_cases(
+    let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
         m,
         mvar2,
         h,
@@ -508,7 +507,7 @@ pub fn n_cases_sum(
     if n == 0 {
         return Ok(vec![(h.clone(), mvar.clone())]);
     }
-    let sgs = lc::meta::tactic::cases::m_var_id_cases(
+    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
         m,
         mvar.clone(),
         h.clone(),
@@ -565,7 +564,7 @@ pub fn n_cases_prod(
     if n == 0 {
         return Ok((mvar.clone(), vec![h.clone()]));
     }
-    let sgs = lc::meta::tactic::cases::m_var_id_cases(
+    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
         m,
         mvar.clone(),
         h.clone(),
@@ -624,7 +623,7 @@ pub fn to_inductive(
     h: &FVarId,
 ) -> R<()> {
     if s.is_empty() {
-        lc::meta::tactic::cases::m_var_id_cases(
+        crate::tactic::meta::tactic::cases::exports::mvar_cases(
             m,
             mvar.clone(),
             h.clone(),
@@ -669,7 +668,7 @@ pub fn to_inductive(
                 for _ in &fvars2 {
                     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mv4)?;
                     let (fv, mv5) = (r.fst().clone(), r.snd().clone());
-                    let sgs = lc::meta::tactic::cases::m_var_id_cases(
+                    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
                         m,
                         mv5,
                         fv,
@@ -964,7 +963,7 @@ fn run_tactic(
         vec![mvar.clone().into_obj(), tac.into_obj()],
         0,
         |t, caps, _| {
-            lean_calls::lean::elab::tactic::basic::run(
+            crate::tactic::elab::tactic::basic::exports::tactic_run(
                 t,
                 MVarId::cast_ref(&caps[0]).clone(),
                 caps[1].clone(),
@@ -973,16 +972,16 @@ fn run_tactic(
             .map_err(Value::into_obj)
         },
     );
-    let st = lean_calls::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
+    let st = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let r: lean_types::Prod<List<MVarId>, lean_types::lean::elab::term::term_elab_m::TermState> =
-        lean_calls::lean::elab::term::term_elab_m::run(
+        ::lean_obj::retype(crate::elab::term::term_elab_m::term_elab_m_run(
             m,
             x.into_obj(),
             default_term_context(),
             st,
-        )?;
+        )?);
     Ok(r.fst().iter().cloned().collect())
 }
 

@@ -82,7 +82,7 @@ fn add_exact_suggestion(
     add_subgoals_msg: bool,
     tactic_error_as_info: bool,
 ) -> TacticResult<()> {
-    lean_calls::lean::meta::tactic::try_this::add_exact_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_exact_suggestion(
         t,
         r#ref.clone(),
         e,
@@ -197,7 +197,7 @@ pub fn exact_q(
             complete_exprs.push(with_mctx(meta(t), mctx, |m| Ok(mvar_value(m, &mvar)))?);
         }
         if !complete_exprs.is_empty() {
-            lean_calls::lean::meta::tactic::try_this::add_exact_suggestions(
+            crate::tactic_meta::meta::tactic::try_this::exports::add_exact_suggestions(
                 t,
                 r#ref.clone(),
                 LArray::from_vec(complete_exprs),
@@ -343,7 +343,7 @@ pub fn elab_exact_q_term(
             }
             None => {
                 let shown = calls::head_beta(m.instantiate_mvars(goal.clone()));
-                lean_calls::lean::meta::tactic::try_this::add_term_suggestion(
+                crate::tactic_meta::meta::tactic::try_this::exports::add_term_suggestion(
                     m,
                     stx,
                     shown,

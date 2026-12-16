@@ -764,7 +764,7 @@ pub fn register_combinator_attribute_lam_4(
     let env = m.env().clone();
     let id = crate::env::attributes::get_ident(m, stx)?;
     let parser_decl_name =
-        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+        crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
             m,
             id,
             lean_types::Option::none(),

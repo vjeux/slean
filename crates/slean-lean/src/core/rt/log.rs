@@ -218,7 +218,7 @@ pub fn log_at<'a, H: LogM<'a>>(
     let opts = h.log_options();
     let severity = if severity == MessageSeverity::Warning && {
         use lean_types::lean::data::options::OptionApi;
-        let o = lean_calls::lean::log::WARNING_AS_ERROR.get();
+        let o = crate::lean_globals::lean::log::WARNING_AS_ERROR.get();
         crate::data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
     } {
         MessageSeverity::Error
@@ -226,22 +226,21 @@ pub fn log_at<'a, H: LogM<'a>>(
         severity
     };
     let current = h.log_ref();
-    let r = lean_calls::init::prelude::replace_ref(r, &current);
-    let pos = lean_calls::init::prelude::syntax_get_pos_q(&r, false)
+    let r = slean_init::core_data::init::prelude::replace_ref(r, &current);
+    let pos = slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false)
         .get()
         .cloned()
         .unwrap_or_else(|| {
             lean_types::init::prelude::PosRaw::from_obj(lean_obj::Nat::small(0).into_obj())
         });
-    let end_pos = lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false)
+    let end_pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false)
         .get()
         .cloned()
         .unwrap_or_else(|| pos.clone());
     let file_map = h.log_file_map();
     let file_name = h.log_file_name();
-    let msg = h.log_add_message_context(
-        lean_calls::lean::log::append_description_widget_if_named(msg),
-    )?;
+    let msg =
+        h.log_add_message_context(crate::env::log::append_description_widget_if_named(msg))?;
     let m = BaseMessage::mk(
         file_name,
         crate::data::data::position::to_position(file_map.clone(), &pos),
@@ -308,17 +307,17 @@ pub fn log_exception<'a, H: LogM<'a>>(
     match ex.view() {
         ExceptionView::Error { r#ref, msg } => log_error_at(h, r#ref, msg.clone()),
         ExceptionView::Internal { id, .. } => {
-            if lean_calls::lean::elab::exception::is_abort_exception_id(id)
-                || lean_calls::lean::exception::is_interrupt(ex)
+            if crate::elab::exception::is_abort_exception_id(id)
+                || crate::env::exception::is_interrupt(ex)
             {
                 return Ok(());
             }
-            let name = match lean_calls::lean::internal_exception_id::get_name(id) {
+            let name = match crate::env::internal_exception_id::get_name(id) {
                 Ok(n) => n,
                 // `liftM` of the `IO` error: `CoreM`'s `liftIOCore` (`↑(toString err)` at the
                 // current reference)
                 Err(e) => {
-                    let s = lean_calls::init::system::io_error::to_string(e);
+                    let s = slean_init::system::init::system::io_error::to_string(e);
                     let r = h.log_ref();
                     let fmt = lean_types::init::data::format::basic::Format::text(s);
                     return Err(Exception::error(
@@ -387,7 +386,7 @@ pub fn to_linter_options<'a, H: LogM<'a>>(
     use lean_obj::Value as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::LinterOptionsApi as _;
-    let ext = lean_calls::lean::linter::init::LINTER_SETS_EXT.get();
+    let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
     let state = slean_version::if_else_ge_4_36!({
         lean_calls::lean::environment::get_state(
             lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
@@ -431,7 +430,7 @@ pub fn log_lint_if<'a, H: LogM<'a>>(
 ) -> CoreResult<()> {
     use lean_types::lean::data::options::OptionApi as _;
     let lo = get_linter_options(h);
-    if lean_calls::lean::linter::init::get_linter_value(opt, &lo) {
+    if crate::elab::linter::entries::get_linter_value(opt, &lo) {
         log_lint(h, opt.name(), stx, msg)
     } else {
         Ok(())

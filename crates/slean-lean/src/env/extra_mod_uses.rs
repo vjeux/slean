@@ -294,7 +294,10 @@ pub fn record_extra_mod_use_from_decl_in(
     };
     // `meta` declarations need no `meta` import
     let is_meta = is_meta
-        && !lean_calls::lean::compiler::meta_attr::is_marked_meta(m.host_env(), decl_name.clone());
+        && !crate::compiler_ir::compiler::meta_attr::is_marked_meta(
+            m.host_env(),
+            decl_name.clone(),
+        );
     record_extra_mod_use_core_in(m, module.to_import().module().clone(), is_meta, decl_name)?;
     use lean_containers::HashMapExt;
     type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
@@ -671,7 +674,7 @@ pub fn record_extra_mod_use_from_decl_m(
         Dict::of(&c[I_MONAD]).bind_with(get_env_m(c), caps, |c, env| {
             let decl = Name::from_obj(c[N_INSTS].clone());
             let is_meta = c[N_INSTS + 1].unbox() == Some(1)
-                && !lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                && !crate::compiler_ir::compiler::meta_attr::is_marked_meta(
                     LeanEnvironment::from_obj(env),
                     decl.clone(),
                 );

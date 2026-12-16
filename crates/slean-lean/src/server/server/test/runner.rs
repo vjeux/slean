@@ -567,13 +567,13 @@ fn empty_rpc_object_store() -> lean_types::lean::server::rpc::basic::RpcObjectSt
     use lean_types::lean::server::rpc::basic::{RpcObjectStore, RpcObjectStoreApi, RpcWireFormat};
     // `PersistentHashMap.empty` ignores its `BEq`/`Hashable` instances.
     let beq = Value::from_obj(
-        lean_calls::init::prelude::INST_B_EQ
+        slean_init::lean_globals::init::prelude::INST_B_EQ
             .get()
             .clone()
             .into_obj(),
     );
     let hash = Value::from_obj(
-        lean_calls::init::prelude::INST_HASHABLE_NAME
+        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
             .get()
             .clone()
             .into_obj(),

@@ -52,7 +52,7 @@ pub fn format_raw_term(ctx: &PPContext, stx: TSyntax) -> Format {
     let o = opts_of(ctx);
     let depth = crate::data::data::options::get_nat(o, &opt("pp.raw.maxDepth"), 32);
     let show = crate::data::data::options::get_bool(o, &opt("pp.raw.showInfo"), false);
-    lean_calls::init::data::format::syntax::format_stx(
+    slean_init::core_data::init::data::format::syntax::syntax_format_stx(
         Syntax::from_obj(stx.into_obj()),
         lean_types::Option::some(depth),
         show,
@@ -93,7 +93,7 @@ fn run(f: &Obj, ctx: &PPContext, x: Obj) -> Result<Obj, IoError> {
     decode_est_out(r).map_err(IoError::from_obj)
 }
 fn err_text(e: IoError) -> Format {
-    Format::text(lean_calls::init::system::io_error::to_string(e))
+    Format::text(slean_init::system::init::system::io_error::to_string(e))
 }
 /// The fallback for a failed printer: the raw form after the error under `pp.rawOnError`.
 fn fallback(ctx: &PPContext, what: &str, ex: IoError, raw: impl FnOnce() -> Format) -> Format {
@@ -135,7 +135,9 @@ pub fn pp_const_name_with_infos(ctx: PPContext, n: Name) -> FormatWithInfos {
     match run(fns.pp_const_name_with_infos(), &ctx, n.clone().into_obj()) {
         Ok(f) => FormatWithInfos::from_obj(f),
         Err(ex) => with_infos(fallback(&ctx, "constant", ex, || {
-            Format::text(lean_calls::init::data::to_string::name::to_string(n, true))
+            Format::text(
+                slean_init::core_data::init::data::to_string::name::name_to_string(n, true),
+            )
         })),
     }
 }

@@ -20,12 +20,17 @@ pub fn find_doc_string_q(
     curr_namespace: Name,
     open_decls: List<OpenDecl>,
 ) -> Result<LOption<LString>, IoError> {
-    use lean_calls::lean::parser::tactic::doc as tactic_doc;
-    let decl_name = tactic_doc::alternative_of_tactic(env.clone(), decl_name.clone())
-        .get()
-        .cloned()
-        .unwrap_or(decl_name);
-    let exts = tactic_doc::get_tactic_extension_string(env.clone(), decl_name.clone());
+    let decl_name = crate::tactic_meta::parser_tactic_doc::alternative_of_tactic(
+        env.clone(),
+        decl_name.clone(),
+    )
+    .get()
+    .cloned()
+    .unwrap_or(decl_name);
+    let exts = crate::tactic_meta::parser_tactic_doc::entries::get_tactic_extension_string(
+        env.clone(),
+        decl_name.clone(),
+    );
     let spellings = crate::parser::safe::term_doc::entries::get_recommended_spelling_string(
         env.clone(),
         decl_name.clone(),

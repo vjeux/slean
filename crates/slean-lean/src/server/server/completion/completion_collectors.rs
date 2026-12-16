@@ -1269,10 +1269,10 @@ fn trailing_dot_completion<T>(
             Some(ss) => {
                 let s = ss.str().as_str();
                 let stop = ss.stop_pos().byte_idx().to_u64().unwrap_or(u64::MAX) as usize;
-                let text = lean_calls::init::data::string::basic::raw_extract(
+                let text = slean_rt_std::string::utf8_extract(
                     ss.str(),
-                    ss.start_pos(),
-                    ss.stop_pos(),
+                    ::lean_obj::retype_ref(ss.start_pos()),
+                    ::lean_obj::retype_ref(ss.stop_pos()),
                 );
                 // `!ss.stopPos.atEnd ss.str && ss.stopPos.get ss.str == '.'` (`get` answers 'A' off a
                 // character boundary).

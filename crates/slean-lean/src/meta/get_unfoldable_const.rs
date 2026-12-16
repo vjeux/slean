@@ -5,7 +5,6 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
-use lean_calls::lean as lc;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::meta::basic::Config as MetaConfig;
@@ -96,7 +95,10 @@ pub fn can_unfold_name_env(
     if default || !at_matcher {
         return default;
     }
-    if lc::meta::r#match::match_pattern_attr::has_match_pattern_attribute(env.clone(), n.clone()) {
+    if crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
+        env.clone(),
+        n.clone(),
+    ) {
         return true;
     }
     [

@@ -41,7 +41,7 @@ pub fn get_error_explanation_raw_q(env: LeanEnvironment, name: &Name) -> LOption
 /// `getErrorExplanationsRaw env`: the table ordered by the names' strings.
 pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Expl>> {
     let mut v: Vec<(String, Name, Obj)> = table(&env).foldl(Vec::new(), |mut v, k, x| {
-        let s = lean_calls::init::data::to_string::name::to_string(k.clone(), true)
+        let s = slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true)
             .as_str()
             .to_owned();
         v.push((s, k.clone(), x.clone()));

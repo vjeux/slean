@@ -200,7 +200,7 @@ pub fn get_fin_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, N
 
 /// `BitVec.ofNat n v`: `v` modulo `2^n`.
 pub fn bit_vec_of_nat(n: &Nat, v: &Nat) -> Nat {
-    v.modulo(&lean_calls::init::prelude::pow(&Nat::small(2), n))
+    v.modulo(&slean_rt_std::nat::pow(&Nat::small(2), n))
 }
 
 /// `getBitVecValue? e`: `⟨n, v⟩` for `BitVec.ofNat n v`, `BitVec.ofNatLT n v _`, or an

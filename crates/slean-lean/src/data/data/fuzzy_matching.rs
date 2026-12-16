@@ -226,7 +226,7 @@ fn score_of_int16_bang(x: i16) -> i16 {
     if x != score_awful() {
         return x;
     }
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Data.FuzzyMatching"),
         &LString::new("_private.Lean.Data.FuzzyMatching.0.Lean.FuzzyMatching.Score.ofInt16!"),
         Nat::small(127),

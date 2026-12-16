@@ -1709,7 +1709,7 @@ pub fn save_tactic_info_for_token(t: &mut TacticM<'_>, stx: &Syntax) -> TacticRe
 fn dbg_trace_reuse_stopped(stx: &Syntax) {
     use lean_obj::Value;
     let to_string = lean_obj::closure::Closure::from_obj(
-        lean_calls::init::data::format::syntax::INST_TO_STRING
+        slean_init::lean_globals::init::data::format::syntax::INST_TO_STRING
             .get()
             .clone()
             .into_obj(),
@@ -2540,7 +2540,7 @@ pub fn inst_monad_tactic_m() -> lean_types::init::prelude::Monad<lean_obj::Obj> 
         .get()
         .clone();
     let inner = slean_init::system::init::control::state_ref::inst_monad(term);
-    let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
+    let i = slean_init::core_data::init::prelude::reader_t_inst_monad(inner);
     let app: Applicative<lean_obj::Obj> = i.to_applicative().clone();
     let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
         tactic_m_monad_paps::pure().into_obj(),

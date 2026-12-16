@@ -116,10 +116,10 @@ pub fn compile_decl(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
 
 /// `isMarkedMeta env n`, then `modifyEnv (markMeta · n)`.
 fn mark_meta_like(m: &mut MetaM<'_>, ind_name: &Name, decl_name: &Name) {
-    if lean_calls::lean::compiler::meta_attr::is_marked_meta(m.env().clone(), ind_name.clone()) {
+    if crate::compiler_ir::compiler::meta_attr::is_marked_meta(m.env().clone(), ind_name.clone()) {
         let n = decl_name.clone();
         modify_env(m, |env| {
-            lean_calls::lean::compiler::meta_attr::mark_meta(env, n)
+            crate::compiler_ir::compiler::meta_attr::mark_meta(env, n)
         });
     }
 }
@@ -323,7 +323,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 /// `setImplementedBy declName impName` at `MetaM`.
 pub fn set_implemented_by(m: &mut MetaM<'_>, decl_name: &Name, imp_name: &Name) -> R<()> {
     use lean_types::init::prelude::ExceptView;
-    let r = lean_calls::lean::compiler::implemented_by_attr::compiler_set_implemented_by(
+    let r = crate::compiler_ir::compiler::implemented_by_attr::set_implemented_by(
         m.env().clone(),
         decl_name.clone(),
         imp_name.clone(),

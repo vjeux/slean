@@ -24,7 +24,7 @@ pub fn with_isolated_streams_with<H, T>(
         lean_obj::Obj::new_ctor(
             0,
             [
-                lean_calls::init::prelude::BYTE_ARRAY_EMPTY
+                slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY
                     .get()
                     .clone()
                     .into_obj(),
@@ -52,10 +52,10 @@ pub fn with_isolated_streams_with<H, T>(
     let data = <lean_types::ByteArray as lean_obj::Value>::from_obj(
         buf.ctor().expect("a buffer").field(0).clone(),
     );
-    let out = if lean_calls::init::data::string::basic::validate_utf8(&data) {
-        lean_calls::init::prelude::of_byte_array(data)
+    let out = if slean_rt_std::string::validate_utf8_array(::lean_obj::retype_ref(&data)) {
+        slean_rt_std::string::from_utf8_unchecked(::lean_obj::retype(data))
     } else {
-        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Init.Data.String.Basic"),
             &LString::new("String.fromUTF8!"),
             lean_obj::Nat::from_u64(193),

@@ -10,7 +10,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::discr_tree::main as dt;
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::expr_data::ExprDataApi as _;
 use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfo};
@@ -116,12 +115,17 @@ pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R
                 {
                     crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 } else if let Some(info) =
-                    lc::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e).get()
+                    crate::meta_match::match_::matcher_info::exports::is_matcher_app_core_q(
+                        env.clone(),
+                        &e,
+                    )
+                    .get()
                 {
                     let args = e.get_app_args();
-                    let start = lc::meta::r#match::matcher_info::get_first_discr_pos(info)
-                        .to_u64()
-                        .unwrap_or(u64::MAX) as usize;
+                    let start =
+                        crate::meta_match::match_::matcher_info::exports::get_first_discr_pos(info)
+                            .to_u64()
+                            .unwrap_or(u64::MAX) as usize;
                     let num = info.num_discrs().to_u64().unwrap_or(u64::MAX) as usize;
                     for arg in args.iter().skip(start).take(num) {
                         if arg.has_expr_mvar() {

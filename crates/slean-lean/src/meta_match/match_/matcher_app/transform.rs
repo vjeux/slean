@@ -899,7 +899,7 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
                 Name::from_obj(lean_obj::Obj::boxed(0)),
             )?;
             let goal = mvar_id_of(&proof);
-            let goal = lean_calls::lean::meta::tactic::split::simp_match_target(m, goal)?;
+            let goal = crate::tactic::meta::tactic::split::exports::simp_match_target(m, goal)?;
             lean_obj::except::try_catch(
                 m,
                 |m| crate::meta::meta_tactic::refl::exports::refl(m, goal.clone(), true).map(drop),

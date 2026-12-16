@@ -43,8 +43,12 @@ fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>
 fn find_builtin(method: &Name) -> Option<RpcProcedure> {
     let m = builtin_rpc_procedures_ref().get();
     crate::data::data::persistent_hash_map::find_q(
-        lean_calls::init::prelude::INST_B_EQ.get().clone(),
-        lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+        slean_init::lean_globals::init::prelude::INST_B_EQ
+            .get()
+            .clone(),
+        slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+            .get()
+            .clone(),
         &m,
         method.clone(),
     )
@@ -321,8 +325,12 @@ pub fn register_builtin_rpc_procedure(
     let proc_ = wrap_rpc_procedure(method.clone(), inst_param, inst_resp, handler);
     builtin_rpc_procedures_ref().modify(|ps| {
         ::lean_obj::retype(crate::data::data::persistent_hash_map::insert(
-            lean_calls::init::prelude::INST_B_EQ.get().clone(),
-            lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone(),
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .clone(),
             ps,
             method,
             proc_,

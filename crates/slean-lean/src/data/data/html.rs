@@ -2508,12 +2508,12 @@ fn c_app(
     f: lean_types::init::prelude::Name,
     args: Vec<lean_types::init::prelude::TSyntax>,
 ) -> lean_types::init::prelude::TSyntax {
-    lean_calls::init::meta::defs::mk_c_app(f, lean_obj::Value::into_obj(LArray::from_vec(args)))
+    slean_init::core_data::init::meta::defs::syntax_mk_c_app(f, lean_obj::Value::into_obj(LArray::from_vec(args)))
 }
 
 fn str_lit(s: &LString) -> lean_types::init::prelude::TSyntax {
     use lean_types::init::prelude::SourceInfoApi as _;
-    lean_calls::init::meta::defs::mk_str_lit(
+    slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
         s.clone(),
         lean_types::init::prelude::SourceInfo::none(),
     )
@@ -2525,7 +2525,7 @@ fn quote_list<T>(
     q: &dyn Fn(&T) -> lean_types::init::prelude::TSyntax,
 ) -> lean_types::init::prelude::TSyntax {
     match xs.split_first() {
-        None => lean_calls::init::meta::defs::mk_c_ident(name2("List", "nil")),
+        None => slean_init::core_data::init::meta::defs::mk_c_ident(name2("List", "nil")),
         Some((x, rest)) => c_app(name2("List", "cons"), vec![q(x), quote_list(rest, q)]),
     }
 }

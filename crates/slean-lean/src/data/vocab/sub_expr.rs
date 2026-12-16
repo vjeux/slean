@@ -10,7 +10,7 @@ use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
 /// `panic! msg` in `decl` at `line:col` of Lean/SubExpr.lean (`panicWithPosWithDecl`): the message
 /// reported, `default` returned.
 fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize, msg: &str) -> T {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.SubExpr"),
         &LString::new(decl),
         Nat::small(line),

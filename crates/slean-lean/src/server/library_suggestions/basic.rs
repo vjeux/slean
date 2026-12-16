@@ -608,7 +608,7 @@ pub fn selector_filter_grind_annotated(
             |s| match crate::env::environment::get_module_idx_for_q(&env, s.name()).get() {
                 None => true,
                 Some(idx) => {
-                    !lean_calls::lean::elab::tactic::grind::annotated::is_grind_annotated_module(
+                    !crate::tactic_meta::grind_elab::annotated::is_grind_annotated_module(
                         env.clone(),
                         idx,
                     )

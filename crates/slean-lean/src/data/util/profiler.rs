@@ -169,9 +169,12 @@ impl Builder {
                     return;
                 }
                 let mut func_name =
-                    lean_calls::init::data::to_string::name::to_string(data.cls().clone(), true)
-                        .as_str()
-                        .to_owned();
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        data.cls().clone(),
+                        true,
+                    )
+                    .as_str()
+                    .to_owned();
                 if !data.tag().as_str().is_empty() {
                     func_name = format!("{func_name}: {}", data.tag().as_str());
                 }
@@ -181,7 +184,7 @@ impl Builder {
                         None => LOption::none(),
                     };
                     let f = crate::data::vocab::message_format::message_format(msg.clone(), ctx_o);
-                    let s = lean_calls::init::data::format::basic::pretty(
+                    let s = slean_init::core_data::init::data::format::basic::pretty(
                         f,
                         &Nat::small(120),
                         Nat::small(0),

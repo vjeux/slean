@@ -86,7 +86,7 @@ fn reduce_bool_pred(
 
 /// `n ^ k` (`Nat.pow`, the runtime's `lean_nat_pow`).
 pub(super) fn nat_pow(b: &Nat, n: &Nat) -> Nat {
-    lean_calls::init::prelude::pow(b, n)
+    slean_rt_std::nat::pow(b, n)
 }
 
 fn limbs_of(n: &Nat) -> Vec<u64> {

@@ -60,7 +60,7 @@ fn app2(c: Name, a: Expr, b: Expr) -> Expr {
 /// source lacked the release's `_regBuiltin…initFn.docString_1._@…` in the 11 core modules that
 /// document such an initializer: spec 040 FR63).
 fn suffixed(decl_name: &Name, s: &str) -> Name {
-    lean_calls::init::prelude::name_append(
+    slean_init::core_data::init::prelude::name_append(
         decl_name.clone(),
         Name::str(Name::anonymous(), LString::new(s)),
     )
@@ -74,7 +74,7 @@ pub fn declare_builtin_doc_string_and_ranges(
     decl_name: Name,
 ) -> Result<(), Exception> {
     let env = m.with_state(|s| s.env().clone());
-    let doc = lean_calls::lean::doc_string::markdown::find_simple_doc_string_q(
+    let doc = crate::parser::safe::markdown::render::find_simple_doc_string_q(
         env.clone(),
         decl_name.clone(),
         false,
@@ -99,7 +99,7 @@ pub fn declare_builtin_doc_string_and_ranges(
             name_to_expr(decl_name.clone()),
             mk_str_lit(doc),
         );
-        lean_calls::lean::compiler::init_attr::declare_builtin(
+        crate::compiler_ir::compiler::init_attr::declare_builtin(
             m,
             suffixed(&decl_name, "docString"),
             value,
@@ -120,7 +120,7 @@ pub fn declare_builtin_doc_string_and_ranges(
             name_to_expr(decl_name.clone()),
             ranges,
         );
-        lean_calls::lean::compiler::init_attr::declare_builtin(
+        crate::compiler_ir::compiler::init_attr::declare_builtin(
             m,
             suffixed(&decl_name, "declRange"),
             value,
@@ -180,7 +180,7 @@ pub fn init_fn() -> IoResult<()> {
 /// `@[builtin_doc] builtin_initialize …`: the attribute's own docstring as a builtin
 /// (`initFn._regBuiltin…docString_1`).
 pub fn init_fn_doc_string() -> IoResult<()> {
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         init_fn_name(),
         LString::new(DOC),
     )

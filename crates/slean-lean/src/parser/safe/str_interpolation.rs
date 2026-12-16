@@ -19,13 +19,13 @@ pub fn is_quotable_char_for_str_interpolant(c: u32) -> bool {
 }
 
 fn interpolated_str_kind() -> Name {
-    lean_calls::init::prelude::INTERPOLATED_STR_KIND
+    slean_init::lean_globals::init::prelude::INTERPOLATED_STR_KIND
         .get()
         .clone()
 }
 
 fn interpolated_str_lit_kind() -> Name {
-    lean_calls::init::prelude::INTERPOLATED_STR_LIT_KIND
+    slean_init::lean_globals::init::prelude::INTERPOLATED_STR_LIT_KIND
         .get()
         .clone()
 }

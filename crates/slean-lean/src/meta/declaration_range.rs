@@ -175,6 +175,6 @@ pub fn add_declaration_ranges_for_builtin<M: DeclRangeM>(
         mods_stx,
         decl_stx.clone(),
     ]));
-    let sel = lean_calls::lean::elab::declaration_range::get_declaration_selection_ref(decl_stx);
+    let sel = crate::elab::declaration_range::get_declaration_selection_ref(decl_stx);
     add_declaration_ranges_from_syntax(m, decl_name, &stx, &sel);
 }

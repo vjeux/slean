@@ -23,13 +23,13 @@ fn user_error(msg: String) -> IoError {
 }
 /// `Ipc.stdin`: the server's input as a stream.
 pub fn stdin(child: &Child) -> IoResult<Stream> {
-    Ok(lean_calls::init::system::io::of_handle(
+    Ok(slean_init::system::init::system::io::of_handle(
         child.stdin().clone(),
     ))
 }
 /// `Ipc.stdout`: the server's output as a stream.
 pub fn stdout(child: &Child) -> IoResult<Stream> {
-    Ok(lean_calls::init::system::io::of_handle(
+    Ok(slean_init::system::init::system::io::of_handle(
         child.stdout().clone(),
     ))
 }
@@ -130,7 +130,7 @@ pub fn wait_for_exit(child: &Child) -> IoResult<u32> {
 /// `throw (default : IO.Error)`.
 fn shutdown_panic(msg: LString, _child: &Child) -> Result<Obj, IoError> {
     Err(lean_calls::init::prelude::panic_core::<IoError>(
-        lean_calls::init::system::io_error::INST_INHABITED_ERROR.get(),
+        slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR.get(),
         msg,
     ))
 }
@@ -156,7 +156,7 @@ pub fn shutdown(request_no: Nat, child: &Child) -> IoResult<Obj> {
         if let MessageView::Response { id: rid, result } = m.view() {
             if !crate::data::data::json::is_null(result) {
                 // `assert! result.isNull`.
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Data.Lsp.Ipc"),
                     &LString::new("Lean.Lsp.Ipc.shutdown"),
                     Nat::small(57),

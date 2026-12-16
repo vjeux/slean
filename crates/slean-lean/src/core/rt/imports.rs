@@ -41,7 +41,9 @@ fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
 fn interrupt_exception() -> Exception {
     use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
     use lean_types::lean::exception::ExceptionApi as _;
-    let id = lc::exception::INTERRUPT_EXCEPTION_ID.get().clone();
+    let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
+        .get()
+        .clone();
     Exception::internal(id, KVMap::mk(lean_types::List::nil()))
 }
 
@@ -67,7 +69,7 @@ fn throw_max_heartbeat_at(
     max: &Nat,
 ) -> CoreResult<()> {
     let mn = Name::str(Name::anonymous(), LString::new(module));
-    lc::core_m::throw_max_heartbeat(m, mn, option_name.clone(), max).map(drop)
+    crate::env::core_m_ops::throw_max_heartbeat(m, mn, option_name.clone(), max).map(drop)
 }
 
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
@@ -98,7 +100,7 @@ pub fn core_check_max_heartbeats_core(
 
 /// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
 pub fn replace_ref(r: &Syntax, old: &Syntax) -> Syntax {
-    lean_calls::init::prelude::replace_ref(r, old)
+    slean_init::core_data::init::prelude::replace_ref(r, old)
 }
 
 /// `IO.getNumHeartbeats`.
@@ -119,7 +121,7 @@ pub fn mono_nanos_now() -> u64 {
 
 /// `Lean.maxRecDepthErrorMessage`.
 pub fn max_rec_depth_error_message() -> LString {
-    lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+    slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
         .get()
         .clone()
 }
@@ -215,17 +217,17 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
 
 /// `Lean.Kernel.isDiagnosticsEnabled env`.
 pub fn kernel_is_diagnostics_enabled(env: &Environment) -> bool {
-    lc::environment::kernel_is_diagnostics_enabled(env)
+    crate::env::environment::kernel_is_diagnostics_enabled(env)
 }
 
 /// `Lean.Kernel.enableDiag env flag`.
 pub fn kernel_enable_diag(env: Environment, flag: bool) -> Environment {
-    lc::environment::kernel_enable_diag(env, flag)
+    crate::env::environment::kernel_enable_diag(env, flag)
 }
 
 /// `(default : Core.Cache)`.
 pub fn core_cache_default() -> CoreCache {
-    lean_calls::lean::core_m::INST_INHABITED_CACHE_DEFAULT
+    crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
         .get()
         .clone()
 }
@@ -300,7 +302,7 @@ pub fn message_data_to_string(m: MessageData) -> LString {
 
 /// `Lean.Exception.toMessageData e`.
 pub fn exception_to_message_data(e: Exception) -> MessageData {
-    lc::exception::to_message_data(e)
+    crate::env::exception::to_message_data(e)
 }
 
 /// `Lean.PersistentArray.push a v`.

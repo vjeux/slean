@@ -1717,7 +1717,7 @@ pub mod lctx_inst {
                 None => {
                     // The source's `panic!` (Lean/MetavarContext.lean:674) through `panic` with
                     // `inh`, the `Inhabited (m LocalContext)` instance.
-                    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                         &lean_obj::LString::new("Lean.MetavarContext"),
                         &lean_obj::LString::new("Lean.instantiateLCtxMVars"),
                         Nat::small(674),
@@ -1728,7 +1728,7 @@ pub mod lctx_inst {
                             crate::data::panic::name_str(Name::cast_ref(&user_name))
                         )),
                     );
-                    lean_calls::init::prelude::panic::<Obj>(
+                    slean_init::core_data::init::prelude::panic(
                         lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inh),
                         msg,
                     )
@@ -2944,7 +2944,7 @@ pub mod mk_binding_exception {
 
     fn quoted_user_name(lctx: &LocalContext, x: &Expr) -> String {
         let d = crate::data::vocab::local_context::get_fvar_bang(lctx.clone(), x);
-        let n = lean_calls::init::data::to_string::name::to_string(
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
             crate::data::vocab::local_context::user_name(&d),
             true,
         );

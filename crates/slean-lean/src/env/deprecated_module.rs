@@ -35,14 +35,17 @@ pub fn format_deprecated_module_warning(
         if imp.module() != &init {
             lines.push_str("import ");
             lines.push_str(
-                lean_calls::init::data::to_string::name::to_string(imp.module().clone(), true)
-                    .as_str(),
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    imp.module().clone(),
+                    true,
+                )
+                .as_str(),
             );
             lines.push('\n');
         }
     }
     let msg = entry.message_q().get().map_or("", |s| s.as_str());
-    let m = lean_calls::init::data::to_string::name::to_string(mod_name, true);
+    let m = slean_init::core_data::init::data::to_string::name::name_to_string(mod_name, true);
     LString::new(&format!(
         "{msg}\n'{}' has been deprecated: please replace this import by\n\n{lines}",
         m.as_str()

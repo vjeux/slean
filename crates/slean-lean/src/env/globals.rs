@@ -812,11 +812,12 @@ pub fn core_inst_monad_core_m() -> Obj {
 
 static G_MONAD_CORE_M: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::prelude::{Applicative, ApplicativeApi, Monad, MonadApi};
-    let inner = lean_calls::init::control::state_ref::inst_monad(
-        lean_calls::init::system::io::inst_monad_eio(),
+    let inner = slean_init::system::init::control::state_ref::inst_monad(
+        slean_init::system::init::system::io::inst_monad_eio(),
     );
-    let functor = lean_calls::init::prelude::inst_functor_of_monad(inner.clone());
-    let app = lean_calls::init::prelude::inst_applicative_of_monad(inner);
+    let functor =
+        slean_init::core_data::init::prelude::reader_t_inst_functor_of_monad(inner.clone());
+    let app = slean_init::core_data::init::prelude::reader_t_inst_applicative_of_monad(inner);
     let applicative = Applicative::<Obj>::mk(
         functor,
         lean_obj::Lean::from_obj(core_monad_pure_pap().into_obj()),

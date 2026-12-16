@@ -32,7 +32,7 @@ pub fn load_dynlib(path: FilePath) -> Result<(), IoError> {
 /// The default initializer of the plugin at `path` (a real path): `initialize_<stem>`, the stem
 /// without a `lib` prefix and a `_shared` suffix.
 fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
-    let Some(stem) = lean_calls::init::system::file_path::file_stem(path.clone())
+    let Some(stem) = slean_init::system::init::system::file_path::file_stem(path.clone())
         .get()
         .cloned()
     else {

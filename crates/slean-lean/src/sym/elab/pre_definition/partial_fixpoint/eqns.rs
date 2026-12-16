@@ -319,7 +319,7 @@ pub fn register_eqns_info(
         Some(p) => p.decl_name().clone(),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            lean_calls::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
+            crate::lean_globals::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
                 .get()
                 .default()
                 .decl_name()

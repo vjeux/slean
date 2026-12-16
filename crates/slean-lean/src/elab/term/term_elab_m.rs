@@ -2516,7 +2516,7 @@ pub fn is_type_ascription(stx: Syntax) -> bool {
 /// with implicit binders, holes, tactic blocks, `no_implicit_lambda%` and type ascriptions
 /// (parentheses dropped first).
 pub fn block_implicit_lambda(stx: Syntax) -> bool {
-    let stx = lean_calls::lean::parser::term::drop_parens(stx);
+    let stx = crate::grammar::command_hand::drop_parens(stx);
     is_explicit(stx.clone())
         || is_explicit_app(stx.clone())
         || is_lambda_with_implicit(stx.clone())

@@ -35,7 +35,7 @@ fn inhabited_expr() -> lean_types::init::prelude::Inhabited<Expr> {
 /// Lean's `panic! msg` in the `Lean.Expr` declaration `decl` at `line:col`: the message, then the
 /// default expression.
 pub(crate) fn expr_panic(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
-    let m = lean_calls::init::util::mk_panic_message_with_decl(
+    let m = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Expr"),
         &LString::new(decl),
         Nat::small(line),

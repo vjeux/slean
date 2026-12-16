@@ -777,7 +777,7 @@ pub fn close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
     let target = m.with_state(|s| s.target().clone());
     match target.view() {
         TargetView::MvarIdTarget { mvar } => {
-            lean_calls::lean::meta::tactic::grind::types::assign_false_proof(
+            crate::grind::types_misc::mvar_id_assign_false_proof(
                 sym(m).inner_mut(),
                 mvar.clone(),
                 false_proof,
@@ -785,7 +785,7 @@ pub fn close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
         }
         TargetView::GrindTarget { .. } => {
             with_grind_goal(m, move |g| {
-                lean_calls::lean::meta::tactic::grind::types::close_goal(g, false_proof)
+                crate::grind::types_misc::close_goal(g, false_proof)
             })?;
         }
         TargetView::_Phantom(..) => unreachable!(),

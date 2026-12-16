@@ -304,7 +304,7 @@ fn get_rec_arg_infos_body(
                 move |m, _| {
                     (|| -> MetaResult<Obj> {
                     let args = crate::elab::pre_definition::fixed_params::perm_build_args(fpp.clone(), ::lean_obj::retype_ref(&xs), ::lean_obj::retype(ys.clone()));
-                    let i = lean_calls::lean::elab::pre_definition::termination_measure::structural_arg(
+                    let i = crate::sym::elab::pre_definition::termination_measure::entry_structural_arg(
                         m,
                         term_measure.clone(),
                     )?;

@@ -208,13 +208,13 @@ pub mod entries2 {
     }
 
     fn stx_string(stx: &Syntax) -> String {
-        lean_calls::init::data::format::basic::pretty(
-            lean_calls::init::data::format::syntax::format_stx(
+        slean_init::core_data::init::data::format::basic::pretty(
+            slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 stx.clone(),
                 lean_types::Option::none(),
                 false,
             ),
-            lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
             Nat::small(0),
             Nat::small(0),
         )
@@ -240,12 +240,17 @@ pub mod entries2 {
             }
             // v4.35 and earlier keep the macro scopes
             SyntaxView::Ident { val, .. } if slean_version::LEAN_MINOR < 36 => {
-                lean_calls::init::data::to_string::name::to_string(val.clone(), true)
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    val.clone(),
+                    true,
+                )
             }
-            SyntaxView::Ident { val, .. } => lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::erase_macro_scopes(val),
-                true,
-            ),
+            SyntaxView::Ident { val, .. } => {
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
+                    true,
+                )
+            }
             _ => LString::new(&format!("NON-IDENT {}", stx_string(&stx))),
         }
     }

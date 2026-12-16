@@ -535,7 +535,7 @@ pub fn add_suggestion(
             Some(e) => lean_types::lean::data::l_option::LOption::some(e),
             None => lean_types::lean::data::l_option::LOption::none(),
         };
-        lean_calls::lean::meta::tactic::try_this::add_rewrite_suggestion(
+        crate::tactic_meta::meta::tactic::try_this::exports::add_rewrite_suggestion(
             t,
             r#ref,
             List::cons(

@@ -41,7 +41,7 @@ fn builder(fields: [Closure; 6]) -> Obj {
 
 /// `mkMap := (Std.HashMap.emptyWithCapacity ·)` (`objectFactory._elam_0`).
 pub fn of_mk_map(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
-    lean_calls::lean_std::data::hash_map::basic::empty_with_capacity::<Obj, Obj>(
+    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity(
         BEq::cast_ref(beq),
         Hashable::cast_ref(h),
         Nat::cast_ref(n),
@@ -51,7 +51,7 @@ pub fn of_mk_map(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
 
 /// `mapFind? := (·.get?)` (`_elam_1`).
 pub fn of_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
-    lean_calls::lean_std::data::hash_map::basic::get_q::<Obj, Obj>(
+    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
         Value::from_obj(beq),
         Value::from_obj(h),
         HashMap::cast_ref(m),
@@ -62,7 +62,7 @@ pub fn of_map_find_q(beq: Obj, h: Obj, m: &Obj, a: Obj) -> Obj {
 
 /// `mapInsert := (·.insert)` (`_elam_2`).
 pub fn of_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
-    lean_calls::lean_std::data::hash_map::basic::insert::<Obj, Obj>(
+    slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
         Value::from_obj(beq),
         Value::from_obj(h),
         HashMap::from_obj(m),
@@ -74,7 +74,7 @@ pub fn of_map_insert(beq: Obj, h: Obj, m: Obj, a: Obj, b: Obj) -> Obj {
 
 /// `mkSet := (Std.HashSet.emptyWithCapacity ·)` (`_elam_3`).
 pub fn of_mk_set(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
-    lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Obj>(
+    slean_init::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity(
         BEq::cast_ref(beq),
         Hashable::cast_ref(h),
         Nat::cast_ref(n),
@@ -84,7 +84,7 @@ pub fn of_mk_set(beq: &Obj, h: &Obj, n: &Obj) -> Obj {
 
 /// `setFind? := (·.get?)` (`_elam_4`).
 pub fn of_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
-    lean_calls::lean_std::data::hash_set::basic::get_q::<Obj>(
+    slean_init::core_data::lean_std::data::hash_set::basic::hash_set_get_q(
         Value::from_obj(beq),
         Value::from_obj(h),
         HashSet::cast_ref(s),
@@ -95,7 +95,7 @@ pub fn of_set_find_q(beq: Obj, h: Obj, s: &Obj, a: Obj) -> Obj {
 
 /// `setInsert := (·.insert)` (`_elam_5`).
 pub fn of_set_insert(beq: Obj, h: Obj, s: Obj, a: Obj) -> Obj {
-    lean_calls::lean_std::data::hash_set::basic::insert::<Obj>(
+    slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
         Value::from_obj(beq),
         Value::from_obj(h),
         HashSet::from_obj(s),

@@ -47,6 +47,6 @@ pub fn apply_clean_wf_tactic(m: &mut TacticM<'_>) -> Res<()> {
         atom("all_goals"),
         seq,
     );
-    lean_calls::lean::elab::tactic::basic::eval_tactic(m, stx)?;
+    crate::tactic::elab::tactic::basic::exports::eval_tactic_export(m, stx)?;
     Ok(())
 }

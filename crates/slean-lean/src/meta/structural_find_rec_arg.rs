@@ -110,7 +110,9 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
 }
 
 fn group_msg(g: &IndGroupInst) -> MessageData {
-    lean_calls::lean::elab::pre_definition::structural::ind_group_info::to_message_data(g.clone())
+    crate::elab::pre_definition::structural::ind_group_info::ind_group_inst_to_message_data(
+        g.clone(),
+    )
 }
 
 /// `getRecArgInfo fnName fixedParamPerm xs i`: the recursive argument information for the
@@ -211,13 +213,12 @@ pub fn get_rec_arg_info(
         &LArray::from_vec(xs.to_vec()),
     );
     let indices_arr = LArray::from_vec(ind_indices.clone());
-    if let Some(p) =
-        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::has_bad_index_dep_q(
-            m,
-            &ys,
-            &indices_arr,
-        )?
-        .get()
+    if let Some(p) = crate::elab::pre_definition::structural::find_rec_arg::has_bad_index_dep_q(
+        m,
+        &ys,
+        &indices_arr,
+    )?
+    .get()
     {
         let (index, y) = (p.fst().clone(), p.snd().clone());
         let msg = c(
@@ -242,13 +243,12 @@ pub fn get_rec_arg_info(
         return throw(m, msg);
     }
     let params_arr = LArray::from_vec(ind_params.clone());
-    if let Some(p) =
-        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::has_bad_param_dep_q(
-            m,
-            &ys,
-            &params_arr,
-        )?
-        .get()
+    if let Some(p) = crate::elab::pre_definition::structural::find_rec_arg::has_bad_param_dep_q(
+        m,
+        &ys,
+        &params_arr,
+    )?
+    .get()
     {
         let (ind_param, y) = (p.fst().clone(), p.snd().clone());
         let msg = c(
@@ -299,9 +299,7 @@ pub fn get_rec_arg_info(
         }
     }
     let group_info =
-        lean_calls::lean::elab::pre_definition::structural::ind_group_info::of_inductive_val(
-            ind_info.clone(),
-        );
+        crate::elab::pre_definition::structural::ind_group_info::of_inductive_val(ind_info.clone());
     let ind_group_inst = IndGroupInst::mk(group_info, us, LArray::from_vec(ind_params));
     Ok(RecArgInfo::mk(
         fn_name.clone(),
@@ -334,15 +332,14 @@ pub fn find_rec_arg_candidates(
         .min(term_measure_qs.len())
         .min(perms.len());
     for i in 0..n {
-        let p =
-            lean_calls::lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_infos(
-                m,
-                fn_names[i].clone(),
-                perms[i].clone(),
-                xs_arr.clone(),
-                values[i].clone(),
-                term_measure_qs[i].clone(),
-            )?;
+        let p = crate::elab::pre_definition::structural::find_rec_arg::get_rec_arg_infos(
+            m,
+            fn_names[i].clone(),
+            perms[i].clone(),
+            xs_arr.clone(),
+            values[i].clone(),
+            term_measure_qs[i].clone(),
+        )?;
         report = c(report, p.snd().clone());
         rec_arg_infoss.push(p.fst().clone());
     }
@@ -359,7 +356,7 @@ pub fn find_rec_arg_candidates(
         trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let mut it = flat2.iter().map(|r| {
-                lean_calls::lean::elab::pre_definition::structural::rec_arg_info::repr(
+                crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr(
                     r.clone(),
                     &Nat::small(0),
                 )
@@ -378,7 +375,7 @@ pub fn find_rec_arg_candidates(
         })?;
     }
     let groups: Vec<IndGroupInst> =
-        lean_calls::lean::elab::pre_definition::structural::find_rec_arg::inductive_groups(
+        crate::elab::pre_definition::structural::find_rec_arg::inductive_groups(
             m,
             LArray::from_vec(flat),
         )?
@@ -407,7 +404,7 @@ pub fn find_rec_arg_candidates(
         let mut rec_arg_infoss2: Vec<LArray<RecArgInfo>> = Vec::new();
         for (value, infos) in values.iter().zip(rec_arg_infoss.iter()) {
             rec_arg_infoss2.push(
-                lean_calls::lean::elab::pre_definition::structural::find_rec_arg::args_in_group(
+                crate::elab::pre_definition::structural::find_rec_arg::args_in_group(
                     m,
                     group.clone(),
                     xs_arr.clone(),
@@ -484,11 +481,10 @@ pub fn try_candidates<R>(
         let saved = m.save_state()?;
         let attempt = (|| -> Res<R> {
             let group = candidate.group();
-            let brec =
-                lean_calls::lean::elab::pre_definition::structural::ind_group_info::brec_on_name(
-                    group.to_ind_group_info(),
-                    &Nat::small(0),
-                );
+            let brec = crate::elab::pre_definition::structural::ind_group_info::brec_on_name(
+                group.to_ind_group_info(),
+                &Nat::small(0),
+            );
             use crate::core::rt::core_m::CoreOps;
             let env = m.inner().env();
             if !crate::env::environment::contains(env, brec, true) {
@@ -512,13 +508,14 @@ pub fn try_candidates<R>(
                     return Err(ex);
                 }
                 m.restore(&saved)?;
-                let pm = lean_calls::lean::elab::pre_definition::structural::find_rec_arg::pretty_parameter_set(
-                    m,
-                    &LArray::from_vec(fn_names.to_vec()),
-                    LArray::from_vec(xs.to_vec()),
-                    LArray::from_vec(values.to_vec()),
-                    candidate.comb().clone(),
-                )?;
+                let pm =
+                    crate::elab::pre_definition::structural::find_rec_arg::pretty_parameter_set(
+                        m,
+                        &LArray::from_vec(fn_names.to_vec()),
+                        LArray::from_vec(xs.to_vec()),
+                        LArray::from_vec(values.to_vec()),
+                        candidate.comb().clone(),
+                    )?;
                 let em = crate::env::exception::to_message_data(ex);
                 report = c(
                     report,

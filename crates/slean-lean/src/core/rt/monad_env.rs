@@ -51,12 +51,11 @@ pub fn mk_unknown_identifier_message_core(
     msg: MessageData,
     hint: &Name,
 ) -> MessageData {
-    use lean_calls::lean::environment as le;
     if *hint == Name::anonymous() || !env.is_exporting() {
         return msg;
     }
-    let private_env = le::set_exporting(env.clone(), false);
-    if !le::contains(private_env.clone(), hint.clone(), false) {
+    let private_env = crate::env::environment::set_exporting(env.clone(), false);
+    if !crate::env::environment::contains(private_env.clone(), hint.clone(), false) {
         return msg;
     }
     // `.withContext { env := env.setExporting false, opts := {}, mctx := {}, lctx := {} } <|
@@ -79,7 +78,7 @@ pub fn mk_unknown_identifier_message_core(
     } else {
         env
     };
-    let note = match le::get_module_idx_for_q(idx_env, hint).get() {
+    let note = match crate::env::environment::get_module_idx_for_q(idx_env, hint).get() {
         None => comp(
             comp(str_msg("A private declaration `"), c),
             str_msg(
@@ -87,7 +86,7 @@ pub fn mk_unknown_identifier_message_core(
             ),
         ),
         Some(idx) => {
-            let header = le::header(env);
+            let header = crate::env::environment::header(env);
             let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
             // `env.header.moduleNames[idx]!`
             let m = lean_types::compat::env_header_module_name(&header, i);
@@ -130,7 +129,7 @@ pub fn mk_unknown_identifier_message(
     hint: &Name,
 ) -> MessageData {
     MessageData::tagged(
-        lean_calls::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
+        crate::lean_globals::lean::exception::UNKNOWN_IDENTIFIER_MESSAGE_TAG
             .get()
             .clone(),
         mk_unknown_identifier_message_core(env, msg, hint),
@@ -157,7 +156,7 @@ pub fn throw_unknown_constant_at_with<'a, H: TraceM<'a>, T>(
     n: Name,
     add: AddErrorContext<'_, H>,
 ) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
     let msg = MessageData::compose(
         MessageData::compose(
             str_msg("Unknown constant `"),
@@ -181,7 +180,7 @@ pub fn get_const_info_with<'a, H: TraceM<'a>>(
     n: Name,
     add: AddErrorContext<'_, H>,
 ) -> CoreResult<ConstantInfo> {
-    match lean_calls::lean::environment::environment_find_q_(env_of(h), n.clone(), false)
+    match crate::env::environment::find_q(env_of(h), n.clone(), false)
         .get()
         .cloned()
     {
@@ -202,7 +201,7 @@ pub fn get_const_val<'a, H: TraceM<'a>>(
     h: &mut H,
     n: Name,
 ) -> CoreResult<lean_types::lean::declaration::ConstantVal> {
-    match lean_calls::lean::environment::find_const_val_q(env_of(h), n.clone(), false)
+    match crate::env::environment::find_const_val_q(env_of(h), n.clone(), false)
         .get()
         .cloned()
     {
@@ -218,7 +217,7 @@ pub fn get_async_const_info_with<'a, H: TraceM<'a>>(
     skip_realize: bool,
     add: AddErrorContext<'_, H>,
 ) -> CoreResult<AsyncConstantInfo> {
-    match lean_calls::lean::environment::find_async_q(env_of(h), n.clone(), skip_realize)
+    match crate::env::environment::find_async_q(env_of(h), n.clone(), skip_realize)
         .get()
         .cloned()
     {
@@ -275,7 +274,7 @@ fn check_private_in_public_core<'a, H: TraceM<'a>>(
         use super::core_m::CoreOps as _;
         h.trace_core().options().clone()
     };
-    if !private_in_public_option(lean_calls::lean::resolve_name::WARN.get(), &opts) {
+    if !private_in_public_option(crate::lean_globals::lean::resolve_name::WARN.get(), &opts) {
         return Ok(());
     }
     let msg = MessageData::compose(
@@ -310,17 +309,17 @@ pub fn is_inaccessible_private_name<'a, H: TraceM<'a>>(h: &mut H, n: &Name) -> C
     };
     if env.is_exporting()
         && !private_in_public_option(
-            lean_calls::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
+            crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
             &opts,
         )
     {
         return Ok(true);
     }
     check_private_in_public(h, n)?;
-    match lean_calls::lean::environment::get_module_idx_for_q(&env, n).get() {
+    match crate::env::environment::get_module_idx_for_q(&env, n).get() {
         None => Ok(false),
         Some(idx) => {
-            let header = lean_calls::lean::environment::header(&env);
+            let header = crate::env::environment::header(&env);
             if !header.is_module() {
                 return Ok(true);
             }
@@ -343,10 +342,10 @@ fn find_of_kind(
     kind: lean_types::lean::environment::ConstantKind,
 ) -> Option<ConstantInfo> {
     use lean_types::lean::environment::AsyncConstantInfoApi as _;
-    let info = lean_calls::lean::environment::find_async_q(env, n.clone(), false)
+    let info = crate::env::environment::find_async_q(env, n.clone(), false)
         .get()
         .cloned()?;
-    (info.kind() == kind).then(|| lean_calls::lean::environment::to_constant_info(info))
+    (info.kind() == kind).then(|| crate::env::environment::aci_to_constant_info(info))
 }
 
 /// `getConstInfoDefn`/`Induct`/`Ctor`/`Rec`'s error: ``throwError "`{.ofConstName constName}` is
@@ -418,7 +417,7 @@ get_const_info_of_kind! {
 pub fn throw_abort_command<T>() -> CoreResult<T> {
     use lean_types::lean::exception::ExceptionApi as _;
     Err(lean_types::lean::exception::Exception::internal(
-        lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+        crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
             .get()
             .clone(),
         crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
@@ -435,16 +434,17 @@ pub fn eval_const<'a, H: TraceM<'a>>(
 ) -> CoreResult<lean_obj::Obj> {
     use lean_types::init::prelude::ExceptView;
     let env = env_of(h);
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
         return throw_abort_command();
     }
     let opts = {
         use super::core_m::CoreOps as _;
         h.trace_core().options().clone()
     };
-    let r = lean_calls::lean::environment::eval_const::<lean_obj::Obj>(
-        &env, &opts, const_name, check_meta,
-    );
+    let r = crate::env::environment::eval_const(&env, &opts, const_name, check_meta);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => throw_error(
@@ -464,10 +464,12 @@ pub fn panic_throw_default<T>(msg: lean_obj::LString) -> CoreResult<T> {
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
         msg,
     );
-    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
-        .get()
-        .default()
-        .clone())
+    Err(
+        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
+            .get()
+            .default()
+            .clone(),
+    )
 }
 
 /// `throwError msg`, `AddErrorMessageContext.add` given: the error at the current reference.
@@ -496,7 +498,7 @@ pub fn throw_error_at<'a, H: TraceM<'a>, T>(
     r: &lean_types::init::prelude::Syntax,
     msg: MessageData,
 ) -> CoreResult<T> {
-    let r = lean_calls::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
+    let r = slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref());
     let msg = h.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }

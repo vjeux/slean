@@ -121,10 +121,10 @@ pub fn highlight_string_matches_q(
         }
         let global_match_end_pos = match_end_pos(&query, &global_match_pos);
         let match_end = idx(&global_match_end_pos).saturating_sub(off);
-        let m = lean_calls::init::data::string::basic::raw_extract(
+        let m = slean_rt_std::string::utf8_extract(
             &text,
-            &pos(match_pos),
-            &pos(match_end),
+            ::lean_obj::retype_ref(&pos(match_pos)),
+            ::lean_obj::retype_ref(&pos(match_end)),
         );
         r.push(TaggedText::tag(highlight.clone(), TaggedText::text(m)));
         p = match_end;
@@ -161,7 +161,11 @@ pub fn highlight_string_matches_q_non_match_q(
     if p.byte_idx() >= match_position.byte_idx() {
         return LOption::none();
     }
-    let non_match = lean_calls::init::data::string::basic::raw_extract(text, p, match_position);
+    let non_match = slean_rt_std::string::utf8_extract(
+        text,
+        ::lean_obj::retype_ref(p),
+        ::lean_obj::retype_ref(match_position),
+    );
     LOption::some(TaggedText::text(non_match))
 }
 

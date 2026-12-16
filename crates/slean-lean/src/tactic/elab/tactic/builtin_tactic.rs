@@ -2257,7 +2257,7 @@ pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
     let decl = syntax::arg(stx, 1);
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
-        let vars = lean_calls::lean::elab::r#do::legacy::get_let_decl_vars(t.inner_mut(), &decl)?;
+        let vars = crate::elab_decl::do_::legacy::get_let_decl_vars(t.inner_mut(), &decl)?;
         let orig_lctx = meta(t).lctx().clone();
         let q = crate::tactic::quote::Q::new(meta(t).inner().ctx());
         let have = q.node(

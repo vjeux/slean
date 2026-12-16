@@ -29,13 +29,13 @@ fn verso_text(t: &TSyntax) -> String {
 }
 
 fn stx_to_string(stx: &Syntax) -> String {
-    let f = lean_calls::init::data::format::syntax::format_stx(
+    let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
         stx.clone(),
         lean_types::Option::none(),
         false,
     );
-    let w = lean_calls::init::data::format::basic::DEF_WIDTH.get();
-    s(lean_calls::init::data::format::basic::pretty(
+    let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
+    s(slean_init::core_data::init::data::format::basic::pretty(
         f,
         w,
         Nat::small(0),
@@ -60,8 +60,8 @@ pub fn ident_string(stx: &Syntax) -> String {
         SyntaxView::Node { args, .. } if args.len() == 1 => {
             ident_string(args.iter().next().unwrap())
         }
-        SyntaxView::Ident { val, .. } => s(lean_calls::init::data::to_string::name::to_string(
-            lean_calls::init::prelude::erase_macro_scopes(val),
+        SyntaxView::Ident { val, .. } => s(slean_init::core_data::init::data::to_string::name::name_to_string(
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
             true,
         )),
         _ => format!("NON-IDENT {}", stx_to_string(stx)),
@@ -399,9 +399,9 @@ impl Printer {
         alternate: bool,
         i: usize,
     ) {
-        if lean_calls::init::prelude::get_kind(stx.clone()) == null_kind() {
+        if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == null_kind() {
             self.seq(
-                &arr(&lean_calls::init::prelude::get_args(stx).into_obj()),
+                &arr(&slean_init::core_data::init::prelude::syntax_get_args(stx).into_obj()),
                 false,
                 i,
             );
@@ -653,7 +653,7 @@ impl Printer {
             }
             BlockViewView::Metadata { view_ } => {
                 self.start_block(i);
-                match lean_calls::init::meta::defs::get_substring_q(stx, false, false).get() {
+                match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false).get() {
                     Some(source) => {
                         let (b, e) = (
                             super::types::pos_usize(source.start_pos()),
@@ -955,7 +955,6 @@ pub mod entries3 {
 /// left; the last block keeps a single trailing newline.
 pub mod document_formatter {
     use super::*;
-    use lean_calls::lean::pretty_printer::formatter as f;
     use lean_obj::closure::Closure;
     use lean_types::init::data::format::basic::Format;
     use lean_types::lean::exception::Exception;
@@ -996,16 +995,16 @@ pub mod document_formatter {
                     } else {
                         text.clone()
                     };
-                    f::push(m, Format::text(LString::new(&text))).map_err(|e| e.into_obj())?;
+                    crate::pp::entries::push(m, Format::text(LString::new(&text))).map_err(|e| e.into_obj())?;
                     go_left(m);
                 }
                 Ok(Obj::boxed(0))
             });
             let inner = Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
-                f::visit_args(m, push_all.clone().into_obj()).map_err(|e| e.into_obj())
+                crate::pp::entries::visit_args(m, push_all.clone().into_obj()).map_err(|e| e.into_obj())
             });
-            f::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())
+            crate::pp::entries::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())
         });
-        f::concat(m, body.into_obj())
+        crate::pp::entries::concat(m, body.into_obj())
     }
 }

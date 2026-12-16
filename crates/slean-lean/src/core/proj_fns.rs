@@ -3,8 +3,6 @@
 //! wrappers and the derived `Repr` instances stay compiled (a closure over a port needs
 //! import!'s `pap` form).
 
-use lean_calls::lean::env_extension::find_q;
-use lean_calls::lean::environment::environment_find_q_;
 use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Inhabited, Name};
@@ -88,7 +86,7 @@ pub fn get_projection_structure_name_q(env: LeanEnvironment, proj_name: Name) ->
     let Some(info) = info.get() else {
         return LOption::none();
     };
-    let found = environment_find_q_(env, info.ctor_name().clone(), false);
+    let found = crate::env::environment::find_q(env, info.ctor_name().clone(), false);
     match found.get().map(|c| c.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => LOption::some(val.induct().clone()),
         _ => LOption::none(),

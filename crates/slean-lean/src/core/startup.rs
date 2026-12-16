@@ -88,7 +88,7 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
     let pair_name = |p: &Obj| Name::from_obj(Prod::<Obj, Obj>::cast_ref(p).fst().clone());
     let all: Vec<Obj> = name_map_pairs(s)
         .into_iter()
-        .filter(|p| lean_calls::lean::environment::contains(env.clone(), pair_name(p), false))
+        .filter(|p| crate::env::environment::contains(env.clone(), pair_name(p), false))
         .collect();
     slean_version::if_else_ge_4_36!({
         {

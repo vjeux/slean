@@ -624,7 +624,7 @@ fn nat_shiftl(a: &Nat, s: &Nat) -> Nat {
 
 /// `m ^ k` on integers (`Int.pow`).
 fn int_pow(m: &Int, k: &Nat) -> Int {
-    let a = Int::of_nat(&lean_calls::init::prelude::pow(&m.nat_abs(), k));
+    let a = Int::of_nat(&slean_rt_std::nat::pow(&m.nat_abs(), k));
     let odd = k.modulo(&Nat::small(2)) == Nat::small(1);
     if m < &Int::from_i64(0) && odd {
         a.neg()
@@ -839,7 +839,7 @@ pub(crate) fn pow_nat(a: &Val, k: &Nat) -> Option<Val> {
     use slean_init::arith::init::data::s_int::basic as si;
     use slean_init::arith::init::data::u_int::basic as ui;
     Some(match a {
-        Val::Nat(n) => Val::Nat(lean_calls::init::prelude::pow(n, k)),
+        Val::Nat(n) => Val::Nat(slean_rt_std::nat::pow(n, k)),
         Val::Int(i) => Val::Int(int_pow(i, k)),
         Val::Rat(q) => Val::Rat(rat::pow(q.clone(), k)),
         Val::U8(v) => Val::U8(ui::u_int8_pow(*v, k)),
@@ -1080,7 +1080,7 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
     let Some(n) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    if n > lean_calls::init::prelude::pow(&Nat::small(2), max_exponent) {
+    if n > slean_rt_std::nat::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
     step(
@@ -1578,7 +1578,7 @@ pub fn eval_bitvec_to_fin(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
     let Some((n, va)) = bitvec_lit(a) else {
         return Ok(rfl());
     };
-    let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
+    let size = slean_rt_std::nat::pow(&Nat::small(2), &n);
     step(d, &Val::Fin(size, bvn(va)))
 }
 

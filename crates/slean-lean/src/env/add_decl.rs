@@ -61,7 +61,8 @@ fn kernel_check_started(
         return;
     }
     let checked = env.checked();
-    let kenv = lean_calls::init::system::io::has_finished(checked).then(|| checked.get());
+    let kenv = slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(checked))
+        .then(|| checked.get());
     hook(
         decl.as_obj(),
         kenv.map(|k| k.as_obj()),
@@ -79,17 +80,19 @@ pub fn kernel_environment_add_decl(
     decl: &Declaration,
     cancel_tk_q: &LOption<CancelToken>,
 ) -> Except<Exception, KernelEnvironment> {
-    use lean_calls::lean::environment as k;
     if skip_kernel_tc(opts) {
-        k::environment_add_decl_without_checking_(env, decl)
+        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_without_checking(
+            ::lean_obj::retype(env),
+            ::lean_obj::retype_ref(decl),
+        ))
     } else {
-        k::environment_add_decl_core_(
-            env,
+        ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_checked(
+            ::lean_obj::retype(env),
             max_heartbeats(opts),
             max_rec_depth(opts),
-            decl,
-            cancel_tk_q,
-        )
+            ::lean_obj::retype_ref(decl),
+            ::lean_obj::retype_ref(cancel_tk_q),
+        ))
     }
 }
 /// `Environment.addDeclAux env opts decl cancelTk?`.
@@ -142,7 +145,7 @@ pub fn add_and_compile(
         for n in crate::data::vocab::declaration::get_names(decl.clone()).iter() {
             let n = n.clone();
             m.state().update(|s| {
-                let env = lean_calls::lean::compiler::meta_attr::mark_meta(s.env().clone(), n);
+                let env = crate::compiler_ir::compiler::meta_attr::mark_meta(s.env().clone(), n);
                 s.with_env(env).with_cache(Cache::mk(
                     PersistentHashMap::empty(),
                     PersistentHashMap::empty(),
@@ -171,7 +174,7 @@ pub fn snapshot_env_linter_options(
     use lean_types::lean::core_m::StateApi;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi as _};
-    let opts = st_ref_get_ad(lean_calls::lean::linter::init::ENV_LINTER_OPTIONS_REF.get());
+    let opts = st_ref_get_ad(crate::lean_globals::lean::linter::init::ENV_LINTER_OPTIONS_REF.get());
     let opts = lean_obj::LArray::<Obj>::from_obj(opts);
     if opts.is_empty() {
         return Ok(Obj::boxed(0));
@@ -181,13 +184,13 @@ pub fn snapshot_env_linter_options(
         let options = crate::env::core_m_ops::checked_options(m.ctx());
         let env = m.with_state(|s| s.env().clone());
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-            lean_calls::lean::linter::init::LINTER_SETS_EXT
+            crate::lean_globals::lean::linter::init::LINTER_SETS_EXT
                 .get()
                 .as_obj(),
         );
         let mode = ext.to_env_extension().async_mode().clone();
         let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
-            lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+            crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
                 .get()
                 .clone()
                 .into_obj(),
@@ -211,7 +214,7 @@ pub fn snapshot_env_linter_options(
         |snap, opt| {
             let opt =
                 lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
-            let v = lean_calls::lean::linter::init::get_linter_value(opt, &linter_options);
+            let v = crate::elab::linter::entries::get_linter_value(opt, &linter_options);
             snap.insert(
                 lean_containers::name::quick_cmp,
                 opt.name().clone(),
@@ -338,7 +341,7 @@ fn find_sorries(
         },
     );
     // `m := MetaM`: `findSorry` keeps its array in a reference, not a `StateRefT` layer
-    let monad = lean_calls::lean::meta::basic::INST_MONAD_META_M
+    let monad = crate::lean_globals::lean::meta::basic::INST_MONAD_META_M
         .get()
         .clone();
     let pure = monad
@@ -354,10 +357,10 @@ fn find_sorries(
         decl.into_obj(),
         visit.into_obj(),
     );
-    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()
         .clone();
-    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
@@ -710,7 +713,7 @@ fn add_decl_core_body(
     ad_set_env(m, res.main_env().clone());
     if crate::env::core_m_ops::elab_async(&opts) {
         use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
-        let tk = lean_calls::init::system::cancel_token::new();
+        let tk = slean_init::system::init::system::cancel_token::new();
         let hook_decl = slean_kernel_lean::spec::kernel_check_hook().map(|_| decl.clone());
         let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
             vec![decl.into_obj(), res.clone().into_obj()],
@@ -722,8 +725,10 @@ fn add_decl_core_body(
                 add_decl_core_do_add_and_commit(m, decl, res).map_err(Value::into_obj)
             },
         );
-        let desc =
-            lean_calls::init::data::to_string::name::to_string(N_ADD_DECL_CORE.get().clone(), true);
+        let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+            N_ADD_DECL_CORE.get().clone(),
+            true,
+        );
         let check_act = crate::env::core_m_ops::wrap_async_as_snapshot(
             m,
             act.into_obj(),

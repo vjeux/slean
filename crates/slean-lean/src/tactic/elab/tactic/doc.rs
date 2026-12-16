@@ -180,7 +180,7 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
                     )
                 },
             )?;
-            if let Some(tgt) = lean_calls::lean::parser::tactic::doc::alternative_of_tactic(
+            if let Some(tgt) = crate::tactic_meta::parser_tactic_doc::alternative_of_tactic(
                 env(c),
                 tac_name.clone(),
             )
@@ -195,13 +195,13 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
                 );
                 return throw_at(c, &tac, msg);
             }
-            if !lean_calls::lean::parser::tactic::doc::is_tactic(env(c), &tac_name) {
+            if !crate::tactic_meta::parser_tactic_doc::entries::is_tactic(env(c), &tac_name) {
                 return throw_at(c, &tac, m!("`", of_const(&tac_name), "` is not a tactic"));
             }
             let text = doc_comment_markdown(c, TSyntax::from_obj(docs.into_obj()))?;
             add_entry(
                 c,
-                lean_calls::lean::parser::tactic::doc::TACTIC_DOC_EXT_EXT.get(),
+                crate::lean_globals::lean::parser::tactic::doc::TACTIC_DOC_EXT_EXT.get(),
                 lean_types::Prod::new(tac_name, text),
             );
             return Ok(());
@@ -254,7 +254,7 @@ pub fn elab_register_tactic_tag(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResul
     ));
     add_entry(
         c,
-        lean_calls::lean::parser::tactic::doc::KNOWN_TACTIC_TAG_EXT.get(),
+        crate::lean_globals::lean::parser::tactic::doc::KNOWN_TACTIC_TAG_EXT.get(),
         lean_types::Prod::new(
             tag,
             lean_types::Prod::new(user, lean_types::Option::from_option(docstring)),
@@ -340,7 +340,7 @@ pub fn first_tactic_tokens(env: &LeanEnvironment) -> Obj {
     let mut first = tree::empty();
     for in_mods in entries_by_module(
         env,
-        lean_calls::lean::parser::tactic::doc::TACTIC_NAME_EXT.get(),
+        crate::lean_globals::lean::parser::tactic::doc::TACTIC_NAME_EXT.get(),
     ) {
         for e in in_mods.iter() {
             first = tree::insert(
@@ -484,7 +484,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
     let mut mapping = tree::empty();
     for arr in entries_by_module(
         &env,
-        lean_calls::lean::parser::tactic::doc::TACTIC_TAG_EXT.get(),
+        crate::lean_globals::lean::parser::tactic::doc::TACTIC_TAG_EXT.get(),
     ) {
         for e in arr.iter() {
             let (tac, tag) = (e.fst(), e.snd());
@@ -597,7 +597,7 @@ pub fn all_tactic_docs(
     let mut tac_tags = tree::empty();
     for arr in entries_by_module(
         &env,
-        lean_calls::lean::parser::tactic::doc::TACTIC_TAG_EXT.get(),
+        crate::lean_globals::lean::parser::tactic::doc::TACTIC_TAG_EXT.get(),
     ) {
         for e in arr.iter() {
             let (tac, tag) = (e.fst(), e.snd());
@@ -627,7 +627,7 @@ pub fn all_tactic_docs(
     let mut docs = Vec::new();
     for tac in kinds {
         // Skip noncanonical tactics
-        if lean_calls::lean::parser::tactic::doc::alternative_of_tactic(env.clone(), tac.clone())
+        if crate::tactic_meta::parser_tactic_doc::alternative_of_tactic(env.clone(), tac.clone())
             .get()
             .is_some()
         {
@@ -643,7 +643,7 @@ pub fn all_tactic_docs(
             }
             None => continue,
         };
-        let doc_string = match lean_calls::lean::doc_string::find_doc_string_q(
+        let doc_string = match crate::doc::doc_string::find_doc_string_q(
             env.clone(),
             tac.clone(),
             true,
@@ -675,8 +675,10 @@ pub fn all_tactic_docs(
                     .clone()
                     .into_obj()
             });
-        let ext_docs =
-            lean_calls::lean::parser::tactic::doc::get_tactic_extensions(env.clone(), tac.clone());
+        let ext_docs = crate::tactic_meta::parser_tactic_doc::get_tactic_extensions_rs(
+            env.clone(),
+            tac.clone(),
+        );
         docs.push(TacticDoc::mk(
             tac,
             user_name,

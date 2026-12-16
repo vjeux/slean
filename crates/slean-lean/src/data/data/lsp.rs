@@ -1372,7 +1372,7 @@ pub fn inst_to_json_hash_set(
     Value::from_obj(
         crate::data::data::lsp::closure_fn(1, move |a| {
             use lean_types::lean::data::json::basic::{Json, JsonApi as _};
-            let arr = lean_calls::lean_std::data::hash_set::basic::to_array::<lean_obj::Obj>(
+            let arr = slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_array(
                 &Value::from_obj(beq.get().clone()),
                 &Value::from_obj(hashable.get().clone()),
                 Value::from_obj(a[0].clone()),
@@ -1424,7 +1424,7 @@ pub fn inst_from_json_hash_set(
                     _ => unreachable!(),
                 }
             }
-            let s = lean_calls::lean_std::data::hash_set::basic::of_array::<lean_obj::Obj>(
+            let s = slean_init::core_data::lean_std::data::hash_set::basic::hash_set_of_array(
                 Value::from_obj(beq.get().clone()),
                 Value::from_obj(hashable.get().clone()),
                 LArray::from_vec(xs),

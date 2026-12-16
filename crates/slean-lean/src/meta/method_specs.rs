@@ -7,7 +7,6 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
-use lean_calls::lean as lc;
 use lean_obj::LString;
 
 /// `mkSpecTheoremName env instName privateSpecs suffix`.
@@ -408,10 +407,10 @@ pub fn rewrite_thm(
 ) -> R<()> {
     use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
     let thm_info = crate::meta::imports::get_const_val_ref(m, &eq_thm_name)?;
-    let stats = lc::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+    let stats = crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone();
-    let r = lc::meta::tactic::simp::main::simp(
+    let r = crate::simp::main::exports::meta_simp(
         m,
         thm_info.r#type().clone(),
         ctx,
@@ -437,7 +436,7 @@ pub fn rewrite_thm(
             .collect(),
     );
     let eq_thm_app = Expr::r#const(eq_thm_name.clone(), lps);
-    let proof = lc::meta::tactic::simp::types::get_proof(m, result.clone())?;
+    let proof = crate::simp::types::exports::result_get_proof(m, result.clone())?;
     let eq_mp = Expr::r#const(
         Name::str(
             Name::str(Name::anonymous(), LString::new("Eq")),
@@ -477,7 +476,8 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
         let ext = crate::lean_globals::lean::meta::method_specs::METHOD_SPECS_SIMP_EXTENSION
             .get()
             .clone();
-        let mut s = lc::meta::tactic::simp::simp_theorems::get_theorems(m.core_mut(), &ext)?;
+        let mut s =
+            crate::simp::simp_theorems::exports::simp_extension_get_theorems(m.core_mut(), &ext)?;
         for thm in info.thms().iter() {
             if is_tracing_enabled_for(m.inner(), C_METHOD_SPECS.get()) {
                 let msg = m!(
@@ -489,7 +489,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                 add_trace(m, C_METHOD_SPECS.get(), msg)?;
             }
             let lps = LArray::from_vec(thm.level_params().iter().cloned().collect());
-            let st = lc::meta::tactic::simp::simp_theorems::mk_d_simp_theorem(
+            let st = crate::simp::simp_theorems::exports::mk_dsimp_theorem(
                 m,
                 lean_types::lean::meta::tactic::simp::simp_theorems::Origin::other(
                     thm.name().clone(),
@@ -498,18 +498,18 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                 thm.r#type().clone(),
                 true,
                 Nat::small(1000),
-                lc::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+                crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
                     .get()
                     .clone(),
             )?;
-            s = lc::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem(s, st);
+            s = crate::simp::simp_theorems::exports::add_simp_theorem(s, st);
         }
         let congr =
-            lc::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(m.core_mut())?;
+            crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.core_mut())?;
         let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
             .get()
             .clone();
-        let ctx = lc::meta::tactic::simp::types::mk_context(
+        let ctx = crate::simp::types::exports::mk_context(
             m,
             config,
             LArray::from_vec(vec![s]),
@@ -518,7 +518,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                 .get()
                 .clone(),
         )?;
-        let simprocs = lc::meta::tactic::simp::simproc::simp_get_simprocs(m.core_mut())?;
+        let simprocs = crate::simp::simproc::exports::get_simprocs(m.core_mut())?;
         let env = m.env().clone();
         for p in info.field_impls().iter() {
             let (field_name, impl_name) = (p.fst().clone(), p.snd().clone());

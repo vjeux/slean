@@ -154,7 +154,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
 /// `mkGoal mvarId`: a grind goal for `mvarId` after `Sym`'s preprocessing.
 pub fn mk_goal(g: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     let mvar_id = crate::sym::util::preprocess_mvar(grind_sym(g), mvar_id)?;
-    lean_calls::lean::meta::tactic::grind::main::mk_goal_core(g, mvar_id)
+    crate::grind::main_run::mk_goal_core(g, mvar_id)
 }
 
 /// `goal.simp methods config` (`ignoreNoProgress`: `goal.simpIgnoringNoProgress`, the goal
@@ -186,12 +186,12 @@ pub fn goal_internalize(g: &mut GrindM<'_>, goal: Goal, num: Option<Nat>) -> Res
         Some(n) => lean_types::Option::some(n),
         None => lean_types::Option::none(),
     };
-    lean_calls::lean::meta::tactic::grind::main::process_hypotheses(g, goal, num)
+    crate::grind::main_hyps::entry_process_hypotheses(g, goal, num)
 }
 
 /// `goal.grind`: `.failed` with the first subgoal `solve` could not close, else `.closed`.
 pub fn goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
-    let r = lean_calls::lean::meta::tactic::grind::solve::solve(g, goal)?;
+    let r = crate::grind::finish::solve(g, goal)?;
     Ok(match r.get() {
         Some(failure) => GrindResult::failed(failure.clone()),
         None => GrindResult::closed(),
@@ -217,10 +217,7 @@ pub fn goal_discharge_sym_simp(g: &mut GrindM<'_>, goal: Goal, e: Expr) -> Res<D
         };
         let goal = goal.with_mvar_id(mvar_id);
         let goal = goal_internalize(g, goal, None)?;
-        if lean_calls::lean::meta::tactic::grind::solve::solve(g, goal)?
-            .get()
-            .is_some()
-        {
+        if crate::grind::finish::solve(g, goal)?.get().is_some() {
             Ok(DischargeResult::failed(true))
         } else {
             let proof = instantiate_mvars(grind_sym(g).inner_mut(), mvar);

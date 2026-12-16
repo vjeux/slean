@@ -16,8 +16,8 @@ use crate::core::rt::names::name;
 
 /// `isVersoDocComment stx`: the comment's body is a Verso body.
 pub fn is_verso_doc_comment(stx: &Syntax) -> bool {
-    let body = lean_calls::init::prelude::get_arg(stx, &Nat::small(1));
-    lean_calls::init::prelude::is_of_kind(
+    let body = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1));
+    slean_init::core_data::init::prelude::syntax_is_of_kind(
         body,
         &name(&["Lean", "Parser", "Command", "versoCommentBody"]),
     )
@@ -571,7 +571,7 @@ pub mod rest {
         if !ok {
             return lean_calls::init::prelude::panic_core(
                 &Inhabited::mk(crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS_DEFAULT.get().clone()),
-                lean_calls::init::util::mk_panic_message_with_decl(
+                slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.DocString.Extension"),
                     &LString::new("Lean.VersoModuleDocs.add!"),
                     Nat::small(367),
@@ -703,7 +703,7 @@ fn is_verso_comment_body(n: &Name) -> bool {
 /// - `<= v4.35`: `.atom _ val` (or `versoCommentBody #[.atom _ val, ..]`) -> `val` with trailing `"-/"` stripped.
 pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
-    let body = lean_calls::init::prelude::get_arg(raw, &Nat::from_u64(1));
+    let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));
     slean_version::if_else_ge_4_36!({
         if let SyntaxView::Node { kind, args, .. } = body.view()
             && is_comment_body(kind)
@@ -986,9 +986,10 @@ pub mod writers {
                 );
             }
             let f = Closure::from_fn_with(vec![c[DECL].clone(), c[4].clone()], 1, |k, mut args| {
-                let doc = lean_calls::init::data::string::extra::remove_leading_spaces(
-                    LString::cast_ref(&k[1]).clone(),
-                );
+                let doc =
+                    slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
+                        LString::cast_ref(&k[1]).clone(),
+                    );
                 insert(
                     doc_string_ext(),
                     args.remove(0),

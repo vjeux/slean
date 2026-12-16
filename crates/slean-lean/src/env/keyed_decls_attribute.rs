@@ -227,7 +227,7 @@ pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
             lean_obj::closure::est_out(Ok(e.into_obj()))
         }
         ExceptView::Error { a0 } => lean_obj::closure::est_out(Err(
-            lean_calls::init::system::io_error::user_error(a0.clone()).into_obj(),
+            slean_init::system::init::system::io_error::user_error(a0.clone()).into_obj(),
         )),
         ExceptView::_Phantom(..) => unreachable!(),
     }
@@ -272,10 +272,13 @@ fn core_eval_const_check(
     use lean_types::lean::core_m::StateApi;
     use lean_types::lean::exception::{Exception, ExceptionApi};
     let env = m.with_state(|s| s.env().clone());
-    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
         // `Elab.throwAbortCommand`
         return Err(Exception::internal(
-            lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
                 .get()
                 .clone(),
             lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
@@ -325,7 +328,7 @@ pub fn kda_add_lam(
         .call(m, vec![Obj::boxed(b0 as usize), stx])
         .map_err(Exception::from_obj)?;
     let env = m.with_state(|s| s.env().clone());
-    if lean_calls::lean::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
+    if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
         .get()
         .is_some()
     {
@@ -502,7 +505,7 @@ pub fn kda_builtin_add_lam(
             let val = args
                 .into_iter()
                 .fold(cnst(N_ADD_BUILTIN.get().clone()), Expr::app);
-            lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name.clone(), val)?;
+            crate::compiler_ir::compiler::init_attr::declare_builtin(m, decl_name.clone(), val)?;
             lean_obj::closure::Closure::cast_ref(&on_added)
                 .call(m, vec![Obj::boxed(b1 as usize), decl_name.into_obj(), key])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
@@ -681,12 +684,12 @@ pub fn eval_ident_key(
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let stx = crate::env::attributes::get_ident(m, stx)?;
-    let kind = lean_calls::init::prelude::get_id(&stx);
+    let kind = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let env = m.with_state(|s| s.env().clone());
     if crate::env::environment::contains(env, kind.clone(), true) {
         crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &kind, false)?;
         if m.with_state(|s| s.info_state().enabled()) {
-            let act = lean_calls::lean::elab::info_tree::main::add_const_info::<Obj>(
+            let act = crate::elab::info_tree::main::add_const_info_entry(
                 crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
                     .get()
                     .clone(),

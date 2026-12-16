@@ -63,9 +63,12 @@ pub fn format_name_parts(comps: &[NamePart]) -> String {
     if comps.is_empty() {
         return String::new();
     }
-    lean_calls::init::data::to_string::name::to_string(name_parts_to_name(comps), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        name_parts_to_name(comps),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 /// `Lean.Name.Demangle.matchSuffix`: the flag of a compiler-generated suffix.

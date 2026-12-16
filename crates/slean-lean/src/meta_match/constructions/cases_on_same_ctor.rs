@@ -139,7 +139,11 @@ pub fn set_tag(
 }
 
 fn elab_as_elim_set_tag(m: &mut MetaM<'_>, decl: &Name) -> R<()> {
-    set_tag(m, lean_calls::lean::elab::app::ELAB_AS_ELIM.get(), decl)
+    set_tag(
+        m,
+        crate::lean_globals::lean::elab::app::ELAB_AS_ELIM.get(),
+        decl,
+    )
 }
 
 /// `mkCasesOnSameCtorHet declName indName`.
@@ -430,7 +434,7 @@ fn with_new_eqs<T>(
         k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> R<T> + '_>,
     ) -> R<T> {
         if i < targets.len() {
-            let r = lean_calls::lean::meta::tactic::cases::mk_eq_and_proof(
+            let r = crate::tactic::meta::tactic::cases::exports::mk_eq_and_proof(
                 m,
                 targets[i].clone(),
                 targets_new.get(i).cloned().unwrap_or_else(default_expr),
@@ -548,7 +552,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                                     let alt_type = crate::meta::basic_misc::exports::instantiate_forall(m, alt_types2[i].clone(), &larray(&concat(&[&zs1, zs2])))?;
                                                     let alt = mk_fresh_expr_synthetic_opaque_mvar(m, alt_type, crate::meta_match::names::anonymous())?;
                                                     let goal = mvar_id_of(&alt);
-                                                    let r = lean_calls::lean::meta::tactic::cases::unify_eqs_q(m, nat(new_refls.len()), goal, subst_empty(), lean_types::Option::none())?;
+                                                    let r = crate::tactic::meta::tactic::cases::exports::unify_eqs_q(m, nat(new_refls.len()), goal, subst_empty(), lean_types::Option::none())?;
                                                     let Some(r) = r.get().cloned() else {
                                                         return throw_error(m, m!("unifyEqns? unexpectedly closed goal"));
                                                     };

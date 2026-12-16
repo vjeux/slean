@@ -144,7 +144,7 @@ pub fn lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer(m: &mut Pa
 pp_closures! {
     F PP_C0 pp_c0 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S0.get().clone(), PP_N0.get().clone(),
         true, false).map(drop) };
-    F PP_C1 pp_c1 |m| { { lean_calls::lean::parser::command::decl_sig_formatter(m).map(drop)?;
+    F PP_C1 pp_c1 |m| { { crate::grammar::gen_pp::command::command_decl_sig_formatter(m).map(drop)?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } };
     F PP_C2 pp_c2 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N0.get().clone(),
@@ -153,7 +153,7 @@ pp_closures! {
         PP_C2.get().clone()).map(drop) };
     P PP_C4 pp_c4 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S0.get().clone(),
         PP_N0.get().clone(), true, false).map(drop) };
-    P PP_C5 pp_c5 |m| { { lean_calls::lean::parser::command::decl_sig_parenthesizer(m).map(drop)?;
+    P PP_C5 pp_c5 |m| { { crate::grammar::gen_pp::command::command_decl_sig_parenthesizer(m).map(drop)?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) } };
     P PP_C6 pp_c6 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N0.get().clone(), Nat::small(1024),

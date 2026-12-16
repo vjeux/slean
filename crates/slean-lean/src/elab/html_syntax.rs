@@ -625,7 +625,7 @@ pub fn element_with(content: Parser) -> Parser {
         lean_obj::LeanLazy::new(|| raw_symbol_default("<", false));
     /// `many (skip >> attr)`.
     static ATTRS: lean_obj::LeanLazy<Parser> = lean_obj::LeanLazy::new(|| {
-        lean_calls::lean::parser::extra::many(crate::parser::safe::entries::andthen(
+        crate::grammar::extra::many(crate::parser::safe::entries::andthen(
             crate::lean_globals::lean::parser::basic::SKIP.get().clone(),
             ATTR.get().clone(),
         ))

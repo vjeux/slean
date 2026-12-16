@@ -513,7 +513,7 @@ pub fn mk_b_rec_on_from_rec(
                 crate::meta_match::names::anonymous(),
             )?;
             let mvar = mvar_id_of(&thm_val);
-            let cases = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+            let cases = crate::tactic::meta::tactic::cases::exports::mvar_cases(
                 m,
                 mvar,
                 fvar_id_of(&p.major),

@@ -74,7 +74,7 @@ fn meta<'b, 'a>(g: &'b mut GoalM<'a>) -> &'b mut lean_types::monad::MetaM<'a> {
 /// `Grind.getEqc e`: the class of `e` in the goal, unsorted.
 fn get_eqc(g: &mut GoalM<'_>, e: &Expr) -> Vec<Expr> {
     let goal = g.with_state(|s| s.clone());
-    lean_calls::lean::meta::tactic::grind::types::goal_get_eqc(&goal, e.clone(), false)
+    crate::grind::split_info::entry_goal_get_eqc(&goal, e.clone(), false)
         .iter()
         .cloned()
         .collect()
@@ -103,7 +103,7 @@ fn collect_true(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
         if slean_leanobj::expr_eq::expr_eqv(&prop, &true_expr) {
             continue;
         }
-        let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_true_proof(g, prop.clone())?;
+        let p = crate::grind::goal_types::mk_eq_true_proof(g, prop.clone())?;
         let value = crate::meta::app_builder::exports::mk_of_eq_true(meta(g), p)?;
         record_hyp(c, grind_hyp(prop, value));
     }
@@ -121,7 +121,7 @@ fn collect_false(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
             sym(g),
             crate::data::vocab::expr3::mk_not(prop.clone()),
         )?;
-        let p = lean_calls::lean::meta::tactic::grind::types::mk_eq_false_proof(g, prop)?;
+        let p = crate::grind::goal_types::mk_eq_false_proof(g, prop)?;
         let value = crate::meta::app_builder::exports::mk_of_eq_false(meta(g), p)?;
         record_hyp(c, grind_hyp(ty, value));
     }
@@ -161,10 +161,10 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
     let nat_const = |e: &Expr| get_nat_value(e).is_some();
     let int_const = |e: &Expr| get_int_value(e).is_some();
     if is_const_of(&t, BOOL.get()) {
-        if lean_calls::lean::meta::tactic::grind::types::is_eq_bool_true(g, root.clone())? {
+        if crate::grind::goal_types::entry_is_eq_bool_true(g, root.clone())? {
             return Ok(Some(crate::sym::sym_m::get_bool_true_expr(sym(g))?));
         }
-        if lean_calls::lean::meta::tactic::grind::types::is_eq_bool_false(g, root.clone())? {
+        if crate::grind::goal_types::entry_is_eq_bool_false(g, root.clone())? {
             return Ok(Some(crate::sym::sym_m::get_bool_false_expr(sym(g))?));
         }
         return Ok(Some(root.clone()));
@@ -232,21 +232,17 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
 fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
     use lean_containers::persistent_array::PersistentArrayExt;
     use lean_types::lean::data::persistent_array::PersistentArray;
-    let exprs = PersistentArray::<Expr>::from_obj(
-        lean_calls::lean::meta::tactic::grind::types::get_exprs(g)?,
-    );
+    let exprs = PersistentArray::<Expr>::from_obj(::lean_obj::retype(
+        crate::grind::goal_types::get_exprs(g)?,
+    ));
     let roots: Vec<Expr> = exprs.foldl(Vec::new(), |mut v, e| {
         v.push(e.clone());
         v
     });
     for root in roots {
         let goal = g.with_state(|s| s.clone());
-        let node = lean_calls::lean::meta::tactic::grind::types::goal_get_e_node(
-            meta(g),
-            &goal,
-            root.clone(),
-        )?;
-        if !lean_calls::lean::meta::tactic::grind::types::e_node_is_root(&node) {
+        let node = crate::grind::goal_types::goal_get_enode(meta(g), &goal, root.clone())?;
+        if !crate::grind::types_misc::enode_is_root(&node) {
             continue;
         }
         let Some(representative) = analyze_class(g, c, &root)? else {
@@ -258,7 +254,7 @@ fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()
                 continue;
             }
             if !homogeneous
-                && !lean_calls::lean::meta::tactic::grind::types::has_same_type(
+                && !crate::grind::goal_types::has_same_type(
                     meta(g),
                     e.clone(),
                     representative.clone(),
@@ -272,11 +268,7 @@ fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()
                 representative.clone(),
             )?;
             let ty = crate::sym::sym_m::share_common_inc(sym(g), eq)?;
-            let value = lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(
-                g,
-                e,
-                representative.clone(),
-            )?;
+            let value = crate::grind::proof::mk_eq_proof(g, e, representative.clone())?;
             record_hyp(c, grind_hyp(ty, value));
         }
     }
@@ -301,8 +293,7 @@ fn collect_num_bits(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
         let eq =
             crate::meta::app_builder::exports::mk_eq(meta(g), num_bits.clone(), constant.clone())?;
         let ty = crate::sym::sym_m::share_common_inc(sym(g), eq)?;
-        let value =
-            lean_calls::lean::meta::tactic::grind::types::mk_eq_proof(g, num_bits, constant)?;
+        let value = crate::grind::proof::mk_eq_proof(g, num_bits, constant)?;
         record_hyp(c, grind_hyp(ty, value));
     }
     Ok(())
@@ -362,10 +353,9 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
         if crate::data::vocab::expr2::is_false(goal_type) {
             return Ok((fvar_ids, goal));
         }
-        let Some(goal) =
-            lean_calls::lean::meta::tactic::grind::util::by_contra_q(s.inner_mut(), goal)?
-                .get()
-                .cloned()
+        let Some(goal) = crate::grind::util::mvar_id_by_contra_q(s.inner_mut(), goal)?
+            .get()
+            .cloned()
         else {
             // `unreachable!`: Lean reports it, then runs `SymM`'s default action.
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
@@ -454,7 +444,7 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
                         meta(gm),
                         fvar_id.clone(),
                     )?;
-                    let ty = lean_calls::lean::meta::tactic::grind::simp::preprocess_light(gm, ty)?;
+                    let ty = crate::grind::simp::preprocess_light(gm, ty)?;
                     hypotheses.push(Hyp::mk(
                         name,
                         ty,

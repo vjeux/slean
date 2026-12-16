@@ -26,7 +26,7 @@ pub fn get_ref_pos(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
     let d = Dict::new(&monad);
     d.bind_with(field(&mlog, 1), vec![d.inst()], |c, r| {
         let r = Syntax::from_obj(r);
-        let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+        let pos = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
             Some(p) => p.clone(),
             None => PosRaw::from_obj(lean_obj::Nat::small(0).into_obj()),
         };
@@ -337,15 +337,20 @@ pub fn log_at(
         let d = Dict::of(&c[0]);
         let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
         d.bind_with(field(&mlog, 1), c.to_vec(), move |c, cur| {
-            let r = lean_calls::init::prelude::replace_ref(
+            let r = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(&c[3]),
                 &Syntax::from_obj(cur),
             );
-            let pos = match lean_calls::init::prelude::syntax_get_pos_q(&r, false).get() {
+            let pos = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get()
+            {
                 Some(p) => p.clone(),
                 None => PosRaw::from_obj(lean_obj::Nat::small(0).into_obj()),
             };
-            let end_pos = match lean_calls::init::prelude::syntax_get_tail_pos_q(&r, false).get() {
+            let end_pos = match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+                &r, false,
+            )
+            .get()
+            {
                 Some(p) => p.clone(),
                 None => pos.clone(),
             };
@@ -447,7 +452,7 @@ lean_obj::import! {
 static FIND_PREFIX: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
     let mut s = String::from("find/?domain=");
     s.push_str(
-        lean_calls::lean::doc_string::links::ERROR_EXPLANATION_MANUAL_DOMAIN
+        crate::lean_globals::lean::doc_string::links::ERROR_EXPLANATION_MANUAL_DOMAIN
             .get()
             .as_str(),
     );
@@ -497,9 +502,9 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
             }
         })
     });
-    let code = lean_calls::init::data::to_string::name::to_string(error_name, true);
+    let code = slean_init::core_data::init::data::to_string::name::name_to_string(error_name, true);
     let mut url = String::from(
-        lean_calls::lean::doc_string::links::MANUAL_ROOT
+        crate::lean_globals::lean::doc_string::links::MANUAL_ROOT
             .get()
             .as_str(),
     );

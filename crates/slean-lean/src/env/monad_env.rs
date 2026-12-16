@@ -28,7 +28,7 @@ type LOption<T> = lean_types::Option<T>;
 /// `Inhabited`'s `none`, as the compiled code panics (`lean_panic_fn` reports it unless panics
 /// are off, then returns the default).
 fn unreachable_none<T: Value>(decl: &str, line: u64) -> LOption<T> {
-    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.MonadEnv"),
         &lean_obj::LString::new(decl),
         lean_obj::Nat::from_u64(line),

@@ -33,7 +33,7 @@ const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 /// `getBitVecSize domainSize`: the bits that index `domainSize` constructors.
 pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
     let bv_size = slean_init::arith::init::data::nat::log2::log2(domain_size);
-    if lean_calls::init::prelude::pow(&Nat::small(2), &bv_size) == *domain_size {
+    if slean_rt_std::nat::pow(&Nat::small(2), &bv_size) == *domain_size {
         bv_size
     } else {
         bv_size.add(&Nat::small(1))
@@ -145,7 +145,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     };
     let bv_size = get_bit_vec_size(&Nat::from_u64(ctors.len() as u64));
     let v =
-        Nat::from_u64(idx as u64).modulo(&lean_calls::init::prelude::pow(&Nat::small(2), &bv_size));
+        Nat::from_u64(idx as u64).modulo(&slean_rt_std::nat::pow(&Nat::small(2), &bv_size));
     let lit = Expr::app(
         Expr::app(
             Expr::r#const(BITVEC_OF_NAT.get().clone(), lean_types::List::nil()),
@@ -253,7 +253,7 @@ fn nat_expr(n: Nat) -> Expr {
 
 /// `toExpr (BitVec.ofNat w v)`: `BitVec.ofNat w (v % 2^w)`.
 fn bit_vec_expr(w: &Nat, v: &Nat) -> Expr {
-    let v = v.modulo(&lean_calls::init::prelude::pow(&Nat::small(2), w));
+    let v = v.modulo(&slean_rt_std::nat::pow(&Nat::small(2), w));
     Expr::app(
         Expr::app(
             Expr::r#const(BITVEC_OF_NAT.get().clone(), lean_types::List::nil()),

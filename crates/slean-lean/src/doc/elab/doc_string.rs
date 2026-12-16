@@ -5110,7 +5110,7 @@ fn mk_suggestion_edits(
                     lean_obj::retype(crate::data::util::diff::diff(
                         lean_obj::retype(beq()),
                         lean_obj::retype(
-                            lean_calls::init::prelude::INST_HASHABLE_STRING
+                            slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
                                 .get()
                                 .clone(),
                         ),

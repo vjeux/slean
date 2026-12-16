@@ -25,7 +25,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 /// session.
 pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
-        let r = lean_calls::lean::meta::tactic::cbv::main::cbv_hyp(m, g, fvar_id.clone())?;
+        let r = crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_hyp(m, g, fvar_id.clone())?;
         Ok(match r.get() {
             None => List::nil(),
             Some(g) => List::cons(g.clone(), List::nil()),
@@ -36,7 +36,7 @@ pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()>
 /// `cbvTarget`: the goal's target reduced by `cbv`, in its own `SymM` session.
 pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
-        let r = lean_calls::lean::meta::tactic::cbv::main::cbv_goal(m, g)?;
+        let r = crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_goal(m, g)?;
         Ok(match r.get() {
             None => List::nil(),
             Some(g) => List::cons(g.clone(), List::nil()),
@@ -48,7 +48,7 @@ pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
 fn usage_warning(t: &mut TacticM<'_>, stx: &Syntax, msg: &str) -> TacticResult<()> {
     let warn = cbv_warning_get(
         meta(t).options(),
-        lean_calls::lean::meta::tactic::cbv::main::WARNING.get(),
+        crate::lean_globals::lean::meta::tactic::cbv::main::WARNING.get(),
     );
     if warn {
         crate::core::rt::log::log_warning_at(
@@ -129,7 +129,7 @@ pub fn eval_decide_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     ),
                 );
             };
-            lean_calls::lean::meta::tactic::cbv::main::cbv_decide_goal(m, mvar2.clone())?;
+            crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_decide_goal(m, mvar2.clone())?;
             Ok(())
         })
     })

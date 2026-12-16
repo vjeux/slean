@@ -1542,7 +1542,7 @@ fn int_list_to_string(l: &Coeffs) -> String {
 fn constraint_to_string(c: &Constraint) -> String {
     let f = Closure::from_obj(
         lean_types::init::data::to_string::basic::ToStringApi::to_string(
-            lean_calls::init::omega::constraint::INST_TO_STRING.get(),
+            slean_init::lean_globals::init::omega::constraint::INST_TO_STRING.get(),
         )
         .clone(),
     );

@@ -256,7 +256,7 @@ fn qname_obj(s: &str) -> Obj {
 
 /// `instBEqOfDecidableEq` over a decision procedure.
 fn beq_of(dec: Closure) -> Obj {
-    lean_calls::init::prelude::inst_b_eq_of_decidable_eq::<Obj>(dec.into_obj()).into_obj()
+    slean_init::core_data::init::prelude::inst_beq_of_decidable_eq(dec.into_obj()).into_obj()
 }
 
 /// A type's `Literal` and `BEq` instances.

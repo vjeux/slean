@@ -179,7 +179,7 @@ fn root_string(m: &Name) -> String {
 /// Lean's `panic! msg` in a declaration returning a path: the message for `decl` at `module`
 /// `line:col`, then the default path `""`.
 fn path_panic(module: &str, decl: &str, line: usize, col: usize, msg: &str) -> String {
-    let m = lean_calls::init::util::mk_panic_message_with_decl(
+    let m = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new(module),
         &LString::new(decl),
         lean_obj::Nat::small(line),
@@ -602,9 +602,9 @@ pub fn find_all_with_ext(
         let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
             lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
         });
-        let all = lean_calls::init::system::io::walk_dir(p.clone(), enter.into_obj())?;
+        let all = slean_init::system::init::system::io::walk_dir(p.clone(), enter.into_obj())?;
         for f in all.iter() {
-            let e = lean_calls::init::system::file_path::extension(f.clone());
+            let e = slean_init::system::init::system::file_path::extension(f.clone());
             if e.get().is_some_and(|e| e.as_str() == ext.as_str()) {
                 paths.push(f.clone());
             } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
@@ -767,7 +767,10 @@ fn module_entry_step(
             let n = Name::str(Name::anonymous(), file_name.clone());
             let g = Closure::from_fn_with(vec![f.clone(), n.into_obj()], 1, |c, mut args| {
                 let x = Name::from_obj(args.remove(0));
-                let m = lean_calls::init::prelude::name_append(Name::from_obj(c[1].clone()), x);
+                let m = slean_init::core_data::init::prelude::name_append(
+                    Name::from_obj(c[1].clone()),
+                    x,
+                );
                 Closure::cast_ref(&c[0]).apply1(m.into_obj())
             });
             for_each_module_in_dir_red_arg(

@@ -484,7 +484,7 @@ pub fn declare_builtin(
     crate::compiler_ir::compiler::implemented_by_attr::without_exporting(m, |m| {
         // `mkAuxDeclName (kind := `_regBuiltin ++ forDecl)` at `CoreM`: the auxiliary-declaration
         // name generator's unique name, the generator advanced.
-        let kind = lean_calls::init::prelude::name_append(
+        let kind = slean_init::core_data::init::prelude::name_append(
             crate::core::rt::names::name(&["_regBuiltin"]),
             for_decl,
         );
@@ -656,7 +656,8 @@ fn run_init_entry(
 ) -> Result<(), IoError> {
     use lean_types::init::prelude::ExceptView;
     use lean_types::init::system::io_error::ErrorApi as _;
-    let key = lean_calls::init::data::to_string::name::to_string(decl.clone(), true);
+    let key =
+        slean_init::core_data::init::data::to_string::name::name_to_string(decl.clone(), true);
     lean_obj::init_snapshot::producing(key.as_str(), || {
         if matches!(init_decl.view(), NameView::Anonymous) {
             let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
@@ -687,12 +688,16 @@ pub fn run_init_decl(
         None => {
             return Err(format!(
                 "{}: not an `[init]` declaration",
-                lean_calls::init::data::to_string::name::to_string(decl.clone(), true).as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    decl.clone(),
+                    true
+                )
+                .as_str()
             ));
         }
     };
     run_init_entry(env, opts, decl, &init_decl).map_err(|e| {
-        lean_calls::init::system::io_error::to_string(e)
+        slean_init::system::init::system::io_error::to_string(e)
             .as_str()
             .to_string()
     })

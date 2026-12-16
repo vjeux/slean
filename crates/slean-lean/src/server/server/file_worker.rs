@@ -2678,7 +2678,7 @@ pub fn initialize_worker(
         crate::server::server::file_worker::utils::mk_cmd_snaps(init_snap),
         diagnostics_mutex,
     );
-    let reporter_cancel_tk = lean_calls::init::system::cancel_token::new();
+    let reporter_cancel_tk = slean_init::system::init::system::cancel_token::new();
     let reporter = report_snapshots(ctx.clone(), core.clone(), reporter_cancel_tk.clone());
     let st = WorkerState::mk(
         EditableDocument::mk(core, reporter),

@@ -52,7 +52,7 @@ type TermM<'a> = lean_types::monad::TermM<'a>;
 type MetaContext = lean_types::lean::meta::basic::Context;
 use crate::core::rt::message::{indent_expr, of_expr, of_str};
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::pre_definition::termination_hint::{TerminationBy, TerminationByApi};
 use lean_types::lean::exception::Exception;
@@ -177,11 +177,7 @@ pub fn elab(
             .map(|t| t.into_obj())
             .map_err(|e| e.into_obj())
         });
-    let r = lean_calls::lean::elab::term::term_elab_m::with_decl_name::<Obj>(
-        m,
-        fun_name,
-        k.into_obj(),
-    )?;
+    let r = crate::elab::term::term_elab_m::with_decl_name(m, fun_name, k.into_obj())?;
     Ok(TerminationMeasure::from_obj(r))
 }
 
@@ -253,12 +249,10 @@ fn elab_core(
             .map(|e| e.into_obj())
             .map_err(|e| e.into_obj())
         });
-    let r = Expr::from_obj(
-        lean_calls::lean::elab::term::term_elab_m::without_err_to_sorry_imp::<Obj>(
-            m,
-            x.into_obj(),
-        )?,
-    );
+    let r = Expr::from_obj(crate::elab::term::term_elab_m::without_err_to_sorry_imp(
+        m,
+        x.into_obj(),
+    )?);
     crate::meta::check::exports::check(
         m.inner_mut(),
         r.clone(),
@@ -306,12 +300,7 @@ fn telescope_and_body(
                 .map_err(|e| e.into_obj())
             },
         );
-        let r = lean_calls::lean::elab::binders::elab_fun_binders::<Obj>(
-            m,
-            &vars,
-            LOption::some(ty2),
-            k.into_obj(),
-        )?;
+        let r = crate::elab::binders::elab_fun_binders(m, &vars, LOption::some(ty2), k.into_obj())?;
         Ok(Expr::from_obj(r))
     })
 }
@@ -329,7 +318,7 @@ fn binders_body(
     let caps = vec![hint.body().clone().into_obj()];
     let elab_body =
         Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(caps, 0, |m, caps, _| {
-            lean_calls::lean::elab::term::term_elab_m::elab_term_ensuring_type(
+            crate::elab::term::term_elab_m::elab_term_ensuring_type(
                 m,
                 Syntax::from_obj(caps[0].clone()),
                 LOption::none(),
@@ -341,13 +330,11 @@ fn binders_body(
             .map_err(|e| e.into_obj())
         });
     // `PostponeBehavior.no`
-    let body = Expr::from_obj(
-        lean_calls::lean::elab::synthetic_m_vars::with_synthesize_imp::<Obj>(
-            m,
-            elab_body.into_obj(),
-            1,
-        )?,
-    );
+    let body = Expr::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
+        m,
+        elab_body.into_obj(),
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
+    )?);
     let mut all: Vec<Expr> = ys.iter().cloned().collect();
     all.extend(xs.iter().cloned());
     if hint.structural()

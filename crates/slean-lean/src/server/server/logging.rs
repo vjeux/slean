@@ -81,7 +81,7 @@ fn string_set_contains(set: &Obj, s: &LString) -> bool {
         })
         .into_obj()
     });
-    let hash = lean_calls::init::prelude::INST_HASHABLE_STRING
+    let hash = slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
         .get()
         .clone()
         .into_obj();

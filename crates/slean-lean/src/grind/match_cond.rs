@@ -18,7 +18,6 @@ use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_calls::init::meta::defs::append_index_after;
-use lean_calls::lean::meta::tactic::contradiction::mk_gen_diseq_mask;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -600,7 +599,7 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             lean_types::lean::metavar_context::MetavarKind::from_repr(0),
         )?;
         let args: Vec<Expr> = r.fst().iter().cloned().collect();
-        let mask: Vec<bool> = mk_gen_diseq_mask(&body).iter().map(|b| b.get()).collect();
+        let mask: Vec<bool> = crate::tactic::meta::tactic::contradiction::exports::mk_gen_diseq_mask(&body).iter().map(|b| b.get()).collect();
         for (arg, target) in args.iter().zip(mask.iter()) {
             if !*target {
                 continue;

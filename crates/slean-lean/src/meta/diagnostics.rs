@@ -10,7 +10,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::message::{MessageData, MessageDataApi as _, TraceData, TraceDataApi as _};
@@ -159,7 +158,11 @@ pub fn mk_diag_summary(
     let mut data = Vec::new();
     for (decl_name, counter) in &entries {
         let c = mk_const_with_level_params(m, decl_name)?;
-        let msg = m!(lc::pretty_printer::of_const(c), " ↦ ", counter.to_string());
+        let msg = m!(
+            crate::pp::pretty_printer::entries5::of_const(c),
+            " ↦ ",
+            counter.to_string()
+        );
         data.push(trace_msg(cls, true, msg, Vec::new()));
     }
     Ok(DiagSummary::mk(

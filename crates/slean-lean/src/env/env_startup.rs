@@ -32,7 +32,7 @@ pub fn deprecated_module_ext_mk_initial_l(s: Obj) -> Obj {
 pub fn init_fn_deprecated_module_ext() -> Result<Obj, IoError> {
     let none = Obj::boxed(0);
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(none.clone());
-    lean_calls::lean::compiler::mod_pkg_ext::register_module_env_extension(
+    crate::compiler_ir::compiler::mod_pkg_ext::register_module_env_extension(
         &inh,
         lean_obj::Shared::new(deprecated_module_ext_mk_initial_pap(none).into_obj()).into_inner(),
         lean_obj::Shared::new(crate::core::rt::names::name(&[

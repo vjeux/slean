@@ -1889,7 +1889,7 @@ pub fn generalize(
     let mut new_alt_views = Vec::with_capacity(alt_views.len());
     for alt_view in alt_views.iter() {
         let pattern_vars =
-            lean_calls::lean::elab::pattern_var::get_patterns_vars(m, alt_view.patterns())?;
+            crate::elab_decl::pattern_var::get_patterns_vars(m, alt_view.patterns())?;
         // `ys.foldrM (init := #[])`: from the last variable to the first.
         let mut ys_user_names: Vec<Name> = Vec::new();
         for y in ys.iter().collect::<Vec<_>>().into_iter().rev() {
@@ -2965,7 +2965,7 @@ pub fn elab_match_alt_view(
 ) -> Result<AltResult> {
     let rf = alt.r#ref().clone();
     tem::with_ref(m, &rf, move |m| {
-        let p = lean_calls::lean::elab::pattern_var::collect_pattern_vars(
+        let p = crate::elab_decl::pattern_var::collect_pattern_vars(
             m,
             &LList::from_vec(vec![TERM_KIND.get().clone()]),
             alt,
@@ -4413,7 +4413,7 @@ pub fn precheck_match(
         crate::elab::quotation::precheck::entries::precheck(m, d)?;
     }
     for (pats, rhs) in alts {
-        let vars = match lean_calls::lean::elab::pattern_var::get_patterns_vars(
+        let vars = match crate::elab_decl::pattern_var::get_patterns_vars(
             m.inner_mut(),
             &LArray::from_vec(pats),
         ) {
@@ -4427,7 +4427,7 @@ pub fn precheck_match(
                 return Ok(());
             }
         };
-        let names = lean_calls::lean::elab::pattern_var::get_pattern_var_names(vars);
+        let names = crate::elab_decl::pattern_var::get_pattern_var_names(vars);
         let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<
             lean_types::monad::PrecheckFamily,
         >(0, move |m, _| {

@@ -126,7 +126,7 @@ pub fn elab_bv_decide_types(
     let mut types: Vec<Name> = Vec::new();
     for id in &ids {
         let decl_name =
-            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
                 m,
                 id.clone(),
                 lean_types::Option::none(),

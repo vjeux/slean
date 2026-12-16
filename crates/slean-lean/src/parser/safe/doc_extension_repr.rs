@@ -27,12 +27,12 @@ fn group(f: Format) -> Format {
 
 /// `.group <| "<kind>.custom" ++ .line ++ "(.mk " ++ repr val.typeName ++ " _)"`.
 fn repr_custom(kind: &str, val: &Obj) -> Format {
-    let type_name = lean_calls::init::dynamic::dynamic_type_name_impl(val);
+    let type_name = slean_init::system::init::dynamic::dynamic_type_name_impl(val);
     let head = app(
         app(text(&format!("{kind}.custom")), Format::line()),
         text("(.mk "),
     );
-    let name = lean_calls::init::meta::defs::repr_prec(type_name, &Nat::small(0));
+    let name = slean_init::core_data::init::meta::defs::name_repr_prec(type_name, &Nat::small(0));
     group(app(app(head, name), text(" _)")))
 }
 
@@ -99,9 +99,9 @@ pub fn repr_verso_module_docs(snippet: Obj, v: &Obj, _prec: &Obj) -> Format {
     let v = VersoModuleDocs::cast_ref(v);
     {
         let snippets = crate::data::data::persistent_array::to_array(v.snippets());
-        let arr = lean_calls::init::data::array::basic::repr(
+        let arr = slean_init::core_data::init::data::array::basic::array_repr(
             lean_types::init::data::repr::Repr::from_obj(snippet),
-            snippets,
+            ::lean_obj::retype(snippets),
         );
         let two = || Int::from_i64(2);
         let field = group(Format::nest(

@@ -23,7 +23,8 @@ fn mvar_id_beq(a: &MVarId, b: &MVarId) -> bool {
 
 /// `simpMatch? mvarId`: the goal after `Split.simpMatchTarget`, or none when it did nothing.
 pub fn simp_match_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
-    let mvar_id2 = lean_calls::lean::meta::tactic::split::simp_match_target(m, mvar_id.clone())?;
+    let mvar_id2 =
+        crate::tactic::meta::tactic::split::exports::simp_match_target(m, mvar_id.clone())?;
     Ok(if !mvar_id_beq(&mvar_id, &mvar_id2) {
         LOption::some(mvar_id2)
     } else {
@@ -38,7 +39,7 @@ pub fn simp_if_q(
     mvar_id: MVarId,
     use_new_semantics: bool,
 ) -> MetaResult<LOption<MVarId>> {
-    let mvar_id2 = lean_calls::lean::meta::tactic::split_if::simp_if_target(
+    let mvar_id2 = crate::tactic::meta::tactic::split_if::exports::simp_if_target(
         m,
         mvar_id.clone(),
         true,
@@ -54,7 +55,7 @@ pub fn simp_if_q(
 /// `tryContradiction mvarId`: `contradictionCore` with disequality generation.
 pub fn try_contradiction(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     let config = Config::mk(true, true, Nat::from_u64(16), true);
-    lean_calls::lean::meta::tactic::contradiction::contradiction_core(m, mvar_id, config)
+    crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id, config)
 }
 
 /// `withOptions f x` at `MetaM` (`CoreM`'s: the options, their flags and `maxRecDepth`, the

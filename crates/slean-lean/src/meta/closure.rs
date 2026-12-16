@@ -12,7 +12,6 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::local_context::LocalDeclKind;
@@ -697,7 +696,7 @@ pub fn mk_aux_theorem(
     cache: bool,
 ) -> MetaResult<Expr> {
     let r = mk_value_type_closure(m, ty, value, zeta_delta)?;
-    let name = lc::meta::tactic::aux_lemma::mk_aux_lemma(
+    let name = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
         m,
         List::from_vec(r.level_params),
         r.r#type,

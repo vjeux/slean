@@ -454,7 +454,7 @@ pub fn consumed_line_end(s: &ParserState) -> bool {
     let mut i = stack_size(st);
     while i > 0 {
         i -= 1;
-        let info = lean_calls::init::meta::defs::get_tail_info(&stack_get(st, i));
+        let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&stack_get(st, i));
         if let SourceInfoView::Original { trailing, .. } = info.view() {
             let stop = pos_usize(trailing.stop_pos());
             let text = trailing.str().as_str();
@@ -2005,13 +2005,13 @@ pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserSt
     let Some((info, info2, lines)) = parts else {
         let msg = format!(
             "internal error: expected inline code content on stack top, got {}",
-            lean_calls::init::data::format::basic::pretty(
-                lean_calls::init::data::format::syntax::format_stx(
+            slean_init::core_data::init::data::format::basic::pretty(
+                slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     top.clone(),
                     lean_types::Option::none(),
                     false
                 ),
-                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
                 Nat::small(0),
                 Nat::small(0),
             )
@@ -2022,7 +2022,7 @@ pub fn code_boundary_spaces_to_ws(c: &ParserContext, s: ParserState) -> ParserSt
     let text: String = lines
         .iter()
         .map(|l| {
-            lean_calls::init::meta::defs::is_lit_q(&line_kind, l)
+            slean_init::core_data::init::meta::defs::syntax_is_lit_q(&line_kind, l)
                 .get()
                 .map(|x| x.as_str().to_owned())
                 .unwrap_or_default()
@@ -3520,7 +3520,7 @@ pub fn recover_unindent(
 /// `setStartLeading startPos stx`: the leading whitespace of `stx`'s first token starts at
 /// `startPos`.
 pub fn set_start_leading(start: &PosRaw, stx: Syntax) -> Syntax {
-    match lean_calls::init::prelude::get_head_info_q(&stx)
+    match slean_init::core_data::init::prelude::syntax_get_head_info_q(&stx)
         .get()
         .map(|i| i.view())
     {
@@ -3536,7 +3536,7 @@ pub fn set_start_leading(start: &PosRaw, stx: Syntax) -> Syntax {
                 leading.stop_pos().clone(),
             );
             let info = original(lead, p.clone(), trailing.clone(), end_pos.clone());
-            lean_calls::init::meta::defs::set_head_info(stx.clone(), info)
+            slean_init::core_data::init::meta::defs::syntax_set_head_info(stx.clone(), info)
         }
         _ => stx,
     }
@@ -3828,7 +3828,7 @@ pub fn definition_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -
 
 /// `paraFn.blankInline stx`.
 fn blank_inline(stx: &Syntax) -> bool {
-    match lean_calls::init::meta::defs::get_substring_q(stx, false, false).get() {
+    match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false).get() {
         Some(sub) => {
             let (b0, e0) = (pos_usize(sub.start_pos()), pos_usize(sub.stop_pos()));
             sub.str()
@@ -3922,7 +3922,8 @@ pub fn header_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
                 s
             } else {
                 let marker = stack_back(s.stx_stack());
-                let arg0 = lean_calls::init::prelude::get_arg(&marker, &Nat::small(0));
+                let arg0 =
+                    slean_init::core_data::init::prelude::syntax_get_arg(&marker, &Nat::small(0));
                 let e = Error::mk(
                     arg0,
                     ls(""),
@@ -4252,13 +4253,13 @@ fn delimiter_atom(stx: Syntax) -> Syntax {
 }
 
 fn stx_to_string(stx: &Syntax) -> String {
-    lean_calls::init::data::format::basic::pretty(
-        lean_calls::init::data::format::syntax::format_stx(
+    slean_init::core_data::init::data::format::basic::pretty(
+        slean_init::core_data::init::data::format::syntax::syntax_format_stx(
             stx.clone(),
             lean_types::Option::none(),
             false,
         ),
-        lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+        slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
         Nat::small(0),
         Nat::small(0),
     )
@@ -5149,7 +5150,7 @@ fn is_pp_backtrack(e: &lean_types::lean::exception::Exception) -> bool {
     match e.view() {
         ExceptionView::Internal { id, .. } => {
             id.idx()
-                == lean_calls::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
+                == crate::lean_globals::lean::pretty_printer::basic::BACKTRACK_EXCEPTION_ID
                     .get()
                     .idx()
         }

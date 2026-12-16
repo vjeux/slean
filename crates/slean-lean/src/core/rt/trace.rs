@@ -423,7 +423,7 @@ impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
     fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
         use lean_types::lean::meta::basic::StateApi as _;
         super::core_m::CoreOps::modify_env(self.inner_mut(), f);
-        let cache = lean_calls::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+        let cache = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone();
         self.state().update(|s| s.with_cache(cache));

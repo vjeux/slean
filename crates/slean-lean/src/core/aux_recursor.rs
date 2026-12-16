@@ -4,7 +4,6 @@
 
 use lean_calls::init::prelude::panic_core;
 use lean_calls::init::util::mk_panic_message_with_decl;
-use lean_calls::lean::env_extension::{find_q, is_tagged, tag};
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoView};
@@ -84,7 +83,7 @@ fn tag_async_mode(ext: &'static Obj) -> &'static AsyncMode {
 
 /// `markAuxRecursor env declName := auxRecExt.tag env declName`
 pub fn mark_aux_recursor(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    tag(
+    crate::env::env_extension::tag(
         crate::lean_globals::lean::aux_recursor::AUX_REC_EXT
             .get()
             .clone(),
@@ -107,7 +106,7 @@ static EQ_NDREC_ON: LeanLazy<Name> = LeanLazy::new(|| eq_name("ndrecOn"));
 /// `isAuxRecursor env declName`: tagged, or ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
 pub fn is_aux_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::AUX_REC_EXT.get();
-    is_tagged(ext, env, decl_name.clone(), tag_async_mode(ext))
+    crate::env::env_extension::is_tagged(ext, env, decl_name.clone(), tag_async_mode(ext))
         || decl_name == *EQ_NDREC.get()
         || decl_name == *EQ_NDREC_SYMM.get()
         || decl_name == *EQ_NDREC_ON.get()
@@ -161,7 +160,7 @@ pub fn is_b_rec_on_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 
 /// `markSparseCasesOn env declName := sparseCasesOnExt.tag env declName`
 pub fn mark_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-    tag(
+    crate::env::env_extension::tag(
         crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT
             .get()
             .clone(),
@@ -173,7 +172,7 @@ pub fn mark_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> LeanEnviro
 /// `isSparseCasesOn env declName := sparseCasesOnExt.isTagged env declName`
 pub fn is_sparse_cases_on(env: LeanEnvironment, decl_name: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::SPARSE_CASES_ON_EXT.get();
-    is_tagged(ext, env, decl_name, tag_async_mode(ext))
+    crate::env::env_extension::is_tagged(ext, env, decl_name, tag_async_mode(ext))
 }
 
 /// `isCasesOnLike env declName := isCasesOnRecursor env declName || isSparseCasesOn env declName`

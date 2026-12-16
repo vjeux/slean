@@ -135,7 +135,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                     .get(small(cases_on_info.major_pos()))
                     .cloned()
                     .unwrap_or_else(default_expr);
-                let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+                let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
                     m,
                     mvar_id,
                     fvar_id_of(&major),

@@ -10,7 +10,6 @@ use crate::core::rt::views::*;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::declaration::{
     ConstantVal, ConstantValApi as _, InductiveVal, InductiveValApi as _, TheoremVal,
@@ -115,7 +114,8 @@ pub fn mk_hinjective_theorem_q(
         .rev()
         .fold(List::nil(), |l, u| List::cons(u, l));
     let ind_name = cval.name().clone();
-    let ctor_idx_name = lc::meta::constructions::ctor_idx::mk_ctor_idx_name(ind_name.clone());
+    let ctor_idx_name =
+        crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(ind_name.clone());
     let n = usize_of(ind.num_params()) + usize_of(ind.num_indices());
     let ty = cval.r#type().clone();
     let thm_type =

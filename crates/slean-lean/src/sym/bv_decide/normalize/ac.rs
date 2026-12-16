@@ -268,7 +268,7 @@ pub fn prove_equality_by_ac(m: &mut MetaM<'_>, x: &Expr, y: &Expr) -> Res<Expr> 
         lean_types::init::prelude::Name::anonymous(),
     )?;
     let id = crate::data::vocab::expr::mvar_id_bang(&proof);
-    lean_calls::lean::meta::tactic::ac::main::rewrite_unnormalized_refl(m, id)?;
+    crate::tactic::meta::tactic::ac::exports::rewrite_unnormalized_refl(m, id)?;
     Ok(m.instantiate_mvars(proof))
 }
 

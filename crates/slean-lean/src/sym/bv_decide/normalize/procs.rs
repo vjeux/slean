@@ -214,7 +214,7 @@ fn run_proc(d: &mut SimpM<'_>, expr: &Expr, width: u64, thm: Expr) -> Res<R> {
         return Ok(R::rfl(false, false));
     };
     let w = Nat::from_u64(width);
-    let v = value.modulo(&lean_calls::init::prelude::pow(&Nat::small(2), &w));
+    let v = value.modulo(&slean_rt_std::nat::pow(&Nat::small(2), &w));
     let lit = app(
         c(BITVEC_OF_NAT.get()),
         &[

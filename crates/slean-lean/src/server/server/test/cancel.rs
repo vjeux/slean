@@ -33,7 +33,7 @@ struct StrKeyOps;
 
 impl KeyOps for StrKeyOps {
     fn hash(&self, k: &Obj) -> u64 {
-        let inst = lean_calls::init::prelude::INST_HASHABLE_STRING
+        let inst = slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
             .get()
             .clone()
             .into_obj();
@@ -175,7 +175,7 @@ pub fn elab_unblock(_t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
         return unsupported_syntax();
     }
     // `dbg_trace "unblocking!"`
-    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("unblocking!"));
+    let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("unblocking!"));
     tk::set(&get_unblocked_cancel_tk());
     Ok(Obj::boxed(0))
 }
@@ -491,7 +491,7 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
         let _: Obj = lean_calls::init::system::io::io_wait(task.clone());
         return Ok(Obj::boxed(0));
     }
-    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("blocked!"));
     log_meta(meta(t), "blocked")?;
     resolve_tac_snap(t, ELAB, 44, 37)?;
     let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
@@ -517,7 +517,7 @@ pub fn elab_wait_for_unblock(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Obj> {
     let Some(cancel_tk) = core(t).ctx().to_cold().cancel_tk_q().get().cloned() else {
         return unreachable_at(ELAB, 84, 39);
     };
-    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("blocked!"));
     log_meta(meta(t), "blocked")?;
     resolve_tac_snap(t, ELAB, 89, 37)?;
     wait_until_set(get_unblocked_cancel_tk);
@@ -655,7 +655,7 @@ pub fn elab_wait_for_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) -> TRes
         LString::new(&decl(ELAB)),
     )?;
     log_async(core(t), act, cancel_tk)?;
-    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("blocked!"));
     log_meta(meta(t), "blocked")?;
     Ok(Obj::boxed(0))
 }
@@ -690,7 +690,7 @@ pub fn elab_wait_for_main_cancel_once_async(t: &mut TacticM<'_>, stx: Syntax) ->
         LString::new(&decl(ELAB)),
     )?;
     log_async(core(t), act, cancel_tk)?;
-    let _ = lean_calls::init::system::io::eprintln_aux(LString::new("blocked!"));
+    let _ = slean_init::system::init::system::io::eprintln_aux(LString::new("blocked!"));
     log_meta(meta(t), "blocked")?;
     Ok(Obj::boxed(0))
 }

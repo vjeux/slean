@@ -12,7 +12,7 @@ pub fn pos_inst_repr_lam_0(p: &Obj, _prec: &Obj) -> Obj {
     let s = super::sub_expr::to_string(Nat::cast_ref(p));
     Format::append(
         Format::text(LString::new("Pos.fromString! ")),
-        Format::text(lean_calls::init::data::repr::string_quote(s)),
+        Format::text(slean_init::core_data::init::data::repr::string_quote(s)),
     )
     .into_obj()
 }
@@ -34,10 +34,9 @@ pub fn pos_inst_from_json_lam_0(j: Obj) -> Obj {
 
 /// `instance : ToJson FVarId := ⟨fun f => toJson f.name⟩` (`_lam_0`; `FVarId` is its name).
 pub fn inst_to_json_fvar_id_lam_0(f: Obj) -> Obj {
-    Json::str(lean_calls::init::data::to_string::name::to_string(
-        Name::from_obj(f),
-        true,
-    ))
+    Json::str(
+        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(f), true),
+    )
     .into_obj()
 }
 

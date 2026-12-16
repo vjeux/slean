@@ -19,10 +19,10 @@ pub fn end_local_scope_syntax(depth: &Nat) -> Syntax {
     .iter()
     .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
     let atom = Syntax::atom(SourceInfo::none(), LString::new("end_local_scope"));
-    let digits = lean_calls::init::data::repr::repr_fast(depth.clone());
+    let digits = slean_init::core_data::init::data::repr::nat_repr_fast(depth.clone());
     // `TSyntax numLitKind` is its syntax at runtime
     let num = Syntax::from_obj(lean_obj::Value::into_obj(
-        lean_calls::init::meta::defs::mk_num_lit(digits, SourceInfo::none()),
+        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(digits, SourceInfo::none()),
     ));
     Syntax::node(SourceInfo::none(), kind, LArray::from_vec(vec![atom, num]))
 }
@@ -121,7 +121,11 @@ pub fn drop_parens(stx: Syntax) -> Syntax {
     loop {
         let inner = match s.view() {
             SyntaxView::Node { args, .. }
-                if args.len() == 3 && lean_calls::init::prelude::is_of_kind(s.clone(), &paren) =>
+                if args.len() == 3
+                    && slean_init::core_data::init::prelude::syntax_is_of_kind(
+                        s.clone(),
+                        &paren,
+                    ) =>
             {
                 args.get(1).expect("three arguments").clone()
             }

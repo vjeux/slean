@@ -145,7 +145,11 @@ pub fn split_match_or_cases_on(
         let env = m.inner().env();
         crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, e)
     } {
-        return lean_calls::lean::meta::tactic::split::split_match(m, mvar_id.clone(), e.clone());
+        return crate::tactic::meta::tactic::split::exports::split_match(
+            m,
+            mvar_id.clone(),
+            e.clone(),
+        );
     }
     let args = get_app(e).1;
     let i = matcher_info
@@ -163,7 +167,7 @@ pub fn split_match_or_cases_on(
         );
     }
     let fvar = crate::data::vocab::expr::fvar_id_bang(&discr);
-    let subgoals = lean_calls::lean::meta::tactic::cases::m_var_id_cases(
+    let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
         m,
         mvar_id.clone(),
         fvar,
@@ -308,8 +312,7 @@ pub fn mk_binary_unfold_eq(
                 )?;
                 let mvar_id = crate::data::vocab::expr::mvar_id_bang(&main);
                 // unfold the function
-                let mvar_id =
-                    lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                let mvar_id = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
                 let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
                 let mvar_ids = crate::meta::meta_tactic::apply::exports::apply_const(
@@ -426,7 +429,7 @@ pub fn mk_unfold_eq(
                         pre_def.decl_name(),
                         &unary_pre_def_name,
                     ) {
-                        lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
+                        crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
                     } else {
                         mvar_id
                     };

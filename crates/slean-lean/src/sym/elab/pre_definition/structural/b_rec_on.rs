@@ -597,8 +597,7 @@ fn replace_loop(
             })
         }
         ExprView::Mdata { data_0: data, expr } => {
-            if let Some(stx) = lean_calls::lean::elab::rec_app_syntax::get_rec_app_syntax_q(e).get()
-            {
+            if let Some(stx) = crate::elab::rec_app_syntax::get_rec_app_syntax_entry(e).get() {
                 let b = expr.clone();
                 let stx = stx.clone();
                 with_ref(m, &stx, |m| replace_loop(m, ctx, cache, below, &b))
@@ -628,7 +627,7 @@ fn replace_loop(
             {
                 Some(matcher_app) => {
                     let all_clear = ctx.rec_arg_infos.iter().all(|r| {
-                        !lean_calls::lean::elab::pre_definition::structural::basic::rec_arg_has_loose_b_vars_at(
+                        !crate::elab::pre_definition::structural::basic::rec_arg_has_loose_bvars_at(
                             r.fn_name().clone(),
                             r.rec_arg_pos().clone(),
                             &e,
@@ -721,7 +720,7 @@ fn replace_loop(
             }
         }
         _ => {
-            lean_calls::lean::elab::pre_definition::basic::ensure_no_rec_fn(
+            crate::elab::pre_definition::basic::ensure_no_rec_fn(
                 m,
                 LArray::from_vec(ctx.rec_fn_names.to_vec()),
                 e.clone(),
@@ -874,7 +873,7 @@ pub fn mk_brec_on_f(
 /// group's parameters.
 fn brec_on_cons(info0: &RecArgInfo, brec_on_univ: &Option<Level>, idx: &Nat) -> Expr {
     let group = info0.ind_group_inst();
-    let n = lean_calls::lean::elab::pre_definition::structural::ind_group_info::brec_on_name(
+    let n = crate::elab::pre_definition::structural::ind_group_info::brec_on_name(
         group.to_ind_group_info(),
         idx,
     );
@@ -905,10 +904,9 @@ pub fn mk_brec_on_const(
         })?)
     };
     let brec_on_aux = brec_on_cons(&info0, &brec_on_univ, &Nat::small(0));
-    let num_motives =
-        lean_calls::lean::elab::pre_definition::structural::ind_group_info::num_motives(
-            info0.ind_group_inst().to_ind_group_info(),
-        );
+    let num_motives = crate::elab::pre_definition::structural::ind_group_info::num_motives(
+        info0.ind_group_inst().to_ind_group_info(),
+    );
     let packed_motive_types: Vec<Expr> =
         crate::meta::infer_type::exports::infer_argument_types_n(m, num_motives, brec_on_aux)?
             .iter()

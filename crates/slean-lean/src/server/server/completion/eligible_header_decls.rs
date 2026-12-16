@@ -247,8 +247,12 @@ pub fn for_eligible_decls_m(
         );
         d.bind_with(lifted, vec![c[0].clone(), c[2].clone(), env], |c, decls| {
             let d = crate::data::monad::Dict::of(&c[0]);
-            let beq = lean_calls::init::prelude::INST_B_EQ.get().clone();
-            let hash = lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone();
+            let beq = slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone();
+            let hash = slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                .get()
+                .clone();
             let header = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_for_m(
                 ::lean_obj::retype_ref(&beq),
                 ::lean_obj::retype_ref(&hash),
@@ -283,9 +287,15 @@ pub fn for_eligible_decls_m(
                     crate::env::environment::constants(LeanEnvironment::from_obj(c[2].clone()));
                 crate::data::data::persistent_hash_map::for_m(
                     Value::from_obj(c[0].clone()),
-                    ::lean_obj::retype_ref(&lean_calls::init::prelude::INST_B_EQ.get().clone()),
                     ::lean_obj::retype_ref(
-                        &lean_calls::init::prelude::INST_HASHABLE_NAME.get().clone(),
+                        &slean_init::lean_globals::init::prelude::INST_B_EQ
+                            .get()
+                            .clone(),
+                    ),
+                    ::lean_obj::retype_ref(
+                        &slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
+                            .get()
+                            .clone(),
                     ),
                     Value::from_obj(constants.map2().clone()),
                     g.into_obj(),

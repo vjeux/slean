@@ -103,16 +103,22 @@ pub fn to_json_completion_identifier(id: Obj) -> Obj {
         lf::CompletionIdentifierView::Const { decl_name } => {
             format!(
                 "c{}",
-                lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    decl_name.clone(),
+                    true
+                )
+                .as_str()
             )
         }
         lf::CompletionIdentifierView::Fvar { id } => {
             use lean_types::lean::expr::FVarIdApi as _;
             format!(
                 "f{}",
-                lean_calls::init::data::to_string::name::to_string(id.name().clone(), true)
-                    .as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    id.name().clone(),
+                    true
+                )
+                .as_str()
             )
         }
         _ => unreachable!(),
@@ -129,7 +135,7 @@ pub fn from_json_completion_identifier(j: Obj) -> Obj {
             // `s.front` (`'A'`, the default, for the empty string), then `s.extract ⟨1⟩ s.rawEndPos |>.toName`.
             let c = s.as_str().chars().next().unwrap_or('A');
             let rest = || {
-                lean_calls::init::meta::defs::string_to_name(LString::new(
+                slean_init::core_data::init::meta::defs::string_to_name(LString::new(
                     s.as_str().get(1..).unwrap_or(""),
                 ))
             };

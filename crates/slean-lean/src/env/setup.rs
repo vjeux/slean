@@ -116,7 +116,7 @@ pub fn plugin_from_json_q(data: Json) -> Except<LString, Plugin> {
 }
 /// `ModuleSetup.load path`: the JSON file parsed as a `ModuleSetup`.
 pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
-    let contents = lean_calls::init::system::io::read_file(path)?;
+    let contents = slean_init::system::init::system::io::read_file(path)?;
     let parsed = crate::data::data::json_parse::parse(contents);
     let r = match parsed.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {

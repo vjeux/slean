@@ -34,7 +34,7 @@ fn user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
 }
 fn err_string(e: &IoError) -> String {
-    lean_calls::init::system::io_error::to_string(e.clone())
+    slean_init::system::init::system::io_error::to_string(e.clone())
         .as_str()
         .to_string()
 }
@@ -159,7 +159,7 @@ fn read_header_fields(h: &Stream) -> IoResult<Vec<(LString, LString)>> {
                 if crate::data::data::lsp::is_lean3_request(l.clone()) {
                     return Err(user_error("A Lean 3 request was received. Please ensure that your editor has a Lean 4 compatible extension installed. For VSCode, this is\n\n    https://github.com/leanprover/vscode-lean4 ".to_string()));
                 }
-                let q = lean_calls::init::data::repr::string_quote(l);
+                let q = slean_init::core_data::init::data::repr::string_quote(l);
                 return Err(user_error(format!("Invalid header field: {}", q.as_str())));
             }
         }

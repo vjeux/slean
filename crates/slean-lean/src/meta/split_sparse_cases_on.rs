@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta::defs::{ApplyNewGoals, Config as RewriteConfig, ConfigApi as _};
@@ -49,7 +48,14 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: 
         Occurrences::all(),
         ApplyNewGoals::NonDependentFirst,
     );
-    let r = lc::meta::tactic::rewrite::rewrite(m, goal.clone(), ty, eq.clone(), symm, cfg)?;
+    let r = crate::tactic::meta::tactic::rewrite::exports::rewrite(
+        m,
+        goal.clone(),
+        ty,
+        eq.clone(),
+        symm,
+        cfg,
+    )?;
     crate::meta::meta_tactic::replace::exports::replace_target_eq(
         m,
         goal.clone(),
@@ -91,12 +97,14 @@ fn goal_sparse_cases_on(
         return throw(m, m!("Not a const application"));
     };
     let match_decl_name = decl_name.clone();
-    let Some(info) = lc::meta::constructions::sparse_cases_on::get_sparse_cases_on_info(
-        m.core_mut(),
-        match_decl_name.clone(),
-    )?
-    .get()
-    .cloned() else {
+    let Some(info) =
+        crate::meta_match::constructions::sparse_cases_on::queries::get_sparse_cases_on_info(
+            m.core_mut(),
+            match_decl_name.clone(),
+        )?
+        .get()
+        .cloned()
+    else {
         return throw(m, m!("Not a sparse casesOn application"));
     };
     let xs = lhs.get_app_args();
@@ -105,10 +113,11 @@ fn goal_sparse_cases_on(
 
 /// The theorem `sparseCasesOn.else_eq` applied to `lhs`'s first `arity` arguments.
 fn else_eq_proof(m: &mut MetaM<'_>, match_decl_name: &Name, lhs: &Expr, arity: usize) -> R<Expr> {
-    let eq_name = lc::meta::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(
-        m,
-        match_decl_name.clone(),
-    )?;
+    let eq_name =
+        crate::meta_match::constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq(
+            m,
+            match_decl_name.clone(),
+        )?;
     let us = match lhs.get_app_fn().view() {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
@@ -232,7 +241,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                     );
                 };
                 let fvar_id = fvar_id.clone();
-                let subgoals = lc::meta::tactic::cases::m_var_id_cases(
+                let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
                     m,
                     mvar_id.clone(),
                     fvar_id,

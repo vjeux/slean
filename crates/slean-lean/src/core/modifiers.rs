@@ -2,8 +2,6 @@
 //! 2.0): `protected` declarations (a tag extension) and private names of the current module.
 
 use crate::core::private_name::{mk_private_name_core, private_to_user_name};
-use lean_calls::lean::env_extension::{is_tagged, tag};
-use lean_calls::lean::environment::main_module;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
@@ -17,7 +15,7 @@ fn protected_ext() -> &'static Obj {
 
 /// `addProtected env n := protectedExt.tag env n`
 pub fn add_protected(env: LeanEnvironment, n: Name) -> LeanEnvironment {
-    tag(protected_ext().clone(), env, n)
+    crate::env::env_extension::tag(protected_ext().clone(), env, n)
 }
 
 /// `isProtected env n := protectedExt.isTagged env n`, with `isTagged`'s default `asyncMode :=
@@ -25,11 +23,14 @@ pub fn add_protected(env: LeanEnvironment, n: Name) -> LeanEnvironment {
 pub fn is_protected(env: LeanEnvironment, n: Name) -> bool {
     let ext = protected_ext();
     let p = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    is_tagged(ext, env, n, p.to_env_extension().async_mode())
+    crate::env::env_extension::is_tagged(ext, env, n, p.to_env_extension().async_mode())
 }
 
 /// `mkPrivateName env n := mkPrivateNameCore env.mainModule (privateToUserName n)`: a private
 /// name of this module, removing a previous private prefix first.
 pub fn mk_private_name(env: &LeanEnvironment, n: Name) -> Name {
-    mk_private_name_core(main_module(env), private_to_user_name(n))
+    mk_private_name_core(
+        crate::env::environment::main_module(env),
+        private_to_user_name(n),
+    )
 }

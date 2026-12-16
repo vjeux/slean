@@ -199,14 +199,14 @@ pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             lean_types::Option::none(),
         );
         lift_term_elab_m(m, move |tm| {
-            lean_calls::lean::meta::tactic::try_this::add_suggestion(
+            crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                 tm.inner_mut().inner_mut(),
                 tk,
                 s,
                 lean_types::Option::some(orig_span),
                 LString::new("Try this:"),
                 lean_types::Option::none(),
-                4,
+                lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                 crate::lean_globals::lean::message::NIL.get().clone(),
             )
         })?;
@@ -318,14 +318,14 @@ fn add_recall_suggestion(m: &mut MetaM<'_>, decl_name: &Name, stx_ref: &Syntax) 
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         m.inner_mut(),
         stx_ref.clone(),
         s,
         lean_types::Option::some(stx_ref.clone()),
         LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         crate::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())

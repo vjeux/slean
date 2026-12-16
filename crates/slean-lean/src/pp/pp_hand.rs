@@ -64,13 +64,7 @@ pub fn mk_antiquot_formatter(
     anonymous: bool,
     is_pseudo_kind: bool,
 ) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_formatter(
-        m,
-        name,
-        kind,
-        anonymous,
-        is_pseudo_kind,
-    )?;
+    crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, name, kind, anonymous, is_pseudo_kind)?;
     Ok(())
 }
 
@@ -83,7 +77,7 @@ pub fn mk_antiquot_parenthesizer(
     anonymous: bool,
     is_pseudo_kind: bool,
 ) -> Result<(), Exception> {
-    lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(
+    crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(
         m,
         name,
         kind,

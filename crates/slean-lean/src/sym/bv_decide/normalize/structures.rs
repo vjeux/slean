@@ -286,7 +286,7 @@ fn find_ext_iff_thms(
     use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
     use lean_types::lean::meta::tactic::ext::ExtTheoremApi;
     let pat = mk_const_app_with_mvars(m, info.to_constant_val().name().clone())?;
-    let thms = lean_calls::lean::meta::tactic::ext::get_ext_theorems(m, pat)?;
+    let thms = crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(m, pat)?;
     let env = m.inner().env();
     let mut out = Vec::new();
     for thm in thms.iter() {

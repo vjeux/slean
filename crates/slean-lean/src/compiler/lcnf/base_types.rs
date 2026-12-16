@@ -151,10 +151,13 @@ fn cache_find_q_unkeyed(
     let r = crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_find_q(
         m,
         lean_types::init::prelude::BEq::from_obj(
-            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .as_obj()
+                .clone(),
         ),
         lean_types::init::prelude::Hashable::from_obj(
-            lean_calls::init::prelude::INST_HASHABLE_NAME
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
                 .get()
                 .as_obj()
                 .clone(),
@@ -177,10 +180,13 @@ fn cache_insert(m: &mut CoreM<'_>, ext: Obj, k: Name, v: Expr) -> Result<(), Exc
     crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_insert(
         m,
         lean_types::init::prelude::BEq::from_obj(
-            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .as_obj()
+                .clone(),
         ),
         lean_types::init::prelude::Hashable::from_obj(
-            lean_calls::init::prelude::INST_HASHABLE_NAME
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
                 .get()
                 .as_obj()
                 .clone(),
@@ -206,10 +212,13 @@ pub fn init_fn() -> Result<
     use lean_obj::Value as _;
     crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_register(
         lean_types::init::prelude::BEq::from_obj(
-            lean_calls::init::prelude::INST_B_EQ.get().as_obj().clone(),
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .as_obj()
+                .clone(),
         ),
         lean_types::init::prelude::Hashable::from_obj(
-            lean_calls::init::prelude::INST_HASHABLE_NAME
+            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
                 .get()
                 .as_obj()
                 .clone(),

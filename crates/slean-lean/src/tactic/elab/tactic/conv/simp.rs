@@ -166,14 +166,14 @@ fn suggest(t: &mut TacticM<'_>, tk: &Syntax, stx: Syntax) -> TacticResult<()> {
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         t.inner_mut().inner_mut().inner_mut(),
         tk.clone(),
         s,
         orig_span,
         lean_obj::LString::new("Try this:"),
         lean_types::Option::none(),
-        lean_types::lean::meta::hint::DiffGranularity::None as u8,
+        lean_types::lean::meta::hint::DiffGranularity::None,
         crate::lean_globals::lean::message::NIL.get().clone(),
     )
     .map(drop)

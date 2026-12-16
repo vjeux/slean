@@ -608,7 +608,7 @@ pub mod render {
             Nat::small(0),
             crate::env::core_m::get_max_heartbeats(&options),
             Name::anonymous(),
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
                 .clone(),
             cancel_tk_q,
@@ -640,7 +640,7 @@ pub mod render {
         });
         let s = lean_types::compat::core_state_mk(
             env,
-            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
                 .add(&Nat::small(1)),
             lean_types::init::meta_types::NameGenerator::mk(
@@ -1184,7 +1184,7 @@ pub mod renderer_entries {
 
     /// `val.get? α`.
     fn dynamic_get(val: &Obj, inst: &TypeName<Obj>) -> Option<Obj> {
-        lean_calls::init::dynamic::get_q_impl(val, inst)
+        slean_init::system::init::dynamic::get_q_impl(val, inst)
             .get()
             .cloned()
     }

@@ -149,7 +149,7 @@ pub fn warn_unused(
     use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};
     use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi as _};
     let tstx = TSyntax::from_obj(stx.clone().into_obj());
-    let simp_args = lean_calls::lean::elab::tactic::simp::get_simp_params(&tstx);
+    let simp_args = crate::tactic::elab::tactic::simp::exports::get_simp_params(&tstx);
     let n = simp_args.len();
     let Some(idx) = i.to_u64().map(|v| v as usize).filter(|&v| v < n) else {
         let msg = MessageData::compose(
@@ -183,8 +183,10 @@ pub fn warn_unused(
         .filter(|(j, _)| *j != idx)
         .map(|(_, a)| a.clone())
         .collect();
-    let stx2 =
-        lean_calls::lean::elab::tactic::simp::set_simp_params(tstx, &LArray::from_vec(others));
+    let stx2 = crate::tactic::elab::tactic::simp::exports::set_simp_params(
+        tstx,
+        &LArray::from_vec(others),
+    );
     let suggestion = <lean_types::lean::meta::try_this::Suggestion as lean_types::lean::meta::try_this::SuggestionApi>::mk(
         SuggestionText::tsyntax(name(&["tactic"]), stx2),
         lean_types::Option::none(),

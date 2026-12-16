@@ -85,7 +85,7 @@ pub fn init_fn_pp_fns_ref_lam_0(_ctx: &Obj, e: &Obj) -> Obj {
 
 /// `ppFnsRef`'s `ppConstNameWithInfos := fun _ n => return format n`.
 pub fn init_fn_pp_fns_ref_lam_1(_ctx: &Obj, n: Obj) -> Obj {
-    let s = lean_calls::init::data::to_string::name::to_string(
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(
         lean_types::init::prelude::Name::from_obj(n),
         true,
     );

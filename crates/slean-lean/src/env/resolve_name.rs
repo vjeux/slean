@@ -951,7 +951,7 @@ pub mod namespaces {
         )
     }
     fn name_str(n: Name) -> String {
-        lean_calls::init::data::to_string::name::to_string(n, true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
             .as_str()
             .to_string()
     }
@@ -1148,7 +1148,7 @@ pub mod namespaces {
         }
         /// `withRef (replaceRef stx ref) r`.
         pub fn ns_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
-            let r2 = lean_calls::init::prelude::replace_ref(
+            let r2 = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(stx),
                 Syntax::cast_ref(ref_),
             );
@@ -1167,7 +1167,7 @@ pub mod namespaces {
             if nss.len() == 1 {
                 return pure(&p, nss.iter().next().expect("one").clone().into_obj());
             }
-            let id = lean_calls::init::meta::defs::get_id(
+            let id = slean_init::core_data::init::meta::defs::tsyntax_get_id(
                 lean_types::init::prelude::TSyntax::cast_ref(stx),
             );
             let items: Vec<String> = nss.iter().map(|n| name_str(n.clone())).collect();
@@ -1716,14 +1716,14 @@ pub mod consts {
                 c.clone().into_obj(),
             ),
             _ => {
-                let f = lean_calls::init::data::format::syntax::format_stx(
+                let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     id.clone(),
                     LOption::none(),
                     false,
                 );
-                let s = lean_calls::init::data::format::basic::pretty(
+                let s = slean_init::core_data::init::data::format::basic::pretty(
                     f,
-                    &lean_calls::init::data::format::basic::DEF_WIDTH
+                    &slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
                         .get()
                         .clone(),
                     lean_obj::Nat::small(0),
@@ -2004,7 +2004,7 @@ pub mod const_stx {
         }
         /// `withRef (replaceRef stx ref) r`.
         pub fn pre_lam_1(stx: &Obj, with_ref: Obj, r: Obj, ref_: &Obj) -> Obj {
-            let r2 = lean_calls::init::prelude::replace_ref(
+            let r2 = slean_init::core_data::init::prelude::replace_ref(
                 Syntax::cast_ref(stx),
                 Syntax::cast_ref(ref_),
             );
@@ -2782,7 +2782,7 @@ pub mod unresolve {
     /// `unresolveNameCore view? n`: the shortest suffix of `n` (its private prefix dropped) that
     /// `tryResolve` accepts.
     fn unresolve_name_core_d(d: &D, n0: &Obj, filter: &Obj, view_q: &Obj, n: Name) -> Obj {
-        if lean_calls::init::prelude::has_macro_scopes(&n) {
+        if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             return d.pure(none());
         }
         let n = crate::core::private_name::private_to_user_name(n);
@@ -2812,7 +2812,7 @@ pub mod unresolve {
         let Some(c) = comps.get(i).cloned() else {
             return d.pure(none());
         };
-        let candidate = lean_calls::init::prelude::name_append_core(&c, candidate);
+        let candidate = slean_init::core_data::init::prelude::name_append_core(&c, candidate);
         let x = try_resolve_d(d, n0, filter, view_q, candidate.clone());
         let k = Closure::from_fn_with(
             d.caps(vec![

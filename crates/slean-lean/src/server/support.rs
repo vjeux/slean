@@ -117,7 +117,7 @@ pub fn msg(s: &str) -> lean_types::lean::message::MessageData {
 
 /// `toString n` of a name (`Name.toString n`, escaped).
 pub fn name_to_string(n: &Name) -> LString {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `decl.type` of a local declaration.

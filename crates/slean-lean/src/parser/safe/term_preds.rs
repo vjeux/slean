@@ -29,14 +29,14 @@ pub fn is_ident_or_dot_ident_or_proj(stx: &Syntax) -> bool {
     if is_ident(stx) {
         return true;
     }
-    let k = lean_calls::init::prelude::get_kind(stx.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     k == name(&["Lean", "Parser", "Term", "dotIdent"])
         || k == name(&["Lean", "Parser", "Term", "proj"])
 }
 
 /// `stx[i]` (`missing` out of range).
 fn arg(stx: &Syntax, i: usize) -> Syntax {
-    lean_calls::init::prelude::get_arg(stx, &Nat::small(i))
+    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// The arguments of a node (none for the others).
@@ -49,7 +49,7 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
 
 /// `Term.getDoElems doSeq`: the elements of a bracketed or indented `do` sequence.
 pub fn get_do_elems(do_seq: &Syntax) -> LArray<Syntax> {
-    let k = lean_calls::init::prelude::get_kind(do_seq.clone());
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(do_seq.clone());
     let items = if k == name(&["Lean", "Parser", "Term", "doSeqBracketed"]) {
         args(&arg(do_seq, 1))
     } else if k == name(&["Lean", "Parser", "Term", "doSeqIndent"]) {

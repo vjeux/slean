@@ -225,8 +225,10 @@ pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
 
 /// `instBEqError.beq` (derived).
 pub fn inst_b_eq_error_beq(x0: &Error, x1: &Error) -> bool {
-    lean_calls::init::meta::defs::struct_eq(x0.unexpected_tk(), x1.unexpected_tk())
-        && x0.unexpected().as_bytes() == x1.unexpected().as_bytes()
+    slean_init::core_data::init::meta::defs::syntax_struct_eq(
+        x0.unexpected_tk(),
+        x1.unexpected_tk(),
+    ) && x0.unexpected().as_bytes() == x1.unexpected().as_bytes()
         && x0.expected().iter().count() == x1.expected().iter().count()
         && x0
             .expected()

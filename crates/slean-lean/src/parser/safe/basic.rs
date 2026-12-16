@@ -108,12 +108,16 @@ pub fn list_of(items: &[&str]) -> List<LString> {
 
 /// `nullKind`.
 pub fn null_kind() -> Name {
-    lean_calls::init::prelude::NULL_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::NULL_KIND
+        .get()
+        .clone()
 }
 
 /// `choiceKind`.
 pub fn choice_kind() -> Name {
-    lean_calls::init::prelude::CHOICE_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::CHOICE_KIND
+        .get()
+        .clone()
 }
 
 /// `epsilonInfo`.
@@ -441,7 +445,7 @@ pub fn is_antiquots(stx: &Syntax) -> bool {
 
 /// `stx.isOfKind k`.
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 
 /// The arguments of a node (empty otherwise).
@@ -1304,21 +1308,29 @@ pub fn mk_node_token(
         s
     };
     let info = original_info(c, start_pos, stop_pos, state_pos(&s), &val);
-    let lit = lean_calls::init::meta::defs::mk_lit(n.clone(), val, info);
+    let lit = slean_init::core_data::init::meta::defs::syntax_mk_lit(n.clone(), val, info);
     push_syntax(s, lean_types::init::prelude::TSyntaxApi::raw(&lit).clone())
 }
 
 fn char_lit_kind() -> Name {
-    lean_calls::init::prelude::CHAR_LIT_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::CHAR_LIT_KIND
+        .get()
+        .clone()
 }
 fn str_lit_kind() -> Name {
-    lean_calls::init::prelude::STR_LIT_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::STR_LIT_KIND
+        .get()
+        .clone()
 }
 fn num_lit_kind() -> Name {
-    lean_calls::init::prelude::NUM_LIT_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::NUM_LIT_KIND
+        .get()
+        .clone()
 }
 fn scientific_lit_kind() -> Name {
-    lean_calls::init::prelude::SCIENTIFIC_LIT_KIND.get().clone()
+    slean_init::lean_globals::init::prelude::SCIENTIFIC_LIT_KIND
+        .get()
+        .clone()
 }
 
 /// `charLitFnAux startPos c s`.
@@ -1854,8 +1866,10 @@ fn name_lit_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserSt
     let stx = stack_back(s.stx_stack());
     match ident_view(&stx) {
         Some((info, raw_str, _)) => {
-            let lit =
-                lean_calls::init::meta::defs::mk_name_lit(substring_to_str(raw_str), info.clone());
+            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
+                substring_to_str(raw_str),
+                info.clone(),
+            );
             push_syntax(
                 pop_syntax(s),
                 lean_types::init::prelude::TSyntaxApi::raw(&lit).clone(),
@@ -2154,7 +2168,7 @@ fn pick_non_none(stack: &SyntaxStack) -> Syntax {
     let n = stack_size(stack);
     for i in (0..n).rev() {
         let stx = stack_get(stack, i);
-        if !lean_calls::init::meta::defs::is_none(&stx) {
+        if !slean_init::core_data::init::meta::defs::syntax_is_none(&stx) {
             return stx;
         }
     }
@@ -2163,7 +2177,7 @@ fn pick_non_none(stack: &SyntaxStack) -> Syntax {
 
 /// The trailing whitespace of `prev`'s tail info, if `original`.
 fn tail_trailing(prev: &Syntax) -> Option<SubstringRaw> {
-    let info = lean_calls::init::meta::defs::get_tail_info(prev);
+    let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info(prev);
     match info.view() {
         SourceInfoView::Original { trailing, .. } => Some(trailing.clone()),
         _ => None,
@@ -2315,7 +2329,9 @@ pub fn num_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// `hexnumFn c s`.
 pub fn hexnum_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let p = state_pos(&s);
-    let k = lean_calls::init::prelude::HEXNUM_KIND.get().clone();
+    let k = slean_init::lean_globals::init::prelude::HEXNUM_KIND
+        .get()
+        .clone();
     hex_number_fn(p, true, &k, c, s)
 }
 
@@ -2341,13 +2357,17 @@ pub fn char_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `nameLitFn c s`.
 pub fn name_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let k = lean_calls::init::prelude::NAME_LIT_KIND.get().clone();
+    let k = slean_init::lean_globals::init::prelude::NAME_LIT_KIND
+        .get()
+        .clone();
     expect_token_fn(&k, &LString::new("Name literal"), c, s)
 }
 
 /// `identFn c s`.
 pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
+    let ident = slean_init::lean_globals::init::prelude::IDENT_KIND
+        .get()
+        .clone();
     let desc = LString::new("identifier");
     let no_forbidden = slean_version::if_else_ge_4_34!({
         cacheable_of(c).forbidden_tks().is_empty()
@@ -2384,7 +2404,10 @@ pub fn ident_eq_fn(id: &Name, c: &ParserContext, s: ParserState) -> ParserState 
     match ident_view(&back) {
         Some((_, _, val)) => {
             if val != id {
-                let name = lean_calls::init::data::to_string::name::to_string(id.clone(), true);
+                let name = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    id.clone(),
+                    true,
+                );
                 mk_unexpected_token_error(s, &format!("identifier '{}'", name.as_str()), 0)
             } else {
                 s
@@ -2404,13 +2427,15 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
         // Builds an actual hygieneInfo node from empty string `str` and trailing whitespace `trailing`.
         let info = SourceInfo::original(str.clone(), p.clone(), trailing, p);
         let ident = mk_ident(info, str, Name::anonymous());
-        let k = lean_calls::init::prelude::HYGIENE_INFO_KIND.get().clone();
+        let k = slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND
+            .get()
+            .clone();
         let stx = Syntax::node(SourceInfo::none(), k, lean_obj::LArray::new().push(ident));
         push_syntax(s, stx)
     };
     if state_stack_size(&s) != 0 {
         let prev = stack_back(s.stx_stack());
-        let tail = lean_calls::init::meta::defs::get_tail_info(&prev);
+        let tail = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&prev);
         if let SourceInfoView::Original {
             leading,
             pos: p,
@@ -2422,7 +2447,10 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
             // steal the trailing whitespace from the last node and use it for this node
             let new_info =
                 SourceInfo::original(leading.clone(), p.clone(), str.clone(), end_pos.clone());
-            let prev2 = lean_calls::init::meta::defs::set_tail_info(prev.clone(), new_info);
+            let prev2 = slean_init::core_data::init::meta::defs::syntax_set_tail_info(
+                prev.clone(),
+                new_info,
+            );
             let (end_pos, trailing) = (end_pos.clone(), trailing.clone());
             let s = push_syntax(pop_syntax(s), prev2);
             return finish(end_pos, str, trailing, s);
@@ -2828,7 +2856,9 @@ pub fn indexed(
 ) -> (ParserState, List<Obj>) {
     let map = TokenMap::from_obj(map.clone());
     let (s, stx) = peek_token(c, s);
-    let ident = lean_calls::init::prelude::IDENT_KIND.get().clone();
+    let ident = slean_init::lean_globals::init::prelude::IDENT_KIND
+        .get()
+        .clone();
     let found =
         |n: &Name| -> List<Obj> { token_map_get(&map, n).cloned().unwrap_or_else(List::nil) };
     match stx {
@@ -2953,7 +2983,7 @@ pub fn set_expected(expected: List<LString>, p: Parser) -> Parser {
 
 /// `pushNone`'s function.
 pub fn push_none_fn(s: ParserState) -> ParserState {
-    let none = lean_calls::init::prelude::mk_null_node(lean_obj::LArray::new());
+    let none = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new());
     push_syntax(s, none)
 }
 
@@ -3012,7 +3042,7 @@ pub fn unicode_symbol(sym: &LString, ascii_sym: &LString) -> Parser {
 
 /// `name₁ ++ name₂`.
 fn name_append(a: Name, b: Name) -> Name {
-    lean_calls::init::prelude::name_append(a, b)
+    slean_init::core_data::init::prelude::name_append(a, b)
 }
 
 /// `setExpected [] "$" >> manyNoAntiquot (checkNoWsBefore "" >> "$") >> checkNoWsBefore "no space
@@ -3227,7 +3257,8 @@ pub fn leading_parser_aux(
     let ps = append(tables.leading_parsers(), &as_parser_list(ps));
     if ps.iter().next().is_none() {
         // if there are no applicable parsers, consume the leading token and flag it as unexpected at this position
-        let k = lean_calls::init::data::to_string::name::to_string(kind.clone(), true);
+        let k =
+            slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true);
         let s = token_fn(&List::from_vec(vec![k.clone()]), c, s);
         if has_error(&s) {
             return s;
@@ -3338,7 +3369,9 @@ pub fn field_idx_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let curr = x.get(ini_pos);
     if is_digit(curr) && curr != b'0' as u32 {
         let s = take_while_fn(CharPred::Rust(is_digit), c, s);
-        let k = lean_calls::init::prelude::FIELD_IDX_KIND.get().clone();
+        let k = slean_init::lean_globals::init::prelude::FIELD_IDX_KIND
+            .get()
+            .clone();
         mk_node_token(&k, ini_pos, true, c, s)
     } else {
         mk_error_at(s, "field index", ini_pos, Some(init_stack_sz))
@@ -3373,12 +3406,12 @@ pub fn dbg_trace_state_fn(
     let out: Vec<String> = stack_extract(s2.stx_stack(), sz, state_stack_size(&s2))
         .iter()
         .map(|stx| {
-            let f = lean_calls::init::data::format::syntax::format_stx(
+            let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                 stx.clone(),
                 LOption::none(),
                 false,
             );
-            let st = lean_calls::init::data::format::basic::pretty(
+            let st = slean_init::core_data::init::data::format::basic::pretty(
                 f,
                 &Nat::small(120),
                 Nat::small(0),

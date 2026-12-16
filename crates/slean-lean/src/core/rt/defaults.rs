@@ -103,7 +103,7 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
             )
         })
     });
-    let key = lean_calls::lean::meta::basic::to_key(&config);
+    let key = crate::meta::basic_state::exports::config_to_key(&config);
     Context::mk(
         ConfigWithKey::mk(config, key),
         false,

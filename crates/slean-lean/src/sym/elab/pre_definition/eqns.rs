@@ -29,10 +29,7 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
     with_context(m, mvar_id, |m| {
         let thm = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), false)?;
         let Some(unfold_thm) = thm.get().cloned() else {
-            return lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(
-                m,
-                mvar_id.clone(),
-            );
+            return crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id.clone());
         };
         let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
@@ -844,10 +841,9 @@ fn mk_eqn_types_go(
     }
     let ty = get_type_prime(m, &g)?;
     if should_use_simp_match(m, &ty)? {
-        if let Some(g) =
-            lean_calls::lean::elab::pre_definition::eqns_utils::simp_match_q(m, g.clone())?
-                .get()
-                .cloned()
+        if let Some(g) = crate::elab::pre_definition::eqns_utils::simp_match_q(m, g.clone())?
+            .get()
+            .cloned()
         {
             return mk_eqn_types_go(m, decl_names, g, out);
         }

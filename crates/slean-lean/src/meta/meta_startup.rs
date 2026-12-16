@@ -192,7 +192,7 @@ pub fn init_fn_meta_is_level_def_eq()
 /// `builtin_initialize … ← registerSimpAttr `method_specs_simp` (Lean.Meta.MethodSpecs): its `initFn`.
 pub fn init_fn_method_specs_simp_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+    crate::simp::attr::exports::register_simp_attr(
         lean_obj::Shared::new(crate::core::rt::names::name(&["method_specs_simp"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(
             "simp lemma used to post-process the theorem created by `@[method_specs]`.",
@@ -289,7 +289,7 @@ fn ctor_idx_hinj_reserved_name_predicate_ref(
     match str_parts(n) {
         Some((p, s)) if s == "hinj" => {
             use lean_types::OptionApi as _;
-            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(
+            crate::meta_match::constructions::ctor_idx::exports::is_ctor_idx_core_q(
                 env.clone(),
                 p.clone(),
             )
@@ -502,7 +502,7 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
         }
         let env = crate::core::rt::core_m::CoreOps::env(c);
         let Some(ind) =
-            lean_calls::lean::meta::constructions::ctor_idx::is_ctor_idx_core_q(env, p.clone())
+            crate::meta_match::constructions::ctor_idx::exports::is_ctor_idx_core_q(env, p.clone())
                 .get()
                 .cloned()
         else {
@@ -1467,7 +1467,7 @@ pub fn init_fn_instance_attr_doc() -> Result<(), lean_types::init::system::io_er
         1841422150,
         2,
     );
-    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+    crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         lean_obj::Shared::new(n).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_INSTANCE_ATTR_DOC)).into_inner(),
     )

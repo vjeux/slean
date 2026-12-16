@@ -47,7 +47,7 @@ fn pre_def_bang(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
         Some(p) => p.clone(),
         None => panic_default(
             "Error: index out of bounds",
-            lean_calls::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
+            crate::lean_globals::lean::elab::pre_definition::basic::INST_INHABITED_PRE_DEFINITION
                 .get()
                 .default()
                 .clone(),
@@ -118,7 +118,7 @@ pub fn pack_mutual(
         )?;
         let ty = mk_forall_fvars(m, &ys, ty)?;
         let pre_def_new = first.clone().with_decl_name(new_fn.clone()).with_type(ty);
-        lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+        crate::elab::pre_definition::basic::add_as_axiom(
             m,
             slean_version::if_else_ge_4_37!({ pre_def_new.clone() } else { &pre_def_new }),
         )?;
@@ -207,7 +207,7 @@ pub fn pre_defs_from_unary_non_rec(
             .fold(lean_types::List::nil(), |l, n| {
                 lean_types::List::cons(lean_types::lean::level::Level::param(n.clone()), l)
             });
-        lean_calls::lean::elab::pre_definition::basic::add_as_axiom(
+        crate::elab::pre_definition::basic::add_as_axiom(
             m,
             slean_version::if_else_ge_4_37!({ (*unary).clone() } else { unary }),
         )?;

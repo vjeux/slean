@@ -1399,7 +1399,7 @@ pub fn pp_hard_line_unless_ungrouped_formatter(m: &mut FormatterM<'_>) -> FResul
         push_line(m)
     } else {
         // `ppLine.formatter`, through its symbol (generated with the parser modules' formatters)
-        lean_calls::lean::parser::extra::pp_line_formatter(m)?;
+        crate::grammar::gen_pp::extra::lean_pp_line_formatter(m)?;
         unit()
     }
 }
@@ -1606,11 +1606,11 @@ fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::Mona
 /// `OneLine.pretty f width`: `Std.Format.prettyM f width` in `OneLine.M` from `{}`, the final
 /// line with the open tags closed.
 pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
-    let m: Obj = lean_calls::init::data::format::basic::pretty_m(
+    let m: Obj = slean_init::core_data::init::data::format::basic::pretty_m(
         f,
         width.clone(),
         Nat::small(0),
-        lean_calls::init::prelude::e_state_m_inst_monad(),
+        slean_init::core_data::init::prelude::e_state_m_inst_monad(),
         one_line_monad_pretty_format(),
     );
     let init = one_line_mk_state(Format::nil(), Nat::small(0), lean_types::List::nil());

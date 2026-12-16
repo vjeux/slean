@@ -324,7 +324,7 @@ fn suggestion_terms(t: &mut TacticM<'_>) -> TacticResult<Vec<Syntax>> {
         lean_types::Option::none(),
     );
     let suggestions =
-        lean_calls::lean::library_suggestions::basic::select(t.inner_mut().inner_mut(), g, c)?;
+        crate::server::library_suggestions::basic::select(t.inner_mut().inner_mut(), g, c)?;
     let mut out = Vec::new();
     for s in suggestions.iter() {
         let m = t.inner_mut().inner_mut();

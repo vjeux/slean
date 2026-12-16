@@ -8,7 +8,6 @@ use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt;
 use lean_types::lean::declaration::{
     ConstantInfo, ConstantInfoView, ConstructorVal, QuotVal, RecursorRule, RecursorVal,
@@ -988,7 +987,7 @@ pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcher
     let args = e.get_app_args();
     let num_params = nat_usize(info.num_params());
     let num_discrs = nat_usize(info.num_discrs());
-    let num_alts = lc::meta::r#match::matcher_info::num_alts(&info)
+    let num_alts = crate::meta_match::match_::matcher_info::exports::num_alts(&info)
         .to_small()
         .unwrap_or(usize::MAX);
     let prefix_sz = num_params + 1 + num_discrs;
@@ -1743,7 +1742,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     let Some(r) = r else {
                         return Ok(None);
                     };
-                    let Some(rec_arg_pos) = lc::meta::whnf::get_structural_rec_arg_pos_q(
+                    let Some(rec_arg_pos) = crate::sym::elab::pre_definition::structural::eqns::entry_get_structural_rec_arg_pos_imp_q(
                         m.inner_mut(),
                         f_name.clone(),
                     )?
@@ -1970,7 +1969,7 @@ fn reduce_pow(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>>
         m!(nat_str(&a), " ^ ", nat_str(&b))
     })?;
     Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
-        lean_calls::init::prelude::pow(&a, &b),
+        slean_rt_std::nat::pow(&a, &b),
     )))
 }
 

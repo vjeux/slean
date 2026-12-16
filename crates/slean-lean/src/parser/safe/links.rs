@@ -179,7 +179,9 @@ pub fn validate_builtin_doc_string(doc: &str) -> Result<(), String> {
     }
     let mut msg = String::from("Errors in builtin documentation comment:\n");
     for ((b, e), m) in errs {
-        let quoted = lean_calls::init::data::repr::string_quote(lean_obj::LString::new(&doc[b..e]));
+        let quoted = slean_init::core_data::init::data::repr::string_quote(lean_obj::LString::new(
+            &doc[b..e],
+        ));
         msg.push_str(&format!(" * {}:\n    {m}\n", quoted.as_str()));
     }
     Err(msg)
@@ -236,7 +238,7 @@ pub mod entries {
     ) -> Result<Obj, lean_types::init::system::io_error::Error> {
         super::validate_builtin_doc_string(doc.as_str())
             .map(|()| Obj::boxed(0))
-            .map_err(|m| lean_calls::init::system::io_error::user_error(LString::new(&m)))
+            .map_err(|m| slean_init::system::init::system::io_error::user_error(LString::new(&m)))
     }
 }
 
@@ -275,7 +277,7 @@ pub fn domain_map_insert_many_loop(pairs: &lean_obj::Obj, m: lean_obj::Obj) -> l
     use lean_obj::Value as _;
     use lean_types::ListApi as _;
     let beq = domain_map_imports::string_dec_eq().into_obj();
-    let hashable = lean_calls::init::prelude::INST_HASHABLE_STRING
+    let hashable = slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
         .get()
         .clone()
         .into_obj();

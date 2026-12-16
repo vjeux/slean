@@ -508,9 +508,10 @@ pub mod exports {
                 let vs_fmt = if vs.is_empty() {
                     Format::nil()
                 } else {
-                    let arr = lean_calls::init::data::format::instances::inst_to_format_array::<Obj>(
-                        Value::from_obj(tofmt.clone()),
-                    );
+                    let arr =
+                        slean_init::core_data::init::data::format::instances::inst_to_format_array(
+                            Value::from_obj(tofmt.clone()),
+                        );
                     let f = lean_obj::closure::Closure::from_obj(arr.into_obj())
                         .apply1(vs.clone().into_obj());
                     Format::append(text(" "), Format::from_obj(f))

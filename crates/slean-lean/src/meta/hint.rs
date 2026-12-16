@@ -476,10 +476,10 @@ pub fn mk_suggestions_message(
                 vec![(Action::Insert, s.as_str().to_string())]
             }
             None => {
-                let contents = lean_calls::init::data::string::basic::raw_extract(
+                let contents = slean_rt_std::string::utf8_extract(
                     &source(),
-                    range.start(),
-                    range.stop(),
+                    ::lean_obj::retype_ref(range.start()),
+                    ::lean_obj::retype_ref(range.stop()),
                 );
                 readable_diff(
                     contents.as_str(),
@@ -496,18 +496,18 @@ pub fn mk_suggestions_message(
         {
             let src = source();
             if preview.start().byte_idx() < range.start().byte_idx() {
-                let pre = lean_calls::init::data::string::basic::raw_extract(
+                let pre = slean_rt_std::string::utf8_extract(
                     &src,
-                    preview.start(),
-                    range.start(),
+                    ::lean_obj::retype_ref(preview.start()),
+                    ::lean_obj::retype_ref(range.start()),
                 );
                 edits.insert(0, (Action::Skip, pre.as_str().to_string()));
             }
             if range.stop().byte_idx() < preview.stop().byte_idx() {
-                let post = lean_calls::init::data::string::basic::raw_extract(
+                let post = slean_rt_std::string::utf8_extract(
                     &src,
-                    range.stop(),
-                    preview.stop(),
+                    ::lean_obj::retype_ref(range.stop()),
+                    ::lean_obj::retype_ref(preview.stop()),
                 );
                 edits.push((Action::Skip, post.as_str().to_string()));
             }

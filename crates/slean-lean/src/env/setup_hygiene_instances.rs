@@ -32,7 +32,10 @@ pub fn inst_to_string_import_lam_0(imp: Obj) -> Obj {
     if imp.import_all() {
         s.push_str("all ");
     }
-    let module = lean_calls::init::data::to_string::name::to_string(imp.module().clone(), true);
+    let module = slean_init::core_data::init::data::to_string::name::name_to_string(
+        imp.module().clone(),
+        true,
+    );
     s.push_str(module.as_str());
     LString::new(&s).into_obj()
 }

@@ -12,7 +12,6 @@ use crate::meta_match::match_::matcher_info::{
 use crate::meta_match::match_::named_patterns::{is_named_pattern, unfold_named_pattern};
 use crate::meta_match::match_::simp_h::simp_h_q;
 use crate::meta_match::util::*;
-use lean_calls::lean::meta::tactic as tac;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
@@ -208,7 +207,7 @@ fn prove_cond_eq_thm_go(
                     m,
                     |m| {
                         let cfg = Config::mk(true, true, Nat::small(16), true);
-                        tac::contradiction::contradiction(m, mv.clone(), cfg).map(|_| Vec::new())
+                        crate::tactic::meta::tactic::contradiction::exports::contradiction(m, mv.clone(), cfg).map(|_| Vec::new())
                     },
                     |m| {
                         or_else(
@@ -217,7 +216,7 @@ fn prove_cond_eq_thm_go(
                             |m| {
                                 or_else(
                                     m,
-                                    |m| Ok(vec_of_array(&tac::cases_on_stuck_lhs::cases_on_stuck_lhs(m, mv.clone())?)),
+                                    |m| Ok(vec_of_array(&crate::tactic::meta::tactic::cases_on_stuck_lhs::exports::cases_on_stuck_lhs(m, mv.clone())?)),
                                     |m| {
                                         or_else(
                                             m,
@@ -255,7 +254,12 @@ fn prove_cond_eq_thm_go_rest(
     or_else(
         m,
         |m| {
-            let mvar_id2 = tac::split_if::simp_if_target(m, mv.clone(), true, true)?;
+            let mvar_id2 = crate::tactic::meta::tactic::split_if::exports::simp_if_target(
+                m,
+                mv.clone(),
+                true,
+                true,
+            )?;
             if mvar_id2 == *mv {
                 return throw_error(m, m!("simpIf failed"));
             }
@@ -264,7 +268,7 @@ fn prove_cond_eq_thm_go_rest(
         |m| {
             or_else(
                 m,
-                |m| match tac::split_if::split_if_target_q(
+                |m| match crate::tactic::meta::tactic::split_if::exports::split_if_target_q(
                     m,
                     mv.clone(),
                     lean_types::Option::none(),

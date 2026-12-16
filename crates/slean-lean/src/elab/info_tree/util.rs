@@ -696,7 +696,7 @@ pub fn find_markdown_doc_string_q(
     let cold = m.inner().ctx().to_cold().clone();
     let ns = cold.curr_namespace().clone();
     let open_decls = cold.open_decls().clone();
-    let r = lean_calls::lean::doc_string::find_doc_string_q(
+    let r = crate::doc::doc_string::find_doc_string_q(
         env,
         n,
         include_builtin,

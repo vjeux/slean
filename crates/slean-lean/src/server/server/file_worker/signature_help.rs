@@ -33,8 +33,11 @@ pub fn is_position_in_line_comment(text: FileMap, pos: &PosRaw) -> bool {
     let line_start = crate::data::data::position::line_start(&text, &line);
     let line_end =
         crate::data::data::position::line_start(&text, &line.clone().add(&Nat::small(1)));
-    let line_text =
-        lean_calls::init::data::string::basic::raw_extract(text.source(), &line_start, &line_end);
+    let line_text = slean_rt_std::string::utf8_extract(
+        text.source(),
+        ::lean_obj::retype_ref(&line_start),
+        ::lean_obj::retype_ref(&line_end),
+    );
     let Some(comment) = line_comment_position_q(line_text).get().cloned() else {
         return false;
     };

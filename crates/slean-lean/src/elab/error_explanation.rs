@@ -589,7 +589,7 @@ fn lift_expand_named_error_macro(
         .inner()
         .inner()
         .with_state(|st| st.next_macro_scope().clone());
-    let methods = lean_calls::init::prelude::INST_INHABITED_METHODS_DEFAULT
+    let methods = slean_init::lean_globals::init::prelude::INST_INHABITED_METHODS_DEFAULT
         .get()
         .clone()
         .into_obj();

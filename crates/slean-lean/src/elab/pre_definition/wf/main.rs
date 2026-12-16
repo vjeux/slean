@@ -148,7 +148,7 @@ pub fn wf_recursion(
         let mut var_namess = Vec::with_capacity(pre_defs.len());
         for (i, p) in pre_defs.iter().enumerate() {
             var_namess.push(
-                lean_calls::lean::elab::pre_definition::wf::pack_mutual::varying_var_names(
+                crate::sym::elab::pre_definition::wf::pack_mutual::entry_varying_var_names(
                     m.inner_mut(),
                     fixed_param_perms.clone(),
                     Nat::from_u64(i as u64),
@@ -179,7 +179,7 @@ pub fn wf_recursion(
             )?;
             unfolded.push(p.clone().with_value(value));
         }
-        let unary_pre_def = lean_calls::lean::elab::pre_definition::wf::pack_mutual::pack_mutual(
+        let unary_pre_def = crate::sym::elab::pre_definition::wf::pack_mutual::entry_pack_mutual(
             m.inner_mut(),
             fixed_param_perms.clone(),
             args_packer.clone(),
@@ -197,7 +197,7 @@ pub fn wf_recursion(
     })?;
     let (unary_pre_def_processed, wf_preprocess_proof) = without_modifying_env(m, |m| {
         crate::elab::pre_definition::basic::add_as_axiom(m.inner_mut(), &unary_pre_def)?;
-        let result = lean_calls::lean::elab::pre_definition::wf::preprocess::wf_preprocess(
+        let result = crate::sym::elab::pre_definition::wf::preprocess::preprocess(
             m.inner_mut(),
             unary_pre_def.value().clone(),
         )?;
@@ -217,7 +217,7 @@ pub fn wf_recursion(
     let wf = match term_measures_q {
         Some(tms) => tms,
         None => without_exporting(m, |m| {
-            lean_calls::lean::elab::pre_definition::wf::guess_lex::guess_lex(
+            crate::sym::elab::pre_definition::wf::guess_lex::guess_lex(
                 m.inner_mut(),
                 pre_defs.clone(),
                 unary_pre_def_processed.clone(),
@@ -266,7 +266,7 @@ pub fn wf_recursion(
                 .map_err(Value::into_obj)
             })
         };
-        lean_calls::lean::elab::pre_definition::wf::rel::elab_wf_rel::<PreDefinition>(
+        ::lean_obj::retype_result(crate::sym::elab::pre_definition::wf::rel::elab_wf_rel(
             m,
             decl_names(&pre_defs),
             unary_pre_def.decl_name().clone(),
@@ -276,7 +276,7 @@ pub fn wf_recursion(
             packed_arg_type,
             wf,
             k.into_obj(),
-        )
+        ))
     })?;
     trace_wf(m, || {
         msg_cat(vec![
@@ -287,7 +287,7 @@ pub fn wf_recursion(
         ])
     })?;
     let pre_defs_nonrec =
-        lean_calls::lean::elab::pre_definition::wf::pack_mutual::pre_defs_from_unary_non_rec(
+        crate::sym::elab::pre_definition::wf::pack_mutual::entry_pre_defs_from_unary_non_rec(
             m.inner_mut(),
             fixed_param_perms.clone(),
             args_packer.clone(),
@@ -315,7 +315,7 @@ pub fn wf_recursion(
     }
     let pre_defs = LArray::from_vec(cleaned);
     let non_rec_name = pre_def_non_rec.decl_name().clone();
-    lean_calls::lean::elab::pre_definition::wf::eqns::register_eqns_info(
+    crate::sym::elab::pre_definition::wf::eqns::entry_register_eqns_info(
         m.inner_mut(),
         pre_defs.clone(),
         non_rec_name.clone(),
@@ -327,7 +327,7 @@ pub fn wf_recursion(
         unary_pre_def.decl_name().clone(),
     )?;
     if !crate::meta::infer_type::exports::is_prop(m.inner_mut(), unary_pre_def.r#type().clone())? {
-        lean_calls::lean::elab::pre_definition::wf::unfold::mk_unfold_eq(
+        crate::sym::elab::pre_definition::wf::unfold::mk_unfold_eq(
             m.inner_mut(),
             unary_pre_def.clone(),
             non_rec_name.clone(),
@@ -344,7 +344,7 @@ pub fn wf_recursion(
         if crate::meta::infer_type::exports::is_prop(m.inner_mut(), p.r#type().clone())? {
             continue;
         }
-        lean_calls::lean::elab::pre_definition::wf::unfold::mk_binary_unfold_eq(
+        crate::sym::elab::pre_definition::wf::unfold::mk_binary_unfold_eq(
             m.inner_mut(),
             p.clone(),
             non_rec_name.clone(),

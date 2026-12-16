@@ -204,7 +204,7 @@ fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVa
                     crate::meta::meta_tactic::subst::exports::subst_vars(m, mvar_id.clone())?;
                 if mvar_id2 == mvar_id {
                     let cfg = Config::mk(true, true, Nat::small(16), false);
-                    if lean_calls::lean::meta::tactic::contradiction::contradiction_core(
+                    if crate::tactic::meta::tactic::contradiction::exports::contradiction_core(
                         m,
                         mvar_id.clone(),
                         cfg,

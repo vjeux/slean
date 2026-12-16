@@ -54,7 +54,7 @@ fn user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
 }
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -159,7 +159,7 @@ impl Replay<'_> {
             Err(ex) => Err(user_error(format!(
                 "while replaying declaration '{}':\n{}",
                 name_string(name),
-                lean_calls::init::system::io_error::to_string(ex).as_str()
+                slean_init::system::init::system::io_error::to_string(ex).as_str()
             ))),
         }
     }

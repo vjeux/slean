@@ -64,7 +64,7 @@ pub fn to_result(l: &Level, mvars: bool, l_index: &Obj) -> PResult {
                 // `n.name.replacePrefix `_uniq (Name.mkSimple "?_mvar")`
                 None => {
                     use lean_types::lean::level::LevelMVarIdApi as _;
-                    let n = lean_calls::init::meta::defs::replace_prefix(
+                    let n = slean_init::core_data::init::meta::defs::name_replace_prefix(
                         a0.name().clone(),
                         &name(&["_uniq"]),
                         &name(&["?_mvar"]),
@@ -88,9 +88,10 @@ fn atom(val: &str) -> Syntax {
 
 /// `Syntax.mkNumLit (toString n)` (`quote n`).
 fn num_lit(n: &Nat) -> Syntax {
-    let digits = lean_calls::init::data::repr::repr_fast(n.clone());
+    let digits = slean_init::core_data::init::data::repr::nat_repr_fast(n.clone());
     Syntax::from_obj(
-        lean_calls::init::meta::defs::mk_num_lit(digits, SourceInfo::none()).into_obj(),
+        slean_init::core_data::init::meta::defs::syntax_mk_num_lit(digits, SourceInfo::none())
+            .into_obj(),
     )
 }
 
@@ -100,7 +101,7 @@ pub fn result_quote(r: &PResult, prec: &Nat) -> Syntax {
     let s = match r.view() {
         ResultView::Leaf { a0 } => {
             return Syntax::from_obj(
-                lean_calls::init::meta::defs::lean_mk_ident(a0.clone()).into_obj(),
+                slean_init::core_data::init::meta::defs::mk_ident(a0.clone()).into_obj(),
             );
         }
         ResultView::Num { a0 } => return num_lit(a0),
@@ -201,7 +202,7 @@ pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::
     };
     match r.view() {
         ResultView::Leaf { a0 } => Format::text(
-            lean_calls::init::data::to_string::name::to_string(a0.clone(), true),
+            slean_init::core_data::init::data::to_string::name::name_to_string(a0.clone(), true),
         ),
         ResultView::Num { a0 } => t(&a0.to_string()),
         ResultView::Offset { a0, a1 } if a1.to_u64() == Some(0) => result_format(a0, top),
@@ -269,9 +270,9 @@ pub mod instance_lambdas {
     /// `instToString._lam_1 lIndex? u`: `Format.pretty (format u)` at the default width, indent
     /// 0 and column 0 (Level.lean:508).
     pub fn inst_to_string_lam_1(l_index: Obj, u: Obj) -> Obj {
-        lean_calls::init::data::format::basic::pretty(
+        slean_init::core_data::init::data::format::basic::pretty(
             super::format_entries::level_format(Level::from_obj(u), true, l_index),
-            lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+            slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
             Nat::small(0),
             Nat::small(0),
         )
@@ -301,7 +302,7 @@ pub mod instance_lambdas {
         if data_has_param(v) {
             r.push_str(" (hasParam := true)");
         }
-        lean_calls::init::data::repr::add_app_paren(
+        slean_init::core_data::init::data::repr::repr_add_app_paren(
             Format::text(LString::new(&r)),
             Nat::cast_ref(prec),
         )

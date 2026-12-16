@@ -878,7 +878,7 @@ pub fn term_record_indirect_mod_use(
 pub fn is_mutual_inductive(m: &mut CommandM<'_>, stx: &Syntax) -> bool {
     use lean_types::lean::elab::command::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    let attr = lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get();
+    let attr = crate::lean_globals::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR.get();
     crate::elab::quot::args(&crate::elab::quot::arg(stx, 1))
         .iter()
         .all(|elem| {

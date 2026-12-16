@@ -172,7 +172,7 @@ fn same_scopes(
         return false;
     }
     let syn = |x: &lean_types::init::prelude::TSyntax, y: &lean_types::init::prelude::TSyntax| {
-        lean_calls::init::meta::defs::struct_eq(x.raw(), y.raw())
+        slean_init::core_data::init::meta::defs::syntax_struct_eq(x.raw(), y.raw())
     };
     a.iter().zip(b.iter()).all(|(x, y)| {
         same(x.header().as_obj(), y.header().as_obj())
@@ -549,8 +549,9 @@ lean_obj::import! {
 /// text without leading and trailing whitespace and comments, trimmed, as a `UInt32`.
 pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
     let stx = cmd.stx();
-    let start = byte_pos(lean_calls::init::prelude::syntax_get_pos_q(stx, false).get()?);
-    let end = byte_pos(lean_calls::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
+    let start = byte_pos(slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false).get()?);
+    let end =
+        byte_pos(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
     let s = text
         .get(start..end)?
         .trim_matches(|c: char| c.is_ascii_whitespace());
@@ -1102,7 +1103,7 @@ pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
 }
 
 fn name_str(n: &Name) -> String {
-    lean_calls::init::meta::defs::to_string(n.clone(), false)
+    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
         .as_str()
         .to_string()
 }

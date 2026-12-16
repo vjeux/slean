@@ -167,7 +167,7 @@ pub fn set_config_option(opts: Options, arg: LString) -> IoResult<Options> {
     let val = LString::new(&s[pos + 1..]);
     let decls = opts_api::get_option_decls()?;
     match crate::data::data::name_map::basic::name_map_find_q(&decls, &name).get() {
-        Some(decl) => lean_calls::lean::language::lean::set_option(
+        Some(decl) => crate::elab::language::lean::main::set_option(
             opts,
             Value::from_obj(decl.clone()),
             name,
@@ -312,7 +312,7 @@ fn uint32_size() -> Nat {
 
 /// `USize.size`: `2 ^ System.Platform.numBits`.
 fn usize_size() -> Nat {
-    lean_calls::init::prelude::pow(
+    slean_rt_std::nat::pow(
         &Nat::small(2),
         slean_init::lean_globals::init::prelude::NUM_BITS.get(),
     )
@@ -421,7 +421,7 @@ fn process_core(
         'r' => {
             // can't get IR if it's postponed
             let lean_opts = set_bool_option(
-                lean_calls::lean::compiler::options::POSTPONE_COMPILE.get(),
+                crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
                 opts.lean_opts().clone(),
                 false,
             );
@@ -759,10 +759,10 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         ShellComponent::Frontend => {}
         ShellComponent::Watchdog => {
             let fwd = lean_types::List::from_vec(opts.forwarded_args().iter().cloned().collect());
-            return lean_calls::lean::server::watchdog::watchdog_main(fwd);
+            return crate::server::server::watchdog::watchdog_main(fwd);
         }
         ShellComponent::Worker => {
-            return lean_calls::lean::server::file_worker::worker_main(opts.lean_opts().clone());
+            return crate::server::server::file_worker::worker_main(opts.lean_opts().clone());
         }
     }
     if opts.only_deps() && opts.deps_json() {
@@ -773,7 +773,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         } else {
             LArray::from_vec(args.iter().cloned().collect())
         };
-        lean_calls::lean::elab::parse_imports_fast::print_imports_json(fns)?;
+        crate::elab::parse_imports_fast::print_imports_json(fns)?;
         return Ok(0);
     }
     let all: Vec<LString> = args.iter().cloned().collect();
@@ -807,11 +807,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice(),
     ));
     if opts.only_deps() {
-        lean_calls::lean::elab::import::print_imports(contents, some(file_name))?;
+        crate::elab::import::print_imports(contents, some(file_name))?;
         return Ok(0);
     }
     if opts.only_src_deps() {
-        lean_calls::lean::elab::import::print_import_srcs(contents, some(file_name))?;
+        crate::elab::import::print_import_srcs(contents, some(file_name))?;
         return Ok(0);
     }
     // Quick and dirty `#lang` support
@@ -854,7 +854,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         },
         (None, None) => Name::str(Name::anonymous(), LString::new("_stdin")),
     };
-    let env_q = lean_calls::lean::elab::frontend::run_frontend(
+    let env_q = crate::elab::frontend::run_frontend(
         contents,
         opts.lean_opts().clone(),
         file_name.clone(),
@@ -888,7 +888,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                     let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
                         let main_module_name = main_module_name.clone();
                         move |m, _| {
-                            lean_calls::lean::compiler::lcnf::emit_c::emit_c(
+                            crate::compiler::lcnf::impure::emit_c::emit_c(
                                 m,
                                 main_module_name.clone(),
                             )
@@ -902,7 +902,9 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                     let r = r.and_then(|data| {
                         lean_calls::init::system::io::write(
                             &out,
-                            &lean_calls::init::prelude::string_to_byte_array(data),
+                            ::lean_obj::retype_ref(
+                                &lean_calls::init::prelude::string_to_byte_array(data),
+                            ),
                         )
                     });
                     lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))

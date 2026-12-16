@@ -384,7 +384,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         )?;
         // `liftMetaFinishingTactic fun g => do …`
         crate::tactic::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
-            let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+            let params = crate::grind::main_driver::exports::mk_default_params(
                 m,
                 default_grind_config(),
             )?;
@@ -401,7 +401,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     .map_err(Value::into_obj)
                 },
             );
-            lean_calls::lean::meta::tactic::grind::main::run::<Obj>(
+            crate::grind::main_run::entry_grind_m_run(
                 m,
                 x.into_obj(),
                 params,
@@ -434,7 +434,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let types =
         crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+    let params = crate::grind::main_driver::exports::mk_default_params(
         meta(t),
         default_grind_config(),
     )?;
@@ -475,12 +475,12 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         },
     );
     let res: lean_types::Prod<lean_types::Boxed<bool>, PreProcessState> =
-        lean_calls::lean::meta::tactic::grind::main::run(
+        ::lean_obj::retype(crate::grind::main_run::entry_grind_m_run(
             meta(t),
             x.into_obj(),
             params,
             lean_types::Option::none(),
-        )?;
+        )?);
     let state = res.snd().clone();
     let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
     if crate::tactic::meta::tactic::util::is_assigned(meta(t), &goal) {
@@ -750,14 +750,14 @@ fn bv_check_warn(
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         m.inner_mut(),
         tk.clone(),
         s,
         lean_types::Option::some(ref_),
         LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         crate::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())
@@ -807,7 +807,7 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     ));
     let ctx = bv_check_mk_context(t.inner_mut(), FilePath::mk(lrat), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+    let params = crate::grind::main_driver::exports::mk_default_params(
         meta(t),
         default_grind_config(),
     )?;
@@ -846,7 +846,7 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
             .map_err(Value::into_obj)
         },
     );
-    lean_calls::lean::meta::tactic::grind::main::run::<Obj>(
+    crate::grind::main_run::entry_grind_m_run(
         meta(t),
         x.into_obj(),
         params,
@@ -1264,7 +1264,7 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     )?;
     let ctx = bv_trace_mk_context(t.inner_mut(), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params = lean_calls::lean::meta::tactic::grind::main::mk_default_params(
+    let params = crate::grind::main_driver::exports::mk_default_params(
         meta(t),
         default_grind_config(),
     )?;
@@ -1297,7 +1297,7 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
             .map_err(Value::into_obj)
         },
     );
-    lean_calls::lean::meta::tactic::grind::main::run::<Obj>(
+    crate::grind::main_run::entry_grind_m_run(
         meta(t),
         x.into_obj(),
         params,
@@ -1394,14 +1394,14 @@ fn bv_trace_run(
         lean_types::Option::none(),
         lean_types::Option::none(),
     );
-    lean_calls::lean::meta::tactic::try_this::add_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
         g.inner_mut().inner_mut().inner_mut().inner_mut(),
         tk.clone(),
         s,
         lean_types::Option::some(ref_),
         LString::new("Try this:"),
         lean_types::Option::none(),
-        4,
+        lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
         crate::lean_globals::lean::message::NIL.get().clone(),
     )?;
     Ok(())

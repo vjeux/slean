@@ -3125,10 +3125,11 @@ pub fn elab_mutual_def_process_deriving(
             continue;
         };
         for class_stx in class_stxs.iter() {
-            let dview = lean_calls::lean::elab::deriving::basic::of_syntax(
-                m.inner_mut().inner_mut(),
-                lean_types::init::prelude::TSyntax::from_obj(class_stx.clone().into_obj()),
-            )?;
+            let dview =
+                crate::tactic::elab::deriving::basic::exports::deriving_class_view_of_syntax(
+                    m.inner_mut().inner_mut(),
+                    lean_types::init::prelude::TSyntax::from_obj(class_stx.clone().into_obj()),
+                )?;
             let decl_name = {
                 use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
                 header.to_def_view_elab_header_data().decl_name().clone()
@@ -3170,7 +3171,7 @@ pub fn elab_mutual_def_process_deriving(
                                 ),
                                 &xs,
                             );
-                            lean_calls::lean::elab::deriving::basic::process_def_deriving(
+                            crate::tactic::elab::deriving::basic::exports::process_def_deriving(
                                 m,
                                 dview.clone(),
                                 decl,
@@ -3765,7 +3766,7 @@ fn fill_holes_run(
                     lean_types::monad::TacticFamily,
                 >(0, move |t, _| {
                     (|| -> Result<()> {
-                        lean_calls::lean::elab::tactic::basic::set_goals(
+                        crate::tactic::elab::tactic::basic::exports::set_goals(
                             t,
                             List::from_vec(gl.iter().cloned().collect()),
                         )?;
@@ -3785,11 +3786,14 @@ fn fill_holes_run(
                     .map_err(|e| e.into_obj())
                 });
                 let first = goals2.get(0).cloned().expect("a goal");
-                let remaining =
-                    lean_calls::lean::elab::tactic::basic::run(m, first, tac.into_obj())?;
+                let remaining = crate::tactic::elab::tactic::basic::exports::tactic_run(
+                    m,
+                    first,
+                    tac.into_obj(),
+                )?;
                 // complain if any goals remain
                 if remaining.iter().next().is_some() {
-                    lean_calls::lean::elab::tactic::basic::report_unsolved_goals(
+                    crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
                         m.inner_mut(),
                         remaining,
                     )?;

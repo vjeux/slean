@@ -159,7 +159,7 @@ fn num_args(stx: &Syntax) -> usize {
 }
 /// `stx.isOfKind k`: a node's kind (`missing`, atoms and identifiers have their own kinds).
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
-    lean_calls::init::prelude::is_of_kind(stx.clone(), k)
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
 }
 fn get_id(stx: &Syntax) -> Name {
     match stx.view() {
@@ -1119,8 +1119,11 @@ pub fn as_node(stx: &Syntax) -> lean_types::init::prelude::Subtype<Syntax, Obj> 
 fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
     use lean_calls::init::data::format::basic::{DEF_WIDTH, pretty};
     let show = |s: &Syntax| {
-        let f =
-            lean_calls::init::data::format::syntax::format_stx(s.clone(), LOption::none(), true);
+        let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+            s.clone(),
+            LOption::none(),
+            true,
+        );
         pretty(f, DEF_WIDTH.get(), Nat::small(0), Nat::small(0))
     };
     let msg = LString::new(&format!(
@@ -1278,7 +1281,7 @@ fn n_fields_of(n: &LOption<Nat>) -> Option<usize> {
 /// Lean's `unreachable!` in the `Lean.Syntax` declaration `decl` at `line:col`: the message, then
 /// `default`.
 fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T) -> T {
-    let m = lean_calls::init::util::mk_panic_message_with_decl(
+    let m = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.Syntax"),
         &LString::new(decl),
         Nat::small(line),
@@ -1337,7 +1340,10 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
         name_comps(&val, k)
             .into_iter()
             .map(|n| {
-                let s = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    n.clone(),
+                    true,
+                );
                 let len = s.as_str().len();
                 Syntax::ident(info.clone(), sub(&s, 0, len), n, List::nil())
             })

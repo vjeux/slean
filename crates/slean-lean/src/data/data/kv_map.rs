@@ -259,12 +259,12 @@ pub fn data_value_str(v: DataValue) -> LString {
         DataValueView::OfString { v } => v.clone(),
         DataValueView::OfBool { v } => LString::new(if v { "true" } else { "false" }),
         DataValueView::OfName { v } => {
-            lean_calls::init::data::to_string::name::to_string(v.clone(), true)
+            slean_init::core_data::init::data::to_string::name::name_to_string(v.clone(), true)
         }
         DataValueView::OfNat { v } => LString::new(&v.to_string()),
         DataValueView::OfInt { v } => LString::new(&v.to_string()),
         DataValueView::OfSyntax { v } => {
-            let inst = lean_calls::init::data::format::syntax::INST_TO_STRING.get();
+            let inst = slean_init::lean_globals::init::data::format::syntax::INST_TO_STRING.get();
             LString::from_obj(
                 lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(v.clone().into_obj()),
             )
@@ -461,26 +461,30 @@ pub mod instance_lambdas {
     /// syntax through `Syntax.formatStx` (no depth limit, no source info).
     pub fn format_data_value(v: &DataValue) -> Format {
         match v.view() {
-            DataValueView::OfString { v } => {
-                Format::text(lean_calls::init::data::repr::string_quote(v.clone()))
-            }
+            DataValueView::OfString { v } => Format::text(
+                slean_init::core_data::init::data::repr::string_quote(v.clone()),
+            ),
             DataValueView::OfBool { v } => {
                 Format::text(LString::new(if v { "true" } else { "false" }))
             }
             DataValueView::OfName { v } => Format::append(
                 Format::text(LString::new("`")),
-                Format::text(lean_calls::init::data::to_string::name::to_string(
-                    v.clone(),
-                    true,
-                )),
+                Format::text(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(
+                        v.clone(),
+                        true,
+                    ),
+                ),
             ),
             DataValueView::OfNat { v } => Format::text(LString::new(&v.to_string())),
             DataValueView::OfInt { v } => Format::text(LString::new(&v.to_string())),
-            DataValueView::OfSyntax { v } => lean_calls::init::data::format::syntax::format_stx(
-                v.clone(),
-                lean_types::Option::none(),
-                false,
-            ),
+            DataValueView::OfSyntax { v } => {
+                slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+                    v.clone(),
+                    lean_types::Option::none(),
+                    false,
+                )
+            }
         }
     }
 
@@ -493,10 +497,12 @@ pub mod instance_lambdas {
     /// format v`, the name escaped.
     pub fn format_name_data_value(p: &Prod<Name, DataValue>) -> Format {
         use lean_types::ProdApi as _;
-        let n = Format::text(lean_calls::init::data::to_string::name::to_string(
-            p.fst().clone(),
-            true,
-        ));
+        let n = Format::text(
+            slean_init::core_data::init::data::to_string::name::name_to_string(
+                p.fst().clone(),
+                true,
+            ),
+        );
         Format::append(
             Format::append(n, Format::text(LString::new(" := "))),
             format_data_value(p.snd()),
@@ -523,7 +529,7 @@ pub mod instance_lambdas {
             });
         }
         let body = out.unwrap_or_else(Format::nil);
-        lean_calls::init::data::format::basic::sbracket(body)
+        slean_init::core_data::init::data::format::basic::sbracket(body)
     }
 
     /// `KVMap.instToString._lam_0 inst m` (KVMap.lean:75): `toString m.entries`, the list's

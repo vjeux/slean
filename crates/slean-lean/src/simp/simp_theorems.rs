@@ -4,7 +4,6 @@
 //! `SimpTheorems` sets. `mkSimpExt`, `getSimpExtension?` and `Simp.unfoldEvenWithEqns` stay
 //! compiled.
 
-use lean_calls::lean as lc;
 use lean_containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 use lean_obj::{HashEq, LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -935,7 +934,7 @@ pub fn mk_simp_theorem_from_const(
                         decl_name.clone(),
                     )
                 };
-                let aux = lc::meta::tactic::aux_lemma::mk_aux_lemma(
+                let aux = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
                     m,
                     cinfo.level_params().clone(),
                     ty,

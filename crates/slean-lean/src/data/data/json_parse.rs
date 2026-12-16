@@ -312,7 +312,7 @@ impl P<'_> {
         self.ws();
         // v4.36 refuses a key given twice; up to v4.35 the later value replaces the earlier.
         if slean_version::LEAN_MINOR >= 36 && kvs.contains(cmp, &k) {
-            let q = lean_calls::init::data::repr::string_quote(k);
+            let q = slean_init::core_data::init::data::repr::string_quote(k);
             return fail(&format!("duplicate object key {}", q.as_str()));
         }
         self.lookahead(|c| c == ':', ":")?;

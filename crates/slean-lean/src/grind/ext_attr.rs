@@ -21,7 +21,7 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
 
 /// `validateExtAttr declName`: an `[ext]` theorem or a structure.
 pub fn validate_ext_attr(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
-    if lean_calls::lean::meta::tactic::ext::is_ext_theorem(m, decl_name.clone())? {
+    if crate::tactic_meta::meta::tactic::ext::exports::is_ext_theorem(m, decl_name.clone())? {
         return Ok(());
     }
     let env = m.env().clone();

@@ -129,7 +129,7 @@ pub fn determine_lake_path() -> Result<FilePath, IoError> {
     let path = match env("LEAN_SYSROOT") {
         Some(sysroot) => join(&join(sysroot.as_str(), "bin"), "lake"),
         None => {
-            let dir = lean_calls::init::system::io::app_dir()?;
+            let dir = slean_init::system::init::system::io::app_dir()?;
             join(dir.to_string().as_str(), "lake")
         }
     };

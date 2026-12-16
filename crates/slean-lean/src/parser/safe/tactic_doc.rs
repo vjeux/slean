@@ -85,7 +85,7 @@ pub mod entries {
     }
     /// `getTacticExtensionString.indentLine str` (private; its slice copied).
     pub fn indent_line(s: &lean_types::init::data::string::defs::Slice) -> LString {
-        let s = lean_calls::init::data::string::basic::slice_copy(s);
+        let s = slean_init::core_data::init::data::string::basic::string_slice_copy(s);
         LString::new(&super::indent_line(s.as_str()))
     }
 }
@@ -452,7 +452,7 @@ pub mod enumerate_entries {
     }
 
     fn name_string(n: &Name) -> String {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
             .as_str()
             .to_string()
     }

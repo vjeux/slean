@@ -279,7 +279,7 @@ fn eval_log2(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
     let Some(n) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    if n > lean_calls::init::prelude::pow(&Nat::small(2), cfg.max_exponent()) {
+    if n > slean_rt_std::nat::pow(&Nat::small(2), cfg.max_exponent()) {
         return Ok(rfl());
     }
     step_val(
@@ -1183,7 +1183,7 @@ fn eval_bit_vec_to_fin(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     let Some((n, a)) = bvlit(a) else {
         return Ok(rfl());
     };
-    let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
+    let size = slean_rt_std::nat::pow(&Nat::small(2), &n);
     fin_result(d, size, bvn(a))
 }
 

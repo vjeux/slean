@@ -328,7 +328,7 @@ pub mod startup {
                 args.pop().expect("two arguments"),
             );
             crate::meta::discr_tree::basic::insert_key_value(
-                lean_calls::init::prelude::INST_B_EQ
+                slean_init::lean_globals::init::prelude::INST_B_EQ
                     .get()
                     .clone()
                     .into_obj(),

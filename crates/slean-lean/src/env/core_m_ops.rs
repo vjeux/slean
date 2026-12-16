@@ -9,7 +9,6 @@ use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::init::prelude::{
     erase_macro_scopes, has_macro_scopes, lean_add_macro_scope, name_append,
 };
-use lean_calls::lean::util::instantiate_level_params::instantiate_level_params;
 use lean_containers::name::quick_cmp;
 use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};
@@ -533,7 +532,7 @@ pub fn mk_snapshot_q(
     let mut msgs = st.messages().clone();
     if !output.as_str().is_empty() {
         let cold = ctx.to_cold();
-        let p = lean_calls::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
+        let p = slean_init::core_data::init::prelude::syntax_get_pos_q(ctx.r#ref(), false)
             .get()
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
@@ -558,7 +557,7 @@ pub fn mk_snapshot_q(
     {
         return lean_types::Option::none();
     }
-    let diagnostics = lean_calls::lean::language::basic::of_message_log(msgs);
+    let diagnostics = crate::elab::language::basic::of_message_log(msgs);
     let snap = Snapshot::mk(
         desc,
         diagnostics,
@@ -623,7 +622,7 @@ pub fn with_restore_or_save_full(
         let state = p.snd().clone();
         let s = state.to_state().clone();
         m.state().update(|_| s.clone());
-        let _ = lean_calls::init::system::io::add_heartbeats(state.passed_heartbeats());
+        let _ = slean_init::system::init::system::io::add_heartbeats(state.passed_heartbeats());
         return Ok(p.clone());
     }
     let start = lean_calls::init::system::io::get_num_heartbeats();
@@ -765,7 +764,8 @@ use lean_obj::Value as _;
 /// `wrapAsync`'s action (`_lam_0`, given the heartbeats and `act`): `IO.addHeartbeats heartbeats;
 /// act a`.
 pub fn wa_lam_0(m: &mut CoreM<'_>, heartbeats: &Obj, act: Obj, a: Obj) -> Result<Obj, Exception> {
-    let _ = lean_calls::init::system::io::add_heartbeats(lean_obj::Nat::cast_ref(heartbeats));
+    let _ =
+        slean_init::system::init::system::io::add_heartbeats(lean_obj::Nat::cast_ref(heartbeats));
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
         .call(m, vec![a])
         .map_err(Exception::from_obj)
@@ -1190,11 +1190,21 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
 
 /// `toSnapshotTree (default : SnapshotLeaf)`: the tree of a forked action that reports nothing.
 static WANS_EMPTY_TREE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-    use lean_calls::lean::language::basic as lb;
     let leaf = lean_types::lean::language::basic::SnapshotLeaf::from_obj(
-        lb::INST_INHABITED_SNAPSHOT_LEAF.get().clone().into_obj(),
+        crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_LEAF
+            .get()
+            .clone()
+            .into_obj(),
     );
-    lb::to_snapshot_tree(lb::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF.get().clone(), leaf).into_obj()
+    crate::elab::language::basic::to_snapshot_tree(
+        ::lean_obj::retype(
+            crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_SNAPSHOT_LEAF
+                .get()
+                .clone(),
+        ),
+        ::lean_obj::retype(leaf),
+    )
+    .into_obj()
 });
 
 /// `wrapAsyncAsSnapshot`'s closure (`_lam_3`, given the forked function, the context and `desc`;
@@ -1219,7 +1229,7 @@ pub fn wans_lam_3(f: Obj, ctx: &Obj, desc: Obj, a: Obj) -> Obj {
                 None => WANS_EMPTY_TREE.get().clone(),
             }
         }
-        Err(_) => lean_calls::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
+        Err(_) => crate::lean_globals::lean::language::basic::INST_INHABITED_SNAPSHOT_TREE_DEFAULT
             .get()
             .clone()
             .into_obj(),
@@ -1317,7 +1327,7 @@ pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result
             for d in LArray::<Name>::cast_ref(&decls).iter() {
                 let d = d.clone();
                 core_modify_env(m, move |env| {
-                    lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(env, d)
+                    crate::compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, d)
                 });
             }
             if log_errors != 0 { Err(e) } else { Ok(unit()) }
@@ -1419,9 +1429,11 @@ pub fn compile_decls(
     );
     let main_env = res.main_env().clone();
     core_modify_env(m, |_| main_env);
-    let tk = lean_calls::init::system::cancel_token::new();
-    let desc =
-        lean_calls::init::data::to_string::name::to_string(N_COMPILE_DECLS.get().clone(), true);
+    let tk = slean_init::system::init::system::cancel_token::new();
+    let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
+        N_COMPILE_DECLS.get().clone(),
+        true,
+    );
     let check_act = wrap_async_as_snapshot(
         m,
         act.into_obj(),
@@ -1459,7 +1471,7 @@ pub(crate) fn io_error_to_exception(
     use lean_types::lean::core_m::ContextApi;
     use lean_types::lean::exception::ExceptionApi;
     let msg = crate::data::vocab::message_format::string_to_message_data_port(
-        lean_calls::init::system::io_error::to_string(e),
+        slean_init::system::init::system::io_error::to_string(e),
     );
     Exception::error(m.ctx().r#ref().clone(), msg)
 }
@@ -1496,7 +1508,8 @@ pub fn throw_max_heartbeat(
     let at_module = if include {
         format!(
             " at `{}`",
-            lean_calls::init::data::to_string::name::to_string(module_name, true).as_str()
+            slean_init::core_data::init::data::to_string::name::name_to_string(module_name, true)
+                .as_str()
         )
     } else {
         String::new()
@@ -1586,7 +1599,7 @@ pub fn import_m_run_core_m(
     });
     let state = lean_types::compat::core_state_mk(
         ictx.env().clone(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::small(1)),
         NameGenerator::mk(N_UNIQ.get().clone(), Nat::small(1)),
@@ -1637,7 +1650,7 @@ pub fn import_m_run_core_m(
         init_heartbeats,
         crate::env::core_m::get_max_heartbeats(&empty),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         lean_types::Option::none(),
@@ -1671,13 +1684,16 @@ pub fn import_m_run_core_m(
                     match crate::env::internal_exception_id::get_name(id) {
                         Ok(n) => format!(
                             "internal exception {}",
-                            lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                            slean_init::core_data::init::data::to_string::name::name_to_string(
+                                n, true
+                            )
+                            .as_str()
                         ),
                         Err(_) => format!("internal exception #{} (unknown)", id.idx()),
                     }
                 }
             };
-            Err(lean_calls::init::system::io_error::user_error(
+            Err(slean_init::system::init::system::io_error::user_error(
                 lean_obj::LString::new(&msg),
             ))
         }
@@ -1765,12 +1781,13 @@ fn core_exception_to_io_error(e: Obj) -> lean_types::init::system::io_error::Err
         {
             Ok(n) => format!(
                 "internal exception {}",
-                lean_calls::init::data::to_string::name::to_string(n, true).as_str()
+                slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
+                    .as_str()
             ),
             Err(_) => format!("internal exception #{} (unknown)", id.idx()),
         },
     };
-    lean_calls::init::system::io_error::user_error(lean_obj::LString::new(&msg))
+    slean_init::system::init::system::io_error::user_error(lean_obj::LString::new(&msg))
 }
 
 /// `CoreM.toIO x ctx s`: `x` run (`CoreM.run`: the context made consistent, its inherited trace

@@ -1220,11 +1220,15 @@ pub mod getters {
 
     /// `MetadataView.fields`: the contents' separated arguments.
     pub fn metadata_view_fields(v: &MetadataView) -> LArray<TSyntax> {
-        let first = lean_calls::init::prelude::get_arg(v.contents().raw(), &Nat::small(0));
-        let args: Vec<Syntax> = lean_calls::init::meta::defs::get_sep_args(&first)
-            .iter()
-            .cloned()
-            .collect();
+        let first = slean_init::core_data::init::prelude::syntax_get_arg(
+            v.contents().raw(),
+            &Nat::small(0),
+        );
+        let args: Vec<Syntax> =
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&first)
+                .iter()
+                .cloned()
+                .collect();
         LArray::from_vec(args.into_iter().map(TSyntax::mk).collect())
     }
 

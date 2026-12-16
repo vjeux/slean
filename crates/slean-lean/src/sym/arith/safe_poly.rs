@@ -266,7 +266,7 @@ fn mk_pow_var(s: &mut SymM<'_>, cfg: &PolyConfig, x: &Nat, k: &Nat) -> PolyRes<P
 
 /// `n ^ k` on integers.
 fn int_pow(n: &Int, k: &Nat) -> Int {
-    let a = lean_calls::init::prelude::pow(&n.nat_abs(), k);
+    let a = slean_rt_std::nat::pow(&n.nat_abs(), k);
     let r = Int::of_nat(&a);
     let odd = k.modulo(&Nat::small(2)) == Nat::small(1);
     if n < &Int::from_i64(0) && odd {
@@ -297,9 +297,10 @@ fn check_exp_prime(
 fn num_pow(s: &mut SymM<'_>, cfg: &PolyConfig, n: &Int, k: &Nat) -> PolyRes<Poly> {
     tryp!(check_exp_prime(s, k));
     if cfg.semiring() {
-        Ok(Some(Poly::num(Int::of_nat(
-            &lean_calls::init::prelude::pow(&n.nat_abs(), k),
-        ))))
+        Ok(Some(Poly::num(Int::of_nat(&slean_rt_std::nat::pow(
+            &n.nat_abs(),
+            k,
+        )))))
     } else {
         Ok(Some(Poly::num(apply_char(cfg, int_pow(n, k)))))
     }
@@ -395,9 +396,10 @@ fn to_poly_semiring(s: &mut SymM<'_>, cfg: &PolyConfig, e: &RingExpr) -> PolyRes
             match a.view() {
                 ExprView::Num { k: n } => {
                     tryp!(check_exp_prime(s, k));
-                    Ok(Some(Poly::num(Int::of_nat(
-                        &lean_calls::init::prelude::pow(&n.nat_abs(), k),
-                    ))))
+                    Ok(Some(Poly::num(Int::of_nat(&slean_rt_std::nat::pow(
+                        &n.nat_abs(),
+                        k,
+                    )))))
                 }
                 ExprView::Var { i: x } => mk_pow_var(s, cfg, x, k),
                 _ => {

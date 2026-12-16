@@ -103,11 +103,11 @@ pub fn tactic_context_new(
 ) -> Res<TacticContext> {
     use crate::core::rt::trace::MetaStack;
     let expr_def =
-        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
+        crate::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
     let cert_def =
-        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
+        crate::elab::term::term_elab_m::mk_aux_name(t, CERT_DEF.get().clone())?;
     let reflection_def =
-        lean_calls::lean::elab::term::term_elab_m::mk_aux_name(t, REFLECTION_DEF.get().clone())?;
+        crate::elab::term::term_elab_m::mk_aux_name(t, REFLECTION_DEF.get().clone())?;
     let solver = determine_solver(t.meta_m_mut().inner_mut())?;
     let s = solver.to_string().clone();
     crate::core::rt::trace::trace(t.meta_m_mut(), META_TACTIC_SAT.get(), move || {

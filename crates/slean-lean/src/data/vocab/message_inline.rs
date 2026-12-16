@@ -745,7 +745,7 @@ pub mod user_name {
 
     /// `MessageData.ofUserName userName`.
     pub fn of_user_name(inst_monad: Monad<Obj>, inst_lctx: MonadLCtx<Obj>, user_name: Name) -> Obj {
-        let simp = lean_calls::init::prelude::simp_macro_scopes(user_name.clone());
+        let simp = slean_init::core_data::init::prelude::name_simp_macro_scopes(user_name.clone());
         let pure = inst_monad.to_applicative().to_pure().pure().clone();
         let k = lam_0_pap(
             user_name.into_obj(),
@@ -779,7 +779,8 @@ pub mod user_name {
                 crate::data::vocab::message::message_of_name(simp).into_obj(),
             ),
             Some(decl) => {
-                let s = lean_calls::init::data::to_string::name::to_string(simp, true);
+                let s =
+                    slean_init::core_data::init::data::to_string::name::name_to_string(simp, true);
                 let e =
                     crate::data::vocab::expr::mk_fvar(super::super::local_context::fvar_id(decl));
                 super::hover::with_expr_hover_m(
@@ -911,9 +912,9 @@ pub mod to_json {
             pair("data", Json::str(s)),
             pair(
                 "kind",
-                Json::str(lean_calls::init::data::to_string::name::to_string(
-                    kind, true,
-                )),
+                Json::str(
+                    slean_init::core_data::init::data::to_string::name::name_to_string(kind, true),
+                ),
             ),
         ];
         crate::data::data::json::mk_obj(&List::from_vec(pairs))

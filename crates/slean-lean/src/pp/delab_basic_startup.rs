@@ -250,7 +250,7 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
 /// identifier resolves to (`realizeGlobalConstNoOverloadWithInfo`), its extra module use recorded.
 pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
     let id = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
-    let id = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+    let id = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         m,
         id,
         lean_types::Option::none(),

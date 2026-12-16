@@ -59,7 +59,7 @@ impl JsonRt for Rt {
         pretty(j.clone(), &Nat::small(80)).as_str().to_owned()
     }
     fn name_to_string(n: &Name) -> LString {
-        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
     fn name_from_json(j: &Json) -> Result<Name, LString> {
         match name_from_json_q(j.clone()).view() {
@@ -89,7 +89,7 @@ impl JsonRt for Rt {
         crate::data::data::json::set_obj_val_bang(j, LString::new(k), v)
     }
     fn string_to_name(s: &LString) -> lean_types::init::prelude::Name {
-        lean_calls::init::meta::defs::string_to_name(s.clone())
+        slean_init::core_data::init::meta::defs::string_to_name(s.clone())
     }
     fn name_map_of_pairs(
         pairs: Vec<(lean_types::init::prelude::Name, lean_obj::Obj)>,
@@ -138,7 +138,7 @@ pub fn except<T: lean_obj::Value>(
 
 impl lean_types::derive::ReprRt for Rt {
     fn name_repr(n: &Name, prec: u64) -> lean_types::init::data::format::basic::Format {
-        lean_calls::init::meta::defs::repr_prec(n.clone(), &Nat::from_u64(prec))
+        slean_init::core_data::init::meta::defs::name_repr_prec(n.clone(), &Nat::from_u64(prec))
     }
     fn inst(decl: &'static str) -> lean_obj::Obj {
         crate::derived::repr_inst(decl)

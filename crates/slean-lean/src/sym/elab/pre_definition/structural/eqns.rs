@@ -171,7 +171,7 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                     lean_calls::lean::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())
                 })? {
                     let g =
-                        lean_calls::lean::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                        crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;
                 }
                 Ok(m.instantiate_mvars(main))
@@ -336,18 +336,30 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
             {
                 return step(m, "tryURefl succeeded");
             }
-            if eu::try_contradiction(m, mvar_id.clone())? {
+            if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {
                 return step(m, "tryContadiction succeeded");
             }
-            if let Some(g) = eu::whnf_reducible_lhs_q(m, mvar_id.clone())?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::whnf_reducible_lhs_q(m, mvar_id.clone())?
+                    .get()
+                    .cloned()
+            {
                 step(m, "whnfReducibleLHS succeeded")?;
                 return go(m, decl_name, &g);
             }
-            if let Some(g) = eu::simp_match_q(m, mvar_id.clone())?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::simp_match_q(m, mvar_id.clone())?
+                    .get()
+                    .cloned()
+            {
                 step(m, "simpMatch? succeeded")?;
                 return go(m, decl_name, &g);
             }
-            if let Some(g) = eu::simp_if_q(m, mvar_id.clone(), true)?.get().cloned() {
+            if let Some(g) =
+                crate::elab::pre_definition::eqns_utils::simp_if_q(m, mvar_id.clone(), true)?
+                    .get()
+                    .cloned()
+            {
                 step(m, "simpIf? succeeded")?;
                 return go(m, decl_name, &g);
             }
@@ -388,7 +400,7 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         return go(m, decl_name, &g);
                     }
                     if let Some(gs) =
-                        lean_calls::lean::meta::tactic::cases_on_stuck_lhs::cases_on_stuck_lhs_q(
+                        crate::tactic::meta::tactic::cases_on_stuck_lhs::exports::cases_on_stuck_lhs_q(
                             m,
                             mvar_id.clone(),
                         )?
@@ -401,7 +413,7 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         }
                         return Ok(());
                     }
-                    if let Some(gs) = lean_calls::lean::meta::tactic::split::split_target_q(
+                    if let Some(gs) = crate::tactic::meta::tactic::split::exports::split_target_q(
                         m,
                         mvar_id.clone(),
                         true,

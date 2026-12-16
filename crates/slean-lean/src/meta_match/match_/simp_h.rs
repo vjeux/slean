@@ -61,7 +61,7 @@ fn subst_rhs(m: &mut MetaM<'_>, st: &mut State, eq: &FVarId, rhs: &FVarId) -> R<
 /// `SimpH.contradiction mvarId`: `contradiction` without disequality generation and empty types.
 fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
     let cfg = Config::mk(true, false, Nat::small(16), false);
-    lean_calls::lean::meta::tactic::contradiction::contradiction_core(m, mvar_id.clone(), cfg)
+    crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id.clone(), cfg)
 }
 
 /// `commitWhen x`: the state before `x` restored unless it returns `true`.

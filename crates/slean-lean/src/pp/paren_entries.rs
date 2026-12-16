@@ -158,7 +158,7 @@ fn raw_stx_parenthesizer_registration() {}
     lean_src = "Lean/Parser.lean:76"
 )]
 pub fn ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
-    lean_calls::lean::parser::term::ident_parenthesizer(m).map(drop)
+    crate::grammar::gen_pp::term::term_ident_parenthesizer(m).map(drop)
 }
 /// `numLit.parenthesizer := Parser.Term.num.parenthesizer`.
 #[lean_obj::builtin_parenthesizer(
@@ -167,7 +167,7 @@ pub fn ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_src = "Lean/Parser.lean:77"
 )]
 pub fn num_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
-    lean_calls::lean::parser::term::num_parenthesizer(m).map(drop)
+    crate::grammar::gen_pp::term::term_num_parenthesizer(m).map(drop)
 }
 /// `scientificLit.parenthesizer := Parser.Term.scientific.parenthesizer`.
 #[lean_obj::builtin_parenthesizer(
@@ -176,7 +176,7 @@ pub fn num_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_src = "Lean/Parser.lean:78"
 )]
 pub fn scientific_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
-    lean_calls::lean::parser::term::scientific_parenthesizer(m).map(drop)
+    crate::grammar::gen_pp::term::term_scientific_parenthesizer(m).map(drop)
 }
 /// `charLit.parenthesizer := Parser.Term.char.parenthesizer`.
 #[lean_obj::builtin_parenthesizer(
@@ -185,7 +185,7 @@ pub fn scientific_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_src = "Lean/Parser.lean:79"
 )]
 pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
-    lean_calls::lean::parser::term::char_parenthesizer(m).map(drop)
+    crate::grammar::gen_pp::term::term_char_parenthesizer(m).map(drop)
 }
 /// `strLit.parenthesizer := Parser.Term.str.parenthesizer`.
 #[lean_obj::builtin_parenthesizer(
@@ -194,5 +194,5 @@ pub fn char_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
     lean_src = "Lean/Parser.lean:80"
 )]
 pub fn str_lit_parenthesizer(m: &mut ParenthesizerM<'_>) -> PResult<()> {
-    lean_calls::lean::parser::term::str_parenthesizer(m).map(drop)
+    crate::grammar::gen_pp::term::term_str_parenthesizer(m).map(drop)
 }

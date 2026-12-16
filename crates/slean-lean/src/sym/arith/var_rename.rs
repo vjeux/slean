@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles and lean-containers, calling compiled Lean through lean-calls;
 //! its C entries are generated (`ports.txt`, `gen/exports.rs`).
 
-use lean_calls::lean::meta::tactic::grind::var_rename::collect_var;
 use lean_containers::HashMapExt;
 use lean_obj::Nat;
 use lean_types::init::grind::ring::comm_solver::{
@@ -62,7 +61,7 @@ pub fn expr_rename_vars(e: &Expr, f: &VarRename) -> Expr {
 
 /// `Power.collectVars pw s`.
 pub fn power_collect_vars(pw: &Power, s: Vars) -> Vars {
-    collect_var(pw.x().clone(), s)
+    crate::grind::var_rename::collect_var(pw.x().clone(), s)
 }
 
 /// `Mon.collectVars m s`: the powers' variables, in order.
@@ -87,7 +86,7 @@ pub fn poly_collect_vars(mut p: &Poly, mut s: Vars) -> Vars {
 pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => s,
-        ExprView::Var { i } => collect_var(i.clone(), s),
+        ExprView::Var { i } => crate::grind::var_rename::collect_var(i.clone(), s),
         ExprView::Neg { a } | ExprView::Pow { a, .. } => expr_collect_vars(a, s),
         ExprView::Add { a, b } | ExprView::Sub { a, b } | ExprView::Mul { a, b } => {
             expr_collect_vars(b, expr_collect_vars(a, s))

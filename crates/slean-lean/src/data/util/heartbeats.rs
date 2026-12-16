@@ -52,18 +52,25 @@ pub fn report_out_of_heartbeats(
     }
     let text = format!(
         "`{}` stopped because it was running out of time.\nYou may get better results using `set_option maxHeartbeats 0`.",
-        lean_calls::init::data::to_string::name::to_string(tac, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(tac, true).as_str()
     );
     let msg: MessageData = crate::data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
-    use lean_calls::lean::core_m as core;
     // `logInfoAt stx msg`: severity `information`, not silent.
     let act = lean_calls::lean::log::log_at::<Obj>(
-        core::INST_MONAD_CORE_M.get().clone(),
-        core::INST_MONAD_LOG_CORE_M.get().clone(),
-        core::INST_ADD_MESSAGE_CONTEXT_CORE_M.get().clone(),
-        core::INST_MONAD_OPTIONS_CORE_M.get().clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_CORE_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::core_m::INST_ADD_MESSAGE_CONTEXT_CORE_M
+            .get()
+            .clone(),
+        crate::lean_globals::lean::core_m::INST_MONAD_OPTIONS_CORE_M
+            .get()
+            .clone(),
         stx.clone(),
         msg,
         0,

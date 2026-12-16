@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::LArray;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
@@ -86,7 +85,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
         return Ok(true);
     }
     let o = crate::core::rt::log::get_linter_options(m);
-    Ok(lc::linter::init::get_linter_value(
+    Ok(crate::elab::linter::entries::get_linter_value(
         crate::lean_globals::lean::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS.get(),
         &o,
     ))

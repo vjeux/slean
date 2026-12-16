@@ -739,14 +739,16 @@ pub fn local_decl_replace_fvar_id(f: &FVarId, e: &Expr, d: LocalDecl) -> LocalDe
 /// `getUnusedName lctx suggestion`: the suggestion without macro scopes, indexed (`_1`, `_2`, …)
 /// past the names the context uses.
 pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
-    let suggestion = lean_calls::init::prelude::erase_macro_scopes(suggestion);
+    let suggestion = slean_init::core_data::init::prelude::name_erase_macro_scopes(suggestion);
     if !uses_user_name(l, &suggestion) {
         return suggestion;
     }
     let mut i = 1u64;
     loop {
-        let curr =
-            lean_calls::init::meta::defs::append_index_after(suggestion.clone(), Nat::from_u64(i));
+        let curr = slean_init::core_data::init::meta::defs::name_append_index_after(
+            suggestion.clone(),
+            Nat::from_u64(i),
+        );
         if !uses_user_name(l, &curr) {
             return curr;
         }
@@ -851,7 +853,7 @@ pub fn mk_binding(
             }
             _ => {
                 // `| none => panic! "unknown free variable"` (LocalContext.lean 585:14)
-                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.LocalContext"),
                     &lean_obj::LString::new("Lean.LocalContext.mkBinding"),
                     Nat::from_u64(585),
@@ -1027,9 +1029,9 @@ pub fn sanitize_names(
         let rename = name_has_macro_scopes(&user_name) || seen.contains(&user_name);
         seen = seen.insert(user_name.clone());
         if rename {
-            let r = Prod::<Name, NameSanitizerState>::from_obj(
-                lean_calls::lean::hygiene::sanitize_name(user_name, st),
-            );
+            let r = Prod::<Name, NameSanitizerState>::from_obj(crate::env::hygiene::sanitize_name(
+                user_name, st,
+            ));
             let (new_name, st2) = (r.fst().clone(), r.snd().clone());
             st = st2;
             l = lctx_set_user_name(l, fvar_id(&decl), new_name);

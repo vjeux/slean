@@ -225,7 +225,7 @@ fn process_independent_goals(
     let mut igs = Vec::new();
     let mut ogs = Vec::new();
     for g in remaining.iter() {
-        if lean_calls::lean::meta::tactic::independent_of::is_independent_of(
+        if crate::tactic_meta::meta::tactic::independent_of::exports::is_independent_of(
             m,
             goals.clone(),
             g.clone(),

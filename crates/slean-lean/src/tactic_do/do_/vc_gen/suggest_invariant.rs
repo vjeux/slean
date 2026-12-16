@@ -1099,7 +1099,7 @@ pub fn suggest_invariant(
                             let congr = crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
                             let ctx = crate::simp::types::exports::mk_context(
                                 m,
-                                lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT.get().clone(),
+                                slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT.get().clone(),
                                 LArray::from_vec(vec![simp_thms]),
                                 congr,
                                 crate::lean_globals::lean::data::options::EMPTY.get().clone(),

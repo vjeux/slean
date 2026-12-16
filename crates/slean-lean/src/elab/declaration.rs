@@ -550,12 +550,7 @@ fn elab_axiom_main(
         crate::env::core_m_ops::compile_decl(m.inner_mut().inner_mut(), decl.clone(), true)?;
     }
     if let Some(doc) = doc_q.get().cloned() {
-        lean_calls::lean::doc_string::add::add_doc_string(
-            m,
-            decl_name.clone(),
-            ax.binders.clone(),
-            doc,
-        )?;
+        crate::doc::doc_string::add::add_doc_string(m, decl_name.clone(), ax.binders.clone(), doc)?;
     }
     crate::elab::term::term_elab_m::apply_attributes_at(
         m,
@@ -804,7 +799,7 @@ pub fn expand_namespaced_declaration(
     let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let namespace = node(NAMESPACE_KIND.get(), vec![atom("namespace"), ns_id.clone()]);
     let end_local = Syntax::from_obj(
-        lean_calls::lean::parser::command::end_local_scope_syntax(depth).into_obj(),
+        crate::grammar::command_hand::end_local_scope_syntax_entry(depth).into_obj(),
     );
     let end = node(
         END_KIND.get(),
@@ -1151,12 +1146,8 @@ fn elab_declaration_body(
             || name_beq(&decl_kind, &cmd("classInductive"))
             || name_beq(&decl_kind, &cmd("structure"))
         {
-            lean_calls::lean::elab::mutual_inductive::elab_inductive(
-                m,
-                modifiers.clone(),
-                decl.clone(),
-            )
-            .map(drop)
+            crate::elab_decl::mutual_inductive::elab_inductive(m, modifiers.clone(), decl.clone())
+                .map(drop)
         } else {
             crate::elab::command::throw_error_spec(
                 m,
@@ -1278,10 +1269,8 @@ fn elab_attr_ident(
             let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_init::core_data::init::prelude::syntax_get_id(ident),
             );
-            if lean_calls::lean::meta::tactic::simp::simproc::is_builtin_simproc(
-                t.inner_mut().inner_mut(),
-                &name,
-            )? {
+            if crate::simp::simproc::exports::is_builtin_simproc(t.inner_mut().inner_mut(), &name)?
+            {
                 lean_types::List::from_vec(vec![name])
             } else {
                 return crate::elab::term_ops::throw_unknown_constant_at(t, ident.clone(), name);

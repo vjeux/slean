@@ -5589,9 +5589,12 @@ pub fn delab_app_match(m: &mut DelabM<'_>) -> RS {
     let (c, us) = (decl_name.clone(), us.clone());
     let env = crate::pp::delab_basic::env(m);
     let Some(info) =
-        lean_calls::lean::meta::r#match::matcher_info::extension_get_matcher_info_q(env, c.clone())
-            .get()
-            .cloned()
+        crate::meta_match::match_::matcher_info::env_entries::extension_get_matcher_info_q(
+            env,
+            c.clone(),
+        )
+        .get()
+        .cloned()
     else {
         return failure(m);
     };

@@ -87,7 +87,7 @@ pub mod aux_entries {
         loop {
             match cur.view() {
                 NameView::Anonymous => {
-                    let s = lean_calls::init::data::repr::repr_fast(sz);
+                    let s = slean_init::core_data::init::data::repr::nat_repr_fast(sz);
                     let f = mk_const(
                         Name::str(
                             N_LEAN_NAME.get().clone(),
@@ -106,7 +106,7 @@ pub mod aux_entries {
                 }
                 NameView::Num { .. } => {
                     static MSG: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| {
-                        lean_calls::init::util::mk_panic_message_with_decl(
+                        slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.ToExpr"),
                             &LString::new("_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr"),
                             Nat::from_u64(221),

@@ -558,7 +558,7 @@ pub fn inst_to_module_user_widget_definition() -> Obj {
     crate::server::support::closure_fn(1, |mut a| {
         let uwd = UserWidgetDefinition::from_obj(a.pop().expect("the definition"));
         let js = uwd.javascript().clone();
-        let hash = lean_calls::init::prelude::hash(&js);
+        let hash = slean_rt_std::string::hash(&js);
         Module::mk(js, hash).into_obj()
     })
     .into_obj()

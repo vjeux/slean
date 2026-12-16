@@ -174,7 +174,7 @@ pub fn simp_only_with(
     )?;
     let ctx = crate::simp::types::exports::mk_context(
         m.inner_mut(),
-        lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
             .get()
             .clone(),
         LArray::from_vec(vec![thms]),

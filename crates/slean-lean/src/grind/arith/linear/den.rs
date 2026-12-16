@@ -90,7 +90,7 @@ fn cleanup<A: Clone>(
         };
         let (val, x) = (vx.fst().clone(), vx.snd().clone());
         let n = max_degree_of(&p, &x);
-        let p = mul_const(&lean_calls::init::prelude::pow(&val, &n).to_int(), p);
+        let p = mul_const(&slean_rt_std::nat::pow(&val, &n).to_int(), p);
         let val = val.to_int();
         // `Poly.cancelVar c x p` is `cancelVar' c x p (.num 0)`.
         let p = cancel_var_prime(&val, &x, p, RingPoly::num(Int::from_i64(0)));

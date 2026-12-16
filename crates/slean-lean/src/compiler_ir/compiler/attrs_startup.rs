@@ -274,7 +274,7 @@ fn spec_args_body(
     };
     let mut result: Vec<usize> = Vec::new();
     for arg in args.iter() {
-        if let Some(idx) = lean_calls::init::meta::defs::is_nat_lit_q(arg)
+        if let Some(idx) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(arg)
             .get()
             .cloned()
         {
@@ -321,7 +321,7 @@ fn spec_args_body(
             }
             result.push(idx);
         } else {
-            let arg_name = lean_calls::init::prelude::get_id(arg);
+            let arg_name = slean_init::core_data::init::prelude::syntax_get_id(arg);
             match arg_names.iter().position(|n| *n == arg_name) {
                 Some(idx) => {
                     if result.contains(&idx) {

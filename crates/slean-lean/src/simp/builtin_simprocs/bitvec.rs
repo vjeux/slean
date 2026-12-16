@@ -1102,7 +1102,7 @@ pub mod exports {
         else {
             return Ok(dcontinue());
         };
-        let size = lean_calls::init::prelude::pow(&Nat::small(2), &n);
+        let size = slean_rt_std::nat::pow(&Nat::small(2), &n);
         let inst = crate::data::vocab::to_expr::instances::inst_to_expr_fin(size);
         let f = inst.to_expr().clone();
         Ok(TransformStep::done(Expr::from_obj(

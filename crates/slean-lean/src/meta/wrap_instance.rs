@@ -14,7 +14,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::declaration::{
@@ -307,7 +306,9 @@ fn wrap_aux_definition(
     }
     if flags.is_meta {
         let n = name.clone();
-        crate::meta::imports::meta_modify_env(m, |env| lc::compiler::meta_attr::mark_meta(env, n));
+        crate::meta::imports::meta_modify_env(m, |env| {
+            crate::compiler_ir::compiler::meta_attr::mark_meta(env, n)
+        });
     }
     if flags.compile {
         crate::env::core_m_ops::compile_decls(

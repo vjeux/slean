@@ -285,8 +285,7 @@ pub(crate) fn args_with_suggestions(
             lean_types::Option::none(),
         );
         let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-        let suggestions =
-            lean_calls::lean::library_suggestions::basic::select(meta(t), g, ls_config)?;
+        let suggestions = crate::server::library_suggestions::basic::select(meta(t), g, ls_config)?;
         for sugg in suggestions.iter() {
             let ident = slean_init::core_data::init::meta::defs::mk_ident(sugg.name().clone());
             let candidates = crate::env::resolve_name::direct::resolve_global_const(

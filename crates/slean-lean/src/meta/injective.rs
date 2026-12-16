@@ -15,7 +15,6 @@ use crate::m;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi as _, ApplyNewGoals};
 use lean_types::lean::declaration::{
@@ -542,13 +541,15 @@ fn mk_injective_eq_theorem(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> R<()> {
         let ty = m.instantiate_mvars(ty);
         let value = m.instantiate_mvars(value);
         add_decl(m, thm_decl(name.clone(), level_params(ctor), ty, value))?;
-        lc::meta::tactic::simp::simp_theorems::meta_add_simp_theorem(
+        crate::simp::simp_theorems::exports::meta_add_simp_theorem(
             m,
-            lc::meta::tactic::simp::attr::SIMP_EXTENSION.get().clone(),
+            crate::lean_globals::lean::meta::tactic::simp::attr::SIMP_EXTENSION
+                .get()
+                .clone(),
             name.clone(),
             true,
             false,
-            0,
+            lean_types::lean::attributes::AttributeKind::from_repr(0),
             Nat::small(1000),
         )?;
         Ok(())

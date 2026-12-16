@@ -34,7 +34,7 @@ pub fn register_internal_exception_id(
         .any(|n| lean_calls::init::prelude::name_beq(n, &name))
     {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
-        let n = lean_calls::init::data::to_string::name::to_string(name, true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(name, true);
         return Err(Error::user_error(lean_obj::LString::new(&format!(
             "invalid internal exception id, '{}' has already been used",
             n.as_str()
@@ -55,7 +55,7 @@ pub fn get_name(
     let i = idx(id).to_u64().map_or(usize::MAX, |i| i as usize);
     match names.get(i) {
         Some(n) => Ok(n.clone()),
-        None => Err(lean_calls::init::system::io_error::user_error(
+        None => Err(slean_init::system::init::system::io_error::user_error(
             LString::new("invalid internal exception id"),
         )),
     }

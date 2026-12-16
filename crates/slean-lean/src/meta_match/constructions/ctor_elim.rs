@@ -410,7 +410,7 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         add_protected(m, &decl_name);
         super::cases_on_same_ctor::set_tag(
             m,
-            lean_calls::lean::elab::app::ELAB_AS_ELIM.get(),
+            crate::lean_globals::lean::elab::app::ELAB_AS_ELIM.get(),
             &decl_name,
         )?;
         set_reducible_attribute(m, &decl_name);

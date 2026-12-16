@@ -1560,7 +1560,7 @@ pub fn compact_vars(
     qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))
     });
-    let f = lean_calls::lean::meta::tactic::grind::var_rename::mk_var_rename(&LArray::from_vec(
+    let f = crate::grind::var_rename::mk_var_rename(&LArray::from_vec(
         used.clone(),
     ));
     let vs = used.iter().map(get).collect();

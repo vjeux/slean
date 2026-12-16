@@ -62,7 +62,7 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 names::anonymous(),
             )?;
             // `{ arith := true }`, the default simp set, no congruence theorems.
-            let config = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+            let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
                 .get()
                 .clone()
                 .with_arith(true);

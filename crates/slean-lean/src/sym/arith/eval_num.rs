@@ -177,7 +177,7 @@ fn eval_nat_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Nat>> {
         let k = opt!(eval_nat_core(s, k));
         opt!(check_exp(s, &k));
         let a = opt!(eval_nat_core(s, a));
-        return Ok(Some(lean_calls::init::prelude::pow(&a, &k)));
+        return Ok(Some(slean_rt_std::nat::pow(&a, &k)));
     }
     Ok(None)
 }

@@ -8,7 +8,6 @@
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_containers::PersistentHashMapExt;
 // `discr_trie_force`: v4.37's lazily merged module roots (`Trie.lazy`) are forced before a view.
 use crate::core::rt::views::*;
@@ -440,12 +439,20 @@ fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult
                 {
                     crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
                 } else if let Some(info) =
-                    lc::meta::r#match::matcher_info::is_matcher_app_core_q(env.clone(), &e).get()
+                    crate::meta_match::match_::matcher_info::exports::is_matcher_app_core_q(
+                        env.clone(),
+                        &e,
+                    )
+                    .get()
                 {
                     // A matcher application is stuck if one of its discriminants has a
                     // metavariable.
                     let args = e.get_app_args();
-                    let first = small(&lc::meta::r#match::matcher_info::get_first_discr_pos(info));
+                    let first = small(
+                        &crate::meta_match::match_::matcher_info::exports::get_first_discr_pos(
+                            info,
+                        ),
+                    );
                     let num = small(info.num_discrs());
                     for arg in args.iter().skip(first).take(num) {
                         if arg.has_expr_mvar() {

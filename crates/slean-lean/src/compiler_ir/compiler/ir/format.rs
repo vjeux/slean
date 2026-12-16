@@ -52,10 +52,9 @@ fn format_nat(n: &Nat) -> Format {
 
 /// `format (n : Name)`: `n.toString`.
 fn format_name(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 
 /// `Lean.IR.formatArg` (private).
@@ -82,9 +81,9 @@ pub fn format_args(args: &LArray<Arg>) -> Format {
 pub fn format_lit_val(v: &LitVal) -> Format {
     match v.view() {
         LitValView::Num { v } => format_nat(v),
-        LitValView::Str { v } => {
-            Format::text(lean_calls::init::data::repr::string_quote(v.clone()))
-        }
+        LitValView::Str { v } => Format::text(
+            slean_init::core_data::init::data::repr::string_quote(v.clone()),
+        ),
         LitValView::_Phantom(..) => unreachable!(),
     }
 }
@@ -198,7 +197,7 @@ pub fn format_ir_type(t: &IRType) -> Format {
         IRTypeView::Tobject => text("tobj"),
         IRTypeView::Struct { types, .. } => app(
             text("struct "),
-            lean_calls::init::data::format::basic::bracket(
+            slean_init::core_data::init::data::format::basic::bracket(
                 LString::new("{"),
                 join_sep_types(types),
                 LString::new("}"),
@@ -206,7 +205,7 @@ pub fn format_ir_type(t: &IRType) -> Format {
         ),
         IRTypeView::Union { types, .. } => app(
             text("union "),
-            lean_calls::init::data::format::basic::bracket(
+            slean_init::core_data::init::data::format::basic::bracket(
                 LString::new("{"),
                 join_sep_types(types),
                 LString::new("}"),
@@ -272,7 +271,7 @@ pub fn format_params(ps: &LArray<Param>) -> Format {
 /// `"inc"`/`"dec"` and the count when it is not 1.
 fn rc_head(op: &str, n: &Nat) -> Format {
     let count = if *n != Nat::small(1) {
-        lean_calls::init::data::format::basic::sbracket(format_nat(n))
+        slean_init::core_data::init::data::format::basic::sbracket(format_nat(n))
     } else {
         text("")
     };
@@ -350,7 +349,12 @@ pub fn format_fn_body_head_entry(b: FnBody) -> Format {
 
 /// `Format.pretty f` with its defaults (width 120, no indentation, column 0).
 pub fn pretty(f: Format) -> LString {
-    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        &Nat::small(120),
+        Nat::small(0),
+        Nat::small(0),
+    )
 }
 
 /// `Lean.IR.formatFnBodyHead'` (private, `@[export lean_ir_format_fn_body_head]`).

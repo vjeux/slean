@@ -34,10 +34,9 @@ fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
     }
 }
 fn name_text(n: &Name) -> Format {
-    Format::text(lean_calls::init::data::to_string::name::to_string(
-        n.clone(),
-        true,
-    ))
+    Format::text(
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
+    )
 }
 /// `toString (x : Float)`: C's `%f`.
 fn float_text(x: f64) -> String {
@@ -86,8 +85,8 @@ fn format_aux_u(
             a0.fmt_().clone()
         }
         MessageDataView::OfGoal { a0 } => match ctx {
-            None => lean_calls::lean::util::pp_ext::format_raw_goal(a0.clone()),
-            Some(c) => lean_calls::lean::util::pp_ext::pp_goal(mk_pp_context(n_ctx, c), a0.clone()),
+            None => crate::env::pp_ext::format_raw_goal(a0.clone()),
+            Some(c) => crate::env::pp_ext::pp_goal(mk_pp_context(n_ctx, c), a0.clone()),
         },
         MessageDataView::OfWidget { a1, .. } => format_aux_u(n_ctx, ctx, a1),
         MessageDataView::WithContext { a0, a1 } => format_aux_u(n_ctx, Some(a0), a1),
@@ -190,7 +189,12 @@ pub fn message_format(msg: MessageData, ctx: LOption<MessageDataContext>) -> For
 /// `MessageData.toString msg`: the format at the default width.
 pub fn message_to_string(msg: MessageData) -> LString {
     let f = message_format(msg, LOption::none());
-    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        &Nat::small(120),
+        Nat::small(0),
+        Nat::small(0),
+    )
 }
 
 // ----- Kernel.Exception.toMessageData -----
@@ -231,7 +235,7 @@ fn mk_ctx(
     opts: &Options,
     msg: MessageData,
 ) -> MessageData {
-    let env = lean_calls::lean::environment::of_kernel_env(env.clone());
+    let env = crate::env::environment::of_kernel_env(env.clone());
     let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
         .default()
@@ -464,7 +468,8 @@ fn text_with_no_infos(s: LString) -> MessageData {
 /// printed as a term in context.
 pub fn of_syntax(stx: lean_types::init::prelude::Syntax) -> MessageData {
     let missing = lean_types::init::prelude::Syntax::missing();
-    let stx = lean_calls::init::meta::defs::copy_head_tail_info_from(stx, &missing);
+    let stx =
+        slean_init::core_data::init::meta::defs::syntax_copy_head_tail_info_from(stx, &missing);
     MessageData::of_lazy(
         syntax_lam_1_pap(type_name(), stx.into_obj()).into_obj(),
         NO_SORRY.get().clone(),
@@ -518,8 +523,12 @@ pub mod lazy_lambdas {
     pub fn syntax_lam_1(tn: Obj, stx: Obj, ctx_q: Obj) -> Obj {
         let stx = lean_types::init::prelude::Syntax::from_obj(stx);
         let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => lean_calls::init::data::format::syntax::format_stx(stx, LOption::none(), false),
-            Some(c) => lean_calls::lean::util::pp_ext::pp_term(
+            None => slean_init::core_data::init::data::format::syntax::syntax_format_stx(
+                stx,
+                LOption::none(),
+                false,
+            ),
+            Some(c) => crate::env::pp_ext::pp_term(
                 c.clone(),
                 lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
             ),
@@ -532,10 +541,7 @@ pub mod lazy_lambdas {
         let e = Expr::from_obj(e);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
             None => text_with_no_infos(slean_leanobj::print::dbg_to_string(&e)),
-            Some(c) => of_format_with_infos(lean_calls::lean::util::pp_ext::pp_expr_with_infos(
-                c.clone(),
-                e,
-            )),
+            Some(c) => of_format_with_infos(crate::env::pp_ext::pp_expr_with_infos(c.clone(), e)),
         };
         dynamic_of(tn, msg)
     }
@@ -550,7 +556,7 @@ pub mod lazy_lambdas {
         let l = lean_types::lean::level::Level::from_obj(l);
         let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
             None => crate::data::vocab::level_pp::format_entries::level_format(l, true, names),
-            Some(c) => lean_calls::lean::util::pp_ext::pp_level(c.clone(), l),
+            Some(c) => crate::env::pp_ext::pp_level(c.clone(), l),
         };
         dynamic_of(tn, crate::data::vocab::message::message_of_format(fmt))
     }
@@ -560,9 +566,11 @@ pub mod lazy_lambdas {
     pub fn const_lam_1(tn: Obj, c: Obj, full_names: u8, ctx_q: Obj) -> Obj {
         let const_name = Name::from_obj(c);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
-            None => text_with_no_infos(lean_calls::init::data::to_string::name::to_string(
-                const_name, true,
-            )),
+            None => text_with_no_infos(
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    const_name, true,
+                ),
+            ),
             Some(ctx) => {
                 let ctx = if full_names != 0 {
                     let opts = crate::data::data::options::set_bool(
@@ -581,7 +589,7 @@ pub mod lazy_lambdas {
                 } else {
                     ctx.clone()
                 };
-                of_format_with_infos(lean_calls::lean::util::pp_ext::pp_const_name_with_infos(
+                of_format_with_infos(crate::env::pp_ext::pp_const_name_with_infos(
                     ctx, const_name,
                 ))
             }
@@ -610,7 +618,7 @@ fn nat_string(n: &Nat) -> String {
     n.to_string()
 }
 fn name_string(n: &Name) -> String {
-    lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
         .to_owned()
 }
@@ -778,5 +786,10 @@ pub fn format_expensively(ctx: &PPContext, msg: MessageData) -> LString {
         ctx.opts().clone(),
     );
     let f = message_format(msg, LOption::some(m_ctx));
-    lean_calls::init::data::format::basic::pretty(f, &Nat::small(120), Nat::small(0), Nat::small(0))
+    slean_init::core_data::init::data::format::basic::pretty(
+        f,
+        &Nat::small(120),
+        Nat::small(0),
+        Nat::small(0),
+    )
 }

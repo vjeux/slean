@@ -126,7 +126,11 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             .cloned() else {
                 return process_app(m);
             };
-            if !lean_calls::lean::elab::pre_definition::structural::basic::rec_arg_has_loose_b_vars_at(decl_name.clone(), rec_arg_pos.clone(), &e) {
+            if !crate::elab::pre_definition::structural::basic::rec_arg_has_loose_bvars_at(
+                decl_name.clone(),
+                rec_arg_pos.clone(),
+                &e,
+            ) {
                 return process_app(m);
             }
             let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
@@ -183,7 +187,7 @@ pub fn add_smart_unfolding_def_aux(
     let decl_name = pre_def.decl_name().clone();
     let name = crate::meta::whnf::exports::mk_smart_unfolding_name_for(decl_name.clone());
     let value = visit(m, &decl_name, rec_arg_pos, pre_def.value())?;
-    let modifiers = lean_calls::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
+    let modifiers = crate::lean_globals::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
         .get()
         .default()
         .clone();

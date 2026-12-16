@@ -137,7 +137,7 @@ pub fn find_cached_q(
     let d = Dict::new(&inst_monad);
     let caps = vec![d.inst(), beq.into_obj(), hashable.into_obj(), a];
     d.bind_with(inst.get_cache().clone(), caps, |c, cache| {
-        let r = lean_calls::lean_std::data::hash_map::basic::get_q::<Obj, Obj>(
+        let r = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
             BEq::<Obj>::from_obj(c[1].clone()),
             Hashable::<Obj>::from_obj(c[2].clone()),
             Cache::cast_ref(&cache),
@@ -156,7 +156,7 @@ pub fn cache(
     b: Obj,
 ) -> Obj {
     let f = k1(vec![beq.into_obj(), hashable.into_obj(), a, b], |c, s| {
-        lean_calls::lean_std::data::hash_map::basic::insert::<Obj, Obj>(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
             BEq::<Obj>::from_obj(c[0].clone()),
             Hashable::<Obj>::from_obj(c[1].clone()),
             Cache::from_obj(s),
@@ -214,7 +214,7 @@ pub fn monad_cache_t_inst_monad_hash_map_cache_adapter(
     let lift = inst_lift.into_obj();
     // `get : StateRefT' ..`: a reader of the reference.
     let get = k1(vec![lift.clone()], |c, r| {
-        lean_calls::init::control::state_ref::get::<Obj, Obj, Obj>(
+        slean_init::system::init::control::state_ref::get(
             MonadLiftT::<Obj, Obj>::from_obj(c[0].clone()),
             Ref::cast_ref(&r),
         )
@@ -222,7 +222,7 @@ pub fn monad_cache_t_inst_monad_hash_map_cache_adapter(
     // `modify f : StateRefT' ..` = `modifyGet fun s => ((), f s)`.
     let modify = kn(vec![lift], 2, |c, a| {
         let mg = k1(vec![a[0].clone()], |c, s| pair(e(), cl(&c[0]).apply1(s)));
-        lean_calls::init::control::state_ref::modify_get::<Obj, Obj, Obj>(
+        slean_init::system::init::control::state_ref::modify_get(
             MonadLiftT::<Obj, Obj>::from_obj(c[0].clone()),
             mg,
             Ref::cast_ref(&a[1]),
@@ -241,11 +241,11 @@ pub fn monad_cache_t_run(
     x: Obj,
 ) -> Obj {
     let _ = (beq, hashable);
-    lean_calls::init::control::state_ref::run_prime::<Cache, Obj>(
+    slean_init::system::init::control::state_ref::run_prime(
         inst_monad,
         inst_lift,
         x,
-        empty_cache(),
+        ::lean_obj::retype(empty_cache()),
     )
 }
 
@@ -719,11 +719,11 @@ pub fn monad_state_cache_t_inst_monad_hash_map_cache_adapter(
 ) -> MonadHashMapCacheAdapter<Obj, Obj, Obj> {
     let m = inst_monad.into_obj();
     let get = k1(vec![m.clone()], |c, s| {
-        lean_calls::init::control::state::get::<Obj, Obj>(Monad::<Obj>::from_obj(c[0].clone()), s)
+        slean_init::system::init::control::state::get(Monad::<Obj>::from_obj(c[0].clone()), s)
     });
     let modify = kn(vec![m], 2, |c, a| {
         let mg = k1(vec![a[0].clone()], |c, s| pair(e(), cl(&c[0]).apply1(s)));
-        lean_calls::init::control::state::modify_get::<Obj, Obj>(
+        slean_init::system::init::control::state::modify_get(
             Monad::<Obj>::from_obj(c[0].clone()),
             mg,
             a[1].clone(),
@@ -741,10 +741,10 @@ pub fn monad_state_cache_t_run(
 ) -> Obj {
     use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _};
     let _ = (beq, hashable);
-    lean_calls::init::control::state::run_prime::<Cache, Obj>(
+    slean_init::system::init::control::state::run_prime(
         inst_monad.to_applicative().to_functor().clone(),
         x,
-        empty_cache(),
+        ::lean_obj::retype(empty_cache()),
     )
 }
 
@@ -1274,11 +1274,11 @@ pub fn monad_cache_t_inst_monad_lift_red_arg(stw: Obj, beq: Obj, h: Obj) -> Obj 
     .into_obj()
 }
 pub fn monad_cache_t_run_red_arg(lift: Obj, m: Obj, x: Obj) -> Obj {
-    lean_calls::init::control::state_ref::run_prime::<Cache, Obj>(
+    slean_init::system::init::control::state_ref::run_prime(
         Value::from_obj(m),
         Value::from_obj(lift),
         x,
-        empty_cache(),
+        ::lean_obj::retype(empty_cache()),
     )
 }
 pub fn msct_map_red_arg(m: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
@@ -1380,12 +1380,12 @@ pub fn monad_state_cache_t_inst_monad_lift_red_arg(beq: Obj, h: Obj, m: Obj) -> 
 }
 pub fn monad_state_cache_t_run_red_arg(m: Obj, x: Obj) -> Obj {
     use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _};
-    lean_calls::init::control::state::run_prime::<Cache, Obj>(
+    slean_init::system::init::control::state::run_prime(
         Monad::<Obj>::cast_ref(&m)
             .to_applicative()
             .to_functor()
             .clone(),
         x,
-        empty_cache(),
+        ::lean_obj::retype(empty_cache()),
     )
 }

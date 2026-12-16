@@ -365,7 +365,7 @@ pub fn add_pre_def_docs(m: &mut TermM<'_>, doc_ctx: DocCtx, pre_def: PreDefiniti
         .with_lctx(doc_ctx.fst().clone())
         .with_local_instances(doc_ctx.snd().clone());
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, |m| {
-        lean_calls::lean::doc_string::add::add_doc_string(
+        crate::doc::doc_string::add::add_doc_string(
             m,
             pre_def.decl_name().clone(),
             pre_def.binders().clone(),

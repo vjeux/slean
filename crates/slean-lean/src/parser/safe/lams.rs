@@ -63,8 +63,8 @@ pub fn hex_number_fn_lam_0(c: u32) -> u8 {
 /// `many1Unbox`'s `fun stx => if stx.getNumArgs == 1 then stx[0] else stx`.
 pub fn many1_unbox_lam_0(stx: &Obj) -> Obj {
     let s = Syntax::cast_ref(stx);
-    if lean_calls::init::prelude::get_num_args(s) == lean_obj::Nat::small(1) {
-        lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::small(0)).into_obj()
+    if slean_init::core_data::init::prelude::syntax_get_num_args(s) == lean_obj::Nat::small(1) {
+        slean_init::core_data::init::prelude::syntax_get_arg(s, &lean_obj::Nat::small(0)).into_obj()
     } else {
         stx.clone()
     }

@@ -9,7 +9,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::declaration::{
@@ -105,7 +104,9 @@ pub fn eval_expr_core(
             List::cons(name.clone(), List::nil()),
         ));
         let n = name.clone();
-        crate::meta::imports::meta_modify_env(m, |env| lc::compiler::meta_attr::mark_meta(env, n));
+        crate::meta::imports::meta_modify_env(m, |env| {
+            crate::compiler_ir::compiler::meta_attr::mark_meta(env, n)
+        });
         let checked = m.env().checked().clone();
         crate::env::core_m_ops::trace_block(
             m.core_mut(),

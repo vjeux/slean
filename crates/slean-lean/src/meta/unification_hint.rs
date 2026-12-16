@@ -9,7 +9,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::{LArray, Nat};
 
 crate::static_name! {
@@ -286,7 +285,11 @@ pub fn unification_hints_add(
     let tree: lean_types::lean::meta::discr_tree::types::DiscrTree<Obj> =
         lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(hints.into_obj());
     let tree = lean_obj::retype(crate::meta::discr_tree::basic::exports::insert_key_value(
-        lean_obj::retype(lean_calls::init::prelude::INST_B_EQ.get().clone()),
+        lean_obj::retype(
+            slean_init::lean_globals::init::prelude::INST_B_EQ
+                .get()
+                .clone(),
+        ),
         tree,
         e.keys().clone(),
         lean_obj::Value::into_obj(e.val().clone()),

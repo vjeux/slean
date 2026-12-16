@@ -51,7 +51,7 @@ pub fn eval_show_term(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let e = meta(t).instantiate_mvars(Expr::mvar(g));
         let e = crate::tactic::calls::head_beta(e);
         let orig_span = get_ref(meta(t));
-        lean_calls::lean::meta::tactic::try_this::add_exact_suggestion(
+        crate::tactic_meta::meta::tactic::try_this::exports::add_exact_suggestion(
             t,
             tk,
             e,
@@ -93,7 +93,7 @@ pub fn elab_show_term(
     let shown = m.instantiate_mvars(e.clone());
     let shown = crate::tactic::calls::head_beta(shown);
     let orig_span = get_ref(m);
-    lean_calls::lean::meta::tactic::try_this::add_term_suggestion(
+    crate::tactic_meta::meta::tactic::try_this::exports::add_term_suggestion(
         m,
         tk,
         shown,

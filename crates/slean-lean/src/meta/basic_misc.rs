@@ -358,7 +358,11 @@ pub fn pp_expr(m: &mut MetaM<'_>, e: Expr) -> lean_types::init::data::format::ba
 pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: Name, kind: u8) -> MetaResult<()> {
     use lean_types::init::prelude::ExceptView;
     let env = m.env();
-    let r = lean_calls::lean::compiler::inline_attrs::set_inline_attribute(env, decl_name, kind);
+    let r = crate::compiler_ir::compiler::inline_attrs::set_inline_attribute(
+        env,
+        decl_name,
+        lean_types::lean::compiler::inline_attrs::InlineAttributeKind::from_repr(kind),
+    );
     match r.view() {
         ExceptView::Ok { a0 } => {
             let env = a0.clone();

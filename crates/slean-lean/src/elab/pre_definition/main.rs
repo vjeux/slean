@@ -915,16 +915,14 @@ pub fn elab_termination_by_hints(
         let hints = p.termination().clone();
         let r = match hints.termination_by_q().get().cloned() {
             None => LOption::none(),
-            Some(t) => LOption::some(
-                lean_calls::lean::elab::pre_definition::termination_measure::elab(
-                    m,
-                    p.decl_name().clone(),
-                    p.r#type().clone(),
-                    Nat::from_u64(arity as u64),
-                    hints.extra_params().clone(),
-                    t,
-                )?,
-            ),
+            Some(t) => LOption::some(crate::sym::elab::pre_definition::termination_measure::elab(
+                m,
+                p.decl_name().clone(),
+                p.r#type().clone(),
+                Nat::from_u64(arity as u64),
+                hints.extra_params().clone(),
+                t,
+            )?),
         };
         out.push(r);
     }
@@ -1151,14 +1149,14 @@ fn add_pre_definitions_core(
                 check_termination_by_hints(m.inner_mut().inner_mut(), &pre_defs)?;
                 let measures = elab_termination_by_hints(m, pre_defs.clone())?;
                 if should_use_structural(&pre_defs) {
-                    lean_calls::lean::elab::pre_definition::structural::main::structural_recursion(
+                    crate::sym::elab::pre_definition::structural::main::entry_structural_recursion(
                         m,
                         doc_ctx.clone(),
                         pre_defs.clone(),
                         measures,
                     )?;
                 } else if should_use_partial_fixpoint(&pre_defs) {
-                    lean_calls::lean::elab::pre_definition::partial_fixpoint::main::partial_fixpoint(
+                    crate::sym::elab::pre_definition::partial_fixpoint::driver::partial_fixpoint(
                         m,
                         doc_ctx.clone(),
                         pre_defs.clone(),
@@ -1177,7 +1175,7 @@ fn add_pre_definitions_core(
                                 orelse_merge_errors(
                                     m,
                                     move |m| {
-                                        lean_calls::lean::elab::pre_definition::structural::main::structural_recursion(
+                                        crate::sym::elab::pre_definition::structural::main::entry_structural_recursion(
                                             m, dc1, pd1, ms1,
                                         )
                                         .map(|_| ())

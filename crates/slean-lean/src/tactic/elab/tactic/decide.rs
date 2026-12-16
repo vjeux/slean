@@ -629,7 +629,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
                 t,
                 |opts| crate::data::data::options::set_bool(opts, dname("Elab.async"), false),
                 |t| {
-                    lean_calls::lean::meta::tactic::aux_lemma::mk_aux_lemma(
+                    crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
                         meta(t),
                         List::from_vec(levels),
                         ty,

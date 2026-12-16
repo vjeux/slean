@@ -219,7 +219,7 @@ fn run_check_tactic(
     tac: Syntax,
 ) -> TermResult<lean_types::List<lean_types::lean::expr::MVarId>> {
     use lean_types::ProdApi as _;
-    let r = lean_calls::lean::elab::tactic::meta::run_tactic_meta(
+    let r = crate::tactic_meta::elab::tactic::meta::exports::run_tactic(
         m.inner_mut(),
         mvar_id,
         tac,
