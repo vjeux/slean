@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4f56cd336a12b93c
+//! ports.txt fingerprint: e85fb267d59f6944
 
 lean_obj::export! {
     module init_coe = "Init.Coe";
@@ -16196,6 +16196,8 @@ lean_obj::export! {
         l_Std_DHashMap_Internal_Raw_u2080_Const_get(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get def (Erased, Erased, Object, Object, @& Object, TObject, Erased) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_Const_getD(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD def (Erased, Erased, Object, Object, @& Object, TObject, @& TObject) : TObject
         l_Std_DHashMap_Internal_Raw_u2080_Const_getD___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD (boxed)
+        l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD._redArg def (Object, Object, @& Object, TObject, @& TObject) : TObject
+        l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg___boxed(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getD._redArg (boxed)
         l_Std_DHashMap_Internal_Raw_u2080_Const_getThenInsertIfNew_x3f(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getThenInsertIfNew? def (Erased, Erased, Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_getThenInsertIfNew_x3f___redArg(O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.getThenInsertIfNew?._redArg def (Object, Object, Object, TObject, TObject) : Object
         l_Std_DHashMap_Internal_Raw_u2080_Const_get___boxed(O, O, O, O, O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.Const.get (boxed)
@@ -16353,10 +16355,6 @@ lean_obj::export! {
     port "Std.DHashMap.Internal.computeSize._redArg._lam_0" = crate::core_data::lean_std::data::d_hash_map::internal::defs::compute_size_lam_0 {
         fn l_Std_DHashMap_Internal_computeSize___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_DHashMap_Internal_computeSize___redArg___lam__0___boxed;
-    }
-    port "Std.DHashMap.Internal.Raw₀.Const.getD._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg {
-        fn l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_getD___redArg___boxed;
     }
 }
 
@@ -18800,11 +18798,11 @@ lean_obj::export! {
         boxed l_Std_Sat_AIG_toCNF___boxed;
         red_arg l_Std_Sat_AIG_toCNF___redArg(x1 borrowed, x2 borrowed, x3) boxed l_Std_Sat_AIG_toCNF___redArg___boxed;
     }
-    port "Std.Sat.AIG.toCNF.State.cast._redArg" = crate::gen_constants::d_l_std_sat_aig_tocnf_state_cast_redarg {
+    port "Std.Sat.AIG.toCNF.State.cast._redArg" = crate::sat::lean_std::sat::aig::cnf::state_cast {
         fn l_Std_Sat_AIG_toCNF_State_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Std_Sat_AIG_toCNF_State_cast___redArg___boxed;
     }
-    port "_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg" = crate::gen_constants::d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg {
+    port "_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg" = crate::sat::lean_std::sat::aig::cnf::cache_cast {
         fn l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg___boxed;
     }

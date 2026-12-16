@@ -3,7 +3,6 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
-    fn f_l_array_append_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Array_append___redArg";
     fn f_l_bitvec_ofnat(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_ofNat";
     fn f_l_float32_model_ofnat(a0: lean_obj::Obj) -> u32 = "l_Float32_Model_ofNat";
     fn f_l_float32_model_pack(a0: &lean_obj::Obj) -> u32 = "l_Float32_Model_pack";
@@ -20,8 +19,6 @@ lean_obj::import! {
     fn f_l_list_range(a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_range";
     fn f_l_mkstdgen(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_mkStdGen";
     fn f_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
-    fn f_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l___private_Std_Sat_AIG_CNF_0__Std_Sat_AIG_toCNF_Cache_cast___redArg";
-    fn f_l_std_dhashmap_internal_assoclist_getd_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DHashMap_Internal_AssocList_getD___redArg";
     fn f_l_std_time_internal_instinhabitedunitval_default_redarg() -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default___redArg";
     fn f_l_std_time_second_instofnatordinal(a0: u8, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_Second_instOfNatOrdinal";
     fn f_l_std_time_timezone_zonerules_fixedoffsetzone(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone";
@@ -45680,116 +45677,10 @@ pub fn c_l_usize_size() -> lean_obj::Obj {
     V.get().clone()
 }
 
-/// `_private.Std.Sat.AIG.CNF.0.Std.Sat.AIG.toCNF.Cache.cast._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg(
-    p_1: &lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let x_3 = x_1.ctor().expect("a constructor object").field(0).clone();
-    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len() as u64,
-    ));
-    let x_5 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
-    ));
-    let x_6 = lean_obj::Value::into_obj(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_4,
-        ))
-        .sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
-        )),
-    );
-    let x_7 = 0u8;
-    let x_8 = lean_obj::Obj::boxed(x_7 as usize);
-    let x_9 = {
-        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_6)
-            .to_u64()
-            .expect("a replicate count") as usize;
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
-            x_8.clone();
-            n
-        ]))
-    };
-    let x_10 = f_l_array_append_redarg(x_2.clone(), &x_9);
-    return x_10;
-}
-
-/// `Std.DHashMap.Internal.Raw₀.Const.getD._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_dhashmap_internal_raw_u2080_const_getd_redarg(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: &lean_obj::Obj,
-    p_4: lean_obj::Obj,
-    p_5: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3.clone();
-    let mut x_4 = p_4;
-    let mut x_5 = p_5.clone();
-    let x_6 = x_3.ctor().expect("a constructor object").field(1).clone();
-    let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_6).len() as u64,
-    ));
-    let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2).apply1(x_4.clone());
-    let x_9 = 32u64;
-    let x_10 = <u64 as lean_obj::ffi::FromBoxed>::from_boxed(x_8.clone());
-    let x_11 = lean_obj::lean_h::uint64_shift_right(x_10, x_9);
-    let x_12 = <u64 as lean_obj::ffi::FromBoxed>::from_boxed(x_8.clone());
-    let x_13 = lean_obj::lean_h::uint64_xor(x_12, x_11);
-    let x_14 = 16u64;
-    let x_15 = lean_obj::lean_h::uint64_shift_right(x_13, x_14);
-    let x_16 = lean_obj::lean_h::uint64_xor(x_13, x_15);
-    let x_17 = lean_obj::lean_h::uint64_to_usize(x_16);
-    let x_18 = {
-        let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_7);
-        n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
-    };
-    let x_19 = 1usize;
-    let x_20 = x_18.wrapping_sub(x_19);
-    let x_21 = lean_obj::lean_h::usize_land(x_17, x_20);
-    let x_22 =
-        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-            lean_obj::Obj,
-        >::borrow(&x_6))
-        .get(x_21)
-        .expect("an index in bounds")
-        .clone();
-    let x_23 = f_l_std_dhashmap_internal_assoclist_getd_redarg(
-        x_1.clone(),
-        x_4.clone(),
-        &x_5,
-        x_22.clone(),
-    );
-    return x_23;
-}
-
 /// `Std.Sat.AIG.empty._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_std_sat_aig_empty_redarg() -> lean_obj::Obj {
     let mut _x_1 = lean_obj::Obj::boxed(0);
     let x_2 = c_l_std_sat_aig_empty_redarg_closed_1();
     return x_2;
-}
-
-/// `Std.Sat.AIG.toCNF.State.cast._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_std_sat_aig_tocnf_state_cast_redarg(
-    p_1: &lean_obj::Obj,
-    p_2: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1.clone();
-    let mut x_2 = p_2;
-    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
-    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
-    let mut _x_5 = lean_obj::Obj::boxed(0);
-    let x_7 = f_l_private_std_sat_aig_cnf_0_std_sat_aig_tocnf_cache_cast_redarg(&x_1, x_4.clone());
-    let mut x_9 = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_7.clone()], 0).finish();
-    let mut x_8 = x_9.clone();
-    return x_8;
 }
