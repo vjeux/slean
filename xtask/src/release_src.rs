@@ -284,17 +284,39 @@ const MIMALLOC_3_4_5: Asset = Asset {
     member: "mimalloc-3.4.5/include/mimalloc.h",
 };
 
+/// mimalloc v3.4.4's header, Lean v4.34's (the same bytes as its release's `include/lean/mimalloc.h`).
+const MIMALLOC_3_4_4: Asset = Asset {
+    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v3.4.4.tar.gz",
+    sha256: "8ba991a7266983bd5eefc36e140c24734f720fd9b1fd79ddaeff44ea85d16760",
+    member: "mimalloc-3.4.4/include/mimalloc.h",
+};
+
+/// mimalloc v2.2.3's header, Lean v4.33's (the same bytes as its release's).
+const MIMALLOC_2_2_3: Asset = Asset {
+    url: "https://github.com/microsoft/mimalloc/archive/refs/tags/v2.2.3.tar.gz",
+    sha256: "ac5ba94172b60823215a22b87ae923c5b05ef0cdd9047df2a832c16da02a6447",
+    member: "mimalloc-2.2.3/include/mimalloc.h",
+};
+
 /// spec 035 FR4, DEC-9: what a release of Lean `lean` on `platform` takes from other projects'
-/// releases, as Lean's own build does (its `CMakeLists.txt`): `leantar` and mimalloc's header.
-/// Pinned for the default Lean version only so far.
-pub fn third_party(lean: &str, platform: Platform) -> Result<[Placed; 2], String> {
-    if lean != crate::release::LEAN_VERSION {
-        return Err(format!(
-            "spec 035 FR4: no pinned leantar and mimalloc for Lean v{lean}"
-        ));
-    }
-    Ok([
-        Placed {
+/// releases, as Lean's own build does (its `CMakeLists.txt`): mimalloc's header and `leantar`,
+/// each the same bytes as that Lean release's own (checked against v4.33.1 to v4.37.0's Linux
+/// releases). Lean v4.37.0's leantar (0.1.21 by its banner) is not leangz's v0.1.21 release, so
+/// v4.37 takes none from here: its release's, or slean's own once it has one.
+pub fn third_party(lean: &str, platform: Platform) -> Result<Vec<Placed>, String> {
+    let minor = slean_version::LeanMinor::parse(lean)?;
+    let mimalloc = match minor {
+        slean_version::LeanMinor::V4_33 => MIMALLOC_2_2_3,
+        slean_version::LeanMinor::V4_34 => MIMALLOC_3_4_4,
+        _ => MIMALLOC_3_4_5,
+    };
+    let mut out = vec![Placed {
+        asset: mimalloc,
+        to: "include/lean/mimalloc.h",
+        executable: false,
+    }];
+    if minor != slean_version::LeanMinor::V4_37 {
+        out.push(Placed {
             asset: leantar_0_1_20(platform),
             to: if platform == Platform::Windows {
                 "bin/leantar.exe"
@@ -302,17 +324,11 @@ pub fn third_party(lean: &str, platform: Platform) -> Result<[Placed; 2], String
                 "bin/leantar"
             },
             executable: true,
-        },
-        Placed {
-            asset: MIMALLOC_3_4_5,
-            to: "include/lean/mimalloc.h",
-            executable: false,
-        },
-    ])
+        });
+    }
+    Ok(out)
 }
 
-/// `asset`'s member, from its archive fetched (with curl) and verified into `cache`, or found
-/// there verified; extracted with `tar` (which reads zip archives too on macOS and Windows).
 /// `asset`'s archive, fetched (with curl) and verified into `cache`, or found there verified.
 fn fetch_archive(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
     let dir = cache.join(asset.sha256);
@@ -810,33 +826,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// spec 035 FR4, DEC-9: the upstream assets a v4.36.0 release carries are the ones Lean's own
-    /// build downloads (leantar v0.1.20 for each platform, mimalloc v3.4.5's header), pinned; the
-    /// other Lean versions have none pinned yet.
+    /// spec 035 FR4, DEC-9: the upstream assets a release carries are the ones Lean's own build
+    /// downloads, pinned: mimalloc's header of each Lean version's mimalloc (v2.2.3, v3.4.4, v3.4.5),
+    /// and leantar v0.1.20 for each platform but on v4.37 (whose leantar is not leangz's release).
     #[test]
     fn third_party_assets_are_leans_own_pinned() {
-        for p in [
+        let platforms = [
             Platform::Linux,
             Platform::LinuxAarch64,
             Platform::Darwin,
             Platform::DarwinAarch64,
             Platform::Windows,
+        ];
+        for (lean, mimalloc) in [
+            ("4.33.1", "mimalloc-2.2.3/"),
+            ("4.34.1", "mimalloc-3.4.4/"),
+            ("4.35.0", "mimalloc-3.4.5/"),
+            ("4.36.0", "mimalloc-3.4.5/"),
+            ("4.37.0", "mimalloc-3.4.5/"),
         ] {
-            let [leantar, mimalloc] = third_party("4.36.0", p).unwrap();
-            assert!(
-                leantar
-                    .asset
-                    .url
-                    .starts_with("https://github.com/digama0/leangz/releases/download/v0.1.20/"),
-                "{p:?}"
-            );
-            assert_eq!(leantar.asset.sha256.len(), 64);
-            assert!(leantar.executable && leantar.to.starts_with("bin/leantar"));
-            assert_eq!(p == Platform::Windows, leantar.to.ends_with(".exe"));
-            assert_eq!(mimalloc.to, "include/lean/mimalloc.h");
-            assert_eq!(mimalloc.asset.member, "mimalloc-3.4.5/include/mimalloc.h");
+            for p in platforms {
+                let assets = third_party(lean, p).unwrap();
+                assert_eq!(assets[0].to, "include/lean/mimalloc.h");
+                assert!(assets[0].asset.member.starts_with(mimalloc), "{lean}");
+                let leantar = assets.iter().find(|a| a.to.starts_with("bin/leantar"));
+                assert_eq!(leantar.is_some(), lean != "4.37.0", "{lean} {p:?}");
+                if let Some(l) = leantar {
+                    assert!(l.asset.url.starts_with(
+                        "https://github.com/digama0/leangz/releases/download/v0.1.20/"
+                    ));
+                    assert_eq!(l.asset.sha256.len(), 64);
+                    assert!(l.executable);
+                    assert_eq!(p == Platform::Windows, l.to.ends_with(".exe"));
+                }
+            }
         }
-        assert!(third_party("4.35.0", Platform::Linux).is_err());
+        assert!(third_party("4.32.0", Platform::Linux).is_err());
     }
 
     /// spec 035 FR4: Lean v4.36.0's `version.h.in` and `config.h.in` filled in for Linux are the
