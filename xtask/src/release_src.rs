@@ -415,9 +415,10 @@ pub fn install_third_party(
 }
 
 /// spec 035 FR4, FR11, DEC-9: LLVM-MinGW's UCRT release for x86_64 (mstorsjo/llvm-mingw, LLVM
-/// 23.1.7), pinned: the C compiler, linker and archiver a Windows release bundles, the MinGW-w64 C
-/// runtime and import libraries they link with, and clang's headers and builtins, in place of the
-/// stock toolchain's (which Lean's build takes from leanprover/lean-llvm and MSYS2's clang64).
+/// 23.1.8), pinned, the one the release workflow builds slean with (`release llvm-mingw`): the C
+/// compiler, linker and archiver a Windows release bundles, the MinGW-w64 C runtime and import
+/// libraries they link with, and clang's headers and builtins, in place of the stock toolchain's
+/// (which Lean's build takes from leanprover/lean-llvm and MSYS2's clang64).
 pub struct Bundle {
     pub url: &'static str,
     pub sha256: &'static str,
@@ -426,9 +427,9 @@ pub struct Bundle {
 }
 
 pub const LLVM_MINGW: Bundle = Bundle {
-    url: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip",
-    sha256: "89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158",
-    root: "llvm-mingw-20261202-ucrt-x86_64",
+    url: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip",
+    sha256: "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797",
+    root: "llvm-mingw-20261215-ucrt-x86_64",
 };
 
 /// LLVM-MinGW's binaries a Windows release carries (`from`, `to`): the driver, linker and archiver
@@ -658,6 +659,30 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
         extract_zip(&archive, &out, &members)?;
     }
     Ok(root)
+}
+
+/// spec 035 FR11, DEC-9: `release llvm-mingw --out DIR`: [`LLVM_MINGW`] fetched (pinned) and extracted
+/// whole into `out`; returns its `bin` directory (for `$GITHUB_PATH`), so the release workflow builds
+/// slean for Windows with the LLVM-MinGW a Windows release bundles.
+pub fn llvm_mingw_bin(out: &Path) -> Result<PathBuf, String> {
+    let b = &LLVM_MINGW;
+    let asset = Asset {
+        url: b.url,
+        sha256: b.sha256,
+        member: "",
+    };
+    let archive = fetch_archive(&asset, &deps_cache()?)?;
+    let root = out.join(b.root);
+    if !root.join("bin/clang.exe").is_file() {
+        extract_zip(&archive, out, &[])?;
+    }
+    if !root.join("bin/clang.exe").is_file() {
+        return Err(format!(
+            "{}: no bin/clang.exe (spec 035 FR11)",
+            root.display()
+        ));
+    }
+    Ok(root.join("bin"))
 }
 
 /// spec 035 FR11, DEC-9: `lib/lean/libleanmanifest.a`, the manifest resource every Windows

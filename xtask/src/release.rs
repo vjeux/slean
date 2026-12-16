@@ -55,6 +55,10 @@ pub const USAGE: &str =
       Downloads LLVM's own Linux release of rustc's LLVM version into DIR and prints its bin
       directory: the clang a Linux PGO build needs (one profile format for Rust and C) on a
       machine without one, such as GitHub's runners in the release workflow (DEC-7).
+  release llvm-mingw --out DIR
+      Downloads the LLVM-MinGW release a Windows release bundles (pinned) into DIR and prints its
+      bin directory, so the release workflow builds slean for Windows with the same toolchain
+      (FR11).
 ";
 
 pub const LEAN_VERSION: &str = "4.36.0";
@@ -3579,6 +3583,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
         "llvm" => known(&[]).and_then(|_| llvm(&args)),
+        "llvm-mingw" => known(&[]).and_then(|_| {
+            let out = PathBuf::from(args.value("out").ok_or("release llvm-mingw: --out DIR")?);
+            let bin = crate::release_src::llvm_mingw_bin(&out)?;
+            println!("{}", bin.display());
+            Ok(())
+        }),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }
