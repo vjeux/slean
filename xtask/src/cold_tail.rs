@@ -68,7 +68,7 @@ pub fn slean_modules(dir: &Path, pkgs: &[String]) -> Vec<String> {
                 continue;
             };
             if let Some(m) = rel.to_string_lossy().strip_suffix(".slean") {
-                out.insert(m.replace('/', "."));
+                out.insert(m.replace(['/', '\\'], "."));
             }
         }
     }
@@ -142,7 +142,7 @@ pub fn package_modules(lib_lean: &Path, pkgs: &[String]) -> Vec<String> {
             };
             let s = rel.to_string_lossy();
             if let Some(m) = s.strip_suffix(".ir") {
-                out.insert(m.replace('/', "."));
+                out.insert(m.replace(['/', '\\'], "."));
             }
         }
     }
