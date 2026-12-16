@@ -1,6 +1,8 @@
 //! Port of Lake's `Lake.Util.Git` (`src/lake/Lake/Util/Git.lean`): Git URL and revision helpers.
 //! The repository operations, which run git, are the original's, but for `HEAD`'s revision, read
-//! from the repository's `.git` when it holds it plainly (spec 031 FR62, [`super::git_native`]).
+//! from the repository's `.git` when it holds it plainly (spec 031 FR62, [`super::git_native`]),
+//! and for the queries a load makes of every dependency, started for all of them at once (spec
+//! 031 FR63, [`super::git_prefetch`]).
 //! Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
@@ -44,6 +46,7 @@ pub fn with_remote(remote: LString, rev: &LString) -> LString {
 // take the log and return the `EResult` (crate::util::elog).
 
 use crate::util::elog::{Failed, INFO, Log, TRACE, trim_ascii};
+use crate::util::git_prefetch;
 use crate::util::proc::{
     capture_proc_opt, capture_proc_prime_in, log_output, proc_in, raw_proc_in, spawn_args,
 };
@@ -62,6 +65,10 @@ fn dir(repo: &Obj) -> &FilePath {
 }
 
 fn git(repo: &FilePath, args: &[&str]) -> lean_types::init::system::io::SpawnArgs {
+    // spec 031 FR63: git running in the repository for anything but the started queries.
+    if args != git_prefetch::REMOTE_URL && args != git_prefetch::NO_DIFF {
+        git_prefetch::ran_in(std::path::Path::new(&s(repo)));
+    }
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     spawn_args("git", &args, Some(repo), vec![])
 }
@@ -92,10 +99,22 @@ fn exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<(), Failed> 
 }
 
 fn capture_opt(repo: &FilePath, args: &[&str]) -> Option<String> {
+    // spec 031 FR63: the answer of the query started as the load began, when it still holds.
+    if let Some(git_prefetch::Answer::Captured(r)) =
+        git_prefetch::take(std::path::Path::new(&s(repo)), args)
+    {
+        return r;
+    }
     capture_proc_opt(git(repo, args))
 }
 
 fn test(repo: &FilePath, args: &[&str]) -> bool {
+    // spec 031 FR63: as in `capture_opt`.
+    if let Some(git_prefetch::Answer::Tested(r)) =
+        git_prefetch::take(std::path::Path::new(&s(repo)), args)
+    {
+        return r;
+    }
     crate::util::proc::test_proc(git(repo, args))
 }
 
@@ -157,6 +176,8 @@ pub fn test_git(args: LArray<LString>, repo: Obj) -> bool {
 pub fn clone(url: LString, repo: Obj, log: Obj) -> Obj {
     run(log, |log| {
         let args = vec!["clone".to_string(), url.as_str().to_string(), s(dir(&repo))];
+        // spec 031 FR63: a repository may appear.
+        git_prefetch::ran_anywhere();
         let args = spawn_args("git", &args, None, vec![]);
         proc_in(log, &args, true, &LOption::none()).map(|()| unit())
     })

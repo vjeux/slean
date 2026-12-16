@@ -19,6 +19,7 @@ slean_version::if_lt_4_37! {
     pub mod file_path;
     pub mod git;
     pub mod git_native;
+    pub mod git_prefetch;
     pub mod insts;
     pub mod json_object;
     pub mod lift;

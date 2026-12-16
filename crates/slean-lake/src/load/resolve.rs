@@ -1166,6 +1166,24 @@ fn validate_manifest(lg: &Logger, pkg_entries: &Obj, deps: &LArray<Obj>) {
     }
 }
 
+/// spec 031 FR63: the repositories of the Git dependencies among `entries` (the manifest's, then
+/// the overrides', a later entry of a name replacing an earlier one, as in the map they fill), where
+/// `materializeGitRepo` runs git: `wsDir / relPkgsDir / name` (`PackageEntry.materialize`).
+fn git_entry_repos(entries: &[Obj], ws_dir: &str, rel_pkgs_dir: &str) -> Vec<std::path::PathBuf> {
+    let mut by_name: Vec<(String, &Obj)> = Vec::new();
+    for e in entries {
+        let n = name_str_raw(entry_name(e));
+        by_name.retain(|(m, _)| *m != n);
+        by_name.push((n, e));
+    }
+    by_name
+        .into_iter()
+        // `PackageEntrySrc`: 0 `path`, 1 `git`.
+        .filter(|(_, e)| field(e, 4).ctor().is_some_and(|c| c.tag() == 1))
+        .map(|(n, _)| join_rel(ws_dir, &join_rel(rel_pkgs_dir, &n)).into())
+        .collect()
+}
+
 /// `Lake.Workspace.materializeDeps ws manifest leanOpts reconfigure overrides`: the workspace's
 /// dependencies, resolved from its manifest, downloaded or updated as needed.
 pub fn materialize_deps(
@@ -1194,21 +1212,33 @@ pub fn materialize_deps(
             None => rel_pkgs_dir,
         };
         let mut pkg_entries = mk_name_map(erased());
+        // (In the order inserted, for spec 031 FR63.)
+        let mut inserted: Vec<Obj> = Vec::new();
         for entry in packages.iter() {
             pkg_entries = map_insert(pkg_entries, entry_name(entry), entry.clone());
+            inserted.push(entry.clone());
         }
         let root = ws_root(&ws);
         validate_manifest(&lg, &pkg_entries, pkg_dep_configs(&root));
         let ws_overrides = lg.io(manifest_try_load_entries(ws_package_overrides_file(&ws)))?;
         for entry in array(&ws_overrides).iter() {
             pkg_entries = map_insert(pkg_entries, entry_name(entry), entry.clone());
+            inserted.push(entry.clone());
         }
         for entry in array(&overrides).iter() {
             pkg_entries = map_insert(pkg_entries, entry_name(entry), entry.clone());
+            inserted.push(entry.clone());
         }
         if map_is_empty(&pkg_entries) && !pkg_dep_configs(&root).is_empty() {
             return lg.error("missing manifest; use `lake update` to generate one");
         }
+        // spec 031 FR63: each Git dependency's queries, started at once (`materializeGitRepo` runs
+        // them in `wsDir / relPkgsDir / name`).
+        crate::util::git_prefetch::start(git_entry_repos(
+            &inserted,
+            &path_str(ws_dir(&ws).as_obj()),
+            &path_str(rel_pkgs_dir.as_obj()),
+        ));
         // Materialize all dependencies.
         let mut materialize = |pkg: &Obj, dep: &Obj, ws: &Obj| -> Lio<Obj> {
             if let Some(entry) = map_find(&pkg_entries, field(dep, 0)) {

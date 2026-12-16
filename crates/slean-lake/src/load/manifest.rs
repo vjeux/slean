@@ -35,7 +35,10 @@ fn json_bool(b: bool) -> Obj {
 
 /// `toJson` of a `Name`: its escaped string.
 fn json_name(n: &Obj) -> Obj {
-    let s = slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), true);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        true,
+    );
     Obj::new_ctor(3, [s.into_obj()], 0).finish()
 }
 
@@ -402,8 +405,10 @@ fn decode_entry(json: &Obj) -> Decoded<Obj> {
     let name = get_req(&obj, "name", name_of).map_err(|e| format!("package entry: {e}"))?;
     let scope = get_opt(&obj, "scope", str_obj)?.unwrap_or_else(|| LString::new("").into_obj());
     decode_entry_rest(&obj, name.clone(), scope).map_err(|e| {
-        let n =
-            slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(&name).clone(), true);
+        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
+            Name::cast_ref(&name).clone(),
+            true,
+        );
         format!("package entry '{}': {e}", n.as_str())
     })
 }
