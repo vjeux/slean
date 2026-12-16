@@ -1152,6 +1152,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         abstract_fvars(&mut self.st, e, fvars)
     }
 
+    /// The value of the definition, theorem or opaque constant `c` (loaded when the store
+    /// deferred it).
+    pub fn constant_value(&mut self, c: NameId) -> Option<ExprId> {
+        let d = self.find_or_load_const(c)?;
+        let v = d.value()?;
+        let n = d.name();
+        self.def_value(n, v).ok()
+    }
+
     /// Lean's `Level.normalize` (the kernel's `normalize`).
     pub fn level_normalize(&mut self, l: LevelId) -> LevelId {
         self.st.normalize(l)

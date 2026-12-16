@@ -1259,12 +1259,15 @@ fn is_non_trivial_regular<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId) -> R
     let ConstantInfo::Defn(d) = &*info else {
         return Ok(false);
     };
-    match d.hints {
+    let hints = d.hints;
+    match hints {
         ReducibilityHints::Regular(h) => {
             if h > 2 {
                 return Ok(true);
             }
-            let mut v = d.value;
+            let Some(mut v) = chk.constant_value(c) else {
+                return Ok(false);
+            };
             loop {
                 match chk.st.expr_view(v) {
                     ExprView::MData(_, x) | ExprView::Lam(_, _, x, _) => v = x,

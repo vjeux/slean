@@ -229,11 +229,11 @@ pub struct NameGen {
     pub idx: u64,
 }
 
-/// What [`MCtx::snapshot`] saves: the metavariable context but its name generator.
+/// What [`MCtx::snapshot`] saves: the metavariable context but its name generator and its
+/// declarations (append-only: names are never reused, so a declaration another branch made is
+/// harmless where nothing mentions it).
 #[derive(Clone, Debug)]
 pub struct Snap {
-    mvars_len: usize,
-    lmvars_len: usize,
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     etrail: Vec<ExprId>,
@@ -296,12 +296,10 @@ impl MCtx {
     }
 
     /// The metavariable context as it is now, for [`MCtx::restore`] in any order (a
-    /// `MetavarContext` value Meta switches between): declarations made since are dropped on
-    /// restore. The name generator is not part of it.
+    /// `MetavarContext` value Meta switches between, forward or back). The name generator and
+    /// the declarations are not part of it.
     pub fn snapshot(&self) -> Snap {
         Snap {
-            mvars_len: self.mvars.len(),
-            lmvars_len: self.lmvars.len(),
             evalue: self.evalue.clone(),
             lvalue: self.lvalue.clone(),
             etrail: self.etrail.clone(),
@@ -313,12 +311,6 @@ impl MCtx {
 
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
     pub fn restore(&mut self, snap: &Snap) {
-        for d in self.mvars.drain(snap.mvars_len..) {
-            self.by_term.remove(&d.term);
-        }
-        for d in self.lmvars.drain(snap.lmvars_len..) {
-            self.by_level.remove(&d.level);
-        }
         self.evalue = snap.evalue.clone();
         self.lvalue = snap.lvalue.clone();
         self.etrail = snap.etrail.clone();
