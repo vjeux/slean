@@ -347,17 +347,19 @@ fn import_modules_using_cache_obj(
     {
         return Ok(field(p, 1).clone());
     }
+    // spec 031 FR61: Lean's frontend first (spec 031 FR85's deferred initializers): an image holds
+    // the builtin registrations as they stood when it was saved, with the frontend initialized.
+    crate::lake_main::ensure_frontend();
     enable_initializers_execution();
-    let env = import_modules(
-        imports.clone().into_obj(),
-        opts,
+    // spec 031 FR61: the environment stays in the cache until the process exits, so it is imported
+    // persistent (`leakEnv`), through slean's import images (spec 011): a configuration's imports
+    // (`import Lake`, `lakefile.olean`'s) are mapped back from the image an earlier `lake` saved.
+    let env = slean_elab::import::import_modules_persistent(
+        LArray::from_obj(imports.clone().into_obj()),
+        lean_types::lean::data::options::Options::from_obj(opts),
         trust_level,
-        LArray::<Obj>::new().into_obj(),
-        0,
-        1,
-        2,
-        empty_name_map(Obj::boxed(0)),
-    )?;
+    )?
+    .into_obj();
     // `importEnvCache.modify (·.insert imports env)`: an equal key's value is replaced.
     let pair = Obj::new_ctor(0, [imports.clone().into_obj(), env.clone()], 0).finish();
     let mut entries = cache_entries();

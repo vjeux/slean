@@ -4031,6 +4031,86 @@ pub fn run(args: &Args) -> Result<(), String> {
         ov_wrong.is_empty(),
         ov_wrong.join("\n\n"),
     );
+    // 66. Lake's configuration imports through slean's import images (spec 031 FR61, spec 011):
+    // in a fresh cache (images saved in the importing process, `SLEAN_DEBUG=image-sync`), three
+    // runs each of `lake translate-config -f source.toml lean` (Lean's
+    // tests/lake/tests/translateConfig: `importModulesUsingCache #[Lake]`, then Lean's pretty
+    // printer, which reads Lake's DSL constants: an image hit once left them unset, and lake
+    // crashed) and `lake translate-config -f source.lean toml` (the `lakefile.lean` configuration's
+    // own import): each run with stock Lake's exit code, output and file, and an import that hits
+    // an image.
+    let img = scratch.join("config-images");
+    let _ = std::fs::remove_dir_all(&img);
+    let tc_src = repo_root().join("target/lean4/tests/lake/tests/translateConfig");
+    let (imn, imo) = (img.join("n"), img.join("o"));
+    copy_tree(&tc_src, &imn)?;
+    copy_tree(&tc_src, &imo)?;
+    let img_log = img.join("image.log");
+    let img_xdg = img.join("xdg").display().to_string();
+    let img_log_item = format!("image={}", img_log.display());
+    let env_n = [
+        native_env[0],
+        ("XDG_CACHE_HOME", img_xdg.as_str()),
+        ("SLEAN_LOG", img_log_item.as_str()),
+        ("SLEAN_DEBUG", "image-sync"),
+        ("SLEAN_IMAGES", "1"),
+    ];
+    let env_o = [native_env[0], REFERENCE];
+    let mut img_wrong = Vec::new();
+    for (args, out) in [
+        (
+            &["translate-config", "-f", "source.toml", "lean", "o.lean"][..],
+            "o.lean",
+        ),
+        (
+            &["translate-config", "-f", "source.lean", "toml", "o.toml"][..],
+            "o.toml",
+        ),
+    ] {
+        let ro = run_in(&imo, &lake, args, &env_o)?;
+        let stock_file = std::fs::read_to_string(imo.join(out)).unwrap_or_default();
+        let ws_n = imn.display().to_string();
+        let ws_o = imo.display().to_string();
+        let stock = (
+            ro.code,
+            ro.out.replace(&ws_o, "<ws>"),
+            ro.err.replace(&ws_o, "<ws>"),
+        );
+        for run in 1..=3 {
+            let _ = std::fs::remove_file(imn.join(out));
+            let rn = run_in(&imn, &lake, args, &env_n)?;
+            let file = std::fs::read_to_string(imn.join(out)).unwrap_or_default();
+            let ours = (
+                rn.code,
+                rn.out.replace(&ws_n, "<ws>"),
+                rn.err.replace(&ws_n, "<ws>"),
+            );
+            if ours != stock || file != stock_file {
+                img_wrong.push(format!(
+                    "lake {} (run {run}): {ours:?}, stock Lake's {stock:?}; the file {}",
+                    args.join(" "),
+                    if file == stock_file {
+                        "as stock Lake's"
+                    } else {
+                        "differs"
+                    }
+                ));
+            }
+        }
+    }
+    let img_lines = std::fs::read_to_string(&img_log).unwrap_or_default();
+    if !img_lines
+        .lines()
+        .any(|l| l.starts_with("hit ") || l.starts_with("fast-hit "))
+    {
+        img_wrong.push(format!("no import hit an image:\n{img_lines}"));
+    }
+    step(
+        66,
+        "configuration imports through import images, as stock Lake (FR61)",
+        img_wrong.is_empty(),
+        img_wrong.join("\n\n"),
+    );
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR34, FR38, FR39, FR45): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported

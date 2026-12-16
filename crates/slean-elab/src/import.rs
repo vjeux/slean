@@ -104,6 +104,26 @@ fn image_key(
     (s.module_names().clone(), LArray::from_vec(regions))
 }
 
+/// spec 011, spec 031 FR61: `importModules (loadExts := true)` of a persistent environment
+/// (`leakEnv`, Lake's private `OLeanLevel`, no plugins and no artifacts) through slean's heap image
+/// cache: slean-lake's configuration imports (`Lake.importModulesUsingCache`), whose environment
+/// its cache keeps until the process exits. Initializer execution must be on.
+pub fn import_modules_persistent(
+    imports: LArray<Import>,
+    opts: Options,
+    trust_level: u32,
+) -> Result<LeanEnvironment, IoError> {
+    import_modules_with_image(
+        imports,
+        opts,
+        trust_level,
+        LArray::new(),
+        true,
+        2,
+        empty_tree::<Obj>(),
+    )
+}
+
 /// `importModulesWithImage imports opts trustLevel plugins leakEnv level arts` (private, from
 /// lean-patches 0040; the level is `OLeanLevel`'s index): `importModules (loadExts := true)`, the
 /// environment mapped back from slean's heap image cache when an identical import was saved
