@@ -4630,6 +4630,121 @@ pub fn run(args: &Args) -> Result<(), String> {
         rc_wrong.is_empty(),
         rc_wrong.join("\n\n"),
     );
+    // 70. `setup-file`'s answers before any load on a `lakefile.lean` workspace, natively (spec
+    // 031 FR55): the configuration file itself (its setup: the module `lakefile`, Lake's shared
+    // library its plugin), `LAKE_INVALID_CONFIG` (its log and Lake's message, exit 1), no
+    // configuration (exit 2, silently); and a file set up with its header from standard input
+    // (`-`) and on the command line. Each natively (`SLEAN_LOG`), with Lake's own output and exit
+    // code.
+    let sfa = scratch.join("setup-answers");
+    let _ = std::fs::remove_dir_all(&sfa);
+    let mut sfa_wrong = Vec::new();
+    let sfa_log = sfa.join("native.log");
+    let sfa_log_arg = format!("lake-native={}", sfa_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let d = sfa.join(side);
+        self::write(
+            &d.join("lakefile.lean"),
+            "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
+        )?;
+        self::write(&d.join("A.lean"), "def a := 1\n")?;
+        self::write(&d.join("B.lean"), "import A\ndef b := a\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    }
+    self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
+    let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
+    let run_stdin =
+        |dir: &Path, args: &[&str], env: &[(&str, &str)], input: &str| -> Result<Outcome, String> {
+            use std::io::Write as _;
+            let mut child = Command::new(&lake)
+                .args(args)
+                .current_dir(dir)
+                .env("SLEAN_CDN", "0")
+                .env("SLEAN_PROOF_CACHE", "0")
+                .env_remove("SLEAN_OLEAN")
+                .env_remove("SLEAN_DAEMON")
+                .env_remove("SLEAN_OFF")
+                .env_remove("LAKE_INVALID_CONFIG")
+                .envs(env.iter().copied())
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .map_err(|e| format!("{}: {e}", lake.display()))?;
+            if let Some(mut s) = child.stdin.take() {
+                let _ = s.write_all(input.as_bytes());
+            }
+            let o = child.wait_with_output().map_err(|e| e.to_string())?;
+            Ok(Outcome {
+                code: o.status.code().unwrap_or(-1),
+                out: String::from_utf8_lossy(&o.stdout).into_owned(),
+                err: String::from_utf8_lossy(&o.stderr).into_owned(),
+            })
+        };
+    let (sn, so) = (sfa.join("n"), sfa.join("o"));
+    let invalid_log = "lakefile.lean:1:0: error: bad configuration\n";
+    let cases: Vec<(&str, Vec<&str>, Vec<(&str, &str)>, String)> = vec![
+        (
+            "the configuration file",
+            vec!["setup-file", "lakefile.lean"],
+            vec![],
+            String::new(),
+        ),
+        (
+            "LAKE_INVALID_CONFIG",
+            vec!["setup-file", "A.lean"],
+            vec![("LAKE_INVALID_CONFIG", invalid_log)],
+            String::new(),
+        ),
+        (
+            "a header from stdin",
+            vec!["setup-file", "B.lean", "-"],
+            vec![],
+            format!("{header}\n"),
+        ),
+        (
+            "a header argument",
+            vec!["setup-file", "B.lean", header],
+            vec![],
+            String::new(),
+        ),
+    ];
+    for (label, args, extra, input) in &cases {
+        let _ = std::fs::remove_file(&sfa_log);
+        let mut env_n = vec![native_env[0], ("SLEAN_LOG", sfa_log_arg.as_str())];
+        env_n.extend(extra.iter().copied());
+        let mut env_o = vec![native_env[0], ("SLEAN_OFF", "lake-native")];
+        env_o.extend(extra.iter().copied());
+        let rn = run_stdin(&sn, args, &env_n, input)?;
+        let how = std::fs::read_to_string(&sfa_log).unwrap_or_default();
+        let ro = run_stdin(&so, args, &env_o, input)?;
+        let rn = without_durations(&rn, &sn);
+        let ro = without_durations(&ro, &so);
+        if rn != ro || !how.contains("native:") {
+            sfa_wrong.push(format!(
+                "{label}: natively {rn:?} ({}), Lake's own {ro:?}",
+                how.trim()
+            ));
+        }
+    }
+    let none = run_stdin(
+        &sfa.join("none"),
+        &["setup-file", "X.lean"],
+        &[native_env[0]],
+        "",
+    )?;
+    if (none.code, none.out.as_str(), none.err.as_str()) != (2, "", "") {
+        sfa_wrong.push(format!(
+            "no configuration: exit {}, output {:?}{:?}; expected exit 2 silently",
+            none.code, none.out, none.err
+        ));
+    }
+    step(
+        70,
+        "setup-file's answers before a load, natively, as Lake's own (FR55)",
+        sfa_wrong.is_empty(),
+        sfa_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

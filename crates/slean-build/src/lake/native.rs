@@ -2454,13 +2454,11 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         [f, h] => (f.clone(), Some(h.clone())),
         _ => return Err("arguments".into()),
     };
-    if std::env::var_os("LAKE_INVALID_CONFIG").is_some() {
-        return Err("LAKE_INVALID_CONFIG".into());
-    }
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if needs_lake_loader(&dir) {
-        // Lake reads the header (and stdin) itself.
-        return setup_file_through_lake(inv, args, &file);
+    // A `lakefile.lean` workspace is set up inside Lean's `main` (its loader): go there before a
+    // header is read from standard input, which a rerun could not read again.
+    if needs_lake_loader(&dir) && super::offer::loader().is_none() {
+        return Err(Delegated::in_lean());
     }
     let mut relayed: Option<Vec<String>> = None;
     let header = match header_arg.as_deref() {
@@ -2498,6 +2496,22 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         error: None,
         ran: None,
     };
+    if needs_lake_loader(&dir) {
+        // spec 031 FR55: `setupFile`'s answers before any load (`realConfigFile`: the
+        // configuration itself, `LAKE_INVALID_CONFIG`), once the header is read as Lake reads it;
+        // then Lake's loader, given the header line read from standard input (its relay).
+        if let Some(code) = setup_file_answer(&dir, &file, args)? {
+            return Ok(code);
+        }
+        let through = relayed.clone().unwrap_or_else(|| args.to_vec());
+        return setup_file_through_lake(inv, &through, &file).map_err(|d| {
+            if d.error.is_some() || d.ran.is_some() || d.in_lean {
+                d
+            } else {
+                relay(d.why)
+            }
+        });
+    }
     run_setup_file(&dir, &file, header, inv, args).map_err(|d| {
         if d.error.is_some() || d.ran.is_some() {
             d
@@ -2507,26 +2521,31 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     })
 }
 
-/// [`setup_file`] once its arguments and header are read.
-fn run_setup_file(
+/// spec 031 FR55: `setupFile`'s answers before any load (Lake/CLI/Serve.lean): without a
+/// configuration file (`realConfigFile`: `lakefile.lean`, else `lakefile.toml`), exit 2 silently
+/// (`noConfigFileCode`); for the configuration file itself, its setup (the module `lakefile`,
+/// Lake's shared library its plugin: `LakeInstall.ofLean`, Lake being co-located with Lean);
+/// under `LAKE_INVALID_CONFIG`, that log and Lake's message, exit 1. `None`: the workspace is
+/// loaded.
+fn setup_file_answer(
     dir: &std::path::Path,
     file: &str,
-    header: Option<super::header::Header>,
-    inv: &Invocation,
     args: &[String],
-) -> Result<i32, Delegated> {
-    // `realConfigFile`: without a configuration, exit silently with `noConfigFileCode`.
-    let config = dir.join("lakefile.toml");
-    if !config.is_file() {
+) -> Result<Option<i32>, Delegated> {
+    let lean = dir.join("lakefile.lean");
+    let config = if lean.exists() {
+        std::fs::canonicalize(&lean).ok()
+    } else {
+        std::fs::canonicalize(dir.join("lakefile.toml")).ok()
+    };
+    let Some(config) = config else {
         log_native(args);
-        return Ok(2);
-    }
+        return Ok(Some(2));
+    };
     // `resolvePath`: the file's real path, relative to the working directory.
     let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
-    let toolchain = lake_toolchain(dir)?;
-    if std::fs::canonicalize(&config).ok().as_ref() == Some(&path) {
-        // The configuration itself: Lake's shared library as its plugin
-        // (`LakeInstall.ofLean`, Lake being co-located with Lean).
+    if config == path {
+        let toolchain = lake_toolchain(dir)?;
         if !toolchain.sysroot.join("bin").join("lean").exists() {
             return Err("lake not next to lean".into());
         }
@@ -2539,8 +2558,36 @@ fn run_setup_file(
             "dynlibs": [], "plugins": [{"path": path_str(&lib)}], "options": {}});
         log_native(args);
         println!("{}", super::lean_json::compress(&setup));
-        return Ok(0);
+        return Ok(Some(0));
     }
+    if let Some(log) = std::env::var_os("LAKE_INVALID_CONFIG") {
+        use std::io::Write as _;
+        let mut e = std::io::stderr();
+        let _ = write!(
+            e,
+            "{}Failed to configure the Lake workspace. Please restart the server after fixing the error above.\n",
+            log.to_string_lossy()
+        );
+        let _ = e.flush();
+        log_native(args);
+        return Ok(Some(1));
+    }
+    Ok(None)
+}
+
+/// [`setup_file`] once its arguments and header are read.
+fn run_setup_file(
+    dir: &std::path::Path,
+    file: &str,
+    header: Option<super::header::Header>,
+    inv: &Invocation,
+    args: &[String],
+) -> Result<i32, Delegated> {
+    if let Some(code) = setup_file_answer(dir, file, args)? {
+        return Ok(code);
+    }
+    // `resolvePath`: the file's real path, relative to the working directory.
+    let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
     let header = match header {
         Some(h) => h,
         None => file_header(&path)?,
