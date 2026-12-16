@@ -1078,3 +1078,25 @@ mod tests {
         assert_eq!(id_from_path(&path("/usr/share/zoneinfo/UTC")), "UTC");
     }
 }
+
+/// `instance : Std.Time.Database WindowsDb`'s `getZoneRules _ id := Windows.getZoneRules id`
+/// (Zoned/Database/Windows.lean; `WindowsDb.inst._lam_0`). A `WindowsDb` has no fields, so it
+/// is the scalar argument; the identifier is the other.
+pub fn windows_db_inst_lam_0(a: Obj, b: &Obj) -> Obj {
+    let id = if a.is_scalar() { b.clone() } else { a };
+    lean_obj::closure::est_out(
+        windows_zone_rules(LString::cast_ref(&id))
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj),
+    )
+}
+
+/// `instance : Std.Time.Database WindowsDb`'s `getLocalZoneRules _ := Windows.getZoneRules =<<
+/// Windows.getLocalTimeZoneIdentifierAt (-2147483648)` (`WindowsDb.inst._lam_1`).
+pub fn windows_db_inst_lam_1(_db: Obj) -> Obj {
+    let r = windows_local_id_at((-2_147_483_648i64) as u64).and_then(|id| windows_zone_rules(&id));
+    lean_obj::closure::est_out(
+        r.map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj),
+    )
+}
