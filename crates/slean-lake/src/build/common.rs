@@ -376,10 +376,305 @@ pub fn from_json_q(j: &Json) -> Except<LString, Obj> {
 }
 
 fn parse_metadata(contents: LString) -> Decoded<Obj> {
+    if let Some(m) = parse_metadata_fast(contents.as_str()) {
+        return Ok(m);
+    }
     match slean_data::data::json_parse::parse(contents).view() {
         ExceptView::Ok { a0 } => from_json(a0.obj()),
         ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
     }
+}
+
+// ----- spec 031 FR85 step 2.1: a trace as Lake writes it, decoded without its JSON tree.
+
+/// A reader over a trace file's text.
+struct TraceText<'a> {
+    s: &'a str,
+    pos: usize,
+}
+
+impl<'a> TraceText<'a> {
+    fn bytes(&self) -> &'a [u8] {
+        self.s.as_bytes()
+    }
+
+    /// Past JSON's whitespace (`Json.Parser.ws`'s: space, tab, newline, return).
+    fn ws(&mut self) {
+        while let Some(c) = self.bytes().get(self.pos) {
+            if matches!(c, b' ' | b'\t' | b'\n' | b'\r') {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// The next byte past whitespace.
+    fn peek(&mut self) -> Option<u8> {
+        self.ws();
+        self.bytes().get(self.pos).copied()
+    }
+
+    /// `c`, past whitespace.
+    fn eat(&mut self, c: u8) -> Option<()> {
+        (self.peek()? == c).then(|| self.pos += 1)
+    }
+
+    /// A string without escapes or control characters (any of them: `None`).
+    fn plain_str(&mut self) -> Option<&'a str> {
+        self.eat(b'"')?;
+        let start = self.pos;
+        loop {
+            match *self.bytes().get(self.pos)? {
+                b'"' => {
+                    self.pos += 1;
+                    return Some(&self.s[start..self.pos - 1]);
+                }
+                b'\\' => return None,
+                c if c < 0x20 => return None,
+                _ => self.pos += 1,
+            }
+        }
+    }
+
+    /// `true` or `false`.
+    fn boolean(&mut self) -> Option<bool> {
+        self.ws();
+        for (lit, b) in [("true", true), ("false", false)] {
+            if self.s[self.pos..].starts_with(lit) {
+                self.pos += lit.len();
+                return Some(b);
+            }
+        }
+        None
+    }
+
+    /// Past a string from its opening quote, escapes included.
+    fn skip_string(&mut self) -> Option<()> {
+        self.pos += 1;
+        loop {
+            match *self.bytes().get(self.pos)? {
+                b'\\' => self.pos += 2,
+                b'"' => {
+                    self.pos += 1;
+                    return Some(());
+                }
+                _ => self.pos += 1,
+            }
+        }
+    }
+
+    /// The text of the JSON value here, its brackets matched outside strings, unread (Lean's
+    /// parser reads it, and refuses what is no JSON value).
+    fn skip_value(&mut self) -> Option<&'a str> {
+        self.ws();
+        let start = self.pos;
+        match *self.bytes().get(self.pos)? {
+            b'"' => self.skip_string()?,
+            b'[' | b'{' => {
+                let mut depth = 0usize;
+                loop {
+                    match *self.bytes().get(self.pos)? {
+                        b'"' => {
+                            self.skip_string()?;
+                            continue;
+                        }
+                        b'[' | b'{' => depth += 1,
+                        b']' | b'}' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                self.pos += 1;
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    self.pos += 1;
+                }
+            }
+            _ => {
+                while let Some(&c) = self.bytes().get(self.pos) {
+                    if matches!(c, b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+                        break;
+                    }
+                    self.pos += 1;
+                }
+            }
+        }
+        Some(&self.s[start..self.pos])
+    }
+
+    /// A trace input's value: strings and arrays of them, nested (`depth` levels left).
+    fn input_value(&mut self, depth: usize) -> Option<Json> {
+        match self.peek()? {
+            b'"' => Some(jstr(self.plain_str()?)),
+            b'[' if depth > 0 => {
+                self.pos += 1;
+                let mut v = Vec::new();
+                if self.peek()? == b']' {
+                    self.pos += 1;
+                    return Some(jarr(v));
+                }
+                loop {
+                    v.push(self.input_value(depth - 1)?);
+                    match self.peek()? {
+                        b',' => self.pos += 1,
+                        b']' => {
+                            self.pos += 1;
+                            return Some(jarr(v));
+                        }
+                        _ => return None,
+                    }
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// `log`: entries `{"message": …, "level": …}` (in either order), as `LogEntry`'s derived
+    /// `FromJson` makes them (`LogLevel`'s: its constructors' names).
+    fn log(&mut self) -> Option<Obj> {
+        self.eat(b'[')?;
+        let mut out = Vec::new();
+        if self.peek()? == b']' {
+            self.pos += 1;
+            return Some(LArray::from_vec(out).into_obj());
+        }
+        loop {
+            self.eat(b'{')?;
+            let (mut message, mut level) = (None, None);
+            loop {
+                let k = self.plain_str()?;
+                self.eat(b':')?;
+                match k {
+                    "message" if message.is_none() => message = Some(self.plain_str()?),
+                    "level" if level.is_none() => {
+                        level = Some(match self.plain_str()? {
+                            "trace" => 0u8,
+                            "info" => 1,
+                            "warning" => 2,
+                            "error" => 3,
+                            _ => return None,
+                        })
+                    }
+                    _ => return None,
+                }
+                match self.peek()? {
+                    b',' => self.pos += 1,
+                    b'}' => {
+                        self.pos += 1;
+                        break;
+                    }
+                    _ => return None,
+                }
+            }
+            out.push(
+                Obj::new_ctor(0, [LString::new(message?).into_obj()], 1)
+                    .u8(0, level?)
+                    .finish(),
+            );
+            match self.peek()? {
+                b',' => self.pos += 1,
+                b']' => {
+                    self.pos += 1;
+                    return Some(LArray::from_vec(out).into_obj());
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    /// `inputs`: `[caption, value]` pairs, as `decode_inputs` makes them.
+    fn inputs(&mut self) -> Option<Obj> {
+        self.eat(b'[')?;
+        let mut out = Vec::new();
+        if self.peek()? == b']' {
+            self.pos += 1;
+            return Some(LArray::from_vec(out).into_obj());
+        }
+        loop {
+            self.eat(b'[')?;
+            let k = self.plain_str()?;
+            self.eat(b',')?;
+            let v = self.input_value(64)?;
+            self.eat(b']')?;
+            out.push(Prod::new(LString::new(k), v));
+            match self.peek()? {
+                b',' => self.pos += 1,
+                b']' => {
+                    self.pos += 1;
+                    return Some(LArray::from_vec(out).into_obj());
+                }
+                _ => return None,
+            }
+        }
+    }
+}
+
+/// A JSON value's text read by Lean's parser.
+fn parse_json(s: &str) -> Option<Json> {
+    match slean_data::data::json_parse::parse(LString::new(s)).view() {
+        ExceptView::Ok { a0 } => Some(a0.clone()),
+        ExceptView::Error { .. } => None,
+    }
+}
+
+/// `BuildMetadata.parse` of a trace of this schema version as Lake writes it: its properties
+/// (`synthetic`, `schemaVersion`, `outputs`, `log`, `inputs`, `depHash`, each at most once, in any
+/// order) decoded as `fromJsonObject?` decodes them, without the JSON tree of the whole trace:
+/// `inputs` (most of a trace) straight into its pairs and `log` into its entries, `outputs` through
+/// Lean's parser. Anything else (another property or schema version, a number, an
+/// escape, a malformed trace) is `None`, and the whole trace goes through Lean's parser and the
+/// full decoder, with their errors.
+fn parse_metadata_fast(text: &str) -> Option<Obj> {
+    let mut t = TraceText { s: text, pos: 0 };
+    t.eat(b'{')?;
+    let (mut synthetic, mut schema, mut outputs, mut log, mut inputs, mut dep) =
+        (None, None, None, None, None, None);
+    loop {
+        let k = t.plain_str()?;
+        t.eat(b':')?;
+        match k {
+            "synthetic" if synthetic.is_none() => synthetic = Some(t.boolean()?),
+            "schemaVersion" if schema.is_none() => schema = Some(t.plain_str()?),
+            "outputs" if outputs.is_none() => outputs = Some(t.skip_value()?),
+            "log" if log.is_none() => log = Some(t.log()?),
+            "inputs" if inputs.is_none() => inputs = Some(t.inputs()?),
+            "depHash" if dep.is_none() => dep = Some(t.plain_str()?),
+            _ => return None,
+        }
+        match t.peek()? {
+            b',' => t.pos += 1,
+            b'}' => {
+                t.pos += 1;
+                break;
+            }
+            _ => return None,
+        }
+    }
+    t.ws();
+    if t.pos != text.len() || schema? != SCHEMA_VERSION {
+        return None;
+    }
+    let dep_hash = trace::of_hex_opt(dep?.as_bytes())?;
+    let outputs = match outputs {
+        None => LOption::none(),
+        Some(s) => {
+            let j = parse_json(s)?;
+            if j.obj().unbox() == Some(0) {
+                LOption::none()
+            } else {
+                LOption::some(j)
+            }
+        }
+    };
+    Some(metadata(
+        inputs.unwrap_or_else(empty_array),
+        outputs,
+        log.unwrap_or_else(empty_array),
+        dep_hash,
+        synthetic.unwrap_or(false),
+    ))
 }
 
 /// `Lake.BuildMetadata.parse contents`.
@@ -3041,4 +3336,92 @@ pub fn replay_if_up_to_date_replay(
         .expect("a JobState")
         .set(0, LArray::from_vec(v).into_obj());
     Obj::new_ctor(0, [Obj::boxed(0), state], 0).finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The objects' shapes, scalars and contents, compared all the way down.
+    fn same(a: &Obj, b: &Obj) -> bool {
+        if a.is_scalar() || b.is_scalar() {
+            return a.is_scalar() && b.is_scalar() && a.unbox() == b.unbox();
+        }
+        if a.is_string() || b.is_string() {
+            return a.is_string()
+                && b.is_string()
+                && LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str();
+        }
+        if a.is_array() || b.is_array() {
+            let (x, y) = (LArray::<Obj>::cast_ref(a), LArray::<Obj>::cast_ref(b));
+            return a.is_array()
+                && b.is_array()
+                && x.len() == y.len()
+                && x.iter().zip(y.iter()).all(|(p, q)| same(p, q));
+        }
+        match (a.ctor(), b.ctor()) {
+            (Some(c), Some(d)) => {
+                c.tag() == d.tag()
+                    && c.num_objs() == d.num_objs()
+                    && c.scalar_size() == d.scalar_size()
+                    && (0..c.scalar_size()).all(|i| c.u8(i) == d.u8(i))
+                    && (0..c.num_objs()).all(|i| same(c.field(i), d.field(i)))
+            }
+            _ => false,
+        }
+    }
+
+    /// spec 031 FR85 step 2.1: a trace as Lake writes it decodes without its JSON tree into the
+    /// metadata the full decoder makes of Lean's JSON (`inputs`' pairs, `log`'s entries, `outputs`,
+    /// `depHash`, `synthetic`, in any order, whitespace anywhere JSON allows); any other trace is left to
+    /// the full decoder (an escape, a number, another property, a property twice, another schema
+    /// version, a malformed hash, trailing text).
+    #[test]
+    fn traces_decode_as_lakes_without_their_json_tree() {
+        let lake = "{\"synthetic\": false,\n \"schemaVersion\": \"2025-09-10\",\n \"outputs\":\n {\"rs\": \"d045d66b8bedb3df.ir.sig\",\n  \"o\":\n  [\"dbb353787f332778.olean\",\n   \"c7bb3c5f3cd7bf19.olean.server\"],\n  \"m\": true,\n  \"c\": \"2c499d2d1a430079.c\"},\n \"inputs\":\n [[\"deps\",\n   [[\"batteries/Batteries:extraDep\",\n     [[\"@batteries:extraDep\", \"00000000000006bb\"]]],\n    [\"imports\", \"00000000000006bb\"]]],\n  [\"libs\", []],\n  [\"Lean 4.36.0, commit 611c117\", \"bd5dd4b1191d6a49\"]],\n \"depHash\": \"3143573bcda4e95d\"}";
+        for t in [
+            lake,
+            "{\"depHash\":\"3143573bcda4e95d\",\"schemaVersion\":\"2025-09-10\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"outputs\": null, \"synthetic\": true, \"inputs\": [], \"depHash\": \"0000000000000000\"}",
+        ] {
+            let fast = parse_metadata_fast(t).expect("a trace as Lake writes it");
+            let full = from_json(parse_json(t).expect("JSON").obj()).expect("a trace");
+            assert!(same(&fast, &full), "{t}");
+        }
+        for t in [
+            "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\\\"b\", \"0000000000000001\"]], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\", 1]], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"extra\": 1, \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"0000000000000000\", \"depHash\": \"0000000000000001\"}",
+            "{\"schemaVersion\": \"2025-01-01\", \"depHash\": \"0000000000000000\"}",
+            "{\"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"123\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"0000000000000000\"} x",
+            "1234",
+        ] {
+            assert!(parse_metadata_fast(t).is_none(), "{t}");
+        }
+        // A log's entries, as `LogEntry`'s derived `FromJson` makes them; an entry of another
+        // level or with an escape is the full decoder's.
+        let log = parse_metadata_fast(
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warning\"}, {\"level\": \"trace\", \"message\": \"é\"}], \"depHash\": \"0000000000000000\"}",
+        )
+        .expect("a trace with a log");
+        let entries = LArray::<Obj>::cast_ref(log.ctor().unwrap().field(2)).clone();
+        let entry = |i: usize| entries.get(i).unwrap().ctor().map(|c| (LString::cast_ref(c.field(0)).as_str().to_string(), c.u8(0))).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entry(0), ("m".to_string(), 2));
+        assert_eq!(entry(1), ("é".to_string(), 0));
+        for t in [
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"m\", \"level\": \"warn\"}], \"depHash\": \"0000000000000000\"}",
+            "{\"schemaVersion\": \"2025-09-10\", \"log\": [{\"message\": \"a\\nb\", \"level\": \"info\"}], \"depHash\": \"0000000000000000\"}",
+        ] {
+            assert!(parse_metadata_fast(t).is_none(), "{t}");
+        }
+        let mut t = TraceText {
+            s: "{\"a\": [\"]\", {\"b\": \"}\\\"\"}], \"c\": 1}",
+            pos: 6,
+        };
+        assert_eq!(t.skip_value(), Some("[\"]\", {\"b\": \"}\\\"\"}]"));
+    }
 }
