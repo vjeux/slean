@@ -207,7 +207,8 @@ jobs:
         name: Build Windows release archive
         shell: pwsh
         run: |
-          $args = @("xtask", "release", "build", "--tag", $env:TAG, "--profile", $env:PROFILE, "--stock", $env:LEAN_SYSROOT)
+          $args = @("xtask", "release", "build", "--tag", $env:TAG, "--profile", $env:PROFILE)
+          if ($env:LEAN -ne "4.36.0") { $args += @("--stock", $env:LEAN_SYSROOT) }
           if ($env:CORE_STORE) { $args += $env:CORE_STORE }
           cargo @args
       - if: runner.os == 'Windows'
