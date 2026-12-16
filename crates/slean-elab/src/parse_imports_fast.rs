@@ -146,10 +146,10 @@ pub fn finish_comment_block_eoi(s: State) -> State {
 // `get`/`next` at a position a scalar holds; a state's position too big for one is at the end, so
 // such a state takes the loops' first exit.
 
-/// `get` at byte `i`: the character starting there, read from the bytes (Lean's runtime reads the
-/// same at a character's first byte; elsewhere, at the end and past it, its own reading).
-fn get_at(s: &LString, i: usize) -> char {
-    let st = s.as_str();
+/// `get` at byte `i` of `s` (`st`, its text): the character starting there, read from the bytes
+/// (Lean's runtime reads the same at a character's first byte; elsewhere, at the end and past it,
+/// its own reading).
+fn get_at(s: &LString, st: &str, i: usize) -> char {
     match st.as_bytes().get(i) {
         Some(&b) if b < 0x80 => b as char,
         Some(_) if st.is_char_boundary(i) => st[i..].chars().next().unwrap_or('A'),
@@ -158,8 +158,7 @@ fn get_at(s: &LString, i: usize) -> char {
 }
 
 /// `next` at byte `i`: the next character's byte (one past `i` at or past the end), as `get_at`.
-fn next_at(s: &LString, i: usize) -> usize {
-    let st = s.as_str();
+fn next_at(s: &LString, st: &str, i: usize) -> usize {
     match st.as_bytes().get(i) {
         Some(&b) if b < 0x80 => i + 1,
         Some(_) if st.is_char_boundary(i) => i + st[i..].chars().next().map_or(1, char::len_utf8),
@@ -184,26 +183,27 @@ fn at_pos(s: State, from: usize, sp: usize) -> State {
 /// `finishCommentBlock nesting` from `sp`: the position past the `-/` closing the comment, or
 /// the position `finishCommentBlock.eoi` takes the state at.
 fn finish_comment_block_at(nesting: usize, input: &LString, mut sp: usize) -> Result<usize, usize> {
-    let len = input.as_bytes().len();
+    let st = input.as_str();
+    let len = st.len();
     let mut nesting = nesting;
     loop {
         if sp >= len {
             return Err(sp);
         }
-        let curr = get_at(input, sp);
-        let i = next_at(input, sp);
+        let curr = get_at(input, st, sp);
+        let i = next_at(input, st, sp);
         if curr == '-' {
             if i >= len {
                 return Err(sp);
             }
-            if get_at(input, i) == '/' {
+            if get_at(input, st, i) == '/' {
                 // "-/" end of comment
                 if nesting == 1 {
-                    return Ok(next_at(input, i));
+                    return Ok(next_at(input, st, i));
                 }
                 // (`Nat` subtraction stops at zero)
                 nesting = nesting.saturating_sub(1);
-                sp = next_at(input, i);
+                sp = next_at(input, st, i);
             } else {
                 sp = i;
             }
@@ -211,9 +211,9 @@ fn finish_comment_block_at(nesting: usize, input: &LString, mut sp: usize) -> Re
             if i >= len {
                 return Err(sp);
             }
-            if get_at(input, i) == '-' {
+            if get_at(input, st, i) == '-' {
                 nesting += 1;
-                sp = next_at(input, i);
+                sp = next_at(input, st, i);
             } else {
                 sp = i;
             }
@@ -239,9 +239,10 @@ pub fn finish_comment_block(nesting: Nat, input: &LString, s: State) -> State {
 
 /// `takeUntil p` from `sp`: the position of the first character satisfying `p`, or of the end.
 fn take_until_at(input: &LString, mut sp: usize, p: impl Fn(char) -> bool) -> usize {
-    let len = input.as_bytes().len();
-    while sp < len && !p(get_at(input, sp)) {
-        sp = next_at(input, sp);
+    let st = input.as_str();
+    let len = st.len();
+    while sp < len && !p(get_at(input, st, sp)) {
+        sp = next_at(input, st, sp);
     }
     sp
 }
@@ -282,40 +283,41 @@ pub fn whitespace(input: &LString, s: State) -> State {
     let Some(from) = small_pos(&s) else {
         return s;
     };
-    let len = input.as_bytes().len();
+    let st = input.as_str();
+    let len = st.len();
     let had_error = has_error(&s);
     let mut sp = from;
     loop {
         if sp >= len {
             return at_pos(s, from, sp);
         }
-        let curr = get_at(input, sp);
+        let curr = get_at(input, st, sp);
         if curr == '\t' {
             return at_pos(s, from, sp).with_error_q(TABS.get().clone());
         } else if curr == ' ' || curr == '\r' || curr == '\n' {
             // `curr.isWhitespace`, the tab excepted above
-            sp = next_at(input, sp);
+            sp = next_at(input, st, sp);
         } else if curr == '-' {
-            let i = next_at(input, sp);
-            if get_at(input, i) != '-' {
+            let i = next_at(input, st, sp);
+            if get_at(input, st, i) != '-' {
                 return at_pos(s, from, sp);
             }
-            sp = take_until_at(input, next_at(input, i), |c| c == '\n');
+            sp = take_until_at(input, next_at(input, st, i), |c| c == '\n');
             if had_error {
                 return at_pos(s, from, sp);
             }
         } else if curr == '/' {
-            let i = next_at(input, sp);
-            if get_at(input, i) != '-' {
+            let i = next_at(input, st, sp);
+            if get_at(input, st, i) != '-' {
                 return at_pos(s, from, sp);
             }
-            let i = next_at(input, i);
-            let curr = get_at(input, i);
+            let i = next_at(input, st, i);
+            let curr = get_at(input, st, i);
             if curr == '-' || curr == '!' {
                 // "/--" and "/-!" doc comment are actual tokens
                 return at_pos(s, from, sp);
             }
-            match finish_comment_block_at(1, input, next_at(input, i)) {
+            match finish_comment_block_at(1, input, next_at(input, st, i)) {
                 Ok(p) => sp = p,
                 Err(p) => return finish_comment_block_eoi(at_pos(s, from, p)),
             }

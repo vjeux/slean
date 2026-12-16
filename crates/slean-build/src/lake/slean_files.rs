@@ -93,12 +93,13 @@ pub fn module_id(held: &Held, name: &str, dirs: &[PathBuf]) -> Result<[u8; 16], 
 pub fn part_hashes(
     held: &Held,
     name: &str,
-    id: &[u8; 16],
+    id: impl FnOnce() -> Result<[u8; 16], String>,
     dirs: &[PathBuf],
     trace_file: &Path,
     rehash: bool,
 ) -> Result<HashMap<String, Hash>, String> {
-    if !rehash && let Some(p) = recorded_part_hashes(trace_file, id, matches!(held, Held::Own(_))) {
+    if !rehash && let Some(p) = recorded_part_hashes(trace_file, id, matches!(held, Held::Own(_)))?
+    {
         return Ok(p);
     }
     if let Some(t) = slean_db::native::part_hashes(held, name) {
@@ -133,15 +134,35 @@ pub fn part_hashes(
 /// tests/lake/tests/rebuild: the importer was replayed with its import's old hash).
 pub fn recorded_part_hashes(
     trace_file: &Path,
-    id: &[u8; 16],
+    id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
-) -> Option<HashMap<String, Hash>> {
-    let tf = TraceFile::read(trace_file).ok()??.ok()?;
-    let o = tf.outputs?;
+) -> Result<Option<HashMap<String, Hash>>, String> {
+    let Ok(text) = std::fs::read_to_string(trace_file) else {
+        return Ok(None);
+    };
+    // spec 031 FR85 step 2.1: a trace with no `"s"` anywhere records no content id, and for a
+    // module's own `.slean` it is not taken: neither its JSON nor the module's content id is read
+    // (every trace Lake writes for a module's own `.slean` is one).
+    if own && !text.contains("\"s\"") {
+        return Ok(None);
+    }
+    let Ok(tf) = TraceFile::parse(&text) else {
+        return Ok(None);
+    };
+    let Some(o) = tf.outputs else {
+        return Ok(None);
+    };
     match o.get("s") {
-        Some(s) if s.as_str()? != format!("{}.slean", hex_id(id)) => return None,
-        None if own => return None,
-        _ => {}
+        Some(s) => {
+            let Some(s) = s.as_str() else {
+                return Ok(None);
+            };
+            if s != format!("{}.slean", hex_id(&id()?)) {
+                return Ok(None);
+            }
+        }
+        None if own => return Ok(None),
+        None => {}
     }
     let mut out = HashMap::new();
     let mut add = |v: &serde_json::Value| -> Option<()> {
@@ -149,15 +170,18 @@ pub fn recorded_part_hashes(
         out.insert(format!(".{ext}"), Hash::from_hex(h)?);
         Some(())
     };
-    for v in o.get("o")?.as_array()? {
-        add(v)?;
-    }
-    for k in ["rs", "r"] {
-        if let Some(v) = o.get(k) {
+    let recorded = (|| {
+        for v in o.get("o")?.as_array()? {
             add(v)?;
         }
-    }
-    Some(out)
+        for k in ["rs", "r"] {
+            if let Some(v) = o.get(k) {
+                add(v)?;
+            }
+        }
+        Some(())
+    })();
+    Ok(recorded.map(|()| out))
 }
 
 #[cfg(test)]
@@ -210,7 +234,9 @@ mod tests {
             std::fs::write(&f, t.to_string()).unwrap();
         };
         write(Some(&format!("{}.slean", hex_id(&id))));
-        let p = recorded_part_hashes(&f, &id, true).expect("recorded");
+        let p = recorded_part_hashes(&f, || Ok(id), true)
+            .unwrap()
+            .expect("recorded");
         assert_eq!(p.len(), 5);
         assert_eq!(
             p[".olean.private"],
@@ -220,11 +246,26 @@ mod tests {
         // A trace without the content id: a CDN install's, taken for a module a store holds, not
         // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).
         write(None);
-        assert!(recorded_part_hashes(&f, &id, false).is_some());
-        assert!(recorded_part_hashes(&f, &id, true).is_none());
+        assert!(
+            recorded_part_hashes(&f, || Ok(id), false)
+                .unwrap()
+                .is_some()
+        );
+        assert!(recorded_part_hashes(&f, || Ok(id), true).unwrap().is_none());
+        // spec 031 FR85 step 2.1: a module's own `.slean` with such a trace: its content id is not
+        // read.
+        assert!(
+            recorded_part_hashes(&f, || Err("not to be read".into()), true)
+                .unwrap()
+                .is_none()
+        );
         write(Some(&format!("{}.slean", hex_id(&[8u8; 16]))));
-        assert!(recorded_part_hashes(&f, &id, true).is_none());
-        assert!(recorded_part_hashes(&f, &id, false).is_none());
+        assert!(recorded_part_hashes(&f, || Ok(id), true).unwrap().is_none());
+        assert!(
+            recorded_part_hashes(&f, || Ok(id), false)
+                .unwrap()
+                .is_none()
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

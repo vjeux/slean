@@ -142,10 +142,11 @@ pub fn part_hashes(
     name: &str,
     dirs: &[PathBuf],
 ) -> Result<std::collections::HashMap<String, u64>, String> {
-    let id = slean_files::module_id(held, name, dirs)?;
     let trace = path(&md::trace_file(m.clone()));
+    // (The module's content id is read only for a trace that records one: spec 031 FR85 step 2.1.)
+    let id = || slean_files::module_id(held, name, dirs);
     Ok(
-        slean_files::part_hashes(held, name, &id, dirs, &trace, false)?
+        slean_files::part_hashes(held, name, id, dirs, &trace, false)?
             .into_iter()
             .map(|(k, v)| (k, v.0))
             .collect(),
