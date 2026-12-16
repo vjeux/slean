@@ -666,6 +666,16 @@ impl slean_build::lake::offer::InProcess for Loader {
         lean_bound_cmd(args).map(|c| c as i32)
     }
 
+    // spec 031 FR54: Lake's own `script` and `lint` commands, in this process (their glue moves
+    // into the runner with the rest of slean-lake).
+    fn script(&self, args: &[String]) -> Option<i32> {
+        Some(lake_cli(string_list(args)) as i32)
+    }
+
+    fn lint(&self, args: &[String]) -> Option<i32> {
+        Some(lake_cli(string_list(args)) as i32)
+    }
+
     fn config_string(
         &self,
         root: &slean_build::lake::offer::RootLoad,
@@ -1431,6 +1441,10 @@ impl slean_build::lake::offer::Session for Loaded {
 
     fn lake_runs(self: Box<Self>) -> i32 {
         let Loaded { inv, ws, setup } = *self;
+        // A command the loader only described ([`load_invocation`]) is Lake's to run whole.
+        if !matches!(inv.command.as_str(), "build" | "setup-file") {
+            return lake_cli(string_list(&inv.rest)) as i32;
+        }
         let code = match setup {
             None => build_loaded(&inv, ws),
             Some(s) => setup_build(&inv, ws, s),
@@ -1439,12 +1453,79 @@ impl slean_build::lake::offer::Session for Loaded {
     }
 }
 
+/// spec 031 FR35: the load options of any Lake command line, parsed with Lake's grammar
+/// (`cli_args`): `-d`, `-f`, `-K`, `-R`, `--packages`, `--no-cache`/`--try-cache`,
+/// `--keep-toolchain`, `--update`/`-U` and the log options; the command's own options and
+/// arguments skipped (the native path, which runs the command, reads them). `None` for a command
+/// line Lake's grammar rejects, or without a command.
+fn load_invocation(args: &[String]) -> Option<Invocation> {
+    use slean_build::lake::cli_args;
+    let mut ci = cli_args::Invocation::parse(args).ok()?;
+    ci.process_options().ok()?;
+    let o = &ci.opts;
+    let mut inv = Invocation {
+        root_dir: o.root_dir.clone().unwrap_or_else(|| ".".into()),
+        config_file: o.config_file.clone().unwrap_or_else(|| "lakefile".into()),
+        verbosity: if o.quiet {
+            0
+        } else if o.verbose {
+            2
+        } else {
+            1
+        },
+        out_lv: o.log_level,
+        fail_lv: o.fail_level.unwrap_or(3),
+        ansi: match o.ansi {
+            None => 0,
+            Some(true) => 1,
+            Some(false) => 2,
+        },
+        trust_hash: !o.rehash,
+        no_build: o.no_build,
+        command: ci.command.clone()?,
+        rest: args.to_vec(),
+        ..Invocation::default()
+    };
+    let takes_arg = |x: &str| {
+        cli_args::LONG_WITH_ARG.contains(&x)
+            || (x.len() == 2
+                && x.starts_with('-')
+                && x[1..]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| cli_args::SHORT_WITH_ARG.contains(&c)))
+    };
+    let mut it = o.other.iter();
+    while let Some(x) = it.next() {
+        match x.as_str() {
+            "--" => break,
+            "-K" => inv.config_opts.push(key_value(it.next()?)),
+            "-R" | "--reconfigure" => inv.reconfigure = true,
+            "--packages" => inv.packages = Some(it.next()?.clone()),
+            "--no-cache" => inv.no_cache = Some(true),
+            "--try-cache" => inv.no_cache = Some(false),
+            "--keep-toolchain" => inv.keep_toolchain = true,
+            "--update" => inv.update_deps = true,
+            "-U" => {
+                inv.update_deps = true;
+                inv.deprecated_u = true;
+            }
+            x if takes_arg(x) => {
+                it.next()?;
+            }
+            _ => {}
+        }
+    }
+    Some(inv)
+}
+
 /// Loads `lake <args>`'s workspace and describes it, or runs the command another way: its exit
 /// code then. A command line the loader declines goes to Lake's own CLI; a failed load printed its
-/// errors.
+/// errors. A command other than `build` and `setup-file` is described from its load options alone
+/// ([`load_invocation`]): the native path runs it.
 fn load(args: &[String]) -> Result<(String, Loaded), u32> {
-    let Some(inv) = parse(args).filter(|i| matches!(i.command.as_str(), "build" | "setup-file"))
-    else {
+    let strict = parse(args).filter(|i| matches!(i.command.as_str(), "build" | "setup-file"));
+    let Some(inv) = strict.or_else(|| load_invocation(args)) else {
         return Err(lake_cli(string_list(args)));
     };
     // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).

@@ -83,6 +83,21 @@ pub trait InProcess: Sync {
         let _ = args;
         None
     }
+
+    /// spec 031 FR54: `lake <args>`'s `lake script …` (`list`, `run`, `doc`; also `lake scripts`
+    /// and `lake run`) on a `lakefile.lean` workspace, in this process: its exit code, or `None`
+    /// when the loader does not run it.
+    fn script(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
+
+    /// spec 031 FR54: `lake <args>`'s `lake lint` with builtin linting on (`runBuiltinLint`, then
+    /// the driver), in this process: its exit code, or `None` when the loader does not run it.
+    fn lint(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
 }
 
 /// spec 031 FR39: the root package to load (`LakeOptions.mkLoadConfig`).

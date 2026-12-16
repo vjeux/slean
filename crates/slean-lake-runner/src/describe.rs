@@ -35,6 +35,9 @@ pub struct Package {
     pub facets: Vec<(String, Vec<String>)>,
     /// The target declarations its TOML cannot hold.
     pub targets: Vec<Target>,
+    /// spec 031 FR54: its scripts' names (`Package.scripts`), for the native test and lint drivers
+    /// (`Package.test` runs a script of the driver's name before an executable or a library).
+    pub scripts: Vec<String>,
 }
 
 /// A target declaration a `lakefile.toml` cannot express.
@@ -80,6 +83,7 @@ pub fn to_json(
                 "toml": p.toml,
                 "facets": facets,
                 "targets": targets,
+                "scripts": p.scripts,
             })
         })
         .collect();
@@ -103,6 +107,21 @@ fn name_string(n: &Obj) -> String {
     lean_calls::init::data::to_string::name::to_string(n, true)
         .as_str()
         .to_string()
+}
+
+/// The keys of a `NameMap` (a `Std.TreeMap`: `Impl.inner size k v l r`, `Impl.leaf` a scalar), in
+/// order.
+fn name_map_keys(m: &Obj) -> Vec<String> {
+    fn walk(n: &Obj, out: &mut Vec<String>) {
+        if let Some(c) = n.ctor() {
+            walk(c.field(3), out);
+            out.push(name_string(c.field(1)));
+            walk(c.field(4), out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(m, &mut out);
+    out
 }
 
 /// The names in an `Array Name`.
@@ -167,6 +186,7 @@ pub fn description(ws: &Obj, header: Option<Obj>, quiet: bool) -> String {
                 .map(|(lib, _, facets)| (lib, facets))
                 .collect(),
             targets,
+            scripts: name_map_keys(field(pkg, 18)),
         });
     }
     // A workspace's first package is its root.
@@ -207,12 +227,14 @@ mod tests {
                 pkg: "w".into(),
                 libs: vec!["W".into()],
             }],
+            scripts: vec!["fmt".into()],
         };
         let v: serde_json::Value =
             serde_json::from_str(&to_json("/w", &[pkg], None, true)).unwrap();
         assert_eq!(v["root"], "/w");
         assert_eq!(v["header"], serde_json::Value::Null);
         assert_eq!(v["quiet"], true);
+        assert_eq!(v["packages"][0]["scripts"], serde_json::json!(["fmt"]));
         let p = &v["packages"][0];
         assert_eq!(p["dir"], "/w");
         assert_eq!(p["configFile"], "/w/lakefile.lean");

@@ -156,8 +156,8 @@ const KNOWN_LONG: &[&str] = &[
 ];
 
 /// The options that take an argument (`takeOptArg`), short and long.
-const SHORT_WITH_ARG: &[char] = &['d', 'f', 'o', 'K'];
-const LONG_WITH_ARG: &[&str] = &[
+pub const SHORT_WITH_ARG: &[char] = &['d', 'f', 'o', 'K'];
+pub const LONG_WITH_ARG: &[&str] = &[
     "--dir",
     "--file",
     "--package",

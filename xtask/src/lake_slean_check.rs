@@ -4387,6 +4387,67 @@ pub fn run(args: &Args) -> Result<(), String> {
         ovr_wrong.is_empty(),
         ovr_wrong.join("\n\n"),
     );
+    // 48. A `lakefile.lean` workspace no build has described, run by commands other than `build`
+    // (spec 031 FR35: the loader describes any command line from its load options; FR54: scripts
+    // through the loader): `lake env`, `lake exe` and `lake clean` natively (`SLEAN_LOG` says so),
+    // and `lake script list`/`run`/`doc` and `lake run` through the loader; each the same output and
+    // exit code as Lake's own (durations cut).
+    let anyc = scratch.join("describe-any");
+    let _ = std::fs::remove_dir_all(&anyc);
+    let mut any_wrong = Vec::new();
+    let any_log = anyc.join("native.log");
+    let any_log_arg = format!("lake-native={}", any_log.to_string_lossy());
+    let lakefile = "import Lake\nopen Lake DSL\n\npackage w\n\nlean_lib W\n\n@[default_target]\nlean_exe hello where\n  root := `Main\n\n/-- Greets its arguments. -/\nscript greet (args) do\n  IO.println s!\"hello {args}\"\n  return 0\n";
+    for side in ["n", "o"] {
+        let d = anyc.join(side);
+        self::write(&d.join("lakefile.lean"), lakefile)?;
+        self::write(&d.join("W.lean"), "def w := 1\n")?;
+        self::write(
+            &d.join("Main.lean"),
+            "def main : IO Unit := IO.println \"hi\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    }
+    let (an, ao) = (anyc.join("n"), anyc.join("o"));
+    for (args, native) in [
+        (&["env", "printenv", "LEAN_PATH"][..], true),
+        (&["exe", "hello"], true),
+        (&["script", "list"], false),
+        (&["script", "run", "greet", "a", "b"], false),
+        (&["run", "greet"], false),
+        (&["script", "doc", "greet"], false),
+        (&["clean"], true),
+    ] {
+        let _ = std::fs::remove_file(&any_log);
+        let rn = run_in(
+            &an,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", any_log_arg.as_str())],
+        )?;
+        let how = std::fs::read_to_string(&any_log).unwrap_or_default();
+        let ro = run_in(
+            &ao,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let rn = without_durations(&rn, &an);
+        let ro = without_durations(&ro, &ao);
+        if rn != ro || (native && !how.lines().last().is_some_and(|l| l.starts_with("native:"))) {
+            any_wrong.push(format!(
+                "lake {}: natively {rn:?} ({}), Lake's own {ro:?}",
+                args.join(" "),
+                how.trim()
+            ));
+        }
+    }
+    step(
+        48,
+        "commands on an undescribed lakefile.lean workspace, as Lake's own (FR35, FR54)",
+        any_wrong.is_empty(),
+        any_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
