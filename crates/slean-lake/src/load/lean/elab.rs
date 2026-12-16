@@ -411,6 +411,8 @@ fn acquire_trace(p: &Paths, h: &Obj) -> Result<Obj, IoError> {
 
 /// `Lake.importConfigFile cfg`, a `LogIO` computation.
 pub fn import_config_file(cfg: Obj, log: Obj) -> Obj {
+    // spec 031 FR85: elaborating a `lakefile.lean` needs Lean's frontend.
+    crate::lake_main::ensure_frontend();
     let mut log = Log::of(log);
     let r = import_config_file_go(&cfg, &mut log);
     log.finish(r)

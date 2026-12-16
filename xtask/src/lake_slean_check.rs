@@ -6173,6 +6173,72 @@ pub fn run(args: &Args) -> Result<(), String> {
         pp_wrong.is_empty(),
         pp_wrong.join("\n\n"),
     );
+    // 79. Lean's frontend initialized only when needed (spec 031 FR85 step 2.0): on a lakefile.toml
+    // workspace, `lake --version`, `lake env`, `lake setup-file` and builds leave the frontend's
+    // module initializers deferred (`SLEAN_LOG=lake-init`: `deferred <n>`, never `frontend
+    // initialized`); a lakefile.lean workspace, whose configuration Lake elaborates, initializes it.
+    // Each with stock Lake's output and exit code.
+    let li = scratch.join("lazy-init");
+    let _ = std::fs::remove_dir_all(&li);
+    let mut li_wrong = Vec::new();
+    let li_log = li.join("init.log");
+    let li_log_arg = format!("lake-init={}", li_log.to_string_lossy());
+    for side in ["n", "o"] {
+        let t = li.join(side).join("toml");
+        self::write(
+            &t.join("lakefile.toml"),
+            "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
+        )?;
+        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("A.lean"), "def a := 1\n")?;
+        let l = li.join(side).join("lean");
+        self::write(
+            &l.join("lakefile.lean"),
+            "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
+        )?;
+        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&l.join("A.lean"), "def a := 1\n")?;
+    }
+    let li_cases: Vec<(&str, Vec<&str>, bool)> = vec![
+        ("toml", vec!["--version"], false),
+        ("toml", vec!["env", "true"], false),
+        ("toml", vec!["setup-file", "A.lean"], false),
+        ("toml", vec!["build", "A"], false),
+        ("toml", vec!["build", "A"], false),
+        ("lean", vec!["build", "A"], true),
+    ];
+    for (sub, args, frontend) in &li_cases {
+        let _ = std::fs::remove_file(&li_log);
+        let (dn, d_o) = (li.join("n").join(sub), li.join("o").join(sub));
+        let rn = run_in(
+            &dn,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_LOG", li_log_arg.as_str())],
+        )?;
+        let log = std::fs::read_to_string(&li_log).unwrap_or_default();
+        let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
+        let rn = Outcome {
+            code: rn.code,
+            out: rn.out.replace(".slean", ".olean"),
+            err: rn.err.replace(".slean", ".olean"),
+        };
+        let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
+        let deferred = log.lines().any(|l| l.starts_with("deferred "));
+        let initialized = log.lines().any(|l| l == "frontend initialized");
+        if rn != ro || !deferred || initialized != *frontend {
+            li_wrong.push(format!(
+                "lake {} ({sub}): {rn:?}, init log {log:?} (frontend expected: {frontend}), stock Lake {ro:?}",
+                args.join(" ")
+            ));
+        }
+    }
+    step(
+        79,
+        "Lean's frontend initialized only when a lakefile.lean needs it (FR85)",
+        li_wrong.is_empty(),
+        li_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

@@ -169,6 +169,14 @@ pub extern "C-unwind" fn lean_io_initializing() -> u8 {
     INITIALIZING.load(Ordering::Relaxed) as u8
 }
 
+/// spec 031 FR85: initialization running again, or over again, for a program that initializes
+/// some modules after its `main` started (`lake`'s Lean frontend, on its first use): their
+/// builtin registrations, which `IO.initializing` guards, then succeed as at startup.
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
+    INITIALIZING.store(on != 0, Ordering::Relaxed);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Errors
 

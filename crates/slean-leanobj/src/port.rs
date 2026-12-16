@@ -278,6 +278,8 @@ macro_rules! module_init {
             pub static mut RUNTIME: bool = false;
             pub static mut META: bool = false;
             pub static mut INIT: bool = false;
+            // spec 031 FR85: skipped while initializers are deferred (`port::begin_deferral`).
+            pub static mut DEFERRED: bool = false;
         }
 
         #[allow(unused_variables)]
@@ -317,7 +319,17 @@ macro_rules! module_init {
                 if __module_init::RUNTIME {
                     return lean_io_result_mk_ok(lean_box(0));
                 }
+                // spec 031 FR85: a deferred module, by name or as an importer of one, is left
+                // uninitialized for a later call.
+                if $crate::port::deferring()
+                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
+                {
+                    __module_init::DEFERRED = true;
+                    $crate::port::note_deferred();
+                    return lean_io_result_mk_ok(lean_box(0));
+                }
                 __module_init::RUNTIME = true;
+                let __deferred = $crate::port::deferred_count();
                 __module_init::lean_initialize_runtime_module();
                 $(
                     let res = __module_init::rt::$rimp(builtin);
@@ -326,6 +338,15 @@ macro_rules! module_init {
                     }
                     lean_dec_ref(res);
                 )*
+                if $crate::port::deferring()
+                    && $crate::port::deferred_count() != __deferred
+                    && !$crate::port::init_independent($module)
+                {
+                    __module_init::RUNTIME = false;
+                    __module_init::DEFERRED = true;
+                    $crate::port::note_deferred();
+                    return lean_io_result_mk_ok(lean_box(0));
+                }
                 if let Some(err) = body(builtin) {
                     return err;
                 }
@@ -369,6 +390,14 @@ macro_rules! module_init {
             // signature.
             unsafe {
                 if __module_init::INIT {
+                    return lean_io_result_mk_ok(lean_box(0));
+                }
+                // spec 031 FR85: as the runtime initializer, while initializers are deferred.
+                if $crate::port::deferring()
+                    && (__module_init::DEFERRED || $crate::port::defer_by_name($module))
+                {
+                    __module_init::DEFERRED = true;
+                    $crate::port::note_deferred();
                     return lean_io_result_mk_ok(lean_box(0));
                 }
                 __module_init::INIT = true;
@@ -736,5 +765,77 @@ mod initializer_tests {
         assert!(super::is_module_initializer("runtime_initialize_Std_Time"));
         assert!(super::is_module_initializer("initialize_Init_Prelude"));
         assert!(!super::is_module_initializer("l_Std_initialize"));
+    }
+}
+
+// ----- spec 031 FR85: deferred module initialization.
+
+/// Whether module initializers are being deferred ([`begin_deferral`]).
+static DEFERRING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How many times an initializer was skipped, deferred: an importer compares it around its imports'
+/// initializers to learn whether one of them is deferred.
+static DEFERRED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// The modules deferred by name, and those initialized even when one of their imports is
+/// deferred (their initializers read nothing a deferred module sets).
+static DEFERRAL: OnceLock<(fn(&str) -> bool, fn(&str) -> bool)> = OnceLock::new();
+
+/// spec 031 FR85: until [`end_deferral`], skips the initializers of the modules `defer` names and
+/// of their importers, except those `independent` names (whose initializers read nothing of a
+/// deferred module): each such initializer returns without marking its module initialized, so
+/// that calling it again once the deferral ended initializes it (`lake` defers Lean's frontend
+/// until it elaborates a `lakefile.lean`).
+pub fn begin_deferral(defer: fn(&str) -> bool, independent: fn(&str) -> bool) {
+    let _ = DEFERRAL.set((defer, independent));
+    DEFERRING.store(true, Ordering::SeqCst);
+}
+
+/// Ends [`begin_deferral`]'s deferral: initializers run as usual from then on. Returns whether
+/// any was deferred.
+pub fn end_deferral() -> bool {
+    DEFERRING.store(false, Ordering::SeqCst);
+    DEFERRED.load(Ordering::SeqCst) > 0
+}
+
+#[doc(hidden)]
+pub fn deferring() -> bool {
+    DEFERRING.load(Ordering::Relaxed)
+}
+
+#[doc(hidden)]
+pub fn defer_by_name(module: &str) -> bool {
+    DEFERRAL.get().is_some_and(|(d, _)| d(module))
+}
+
+#[doc(hidden)]
+pub fn init_independent(module: &str) -> bool {
+    DEFERRAL.get().is_some_and(|(_, i)| i(module))
+}
+
+#[doc(hidden)]
+pub fn note_deferred() {
+    DEFERRED.fetch_add(1, Ordering::SeqCst);
+}
+
+#[doc(hidden)]
+pub fn deferred_count() -> usize {
+    DEFERRED.load(Ordering::SeqCst)
+}
+
+/// What a program that defers Lean's frontend ([`begin_deferral`]) runs before the frontend is
+/// first needed ([`frontend_needed`]).
+static FRONTEND_HOOK: OnceLock<fn()> = OnceLock::new();
+
+/// spec 031 FR85: registers what initializes the deferred frontend (`lake`'s
+/// `ensure_frontend`).
+pub fn set_frontend_hook(hook: fn()) {
+    let _ = FRONTEND_HOOK.set(hook);
+}
+
+/// spec 031 FR85: Lean's frontend is about to be used (modules are imported into an environment:
+/// their extensions and attribute implementations are the frontend's modules' registrations): runs
+/// the hook a program that deferred the frontend registered, if any.
+pub fn frontend_needed() {
+    if let Some(hook) = FRONTEND_HOOK.get() {
+        hook();
     }
 }

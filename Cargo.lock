@@ -1634,6 +1634,7 @@ dependencies = [
  "lean-types",
  "slean-build",
  "slean-compiler-ir",
+ "slean-config",
  "slean-core",
  "slean-coverage",
  "slean-data",

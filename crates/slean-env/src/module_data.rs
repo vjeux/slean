@@ -1516,6 +1516,10 @@ pub fn finalize_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
+    // spec 031 FR85: imported modules need every module's extensions and attribute
+    // implementations registered (`lake` defers the frontend's until an import; an empty
+    // environment, Lake's TOML parser's, needs none).
+    slean_leanobj::port::frontend_needed();
     slean_version::if_else_ge_4_37!({
         {
             lean_calls::lean::environment::finalize_import( // lean-calls: spec 036 FR4 (v4.37 held)

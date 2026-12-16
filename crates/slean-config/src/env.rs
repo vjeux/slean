@@ -206,6 +206,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
+        "lake-init",
+        "`lake`'s startup (spec 031 FR85): how many module initializers it deferred (`deferred <n>`), and Lean's frontend initialized after all on its first use (`frontend initialized`).",
+    ),
+    e(
         "cdn",
         "What the CDN installed, or why not: into the file only (never stdout or stderr; spec 037 FR5).",
     ),

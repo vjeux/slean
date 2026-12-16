@@ -19,6 +19,8 @@ lean_obj::import! {
 /// `Lake.loadLeanConfig cfg`: `importConfigFile cfg` then `LakefileConfig.loadFromEnv` with the
 /// configuration's Lean options, a `LogIO` computation.
 pub fn load_lean_config(cfg: Obj, log: Obj) -> Obj {
+    // spec 031 FR85: elaborating a `lakefile.lean` needs Lean's frontend.
+    crate::lake_main::ensure_frontend();
     let lean_opts = cfg.ctor().expect("a LoadConfig").field(13).clone();
     let r = import_config_file(cfg, log);
     let c = r.ctor().expect("an EResult");

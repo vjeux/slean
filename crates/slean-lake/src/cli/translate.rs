@@ -87,7 +87,9 @@ fn lean_config_string(
             .clone(),
         1024,
     ))?;
-    // `ppModule <| descopeTSyntax <| pkg.mkLeanConfig`
+    // `ppModule <| descopeTSyntax <| pkg.mkLeanConfig` (spec 031 FR85: Lean's pretty printer and
+    // its builtins, the frontend's).
+    crate::lake_main::ensure_frontend();
     let stx = descope_syntax(Syntax::from_obj(
         crate::cli::translate_lean::package_mk_lean_config(pkg).into_obj(),
     ));
