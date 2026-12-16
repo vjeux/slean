@@ -59,6 +59,10 @@ fn threads_fall_back_to_smaller_stacks_under_an_address_space_limit() {
             "threads_fall_back_to_smaller_stacks_under_an_address_space_limit",
         ])
         .env("SLEAN_STACK_CHILD", "1")
+        // one malloc arena: each thread's own arena would reserve 64 MiB of the limited address
+        // space at its first allocation, racing the stacks for it (1 run in 4 failed to start a
+        // thread at all)
+        .env("MALLOC_ARENA_MAX", "1")
         .output()
         .unwrap();
     assert!(
