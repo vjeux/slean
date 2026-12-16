@@ -48,10 +48,14 @@ fn a_big_numeral_is_decoded_in_linear_time() {
     let out = run(
         &lean,
         BIG_NUMERAL,
-        &[(
-            "SLEAN_LOG",
-            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-        )],
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_OFF", "par-kernel".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -349,13 +353,15 @@ fn a_declaration_of_the_anonymous_name_is_the_fast_kernels() {
     }
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
+    // The constant of that name, its fallback axiom (`addDecl` adds a declaration it could not add
+    // as an axiom of type `sorry`, of the same name) and the theorem that names it.
     let left: Vec<&str> = census_lines(&census).collect();
     assert!(
         left.iter()
             .all(|l| l.contains("the name the fast kernel gives")),
         "{census}"
     );
-    assert_eq!(left.len(), 2, "{census}");
+    assert_eq!(left.len(), 3, "{census}");
 }
 
 /// spec 014 FR15 (the kernel soundness audit, Dec 14): a literal from 2^63 to 2^64 (a big number
@@ -388,10 +394,14 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
     let out = run(
         &lean,
         LAZY_VALUES,
-        &[(
-            "SLEAN_LOG",
-            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-        )],
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_OFF", "par-kernel".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -427,10 +437,14 @@ fn a_checks_own_terms_go_with_it() {
     let out = run(
         &lean,
         OWN_TERMS,
-        &[(
-            "SLEAN_LOG",
-            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-        )],
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_OFF", "par-kernel".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
     );
     let text = std::fs::read_to_string(&log).unwrap_or_else(|e| panic!("the log: {e}\n{out}"));
     let _ = std::fs::remove_file(&log);
@@ -650,10 +664,14 @@ fn a_check_loads_only_the_constants_it_needs() {
     let out = run(
         &lean,
         LAZY,
-        &[(
-            "SLEAN_LOG",
-            format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
-        )],
+        &[
+            // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
+            ("SLEAN_OFF", "par-kernel".into()),
+            (
+                "SLEAN_LOG",
+                format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
+            ),
+        ],
     );
     let text = std::fs::read_to_string(&log).expect("the log");
     let _ = std::fs::remove_file(&log);
