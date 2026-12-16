@@ -1,6 +1,7 @@
 //! Port of Lake's `Lake.Util.Git` (`src/lake/Lake/Util/Git.lean`): Git URL and revision helpers.
-//! The repository operations, which run git, are the original's. Lake code is not under a
-//! heartbeat budget.
+//! The repository operations, which run git, are the original's, but for `HEAD`'s revision, read
+//! from the repository's `.git` when it holds it plainly (spec 031 FR62, [`super::git_native`]).
+//! Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
@@ -219,6 +220,12 @@ pub fn checkout_detach(hash: LString, repo: Obj, log: Obj) -> Obj {
 }
 
 fn resolve_opt(repo: &FilePath, rev: &str) -> Option<String> {
+    // spec 031 FR62: `HEAD` from the repository's `.git` when it holds it plainly.
+    if rev == "HEAD"
+        && let Some(h) = crate::util::git_native::head(std::path::Path::new(&s(repo)))
+    {
+        return Some(h);
+    }
     capture_opt(repo, &["rev-parse", "--verify", "--end-of-options", rev])
 }
 
