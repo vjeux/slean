@@ -249,9 +249,11 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         return Ok(Vec::new());
     };
     let head: ItemHead = head.parse_args()?;
-    // Parametric types and one-field structures keep abi-gen's instances (FR69's later steps);
-    // a parametric type's eliminators are the derive's (its parameters are erased).
-    let instances = generics.params.is_empty() && !head.trivial;
+    // One-field structures keep abi-gen's instances (FR69's later steps). A parametric type's
+    // instances take its type parameters' instances first (stage 3c), and its eliminators are
+    // the same as a monomorphic type's (its parameters are erased).
+    let type_params: Vec<&Ident> = generics.type_params().map(|p| &p.ident).collect();
+    let instances = !head.trivial && generics.params.len() == type_params.len();
     // An enumeration: an enum of nullary constructors not marked an inductive or a structure.
     let enum_repr = match enumeration {
         Some(Some(n)) if !head.inductive && !head.structure => Some(if n < 1 << 8 {
@@ -289,6 +291,25 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         let inst =
             Overrides::named(&o.inst, class).unwrap_or_else(|| format!("{ns}inst{class}{last}"));
         let decl = Overrides::named(&o.decl, class).unwrap_or_else(|| format!("{inst}.{method}"));
+        if !type_params.is_empty() {
+            let vias = (0..type_params.len()).map(|n| {
+                let n = proc_macro2::Literal::usize_unsuffixed(n);
+                quote!(::lean_types::derive_via::Via<#n>)
+            });
+            parametric(
+                &Par {
+                    ty: quote!(#ident<#(#vias),*>),
+                    params: type_params.len(),
+                    class,
+                    decl: &decl,
+                    inst: &inst,
+                    borrowed: o.borrowed.iter().any(|c| c == class),
+                    inst_fn: !o.no_inst.iter().any(|c| c == class),
+                },
+                &mut out,
+            );
+            continue;
+        }
         let cx = Cx {
             ty: ident,
             enum_repr,
@@ -588,6 +609,166 @@ fn elims(
         );
     }
     Ok(())
+}
+
+/// One derived class of a parametric type (stage 3c).
+struct Par<'a> {
+    /// The type at its parameters' [`Via`]s (`LOption<Via<0>>`).
+    ty: TokenStream,
+    /// Its number of type parameters, each with an instance of the class.
+    params: usize,
+    class: &'a str,
+    decl: &'a str,
+    inst: &'a str,
+    /// Whether the method borrows its values (else owned, as Lean's borrow inference leaves
+    /// values a parametric instance hands its parameters' instances).
+    borrowed: bool,
+    /// Whether `Inhabited`'s instance is the derive's (a function of the parameters' instances).
+    inst_fn: bool,
+}
+
+/// A parametric type's derived functions: each takes its type parameters' instances, then its
+/// values (all of generic types, as abi-gen's translations of their IR), and runs lean-derive's
+/// generic impl at the parameters' `Via`s with those instances in scope
+/// (`::lean_types::derive_via::with_insts`). The instance of a class with a method is the closure
+/// over it with the instances fixed: abi-gen's still.
+fn parametric(p: &Par, out: &mut Vec<DerivedExport>) {
+    let value = quote!(::lean_obj::Value);
+    let t = &p.ty;
+    let insts: Vec<Ident> = (0..p.params).map(|i| format_ident!("i{i}")).collect();
+    let inst_tys: Vec<Ident> = (0..p.params).map(|i| format_ident!("I{i}")).collect();
+    // The values: (name, generic type, converted to `ty`); FromJson's Json and Repr's precedence
+    // are other types.
+    let mut gens: Vec<TokenStream> = inst_tys.iter().map(|g| quote!(#g: #value)).collect();
+    let mut params: Vec<TokenStream> = insts
+        .iter()
+        .zip(&inst_tys)
+        .map(|(i, g)| quote!(#i: #g))
+        .collect();
+    let mut convs = TokenStream::new();
+    let mut val = |name: &str, ty: TokenStream, borrowed: bool| -> TokenStream {
+        let n = format_ident!("{name}");
+        let g = format_ident!("V{}", gens.len() - p.params);
+        gens.push(quote!(#g: #value));
+        if borrowed {
+            params.push(quote!(#n: &#g));
+            convs.extend(quote!(let #n: &#ty = <#ty as #value>::cast_ref(#value::as_obj(#n));));
+            quote!(#n)
+        } else {
+            params.push(quote!(#n: #g));
+            convs.extend(quote!(let #n: #ty = <#ty as #value>::from_obj(#value::into_obj(#n));));
+            quote!(&#n)
+        }
+    };
+    let (ret, call) = match p.class {
+        "BEq" | "DecidableEq" | "Ord" => {
+            let (a, b) = (
+                val("a", t.clone(), p.borrowed),
+                val("b", t.clone(), p.borrowed),
+            );
+            match p.class {
+                "BEq" => (quote!(bool), quote!(::lean_types::derive::BEq::beq(#a, #b))),
+                "DecidableEq" => (
+                    quote!(bool),
+                    quote!(::lean_types::derive::DecEq::dec_eq(#a, #b)),
+                ),
+                _ => (
+                    quote!(::lean_types::init::data::ord::basic::Ordering),
+                    quote!(::lean_types::derive::lean_ordering(::lean_types::derive::LeanOrd::ord(#a, #b))),
+                ),
+            }
+        }
+        "Hashable" => {
+            let x = val("x", t.clone(), p.borrowed);
+            (
+                quote!(u64),
+                quote!(::lean_types::derive::Hashable::hash(#x)),
+            )
+        }
+        "Repr" => {
+            let x = val("x", t.clone(), p.borrowed);
+            let prec = val("prec", quote!(::lean_obj::Nat), true);
+            (
+                quote!(::lean_types::init::data::format::basic::Format),
+                quote!(::lean_types::derive::Repr::repr_prec::<R>(#x, ::lean_types::derive::prec_of(#prec))),
+            )
+        }
+        "ToJson" => {
+            let x = val("x", t.clone(), p.borrowed);
+            (
+                quote!(::lean_types::lean::data::json::basic::Json),
+                quote!(::lean_types::derive::ToJson::to_json::<R>(#x)),
+            )
+        }
+        "FromJson" => {
+            let j = val(
+                "j",
+                quote!(::lean_types::lean::data::json::basic::Json),
+                p.borrowed,
+            );
+            (
+                quote!(::lean_types::init::prelude::Except<::lean_obj::LString, #t>),
+                quote!(::lean_types::derive::except(<#t as ::lean_types::derive::FromJson>::from_json::<R>(#j))),
+            )
+        }
+        "Inhabited" => (
+            quote!(#t),
+            quote!(<#t as ::lean_types::derive::Inhabited>::default_value()),
+        ),
+        _ => return,
+    };
+    let bound = match p.class {
+        "ToJson" | "FromJson" => quote!(R: ::lean_types::derive::JsonRt),
+        "Repr" => quote!(R: ::lean_types::derive::ReprRt),
+        _ => quote!(R),
+    };
+    let extra = gens.len();
+    let body = quote!({
+        ::lean_types::derive_via::with_insts(::std::vec![#(#value::into_obj(#insts)),*], || {
+            #convs
+            #call
+        })
+    });
+    let mut emit = |lean: &str, ret: TokenStream, body: TokenStream, doc: String| {
+        let rust = format_ident!("{}", snake(lean));
+        let sig: syn::Signature =
+            syn::parse_quote!(fn #rust<#bound, #(#gens),*>(#(#params),*) -> #ret);
+        out.push(DerivedExport {
+            lean: lean.to_string(),
+            kind: DerivedKind::Fn { rust, extra },
+            sig,
+            args: ExportArgs {
+                lean: lean.to_string(),
+                ..ExportArgs::default()
+            },
+            body,
+            doc,
+        });
+    };
+    emit(
+        p.decl,
+        ret,
+        body,
+        format!(
+            "`{}`: over its type parameters' instances (spec 016 FR69).",
+            p.decl
+        ),
+    );
+    // `Inhabited`'s instance is its default (a one-field class is its field).
+    if p.class == "Inhabited" && p.inst_fn {
+        emit(
+            p.inst,
+            quote!(::lean_types::init::prelude::Inhabited<#t>),
+            quote!({
+                ::lean_types::derive_via::with_insts(::std::vec![#(#value::into_obj(#insts)),*], || {
+                    <::lean_types::init::prelude::Inhabited<#t> as ::lean_types::init::prelude::InhabitedApi<#t>>::mk(
+                        <#t as ::lean_types::derive::Inhabited>::default_value(),
+                    )
+                })
+            }),
+            format!("`{}`: its default (spec 016 FR69).", p.inst),
+        );
+    }
 }
 
 struct Cx<'a> {
@@ -1082,8 +1263,8 @@ mod tests {
     }
 
     /// spec 016 FR69: an object's comparison borrows its arguments; the overrides name the
-    /// instance and change how a method takes its value; a parametric type's instances stay
-    /// abi-gen's for now, its eliminators are the derive's.
+    /// instance and change how a method takes its value; a parametric type's method takes its type
+    /// parameters' instances first and runs at their `Via`s, its instance staying abi-gen's.
     #[test]
     fn overrides_and_parametric_types() {
         let item: syn::Item = syn::parse_quote! {
@@ -1103,7 +1284,24 @@ mod tests {
             #[derive(LeanToJson)]
             pub struct BaseMessage<T0> { data: T0 }
         };
-        assert!(exports(&generic).unwrap().is_empty());
+        let e = exports(&generic).unwrap();
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].lean, "Lean.instToJsonBaseMessage.toJson");
+        let sig = &e[0].sig;
+        assert_eq!(
+            quote::quote!(#sig).to_string().replace(' ', ""),
+            "fnlean_inst_to_json_base_message_to_json<R:::lean_types::derive::JsonRt,I0:::lean_obj::Value,V0:::lean_obj::Value>(i0:I0,x:V0)->::lean_types::lean::data::json::basic::Json"
+        );
+        let body = e[0].body.to_string().replace(' ', "");
+        assert!(
+            body.contains("with_insts(::std::vec![::lean_obj::Value::into_obj(i0)]"),
+            "{body}"
+        );
+        assert!(
+            body.contains("letx:BaseMessage<::lean_types::derive_via::Via<0>>="),
+            "{body}"
+        );
+        assert!(matches!(e[0].kind, DerivedKind::Fn { extra: 2, .. }));
         let generic_enum: syn::Item = syn::parse_quote! {
             #[lean_enum("Lean.Except")]
             #[derive(LeanBEq)]
@@ -1117,6 +1315,7 @@ mod tests {
         assert_eq!(
             names,
             [
+                "Lean.instBEqExcept.beq",
                 "Lean.Except.error.elim",
                 "Lean.Except.ok.elim",
                 "Lean.Except.ctorElim"
