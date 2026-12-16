@@ -568,6 +568,17 @@ impl Env for LeanEnv {
         crate::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
+    fn extern_boxed(&self, code: &Code) -> Option<usize> {
+        // The wrapper calls the extern's C function only: the copy is the compiler's.
+        crate::jit::compile_extern_boxed(Arc::new(self.shared_copy()), code)
+    }
+
+    fn stock_links(&self, f: &Name) -> bool {
+        self.imported_module(f).is_some_and(|(_, m)| {
+            crate::interp::stock_library_module(&self.module_init_symbol(&m).0)
+        })
+    }
+
     fn owned(&self) -> Option<Arc<dyn Env>> {
         Some(Arc::new(self.owned_copy()))
     }

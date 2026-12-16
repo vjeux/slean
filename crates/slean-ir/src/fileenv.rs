@@ -474,6 +474,17 @@ impl Env for FileEnv {
         }
     }
 
+    fn extern_boxed(&self, code: &Code) -> Option<usize> {
+        let me = self.me.get().and_then(|w| w.upgrade())?;
+        crate::jit::compile_extern_boxed(me, code)
+    }
+
+    fn stock_links(&self, f: &Name) -> bool {
+        self.index
+            .get(f)
+            .is_some_and(|(m, _)| crate::interp::stock_library_module(&self.mods[*m].name))
+    }
+
     fn has_init_attr(&self, f: &Name) -> bool {
         // `getInitFnNameFor?`: `[builtin_init]` or `[init]` with an initializer (not `IO Unit`).
         let with_fn = |m: &HashMap<Name, Name>| m.get(f).is_some_and(|i| !i.is_anonymous());

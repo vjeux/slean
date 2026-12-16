@@ -391,6 +391,51 @@ fn keep(jit: Jit) {
     LIVE.lock().unwrap().push(jit);
 }
 
+/// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
+/// adds for every extern), compiled just in time and not registered: what the interpreter calls
+/// for an extern this process has neither a boxed wrapper nor an own symbol of (the all-Rust
+/// binary links no compiled Init or Std, spec 002 FR30). Its call of the extern goes to the C
+/// function as Lean's C backend calls it (`emitSimpleExternalCall`: the irrelevant parameters
+/// dropped, scalars passed and returned unboxed), or to its `lean.h` lowering ([`Jit::callee`]),
+/// so it never calls itself. `None` for an extern without a C function this process has, or
+/// without a boxed version.
+pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
+    let d = env.decl(&code.name)?;
+    let Decl::Extern { ext, .. } = &*d else {
+        return None;
+    };
+    let Some(ExternEntry::Standard(_, sym)) = c_extern_entry(ext) else {
+        return None;
+    };
+    if !ops::has_inline(sym) && abi::lookup_native(sym).is_null() {
+        return None;
+    }
+    let b = code.name.str("_boxed");
+    if !matches!(env.decl(&b).as_deref(), Some(Decl::Fdecl { .. })) {
+        return None;
+    }
+    let compiled = slean_panic::catching(|| {
+        Jit::new_tier(env.clone(), env.clone(), false).and_then(|mut jit| {
+            let addr = jit.compile_one_unregistered(&b)?;
+            Ok((jit, addr))
+        })
+    });
+    match compiled {
+        Ok(Ok((jit, addr))) => {
+            keep(jit);
+            Some(addr)
+        }
+        Ok(Err(e)) => {
+            jit_log(&format!("slean-ir jit: {b}: {e}"));
+            None
+        }
+        Err(_) => {
+            jit_log(&format!("slean-ir jit: {b}: the compiler panicked"));
+            None
+        }
+    }
+}
+
 /// A batch compiled with the quick register allocator (spec 015 FR12's first tier): what
 /// compiling it again thoroughly needs.
 struct QuickBatch {
@@ -1285,6 +1330,25 @@ impl Jit {
     /// the same name later, as `#eval`'s `_eval` does). Returns each compiled function's address.
     pub fn compile_unregistered(&mut self, names: &[Name]) -> Result<Vec<(Name, usize)>, String> {
         self.compile_inner(names, false)
+    }
+
+    /// Compiles the one function declaration `n` (an extern's boxed version, which
+    /// [`Jit::compile`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
+    /// its address.
+    fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
+        let Some(d) = self.decl(n) else {
+            return Err(format!("(interpreter) unknown declaration '{n}'"));
+        };
+        self.declare_defined(&d, Linkage::Local)?;
+        self.define(&d)?;
+        let Backend::Jit { module, .. } = &mut self.backend else {
+            return Err("compile: not a just-in-time compiler".into());
+        };
+        module.finalize_definitions().map_err(|e| e.to_string())?;
+        let (id, _) = &self.defined[&intern(n)];
+        let p = module.get_finalized_function(*id);
+        self.register_unwind_info()?;
+        Ok(p as usize)
     }
 
     /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
@@ -3291,4 +3355,172 @@ pub(super) fn c_name_of(env: &dyn JitEnv, d: &Decl) -> String {
         return e;
     }
     env.symbol_stem(n)
+}
+
+#[cfg(test)]
+mod extern_boxed_tests {
+    use super::*;
+    use crate::code::Code;
+    use crate::types::{DeclInfo, FnBody, Instr, Param, Terminal};
+
+    /// An environment holding a few declarations, nothing else.
+    struct Decls(HashMap<Name, Arc<Decl>>);
+
+    impl Env for Decls {
+        fn code(&self, f: FnId) -> Option<Arc<Code>> {
+            self.0
+                .get(&name_of(f))
+                .map(|d| Arc::new(crate::code::compile(d).unwrap()))
+        }
+        fn symbol_stem(&self, f: &Name) -> String {
+            f.mangle("l_")
+        }
+        fn export_name(&self, _: &Name) -> Option<String> {
+            None
+        }
+        fn has_init_attr(&self, _: &Name) -> bool {
+            false
+        }
+        fn regular_init_fn_name(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn sorry_dep(&self, _: &Name) -> Option<Name> {
+            None
+        }
+        fn main_returns_uint32(&self) -> bool {
+            false
+        }
+        fn identity(&self) -> (usize, usize) {
+            (abi::lean_box(0) as usize, abi::lean_box(0) as usize)
+        }
+        fn closure_ctx(&self) -> (Obj, Obj) {
+            (abi::lean_box(0), abi::lean_box(0))
+        }
+    }
+
+    impl JitEnv for Decls {
+        fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+            self.0.get(f).cloned()
+        }
+    }
+
+    fn p(x: VarId, ty: IrType) -> Param {
+        Param {
+            x,
+            borrow: false,
+            ty,
+        }
+    }
+
+    /// `name`, an extern of C function `sym` with owned `params` and result `ty`, and its boxed
+    /// version as Lean's `ExplicitBoxing` writes it (every parameter an object, a scalar result
+    /// boxed).
+    fn extern_and_boxed(
+        name: &str,
+        sym: &str,
+        params: Vec<Param>,
+        ty: IrType,
+    ) -> [(Name, Arc<Decl>); 2] {
+        let n = Name::from_dotted(name);
+        let r = params.len() as VarId + 1;
+        let args = params.iter().map(|q| Arg::Var(q.x)).collect();
+        let mut instrs = vec![Instr::Vdecl(r, ty.clone(), Expr::Fap(n.clone(), args))];
+        let ret = if ty.is_scalar() {
+            instrs.push(Instr::Vdecl(
+                r + 1,
+                IrType::Object,
+                Expr::Box(ty.clone(), r),
+            ));
+            r + 1
+        } else {
+            r
+        };
+        let boxed = Decl::Fdecl {
+            name: n.str("_boxed"),
+            params: params.iter().map(|q| p(q.x, IrType::Object)).collect(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(ret)),
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: ret,
+            },
+        };
+        let ext = Decl::Extern {
+            name: n.clone(),
+            params,
+            ty,
+            ext: vec![ExternEntry::Standard(Name::from_dotted("c"), sym.into())],
+        };
+        [(n.str("_boxed"), Arc::new(boxed)), (n, Arc::new(ext))]
+    }
+
+    /// The C function of the first extern: the sum of two small numbers.
+    extern "C" fn add_small(a: Obj, b: Obj) -> Obj {
+        abi::lean_box(abi::lean_unbox(a) + abi::lean_unbox(b))
+    }
+
+    /// The string the test passes the second extern.
+    static STRING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    /// The C function of the second, whose irrelevant first parameter Lean's C convention drops:
+    /// a small number times 1000, plus 1 when its first argument is the test's string, as a
+    /// `UInt32`.
+    extern "C" fn size_and(s: Obj, i: Obj) -> u32 {
+        let is_string = s as usize == STRING.load(std::sync::atomic::Ordering::SeqCst);
+        (abi::lean_unbox(i) * 1000 + usize::from(is_string)) as u32
+    }
+
+    /// spec 002 FR30, spec 015 FR1: an extern of Lean's libraries whose boxed wrapper only their
+    /// compiled code defined runs its boxed version compiled just in time, which calls the
+    /// extern's C function as Lean's C backend does: the irrelevant parameter left out, objects
+    /// passed through, a scalar result boxed.
+    #[test]
+    fn an_extern_without_its_wrapper_calls_its_c_function() {
+        // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
+        // loads it.
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+            .expect("load libleanshared");
+        abi::register_symbol("slean_test_add_small", add_small as *const () as usize);
+        abi::register_symbol("slean_test_size_and", size_and as *const () as usize);
+        let mut decls = HashMap::new();
+        decls.extend(extern_and_boxed(
+            "Init.TestExt.add",
+            "slean_test_add_small",
+            vec![p(1, IrType::Object), p(2, IrType::Object)],
+            IrType::Object,
+        ));
+        decls.extend(extern_and_boxed(
+            "Init.TestExt.sizeAnd",
+            "slean_test_size_and",
+            vec![
+                p(1, IrType::Erased),
+                p(2, IrType::Object),
+                p(3, IrType::Object),
+            ],
+            IrType::UInt32,
+        ));
+        let env: Arc<dyn JitEnv> = Arc::new(Decls(decls));
+        let code = |n: &str| env.code(intern(&Name::from_dotted(n))).unwrap();
+        let add = compile_extern_boxed(env.clone(), &code("Init.TestExt.add"))
+            .expect("the first extern's boxed version");
+        let size_and = compile_extern_boxed(env.clone(), &code("Init.TestExt.sizeAnd"))
+            .expect("the second extern's boxed version");
+        // SAFETY: the boxed versions take and return objects.
+        unsafe {
+            let add: extern "C" fn(Obj, Obj) -> Obj = std::mem::transmute(add);
+            assert_eq!(
+                abi::lean_unbox(add(abi::lean_box(12), abi::lean_box(18))),
+                30
+            );
+            let size_and: extern "C" fn(Obj, Obj, Obj) -> Obj = std::mem::transmute(size_and);
+            let s = abi::mk_string("héllo");
+            STRING.store(s as usize, std::sync::atomic::Ordering::SeqCst);
+            let r = size_and(abi::lean_box(0), s, abi::lean_box(1));
+            assert_eq!(abi::lean_unbox(r), 1001);
+        }
+    }
 }

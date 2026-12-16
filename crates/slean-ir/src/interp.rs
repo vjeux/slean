@@ -336,12 +336,36 @@ pub trait Env: Send + Sync {
     /// compiler looks up.
     fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
 
+    /// The address of `extern` declaration `code`'s boxed version (`X._boxed`) compiled just in
+    /// time, for an extern this process has neither a boxed wrapper nor an own symbol of (the
+    /// all-Rust binary links no compiled Init or Std, spec 002 FR30), if this environment can
+    /// compile and the extern has a C function this process has.
+    fn extern_boxed(&self, _code: &Code) -> Option<usize> {
+        None
+    }
+
+    /// Whether stock Lean's `lean` links the native code of the module declaring `f` (Init, Std
+    /// and Lean: [`stock_library_module`]), so that its interpreter finds the boxed wrapper of each
+    /// of the module's externs. Only such an extern runs its boxed version compiled just in time
+    /// when the wrapper is missing here ([`Env::extern_boxed`]); for any other, Lean reports the
+    /// missing native implementation, and so does slean (spec 015 FR1).
+    fn stock_links(&self, _f: &Name) -> bool {
+        false
+    }
+
     /// A copy of this environment holding references to the objects it reads, for an
     /// interpreter kept past the call that made it ([`with_interpreter`]); `None` when this one
     /// already keeps them alive (a registered environment).
     fn owned(&self) -> Option<Arc<dyn Env>> {
         None
     }
+}
+
+/// Whether module `m` is one of the libraries stock Lean's `lean` links natively (its
+/// libleanshared): Init, Std or Lean.
+pub fn stock_library_module(m: &Name) -> bool {
+    let s = m.to_string();
+    matches!(s.split('.').next(), Some("Init" | "Std" | "Lean"))
 }
 
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
@@ -1283,6 +1307,24 @@ impl Interp {
             }
         } else if wants_native {
             missed = Some(String::new());
+        }
+        // spec 002 FR30's all-Rust binary: an extern whose boxed wrapper and own symbol only
+        // Init's or Std's compiled code defined runs its boxed version compiled just in time,
+        // which calls the extern's C function directly (outside the lock: compiling looks up
+        // other symbols).
+        if r.is_none() && code.is_extern && self.env.stock_links(&code.name) {
+            drop(cache);
+            r = self.env.extern_boxed(code).map(|addr| Native {
+                addr: addr as *mut c_void,
+                boxed: true,
+            });
+            if r.is_some() {
+                missed = None;
+            }
+            cache = native_cache().write().unwrap();
+            if let Some(&n) = cache.get(&code.id) {
+                return n;
+            }
         }
         if let Some(sym) = missed
             && crate::probe::enabled()
@@ -2311,5 +2353,19 @@ mod env_factory_tests {
             .expect("the setter")..];
         let end = ensure.find("\n}\n").expect("its end");
         assert!(ensure[..end].contains("crate::capi::init();"));
+    }
+}
+
+#[cfg(test)]
+mod stock_library_tests {
+    use crate::name::Name;
+
+    /// spec 015 FR1: stock Lean's `lean` links Init, Std and Lean natively, and nothing else
+    /// (a module named like them included).
+    #[test]
+    fn stock_lean_links_init_std_and_lean() {
+        let m = |s: &str| super::stock_library_module(&Name::from_dotted(s));
+        assert!(m("Init") && m("Init.Data.Array.Basic") && m("Std.Time") && m("Lean.Elab.Term"));
+        assert!(!m("Lake.Build") && !m("Mathlib.Data.Nat") && !m("Initial.Thing") && !m("User"));
     }
 }

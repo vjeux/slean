@@ -76,3 +76,44 @@ fn jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter() {
     assert_eq!(exec(&[("SLEAN_TUNE", "jit-threshold=1")]), "21\n");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR1: an extern of a module outside Lean's libraries whose wrapper no native code
+/// defines reports the missing native implementation, as Lean's interpreter does: only the
+/// externs of Init, Std and Lean, whose wrappers stock Lean links, run their boxed version
+/// compiled just in time when this process lacks the wrapper (spec 002 FR30's all-Rust binary).
+#[test]
+fn a_user_extern_without_its_wrapper_still_reports_it() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-user-extern-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("User.lean"),
+        "@[extern \"lean_nat_gcd\"] opaque User.gcd : @& Nat → @& Nat → Nat\n\
+         def main (args : List String) : IO Unit :=\n  \
+         IO.println (User.gcd (args.length + 12) 18)\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .arg("-o")
+        .arg(dir.join("User.olean"))
+        .arg("User.lean")
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let out = Command::new(&slean_ir)
+        .arg("run")
+        .arg(dir.join("User.olean"))
+        .env("LEAN_PATH", &dir)
+        .env("LEAN_SYSROOT", &sysroot)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("Could not find native implementation of external declaration 'User.gcd'"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

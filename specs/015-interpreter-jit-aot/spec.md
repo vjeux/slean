@@ -16,7 +16,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 ## Requirements
 
-- **FR1 — Lean's results and errors.** In every mode, evaluation MUST produce the results, output and error messages that Lean's C++ interpreter produces, including its messages for missing native implementations (`Could not find native implementation of external declaration '<name>'`).
+- **FR1 — Lean's results and errors.** In every mode, evaluation MUST produce the results, output and error messages that Lean's C++ interpreter produces, including its messages for missing native implementations (`Could not find native implementation of external declaration '<name>'`). An extern of Init, Std or Lean, whose boxed wrapper stock Lean links, MUST run where this process lacks the wrapper (the all-Rust binary, spec 002 FR30): its IR boxed version (`X._boxed`) compiled just in time calls the extern's C function as Lean's C backend does (the irrelevant parameters dropped, scalars unboxed and boxed) or its `lean.h` lowering; an extern of any other module without native code reports the missing implementation.
 - **FR2 — Heartbeats.** On a reference-stable command, evaluation MUST NOT charge more heartbeats than Lean does (spec 001 FR5); charging fewer is allowed. The JIT and AOT charge statically.
 - **FR3 — JIT on by default.** The JIT MUST run unless `SLEAN_JIT=0`. With it on, every result MUST be what interpreter mode gives (FR1). It became the default once its Mathlib run was identical and not slower than without it (DEC-1).
 - **FR4 — AOT is on by default.** AOT libraries MUST be built and loaded unless `SLEAN_OFF=aot`, and with `SLEAN_OFF=aot` they MUST NOT be loaded. Every result MUST be what interpreter mode gives (FR1).
@@ -52,7 +52,7 @@ slean-ir runs compiled Lean IR in place of Lean's C++ interpreter (`ir_interpret
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests` | integration |
+| FR1 | `oracle lean-tests`; slean-ir `an_extern_without_its_wrapper_calls_its_c_function`, `stock_lean_links_init_std_and_lean`, `a_user_extern_without_its_wrapper_still_reports_it` | unit, integration |
 | FR2 | `oracle heartbeats` | integration |
 | FR3 | slean-ir `interp::jit_switch_tests::jit_is_on_unless_slean_jit_is_zero`; slean-ir `jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter`; `oracle lean-tests`, `slean-tests`, `compiler-diff` and `cargo xtask core-selftest`, `abi-selftest` and `tactic-selftest` (the JIT on; core-selftest's container tests call externs whose C name is the declaration's own symbol, which the JIT called without their irrelevant parameters until Dec 12); `oracle lean-tests` with `SLEAN_TUNE=jit-threshold=1`; `oracle mathlib-modules` with and without the JIT (Dec 12, `SLEAN_IMAGES=0`: 8,710 identical in both, the same 3 failing, 134,238 G instructions against 137,812 G; Dec 9, main b060912a, `--strict`: 8,713/8,713, 2,719 s against 1,636 s) | unit, integration, corpus |
 | FR4 | slean-build `aot::tests::aot_is_on_unless_slean_off_names_it`; `oracle lean-tests`; `oracle mathlib-modules` | unit, integration, corpus |
