@@ -1452,3 +1452,85 @@ pub fn aig_decl_dec_eq_by_inst(
         _ => false,
     }
 }
+
+/// `BitVec.hash (bv : BitVec n)` (Init/Data/BitVec/Basic.lean): the value's low 64 bits when
+/// `n ≤ 64`, else those mixed with the hash of the value shifted right by 64 at width `n - 64`.
+fn bit_vec_hash(n: &Nat, v: &Nat) -> u64 {
+    let w64 = Nat::small(64);
+    if n.cmp(&w64) != std::cmp::Ordering::Greater {
+        return <Nat as Hashable>::hash(v);
+    }
+    crate::hash_eq::mix_hash(
+        <Nat as Hashable>::hash(v),
+        bit_vec_hash(&n.sub(&w64), &v.shiftr(&w64)),
+    )
+}
+
+fn nat_eq(a: &Nat, b: &Nat) -> bool {
+    a.cmp(b) == std::cmp::Ordering::Equal
+}
+
+/// spec 002 FR17: Lean's derived `Hashable` of `Std.Tactic.BVDecide.BVBit` (Bitblast/BVExpr/
+/// Basic.lean's `deriving Hashable`; Lean/Elab/Deriving/Hashable.lean: the constructor's index,
+/// each field's hash mixed in, in order): `var`, `w` and `idx` (a `Fin w`: its value). lean-derive
+/// does not derive it (`idx`'s type depends on `w`).
+pub fn bv_bit_hash(b: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> u64 {
+    use crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBitApi as _;
+    use lean_obj::Value as _;
+    let mix = crate::hash_eq::mix_hash;
+    let idx = Nat::cast_ref(b.idx().as_obj());
+    mix(
+        mix(
+            mix(0, <Nat as Hashable>::hash(b.var())),
+            <Nat as Hashable>::hash(b.w()),
+        ),
+        <Nat as Hashable>::hash(idx),
+    )
+}
+
+/// spec 002 FR17: Lean's derived `DecidableEq` of `Std.Tactic.BVDecide.BVBit` (Lean/Elab/
+/// Deriving/DecEq.lean: equal fields): `var`, `w` and `idx`.
+pub fn bv_bit_dec_eq(
+    a: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+    b: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+) -> bool {
+    use crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBitApi as _;
+    use lean_obj::Value as _;
+    nat_eq(a.var(), b.var())
+        && nat_eq(a.w(), b.w())
+        && nat_eq(
+            Nat::cast_ref(a.idx().as_obj()),
+            Nat::cast_ref(b.idx().as_obj()),
+        )
+}
+
+/// spec 002 FR17: Lean's derived `Hashable` of `Std.Tactic.BVDecide.BVExpr.PackedBitVec`
+/// (Basic.lean's `deriving Hashable`): the constructor's index, then `w` and `bv` (`BitVec.hash`
+/// at width `w`) mixed in. lean-derive does not derive it (`bv`'s type depends on `w`).
+pub fn packed_bit_vec_hash(
+    p: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
+) -> u64 {
+    use crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVecApi as _;
+    use lean_obj::Value as _;
+    let mix = crate::hash_eq::mix_hash;
+    let bv = Nat::cast_ref(p.bv().as_obj());
+    mix(
+        mix(0, <Nat as Hashable>::hash(p.w())),
+        bit_vec_hash(p.w(), bv),
+    )
+}
+
+/// spec 002 FR17: Lean's derived `DecidableEq` of `Std.Tactic.BVDecide.BVExpr.PackedBitVec`:
+/// equal widths, then equal values.
+pub fn packed_bit_vec_dec_eq(
+    a: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
+    b: &crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
+) -> bool {
+    use crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVecApi as _;
+    use lean_obj::Value as _;
+    nat_eq(a.w(), b.w())
+        && nat_eq(
+            Nat::cast_ref(a.bv().as_obj()),
+            Nat::cast_ref(b.bv().as_obj()),
+        )
+}
