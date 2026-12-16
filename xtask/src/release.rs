@@ -93,8 +93,50 @@ pub const UNBUNDLED_HELPER_TOOLS: [&str; 2] = ["leantar", "leanmake"];
 /// and C library, as Lean's own builds without a bundled LLVM do (Lake's `LeanInstall.get`). Windows
 /// bundles LLVM-MinGW (FR11); the other Lean versions still link against the stock release's
 /// libraries (FR10).
+/// How a release from a toolchain is assembled (spec 035 FR4, FR10, DEC-9).
+#[derive(Debug, PartialEq)]
+struct Assembly {
+    /// It bundles a C compiler (LLVM-MinGW's on Windows, the stock copy's for a toolchain that links
+    /// against stock Lean's libraries); else `leanc` and Lake run the host's.
+    bundled_cc: bool,
+    /// It takes nothing from a stock toolchain: slean's build, Lean's source tarball and the pinned
+    /// releases of leantar and mimalloc alone.
+    stock_free: bool,
+}
+
+/// spec 035 FR4, FR10, DEC-9: how a release from `toolchain` on `platform` is assembled. A Linux or
+/// macOS toolchain that links with slean's own libraries ([`links_are_sleans`]) carries slean's own
+/// core, built from Lean's sources (`xtask slean --library-from-source`), and its release takes
+/// nothing from a stock toolchain; one whose library was not built from source is refused, not
+/// packaged from a stock copy. Any other toolchain's release is a stock copy with slean's files in
+/// it, its C compiler included.
+fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
+    let sleans = links_are_sleans(toolchain);
+    let from_source = toolchain
+        .join("lib/lean/.slean-library-from-source")
+        .is_file();
+    if platform == Platform::Windows || !sleans {
+        return Ok(Assembly {
+            bundled_cc: true,
+            stock_free: false,
+        });
+    }
+    if !from_source {
+        return Err(format!(
+            "{}: links with slean's own libraries, but its Lean library is not one slean built from \
+             source: build the toolchain with `xtask slean --library-from-source` (a release of it takes \
+             nothing from a stock toolchain, spec 035 FR4, DEC-9)",
+            toolchain.display()
+        ));
+    }
+    Ok(Assembly {
+        bundled_cc: false,
+        stock_free: true,
+    })
+}
+
 /// spec 035 FR4, DEC-9: [`bundles_c_compiler`] as predicted before a toolchain is built; once it is,
-/// a release asks the toolchain ([`links_are_sleans`]).
+/// a release asks the toolchain ([`assembly`]).
 pub fn bundles_c_compiler(lean: &str, platform: Platform) -> bool {
     platform == Platform::Windows || lean != LEAN_VERSION
 }
@@ -112,72 +154,6 @@ pub fn links_are_sleans(toolchain: &Path) -> bool {
             .iter()
             .filter(|l| l.starts_with("lib/lean/"))
             .all(|l| !toolchain.join(l).exists())
-}
-
-/// spec 035 FR4, DEC-9: what an archive that bundles no C compiler leaves out of a stock copy: the
-/// compiler, linker and archiver, their libraries and the C runtime they link with (every file
-/// of `lib` itself: LLVM, libc++, libunwind, OpenSSL, zlib, the crt objects), the glibc or libc
-/// stubs, clang's headers and runtime, and the third-party tools stock Lean bundles
-/// (DIFFERENCES.md). Returns how many paths were removed.
-fn drop_c_toolchain(stage: &Path) -> Result<usize, String> {
-    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let mut removed = 0;
-    let mut remove = |p: PathBuf| -> Result<(), String> {
-        if p.is_dir() && !p.is_symlink() {
-            std::fs::remove_dir_all(&p).map_err(|e| io(&p, e))?;
-            removed += 1;
-        } else if p.symlink_metadata().is_ok() {
-            std::fs::remove_file(&p).map_err(|e| io(&p, e))?;
-            removed += 1;
-        }
-        Ok(())
-    };
-    for b in [
-        "clang",
-        "clang++",
-        "ld.lld",
-        "ld64.lld",
-        "llvm-ar",
-        "lean4lean",
-        "nanoda_bin",
-        "lean-beam",
-        "lean-beam-mcp",
-        "beam-daemon",
-        "con-leche",
-        "con-ron",
-        "leanchecker-paranoid",
-    ] {
-        remove(stage.join("bin").join(b))?;
-    }
-    for d in [
-        "lib/glibc",
-        "lib/libc",
-        "lib/clang",
-        "lib/lean-beam",
-        "include/clang",
-    ] {
-        remove(stage.join(d))?;
-    }
-    let lib = stage.join("lib");
-    for e in sorted_entries(&lib)? {
-        let p = e.path();
-        if !(p.is_dir() && !p.is_symlink()) {
-            remove(p)?;
-        }
-    }
-    Ok(removed)
-}
-
-/// spec 035 FR4, DEC-9: whether a release takes Lean's core from the library slean built from Lean's
-/// sources (the toolchain's, `xtask slean --library-from-source`) rather than the stock copy's. The
-/// CDN's Mathlib objects are deltas over the core store, so a release whose from-source core is not
-/// the stock release's byte for byte needs a CDN channel built over it; this switch keeps the
-/// stock-built core until then.
-pub const CORE_FROM_SOURCE: bool = true;
-
-/// [`CORE_FROM_SOURCE`], unless `--stock-core` is given.
-fn core_from_source_wanted(args: &Args) -> bool {
-    CORE_FROM_SOURCE && !args.has("stock-core")
 }
 
 pub const MANIFEST: &str = "slean-release.json";
@@ -720,24 +696,15 @@ fn build(args: &Args) -> Result<(), String> {
             &tag.lean,
             args.value("stock"),
             args.value("jobs"),
-            core_from_source_wanted(args),
         )?,
     };
     let stamp = check_toolchain(&toolchain)?;
-    // spec 035 FR4, DEC-9: a release that bundles no C compiler, from a toolchain whose library slean
-    // built from Lean's sources, takes nothing from a stock toolchain: it is assembled from
-    // slean's build, Lean's source tarball and the pinned releases of leantar and mimalloc alone.
-    // `--stock` then only names a release its core is compared with byte for byte.
-    // `--stock-core` (or [`CORE_FROM_SOURCE`] off): the core is the stock copy's, as before, even from a
-    // toolchain whose library was built from source.
-    let from_source = core_from_source_wanted(args)
-        && toolchain
-            .join("lib/lean/.slean-library-from-source")
-            .is_file();
-    // spec 035 FR4, FR10: no C compiler bundled where the toolchain links users' programs against
-    // slean's own libraries alone (a Windows release always bundles LLVM-MinGW's, FR11).
-    let bundled_cc = platform == Platform::Windows || !links_are_sleans(&toolchain);
-    let stock_free = from_source && !bundled_cc;
+    // `--stock` only names a release the core is compared with byte for byte when the release is
+    // assembled with no stock toolchain.
+    let Assembly {
+        bundled_cc,
+        stock_free,
+    } = assembly(&toolchain, platform)?;
     let stock: Option<PathBuf> = match args.value("stock") {
         Some(d) => Some(PathBuf::from(d)),
         None if stock_free => None,
@@ -837,12 +804,6 @@ fn build(args: &Args) -> Result<(), String> {
     if stock_free {
         eprintln!("release: assembled with no stock toolchain (spec 035 DEC-9)");
     }
-    if !bundled_cc && !stock_free {
-        let n = drop_c_toolchain(&stage)?;
-        eprintln!(
-            "release: no bundled C compiler: {n} paths of the stock copy left out (leanc and Lake run the host's cc)"
-        );
-    }
     // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from Lean's own
     // source tarball, pinned and verified, not from the stock copy.
     let minor = slean_version::LeanMinor::parse(&tag.lean)?;
@@ -884,7 +845,7 @@ fn build(args: &Args) -> Result<(), String> {
     // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
     // (`xtask slean --library-from-source`) gives the release its core, every module's `.slean`
     // and `.ilean`, in place of the stock copy's.
-    if from_source {
+    if stock_free {
         let n = core_from_source(&toolchain.join("lib/lean"), &stage.join("lib/lean"))?;
         eprintln!("release: Lean's core, {n} modules built from its sources by slean");
     }
@@ -895,7 +856,7 @@ fn build(args: &Args) -> Result<(), String> {
             &stage,
             stock
                 .as_ref()
-                .filter(|_| from_source)
+                .filter(|_| stock_free)
                 .map(|s| s.join("lib/lean"))
                 .as_deref(),
         )?;
@@ -952,7 +913,7 @@ fn build(args: &Args) -> Result<(), String> {
         "clean": clean,
         "stock": stock_version,
         "lean_source": minor.source_tarball_sha256(),
-        "core_from_source": from_source,
+        "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_store": core,
     });
@@ -1020,7 +981,6 @@ fn build_toolchain(
     lean: &str,
     stock: Option<&str>,
     jobs: Option<&str>,
-    core_from_source: bool,
 ) -> Result<PathBuf, String> {
     let maps: Vec<(PathBuf, &str)> = cargo_home()
         .map(|c| (c, "/cargo"))
@@ -1043,12 +1003,10 @@ fn build_toolchain(
     }
     // spec 035 FR4, DEC-9: the default Lean version's Linux and macOS releases carry the library
     // slean builds from Lean's sources, and so take nothing from a stock toolchain.
-    if core_from_source
-        && !bundles_c_compiler(
-            lean,
-            Platform::host().ok_or("release build: this machine has no elan target")?,
-        )
-    {
+    if !bundles_c_compiler(
+        lean,
+        Platform::host().ok_or("release build: this machine has no elan target")?,
+    ) {
         cmd.arg("--library-from-source");
     }
     if let Some(s) = stock {
@@ -3631,7 +3589,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(raw.into_iter().skip(1), &flags)?;
     let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
     match sub.as_str() {
-        "build" => known(&["core-store", "stock-core"]).and_then(|_| build(&args)),
+        "build" => known(&["core-store"]).and_then(|_| build(&args)),
         "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
         "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
         "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
@@ -4167,6 +4125,48 @@ mod tests {
     /// never the toolchain's mirror of a release (`clang`).
     /// spec 035 FR4, FR10: a toolchain links with slean's own libraries when it has slean's static
     /// runtime and none of stock Lean's; a Linux or macOS release from it bundles no C compiler.
+    /// spec 035 FR4, FR10, DEC-9: a Linux or macOS toolchain linking with slean's own libraries and
+    /// carrying a library slean built from source is released with no stock toolchain and no bundled C
+    /// compiler; without that library it is refused (never packaged from a stock copy); a toolchain
+    /// linking stock Lean's libraries, and a Windows one, bundle a compiler in a stock copy.
+    #[test]
+    fn a_release_takes_nothing_from_stock_where_its_toolchain_is_sleans_alone() {
+        let tc = std::env::temp_dir().join(format!("slean-assembly-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tc);
+        std::fs::create_dir_all(tc.join("lib/lean")).unwrap();
+        let copy = Assembly {
+            bundled_cc: true,
+            stock_free: false,
+        };
+        assert_eq!(
+            assembly(&tc, Platform::Linux).unwrap(),
+            copy,
+            "stock libraries"
+        );
+        std::fs::write(
+            tc.join("lib/lean").join(crate::shared_lib::RT_STATIC),
+            b"!<arch>\n",
+        )
+        .unwrap();
+        let err = assembly(&tc, Platform::Linux).unwrap_err();
+        assert!(err.contains("--library-from-source"), "{err}");
+        std::fs::write(tc.join("lib/lean/.slean-library-from-source"), b"").unwrap();
+        let free = Assembly {
+            bundled_cc: false,
+            stock_free: true,
+        };
+        for p in [
+            Platform::Linux,
+            Platform::LinuxAarch64,
+            Platform::Darwin,
+            Platform::DarwinAarch64,
+        ] {
+            assert_eq!(assembly(&tc, p).unwrap(), free, "{p:?}");
+        }
+        assert_eq!(assembly(&tc, Platform::Windows).unwrap(), copy);
+        let _ = std::fs::remove_dir_all(&tc);
+    }
+
     #[test]
     fn a_toolchain_with_sleans_libraries_alone_needs_no_bundled_compiler() {
         let tc = std::env::temp_dir().join(format!("slean-links-{}", std::process::id()));
