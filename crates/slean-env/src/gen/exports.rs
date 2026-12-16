@@ -1708,7 +1708,7 @@ lean_obj::export! {
         Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
         Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Data_Nat_Div_Lemmas: runtime_initialize_Init_Data_Nat_Div_Lemmas, initialize_Init_Data_Nat_Div_Lemmas;
-        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Init_System_Promise: runtime_initialize_Init_System_Promise, initialize_Init_System_Promise;
         Init_System_CancelToken: runtime_initialize_Init_System_CancelToken, initialize_Init_System_CancelToken;
         Lean_Data_NameTrie: runtime_initialize_Lean_Data_NameTrie, initialize_Lean_Data_NameTrie;
@@ -1724,7 +1724,7 @@ lean_obj::export! {
         Lean_CompactedRegion: runtime_initialize_Lean_CompactedRegion, initialize_Lean_CompactedRegion;
         Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Setup, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_InstantiateLevelParams, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_CompactedRegion, runtime_initialize_Init_Dynamic] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_Basic, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_Nat_Div_Lemmas, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_System_Promise, runtime_initialize_Init_System_CancelToken, runtime_initialize_Lean_Data_NameTrie, runtime_initialize_Lean_Setup, runtime_initialize_Lean_LocalContext, runtime_initialize_Lean_Util_Path, runtime_initialize_Lean_Util_FindExpr, runtime_initialize_Lean_Util_Profile, runtime_initialize_Lean_Util_InstantiateLevelParams, runtime_initialize_Lean_Util_FoldConsts, runtime_initialize_Lean_PrivateName, runtime_initialize_Lean_LoadDynlib, runtime_initialize_Lean_CompactedRegion, runtime_initialize_Init_Dynamic] meta [];
     forward [
     ];
     extern_boxed [

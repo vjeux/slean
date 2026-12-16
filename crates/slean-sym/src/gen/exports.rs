@@ -5856,7 +5856,7 @@ lean_obj::export! {
         Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
@@ -5867,8 +5867,9 @@ lean_obj::export! {
         Init_Data_Range_Polymorphic_Char: runtime_initialize_Init_Data_Range_Polymorphic_Char, initialize_Init_Data_Range_Polymorphic_Char;
         Init_Data_Range_Polymorphic_UInt: runtime_initialize_Init_Data_Range_Polymorphic_UInt, initialize_Init_Data_Range_Polymorphic_UInt;
         Init_Data_Range_Polymorphic_SInt: runtime_initialize_Init_Data_Range_Polymorphic_SInt, initialize_Init_Data_Range_Polymorphic_SInt;
+        Init_Data_Array_Subarray_Split: runtime_initialize_Init_Data_Array_Subarray_Split, initialize_Init_Data_Array_Subarray_Split;
     ];
-    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt] meta [];
+    phases runtime [runtime_initialize_Init_Data_Hashable, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Fin, runtime_initialize_Init_Data_Range_Polymorphic_Char, runtime_initialize_Init_Data_Range_Polymorphic_UInt, runtime_initialize_Init_Data_Range_Polymorphic_SInt, runtime_initialize_Init_Data_Array_Subarray_Split] meta [];
     forward [
     ];
     aliases [];
@@ -6032,13 +6033,14 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
         Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6366,13 +6368,14 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
         Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Init_Data_Nat_Compare: runtime_initialize_Init_Data_Nat_Compare, initialize_Init_Data_Nat_Compare;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -6557,6 +6560,7 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
         Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
@@ -6568,7 +6572,7 @@ lean_obj::export! {
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Attr, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result] meta [];
     forward [
     ];
     aliases [];
@@ -6627,6 +6631,7 @@ lean_obj::export! {
         Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Init_Grind_Annotated: runtime_initialize_Init_Grind_Annotated, initialize_Init_Grind_Annotated;
         Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
+        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
         Init_Data_BitVec_Bootstrap: runtime_initialize_Init_Data_BitVec_Bootstrap, initialize_Init_Data_BitVec_Bootstrap;
         Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
@@ -6636,7 +6641,7 @@ lean_obj::export! {
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
     ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
+    phases runtime [runtime_initialize_Init_Data_Nat_Bitwise_Basic, runtime_initialize_Init_Data_Int_DivMod, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Nat_PowMod, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_BitVec_Bootstrap, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Init_Data_Nat_Compare, runtime_initialize_Init_Simproc, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];
@@ -7053,8 +7058,10 @@ lean_obj::export! {
     imports [
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
@@ -7067,7 +7074,7 @@ lean_obj::export! {
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Tactic_BVDecide_Normalize_Basic: runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic, initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
     ];
     aliases [];

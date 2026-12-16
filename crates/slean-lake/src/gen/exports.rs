@@ -1910,11 +1910,11 @@ lean_obj::export! {
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
-        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lake_Util_Name: runtime_initialize_Lake_Util_Name, initialize_Lake_Util_Name;
     ];
-    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lake_Util_Name] meta [];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lake_Util_Name] meta [];
     forward [
     ];
     aliases [];
@@ -13029,10 +13029,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lake_Util_Casing, meta_initialize_Lake_Util_Casing, initialize_Lake_Util_Casing;
     imports [
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
-        Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Init_Data_String_Search] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Init_Data_String_Search] meta [];
     forward [
     ];
     aliases [];
@@ -13053,8 +13053,9 @@ lean_obj::export! {
     imports [
         Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
         Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
     ];
-    phases runtime [runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search] meta [];
+    phases runtime [runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
     ];
     aliases [];
@@ -16219,14 +16220,14 @@ lean_obj::export! {
         Init_Data_Nat_MinMax: runtime_initialize_Init_Data_Nat_MinMax, initialize_Init_Data_Nat_MinMax;
         Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
         Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
-        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
         Init_Data_Order_PackageFactories: runtime_initialize_Init_Data_Order_PackageFactories, initialize_Init_Data_Order_PackageFactories;
         Lean_Data_NameMap_Basic: runtime_initialize_Lean_Data_NameMap_Basic, initialize_Lean_Data_NameMap_Basic;
         Lake_Util_RBArray: runtime_initialize_Lake_Util_RBArray, initialize_Lake_Util_RBArray;
         Lake_Util_Family: runtime_initialize_Lake_Util_Family, initialize_Lake_Util_Family;
         Lake_Util_Store: runtime_initialize_Lake_Util_Store, initialize_Lake_Util_Store;
     ];
-    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lean_Data_NameMap_Basic, runtime_initialize_Lake_Util_RBArray, runtime_initialize_Lake_Util_Family, runtime_initialize_Lake_Util_Store] meta [];
+    phases runtime [runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_Grind_Annotated, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Nat_Log2, runtime_initialize_Init_Data_Nat_MinMax, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_Data_Order_PackageFactories, runtime_initialize_Lean_Data_NameMap_Basic, runtime_initialize_Lake_Util_RBArray, runtime_initialize_Lake_Util_Family, runtime_initialize_Lake_Util_Store] meta [];
     forward [
     ];
     aliases [];
@@ -16339,8 +16340,9 @@ lean_obj::export! {
         Init_Data_UInt_Lemmas: runtime_initialize_Init_Data_UInt_Lemmas, initialize_Init_Data_UInt_Lemmas;
         Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
         Init_Data_Nat_Fold: runtime_initialize_Init_Data_Nat_Fold, initialize_Init_Data_Nat_Fold;
+        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
     ];
-    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Nat_Fold] meta [];
+    phases runtime [runtime_initialize_Init_Data_ToString_Basic, runtime_initialize_Init_Data_UInt_Lemmas, runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
     ];
     aliases [];
