@@ -128,25 +128,55 @@ pub fn encode(m: &Manifest) -> Vec<u8> {
     out.extend_from_slice(&(m.inputs.len() as u64).to_le_bytes());
     for (p, id) in &m.inputs {
         put(&mut out, p);
-        match id {
-            None => out.push(0),
-            Some(i) => {
-                out.push(1);
-                for x in [
-                    i.size,
-                    i.mtime as u64,
-                    i.mtime_ns,
-                    i.ctime as u64,
-                    i.ctime_ns,
-                    i.dev,
-                    i.ino,
-                ] {
-                    out.extend_from_slice(&x.to_le_bytes());
-                }
+        put_id(&mut out, id);
+    }
+    out
+}
+
+/// A file's identity, or none: a byte, then its seven fields.
+fn put_id(out: &mut Vec<u8>, id: &Option<FileId>) {
+    match id {
+        None => out.push(0),
+        Some(i) => {
+            out.push(1);
+            for x in [
+                i.size,
+                i.mtime as u64,
+                i.mtime_ns,
+                i.ctime as u64,
+                i.ctime_ns,
+                i.dev,
+                i.ino,
+            ] {
+                out.extend_from_slice(&x.to_le_bytes());
             }
         }
     }
-    out
+}
+
+/// [`put_id`]'s identity back; `None` for anything else (the outer option).
+fn id_of(b: &mut &[u8]) -> Option<Option<FileId>> {
+    let (&present, rest) = b.split_first()?;
+    *b = rest;
+    match present {
+        0 => Some(None),
+        1 => {
+            let mut w = [0u64; 7];
+            for x in &mut w {
+                *x = u64_of(b)?;
+            }
+            Some(Some(FileId {
+                size: w[0],
+                mtime: w[1] as i64,
+                mtime_ns: w[2],
+                ctime: w[3] as i64,
+                ctime_ns: w[4],
+                dev: w[5],
+                ino: w[6],
+            }))
+        }
+        _ => None,
+    }
 }
 
 impl Manifest {
@@ -209,28 +239,7 @@ pub fn decode(b: &[u8]) -> Option<Manifest> {
     let mut inputs = Vec::with_capacity(n);
     for _ in 0..n {
         let p = bytes_of(&mut b)?.to_vec();
-        let (&present, rest) = b.split_first()?;
-        b = rest;
-        let id = match present {
-            0 => None,
-            1 => {
-                let mut w = [0u64; 7];
-                for x in &mut w {
-                    *x = u64_of(&mut b)?;
-                }
-                Some(FileId {
-                    size: w[0],
-                    mtime: w[1] as i64,
-                    mtime_ns: w[2],
-                    ctime: w[3] as i64,
-                    ctime_ns: w[4],
-                    dev: w[5],
-                    ino: w[6],
-                })
-            }
-            _ => return None,
-        };
-        inputs.push((p, id));
+        inputs.push((p, id_of(&mut b)?));
     }
     b.is_empty().then_some(Manifest {
         key,
@@ -276,6 +285,131 @@ pub fn key_of(dir: &Path, prekey: &str) -> Option<String> {
 pub fn read(dir: &Path, prekey: &str, key: &[u8; 32]) -> Option<Manifest> {
     let bytes = std::fs::read(path(dir, prekey)).ok()?;
     decode(crate::verify::unseal(&bytes, key).ok()?)
+}
+
+// ----- spec 011 FR31: an extended import's manifest -----
+
+/// spec 011 FR31: what a later run of an import extended from a base image needs to skip the walk:
+/// the import's regions as an image's manifest records them (`m`, its key the base's), its own
+/// key, each
+/// region's root object's address, buffer offset and whether it is mapped (the `CompactedRegion`
+/// the walk made), the identity of each of `m`'s files when the walk read it validated, the base's
+/// number of modules, and the walk's shape of the import (`shape`, encoded by the importer: its
+/// modules, their imports' flags and parts).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Extend {
+    pub m: Manifest,
+    /// The import's own key (its marker decides whether its walk saves its image).
+    pub import_key: String,
+    pub base_modules: u32,
+    pub roots: Vec<(u64, u64, bool)>,
+    pub ids: Vec<Option<FileId>>,
+    pub shape: Vec<u8>,
+}
+
+const EXTEND_MAGIC: &[u8] = b"slean extend manifest v1";
+
+/// The extended import's manifest file of the pre-key `prekey` in the image directory `dir`.
+pub fn extend_path(dir: &Path, prekey: &str) -> PathBuf {
+    dir.join(format!("{prekey}.extend"))
+}
+
+/// The extended import's manifest's bytes, before its seal.
+pub fn encode_extend(e: &Extend) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(EXTEND_MAGIC);
+    put(&mut out, &encode(&e.m));
+    put(&mut out, e.import_key.as_bytes());
+    out.extend_from_slice(&e.base_modules.to_le_bytes());
+    out.extend_from_slice(&(e.roots.len() as u64).to_le_bytes());
+    for &(root, offset, mapped) in &e.roots {
+        out.extend_from_slice(&root.to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        out.push(u8::from(mapped));
+    }
+    out.extend_from_slice(&(e.ids.len() as u64).to_le_bytes());
+    for id in &e.ids {
+        put_id(&mut out, id);
+    }
+    put(&mut out, &e.shape);
+    out
+}
+
+/// [`encode_extend`]'s bytes back, `None` for anything else (one root per region, one identity per
+/// file).
+pub fn decode_extend(b: &[u8]) -> Option<Extend> {
+    let mut b = b.strip_prefix(EXTEND_MAGIC)?;
+    let m = decode(bytes_of(&mut b)?)?;
+    let import_key = String::from_utf8(bytes_of(&mut b)?.to_vec()).ok()?;
+    let base_modules = u32_of(&mut b)?;
+    let count = |b: &mut &[u8], each: usize| -> Option<usize> {
+        let n = usize::try_from(u64_of(b)?).ok()?;
+        (n <= b.len() / each).then_some(n)
+    };
+    let n = count(&mut b, 17)?;
+    let mut roots = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (root, offset) = (u64_of(&mut b)?, u64_of(&mut b)?);
+        let (&mapped, rest) = b.split_first()?;
+        b = rest;
+        roots.push((root, offset, mapped == 1));
+    }
+    let n = count(&mut b, 1)?;
+    let mut ids = Vec::with_capacity(n);
+    for _ in 0..n {
+        ids.push(id_of(&mut b)?);
+    }
+    let shape = bytes_of(&mut b)?.to_vec();
+    (b.is_empty() && roots.len() == m.regions.len() && ids.len() == m.files.len()).then_some(
+        Extend {
+            m,
+            import_key,
+            base_modules,
+            roots,
+            ids,
+            shape,
+        },
+    )
+}
+
+/// Writes the extended import's manifest `e` under `prekey`, sealed with `key` (best effort:
+/// without it, the next import walks).
+pub fn write_extend(dir: &Path, prekey: &str, e: &Extend, key: &[u8; 32]) {
+    use std::io::Write as _;
+    let mut bytes = encode_extend(e);
+    crate::verify::seal(&mut bytes, key);
+    let to = extend_path(dir, prekey);
+    let tmp = to.with_extension(format!("extend.{}", std::process::id()));
+    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(&bytes));
+    if written.is_err() || std::fs::rename(&tmp, &to).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
+/// The base image key the extended import's manifest under `prekey` names, unauthenticated (whether
+/// it expired with its base).
+pub fn extend_key_of(dir: &Path, prekey: &str) -> Option<String> {
+    use std::io::Read as _;
+    let mut head = vec![0u8; EXTEND_MAGIC.len() + 8 + MAGIC.len() + 8 + 64];
+    let mut f = std::fs::File::open(extend_path(dir, prekey)).ok()?;
+    let mut n = 0;
+    while n < head.len() {
+        match f.read(&mut head[n..]) {
+            Ok(0) | Err(_) => break,
+            Ok(k) => n += k,
+        }
+    }
+    let mut b = head[..n].strip_prefix(EXTEND_MAGIC)?;
+    u64_of(&mut b)?;
+    let mut b = b.strip_prefix(MAGIC)?;
+    String::from_utf8(bytes_of(&mut b)?.to_vec()).ok()
+}
+
+/// The extended import's manifest under `prekey`, authenticated with `key`; `None` when there is
+/// none, or it does not authenticate or decode.
+pub fn read_extend(dir: &Path, prekey: &str, key: &[u8; 32]) -> Option<Extend> {
+    let bytes = std::fs::read(extend_path(dir, prekey)).ok()?;
+    decode_extend(crate::verify::unseal(&bytes, key).ok()?)
 }
 
 /// The index of the search-path entry the root package `root` is found in, as
@@ -407,6 +541,52 @@ mod tests {
         let mut longer = enc.clone();
         longer.push(0);
         assert_eq!(decode(&longer), None, "lengthened");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR31: an extended import's manifest reads back as written, sealed under the image key;
+    /// one under another key, cut, lengthened, or with a root or an identity missing is refused.
+    #[test]
+    fn an_extend_manifest_reads_back_only_as_written() {
+        let dir = std::env::temp_dir().join(format!("slean-extend-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = [7u8; 32];
+        let m = sample();
+        let e = Extend {
+            import_key: "fedcba9876543210fedcba9876543210".into(),
+            base_modules: 1,
+            roots: vec![((7 << 40) + 104, 104, true), ((9 << 40) + 104, 104, false)],
+            ids: vec![None, m.inputs[1].1, None],
+            shape: b"the importer's bytes".to_vec(),
+            m,
+        };
+        write_extend(&dir, "pk", &e, &key);
+        assert_eq!(read_extend(&dir, "pk", &key), Some(e.clone()));
+        assert_eq!(read_extend(&dir, "pk", &[8u8; 32]), None, "another key");
+        let enc = encode_extend(&e);
+        assert_eq!(decode_extend(&enc[..enc.len() - 1]), None, "cut");
+        let mut longer = enc.clone();
+        longer.push(0);
+        assert_eq!(decode_extend(&longer), None, "lengthened");
+        let short = Extend {
+            roots: e.roots[..1].to_vec(),
+            ..e.clone()
+        };
+        assert_eq!(
+            decode_extend(&encode_extend(&short)),
+            None,
+            "a root missing"
+        );
+        let short = Extend {
+            ids: e.ids[..2].to_vec(),
+            ..e
+        };
+        assert_eq!(
+            decode_extend(&encode_extend(&short)),
+            None,
+            "an identity missing"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

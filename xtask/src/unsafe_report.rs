@@ -337,7 +337,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +2 (perf-snapshot, Dec 15, runtime-reviewed, spec 011 FR10, FR22): the `flock` of a key's
     // `.saving` lock, and `sysconf(_SC_CLK_TCK)` for the Lake build's start time.
     // +1 (runtime, spec 011 FR19): slean_import_image_init_end_skipping borrows the environment.
-    ("slean-image", 18),
+    // +3 (perf-snapshot, Dec 16, spec 011 FR31): the base image an import extends, loaded with its
+    // key's files checked and its references into the import's regions; an extended import without
+    // the walk: the manifest written from the walk's regions (their roots and buffer offsets), and
+    // the regions mapped as it says, rebuilt as the walk made them, with the base image loaded.
+    ("slean-image", 21),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt
