@@ -982,7 +982,7 @@ _private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_4._@
 # their generic declarations' sources (spec 006 DEC-7).
 Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg = elab::tactic::specializations::mvar_id_with_context_term (via Lean.Elab.Term.TermElabM)
 Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_3._redArg = elab::tactic::specializations::mvar_id_with_context_tactic (via Lean.Elab.Tactic.TacticM)
-Std.DTreeMap.Internal.Impl.foldlM._at_.Std.DTreeMap.Internal.Impl.foldl._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_2.spec_2 = ::slean_data::specializations::fvar_id_set_insert_many
+Std.DTreeMap.Internal.Impl.foldlM._at_.Std.DTreeMap.Internal.Impl.foldl._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.generalizeVars.spec_2.spec_2 = ::slean_data::specializations::fvar_id_set_to_array
 _private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg = elab::tactic::specializations::get_alt_num_fields_loop
 _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_1 = elab::tactic::specializations::eval_cases_core_targets (via Lean.Elab.Tactic.TacticM)
 _private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore.spec_0 = elab::tactic::specializations::eval_induction_core_fvar_ids

@@ -142,15 +142,18 @@ pub fn fvar_id_set_contains(k: &Obj, t: &Obj) -> u8 {
     )
 }
 
-/// `Std.DTreeMap.Internal.Impl.foldl` inserting each entry of `t` into `init`, of `FVarIdSet`s
-/// (`Impl.union`'s `insertMany`, Std/Data/DTreeMap/Internal/Operations.lean, specialized in
-/// `generalizeVars`'s `forbidden1.union forbidden2`): `init` with `t`'s ids.
-pub fn fvar_id_set_insert_many(init: Obj, t: Obj) -> Obj {
+/// `Std.DTreeMap.Internal.Impl.foldl` pushing each id of the `FVarIdSet` `t` onto the array
+/// `init`, in order (`Std.TreeSet.toArray`, Std/Data/TreeSet/Basic.lean, specialized in
+/// `generalizeVars`'s `sortFVarIds s.toArray`, whose `init` is `Array.emptyWithCapacity s.size`;
+/// Lean/Elab/Tactic/Induction.lean): `init` with `t`'s ids appended. It was ported as the union's
+/// `insertMany` once, which took the array for a tree (industry20, Dec 16:
+/// `QuantumInfo.ForMathlib.Majorization` panicked "Std.TreeMap: not a tree node").
+pub fn fvar_id_set_to_array(init: Obj, t: Obj) -> Obj {
     use lean_containers::TreeMapExt as _;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     TreeMap::<Name, Obj>::cast_ref(&t)
-        .foldl(TreeMap::<Name, Obj>::from_obj(init), |acc, k, v| {
-            acc.insert(lean_containers::name::quick_cmp, k.clone(), v.clone())
+        .foldl(lean_obj::LArray::<Obj>::from_obj(init), |acc, k, _| {
+            acc.push(k.clone().into_obj())
         })
         .into_obj()
 }
@@ -173,5 +176,45 @@ pub fn option_register_bool(name: Obj, decl: &Obj, r: Obj) -> Obj {
     match crate::data::options::register_option(Name::from_obj(name.clone()), od) {
         Ok(_) => lean_obj::closure::est_out(Ok(Obj::new_ctor(0, [name, def], 0).finish())),
         Err(e) => lean_obj::closure::est_out(Err(e.into_obj())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lean_containers::TreeMapExt as _;
+    use lean_obj::LString;
+    use lean_types::init::prelude::{NameApi as _, NameView};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+
+    /// spec 016 FR53: `generalizeVars`'s `s.toArray` specialization pushes the set's ids onto the
+    /// array it is given, in the set's order (`Name.quickCmp`), after what the array holds; it
+    /// takes an array, not a second set (Dec 16: ported as a union, it panicked on industry20).
+    #[test]
+    fn fvar_id_set_to_array_appends_the_ids_in_order() {
+        let name = |s: &str| Name::str(Name::anonymous(), LString::new(s));
+        let set = ["x", "h", "a", "y"]
+            .iter()
+            .fold(TreeMap::<Name, Obj>::empty(), |t, s| {
+                t.insert(lean_containers::name::quick_cmp, name(s), Obj::boxed(0))
+            });
+        let mut want: Vec<Name> = ["x", "h", "a", "y"].iter().map(|s| name(s)).collect();
+        want.sort_by(lean_containers::name::quick_cmp);
+        let start = lean_obj::LArray::<Obj>::new().push(name("first").into_obj());
+        let out = fvar_id_set_to_array(start.into_obj(), set.into_obj());
+        let out = lean_obj::LArray::<Obj>::from_obj(out);
+        let text = |n: &Name| match n.view() {
+            NameView::Str { str, .. } => str.as_str().to_string(),
+            _ => String::new(),
+        };
+        let got: Vec<String> = out.iter().map(|o| text(Name::cast_ref(o))).collect();
+        let mut expected = vec!["first".to_string()];
+        expected.extend(want.iter().map(text));
+        assert_eq!(got, expected);
+        let empty = fvar_id_set_to_array(
+            lean_obj::LArray::<Obj>::new().into_obj(),
+            TreeMap::<Name, Obj>::empty().into_obj(),
+        );
+        assert!(lean_obj::LArray::<Obj>::from_obj(empty).is_empty());
     }
 }

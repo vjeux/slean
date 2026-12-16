@@ -1252,6 +1252,7 @@ dependencies = [
  "rustc-hash",
  "slean-leanobj",
  "slean-rt",
+ "slean-rt-core",
  "slean-version",
 ]
 
