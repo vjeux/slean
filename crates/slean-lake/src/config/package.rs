@@ -61,7 +61,10 @@ pub(crate) fn joined(base: &Obj, rels: &[&Obj]) -> String {
 
 /// `pkg.dir` joined with the configuration's field `i`, normalized.
 fn dir_with(pkg: &Obj, i: usize) -> FilePath {
-    FilePath::mk(LString::new(&joined(field(pkg, 4), &[field(field(pkg, 6), i)])))
+    FilePath::mk(LString::new(&joined(
+        field(pkg, 4),
+        &[field(field(pkg, 6), i)],
+    )))
 }
 
 /// `pkg.buildDir` joined with the configuration's field `i`.
@@ -184,7 +187,10 @@ fn lean_byte(pkg: &Obj, i: usize) -> u8 {
 }
 
 fn plain(n: &Obj) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(Name::cast_ref(n).clone(), false)
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        Name::cast_ref(n).clone(),
+        false,
+    )
 }
 
 fn under(base: FilePath, sub: &str) -> FilePath {

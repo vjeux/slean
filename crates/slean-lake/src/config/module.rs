@@ -560,11 +560,18 @@ pub fn inst_hashable_module_lam_0(m: &Obj) -> u64 {
 
 /// `Lake.instToJsonModule._lam_0`: `toJson m.name` (its string).
 pub fn inst_to_json_module_lam_0(m: Obj) -> Obj {
-    let s = slean_init::core_data::init::data::to_string::name::name_to_string(module_name_of(&m).clone(), true);
+    let s = slean_init::core_data::init::data::to_string::name::name_to_string(
+        module_name_of(&m).clone(),
+        true,
+    );
     Obj::new_ctor(3, [s.into_obj()], 0).finish()
 }
 
 /// `Lake.instToStringModule._lam_0`: `m.name.toString`.
 pub fn inst_to_string_module_lam_0(m: Obj) -> Obj {
-    slean_init::core_data::init::data::to_string::name::name_to_string(module_name_of(&m).clone(), true).into_obj()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        module_name_of(&m).clone(),
+        true,
+    )
+    .into_obj()
 }
