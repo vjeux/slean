@@ -220,11 +220,17 @@ impl Report {
     }
 
     /// The items that did not pass (failed, declined, timed out or errored): what `--strict`
-    /// refuses (spec 040 FR20), as `id (mode): status`.
+    /// refuses (spec 040 FR20), as `id (mode): status`. A standing decline (spec 004 FR2,
+    /// [`crate::gate::STANDING_DECLINES`]: declined by design) is not among them (Dec 16: the
+    /// proof-cache check's strict run of the Lake tests failed on the two by-design declines).
     pub fn not_passing(&self) -> Vec<String> {
         self.results
             .iter()
             .filter(|r| !matches!(r.status, Status::Pass | Status::NotRun))
+            .filter(|r| {
+                !(r.status == Status::Declined
+                    && crate::gate::STANDING_DECLINES.contains(&r.id.as_str()))
+            })
             .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
             .collect()
     }
@@ -301,6 +307,14 @@ mod tests {
         assert!(
             r.strict_verdict().is_ok(),
             "a reference-only item is not slean's failure"
+        );
+        // spec 004 FR2: a standing decline (by design) is no failure; any other decline is.
+        r.results[1] = item("tests/lake/tests/check-audit-reject", Status::Declined);
+        assert!(r.strict_verdict().is_ok(), "a standing decline");
+        r.results[1] = item("tests/lake/tests/check-audit-reject", Status::Fail);
+        assert!(
+            r.strict_verdict().is_err(),
+            "a standing decline's item failing"
         );
     }
 }
