@@ -32,9 +32,21 @@ type Res<T> = Result<T, Exception>;
 
 type CexArray = LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>;
 
+slean_version::if_ge_4_36! {
+    /// `AIG.empty` (its instances unused): slean-init's Rust (spec 002 FR29).
+    fn aig_empty(_hashable: &Obj, _dec_eq: &Obj) -> AIG<BVBit> {
+        slean_init::sat::lean_std::sat::aig::basic::aig_empty()
+    }
+}
+
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        /// `AIG.empty` (Std's compiled code where slean-init's sat ports are held, spec 036 FR4).
+        fn aig_empty(hashable: &Obj, dec_eq: &Obj) -> AIG<BVBit> = "l_Std_Sat_AIG_empty"(hashable, dec_eq);
+    }
+}
+
 lean_obj::import! {
-    /// `AIG.empty` (its instances unused).
-    fn aig_empty(hashable: &Obj, dec_eq: &Obj) -> AIG<BVBit> = "l_Std_Sat_AIG_empty"(hashable, dec_eq);
     /// `reconstructCounterExample aig assignment atomsAssignment` (Prover/Basic.lean).
     fn reconstruct_counter_example(aig: AIG<BVBit>, assignment: LArray<Prod<Boxed<bool>, Nat>>, atoms: Obj) -> CexArray =
         "l_Lean_Meta_Tactic_BVDecide_reconstructCounterExample"(aig, assignment, atoms);

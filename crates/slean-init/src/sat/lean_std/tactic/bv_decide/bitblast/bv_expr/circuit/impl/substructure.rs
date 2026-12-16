@@ -7,10 +7,10 @@
 
 use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
-    AIG, AIGApi, Decl, DeclApi, Entrypoint, EntrypointApi, Ref,
+    AIG, Entrypoint, EntrypointApi, Ref,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
     BoolExpr, BoolExprView, Gate,
@@ -35,10 +35,7 @@ pub(super) fn instances() -> (Hashable<Obj>, Obj) {
 
 /// `AIG.empty`: the constant node and an empty cache (`Cache.empty`, `{}`).
 fn aig_empty() -> AIG<BVBit> {
-    AIG::mk(
-        LArray::from_vec(vec![Decl::r#false()]),
-        lean_containers::hash_map::raw::empty(8),
-    )
+    crate::sat::lean_std::sat::aig::basic::aig_empty()
 }
 
 /// `BVExpr.Cache.empty`: `{}` (the structure is its map).

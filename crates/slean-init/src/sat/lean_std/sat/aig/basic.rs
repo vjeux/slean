@@ -1,5 +1,5 @@
-//! Std/Sat/AIG/Basic.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29): an AIG
-//! drawn as a Graphviz digraph from an entry node.
+//! Std/Sat/AIG/Basic.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29): the empty
+//! AIG, and an AIG drawn as a Graphviz digraph from an entry node.
 
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::closure::Closure;
@@ -7,8 +7,21 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::to_string::basic::ToString;
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
-use lean_types::lean_std::sat::aig::basic::{AIGApi, DeclView, Entrypoint, EntrypointApi, RefApi};
+use lean_obj::LArray;
+use lean_types::lean_std::sat::aig::basic::{
+    AIG, AIGApi, Decl, DeclApi, DeclView, Entrypoint, EntrypointApi, RefApi,
+};
 use std::fmt::Write as _;
+
+/// `AIG.empty`: `{ decls := #[.false], cache := Cache.empty }`, the proofs erased: the circuit that
+/// holds only the constant `false` node, and an empty `Decl` cache (`{}`: `emptyWithCapacity 8`).
+/// `α`'s `Hashable` and `DecidableEq` instances are not used.
+pub fn aig_empty<T: Value>() -> AIG<T> {
+    AIG::mk(
+        LArray::from_vec(vec![Decl::r#false()]),
+        lean_containers::hash_map::raw::empty(8),
+    )
+}
 
 /// `toGraphviz.invEdgeStyle isInv`.
 fn inv_edge_style(is_inv: bool) -> &'static str {

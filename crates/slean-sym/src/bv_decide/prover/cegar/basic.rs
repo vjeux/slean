@@ -285,12 +285,24 @@ pub fn entry_create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) 
 // ----- `TheoryState.new` and its `{}` defaults, `clearCaches`, `takePreProcessCaches`,
 // `modifyTheoryState` and `CegarM.run`.
 
-lean_obj::import! {
-    /// `Std.Sat.AIG.empty` (Std's compiled generic, `_redArg`: its instances are unused), at
-    /// `BVBit` as `TheoryState.new` takes it.
+slean_version::if_ge_4_36! {
+    /// `Std.Sat.AIG.empty` at `BVBit`, as `TheoryState.new` takes it: slean-init's Rust (spec 002
+    /// FR29).
     fn aig_empty() -> lean_types::lean_std::sat::aig::basic::AIG<
         lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
-    > = "l_Std_Sat_AIG_empty___redArg"();
+    > {
+        slean_init::sat::lean_std::sat::aig::basic::aig_empty()
+    }
+}
+
+slean_version::if_lt_4_36! {
+    lean_obj::import! {
+        /// `Std.Sat.AIG.empty` (Std's compiled generic, `_redArg`: its instances are unused), at
+        /// `BVBit` as `TheoryState.new` takes it (spec 036 FR4: slean-init's sat ports are v4.36's).
+        fn aig_empty() -> lean_types::lean_std::sat::aig::basic::AIG<
+            lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
+        > = "l_Std_Sat_AIG_empty___redArg"();
+    }
 }
 
 lean_obj::import! {

@@ -520,3 +520,53 @@ fn efficient_evaluation_computes_what_lean_s_computes() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const AIG_EMPTY: &str = r#"import Std.Sat.AIG.Basic
+open Std.Sat
+
+def main : IO Unit := do
+  let aig : AIG Nat := AIG.empty
+  IO.println aig.decls.size
+  IO.println (repr aig.decls[0]!)
+  IO.println aig.cache.val.size
+  IO.println aig.cache.val.inner.1.buckets.size
+"#;
+
+/// spec 002 FR29: `AIG.empty` is the AIG stock Lean's compiled one builds: one declaration, the
+/// constant `false`, and an empty `Decl` cache with as many buckets.
+#[test]
+fn the_empty_aig_is_lean_s() {
+    use lean_types::lean_std::sat::aig::basic::{AIGApi, DeclView};
+    use slean_init::sat::lean_std::sat::aig::basic::aig_empty;
+    let Some(root) = sysroot() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-aig-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Empty.lean"), AIG_EMPTY).unwrap();
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .args(["--run", "Empty.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "lean --run: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lean = String::from_utf8(out.stdout).unwrap();
+    let aig = aig_empty::<Nat>();
+    let decls = aig.decls();
+    let first = match decls.get(0).expect("one declaration").view() {
+        DeclView::False => "Std.Sat.AIG.Decl.false".to_string(),
+        _ => "another declaration".to_string(),
+    };
+    let ours = format!(
+        "{}\n{first}\n{}\n{}\n",
+        decls.len(),
+        lean_containers::hash_map::raw::size(aig.cache()),
+        lean_containers::hash_map::raw::num_buckets(aig.cache())
+    );
+    assert_eq!(lean, ours);
+    let _ = std::fs::remove_dir_all(&dir);
+}
