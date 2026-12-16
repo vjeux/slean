@@ -1271,6 +1271,20 @@ fn write_pure_rust_link_args(
         lines.push(symtab.display().to_string());
     }
     lines.extend(pure_rust_link_flags(Linker::host()));
+    // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
+    // no-op (an ELF linker script's PROVIDE only binds a symbol nothing else defines).
+    if matches!(Linker::host(), Linker::Gnu) {
+        let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
+        let text = std::fs::read_to_string(&list).unwrap_or_default();
+        let script: String = text
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(|s| format!("PROVIDE({s} = slean_noop_module_initializer);\n"))
+            .collect();
+        let ld = out.join("noop-initializers.ld");
+        write_if_changed(&ld, &script)?;
+        lines.push(ld.display().to_string());
+    }
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
     write_if_changed(&out.join("ported.txt"), "")?;

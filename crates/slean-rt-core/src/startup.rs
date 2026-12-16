@@ -204,6 +204,15 @@ unsafe fn initialize_impl(minimal: bool) {
     }
 }
 
+/// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
+/// module whose initializer only computes constants nothing native reads): a pure-Rust
+/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
+/// `runtime_initialize_<M>` as this no-op (crates/slean-init/gen/noop-initializers.txt).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> lean_obj_res {
+    crate::frame::Owned::io_unit().into_raw()
+}
+
 /// Initializes the Lean runtime and the `Lean` package. Idempotent: the generated initializer
 /// of every module using `Lean` calls it.
 #[unsafe(no_mangle)]
