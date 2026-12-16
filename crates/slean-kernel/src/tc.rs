@@ -1140,6 +1140,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// Ends the scopes of free variables opened by `open_binder`.
+    /// `e` with the free variables `fvars` replaced by loose bound variables, the last one
+    /// `#0` (for a context building `fun fvars => e`, Meta's `mkLambdaFVars`).
+    pub fn abstract_fvars(&mut self, e: ExprId, fvars: &[ExprId]) -> ExprId {
+        abstract_fvars(&mut self.st, e, fvars)
+    }
+
+    /// Whether two universe levels are equivalent (Lean's `is_equivalent`).
+    pub fn level_equivalent(&mut self, a: LevelId, b: LevelId) -> bool {
+        self.st.level_equiv(a, b)
+    }
+
+    /// `e` with every subterm `f` maps replaced (a context instantiating its metavariables).
+    pub fn replace_with(
+        &mut self,
+        e: ExprId,
+        f: &mut dyn FnMut(&mut Local<'a>, ExprId) -> Option<ExprId>,
+    ) -> ExprId {
+        replace(&mut self.st, e, 0, &mut |st, x, _| f(st, x))
+    }
+
     fn close_fvars(&mut self, fvars: &[ExprId]) {
         for &fv in fvars {
             if let ExprView::FVar(FVarId(i)) = self.view(fv)
@@ -2678,6 +2698,36 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.st.level_equiv(x, y))
     }
 
+    /// [`Checker::levels_def_eq`], where a pair with a universe metavariable the comparison
+    /// fails on is the context's to decide ([`ReduceCtx::unify_level`]; declining without it).
+    fn levels_def_eq_m(&mut self, a: LevelsId, b: LevelsId) -> R<bool> {
+        if self.levels_def_eq(a, b) {
+            return Ok(true);
+        }
+        if !(self.levels_have_mvar(a) || self.levels_have_mvar(b)) {
+            return Ok(false);
+        }
+        let la: Vec<LevelId> = self.st.levels(a).to_vec();
+        let lb: Vec<LevelId> = self.st.levels(b).to_vec();
+        if la.len() != lb.len() {
+            return Ok(false);
+        }
+        for (&x, &y) in la.iter().zip(&lb) {
+            if self.st.level_equiv(x, y) {
+                continue;
+            }
+            if !(self.st.level(x).has_mvar() || self.st.level(y).has_mvar()) {
+                return Ok(false);
+            }
+            match C::unify_level(self, x, y)? {
+                Some(true) => {}
+                Some(false) => return Ok(false),
+                None => return Self::mvar_decides(),
+            }
+        }
+        Ok(true)
+    }
+
     /// Whether a universe metavariable occurs in `a` (never without [`ReduceCtx::MVARS`]).
     #[inline(always)]
     fn levels_have_mvar(&self, a: LevelsId) -> bool {
@@ -2725,7 +2775,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         && !eq
                         && (self.st.level(a).has_mvar() || self.st.level(b).has_mvar())
                     {
-                        return Self::mvar_decides();
+                        return match C::unify_level(self, a, b)? {
+                            Some(r) => Ok(Some(r)),
+                            None => Self::mvar_decides(),
+                        };
                     }
                     return Ok(Some(eq));
                 }
@@ -3006,7 +3059,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         else {
                             unreachable!()
                         };
-                        if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
+                        if self.levels_def_eq_m(lt, ls)? && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
                         if self.cacheable_pair(*t_n, *s_n) {
@@ -3217,9 +3270,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Definitional equality (`is_def_eq`).
     pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         self.enter()?;
+        let cp = if C::MVARS { self.ctx.checkpoint() } else { 0 };
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
+        if C::MVARS && !r {
+            self.ctx.rollback(cp);
+        }
         if r && self.cacheable_pair(t, s) {
             self.success.insert(pair_key(t, s));
         }
@@ -3235,6 +3292,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     fn is_def_eq_core_entered(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         if let Some(r) = self.quick_is_def_eq(t, s)? {
+            return Ok(r);
+        }
+        // An unassigned metavariable at a head, before any reduction: the context may assign
+        // it (Meta's `isDefEqQuick` does, before `whnfCore`).
+        if (self.mvar_head(t) || self.mvar_head(s))
+            && let Some(r) = C::unify(self, t, s)?
+        {
             return Ok(r);
         }
         // `Bool.true` without universe levels: a constant of that name with levels is another
@@ -3256,6 +3320,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         // An unassigned metavariable at a head: Meta may assign it (spec 014 FR18).
         if self.mvar_head(t_n) || self.mvar_head(s_n) {
+            if let Some(r) = C::unify(self, t_n, s_n)? {
+                return Ok(r);
+            }
             return Self::mvar_decides();
         }
         if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
@@ -3267,11 +3334,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) = (self.view(t_n), self.view(s_n))
             && c1 == c2
         {
-            if self.levels_def_eq(l1, l2) {
+            if self.levels_def_eq_m(l1, l2)? {
                 return Ok(true);
-            }
-            if self.levels_have_mvar(l1) || self.levels_have_mvar(l2) {
-                return Self::mvar_decides();
             }
         }
         if let (ExprView::FVar(a), ExprView::FVar(b)) = (self.view(t_n), self.view(s_n))
