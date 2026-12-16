@@ -117,6 +117,229 @@ impl Source {
     }
 }
 
+/// spec 016 FR69: the derived declarations of the migrated modules' `#[derive(Lean..)]`
+/// (lean-export-abi's `derived`), each with its module's path in lean-types (`lean::message`) and
+/// whether it is a function the derive defines (else an instance the swapping crate builds as the
+/// closure over its method).
+pub fn derived_exports_of_migrated<'a>(
+    modules: impl IntoIterator<Item = &'a String>,
+) -> Result<std::collections::HashMap<String, (String, bool)>, String> {
+    let mut out = std::collections::HashMap::new();
+    for m in modules {
+        let Some(file) = migrated_file(m) else {
+            continue;
+        };
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let rel = lean_abi_gen::types::module_path(m);
+        for item in &parsed.items {
+            let exports = lean_export_abi::derived::exports(item)
+                .map_err(|e| format!("{}: {e}", file.display()))?;
+            for e in exports {
+                let f = matches!(e.kind, lean_export_abi::derived::DerivedKind::Fn { .. });
+                out.insert(e.lean, (rel.clone(), f));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// spec 016 FR69: the functions abi-gen's derived pass wrote for a module's derived instances
+/// (`src/gen/derived/<module>.rs` of the crate that swaps it), by Lean declaration: whether each
+/// argument is borrowed.
+type Existing = BTreeMap<String, Vec<bool>>;
+
+fn existing_derived(module: &str) -> Result<Existing, String> {
+    let name: String = module
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let mut out = Existing::new();
+    let Ok(rd) = std::fs::read_dir("crates") else {
+        return Ok(out);
+    };
+    for e in rd.flatten() {
+        let p = e.path().join(format!("src/gen/derived/{name}.rs"));
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", p.display()))?;
+        let mut items: Vec<syn::Item> = Vec::new();
+        for it in file.items {
+            match it {
+                // The functions sit in `lean_types::lean_items! { .. }`.
+                syn::Item::Macro(m)
+                    if m.mac
+                        .path
+                        .segments
+                        .last()
+                        .is_some_and(|s| s.ident == "lean_items") =>
+                {
+                    let f: syn::File = syn::parse2(m.mac.tokens.clone())
+                        .map_err(|e| format!("{}: {e}", p.display()))?;
+                    items.extend(f.items);
+                }
+                it => items.push(it),
+            }
+        }
+        for it in items {
+            let syn::Item::Fn(f) = it else { continue };
+            let doc = doc_text(&f.attrs);
+            let Some(decl) = doc.strip_prefix('`').and_then(|d| d.split('`').next()) else {
+                continue;
+            };
+            let borrows = f
+                .sig
+                .inputs
+                .iter()
+                .map(|a| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_))))
+                .collect();
+            out.insert(decl.to_string(), borrows);
+        }
+    }
+    Ok(out)
+}
+
+/// The item's text with the `#[lean(..)]` export options its derived instances need to export
+/// what abi-gen's derived pass exported (`existing`): an instance's own name, how a method takes
+/// its value, a class left to its crate (not exported there), an instance that is no constant.
+fn with_export_overrides(item: String, existing: &Existing) -> Result<String, String> {
+    const CLASSES: &[(&str, &str)] = &[
+        ("BEq", "beq"),
+        ("Hashable", "hash"),
+        ("Repr", "repr"),
+        ("ToJson", "toJson"),
+        ("FromJson", "fromJson"),
+        ("Inhabited", "default"),
+        ("Ord", "ord"),
+        ("DecidableEq", "decEq"),
+    ];
+    let parse = |t: &str| -> Result<syn::Item, String> {
+        syn::parse_str(t).map_err(|e| format!("migrated item: {e}: {t}"))
+    };
+    let exports = |t: &str| -> Result<Vec<lean_export_abi::derived::DerivedExport>, String> {
+        lean_export_abi::derived::exports(&parse(t)?).map_err(|e| e.to_string())
+    };
+    let first = exports(&item)?;
+    if first.is_empty() {
+        return Ok(item);
+    }
+    let mut opts: Vec<String> = Vec::new();
+    for (class, method) in CLASSES {
+        // The derive's default method for this class, if the item derives it.
+        let suffix = format!(".{method}");
+        let Some(dflt) = first.iter().find(|e| {
+            e.lean.ends_with(&suffix)
+                && e.lean[..e.lean.len() - suffix.len()]
+                    .rsplit('.')
+                    .next()
+                    .is_some_and(|i| i.starts_with(&format!("inst{class}")))
+        }) else {
+            continue;
+        };
+        let dinst = dflt.lean[..dflt.lean.len() - suffix.len()].to_string();
+        let last = dinst.rsplit('.').next().unwrap_or_default().to_string();
+        let decl = if existing.contains_key(&dflt.lean) {
+            dflt.lean.clone()
+        } else {
+            // A numbered or private instance of the same name.
+            let cands: Vec<&String> = existing
+                .keys()
+                .filter(|d| {
+                    d.ends_with(&suffix)
+                        && d[..d.len() - suffix.len()]
+                            .rsplit('.')
+                            .next()
+                            .is_some_and(|i| i == last || i.starts_with(&format!("{last}_")))
+                })
+                .collect();
+            match cands.as_slice() {
+                [d] => {
+                    opts.push(format!(
+                        "inst({class} = {:?})",
+                        &d[..d.len() - suffix.len()]
+                    ));
+                    (*d).clone()
+                }
+                _ => {
+                    // abi-gen exports no such instance (hand-ported, or its module unswapped).
+                    opts.push(format!("skip({class})"));
+                    continue;
+                }
+            }
+        };
+        let inst = decl[..decl.len() - suffix.len()].to_string();
+        // An instance that is no constant (none, or over the type's value parameters: abi-gen
+        // translates those from the IR) is not the derive's.
+        if existing.get(&inst).is_none_or(|b| !b.is_empty()) && *class != "DecidableEq" {
+            opts.push(format!("no_inst({class})"));
+        }
+        // The type's value parameters the method takes first (LCNF's `pu : Purity`).
+        let arity = match *class {
+            "BEq" | "Ord" | "DecidableEq" | "Repr" => 2,
+            "Inhabited" => 0,
+            _ => 1,
+        };
+        let had_arity = existing.get(&decl).map_or(arity, Vec::len);
+        let extra = had_arity.saturating_sub(arity);
+        if extra > 0 {
+            opts.push(format!("extra({class} = {extra})"));
+        }
+        // How the method takes its value: its first argument after those (`fromJson?`'s Json).
+        if let (Some(had), Some(ours)) = (
+            existing.get(&decl).and_then(|b| b.get(extra).copied()),
+            dflt.sig
+                .inputs
+                .first()
+                .map(|a| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_)))),
+        ) && had != ours
+            && dflt.args.reprs.is_empty()
+        {
+            opts.push(format!(
+                "{}({class})",
+                if had { "borrowed" } else { "owned" }
+            ));
+        }
+    }
+    if opts.is_empty() {
+        return Ok(item);
+    }
+    // After the `#[derive(..)]` line.
+    let line = format!("#[lean({})]\n", opts.join(", "));
+    let at = item
+        .find("#[derive(")
+        .and_then(|i| item[i..].find('\n').map(|j| i + j + 1))
+        .ok_or("an item with exports has a derive")?;
+    let out = format!("{}{line}{}", &item[..at], &item[at..]);
+    // The options must give abi-gen's exports exactly.
+    for e in exports(&out)? {
+        let ours: Vec<bool> = e
+            .sig
+            .inputs
+            .iter()
+            .map(|a| matches!(a, syn::FnArg::Typed(t) if matches!(*t.ty, Type::Reference(_))))
+            .collect();
+        match existing.get(&e.lean) {
+            Some(had) if *had == ours => {}
+            Some(had) => {
+                return Err(format!(
+                    "{}: abi-gen's function borrows {had:?}, the derive's {ours:?}",
+                    e.lean
+                ));
+            }
+            None => return Err(format!("{}: abi-gen exported no such function", e.lean)),
+        }
+    }
+    Ok(out)
+}
+
 /// A field's place in a generated view.
 #[derive(Clone, Debug, PartialEq)]
 enum Place {
@@ -885,6 +1108,7 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
         std::fs::read_to_string(&gen_file).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let file = syn::parse_file(&text).map_err(|e| format!("{}: {e}", gen_file.display()))?;
     let src = Source::new(text);
+    let existing = existing_derived(module)?;
     let pre = format!("crate::{rel}::");
     let mut tys: Vec<Ty> = Vec::new();
     // Each kind marker: its type parameters, derives, and source (kept whole for a type whose
@@ -1071,14 +1295,14 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     String::new()
                 };
                 let derives = derive_lines(&tr.lean, &m, &derived, &pre)?;
-                let _ = writeln!(
-                    body,
+                let item = format!(
                     "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{} {{\n    {fattr}{}: {},\n}}\n",
                     tr.name,
                     gparams(&tr.gs),
                     tr.field,
                     ty_text(&tr.ty, &pre)
                 );
+                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
             }
             Ty::Struct(s) => {
                 count += 1;
@@ -1184,11 +1408,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     .iter()
                     .map(|f| format!("    {}\n", field_line(f, &pre)))
                     .collect();
-                let _ = writeln!(
-                    body,
+                let item = format!(
                     "#[lean_obj::lean_struct({opts})]\n{derives}pub struct {}{g} {{\n{fields}}}\n",
                     s.name
                 );
+                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
                 tests.push_str(&struct_test(s, &pre));
             }
             Ty::Inductive(d) => {
@@ -1321,11 +1545,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     derived.remove("reprctor");
                 }
                 let derives = derive_lines(&d.lean, &m, &derived, &pre)?;
-                let _ = writeln!(
-                    body,
+                let item = format!(
                     "#[lean_obj::lean_enum({opts})]\n{derives}pub enum {}{g} {{\n{variants}}}\n",
                     d.name
                 );
+                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
                 tests.push_str(&inductive_test(d, &pre));
             }
             Ty::Enum(e) => {
@@ -1363,11 +1587,11 @@ fn plan(module: &str) -> Result<(String, String, usize), String> {
                     let _ = writeln!(variants, "    {vattr}{v},");
                 }
                 let derives = derive_lines(&e.lean, &m, &BTreeMap::new(), &pre)?;
-                let _ = writeln!(
-                    body,
+                let item = format!(
                     "#[lean_obj::lean_enum({:?})]\n{derives}pub enum {} {{\n{variants}}}\n",
                     e.lean, e.name
                 );
+                let _ = writeln!(body, "{}", with_export_overrides(item, &existing)?);
                 tests.push_str(&enum_test(e));
             }
         }

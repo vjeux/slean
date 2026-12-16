@@ -700,9 +700,18 @@ pub fn builtin_doc(args: TokenStream, item: TokenStream) -> TokenStream {
 /// and `<N>Api` (constructor, getters, `with_*`, `update_*`).
 #[proc_macro_attribute]
 pub fn lean_struct(args: TokenStream, item: TokenStream) -> TokenStream {
+    let exports = lean_derive::exports_of(
+        quote!(lean_struct),
+        args.clone().into(),
+        item.clone().into(),
+    );
     let opts = syn::parse_macro_input!(args as lean_struct::ItemOpts);
     let item = syn::parse_macro_input!(item as syn::ItemStruct);
-    lean_struct::expand(opts, item)
+    exports
+        .and_then(|e| {
+            let body = lean_struct::expand(opts, item)?;
+            Ok(quote! { #body #e })
+        })
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -712,9 +721,15 @@ pub fn lean_struct(args: TokenStream, item: TokenStream) -> TokenStream {
 /// the handle, its view enum, `Kind` and `<N>Api` (a function per constructor).
 #[proc_macro_attribute]
 pub fn lean_enum(args: TokenStream, item: TokenStream) -> TokenStream {
+    let exports =
+        lean_derive::exports_of(quote!(lean_enum), args.clone().into(), item.clone().into());
     let opts = syn::parse_macro_input!(args as lean_struct::ItemOpts);
     let item = syn::parse_macro_input!(item as syn::ItemEnum);
-    lean_enum::expand(opts, item)
+    exports
+        .and_then(|e| {
+            let body = lean_enum::expand(opts, item)?;
+            Ok(quote! { #body #e })
+        })
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

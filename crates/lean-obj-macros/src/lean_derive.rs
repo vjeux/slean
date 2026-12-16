@@ -18,6 +18,25 @@ use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{Attribute, Ident, Path};
 
+/// spec 016 FR69: the derived instances' functions of the item (`#[lean_struct(args)] item`), as
+/// lean-export-abi's `derived` lists them for xtask too: each over the type's lean-derive impl,
+/// generic over the runtime, so the crate that swaps the module compiles it there (its port,
+/// `f::<crate::derive_rt::Rt>`); an instance that is the closure over its method is that crate's.
+pub(crate) fn exports_of(macro_name: Tokens, args: Tokens, item: Tokens) -> syn::Result<Tokens> {
+    let item: syn::Item = syn::parse2(quote!(#[#macro_name(#args)] #item))?;
+    let mut out = Tokens::new();
+    for e in lean_export_abi::derived::exports(&item)? {
+        if let lean_export_abi::derived::DerivedKind::Fn { .. } = e.kind {
+            let (sig, body, doc) = (&e.sig, &e.body, &e.doc);
+            out.extend(quote! {
+                #[doc = #doc]
+                pub #sig #body
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// The derives of an item and lean-derive's `#[lean(..)]` items on it.
 pub(crate) struct Derives {
     /// lean-derive's derive macros (`ToJson`).
@@ -85,6 +104,8 @@ pub(crate) fn take(attrs: &mut Vec<Attribute>) -> syn::Result<Derives> {
                 };
                 d.names.push(Ident::new(n, Span::call_site()));
             }
+        } else if lean_export_abi::derived::is_override(&a) {
+            // The derived exports' options (lean-export-abi's `derived`), not lean-derive's.
         } else if a.path().is_ident("lean") {
             d.items.push(a);
         } else {
