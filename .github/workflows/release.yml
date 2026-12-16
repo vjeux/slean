@@ -134,30 +134,10 @@ jobs:
           Expand-Archive -Path $zzip -DestinationPath "$env:RUNNER_TEMP\zstd-root" -Force
           $zbin = (Get-ChildItem "$env:RUNNER_TEMP\zstd-root" -Directory | Select-Object -First 1).FullName
           "$zbin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      # The stock Lean the archive is made from (`release build --stock`).
-      - if: runner.os != 'Windows'
-        run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
-      - if: runner.os != 'Windows'
-        run: sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
-      - if: runner.os != 'Windows'
-        run: ~/.elan/bin/elan toolchain install "leanprover/lean4:v$LEAN"
-      - if: runner.os != 'Windows'
-        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - if: runner.os != 'Windows'
-        run: echo "LEAN_SYSROOT=$HOME/.elan/toolchains/leanprover--lean4---v$LEAN" >> "$GITHUB_ENV"
       - if: runner.os == 'macOS'
         run: command -v zstd >/dev/null || brew install zstd
       - if: runner.os != 'Windows'
         run: zstd --version && (llvm-objcopy --version || objcopy --version) | head -2
-      - if: runner.os == 'Windows'
-        name: Install stock Lean via elan
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/leanprover/elan/master/elan-init.ps1" -OutFile "$env:RUNNER_TEMP\elan-init.ps1"
-          & "$env:RUNNER_TEMP\elan-init.ps1" -NoPrompt 1 -DefaultToolchain none
-          "$env:USERPROFILE\.elan\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          & "$env:USERPROFILE\.elan\bin\elan.exe" toolchain install "leanprover/lean4:v$env:LEAN"
-          "LEAN_SYSROOT=$env:USERPROFILE\.elan\toolchains\leanprover--lean4---v$env:LEAN" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - if: runner.os == 'Windows'
         name: Verify Windows tools
         shell: pwsh
@@ -166,41 +146,15 @@ jobs:
           llvm-objcopy --version
           llvm-strip --version
           zstd --version
-          & "$env:LEAN_SYSROOT\bin\lean.exe" --version
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
       # version's tag (target/lean4 for 4.36.0, target/lean4-<minor> for another version).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
         run: rm -rf target/lean4 && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.36.0'
         run: rm -rf "target/lean4-${LEAN%.*}" && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
-      # Every version's Lean code comes from its release, with no Lean build (spec 004 FR30): another
-      # version than 4.36.0 links Lean's unported modules, whose C the release's `lean --c` generates
-      # and slean compiles; that version's interface is generated (spec 036 FR2).
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask abi-gen --safe --calls --lean-version "$LEAN"
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask abi-gen --exports --constants --lean-version "$LEAN"
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask abi-gen --exports --encoders --lean-version "$LEAN"
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask abi-gen --exports --decoders --lean-version "$LEAN"
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask abi-gen --exports --lean-version "$LEAN"
-      - if: runner.os == 'Windows' && inputs.lean_version != '4.36.0'
-        name: Generate non-4.36.0 ABI (Windows)
-        shell: pwsh
-        run: |
-          cargo xtask abi-gen --safe --calls --lean-version $env:LEAN
-          cargo xtask abi-gen --exports --constants --lean-version $env:LEAN
-          cargo xtask abi-gen --exports --encoders --lean-version $env:LEAN
-          cargo xtask abi-gen --exports --decoders --lean-version $env:LEAN
-          cargo xtask abi-gen --exports --lean-version $env:LEAN
-      # v4.36.0 Linux/macOS releases assemble with zero stock toolchain (spec 035 FR4, DEC-9);
-      # non-default versions still pass `--stock "$LEAN_SYSROOT"`.
-      - if: runner.os != 'Windows' && inputs.lean_version == '4.36.0'
+      # Zero stock Lean, zero elan, zero bootstrap across all 5 platforms (spec 004 FR31, spec 035 FR4, DEC-9).
+      - if: runner.os != 'Windows'
         run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --jobs 3
-      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
-        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT" --jobs 3
       - if: runner.os != 'Windows'
         run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
       - if: runner.os == 'Windows'
@@ -208,7 +162,6 @@ jobs:
         shell: pwsh
         run: |
           $args = @("xtask", "release", "build", "--tag", $env:TAG, "--profile", $env:PROFILE)
-          if ($env:LEAN -ne "4.36.0") { $args += @("--stock", $env:LEAN_SYSROOT) }
           if ($env:CORE_STORE) { $args += $env:CORE_STORE }
           cargo @args
       - if: runner.os == 'Windows'
