@@ -4240,3 +4240,42 @@ fn translated_helpers_compute_as_their_source_does() {
         (1, 0)
     );
 }
+
+/// spec 002 FR28: the lambdas Init.Notation's, Init.Prelude's and Init.GrindInstances.Ring.Int's
+/// generated constants close over compute as their instances do: `TSyntax.raw`, `fun k => [k]`,
+/// `HAdd`/`Pow`/`SMul` through the class's operation, `nsmul n i = (n : Int) * i`.
+#[test]
+fn notation_prelude_and_grind_lambdas_compute_as_their_instances_do() {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Int, Obj};
+    use slean_init::core_data::init::{grind_instances, notation, prelude as pl};
+    let s = Obj::boxed(7);
+    assert_eq!(
+        notation::inst_coe_out_tsyntax_syntax_lam(&s).unbox(),
+        Some(7)
+    );
+    let l = notation::inst_coe_syntax_node_kind_syntax_node_kinds_lam(Obj::boxed(3));
+    let v: Vec<_> = List::<Obj>::from_obj(l).iter().map(|x| x.unbox()).collect();
+    assert_eq!(v, [Some(3)]);
+    let add = Closure::from_fn(2, |a| {
+        Obj::boxed(a[0].unbox().unwrap() + a[1].unbox().unwrap())
+    })
+    .into_obj();
+    assert_eq!(
+        pl::inst_hadd_lam(add.clone(), Obj::boxed(2), Obj::boxed(3)).unbox(),
+        Some(5)
+    );
+    assert_eq!(
+        pl::inst_pow_nat_lam(add.clone(), Obj::boxed(2), Obj::boxed(4)).unbox(),
+        Some(6)
+    );
+    assert_eq!(
+        pl::inst_smul_of_mul_lam(add, Obj::boxed(1), Obj::boxed(1)).unbox(),
+        Some(2)
+    );
+    let r = grind_instances::ring::int::inst_comm_ring_int_lam(
+        Nat::small(3).into_obj(),
+        &Int::from_i64(-4).into_obj(),
+    );
+    assert!(Int::from_obj(r) == Int::from_i64(-12));
+}

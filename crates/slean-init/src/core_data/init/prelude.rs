@@ -1895,3 +1895,22 @@ pub fn monad_state_of_of_monad_lift_red_arg(
 pub fn array_mk_array0_red_arg() -> lean_obj::Obj {
     lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![]).into_obj()
 }
+
+/// `instance [Add α] : HAdd α α α := ⟨fun a b => Add.add a b⟩` (`instHAdd._redArg._lam_0`).
+pub fn inst_hadd_lam(add: lean_obj::Obj, a: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::Obj {
+    crate::core_data::init::control::plumbing::ap2(&add, a, b)
+}
+
+/// `instance [NatPow α] : Pow α Nat := ⟨fun a n => NatPow.pow a n⟩` (`instPowNat._redArg._lam_0`).
+pub fn inst_pow_nat_lam(pow: lean_obj::Obj, a: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
+    crate::core_data::init::control::plumbing::ap2(&pow, a, n)
+}
+
+/// `instance [Mul α] : SMul α α := ⟨fun x y => x * y⟩` (`instSMulOfMul._redArg._lam_0`).
+pub fn inst_smul_of_mul_lam(
+    mul: lean_obj::Obj,
+    x: lean_obj::Obj,
+    y: lean_obj::Obj,
+) -> lean_obj::Obj {
+    crate::core_data::init::control::plumbing::ap2(&mul, x, y)
+}
