@@ -610,12 +610,22 @@ pub fn process_do_elab(
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
                 let _ = crate::info_tree::main::get_reset_info_trees(m);
-                crate::command::elab_command_top_level(m, stx.clone())?;
-                if slean_parser::safe::entries2::is_terminal_command(stx.clone()) {
+                if slean_version::HAS_SPLIT_MODULE_LINTERS_ASYNC {
+                    crate::command::elab_command_top_level(m, stx.clone())?;
+                    if slean_parser::safe::entries2::is_terminal_command(stx.clone()) {
+                        let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
+                        let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
+                        crate::command_linters::entries::run_module_linters_async(
+                            m,
+                            LArray::from_vec(cmds),
+                        )?;
+                    }
+                } else {
                     let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
                     let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
-                    crate::command_linters::entries::run_module_linters_async(
+                    crate::command::elab_command_top_level_with_cmds(
                         m,
+                        stx.clone(),
                         LArray::from_vec(cmds),
                     )?;
                 }

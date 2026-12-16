@@ -49,11 +49,7 @@ slean_version::if_lt_4_36! {
         stx: Syntax,
         cmds: LArray<Syntax>,
     ) -> CommandResult<()> {
-        crate::command_linters::entries::run_linters_async(m, stx.clone())?;
-        if slean_parser::safe::entries2::is_terminal_command(stx) {
-            crate::command_linters::run_module_linters_async(m, cmds)?;
-        }
-        Ok(())
+        crate::command_linters::run_linters_async_le_4_35(m, stx, cmds)
     }
 
     pub fn elab_command_top_level(
@@ -61,11 +57,7 @@ slean_version::if_lt_4_36! {
         stx: Syntax,
         cmds: LArray<Syntax>,
     ) -> CommandResult<()> {
-        crate::command::elab_command_top_level(m, stx.clone())?;
-        if slean_parser::safe::entries2::is_terminal_command(stx) {
-            crate::command_linters::run_module_linters_async(m, cmds)?;
-        }
-        Ok(())
+        crate::command::elab_command_top_level_with_cmds(m, stx, cmds)
     }
 
     #[allow(clippy::too_many_arguments)]

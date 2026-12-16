@@ -2478,6 +2478,17 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
 /// the per-command messages and info trees reset, the syntax kinds recorded and the snapshot
 /// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
 pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+    elab_command_top_level_with_cmds(m, stx, lean_obj::LArray::new())
+}
+
+/// `elabCommandTopLevel stx cmds` (`<= v4.35` takes `cmds` for module linters inside
+/// `runLintersAsync`, spec 036 FR4; `>= v4.36` ignores `cmds` here and runs
+/// `runModuleLintersAsync` in `Language.Lean.doElab`).
+pub fn elab_command_top_level_with_cmds(
+    m: &mut CommandM<'_>,
+    stx: Syntax,
+    cmds: lean_obj::LArray<Syntax>,
+) -> CommandResult<()> {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2487,8 +2498,9 @@ pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     m.with_ctx(&ctx, |m| {
         let opts = get_scope(m)?.opts().clone();
         let stx2 = stx.clone();
+        let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_profiled(m, &stx2)
+            elab_command_top_level_profiled(m, &stx2, &cmds2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2498,7 +2510,11 @@ pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
 }
 
 /// `elabCommandTopLevel`'s profiled part (its `_lam_4`).
-fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+fn elab_command_top_level_profiled(
+    m: &mut CommandM<'_>,
+    stx: &Syntax,
+    cmds: &lean_obj::LArray<Syntax>,
+) -> CommandResult<()> {
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
     let opts = get_scope(m)?.opts().clone();
@@ -2508,8 +2524,9 @@ fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> Comman
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);
         let stx2 = stx.clone();
+        let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_body(m, &stx2)
+            elab_command_top_level_body(m, &stx2, &cmds2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2518,7 +2535,11 @@ fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> Comman
 }
 
 /// `elabCommandTopLevel`'s body under the quotation context (its `_lam_3`).
-fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+fn elab_command_top_level_body(
+    m: &mut CommandM<'_>,
+    stx: &Syntax,
+    cmds: &lean_obj::LArray<Syntax>,
+) -> CommandResult<()> {
     use lean_containers::PersistentHashMapExt as _;
     use lean_containers::persistent_array::PersistentArrayExt as _;
     use lean_types::OptionApi as _;
@@ -2553,9 +2574,15 @@ fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandRes
     }
     // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
     // (`Command.tryCatch`: interrupts are not caught).
+    // spec 036 FR4: <= v4.35 runs module linters inside `runLintersAsync stx cmds` and pushes both
+    // linter and module-linter code-quality tasks per command.
     let linters = (|| {
-        if !m.ctx().suppress_elab_errors() {
-            crate::command_linters::entries::run_linters_async(m, stx.clone())?;
+        if slean_version::HAS_SPLIT_MODULE_LINTERS_ASYNC {
+            if !m.ctx().suppress_elab_errors() {
+                crate::command_linters::entries::run_linters_async(m, stx.clone())?;
+            }
+        } else {
+            crate::command_linters::run_linters_async_le_4_35(m, stx.clone(), cmds.clone())?;
         }
         crate::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
