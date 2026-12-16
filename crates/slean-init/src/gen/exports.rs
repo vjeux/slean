@@ -15298,11 +15298,11 @@ lean_obj::export! {
     module std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_pred = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Pred";
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred;
     imports [
-        Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD;
-        Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Expr: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Expr, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Expr;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+        Std_Sat_AIG_CachedGates: runtime_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
+        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
     ];
-    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Operations_GetLsbD, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Expr, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Std_Sat_AIG_CachedGates, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_If] meta [];
     forward [
     ];
     aliases [];
@@ -15318,11 +15318,9 @@ lean_obj::export! {
     module std_tactic_bvdecide_bitblast_bvexpr_circuit_impl_substructure = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure";
     initializers runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, meta_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Substructure;
     imports [
-        Std_Sat_AIG_CachedGates: runtime_initialize_Std_Sat_AIG_CachedGates, initialize_Std_Sat_AIG_CachedGates;
-        Std_Tactic_BVDecide_Bitblast_BVExpr_Basic: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic;
-        Std_Sat_AIG_If: runtime_initialize_Std_Sat_AIG_If, initialize_Std_Sat_AIG_If;
+        Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred: runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred, initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred;
     ];
-    phases runtime [runtime_initialize_Std_Sat_AIG_CachedGates, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Std_Sat_AIG_If] meta [];
+    phases runtime [runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Circuit_Impl_Pred] meta [];
     forward [
     ];
     aliases [];
