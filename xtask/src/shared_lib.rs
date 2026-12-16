@@ -185,6 +185,29 @@ pub fn wrapper_main() -> ! {
             }
         }
     }
+    // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
+    // static TLS surplus is smaller than its thread-local block (every process that loads it after
+    // start-up: Python, a test harness, a plugin host).
+    if cfg!(target_os = "linux") {
+        match needs_static_tls(&tmp) {
+            Ok(false) => {}
+            Ok(true) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!(
+                    "{WRAPPER_NAME}: {} needs static TLS (DF_STATIC_TLS: an initial-exec access to \
+                     a thread-local in the binary's objects), which dlopen refuses (spec 035 FR12): \
+                     `readelf -r` names the thread-local of its R_X86_64_TPOFF64 relocation",
+                    out.display()
+                );
+                std::process::exit(1);
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&tmp);
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
     if let Err(e) = std::fs::rename(&tmp, &out) {
         eprintln!("{WRAPPER_NAME}: {}: {e}", out.display());
         std::process::exit(1);
@@ -498,6 +521,42 @@ pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Resu
     Ok(())
 }
 
+/// spec 035 FR12: whether the ELF shared library `path` needs static thread-local storage
+/// (`DF_STATIC_TLS` in its `DT_FLAGS`: an initial-exec access to one of its thread-locals). The C
+/// library then places the library's whole thread-local block in the static TLS of every thread,
+/// and `dlopen` refuses it ("cannot allocate memory in static TLS block") once the block is larger
+/// than what is left of that surplus (glibc's default: about 1.6 KB): libleanshared's is 9 KB.
+pub fn needs_static_tls(path: &Path) -> Result<bool, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let cache = object::read::ReadCache::new(file);
+    static_tls_in(&cache).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// [`needs_static_tls`] of an ELF64 image: its `PT_DYNAMIC` segment's `DT_FLAGS`.
+fn static_tls_in<'a, R: object::ReadRef<'a>>(data: R) -> object::read::Result<bool> {
+    use object::read::elf::{Dyn as _, FileHeader as _, ProgramHeader as _};
+    /// `DT_NULL`, `DT_FLAGS` and its `DF_STATIC_TLS` bit (the ELF gABI).
+    const DT_NULL: i32 = 0;
+    const DT_FLAGS: i32 = 30;
+    const DF_STATIC_TLS: u64 = 0x10;
+    let header = object::elf::FileHeader64::<object::Endianness>::parse(data)?;
+    let endian = header.endian()?;
+    for ph in header.program_headers(endian, data)? {
+        let Some(dynamic) = ph.dynamic(endian, data)? else {
+            continue;
+        };
+        for d in dynamic {
+            let val: u64 = d.d_val(endian).into();
+            match d.tag32(endian) {
+                Some(DT_NULL) => break,
+                Some(DT_FLAGS) if val & DF_STATIC_TLS != 0 => return Ok(true),
+                _ => {}
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),
 /// not stock Lean's.
 pub fn is_sleans(path: &Path) -> Result<bool, String> {
@@ -612,6 +671,10 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     }
     if !is_sleans(&lib.join(SONAME))? {
         bad.push(format!("lib/lean/{SONAME} is not slean's"));
+    } else if cfg!(target_os = "linux") && needs_static_tls(&lib.join(SONAME))? {
+        bad.push(format!(
+            "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
+        ));
     }
     for alias in ALIASES {
         if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
@@ -627,6 +690,52 @@ mod tests {
 
     fn strs(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// A minimal little-endian ELF64 shared object: its header, one `PT_DYNAMIC` program header
+    /// and that segment's `DT_FLAGS` entry (`flags`) and `DT_NULL`.
+    fn elf_with_dt_flags(flags: u64) -> Vec<u8> {
+        let mut b = vec![0u8; 64];
+        b[..4].copy_from_slice(b"\x7fELF");
+        b[4] = 2; // ELFCLASS64
+        b[5] = 1; // ELFDATA2LSB
+        b[6] = 1; // EV_CURRENT
+        b[16..18].copy_from_slice(&3u16.to_le_bytes()); // ET_DYN
+        b[18..20].copy_from_slice(&62u16.to_le_bytes()); // EM_X86_64
+        b[20..24].copy_from_slice(&1u32.to_le_bytes());
+        b[32..40].copy_from_slice(&64u64.to_le_bytes()); // e_phoff
+        b[52..54].copy_from_slice(&64u16.to_le_bytes()); // e_ehsize
+        b[54..56].copy_from_slice(&56u16.to_le_bytes()); // e_phentsize
+        b[56..58].copy_from_slice(&1u16.to_le_bytes()); // e_phnum
+        b[58..60].copy_from_slice(&64u16.to_le_bytes()); // e_shentsize
+        let dynamic = 64 + 56;
+        let mut ph = vec![0u8; 56];
+        ph[..4].copy_from_slice(&2u32.to_le_bytes()); // PT_DYNAMIC
+        for (at, v) in [
+            (8, dynamic),
+            (16, dynamic),
+            (24, dynamic),
+            (32, 32),
+            (40, 32),
+            (48, 8),
+        ] {
+            ph[at..at + 8].copy_from_slice(&(v as u64).to_le_bytes());
+        }
+        b.extend(ph);
+        for v in [30u64, flags, 0, 0] {
+            b.extend(v.to_le_bytes());
+        }
+        b
+    }
+
+    /// spec 035 FR12: a shared library needs static TLS exactly when its `DT_FLAGS` has
+    /// `DF_STATIC_TLS` (libleanshared's had it, with `BIND_NOW`, from the allocator shim's
+    /// initial-exec access), which the wrapper refuses and a release's check reports.
+    #[test]
+    fn static_tls_is_read_from_the_dynamic_flags() {
+        assert!(super::static_tls_in(&elf_with_dt_flags(0x18)[..]).unwrap());
+        assert!(!super::static_tls_in(&elf_with_dt_flags(0x08)[..]).unwrap());
+        assert!(super::static_tls_in(&b"not an ELF file at all, long enough"[..]).is_err());
     }
 
     /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into

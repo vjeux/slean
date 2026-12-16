@@ -1887,7 +1887,15 @@ unsafe extern "C" {
 // `malloc`/`_aligned_malloc` on Windows), and `dealloc` and `realloc` route each block back by the
 // same `from_heap(size, align)` and alignment tests, from the layout the block was allocated with.
 unsafe impl core::alloc::GlobalAlloc for RustAlloc {
-    #[inline]
+    // The methods that reach the heap's thread-local (`alloc_block`) are not inlined into the
+    // allocator shim rustc generates in the binary's crate (`__rust_alloc`, `__rust_realloc`,
+    // `__rust_alloc_zeroed`), which is compiled as an executable's code and so reaches a
+    // thread-local of another crate with the initial-exec model: linked into `libleanshared.so`
+    // from the same objects (spec 035 FR10), that one access made the library need static TLS
+    // (`DF_STATIC_TLS`) for its whole 9 KB block, and `dlopen` refused it ("cannot allocate memory
+    // in static TLS block"). Compiled here, the access is general-dynamic, which the linker relaxes
+    // in an executable (spec 035 FR12).
+    #[inline(never)]
     unsafe fn alloc(&self, l: core::alloc::Layout) -> *mut u8 {
         // SAFETY: as the impl states.
         unsafe {
@@ -1925,7 +1933,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         }
     }
 
-    #[inline]
+    #[inline(never)]
     unsafe fn alloc_zeroed(&self, l: core::alloc::Layout) -> *mut u8 {
         // SAFETY: as the impl states; a block of this heap is cleared here, and `calloc`'s comes
         // cleared (16-aligned, as the C library's blocks are).
@@ -1966,7 +1974,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         }
     }
 
-    #[inline]
+    #[inline(never)]
     unsafe fn realloc(&self, p: *mut u8, l: core::alloc::Layout, new_size: usize) -> *mut u8 {
         // SAFETY: `p` was allocated with layout `l` and `new_size` is a valid size for its
         // alignment (`GlobalAlloc`'s contract); a block that stays with the C library is resized
