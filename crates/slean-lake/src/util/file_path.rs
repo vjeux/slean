@@ -1,17 +1,28 @@
 //! Port of Lake's `Lake.Util.FilePath` (`src/lake/Lake/Util/FilePath.lean`): relative paths,
 //! joining, and module names from file paths.
 //!
-//! A `FilePath` is represented by its `String`. The port implements the non-Windows platform
-//! (`/` the only separator, `FilePath.normalize` the identity), which is the one slean targets.
-//! A result that is an argument in Lean is that argument here too (the same object). The scoped
-//! instances are the original's objects (export!'s aliases). Lake code is not under a heartbeat
-//! budget.
+//! A `FilePath` is represented by its `String`. A result that is an argument in Lean is that
+//! argument here too (the same object). The scoped instances are the original's objects (export!'s
+//! aliases). Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+
+fn is_sep_byte(b: u8, windows: bool) -> bool {
+    b == b'/' || (windows && b == b'\\')
+}
+
+fn is_sep_char(c: char, windows: bool) -> bool {
+    c == '/' || (windows && c == '\\')
+}
+
+fn is_abs_bytes(p: &[u8], windows: bool) -> bool {
+    p.first().is_some_and(|&b| is_sep_byte(b, windows))
+        || (windows && p.len() >= 2 && p[1] == b':')
+}
 
 /// `relPathFrom root path`: `path` without the prefix `root` and the character after it, or
 /// `path` itself when `root` is not a prefix.
@@ -37,51 +48,66 @@ pub fn rel_path_from_port(root: &FilePath, path: FilePath) -> FilePath {
     }
 }
 
-/// `Lake.mkRelPathString`: the path's string itself (separators are already `/`).
+fn mk_rel_path_string_for(path: &str, windows: bool) -> Option<String> {
+    (windows && path.contains('\\')).then(|| path.replace('\\', "/"))
+}
+
+/// `Lake.mkRelPathString`: replaces `\` with `/` on Windows, else the path's string itself.
 pub fn mk_rel_path_string(path: FilePath) -> LString {
-    path.to_string().clone()
+    match mk_rel_path_string_for(path.to_string().as_str(), cfg!(windows)) {
+        Some(s) => LString::new(&s),
+        None => path.to_string().clone(),
+    }
+}
+
+fn join_relative_for(a: &[u8], b: &[u8], windows: bool) -> Option<Vec<u8>> {
+    if b == b"." || a == b"." || is_abs_bytes(b, windows) {
+        return None;
+    }
+    let sep: &[u8] = if windows { b"\\" } else { b"/" };
+    Some([a, sep, b].concat())
 }
 
 /// `joinRelative a b`: the other path when either is `.`, else `FilePath.join a b` (`b` when it
-/// is absolute, else `a/b`); `None` when the result is one of the two.
+/// is absolute, else `a/b` or `a\b` on Windows); `None` when the result is one of the two.
 pub fn join_relative(a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
-    if b == b"." || a == b"." || b.first() == Some(&b'/') {
-        return None;
-    }
-    Some([a, b"/", b].concat())
+    join_relative_for(a, b, cfg!(windows))
 }
 
-/// `Lake.joinRelative`.
+/// `Lake.joinRelative` (spec 035 FR11: honors Windows drive-letter & backslash absolute paths).
 pub fn join_relative_port(a: FilePath, b: FilePath) -> FilePath {
-    let b_is_dot = b.to_string().as_bytes() == b".";
+    let b_bytes = b.to_string().as_bytes();
+    let b_is_dot = b_bytes == b".";
     let a_is_dot = a.to_string().as_bytes() == b".";
-    let b_is_absolute = b.to_string().as_bytes().first() == Some(&b'/');
+    let b_is_absolute = is_abs_bytes(b_bytes, cfg!(windows));
     if b_is_dot {
         return a;
     }
     if a_is_dot || b_is_absolute {
         return b;
     }
-    let joined = [a.to_string().as_str(), "/", b.to_string().as_str()].concat();
+    let sep = if cfg!(windows) { "\\" } else { "/" };
+    let joined = [a.to_string().as_str(), sep, b.to_string().as_str()].concat();
     FilePath::mk(LString::new(&joined))
 }
 
 /// `modOfFilePath`'s `removeExts`: the path up to its last component's first `.` (scanning
-/// back from the end, every `.` after the last `/` cuts).
-fn remove_exts(s: &[u8]) -> &[u8] {
+/// back from the end, every `.` after the last separator cuts).
+fn remove_exts_for(s: &[u8], windows: bool) -> &[u8] {
     let mut e = s.len();
     for i in (0..s.len()).rev() {
-        match s[i] {
-            b'/' => break,
-            b'.' => e = i,
-            _ => {}
+        if is_sep_byte(s[i], windows) {
+            break;
+        }
+        if s[i] == b'.' {
+            e = i;
         }
     }
     &s[..e]
 }
 
 /// `modOfFilePath.removeExts s i e` (private): `s` up to `e`, moved to each `.` met going back from
-/// `i`, until a `/` or the start.
+/// `i`, until a path separator or the start.
 pub fn mod_of_file_path_remove_exts(
     s: &LString,
     i: lean_types::init::prelude::PosRaw,
@@ -111,19 +137,27 @@ pub fn mod_of_file_path_remove_exts(
             j -= 1;
         }
         match st[j..].chars().next() {
-            Some('/') => return extract(e),
+            Some(c) if is_sep_char(c, cfg!(windows)) => return extract(e),
             Some('.') => (i, e) = (j, j),
             _ => i = j,
         }
     }
 }
 
-/// The components of `modOfFilePath path`: extensions removed, one trailing `/` dropped, split
-/// at `/` (empty components kept).
+fn mod_components_for(path: &[u8], windows: bool) -> Vec<&[u8]> {
+    let p = remove_exts_for(path, windows);
+    let p = if p.last().is_some_and(|&b| is_sep_byte(b, windows)) {
+        &p[..p.len() - 1]
+    } else {
+        p
+    };
+    p.split(|&c| is_sep_byte(c, windows)).collect()
+}
+
+/// The components of `modOfFilePath path`: extensions removed, one trailing separator dropped,
+/// split at path separators (empty components kept).
 pub fn mod_components(path: &[u8]) -> Vec<&[u8]> {
-    let p = remove_exts(path);
-    let p = p.strip_suffix(b"/").unwrap_or(p);
-    p.split(|&c| c == b'/').collect()
+    mod_components_for(path, cfg!(windows))
 }
 
 /// `Lake.modOfFilePath`: each component a string component (`Name.str`), from the root.
@@ -164,6 +198,22 @@ mod tests {
         assert_eq!(join_relative(b"a", b"b"), Some(b"a/b".to_vec()));
         assert_eq!(join_relative(b".", b"b"), None);
         assert_eq!(join_relative(b"a", b"/b"), None);
+        // spec 035 FR11: Windows drive-letter paths are absolute in `joinRelative`, `mkRelPathString`
+        // normalizes backslashes, and `modOfFilePath` splits on `\`.
+        assert_eq!(join_relative_for(br"D:\ws", br"D:\ws\src", true), None);
+        assert_eq!(join_relative_for(br"D:\ws", br"\abs", true), None);
+        assert_eq!(
+            join_relative_for(br"D:\ws", br"src\Init.lean", true),
+            Some(br"D:\ws\src\Init.lean".to_vec())
+        );
+        assert_eq!(
+            mk_rel_path_string_for(r"Init\Data\Nat.lean", true).as_deref(),
+            Some("Init/Data/Nat.lean")
+        );
+        assert_eq!(
+            mod_components_for(br"Init\Data\Nat.lean", true),
+            vec![&b"Init"[..], &b"Data"[..], &b"Nat"[..]]
+        );
     }
 }
 
