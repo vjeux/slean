@@ -4885,10 +4885,17 @@ fn safe_views(
         let glue_lines = tdb.override_glue_lines(&|m: &str| !m.starts_with("Lake"));
         let (glue_globals, glue_fns): (Vec<_>, Vec<_>) =
             glue_lines.into_iter().partition(|(g, _)| *g);
+        let global_block = if glue_globals.is_empty() {
+            "lean_obj::global! {}\n".to_string()
+        } else {
+            format!(
+                "lean_obj::global! {{\n{}}}\n",
+                glue_globals.into_iter().map(|(_, l)| l).collect::<String>()
+            )
+        };
         let overrides = format!(
-            "{header}//! Constructors of computed-field types (`<ctor>._override`, which computes the cached data);\n//! a nullary constructor's is a data global of the compiled code.\n\nlean_obj::import! {{\n{}}}\n\nlean_obj::global! {{\n{}}}\n",
+            "{header}//! Constructors of computed-field types (`<ctor>._override`, which computes the cached data);\n//! a nullary constructor's is a data global of the compiled code.\n\nlean_obj::import! {{\n{}}}\n\n{global_block}",
             glue_fns.into_iter().map(|(_, l)| l).collect::<String>(),
-            glue_globals.into_iter().map(|(_, l)| l).collect::<String>()
         );
         std::fs::create_dir_all(&glue_dir).map_err(|e| e.to_string())?;
         std::fs::write(glue_dir.join("overrides.rs"), overrides).map_err(|e| e.to_string())?;
