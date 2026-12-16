@@ -51,9 +51,7 @@ fn parts(m: &Obj) -> (&Obj, &Obj, &Obj, &Name) {
 /// `pkg.dir / buildDir / sub` with `joinRelative`, as the compiled code computes the package's
 /// build subdirectories.
 fn build_subdir(pkg: &Obj, cfg: &Obj, sub: usize) -> String {
-    let build = join_relative_port(fp(field(pkg, 4)), normalize(fp(field(cfg, 5))));
-    let dir = join_relative_port(build, normalize(fp(field(cfg, sub))));
-    dir.to_string().as_str().to_string()
+    crate::config::package::joined(field(pkg, 4), &[field(cfg, 5), field(cfg, sub)])
 }
 
 fn lib_path(m: &Obj, ext: &str) -> FilePath {
