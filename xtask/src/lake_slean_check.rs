@@ -4727,10 +4727,15 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
     let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
+    // (`REFERENCE` among `env`: stock Lake runs it, its toolchain named as slean's, as `run_in`.)
     let run_stdin =
         |dir: &Path, args: &[&str], env: &[(&str, &str)], input: &str| -> Result<Outcome, String> {
             use std::io::Write as _;
-            let mut child = Command::new(&lake)
+            let own = env.contains(&REFERENCE);
+            let exe = if own { reference_lake()? } else { lake.clone() };
+            let env: Vec<(&str, &str)> =
+                env.iter().copied().filter(|&kv| kv != REFERENCE).collect();
+            let mut child = Command::new(&exe)
                 .args(args)
                 .current_dir(dir)
                 .env("SLEAN_CDN", "0")
@@ -4744,16 +4749,24 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
                 .spawn()
-                .map_err(|e| format!("{}: {e}", lake.display()))?;
+                .map_err(|e| format!("{}: {e}", exe.display()))?;
             if let Some(mut s) = child.stdin.take() {
                 let _ = s.write_all(input.as_bytes());
             }
             let o = child.wait_with_output().map_err(|e| e.to_string())?;
-            Ok(Outcome {
+            let mut outcome = Outcome {
                 code: o.status.code().unwrap_or(-1),
                 out: String::from_utf8_lossy(&o.stdout).into_owned(),
                 err: String::from_utf8_lossy(&o.stderr).into_owned(),
-            })
+            };
+            if own {
+                let stock = exe.parent().and_then(Path::parent).unwrap_or(&exe);
+                outcome.out = as_slean_toolchain(&outcome.out, stock, Path::new(&sysroot));
+                outcome.err = as_slean_toolchain(&outcome.err, stock, Path::new(&sysroot));
+            } else {
+                outcome = olean_named(outcome);
+            }
+            Ok(outcome)
         };
     let (sn, so) = (sfa.join("n"), sfa.join("o"));
     let invalid_log = "lakefile.lean:1:0: error: bad configuration\n";
@@ -4787,7 +4800,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let _ = std::fs::remove_file(&sfa_log);
         let mut env_n = vec![native_env[0], ("SLEAN_LOG", sfa_log_arg.as_str())];
         env_n.extend(extra.iter().copied());
-        let mut env_o = vec![native_env[0], ("SLEAN_OFF", "lake-native")];
+        let mut env_o = vec![native_env[0], REFERENCE];
         env_o.extend(extra.iter().copied());
         let rn = run_stdin(&sn, args, &env_n, input)?;
         let how = std::fs::read_to_string(&sfa_log).unwrap_or_default();
@@ -4824,7 +4837,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // through when their disambiguation hashes agree (the same module; a module system one whose
     // exported part is the same); otherwise the importer's job (or `setup-file`'s, with the file
     // named as given or by its `relLeanFile`) fails with Lake's error listing each provider's hash.
-    // Each natively (`SLEAN_LOG`), with Lake's own output and exit code.
+    // Each natively (`SLEAN_LOG`), with stock Lake's output and exit code (spec 031 FR46).
     let mc = scratch.join("mod-clash");
     let _ = std::fs::remove_dir_all(&mc);
     let mut mc_wrong = Vec::new();
@@ -4915,14 +4928,25 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", mc_log_arg.as_str())],
         )?;
         let how = std::fs::read_to_string(&mc_log).unwrap_or_default();
-        let ro = run_in(
-            &mo,
-            &lake,
-            &ao,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
-        let rn = without_durations(&rn, &mn);
-        let ro = without_durations(&ro, &mo);
+        let ro = run_in(&mo, &lake, &ao, &[native_env[0], REFERENCE])?;
+        // A module system import's parts, which slean's native build keeps in one `.slean` (spec
+        // 038 FR2), named alike on both sides.
+        let parts = |(code, out, err): (i32, String, String)| {
+            let one = |s: String| {
+                [
+                    ".olean.server\"",
+                    ".olean.private\"",
+                    ".ir.sig\"",
+                    ".ir\"",
+                    ".slean\"",
+                ]
+                .iter()
+                .fold(s, |s, p| s.replace(p, ".olean\""))
+            };
+            (code, one(out), one(err))
+        };
+        let rn = parts(without_durations(&rn, &mn));
+        let ro = parts(without_durations(&ro, &mo));
         if rn != ro || !how.contains("native:") {
             mc_wrong.push(format!(
                 "{label}: natively {rn:?} ({}), Lake's own {ro:?}",
@@ -4966,6 +4990,14 @@ pub fn run(args: &Args) -> Result<(), String> {
                         .collect()
                 })
                 .unwrap_or_default();
+            // The module files slean's native build keeps as one `.slean` (spec 038 FR2) and stock
+            // Lake as `.olean` and IR files are left out.
+            names.retain(|n| {
+                !(n.contains(".olean")
+                    || n.contains(".slean")
+                    || n.ends_with(".ir")
+                    || n.contains(".ir."))
+            });
             names.sort();
             out.push(format!("{sub}: {}", names.join(" ")));
         }
@@ -5012,12 +5044,13 @@ pub fn run(args: &Args) -> Result<(), String> {
             &[native_env[0], ("SLEAN_LOG", lt_log_arg.as_str())],
         )?;
         let how = std::fs::read_to_string(&lt_log).unwrap_or_default();
-        let ro = run_in(
-            &lo,
-            &lake,
-            args,
-            &[native_env[0], ("SLEAN_OFF", "lake-native")],
-        )?;
+        let ro = run_in(&lo, &lake, args, &[native_env[0], REFERENCE])?;
+        // (A module's `.slean`, spec 038 FR2, named as stock Lake names its `.olean`.)
+        let rn = Outcome {
+            code: rn.code,
+            out: rn.out.replace(".slean", ".olean"),
+            err: rn.err.replace(".slean", ".olean"),
+        };
         let (rn, ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
         let (dn, d_o) = (listing(&ln), listing(&lo));
         if rn != ro || dn != d_o || !how.contains("native:") {
@@ -5132,9 +5165,10 @@ pub fn run(args: &Args) -> Result<(), String> {
             let env: Vec<(&str, &str)> = if side == "n" {
                 vec![native_env[0], ("SLEAN_LOG", rf_log_arg.as_str())]
             } else {
-                vec![native_env[0], ("SLEAN_OFF", "lake-native")]
+                vec![native_env[0], REFERENCE]
             };
             let r = run_in(&d, &lake, args, &env)?;
+            let r = if side == "n" { olean_named(r) } else { r };
             if side == "n" {
                 how = std::fs::read_to_string(&rf_log).unwrap_or_default();
             }
