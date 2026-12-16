@@ -1361,10 +1361,6 @@ pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
 /// Dec 13).
 pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     const CLANG: (&str, &str) = ("SLEAN_TUNE", "precompile=clang");
-    // spec 022 FR16: the tests of simp's candidate rejection run with it on.
-    if id.starts_with("tests/lean/simp/simp_arena_") {
-        return &[("SLEAN_TUNE", "simp-arena=on")];
-    }
     const OLEAN: (&str, &str) = ("SLEAN_OLEAN", "1");
     match (id.starts_with("tests/lake/"), OLEAN_ITEMS.contains(&id)) {
         (true, true) => &[CLANG, OLEAN],

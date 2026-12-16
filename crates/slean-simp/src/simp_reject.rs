@@ -8,8 +8,8 @@
 //! terms that may be proofs or elements of unit-like types, which proof irrelevance and unit eta
 //! equate) it leaves to `isDefEq`.
 //!
-//! `SLEAN_TUNE=simp-arena=shadow` runs it beside `isDefEq` and logs every false rejection
-//! (`SLEAN_LOG=simp-arena`): one is a bug. `=on` skips `isDefEq` for the candidates it rejects.
+//! A rejected candidate skips `isDefEq` (on since full strict Mathlib passes ran it in shadow
+//! mode, beside `isDefEq`, and with it on: 8,713/8,713 modules, no wrong rejection, Dec 16).
 
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Nat;
@@ -27,28 +27,11 @@ slean_core::static_name! {
     N_STRING = "String";
 }
 
-/// `SLEAN_TUNE=simp-arena=…`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
-    Off,
-    Shadow,
-    On,
-}
-
-/// The mode, read once. The walk models v4.36's unifier only: other versions keep it off.
-pub fn mode() -> Mode {
-    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
-    *MODE.get_or_init(|| {
-        let modeled = slean_version::if_else_ge_4_37!({ false } else {
-            slean_version::if_else_ge_4_36!({ true } else { false })
-        });
-        match slean_config::tune::<String>("simp-arena").as_deref() {
-            Some("shadow") if modeled => Mode::Shadow,
-            Some("on") if modeled => Mode::On,
-            _ => Mode::Off,
-        }
-    })
-}
+/// Whether the test runs: the walk models v4.36's unifier only, so other versions unify every
+/// candidate.
+pub const ENABLED: bool = slean_version::if_else_ge_4_37!({ false } else {
+    slean_version::if_else_ge_4_36!({ true } else { false })
+});
 
 /// What the test reads of the context, fixed for one candidate.
 struct Ctx<'a> {
@@ -140,8 +123,8 @@ pub fn rigid_mismatch(
     Ok(Some(()))
 }
 
-/// The state a shadow check rolls back to: the Meta state (caches included) and the name
-/// generator.
+/// The state a walk that does not reject rolls back to: the Meta state (caches included) and the
+/// name generator.
 pub struct Snapshot {
     meta: lean_types::lean::meta::basic::State,
     ngen: lean_types::init::meta_types::NameGenerator,
@@ -152,17 +135,6 @@ pub fn snapshot(m: &mut MetaM<'_>) -> Snapshot {
         meta: m.with_state(|s: &lean_types::lean::meta::basic::State| s.clone()),
         ngen: m.inner().with_state(|s| s.ngen().clone()),
     }
-}
-
-fn ngen_idx(g: &lean_types::init::meta_types::NameGenerator) -> u64 {
-    use lean_types::init::meta_types::NameGeneratorApi as _;
-    g.idx().to_small().unwrap_or(0) as u64
-}
-
-/// The names minted since `s`.
-pub fn minted_since(m: &mut MetaM<'_>, s: &Snapshot) -> u64 {
-    let now = m.inner().with_state(|st| st.ngen().clone());
-    ngen_idx(&now).wrapping_sub(ngen_idx(&s.ngen))
 }
 
 /// Rolls the Meta state and the name generator back to `s`.
@@ -801,60 +773,3 @@ fn mvar_type(m: &mut MetaM<'_>, x: &Expr) -> Option<Expr> {
 /// The heartbeats a skipped unification charges: under what Lean's `isDefEq` allocates for the
 /// rigid mismatches it rejects (spec 001 FR5).
 pub const REJECT_HEARTBEATS: u64 = 4;
-
-/// `=shadow`: after the unifier ran on a rejected candidate from the state before the rejection,
-/// a success, a different number of names minted than the rejection's, or a changed metavariable
-/// context is a wrong rejection, logged (`SLEAN_LOG=simp-arena`).
-#[allow(clippy::too_many_arguments)]
-pub fn check_shadow(
-    m: &mut crate::runtime::SimpM<'_>,
-    thm: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
-    lhs: &Expr,
-    e: &Expr,
-    unified: bool,
-    rejection_minted: u64,
-    before: &Snapshot,
-    hb: u64,
-) {
-    use crate::runtime::*;
-    use lean_types::lean::meta::basic::StateApi as _;
-    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremApi as _;
-    let unifier_minted = minted_since(m.meta_m(), before);
-    let minted = unifier_minted != rejection_minted;
-    let mctx_changed = !m.meta_m().mctx().ptr_eq(before.meta.mctx());
-    let spent = slean_leanobj::abi::heartbeats().saturating_sub(hb);
-    STATS.with(|s| {
-        let mut s = s.borrow_mut();
-        s.min_heartbeats = Some(s.min_heartbeats.map_or(spent, |h| h.min(spent)));
-        if unified || minted || mctx_changed {
-            s.false_rejects += 1;
-        }
-    });
-    if unified || minted || mctx_changed {
-        let name = slean_init::core_data::init::data::to_string::name::name_to_string(
-            crate::simp_theorems::origin_key(thm.origin()),
-            false,
-        );
-        slean_config::logln!(
-            "simp-arena",
-            "false reject: theorem {} unified={unified} minted: unifier {unifier_minted}, rejection {rejection_minted} mctx_changed={mctx_changed} lhs={} e={}",
-            name.as_str(),
-            slean_leanobj::print::dbg_to_string(lhs).as_str(),
-            slean_leanobj::print::dbg_to_string(e).as_str()
-        );
-    }
-}
-
-/// Counts for `SLEAN_LOG=simp-arena`: candidates tested, rejected, and rejected wrongly (shadow).
-#[derive(Default)]
-pub struct Stats {
-    pub tested: u64,
-    pub rejected: u64,
-    pub false_rejects: u64,
-    /// The fewest heartbeats a rejected unification spent (shadow).
-    pub min_heartbeats: Option<u64>,
-}
-
-thread_local! {
-    pub static STATS: std::cell::RefCell<Stats> = std::cell::RefCell::new(Stats::default());
-}

@@ -434,41 +434,21 @@ fn try_theorem_core_go(
         )
     })?;
     // spec 022 FR16: a candidate whose left-hand side provably fails to unify with `e` skips the
-    // unifier (`SLEAN_TUNE=simp-arena=on`), or runs it and checks the rejection (`=shadow`).
-    let arena = crate::simp_reject::mode();
-    let walk = arena != crate::simp_reject::Mode::Off && !m.meta_m().options().has_trace();
-    // `=shadow` measures a rejection's effects, undoes them, and checks that the unifier's
-    // failure has the same. A walk that does not reject leaves no trace, in both modes: the
+    // unifier, its failure's effects made. A walk that does not reject leaves no trace: the
     // unifier runs from the state before it (the walk's `getFunInfo` calls can mint names the
     // unifier never mints, which shifted LCNF's fresh variables in 63 Mathlib modules).
-    let snapshot = walk.then(|| crate::simp_reject::snapshot(m.meta_m()));
-    let rejected = if walk {
-        with_simp_meta_config(m, |m| {
+    if crate::simp_reject::ENABLED && !m.meta_m().options().has_trace() {
+        let snapshot = crate::simp_reject::snapshot(m.meta_m());
+        let rejected = with_simp_meta_config(m, |m| {
             crate::simp_reject::rigid_mismatch(m.meta_m(), lhs, e, xs)
-        })?
-    } else {
-        None
-    };
-    if rejected.is_some() && arena == crate::simp_reject::Mode::On {
-        slean_leanobj::abi::add_heartbeats(crate::simp_reject::REJECT_HEARTBEATS);
-        return Ok(None);
+        })?;
+        if rejected.is_some() {
+            slean_leanobj::abi::add_heartbeats(crate::simp_reject::REJECT_HEARTBEATS);
+            return Ok(None);
+        }
+        crate::simp_reject::restore(m.meta_m(), &snapshot);
     }
-    let shadow = match (rejected, snapshot) {
-        (Some(_), Some(snapshot)) => {
-            let minted = crate::simp_reject::minted_since(m.meta_m(), &snapshot);
-            crate::simp_reject::restore(m.meta_m(), &snapshot);
-            Some((snapshot, minted, slean_leanobj::abi::heartbeats()))
-        }
-        (None, Some(snapshot)) => {
-            crate::simp_reject::restore(m.meta_m(), &snapshot);
-            None
-        }
-        _ => None,
-    };
     let unified = with_simp_meta_config(m, |m| m.meta_m().is_def_eq(lhs.clone(), e.clone()))?;
-    if let Some((snapshot, minted, hb)) = shadow {
-        crate::simp_reject::check_shadow(m, thm, lhs, e, unified, minted, &snapshot, hb);
-    }
     if unified {
         if !synthesize_args(m, thm.origin(), bis, xs)? {
             return Ok(None);

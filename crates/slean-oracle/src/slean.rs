@@ -330,10 +330,9 @@ mod tests {
         let extra = crate::corpus::item_slean_env("tests/lake/tests/precompileLink");
         assert_eq!(extra, &[("SLEAN_TUNE", "precompile=clang")]);
         assert!(crate::corpus::item_slean_env("tests/elab/1234.lean").is_empty());
-        // spec 022 FR16: the tests of simp's candidate rejection run with it on.
-        assert_eq!(
-            crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean"),
-            &[("SLEAN_TUNE", "simp-arena=on")]
+        // spec 022 FR16: simp's candidate rejection is on by default (v4.36).
+        assert!(
+            crate::corpus::item_slean_env("tests/lean/simp/simp_arena_rejects.lean").is_empty()
         );
         // spec 040 FR53: the items asserting `.olean` files also get SLEAN_OLEAN=1.
         assert_eq!(

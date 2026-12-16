@@ -1,7 +1,6 @@
-/-! spec 022 FR16: simp's exact rejection of candidate theorems, under `SLEAN_TUNE=simp-arena=on`
-(the oracle sets it for this file). A candidate the shapes rule out skips the unifier, and every
-output must stay what the unifier's failures leave: rewrites, errors, and the names of
-metavariables minted afterwards. -/
+/-! spec 022 FR16: simp's exact rejection of candidate theorems. A candidate the shapes rule out
+skips the unifier, and every output must stay what the unifier's failures leave: rewrites, errors,
+and the names of metavariables minted afterwards. -/
 
 axiom V : Type
 axiom L : Type
