@@ -104,18 +104,18 @@ struct Assembly {
     stock_free: bool,
 }
 
-/// spec 035 FR4, FR10, DEC-9: how a release from `toolchain` on `platform` is assembled. A Linux or
-/// macOS toolchain that links with slean's own libraries ([`links_are_sleans`]) carries slean's own
-/// core, built from Lean's sources (`xtask slean --library-from-source`), and its release takes
-/// nothing from a stock toolchain; one whose library was not built from source is refused, not
-/// packaged from a stock copy. Any other toolchain's release is a stock copy with slean's files in
-/// it, its C compiler included.
+/// spec 035 FR4, FR10, DEC-9: how a release from `toolchain` on `platform` is assembled. A toolchain
+/// that links with slean's own libraries ([`links_are_sleans`]) carries slean's own core, built from
+/// Lean's sources (`xtask slean --library-from-source`), and its release takes nothing from a stock
+/// toolchain (on Windows, with LLVM-MinGW's C toolchain, FR11; elsewhere with none, the host's);
+/// one whose library was not built from source is refused, not packaged from a stock copy. Any
+/// other toolchain's release is a stock copy with slean's files in it, its C compiler included.
 fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     let sleans = links_are_sleans(toolchain);
     let from_source = toolchain
         .join("lib/lean/.slean-library-from-source")
         .is_file();
-    if platform == Platform::Windows || !sleans {
+    if !sleans {
         return Ok(Assembly {
             bundled_cc: true,
             stock_free: false,
@@ -129,10 +129,82 @@ fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
             toolchain.display()
         ));
     }
+    // Windows bundles LLVM-MinGW's C toolchain (FR11), never a stock copy's.
     Ok(Assembly {
-        bundled_cc: false,
+        bundled_cc: platform == Platform::Windows,
         stock_free: true,
     })
+}
+
+/// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds none of stock Lean's static libraries
+/// ([`crate::shared_lib::STOCK_LIBS`]) and at least one DLL of slean's in `bin` (it exports the
+/// binary's entry point), and that each import library in `lib/lean` has its DLL in `bin`.
+fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
+    let left: Vec<&str> = crate::shared_lib::STOCK_LIBS
+        .iter()
+        .copied()
+        .filter(|l| dir.join(l).symlink_metadata().is_ok())
+        .collect();
+    if !left.is_empty() {
+        return Err(format!(
+            "spec 035 FR10: stock Lean's {} in an archive with no stock toolchain",
+            left.join(", ")
+        ));
+    }
+    let mut dlls = BTreeSet::new();
+    for e in sorted_entries(&dir.join("bin"))? {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.to_ascii_lowercase().ends_with(".dll") && crate::shared_lib::is_sleans(&e.path())? {
+            dlls.insert(name);
+        }
+    }
+    if dlls.is_empty() {
+        return Err("spec 035 FR10: no DLL of slean's in bin".into());
+    }
+    for e in sorted_entries(&dir.join("lib/lean"))? {
+        let name = e.file_name().to_string_lossy().to_string();
+        if let Some(stem) = name.strip_suffix(".dll.a") {
+            if !dlls.contains(&format!("{stem}.dll")) {
+                return Err(format!(
+                    "spec 035 FR10: lib/lean/{name} imports bin/{stem}.dll, which is not slean's"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// spec 035 FR10 (Windows): copies into the release `stage` the toolchain's DLLs that are slean's (each
+/// exports the binary's entry point: `libleanshared.dll`, which holds the code, and the export DLLs
+/// beside it) into `bin`, and its import libraries (`lib/lean/*.dll.a`) into `lib/lean`; returns
+/// how many DLLs. A toolchain with none fails: its release would link nothing.
+fn stage_windows_libs(toolchain: &Path, stage: &Path) -> Result<usize, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let mut dlls = 0;
+    for e in sorted_entries(&toolchain.join("bin"))? {
+        let p = e.path();
+        let dll = p.extension().is_some_and(|x| x.eq_ignore_ascii_case("dll"));
+        if dll && crate::shared_lib::is_sleans(&p)? {
+            let to = stage.join("bin").join(e.file_name());
+            let _ = std::fs::remove_file(&to);
+            std::fs::copy(&p, &to).map_err(|e| io(&p, e))?;
+            dlls += 1;
+        }
+    }
+    if dlls == 0 {
+        return Err(format!(
+            "spec 035 FR10: {} holds no DLL of slean's in bin",
+            toolchain.display()
+        ));
+    }
+    for e in sorted_entries(&toolchain.join("lib/lean"))? {
+        if e.file_name().to_string_lossy().ends_with(".dll.a") {
+            let to = stage.join("lib/lean").join(e.file_name());
+            let _ = std::fs::remove_file(&to);
+            std::fs::copy(e.path(), &to).map_err(|err| io(&e.path(), err))?;
+        }
+    }
+    Ok(dlls)
 }
 
 /// spec 035 FR4, DEC-9: [`bundles_c_compiler`] as predicted before a toolchain is built; once it is,
@@ -764,9 +836,9 @@ fn build(args: &Args) -> Result<(), String> {
         let rt = default_version.then_some(rt.as_path());
         crate::shared_lib::replace_stock_libs(&stage, &shared, rt)?;
     } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
-        // spec 035 FR11: copy slean's static runtime and LLVM-MinGW's `libntdll.a` and
-        // `libsynchronization.a` so the Windows release archive links native executables with
-        // zero Visual Studio installation.
+        // spec 035 FR11: slean's static runtime, so that the Windows release links native executables
+        // with no Visual Studio installation (LLVM-MinGW's `libntdll.a` and `libsynchronization.a`
+        // come with its C toolchain, below).
         let rt_src = toolchain
             .join("lib/lean")
             .join(crate::shared_lib::RT_STATIC);
@@ -782,16 +854,12 @@ fn build(args: &Args) -> Result<(), String> {
             stage.join("lib/lean").join(crate::shared_lib::RT_STATIC),
         )
         .map_err(|e| format!("{}: {e}", rt_src.display()))?;
-        for lib in ["libntdll.a", "libsynchronization.a"] {
-            let src = toolchain.join("lib").join(lib);
-            if !src.is_file() {
-                return Err(format!(
-                    "spec 035 FR11: {} lacks lib/{lib}: rebuild it",
-                    toolchain.display()
-                ));
-            }
-            std::fs::copy(&src, stage.join("lib").join(lib))
-                .map_err(|e| format!("{}: {e}", src.display()))?;
+        // spec 035 FR10 (Windows): a toolchain of slean's own libraries gives the release its DLLs (in
+        // `bin`, where Lake finds them) and their import libraries (in `lib/lean`): every DLL of the
+        // toolchain that is slean's (it exports the binary's entry point), and every import library.
+        if stock_free {
+            let n = stage_windows_libs(&toolchain, &stage)?;
+            eprintln!("release: slean's {n} DLLs and their import libraries (spec 035 FR10)");
         }
     }
     for r in [util::BUILD_STAMP, "slean-profile.txt"] {
@@ -1002,12 +1070,10 @@ fn build_toolchain(
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
-    // spec 035 FR4, DEC-9: the default Lean version's Linux and macOS releases carry the library
-    // slean builds from Lean's sources, and so take nothing from a stock toolchain.
-    if !bundles_c_compiler(
-        lean,
-        Platform::host().ok_or("release build: this machine has no elan target")?,
-    ) {
+    // spec 035 FR4, DEC-9: the default Lean version's releases carry the library slean builds from
+    // Lean's sources (on Windows too, where it is the release's once its toolchain links with
+    // slean's own DLLs, FR10), and so take nothing from a stock toolchain.
+    if lean == LEAN_VERSION {
         cmd.arg("--library-from-source");
     }
     if let Some(s) = stock {
@@ -1866,6 +1932,11 @@ fn check_unpacked_with(
             .as_bool()
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
     )?;
+    // spec 035 FR10 (Windows): an archive assembled with no stock toolchain links with slean's own
+    // DLLs alone: none of stock Lean's static libraries, and a DLL of slean's in `bin`.
+    if platform == Platform::Windows && m["stock"].is_null() {
+        windows_libs_are_sleans(dir)?;
+    }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
         || m["lean_version"] != tag.lean.as_str()
@@ -4195,10 +4266,35 @@ mod tests {
     /// never the toolchain's mirror of a release (`clang`).
     /// spec 035 FR4, FR10: a toolchain links with slean's own libraries when it has slean's static
     /// runtime and none of stock Lean's; a Linux or macOS release from it bundles no C compiler.
-    /// spec 035 FR4, FR10, DEC-9: a Linux or macOS toolchain linking with slean's own libraries and
-    /// carrying a library slean built from source is released with no stock toolchain and no bundled C
-    /// compiler; without that library it is refused (never packaged from a stock copy); a toolchain
-    /// linking stock Lean's libraries, and a Windows one, bundle a compiler in a stock copy.
+    /// spec 035 FR10 (Windows): a release stages the toolchain's DLLs that are slean's and its import
+    /// libraries; a toolchain with no DLL of slean's fails, and verify refuses an archive with no stock
+    /// toolchain that has no DLL of slean's or still holds a stock static library.
+    #[test]
+    fn a_windows_release_stages_sleans_dlls_and_import_libraries() {
+        let base = std::env::temp_dir().join(format!("slean-win-libs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (tc, stage) = (base.join("tc"), base.join("stage"));
+        for d in ["bin", "lib/lean"] {
+            std::fs::create_dir_all(tc.join(d)).unwrap();
+            std::fs::create_dir_all(stage.join(d)).unwrap();
+        }
+        assert!(stage_windows_libs(&tc, &stage).is_err(), "no DLL");
+        // Not an object file: not slean's, so not staged.
+        std::fs::write(tc.join("bin/zlib1.dll"), b"MZ").unwrap();
+        std::fs::write(tc.join("lib/lean/libleanshared.dll.a"), b"!<arch>\n").unwrap();
+        std::fs::write(tc.join("lib/lean/libslean_rt_static.a"), b"!<arch>\n").unwrap();
+        assert!(
+            stage_windows_libs(&tc, &stage).is_err(),
+            "no DLL of slean's"
+        );
+        assert!(!stage.join("bin/zlib1.dll").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 035 FR4, FR10, DEC-9: a toolchain linking with slean's own libraries and carrying a library
+    /// slean built from source is released with no stock toolchain (and no bundled C compiler but on
+    /// Windows, LLVM-MinGW's); without that library it is refused (never packaged from a stock copy);
+    /// a toolchain linking stock Lean's libraries is a stock copy with its compiler.
     #[test]
     fn a_release_takes_nothing_from_stock_where_its_toolchain_is_sleans_alone() {
         let tc = std::env::temp_dir().join(format!("slean-assembly-{}", std::process::id()));
@@ -4233,7 +4329,19 @@ mod tests {
         ] {
             assert_eq!(assembly(&tc, p).unwrap(), free, "{p:?}");
         }
-        assert_eq!(assembly(&tc, Platform::Windows).unwrap(), copy);
+        // Windows: nothing from stock either, with LLVM-MinGW's C toolchain bundled (FR11).
+        assert_eq!(
+            assembly(&tc, Platform::Windows).unwrap(),
+            Assembly {
+                bundled_cc: true,
+                stock_free: true,
+            }
+        );
+        // A toolchain still linking stock Lean's libraries is a stock copy on every platform.
+        std::fs::write(tc.join("lib/lean/libleanrt.a"), b"!<arch>\n").unwrap();
+        for p in Platform::ALL {
+            assert_eq!(assembly(&tc, p).unwrap(), copy, "{p:?}");
+        }
         let _ = std::fs::remove_dir_all(&tc);
     }
 

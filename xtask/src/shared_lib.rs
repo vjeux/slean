@@ -450,6 +450,15 @@ pub fn is_sleans(path: &Path) -> Result<bool, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let cache = object::read::ReadCache::new(file);
     let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+    // A Windows DLL's exports are its export table's (spec 035 FR10 on Windows: each of slean's DLLs
+    // exports the entry point, the export DLLs as a forwarder).
+    if f.format() == object::BinaryFormat::Pe {
+        let mut exports = f
+            .exports()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        return Ok(exports
+            .any(|e| e.is_ok_and(|e| e.name() == object::NameOrOrdinal::Name(ENTRY.as_bytes()))));
+    }
     // A Mach-O library's exports are in its symbol table, named with a leading underscore.
     if f.format() == object::BinaryFormat::MachO {
         let entry = format!("_{ENTRY}");
