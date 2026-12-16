@@ -33,8 +33,6 @@ mod init_data_string_iterate;
 pub use init_data_string_iterate::*;
 mod init_grind_ac;
 pub use init_grind_ac::*;
-mod init_grind_config;
-pub use init_grind_config::*;
 mod init_grind_ordered_linarith;
 pub use init_grind_ordered_linarith::*;
 mod init_grind_ring_commsolver;
