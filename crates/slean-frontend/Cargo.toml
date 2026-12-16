@@ -46,3 +46,7 @@ lean-calls = { path = "../lean-calls" }
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../slean-rt", features = ["abi"] }
+
+[features]
+# slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).
+slean-runtime = []

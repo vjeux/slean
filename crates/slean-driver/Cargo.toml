@@ -88,6 +88,7 @@ slean-runtime = [
     "slean-leanexport/slean-runtime",
     "slean-leanchecker/slean-runtime",
     "slean-leanir/slean-runtime",
+    "slean-frontend/slean-runtime",
 ]
 # Function coverage hooks for Lean's C compiled with -fsanitize-coverage (`cargo xtask slean
 # --coverage`): the oracle maps tests to the code they reach.

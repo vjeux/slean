@@ -6,7 +6,11 @@
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_leanir_linked)");
     println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
-    if std::env::var_os("SLEAN_INTERNAL_LINK_ARGS").is_some() {
+    // spec 002 FR28/FR29: as slean-frontend's `slean_linked`.
+    if std::env::var_os("SLEAN_INTERNAL_LINK_ARGS").is_some()
+        || (std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_some()
+            && std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows"))
+    {
         println!("cargo::rustc-cfg=slean_leanir_linked");
     }
 }

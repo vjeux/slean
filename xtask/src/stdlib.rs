@@ -1316,6 +1316,8 @@ fn write_pure_rust_link_args(
             .collect();
         let ld = out.join("noop-initializers.ld");
         write_if_changed(&ld, &script)?;
+        // The no-op lives in slean-rt-core's rlib, which nothing else references by that name.
+        lines.push("-Wl,-u,slean_noop_module_initializer".into());
         lines.push(ld.display().to_string());
     }
     let link_file = out.join("link-args.txt");

@@ -34,7 +34,7 @@ slean-meta = { path = "../slean-meta" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli` and `lake`.
-slean-runtime = ["slean-rt/lean-lib"]
+slean-runtime = ["slean-rt/lean-lib", "slean-frontend/slean-runtime"]
 # Function coverage hooks (`cargo xtask slean --coverage`), as for `slean-cli` and `lake`.
 coverage = ["dep:slean-coverage"]
 # slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`).
