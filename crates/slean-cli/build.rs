@@ -6,6 +6,26 @@
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
     println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
+    println!("cargo::rerun-if-env-changed=CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER");
+    println!("cargo::rerun-if-env-changed=CC_x86_64_pc_windows_gnullvm");
+    // spec 035 FR11: on Windows gnullvm with an external LLVM-MinGW toolchain, put its
+    // `x86_64-w64-mingw32/lib` ahead of rustc's bundled mingw libs so `crt2.o` and `libmingw32.a`
+    // come from the same mingw-w64 release (matching `__xp_a`/`__xp_z` CRT markers).
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
+        && let Some(cc) = std::env::var_os("CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER")
+            .or_else(|| std::env::var_os("CC_x86_64_pc_windows_gnullvm"))
+    {
+        let p = std::path::Path::new(&cc);
+        if let Some(lib) = p
+            .parent()
+            .and_then(|b| b.parent())
+            .map(|root| root.join("x86_64-w64-mingw32/lib"))
+            .filter(|d| d.join("libmingw32.a").is_file())
+        {
+            println!("cargo::rustc-link-search=native={}", lib.display());
+        }
+    }
     // `ported.txt` (next to the link arguments): the modules of Lean's implementation and
     // whether a Rust port replaces each, for `slean --slean-ported`.
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("ported.txt");

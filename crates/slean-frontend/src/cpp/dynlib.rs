@@ -3,9 +3,12 @@
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
 use slean_rt::lean::*;
-use std::ffi::{CStr, c_char, c_int, c_void};
+#[cfg(unix)]
+use std::ffi::c_int;
+use std::ffi::{CStr, c_char, c_void};
 use std::sync::OnceLock;
 
+#[cfg(unix)]
 unsafe extern "C" {
     fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
@@ -13,19 +16,37 @@ unsafe extern "C" {
     fn dlerror() -> *mut c_char;
 }
 
+#[cfg(windows)]
+unsafe extern "system" {
+    fn LoadLibraryA(lpLibFileName: *const c_char) -> *mut c_void;
+    fn GetModuleHandleA(lpModuleName: *const c_char) -> *mut c_void;
+    fn GetProcAddress(hModule: *mut c_void, lpProcName: *const c_char) -> *mut c_void;
+    fn FreeLibrary(hLibModule: *mut c_void) -> i32;
+    fn GetLastError() -> u32;
+}
+
 unsafe extern "C-unwind" {
     /// `IO.userError`'s export (`src/Init/System/IOError.lean`): consumes the message.
     pub(crate) fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean_object;
 }
 
+#[cfg(unix)]
 const RTLD_LAZY: c_int = 0x1;
+#[cfg(unix)]
 const RTLD_GLOBAL: c_int = 0x100;
 
 unsafe extern "C-unwind" fn dynlib_finalizer(h: *mut c_void) {
     // There is no sensible way to handle errors here (the same decision as Rust's libloading).
-    // SAFETY: `h` is the handle `dlopen` returned for this external object, closed once, when
-    // Lean frees the object.
-    unsafe { dlclose(h) };
+    // SAFETY: `h` is the handle returned for this external object, closed once when Lean frees
+    // the object (skipping the current process handle on Windows, which must not be freed).
+    unsafe {
+        #[cfg(unix)]
+        dlclose(h);
+        #[cfg(windows)]
+        if !h.is_null() && h != GetModuleHandleA(std::ptr::null()) {
+            FreeLibrary(h);
+        }
+    };
 }
 
 unsafe extern "C-unwind" fn noop_foreach(_val: *mut c_void, _fn: *mut lean_object) {}
@@ -54,14 +75,22 @@ fn io_error(msg: &str) -> *mut lean_object {
 }
 
 fn last_dl_error() -> String {
-    // SAFETY: `dlerror` returns null or a NUL-terminated message valid until the next dl call on
-    // this thread, which is copied before any.
-    let e = unsafe { dlerror() };
-    if e.is_null() {
-        String::new()
-    } else {
-        // SAFETY: as above.
-        unsafe { CStr::from_ptr(e) }.to_string_lossy().into_owned()
+    // SAFETY: `dlerror` (Unix) returns null or a NUL-terminated message valid until the next dl
+    // call on this thread, copied before any; `GetLastError` (Windows) returns the thread's code.
+    unsafe {
+        #[cfg(unix)]
+        {
+            let e = dlerror();
+            if e.is_null() {
+                String::new()
+            } else {
+                CStr::from_ptr(e).to_string_lossy().into_owned()
+            }
+        }
+        #[cfg(windows)]
+        {
+            format!("Windows error {}", GetLastError())
+        }
     }
 }
 
@@ -128,10 +157,18 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             if let Some(package) = own_library_package(&name) {
                 slean_ir::abi::reveal_package(&package);
             }
-            dlopen(std::ptr::null(), RTLD_LAZY | RTLD_GLOBAL)
+            #[cfg(unix)]
+            let handle = dlopen(std::ptr::null(), RTLD_LAZY | RTLD_GLOBAL);
+            #[cfg(windows)]
+            let handle = GetModuleHandleA(std::ptr::null());
+            handle
         } else {
             prepare(CStr::from_ptr(file));
-            dlopen(file, RTLD_LAZY | RTLD_GLOBAL)
+            #[cfg(unix)]
+            let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
+            #[cfg(windows)]
+            let handle = LoadLibraryA(file);
+            handle
         }
     };
     if h.is_null() {
@@ -152,15 +189,30 @@ pub unsafe extern "C" fn lean_dynlib_get(
     // SAFETY: `dynlib` is a borrowed external object of the library class (its data is the
     // handle), `name` a borrowed NUL-terminated Lean string; the result is a new `Option`.
     unsafe {
-        // A valid symbol's address can be NULL: `dlerror` tells failures apart.
-        dlerror();
-        let sym = dlsym(
-            lean_get_external_data(dynlib),
-            lean_string_cstr(name) as *const c_char,
-        );
-        if !dlerror().is_null() {
-            return lean_box(0);
-        }
+        let handle = lean_get_external_data(dynlib);
+        let sym_name = lean_string_cstr(name) as *const c_char;
+        #[cfg(unix)]
+        let sym = {
+            // A valid symbol's address can be NULL: `dlerror` tells failures apart.
+            dlerror();
+            let sym = dlsym(handle, sym_name);
+            if !dlerror().is_null() {
+                return lean_box(0);
+            }
+            sym
+        };
+        #[cfg(windows)]
+        let sym = {
+            let sym = if handle == GetModuleHandleA(std::ptr::null()) {
+                slean_rt::os::lookup_process_symbol(CStr::from_ptr(sym_name))
+            } else {
+                GetProcAddress(handle, sym_name)
+            };
+            if sym.is_null() {
+                return lean_box(0);
+            }
+            sym
+        };
         let r = lean_alloc_ctor(1, 1, 0);
         lean_ctor_set(r, 0, lean_alloc_external(classes().1, sym));
         r
