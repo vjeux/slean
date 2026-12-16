@@ -2012,10 +2012,17 @@ pub fn finalize_persistent_extensions_loop(
     } else {
         None
     };
+    // spec 011 FR30: the extensions another import closure's modules registered keep their initial
+    // states here
+    let outside = crate::environment::defined_outside(crate::environment::header(&env).modules());
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
             return Ok(env);
+        }
+        if outside(i) {
+            i += 1;
+            continue;
         }
         let descr = descrs.get(i).expect("checked in range").clone();
         let ext = descr.to_env_extension().clone();

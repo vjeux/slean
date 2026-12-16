@@ -1,5 +1,5 @@
 //! `cargo xtask ide-smoke`: a new user's first hour with the toolchain, end to end, in seconds
-//! (spec 004 FR29). Three parts run at once:
+//! (spec 004 FR29). Its parts run at once:
 //! - an editor's session with the language server (`lean --server`): `initialize`, `didOpen`
 //!   and its diagnostics, three proof edits (`didChange`) and theirs, `hover`, `definition`,
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
@@ -9,7 +9,10 @@
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
 //!   elaborates them for `allTactics` and `infotree`, its answers the uncached REPL's;
 //! - Lake's day-1 commands in a new package: `lake new`, `lake build`, `lake exe`, `lake test`,
-//!   `lake clean` and `lake env lean --version`.
+//!   `lake clean` and `lake env lean --version`;
+//! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
+//!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
+//!   writes the first environment's module data.
 //!
 //! None needs Mathlib or the network, so it runs in gates and CI.
 
@@ -29,7 +32,9 @@ pub const USAGE: &str =
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
-      uncached one (spec 038 FR6). Each step must finish within SECS (default 60). Fails on any
+      uncached one (spec 038 FR6), and a program importing three closures in one process, the
+      first environment made before the second's extension was registered (spec 011 FR30).
+      Each step must finish within SECS (default 60). Fails on any
       failed step. BIN defaults to target/slean-toolchain/bin/lean; the scratch directory is
       removed unless --keep.
 ";
@@ -715,10 +720,117 @@ fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     steps
 }
 
+/// A module whose initializer registers a persistent environment extension.
+const EXT_MODULE: &str = "import Lean.EnvExtension
+open Lean
+initialize smokeExt : SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun a n => a.push n
+    addImportedFn := fun as => as.foldl (· ++ ·) #[]
+  }
+";
+
+/// A program importing three closures in one process: `Init.Prelude`, the extension's module (its
+/// initializer registering the extension), `Init.Prelude` again; it writes the first
+/// environment's module data, made before the extension was registered, which reads every
+/// extension's state.
+const EXT_MAIN: &str = "import Lean.Environment
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\") [args.getD 1 \"\"]
+  enableInitializersExecution
+  let env1 ← importModules #[{module := `Init.Prelude}] {} (loadExts := true)
+  enableInitializersExecution
+  let env2 ← importModules #[{module := `SmokeExt}] {} (loadExts := true)
+  let data ← mkModuleData env1
+  enableInitializersExecution
+  let env3 ← importModules #[{module := `Init.Prelude}] {} (loadExts := true)
+  IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
+";
+
+/// spec 011 FR30: several import closures in one process. A module whose initializer registers
+/// an extension, compiled, then a program importing `Init.Prelude`, that module and
+/// `Init.Prelude` again, which writes the first environment's module data: an environment made
+/// before an extension was registered reads its initial state (stock Lean: `invalid environment
+/// extension has been accessed`, then a crash).
+fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let out = dir.join("out");
+    let sysroot = bin
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    // `lean ARGS` in `dir`, the scratch modules on the search path: its output
+    let lean = |args: &[&str]| -> Result<String, String> {
+        let mut cmd = Command::new(bin);
+        cmd.args(args)
+            .current_dir(dir)
+            .env("LEAN_PATH", &out)
+            .env_remove("LEAN_SYSROOT");
+        let o = output_within(cmd, timeout).map_err(|e| format!("lean {}: {e}", args.join(" ")))?;
+        let text = String::from_utf8_lossy(&o.stdout).into_owned();
+        let err = String::from_utf8_lossy(&o.stderr);
+        if o.status.success() && !err.contains("PANIC") {
+            Ok(text)
+        } else {
+            Err(format!(
+                "lean {}: {}\n{text}{err}",
+                args.join(" "),
+                o.status
+            ))
+        }
+    };
+    let ok = step(&mut steps, "env: an extension's module", || {
+        std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("SmokeExt.lean"), EXT_MODULE).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("Main.lean"), EXT_MAIN).map_err(|e| e.to_string())?;
+        lean(&["-o", "out/SmokeExt.olean", "SmokeExt.lean"])?;
+        Ok("compiled".into())
+    });
+    if !ok {
+        return steps;
+    }
+    step(&mut steps, "env: three closures, one process", || {
+        let text = lean(&[
+            "--run",
+            "Main.lean",
+            &sysroot.to_string_lossy(),
+            &out.to_string_lossy(),
+        ])?;
+        if text.trim() != "1 0 1 true" {
+            return Err(format!("expected `1 0 1 true`, got:\n{text}"));
+        }
+        Ok("an environment made before an extension was registered reads its initial state".into())
+    });
+    steps
+}
+
 fn with_test_driver(lakefile: &str, exe: &str) -> String {
     match lakefile.split_once('\n') {
         Some((first, rest)) => format!("{first}\ntestDriver = \"{exe}\"\n{rest}"),
         None => format!("{lakefile}\ntestDriver = \"{exe}\"\n"),
+    }
+}
+
+/// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed).
+fn output_within(mut cmd: Command, timeout: Duration) -> Result<std::process::Output, String> {
+    let mut child = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", cmd.get_program().to_string_lossy()))?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            return child.wait_with_output().map_err(|e| e.to_string());
+        }
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            return Err(format!("over {} s", timeout.as_secs()));
+        }
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -736,42 +848,24 @@ fn lake_workflow(lake: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     );
     // `lake ARGS` in `cwd`, with the toolchain's tools first on the path: its output.
     let run = |cwd: &Path, args: &[&str]| -> Result<String, String> {
-        let mut child = Command::new(lake)
-            .args(args)
+        let mut cmd = Command::new(lake);
+        cmd.args(args)
             .current_dir(cwd)
             .env("PATH", &path)
             .env_remove("LEAN_SYSROOT")
             .env_remove("LEAN_PATH")
-            .env_remove("ELAN_TOOLCHAIN")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("{}: {e}", lake.display()))?;
-        let deadline = Instant::now() + timeout;
-        loop {
-            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                let out = child.wait_with_output().map_err(|e| e.to_string())?;
-                let text = format!(
-                    "{}{}",
-                    String::from_utf8_lossy(&out.stdout),
-                    String::from_utf8_lossy(&out.stderr)
-                );
-                return if status.success() {
-                    Ok(text)
-                } else {
-                    Err(format!("lake {}: {status}\n{text}", args.join(" ")))
-                };
-            }
-            if Instant::now() > deadline {
-                let _ = child.kill();
-                return Err(format!(
-                    "lake {}: over {} s",
-                    args.join(" "),
-                    timeout.as_secs()
-                ));
-            }
-            std::thread::sleep(Duration::from_millis(20));
+            .env_remove("ELAN_TOOLCHAIN");
+        let out =
+            output_within(cmd, timeout).map_err(|e| format!("lake {}: {e}", args.join(" ")))?;
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if out.status.success() {
+            Ok(text)
+        } else {
+            Err(format!("lake {}: {}\n{text}", args.join(" "), out.status))
         }
     };
     let pkg = dir.join("smoke");
@@ -845,11 +939,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-ide-smoke-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let started = Instant::now();
-    let (lsp_dir, lake_dir, cache_dir, gc_dir) = (
+    let (lsp_dir, lake_dir, cache_dir, gc_dir, env_dir) = (
         scratch.join("lsp"),
         scratch.join("lake"),
         scratch.join("cache"),
         scratch.join("gc"),
+        scratch.join("env"),
     );
     let lsp_bin = bin.clone();
     let lsp = std::thread::spawn(move || lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
@@ -857,6 +952,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();
     let gc = std::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
+    let env_bin = bin.clone();
+    let env = std::thread::spawn(move || env_session(&env_bin, &env_dir, timeout));
     let lake_steps = lake_workflow(&lake, &lake_dir, timeout);
     let mut lsp_steps = lsp
         .join()
@@ -867,6 +964,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map_err(|_| "the proof-term cache part panicked")?,
     );
     lsp_steps.extend(gc.join().map_err(|_| "the cache budget part panicked")?);
+    lsp_steps.extend(
+        env.join()
+            .map_err(|_| "the import closures part panicked")?,
+    );
     let mut failed = 0;
     for s in lsp_steps.iter().chain(&lake_steps) {
         let (mark, what) = match &s.outcome {
