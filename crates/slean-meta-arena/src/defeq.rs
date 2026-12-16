@@ -2,11 +2,11 @@
 //! tries, Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean`; Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0) on `slean-term` terms, assigning the native metavariable context.
 //!
-//! A question without metavariables is the slean-term checker's (its verdict is the one Meta's
-//! would give: definitional equality under the same transparency and configuration); with them
-//! the steps are Meta's, in Meta's order, so that the assignments are Meta's. A step outside the
-//! subset (instance synthesis, unification hints, postponed universe constraints, auxiliary
-//! metavariables, delayed assignments) declines.
+//! The steps are Meta's, in Meta's order, with or without metavariables: the verdicts and the
+//! assignments are Meta's (the kernel's definitional equality differs, e.g. it does not raise
+//! the transparency for implicit arguments). A step outside the subset (instance synthesis,
+//! unification hints, postponed universe constraints, auxiliary metavariables, delayed
+//! assignments) declines.
 
 use crate::assign::{
     foreign_index, has_loose_bvar, head_beta, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar,
@@ -135,10 +135,6 @@ fn whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     chk.whnf_core(e, false, false)
 }
 
-fn has_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    chk.st.expr(e).has_mvar()
-}
-
 fn has_expr_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
     chk.st.expr(e).has_expr_mvar()
 }
@@ -200,20 +196,6 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 }
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    if !has_mvar(chk, t) && !has_mvar(chk, s) {
-        // No metavariable: nothing to assign, the checker's verdict. One the checker declines
-        // (a metavariable in the local context decides it) takes Meta's steps below.
-        match chk.is_def_eq(t, s) {
-            Ok(r) => {
-                if !r && C::may_unify_by_hint(chk, t, s) {
-                    return decline("isDefEq: a unification hint may apply");
-                }
-                return Ok(r);
-            }
-            Err(e) if e.failure == slean_kernel::Failure::Decline => {}
-            Err(e) => return Err(e),
-        }
-    }
     when_undef!(is_def_eq_quick(chk, t, s)?);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
     let t2 = whnf_core_at_def_eq(chk, t)?;

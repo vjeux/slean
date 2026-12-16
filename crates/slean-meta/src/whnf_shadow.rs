@@ -2067,6 +2067,62 @@ fn eq_mod_mdata(st: &Local<'_>, a: ExprId, b: ExprId) -> bool {
     true
 }
 
+/// The first subterms where `a` and `b` differ (metadata maps aside), shown with their kinds.
+fn first_diff(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> String {
+    let mut stack = vec![(a, b)];
+    while let Some((a, b)) = stack.pop() {
+        if a == b {
+            continue;
+        }
+        match (chk.st.expr_view(a), chk.st.expr_view(b)) {
+            (TExprView::MData(_, x), TExprView::MData(_, y)) => stack.push((x, y)),
+            (TExprView::App(f, x), TExprView::App(g, y)) => {
+                stack.push((x, y));
+                stack.push((f, g));
+            }
+            (TExprView::Lam(n, t, x, bi), TExprView::Lam(m, u, y, bj))
+            | (TExprView::Pi(n, t, x, bi), TExprView::Pi(m, u, y, bj))
+                if n == m && bi == bj =>
+            {
+                stack.push((x, y));
+                stack.push((t, u));
+            }
+            (TExprView::Let(n, t, v, x, d), TExprView::Let(m, u, w, y, e)) if n == m && d == e => {
+                stack.push((x, y));
+                stack.push((v, w));
+                stack.push((t, u));
+            }
+            (TExprView::Proj(s, i, x), TExprView::Proj(r, j, y)) if s == r && i == j => {
+                stack.push((x, y))
+            }
+            (va, vb) => {
+                let kind = |v: &TExprView| match v {
+                    TExprView::BVar(_) => "bvar",
+                    TExprView::FVar(_) => "fvar",
+                    TExprView::MVar(_) => "mvar",
+                    TExprView::Sort(_) => "sort",
+                    TExprView::Const(..) => "const",
+                    TExprView::App(..) => "app",
+                    TExprView::Lam(..) => "lam",
+                    TExprView::Pi(..) => "pi",
+                    TExprView::Let(..) => "let",
+                    TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => "lit",
+                    TExprView::MData(..) => "mdata",
+                    TExprView::Proj(..) => "proj",
+                };
+                return format!(
+                    "{} [{}] vs {} [{}]",
+                    clip(chk.pp(a)),
+                    kind(&va),
+                    clip(chk.pp(b)),
+                    kind(&vb)
+                );
+            }
+        }
+    }
+    "none".to_string()
+}
+
 /// At most 400 characters of `s`.
 fn clip(mut s: String) -> String {
     if s.len() > 400 {
@@ -2582,8 +2638,12 @@ fn assignment_differs(
                 let show = |chk: &slean_kernel::Checker<'_, MetaCtx>, x: Option<ExprId>| {
                     x.map_or_else(|| "unassigned".to_string(), |x| clip(chk.pp(x)))
                 };
+                let at = match (r, n) {
+                    (Some(r), Some(n)) => format!(" | FIRST DIFF {}", first_diff(chk, r, n)),
+                    _ => String::new(),
+                };
                 return Some(format!(
-                    "{}: REAL {} | NATIVE {}",
+                    "{}: REAL {} | NATIVE {}{at}",
                     chk.pp(*term),
                     show(chk, r),
                     show(chk, n)
