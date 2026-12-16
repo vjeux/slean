@@ -3438,7 +3438,7 @@ mod tests {
             lean,
             "src/lean/Init.lean",
             "lib/lean/libLean.a",
-            "lib/lean/libcadical.a",
+            "lib/lean/libInit.a",
         ] {
             std::fs::create_dir_all(base.join(f).parent().unwrap()).unwrap();
             std::fs::write(base.join(f), b"").unwrap();
