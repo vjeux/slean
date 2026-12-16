@@ -687,6 +687,9 @@ pub(crate) struct Vk<
     region_from: usize,
     region_kept: u32,
     undo: Vec<region::Undo>,
+    /// Whether a `whnf_core_cheap` under way left a projection's structure in `whnf_core` (spec
+    /// 014 FR37): its result is then not the full one, and not memoized.
+    proj_left: bool,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
     /// What the session's rollbacks forgot that a later check could ask for again (spec 014
@@ -1038,6 +1041,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             region_from: region::region_from(),
             region_kept: 0,
             undo: Vec::new(),
+            proj_left: false,
             region_rollbacks: 0,
             region_freed: 0,
             forgotten: Vec::new(),
