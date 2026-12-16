@@ -314,7 +314,8 @@ pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
 
 /// `String.Pos.Raw.extract s b e` (`lean_string_utf8_extract`): empty unless `b` starts a
 /// character before `e` and the end; an `e` inside a character or past the end extracts to the
-/// end.
+/// end. Also `String.extract`'s (`lean_string_utf8_extract_fast`), whose positions are valid: they
+/// pass these checks, and the bytes between them are the result.
 pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
     let str = s.as_bytes();
     let sz = str.len();
@@ -327,14 +328,6 @@ pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
         e = sz;
     }
     from_valid(&str[b..e])
-}
-
-/// `String.extract` on valid positions (`lean_string_utf8_extract_fast`).
-pub fn utf8_extract_fast(s: &LString, b: usize, e: usize) -> LString {
-    if b >= e {
-        return LString::new("");
-    }
-    from_valid(&s.as_bytes()[b..e])
 }
 
 /// `String.Pos.Raw.set s i c` (`lean_string_utf8_set`): unchanged at an invalid position.
@@ -428,12 +421,6 @@ pub fn utf8_get_opt_obj(s: &LString, i: &Nat) -> lean_types::Option<lean_types::
 pub fn mk_list(cs: lean_types::List<lean_types::Boxed<u32>>) -> LString {
     use lean_types::prelude::*;
     mk(cs.iter().map(|c| c.get()))
-}
-
-/// [`utf8_extract_fast`] with the byte positions as Lean passes them (scalars: they are valid
-/// positions of `s`).
-pub fn utf8_extract_fast_nat(s: &LString, b: &Nat, e: &Nat) -> LString {
-    utf8_extract_fast(s, in_memory(b), in_memory(e))
 }
 
 /// A position of a string in memory, which is always a scalar.

@@ -50,7 +50,7 @@ fn a_big_numeral_is_decoded_in_linear_time() {
         BIG_NUMERAL,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -396,7 +396,7 @@ fn a_definition_value_is_decoded_when_a_check_unfolds_it() {
         LAZY_VALUES,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -439,7 +439,7 @@ fn a_checks_own_terms_go_with_it() {
         OWN_TERMS,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),
@@ -570,8 +570,13 @@ fn structures_over_the_files_own_constants_are_not_rejected() {
                 &path,
                 &[
                     (
-                        "SLEAN_OFF",
-                        if par == "0" { "par-kernel" } else { "" }.into(),
+                        "SLEAN_TUNE",
+                        if par == "0" {
+                            "par-kernel-workers=0"
+                        } else {
+                            ""
+                        }
+                        .into(),
                     ),
                     (
                         "SLEAN_LOG",
@@ -666,7 +671,7 @@ fn a_check_loads_only_the_constants_it_needs() {
         LAZY,
         &[
             // Every check on this thread, none stood in for by a speculation (spec 013 FR9).
-            ("SLEAN_OFF", "par-kernel".into()),
+            ("SLEAN_TUNE", "par-kernel-workers=0".into()),
             (
                 "SLEAN_LOG",
                 format!("fast-kernel={0},fast-kernel-all={0}", log.display()),

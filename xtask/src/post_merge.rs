@@ -1264,7 +1264,11 @@ pub const PERF_ITEMS: &[&str] = &[
 /// G). Import images off too: a new binary's first runs build its image, so a run's count depended on
 /// whether the image had been saved yet (kernel perf, Dec 15: core/structural read 84, then 77, then
 /// 68.5 G on one build; the cycle at 8a044f27 flagged +6.5%). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_OFF=par-kernel", "SLEAN_IMAGES=0"];
+pub const PERF_ENV: &[&str] = &[
+    "SLEAN_JIT=0",
+    "SLEAN_TUNE=par-kernel-workers=0",
+    "SLEAN_IMAGES=0",
+];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -1742,7 +1746,11 @@ mod tests {
     fn perf_baselines_are_kept_per_environment() {
         assert_eq!(
             super::PERF_ENV,
-            ["SLEAN_JIT=0", "SLEAN_OFF=par-kernel", "SLEAN_IMAGES=0"]
+            [
+                "SLEAN_JIT=0",
+                "SLEAN_TUNE=par-kernel-workers=0",
+                "SLEAN_IMAGES=0"
+            ]
         );
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");

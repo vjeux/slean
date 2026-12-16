@@ -285,14 +285,6 @@ pub const OFF_FEATURES: &[Entry] = &[
         "whnf-memo",
         "The replay memo of `whnf` on terms with free variables and no metavariables, without a heartbeat limit (spec 027 FR12).",
     ),
-    e(
-        "par-kernel",
-        "Speculative kernel checks: a declaration's check run ahead, on its own thread, while the elaborator goes on (spec 013 FR9).",
-    ),
-    e(
-        "spec-freeze",
-        "Freezing the declarations speculative checks share across threads, in a batch elaboration (spec 010 FR17).",
-    ),
 ];
 
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.

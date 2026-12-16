@@ -1,4 +1,4 @@
-//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on unless `SLEAN_OFF=par-kernel`.
+//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on unless `SLEAN_TUNE=par-kernel-workers=0`.
 //!
 //! Lean's `addDecl` checks an asynchronously added declaration in a task mapped over
 //! `Environment.checked`, the kernel environment that the previous check produces, so the checks
@@ -43,21 +43,15 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
-/// The cap on speculation workers: none with `SLEAN_OFF=par-kernel`, else
-/// `SLEAN_TUNE=par-kernel-workers=N`, else [`default_workers`].
+/// The cap on speculation workers: `SLEAN_TUNE=par-kernel-workers=N` (0: none, no speculation),
+/// else [`default_workers`].
 pub fn workers() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
-    *N.get_or_init(|| {
-        parse_workers(
-            slean_config::off("par-kernel"),
-            slean_config::tune("par-kernel-workers"),
-            default_workers(),
-        )
-    })
+    *N.get_or_init(|| parse_workers(slean_config::tune("par-kernel-workers"), default_workers()))
 }
 
-fn parse_workers(off: bool, tuned: Option<usize>, default: usize) -> usize {
-    if off { 0 } else { tuned.unwrap_or(default) }
+fn parse_workers(tuned: Option<usize>, default: usize) -> usize {
+    tuned.unwrap_or(default)
 }
 
 /// Whether speculation is on.
@@ -83,11 +77,10 @@ fn default_workers() -> usize {
 /// max RSS on a deriving-heavy file whose submissions are a quarter abandoned). Only a batch elaboration freezes, as `lean_main` decides
 /// from its options (`slean_rt::init::batch_elaboration`): a long-lived process (the language
 /// server and its file workers, a `--run` script, the REPL, Lake) elaborates file after
-/// file, or edit after edit, and would keep every version. `SLEAN_OFF=spec-freeze` turns it off.
+/// file, or edit after edit, and would keep every version.
 fn freeze_declarations() -> bool {
     // read at each call: `lean_main` sets it after the initializers, which may add declarations
-    static OFF: OnceLock<bool> = OnceLock::new();
-    slean_rt::init::batch_elaboration() && !*OFF.get_or_init(|| slean_config::off("spec-freeze"))
+    slean_rt::init::batch_elaboration()
 }
 
 /// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: the speculative checks):
@@ -1131,16 +1124,14 @@ mod tests {
         assert_eq!(runnable_threads("garbage"), None);
     }
 
-    /// spec 013 FR9: speculation is on unless `SLEAN_OFF=par-kernel`; `SLEAN_TUNE=
-    /// par-kernel-workers=N` runs at most N workers (0: none), the default number otherwise.
+    /// spec 013 FR9: speculation is on by default; `SLEAN_TUNE=par-kernel-workers=N` runs at most
+    /// N workers (0: none), the default number otherwise.
     #[test]
     fn workers_from_the_switch() {
-        assert_eq!(parse_workers(false, None, 6), 6);
-        assert_eq!(parse_workers(true, None, 6), 0);
-        assert_eq!(parse_workers(true, Some(12), 6), 0);
-        assert_eq!(parse_workers(false, Some(0), 6), 0);
-        assert_eq!(parse_workers(false, Some(1), 6), 1);
-        assert_eq!(parse_workers(false, Some(12), 6), 12);
+        assert_eq!(parse_workers(None, 6), 6);
+        assert_eq!(parse_workers(Some(0), 6), 0);
+        assert_eq!(parse_workers(Some(1), 6), 1);
+        assert_eq!(parse_workers(Some(12), 6), 12);
         assert_eq!(
             slean_config::env::tune_in::<usize>(
                 Some(std::ffi::OsStr::new("par-kernel-workers=3")),
@@ -1148,9 +1139,5 @@ mod tests {
             ),
             Some(3)
         );
-        assert!(slean_config::env::off_in(
-            Some(std::ffi::OsStr::new("par-kernel")),
-            "par-kernel"
-        ));
     }
 }
