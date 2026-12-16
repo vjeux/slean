@@ -109,8 +109,10 @@ lean_obj::export! {
     imports [
         Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
         Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Ord_Array: runtime_initialize_Init_Data_Ord_Array, initialize_Init_Data_Ord_Array;
+        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
         Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
-        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Init_Data_Array_Subarray: runtime_initialize_Init_Data_Array_Subarray, initialize_Init_Data_Array_Subarray;
         Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
         Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
         Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
@@ -122,7 +124,7 @@ lean_obj::export! {
         Std_Internal_Parsec_String: runtime_initialize_Std_Internal_Parsec_String, initialize_Std_Internal_Parsec_String;
         Lean_Data_Json_Parser: runtime_initialize_Lean_Data_Json_Parser, initialize_Lean_Data_Json_Parser;
     ];
-    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Lean_Declaration, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Lean_Data_Json_Parser] meta [];
+    phases runtime [runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Ord_Array, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Lean_Declaration, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Lean_Data_Json_Parser] meta [];
     forward [
     ];
     aliases [];

@@ -331,3 +331,61 @@ pub fn inst_monad_finally_aux_1(
 pub fn inst_monad_finally_aux_1_lam_0(h: Obj, r: &Obj, a: Obj) -> Obj {
     app2(&h, a, r.clone())
 }
+
+// ---- `StateRefT'.instAlternativeOfMonad` and `StateRefT'.instMonadExceptOf`
+// (Init/Control/StateRef.lean), the lambdas their compiled dictionaries close over (spec 002
+// FR28): `failure` and `orElse`, `throw` and `tryCatch` with the reference passed through. ----
+
+use super::plumbing::{ap1, ap2, ap3, e as erased_arg, field};
+
+/// `failure` (`instAlternativeOfMonad._redArg._lam_0`): the base `failure`.
+pub fn state_ref_alternative_lam_0(alt: Obj, _r: &Obj) -> Obj {
+    ap1(&field(&alt, 1), erased_arg())
+}
+
+/// `orElse`'s second branch (`_redArg._lam_1`): `x₂ () r`.
+pub fn state_ref_alternative_lam_1(x2: Obj, r: &Obj, _u: Obj) -> Obj {
+    ap2(&x2, erased_arg(), r.clone())
+}
+
+/// `orElse x₁ x₂ r` (`_redArg._lam_2`): `x₁ r <|> fun u => x₂ u r`.
+pub fn state_ref_alternative_lam_2(alt: Obj, x1: Obj, x2: Obj, r: &Obj) -> Obj {
+    let k = super::plumbing::pap(vec![x2, r.clone()], 1, |c, mut a| {
+        state_ref_alternative_lam_1(c[0].clone(), &c[1], a.pop().expect("u"))
+    });
+    ap3(&field(&alt, 2), erased_arg(), ap1(&x1, r.clone()), k)
+}
+
+/// `instance [Alternative m] [Monad m] : Alternative (StateRefT' ω σ m)` (`_redArg`):
+/// `StateRefT'`'s applicative (`ReaderT`'s) with `failure` and `orElse` above.
+pub fn state_ref_alternative_red_arg(alt: Obj, monad: Obj) -> Obj {
+    let app = super::plumbing::field(
+        crate::system::init::control::state_ref::inst_monad(Monad::from_obj(monad)).as_obj(),
+        0,
+    );
+    let failure = super::plumbing::pap(vec![alt.clone()], 2, |c, a| {
+        state_ref_alternative_lam_0(c[0].clone(), &a[1])
+    });
+    let or_else = super::plumbing::pap(vec![alt], 4, |c, a| {
+        state_ref_alternative_lam_2(c[0].clone(), a[1].clone(), a[2].clone(), &a[3])
+    });
+    Obj::new_ctor(0, [app, failure, or_else], 0).finish()
+}
+
+/// `throw e r` (`instMonadExceptOf._redArg._lam_0`): the base `throw e`.
+pub fn state_ref_except_lam_0(exc: Obj, err: Obj, _r: &Obj) -> Obj {
+    ap2(&field(&exc, 0), erased_arg(), err)
+}
+
+/// `tryCatch`'s handler (`_redArg._lam_1`): `c e r`.
+pub fn state_ref_except_lam_1(c: Obj, r: Obj, err: Obj) -> Obj {
+    ap2(&c, err, r)
+}
+
+/// `tryCatch x c r` (`_redArg._lam_2`): `tryCatchThe ε (x r) (fun e => c e r)`.
+pub fn state_ref_except_lam_2(exc: Obj, x: Obj, c: Obj, r: Obj) -> Obj {
+    let h = super::plumbing::pap(vec![c, r.clone()], 1, |cs, mut a| {
+        state_ref_except_lam_1(cs[0].clone(), cs[1].clone(), a.pop().expect("e"))
+    });
+    ap3(&field(&exc, 1), erased_arg(), ap1(&x, r), h)
+}

@@ -5,6 +5,7 @@ pub(crate) mod dict;
 pub mod except;
 pub mod id;
 pub mod option;
+pub(crate) mod plumbing;
 pub mod reader;
 pub mod state;
 pub mod state_ref;

@@ -282,3 +282,48 @@ mod tests {
         assert_eq!(parts(&cast), (9, 1));
     }
 }
+
+// ---- Instance lambdas (Init/Data/Rat/Basic.lean), ported for a pure-Rust link (spec 002 FR28;
+// frontend, at the coordinator's request). ----
+
+/// `Rat.instMax`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+pub fn rat_inst_max_lam(x: Obj, y: Obj) -> Obj {
+    if inst_decidable_le(Rat::cast_ref(&x).clone(), Rat::cast_ref(&y).clone()) {
+        y
+    } else {
+        x
+    }
+}
+
+/// `Rat.instMin`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+pub fn rat_inst_min_lam(x: Obj, y: Obj) -> Obj {
+    if inst_decidable_le(Rat::cast_ref(&x).clone(), Rat::cast_ref(&y).clone()) {
+        x
+    } else {
+        y
+    }
+}
+
+/// `instToStringRat`'s `toString a` (`_lam_0`): `num`, or `num/den` when `den ≠ 1`.
+pub fn inst_to_string_rat_lam(a: Obj) -> Obj {
+    let a = Rat::cast_ref(&a);
+    let num = crate::arith::init::data::int::repr::repr(a.num());
+    let s = if *a.den() == Nat::small(1) {
+        num.as_str().to_string()
+    } else {
+        format!("{}/{}", num.as_str(), a.den())
+    };
+    lean_obj::LString::new(&s).into_obj()
+}
+
+/// `instReprRat`'s `reprPrec a _` (`_lam_0`): `repr num`, or `(num : Rat)/den` when `den ≠ 1`.
+pub fn inst_repr_rat_lam(a: Obj, _prec: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let a = Rat::cast_ref(&a);
+    if *a.den() == Nat::small(1) {
+        return crate::arith::init::data::int::repr::int_repr_prec(a.num(), &Nat::small(0));
+    }
+    let num = crate::arith::init::data::int::repr::repr(a.num());
+    let s = format!("({} : Rat)/{}", num.as_str(), a.den());
+    Format::text(lean_obj::LString::new(&s)).into_obj()
+}

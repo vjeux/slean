@@ -23,3 +23,23 @@ mod tests {
         assert_eq!(repr(&big).as_str(), "-1000000000000000000000000000000");
     }
 }
+
+/// `Int.instRepr`'s `reprPrec i prec` (`_lam_0`): `i.repr`, parenthesized at application
+/// precedence when negative (`Repr.addAppParen`).
+pub fn int_inst_repr_lam(i: &lean_obj::Obj, prec: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    int_repr_prec(Int::cast_ref(i), lean_obj::Nat::cast_ref(prec))
+}
+
+/// `reprPrec i prec` of an `Int` (`Int.instRepr`), shared with the fixed-width signed integers'
+/// `Repr` (`reprPrec i.toInt prec`).
+pub fn int_repr_prec(i: &Int, prec: &lean_obj::Nat) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let f = Format::text(repr(i));
+    if *i < Int::from_i64(0) {
+        crate::core_data::init::data::repr::repr_add_app_paren(f, prec).into_obj()
+    } else {
+        f.into_obj()
+    }
+}

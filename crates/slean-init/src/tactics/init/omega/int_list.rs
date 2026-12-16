@@ -122,3 +122,10 @@ pub(crate) fn int_bmod(x: &Int, m: &Nat) -> Int {
 pub fn bmod(x: List<Int>, m: Nat) -> List<Int> {
     List::from_vec(x.iter().map(|v| int_bmod(v, &m)).collect())
 }
+
+/// `instance : HMul Int IntList IntList := ⟨fun i xs => xs.smul i⟩` (`_lam_0`; spec 002 FR28;
+/// frontend, at the coordinator's request).
+pub fn inst_hmul_int_lam(i: &lean_obj::Obj, xs: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    smul(List::from_obj(xs), Int::cast_ref(i)).into_obj()
+}

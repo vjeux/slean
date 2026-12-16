@@ -389,7 +389,7 @@ lean_obj::export! {
         Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
         Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
     ];
-    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Basic];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_Array_Subarray, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Array_Subarray_Split];
     forward [
     ];
     aliases [];

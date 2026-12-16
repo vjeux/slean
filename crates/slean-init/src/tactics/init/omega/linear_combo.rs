@@ -65,3 +65,20 @@ pub fn inst_to_string_lam_1(f: lean_obj::Obj, lc: lean_obj::Obj) -> lean_obj::Ob
     }
     lean_obj::LString::new(&s).into_obj()
 }
+
+/// `instance : HMul Int LinearCombo LinearCombo := ⟨fun i lc => lc.smul i⟩` (`_lam_0`; spec 002
+/// FR28; frontend, at the coordinator's request).
+pub fn inst_hmul_int_lam(i: &lean_obj::Obj, lc: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    smul(LinearCombo::from_obj(lc), Int::cast_ref(i)).into_obj()
+}
+
+/// `instToString`'s term of a coefficient and its index (`_private_1._lam_0`):
+/// `s!" + {c} * x{i+1}"` (the file's private `ToString Int`: decimal, `-` first).
+pub fn inst_to_string_term_lam(x: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let p = lean_types::Prod::<Int, Nat>::cast_ref(x);
+    use lean_types::ProdApi as _;
+    let s = format!(" + {} * x{}", p.fst(), p.snd().add(&Nat::small(1)));
+    lean_obj::LString::new(&s).into_obj()
+}

@@ -19,3 +19,26 @@ pub(crate) fn sign_bit(s: Sign) -> Nat {
 pub fn to_bit_vec(s: Sign) -> BitVec {
     mk(sign_bit(s))
 }
+
+// ---- `Sign`'s instances' compiled lambdas (Init/Data/Float/Model/Unpacked/Sign.lean; `negative`
+// is 0, `positive` 1), ported from their source for a pure-Rust link (spec 002 FR28; frontend,
+// at the coordinator's request). ----
+
+/// `instance : Mul Sign` (`_lam_0`): positive when the signs agree.
+pub fn sign_inst_mul_lam(a: u8, b: u8) -> u8 {
+    (a == b) as u8
+}
+
+/// `instance : Neg Sign` (`_lam_0`): the other sign.
+pub fn sign_inst_neg_lam(a: u8) -> u8 {
+    1 - a.min(1)
+}
+
+/// `instance : Ord Sign` (`_lam_0`): `negative < positive` (`Ordering`'s index).
+pub fn sign_inst_ord_lam(a: u8, b: u8) -> u8 {
+    match a.cmp(&b) {
+        std::cmp::Ordering::Less => 0,
+        std::cmp::Ordering::Equal => 1,
+        std::cmp::Ordering::Greater => 2,
+    }
+}

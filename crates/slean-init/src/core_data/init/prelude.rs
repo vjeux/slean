@@ -1621,3 +1621,277 @@ pub fn inst_max_uint32_lam(x: u32, y: u32) -> u32 {
 pub fn inst_min_uint32_lam(x: u32, y: u32) -> u32 {
     if x <= y { x } else { y }
 }
+
+// ---- The lambdas of Init.Prelude's instances (`EStateM.instMonad`, `ReaderT`'s
+// `Applicative`/`Functor`/`MonadExceptOf`/`MonadFunctor`/`MonadLift`, `instBEqOfDecidableEq`,
+// `MonadLiftT`, `MonadStateOf`), `Lean.Macro.throwError(At)`'s reduced forms, as their compiled
+// dictionaries call them (spec 002 FR28). ----
+
+use crate::core_data::init::control::plumbing as pb;
+
+/// An `EStateM.Result` taken apart: `Ok((a, s))` or `Err` (the error result itself).
+fn estate_split(r: lean_obj::Obj) -> Result<(lean_obj::Obj, lean_obj::Obj), lean_obj::Obj> {
+    let c = r.ctor().expect("an EStateM.Result");
+    if c.tag() == 0 {
+        Ok((c.field(0).clone(), c.field(1).clone()))
+    } else {
+        Err(r)
+    }
+}
+
+/// `EStateM.instMonad`'s `mapConst a x s` (`_redArg._lam_0`): `x s` with its value replaced by
+/// `a`.
+pub fn estate_monad_lam_0(a: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    match estate_split(pb::ap1(&x, s)) {
+        Ok((_, s)) => estate_ok(a, s),
+        Err(r) => r,
+    }
+}
+
+/// `EStateM.instMonad`'s `seq f x s` (`_redArg._lam_1`): `g a` of `f s = ok g s'` and
+/// `x () s' = ok a s''`.
+pub fn estate_monad_lam_1(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    match estate_split(pb::ap1(&f, s)) {
+        Err(r) => r,
+        Ok((g, s)) => match estate_split(pb::ap2(&x, pb::e(), s)) {
+            Err(r) => r,
+            Ok((a, s)) => estate_ok(pb::ap1(&g, a), s),
+        },
+    }
+}
+
+/// `EStateM.instMonad`'s `seqLeft x y s` (`_redArg._lam_2`): `x s`'s value after `y () s'`.
+pub fn estate_monad_lam_2(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    match estate_split(pb::ap1(&x, s)) {
+        Err(r) => r,
+        Ok((a, s)) => match estate_split(pb::ap2(&y, pb::e(), s)) {
+            Err(r) => r,
+            Ok((_, s)) => estate_ok(a, s),
+        },
+    }
+}
+
+/// `Lean.Macro.throwError._redArg msg ctx s`: `error (Exception.error ctx.ref msg) s`.
+pub fn macro_throw_error_red_arg(
+    msg: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let r#ref = pb::field(ctx, 5);
+    let ex = lean_obj::Obj::new_ctor(0, [r#ref, msg], 0).finish();
+    lean_obj::Obj::new_ctor(1, [ex, s], 0).finish()
+}
+
+/// `Lean.Macro.throwErrorAt._redArg ref msg ctx s`: `throwError msg` under
+/// `withRef ref` (`replaceRef ref ctx.ref`).
+pub fn macro_throw_error_at_red_arg(
+    r#ref: &lean_obj::Obj,
+    msg: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let old = pb::field(ctx, 5);
+    let new_ref = replace_ref(Syntax::cast_ref(r#ref), Syntax::cast_ref(&old));
+    let ex = lean_obj::Obj::new_ctor(0, [new_ref.into_obj(), msg], 0).finish();
+    lean_obj::Obj::new_ctor(1, [ex, s], 0).finish()
+}
+
+/// `ReaderT`'s applicative: `b () r` (`instApplicativeOfMonad._redArg._lam_0`).
+pub fn reader_app_lam_0(b: lean_obj::Obj, r: lean_obj::Obj, _u: lean_obj::Obj) -> lean_obj::Obj {
+    pb::ap2(&b, pb::e(), r)
+}
+
+/// `seqRight a b r` (`_redArg._lam_1`): the base `a r *> fun _ => b () r`.
+pub fn reader_app_lam_1(
+    seq_right: lean_obj::Obj,
+    a: lean_obj::Obj,
+    b: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = pb::pap(vec![b, r.clone()], 1, |c, mut u| {
+        reader_app_lam_0(c[0].clone(), c[1].clone(), u.pop().expect("u"))
+    });
+    pb::ap4(&seq_right, pb::e(), pb::e(), pb::ap1(&a, r), k)
+}
+
+/// `x () r` (`_redArg._lam_2`).
+pub fn reader_app_lam_2(x: lean_obj::Obj, r: lean_obj::Obj, _u: lean_obj::Obj) -> lean_obj::Obj {
+    pb::ap2(&x, pb::e(), r)
+}
+
+/// `seqLeft a b r` (`_redArg._lam_3`): the base `a r <* fun _ => b () r`.
+pub fn reader_app_lam_3(
+    seq_left: lean_obj::Obj,
+    a: lean_obj::Obj,
+    b: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = pb::pap(vec![b, r.clone()], 1, |c, mut u| {
+        reader_app_lam_0(c[0].clone(), c[1].clone(), u.pop().expect("u"))
+    });
+    pb::ap4(&seq_left, pb::e(), pb::e(), pb::ap1(&a, r), k)
+}
+
+/// `seq f x r` (`_redArg._lam_4`): the base `f r <*> fun _ => x () r`.
+pub fn reader_app_lam_4(
+    seq: lean_obj::Obj,
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = pb::pap(vec![x, r.clone()], 1, |c, mut u| {
+        reader_app_lam_2(c[0].clone(), c[1].clone(), u.pop().expect("u"))
+    });
+    pb::ap4(&seq, pb::e(), pb::e(), pb::ap1(&f, r), k)
+}
+
+/// `ReaderT`'s functor: `map f x r` (`instFunctorOfMonad._redArg._lam_0`): `f <$> x r`.
+pub fn reader_functor_lam_0(
+    functor: lean_obj::Obj,
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap4(&pb::field(&functor, 0), pb::e(), pb::e(), f, pb::ap1(&x, r))
+}
+
+/// `mapConst a x r` (`_redArg._lam_1`): `Functor.mapConst a (x r)`.
+pub fn reader_functor_lam_1(
+    functor: lean_obj::Obj,
+    a: lean_obj::Obj,
+    x: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap4(&pb::field(&functor, 1), pb::e(), pb::e(), a, pb::ap1(&x, r))
+}
+
+/// `ReaderT`'s `throw e r` (`instMonadExceptOf._redArg._lam_0`): the base `throw e`.
+pub fn reader_except_lam_0(
+    exc: lean_obj::Obj,
+    err: lean_obj::Obj,
+    _r: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&pb::field(&exc, 0), pb::e(), err)
+}
+
+/// `tryCatch`'s handler (`_redArg._lam_1`): `c e r`.
+pub fn reader_except_lam_1(
+    c: lean_obj::Obj,
+    r: lean_obj::Obj,
+    err: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&c, err, r)
+}
+
+/// `tryCatch x c r` (`_redArg._lam_2`): `tryCatchThe ε (x r) (fun e => c e r)`.
+pub fn reader_except_lam_2(
+    exc: lean_obj::Obj,
+    x: lean_obj::Obj,
+    c: lean_obj::Obj,
+    r: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let h = pb::pap(vec![c, r.clone()], 1, |cs, mut a| {
+        reader_except_lam_1(cs[0].clone(), cs[1].clone(), a.pop().expect("e"))
+    });
+    pb::ap3(&pb::field(&exc, 1), pb::e(), pb::ap1(&x, r), h)
+}
+
+/// `ReaderT`'s `monadMap f x ctx` (`instMonadFunctor._redArg._lam_0`): `f (x ctx)`.
+pub fn reader_monad_functor_lam_0(
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&f, pb::e(), pb::ap1(&x, ctx))
+}
+
+/// `ReaderT`'s `monadLift x _` (`instMonadLift._redArg._lam_0`): `x`.
+pub fn reader_monad_lift_lam_0(x: &lean_obj::Obj, _r: &lean_obj::Obj) -> lean_obj::Obj {
+    x.clone()
+}
+
+/// `instBEqOfDecidableEq`'s `beq a b` (`_redArg._lam_0`): `decide (a = b)`.
+pub fn beq_of_decidable_eq_lam_0(dec: lean_obj::Obj, a: lean_obj::Obj, b: lean_obj::Obj) -> u8 {
+    pb::ap2(&dec, a, b).unbox().unwrap_or(0) as u8
+}
+
+/// `instMonadLiftT m`'s `monadLift x` (`_redArg._lam_0`): `x`.
+pub fn monad_lift_t_lam_0(x: &lean_obj::Obj) -> lean_obj::Obj {
+    x.clone()
+}
+
+/// `instMonadLiftTOfMonadLift`'s `monadLift x` (`_redArg._lam_0`): `MonadLift.monadLift
+/// (monadLift x)`.
+pub fn monad_lift_t_of_monad_lift_lam_0(
+    lift_t: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&lift, pb::e(), pb::ap2(&lift_t, pb::e(), x))
+}
+
+/// `instMonadStateOfMonadStateOf`'s `modifyGet f` (`_redArg._lam_0`): `MonadStateOf.modifyGet f`.
+pub fn monad_state_of_monad_state_of_lam_0(
+    modify_get: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&modify_get, pb::e(), f)
+}
+
+/// `instance [MonadStateOf σ m] : MonadState σ m` (`_redArg`): its `get` and `set`, `modifyGet`
+/// through `lam_0`.
+pub fn monad_state_of_monad_state_of_red_arg(inst: lean_obj::Obj) -> lean_obj::Obj {
+    let (get, set, modify_get) = (
+        pb::field(&inst, 0),
+        pb::field(&inst, 1),
+        pb::field(&inst, 2),
+    );
+    let mg = pb::pap(vec![modify_get], 2, |c, mut a| {
+        monad_state_of_monad_state_of_lam_0(c[0].clone(), a.pop().expect("f"))
+    });
+    lean_obj::Obj::new_ctor(0, [get, set, mg], 0).finish()
+}
+
+/// `instMonadStateOfOfMonadLift`'s `set s` (`_redArg._lam_0`): `monadLift (set s)`.
+pub fn monad_state_of_of_monad_lift_lam_0(
+    set: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&lift, pb::e(), pb::ap1(&set, s))
+}
+
+/// `instMonadStateOfOfMonadLift`'s `modifyGet f` (`_redArg._lam_1`): `monadLift (modifyGet f)`.
+pub fn monad_state_of_of_monad_lift_lam_1(
+    modify_get: lean_obj::Obj,
+    lift: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> lean_obj::Obj {
+    pb::ap2(&lift, pb::e(), pb::ap2(&modify_get, pb::e(), f))
+}
+
+/// `instance [MonadLift m n] [MonadStateOf σ m] : MonadStateOf σ n` (`_redArg`): `get`, `set`
+/// and `modifyGet` lifted.
+pub fn monad_state_of_of_monad_lift_red_arg(
+    lift: lean_obj::Obj,
+    inst: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let (get, set, modify_get) = (
+        pb::field(&inst, 0),
+        pb::field(&inst, 1),
+        pb::field(&inst, 2),
+    );
+    let s = pb::pap(vec![set, lift.clone()], 1, |c, mut a| {
+        monad_state_of_of_monad_lift_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("s"))
+    });
+    let mg = pb::pap(vec![modify_get, lift.clone()], 2, |c, mut a| {
+        monad_state_of_of_monad_lift_lam_1(c[0].clone(), c[1].clone(), a.pop().expect("f"))
+    });
+    let g = pb::ap2(&lift, pb::e(), get);
+    lean_obj::Obj::new_ctor(0, [g, s, mg], 0).finish()
+}
+
+/// `Array.mkArray0` (`_redArg`): `#[]` (`emptyWithCapacity 0`).
+pub fn array_mk_array0_red_arg() -> lean_obj::Obj {
+    lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![]).into_obj()
+}

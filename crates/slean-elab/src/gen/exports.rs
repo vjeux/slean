@@ -9,13 +9,12 @@ lean_obj::export! {
     module lean_data_html_elab = "Lean.Data.Html.Elab";
     initializers runtime_initialize_Lean_Data_Html_Elab, meta_initialize_Lean_Data_Html_Elab, initialize_Lean_Data_Html_Elab;
     imports [
-        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
-        Init_Data_String_FindPos: runtime_initialize_Init_Data_String_FindPos, initialize_Init_Data_String_FindPos;
+        Init_Data_String_Modify: runtime_initialize_Init_Data_String_Modify, initialize_Init_Data_String_Modify;
         Lean_Data_Html_Syntax: runtime_initialize_Lean_Data_Html_Syntax, initialize_Lean_Data_Html_Syntax;
         Lean_Elab_Term: runtime_initialize_Lean_Elab_Term, initialize_Lean_Elab_Term;
         Lean_Data_Html_Basic: runtime_initialize_Lean_Data_Html_Basic, initialize_Lean_Data_Html_Basic;
     ];
-    phases runtime [runtime_initialize_Lean_Data_Html_Basic] meta [runtime_initialize_Init_Data_String_Basic, runtime_initialize_Init_Data_String_FindPos, runtime_initialize_Lean_Data_Html_Syntax, runtime_initialize_Lean_Elab_Term];
+    phases runtime [runtime_initialize_Lean_Data_Html_Basic] meta [runtime_initialize_Init_Data_String_Modify, runtime_initialize_Lean_Data_Html_Syntax, runtime_initialize_Lean_Elab_Term];
     forward [
     ];
     aliases [];

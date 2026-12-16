@@ -79,3 +79,17 @@ pub fn list_map_tr(f: Obj, xs: List<Obj>) -> List<Obj> {
     let f = Closure::cast_ref(&f);
     List::from_vec(xs.iter().map(|x| f.apply1(x.clone())).collect())
 }
+
+/// `List.filterTR.loop p as acc` (`_redArg`): `acc.reverse ++ as.filter p`.
+pub fn list_filter_tr_loop_red_arg(p: Obj, xs: Obj, acc: Obj) -> Obj {
+    let p = Closure::cast_ref(&p);
+    let mut out: Vec<Obj> = List::<Obj>::cast_ref(&acc).iter().cloned().collect();
+    out.reverse();
+    out.extend(
+        List::<Obj>::cast_ref(&xs)
+            .iter()
+            .filter(|x| p.apply1((*x).clone()).unbox() == Some(1))
+            .cloned(),
+    );
+    List::from_vec(out).into_obj()
+}

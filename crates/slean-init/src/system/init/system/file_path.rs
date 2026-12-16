@@ -281,3 +281,34 @@ mod tests {
         assert_eq!(after_root_directory("ab"), 2);
     }
 }
+
+// ---- `FilePath`'s instance lambdas (Init/System/FilePath.lean; a `FilePath` is its `toString`),
+// ported for a pure-Rust link (spec 002 FR28; frontend, at the coordinator's request). ----
+
+/// `instance : Coe String FilePath := ⟨FilePath.mk⟩` (`_lam_0`): the string itself.
+pub fn inst_coe_string_file_path_lam(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+/// `instance : ToString FilePath := ⟨fun p => p.toString⟩` (`_lam_0`).
+pub fn inst_to_string_file_path_lam(p: &lean_obj::Obj) -> lean_obj::Obj {
+    p.clone()
+}
+
+/// `instance : Repr FilePath` (`_lam_0`): `Repr.addAppParen ("FilePath.mk " ++ repr p.toString)
+/// prec`.
+pub fn inst_repr_file_path_lam(p: lean_obj::Obj, prec: &lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let q = crate::core_data::init::data::repr::string_quote(LString::from_obj(p));
+    let f = Format::append(Format::text(LString::new("FilePath.mk ")), Format::text(q));
+    crate::core_data::init::data::repr::repr_add_app_paren(f, lean_obj::Nat::cast_ref(prec))
+        .into_obj()
+}
+
+/// `Option Char`'s `==` as `isAbsolute` specializes it (`instBEqOption.beq._at_.
+/// System.FilePath.isAbsolute.spec_1`): equal when both `none` or both `some` of one character.
+pub fn option_char_beq_spec(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
+    let v = |o: &lean_obj::Obj| o.ctor().map(|c| c.field(0).unbox());
+    (v(x) == v(y)) as u8
+}

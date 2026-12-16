@@ -908,3 +908,27 @@ pub fn dir_entry_path(entry: lean_types::init::system::io::DirEntry) -> FilePath
         FilePath::mk(entry.file_name().clone()),
     )
 }
+
+// ---- Instance lambdas (Init/System/IO.lean), ported for a pure-Rust link (spec 002 FR28;
+// frontend, at the coordinator's request). ----
+
+/// `IO.instMaxTaskState`'s `max` (`_lam_0`): the later state (`waiting < running < finished`).
+pub fn inst_max_task_state_lam(x: u8, y: u8) -> u8 {
+    if x > y { x } else { y }
+}
+
+/// `IO.instMinTaskState`'s `min` (`_lam_0`): the earlier state.
+pub fn inst_min_task_state_lam(x: u8, y: u8) -> u8 {
+    if x > y { y } else { x }
+}
+
+/// `IO.instMonadLiftSTRealWorldBaseIO`'s `monadLift mx` (`_lam_0`): `mx` run on the world.
+pub fn inst_monad_lift_st_real_world_base_io_lam(mx: Obj) -> Obj {
+    Closure::cast_ref(&mx).apply1(Obj::boxed(0))
+}
+
+/// `instance : MonadLift BaseIO (EIO ε) := ⟨BaseIO.toEIO⟩` (`_redArg._lam_0`): the action's value,
+/// as a successful result.
+pub fn inst_monad_lift_base_io_eio_lam(x: Obj) -> Obj {
+    Obj::new_ctor(0, [Closure::cast_ref(&x).apply1(Obj::boxed(0))], 0).finish()
+}

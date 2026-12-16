@@ -196,3 +196,34 @@ pub fn inst_or_else_of_alternative(alternative: Alternative<Obj>) -> OrElse<Obj>
 pub fn inst_to_bool_bool_lam_0(b: u8) -> u8 {
     b
 }
+
+// ---- `instMonadControlTOfPure` (Init/Control/Basic.lean): `stM α := α`, `liftWith f := f fun x
+// => x`, `restoreM x := pure x`, its lambdas as compiled (spec 002 FR28). ----
+
+/// `liftWith`'s `runInBase` (`_redArg._lam_0`): `fun x => x`.
+pub fn monad_control_t_of_pure_lam_0(x: &Obj) -> Obj {
+    x.clone()
+}
+
+/// `liftWith f` (`_redArg._lam_1`, over `runInBase`): `f runInBase`.
+pub fn monad_control_t_of_pure_lam_1(run: Obj, f: Obj) -> Obj {
+    Closure::cast_ref(&f).apply1(run)
+}
+
+/// `restoreM x` (`_redArg._lam_2`, over the `Pure` instance): `pure x`.
+pub fn monad_control_t_of_pure_lam_2(pure: Obj, x: Obj) -> Obj {
+    Closure::cast_ref(&pure).apply2(Obj::boxed(0), x)
+}
+
+/// `instMonadControlTOfPure._redArg pure`: `⟨liftWith, restoreM⟩` (`stM` erased).
+pub fn monad_control_t_of_pure_red_arg(pure: Obj) -> Obj {
+    use super::plumbing::pap;
+    let run = pap(vec![], 2, |_, mut a| a.pop().expect("x"));
+    let lift_with = pap(vec![run], 2, |c, mut a| {
+        monad_control_t_of_pure_lam_1(c[0].clone(), a.pop().expect("f"))
+    });
+    let restore = pap(vec![pure], 2, |c, mut a| {
+        monad_control_t_of_pure_lam_2(c[0].clone(), a.pop().expect("x"))
+    });
+    Obj::new_ctor(0, [lift_with, restore], 0).finish()
+}

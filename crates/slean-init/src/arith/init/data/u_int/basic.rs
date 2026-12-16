@@ -132,3 +132,42 @@ mod tests {
         assert_eq!(u_int8_pow(3, &nat(1).shiftl(&nat(70))), 1);
     }
 }
+
+// ---- `Max`/`Min` instance lambdas (Init/Data/UInt/Basic.lean): `max x y := if x ≤ y then y else
+// x`, `min x y := if x ≤ y then x else y`; ported for a pure-Rust link (spec 002 FR28; frontend,
+// at the coordinator's request). ----
+
+/// `instMaxUInt8`'s `max` (`_lam_0`).
+pub fn inst_max_uint8_lam(x: u8, y: u8) -> u8 {
+    x.max(y)
+}
+
+/// `instMinUInt8`'s `min` (`_lam_0`).
+pub fn inst_min_uint8_lam(x: u8, y: u8) -> u8 {
+    x.min(y)
+}
+
+/// `instMaxUInt16`'s `max` (`_lam_0`).
+pub fn inst_max_uint16_lam(x: u16, y: u16) -> u16 {
+    x.max(y)
+}
+
+/// `instMinUInt16`'s `min` (`_lam_0`).
+pub fn inst_min_uint16_lam(x: u16, y: u16) -> u16 {
+    x.min(y)
+}
+
+/// `instMaxUInt64`'s `max` (`_lam_0`).
+pub fn inst_max_uint64_lam(x: u64, y: u64) -> u64 {
+    x.max(y)
+}
+
+/// `instMinUInt64`'s `min` (`_lam_0`).
+pub fn inst_min_uint64_lam(x: u64, y: u64) -> u64 {
+    x.min(y)
+}
+
+/// `instMaxUSize`'s `max` (`_lam_0`).
+pub fn inst_max_usize_lam(x: usize, y: usize) -> usize {
+    x.max(y)
+}

@@ -3,6 +3,7 @@
 pub mod array;
 pub mod bool;
 pub mod byte_array;
+pub mod char;
 pub mod format;
 pub mod hashable;
 pub mod list;

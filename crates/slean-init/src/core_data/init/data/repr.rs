@@ -309,3 +309,28 @@ pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
     out.extend(List::<Obj>::cast_ref(&xs).iter().map(usize_repr));
     List::from_vec(out).into_obj()
 }
+
+/// `instReprTupleOfRepr`'s `reprTuple a xs` (`_redArg._lam_0`): `repr a :: xs`.
+pub fn inst_repr_tuple_of_repr_lam(inst: Obj, a: Obj, xs: Obj) -> Obj {
+    let r = Closure::cast_ref(&inst).apply2(a, Nat::small(0).into_obj());
+    Obj::new_ctor(1, [r, xs], 0).finish()
+}
+
+/// `List.repr l` (`_redArg`, the precedence unused): `"[]"`, or `Format.bracket "[" (joinSep
+/// (l.map repr) ("," ++ line)) "]"`.
+pub fn list_repr_red_arg(inst: Obj, l: Obj) -> Obj {
+    use crate::core_data::init::data::format::basic::bracket;
+    let l = lean_types::List::<Obj>::cast_ref(&l);
+    let f = Closure::cast_ref(&inst);
+    let mut it = l
+        .iter()
+        .map(|a| Format::from_obj(f.apply2(a.clone(), Nat::small(0).into_obj())));
+    let Some(first) = it.next() else {
+        return Format::text(LString::new("[]")).into_obj();
+    };
+    let sep = Format::append(Format::text(LString::new(",")), Format::line());
+    let body = it.fold(first, |acc, x| {
+        Format::append(Format::append(acc, sep.clone()), x)
+    });
+    bracket(LString::new("["), body, LString::new("]")).into_obj()
+}

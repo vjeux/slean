@@ -395,3 +395,134 @@ pub fn inst_monad_state_of_state_t_of_monad(
         Obj::new_ctor(0, [get, set, modify_get], 0).finish(),
     )
 }
+
+// ---- `StateT.instMonad`'s derived operations and `StateT.instMonadExceptOf`
+// (Init/Control/State.lean), the lambdas their compiled dictionaries close over (spec 002 FR28):
+// `mapConst`, `seq`, `seqLeft` and `seqRight` from `bind`, `map` and `pure`; `throw` lifted and
+// `tryCatch` threading the state. ----
+
+use super::plumbing::{ap1, ap2, ap3, ap4, e, field};
+
+/// The base monad's `pure` and `bind` (`Monad` is `⟨toApplicative, toBind⟩`, `Applicative`'s
+/// field 1 its `toPure`).
+fn pure_bind(inst: &Obj) -> (Obj, Obj) {
+    (field(&field(inst, 0), 1), field(inst, 1))
+}
+
+/// `mapConst`'s continuation (`_redArg._lam_0`): `pure (a, s)` of the result `(_, s)`.
+pub fn state_monad_lam_0(a: Obj, pure: Obj, p: Obj) -> Obj {
+    let (_, s) = unpair(&p);
+    ap2(&pure, e(), pair(a, s))
+}
+
+/// `mapConst a x s` (`_redArg._lam_1`): `x s >>= fun (_, s) => pure (a, s)`.
+pub fn state_monad_lam_1(inst: Obj, a: Obj, x: Obj, s: Obj) -> Obj {
+    let (pure, bind) = pure_bind(&inst);
+    let k = super::plumbing::pap(vec![a, pure], 1, |c, mut a| {
+        state_monad_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("p"))
+    });
+    ap4(&bind, e(), e(), ap1(&x, s), k)
+}
+
+/// `seq`'s inner continuation (`_redArg._lam_2`): `pure (g a, s)` of the result `(a, s)`.
+pub fn state_monad_lam_2(g: Obj, pure: Obj, q: Obj) -> Obj {
+    let (a, s) = unpair(&q);
+    ap2(&pure, e(), pair(ap1(&g, a), s))
+}
+
+/// `seq`'s outer continuation (`_redArg._lam_3`): `x () s >>= lam_2 g` of the result `(g, s)`.
+pub fn state_monad_lam_3(app: Obj, x: Obj, bind: Obj, p: Obj) -> Obj {
+    let (g, s) = unpair(&p);
+    let pure = field(&app, 1);
+    let k = super::plumbing::pap(vec![g, pure], 1, |c, mut a| {
+        state_monad_lam_2(c[0].clone(), c[1].clone(), a.pop().expect("q"))
+    });
+    ap4(&bind, e(), e(), ap2(&x, e(), s), k)
+}
+
+/// `seq f x s` (`_redArg._lam_4`): `f s >>= lam_3`.
+pub fn state_monad_lam_4(inst: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
+    let (app, bind) = (field(&inst, 0), field(&inst, 1));
+    let k = super::plumbing::pap(vec![app, x, bind.clone()], 1, |c, mut a| {
+        state_monad_lam_3(
+            c[0].clone(),
+            c[1].clone(),
+            c[2].clone(),
+            a.pop().expect("p"),
+        )
+    });
+    ap4(&bind, e(), e(), ap1(&f, s), k)
+}
+
+/// `seqLeft`'s inner continuation (`_redArg._lam_5`): `pure (a, s)` of the result `(_, s)`.
+pub fn state_monad_lam_5(app: Obj, a: Obj, q: Obj) -> Obj {
+    let (_, s) = unpair(&q);
+    ap2(&field(&app, 1), e(), pair(a, s))
+}
+
+/// `seqLeft`'s outer continuation (`_redArg._lam_6`): `y () s >>= lam_5 a` of the result
+/// `(a, s)`.
+pub fn state_monad_lam_6(app: Obj, y: Obj, bind: Obj, p: Obj) -> Obj {
+    let (a, s) = unpair(&p);
+    let k = super::plumbing::pap(vec![app, a], 1, |c, mut v| {
+        state_monad_lam_5(c[0].clone(), c[1].clone(), v.pop().expect("q"))
+    });
+    ap4(&bind, e(), e(), ap2(&y, e(), s), k)
+}
+
+/// `seqLeft x y s` (`_redArg._lam_7`): `x s >>= lam_6`.
+pub fn state_monad_lam_7(inst: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
+    let (app, bind) = (field(&inst, 0), field(&inst, 1));
+    let k = super::plumbing::pap(vec![app, y, bind.clone()], 1, |c, mut a| {
+        state_monad_lam_6(
+            c[0].clone(),
+            c[1].clone(),
+            c[2].clone(),
+            a.pop().expect("p"),
+        )
+    });
+    ap4(&bind, e(), e(), ap1(&x, s), k)
+}
+
+/// `seqRight`'s continuation (`_redArg._lam_8`): `y () s` of the result `(_, s)`.
+pub fn state_monad_lam_8(y: Obj, p: Obj) -> Obj {
+    let (_, s) = unpair(&p);
+    ap2(&y, e(), s)
+}
+
+/// `seqRight x y s` (`_redArg._lam_9`): `x s >>= lam_8 y`.
+pub fn state_monad_lam_9(inst: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
+    let bind = field(&inst, 1);
+    let k = super::plumbing::pap(vec![y], 1, |c, mut a| {
+        state_monad_lam_8(c[0].clone(), a.pop().expect("p"))
+    });
+    ap4(&bind, e(), e(), ap1(&x, s), k)
+}
+
+/// `throw`'s continuation (`StateT.instMonadExceptOf._redArg._lam_0`): `pure (a, s)`.
+pub fn state_except_lam_0(s: Obj, pure: Obj, a: Obj) -> Obj {
+    ap2(&pure, e(), pair(a, s))
+}
+
+/// `throw e s` (`_redArg._lam_1`): `StateT.lift (throwThe ε e) s`.
+pub fn state_except_lam_1(exc: Obj, inst: Obj, err: Obj, s: Obj) -> Obj {
+    let (pure, bind) = pure_bind(&inst);
+    let thrown = ap2(&field(&exc, 0), e(), err);
+    let k = super::plumbing::pap(vec![s, pure], 1, |c, mut a| {
+        state_except_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("a"))
+    });
+    ap4(&bind, e(), e(), thrown, k)
+}
+
+/// `tryCatch`'s handler (`_redArg._lam_2`): `c e s`.
+pub fn state_except_lam_2(c: Obj, s: Obj, err: Obj) -> Obj {
+    ap2(&c, err, s)
+}
+
+/// `tryCatch x c s` (`_redArg._lam_3`): `tryCatchThe ε (x s) (fun e => c e s)`.
+pub fn state_except_lam_3(exc: Obj, x: Obj, c: Obj, s: Obj) -> Obj {
+    let h = super::plumbing::pap(vec![c, s.clone()], 1, |cs, mut a| {
+        state_except_lam_2(cs[0].clone(), cs[1].clone(), a.pop().expect("e"))
+    });
+    ap3(&field(&exc, 1), e(), ap1(&x, s), h)
+}

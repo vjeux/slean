@@ -40,3 +40,29 @@ mod tests {
         );
     }
 }
+
+// ---- Instance lambdas (Init/Data/Int/Basic.lean), ported for a pure-Rust link (spec 002 FR28;
+// frontend, at the coordinator's request). ----
+
+/// `Int.instMax`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+pub fn int_inst_max_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
+    if Int::cast_ref(x) <= Int::cast_ref(y) {
+        y.clone()
+    } else {
+        x.clone()
+    }
+}
+
+/// `Int.instMin`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+pub fn int_inst_min_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
+    if Int::cast_ref(x) <= Int::cast_ref(y) {
+        x.clone()
+    } else {
+        y.clone()
+    }
+}
+
+/// `instIntCastInt`'s `intCast n` (`_lam_0`): `n`.
+pub fn inst_int_cast_int_lam(n: &lean_obj::Obj) -> lean_obj::Obj {
+    n.clone()
+}

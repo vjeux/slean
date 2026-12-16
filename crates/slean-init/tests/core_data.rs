@@ -3970,3 +3970,273 @@ fn instance_lambdas_compute_as_their_instances_do() {
         .collect();
     assert_eq!(k, [7, 7, 7]);
 }
+
+/// spec 002 FR7/FR28: FR53's translated helpers and the other Init lanes' instance lambdas,
+/// ported from their Lean source: `StateT`'s derived `mapConst`/`seq`/`seqLeft`/`seqRight` and
+/// `MonadExceptOf`, `ReaderT`'s `Applicative`/`Functor`/`MonadExceptOf`, `EStateM`'s,
+/// `MonadStateOf` liftings, `Macro.throwError`, `List.filterTR.loop`, `List.repr`,
+/// `List.get!Internal`, `Array.toSubarray`, and the `Repr`/`ToString`/`Max`/`Min`/`Ord` lambdas of
+/// `Int`, `Rat`, `Int8`..`ISize`, `UInt*`, `Sign`, `FilePath`, `TaskState`.
+#[test]
+fn translated_helpers_compute_as_their_source_does() {
+    use lean_obj::closure::Closure;
+    use lean_obj::{Int, Obj};
+    use slean_init::arith::init::data as ar;
+    use slean_init::core_data::init::control::{state as st, state_ref as sr};
+    use slean_init::core_data::init::{get_elem as ge, prelude as pl};
+    let n = |x: usize| Obj::boxed(x);
+    let un = |p: &Obj| {
+        let c = p.ctor().unwrap();
+        (c.field(0).unbox(), c.field(1).unbox())
+    };
+    let m = id_monad_obj();
+    // StateT over Id: `mapConst 7 x 1` with `x s = (s, s + 1)` is `(7, 2)`.
+    let x = Closure::from_fn(1, move |a| {
+        let s = a[0].unbox().unwrap();
+        Obj::new_ctor(0, [Obj::boxed(s), Obj::boxed(s + 1)], 0).finish()
+    })
+    .into_obj();
+    assert_eq!(
+        un(&st::state_monad_lam_1(m.clone(), n(7), x.clone(), n(1))),
+        (Some(7), Some(2))
+    );
+    // `seq f x 1` with `f s = (succ, s * 10)`, `x () s = (s, s + 1)`: `(11, 11)`.
+    let f = Closure::from_fn(1, |a| {
+        let succ = Closure::from_fn(1, |b| Obj::boxed(b[0].unbox().unwrap() + 1)).into_obj();
+        Obj::new_ctor(0, [succ, Obj::boxed(a[0].unbox().unwrap() * 10)], 0).finish()
+    })
+    .into_obj();
+    let xu = Closure::from_fn(2, |a| {
+        let s = a[1].unbox().unwrap();
+        Obj::new_ctor(0, [Obj::boxed(s), Obj::boxed(s + 1)], 0).finish()
+    })
+    .into_obj();
+    assert_eq!(
+        un(&st::state_monad_lam_4(m.clone(), f, xu.clone(), n(1))),
+        (Some(11), Some(11))
+    );
+    // `seqLeft x y 1`: `x 1 = (1, 2)`, `y () 2 = (2, 3)`: `(1, 3)`; `seqRight`: `(2, 3)`.
+    assert_eq!(
+        un(&st::state_monad_lam_7(
+            m.clone(),
+            x.clone(),
+            xu.clone(),
+            n(1)
+        )),
+        (Some(1), Some(3))
+    );
+    assert_eq!(
+        un(&st::state_monad_lam_9(
+            m.clone(),
+            x.clone(),
+            xu.clone(),
+            n(1)
+        )),
+        (Some(2), Some(3))
+    );
+    // `throw` lifted: `throw e s` binds the base `throw e` (here: `e` itself) to `(e, s)`.
+    let exc = Obj::new_ctor(
+        0,
+        [
+            Closure::from_fn(2, |a| a[1].clone()).into_obj(),
+            Closure::from_fn(3, |a| Closure::cast_ref(&a[2]).apply1(a[1].clone())).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    assert_eq!(
+        un(&st::state_except_lam_1(exc.clone(), m.clone(), n(4), n(9))),
+        (Some(4), Some(9))
+    );
+    // `tryCatch x c s` with the handler applied to `x s`: `c (x s) s`.
+    let c = Closure::from_fn(2, |a| {
+        Obj::new_ctor(0, [a[0].clone(), a[1].clone()], 0).finish()
+    })
+    .into_obj();
+    let r = st::state_except_lam_3(exc.clone(), x.clone(), c.clone(), n(5));
+    let inner = r.ctor().unwrap().field(0).clone();
+    assert_eq!(un(&inner), (Some(5), Some(6)));
+    // StateRefT': `tryCatch x c r` runs the handler on `x r` with `r`.
+    let r2 = sr::state_ref_except_lam_2(exc.clone(), x.clone(), c, n(3));
+    assert_eq!(r2.ctor().unwrap().field(1).unbox(), Some(3));
+    // ReaderT: `seq f x r` through the base `seq` (Id's: `f <*> x ()`), `map f x r`.
+    let seq = Closure::from_fn(4, |a| {
+        let g = a[2].clone();
+        let xv = Closure::cast_ref(&a[3]).apply1(Obj::boxed(0));
+        Closure::cast_ref(&g).apply1(xv)
+    })
+    .into_obj();
+    let fr = Closure::from_fn(1, |a| {
+        let r = a[0].unbox().unwrap();
+        Closure::from_fn_with(vec![Obj::boxed(r)], 1, |c, b| {
+            Obj::boxed(b[0].unbox().unwrap() + c[0].unbox().unwrap())
+        })
+        .into_obj()
+    })
+    .into_obj();
+    let xr = Closure::from_fn(2, |a| Obj::boxed(a[1].unbox().unwrap() * 2)).into_obj();
+    assert_eq!(pl::reader_app_lam_4(seq, fr, xr, n(5)).unbox(), Some(15));
+    // EStateM: `seqLeft x y s` keeps `x`'s value; an error result passes through.
+    let ok = |a: usize, s: usize| Obj::new_ctor(0, [Obj::boxed(a), Obj::boxed(s)], 0).finish();
+    let xs = Closure::from_fn(1, move |a| {
+        Obj::new_ctor(0, [Obj::boxed(1), Obj::boxed(a[0].unbox().unwrap() + 1)], 0).finish()
+    })
+    .into_obj();
+    let ys = Closure::from_fn(2, move |a| {
+        Obj::new_ctor(0, [Obj::boxed(2), Obj::boxed(a[1].unbox().unwrap() + 1)], 0).finish()
+    })
+    .into_obj();
+    assert_eq!(
+        un(&pl::estate_monad_lam_2(xs.clone(), ys.clone(), n(0))),
+        un(&ok(1, 2))
+    );
+    assert_eq!(
+        un(&pl::estate_monad_lam_0(n(9), xs.clone(), n(0))),
+        un(&ok(9, 1))
+    );
+    let err = Closure::from_fn(1, |a| {
+        Obj::new_ctor(1, [Obj::boxed(7), a[0].clone()], 0).finish()
+    })
+    .into_obj();
+    let r = pl::estate_monad_lam_2(err, ys, n(0));
+    assert_eq!(r.ctor().unwrap().tag(), 1);
+    // `Macro.throwError msg ctx s`: `error (.error ctx.ref msg) s`.
+    let ctx = Obj::new_ctor(0, [n(0), n(0), n(0), n(0), n(0), n(42)], 0).finish();
+    let r = pl::macro_throw_error_red_arg(s("boom").into_obj(), &ctx, n(1));
+    let rc = r.ctor().unwrap();
+    assert_eq!((rc.tag(), rc.field(1).unbox()), (1, Some(1)));
+    assert_eq!(rc.field(0).ctor().unwrap().field(0).unbox(), Some(42));
+    // Lists and arrays.
+    let l = |xs: &[usize]| List::from_vec(xs.iter().map(|&x| Obj::boxed(x)).collect()).into_obj();
+    let v = |o: Obj| {
+        List::<Obj>::from_obj(o)
+            .iter()
+            .map(|x| x.unbox().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let even =
+        Closure::from_fn(1, |a| Obj::boxed((a[0].unbox().unwrap() % 2 == 0) as usize)).into_obj();
+    assert_eq!(
+        v(
+            slean_init::core_data::init::data::list::basic::list_filter_tr_loop_red_arg(
+                even,
+                l(&[1, 2, 3, 4]),
+                l(&[0])
+            )
+        ),
+        [0, 2, 4]
+    );
+    assert_eq!(
+        ge::list_get_bang_internal_red_arg(&n(0), &l(&[5, 6, 7]), n(2)).unbox(),
+        Some(7)
+    );
+    let sub = slean_init::core_data::init::data::array::subarray::array_to_subarray_red_arg(
+        LArray::from_vec(vec![n(1), n(2), n(3)]).into_obj(),
+        n(5),
+        n(9),
+    );
+    let sc = sub.ctor().unwrap();
+    assert_eq!(
+        (sc.field(1).unbox(), sc.field(2).unbox()),
+        (Some(3), Some(3))
+    );
+    let text = |o: Obj| {
+        let f = lean_types::init::data::format::basic::Format::from_obj(o);
+        slean_init::core_data::init::data::format::basic::pretty(
+            f,
+            &Nat::small(120),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .as_str()
+        .to_string()
+    };
+    let nat_repr = Closure::from_fn(2, |a| {
+        lean_types::init::data::format::basic::Format::text(LString::new(
+            &a[0].unbox().unwrap().to_string(),
+        ))
+        .into_obj()
+    })
+    .into_obj();
+    let lr = slean_init::core_data::init::data::repr::list_repr_red_arg;
+    assert_eq!(text(lr(nat_repr.clone(), l(&[1, 2, 3]))), "[1, 2, 3]");
+    assert_eq!(text(lr(nat_repr, l(&[]))), "[]");
+    // Numbers: `Repr Int` parenthesizes a negative at application precedence.
+    let int = |v: i64| Int::from_i64(v).into_obj();
+    assert_eq!(
+        text(ar::int::repr::int_inst_repr_lam(&int(-5), &n(1024))),
+        "(-5)"
+    );
+    assert_eq!(
+        text(ar::int::repr::int_inst_repr_lam(&int(-5), &n(0))),
+        "-5"
+    );
+    assert_eq!(
+        text(ar::s_int::basic::inst_repr_int8_lam(0xff, &n(1024))),
+        "(-1)"
+    );
+    let st_ = |o: Obj| LString::from_obj(o).as_str().to_string();
+    assert_eq!(
+        st_(ar::s_int::basic::inst_to_string_int16_lam(0x8000)),
+        "-32768"
+    );
+    assert_eq!(
+        st_(ar::s_int::basic::inst_to_string_isize_lam(usize::MAX)),
+        "-1"
+    );
+    let rat = |num: i64, den: usize| {
+        Obj::new_ctor(
+            0,
+            [Int::from_i64(num).into_obj(), Nat::small(den).into_obj()],
+            0,
+        )
+        .finish()
+    };
+    assert_eq!(
+        st_(ar::rat::basic::inst_to_string_rat_lam(rat(-3, 4))),
+        "-3/4"
+    );
+    assert_eq!(st_(ar::rat::basic::inst_to_string_rat_lam(rat(5, 1))), "5");
+    assert_eq!(
+        text(ar::rat::basic::inst_repr_rat_lam(rat(-3, 4), &n(0))),
+        "(-3 : Rat)/4"
+    );
+    assert!(Int::from_obj(ar::int::basic::int_inst_max_lam(&int(-2), &int(3))) == Int::from_i64(3));
+    assert_eq!(
+        (
+            ar::u_int::basic::inst_max_uint16_lam(3, 9),
+            ar::u_int::basic::inst_min_uint64_lam(3, 9)
+        ),
+        (9, 3)
+    );
+    use ar::float::model::unpacked::sign as sg;
+    assert_eq!(
+        (
+            sg::sign_inst_mul_lam(0, 0),
+            sg::sign_inst_mul_lam(0, 1),
+            sg::sign_inst_neg_lam(1),
+            sg::sign_inst_ord_lam(0, 1)
+        ),
+        (1, 0, 0, 0)
+    );
+    use slean_init::system::init::system::{file_path as fp, io};
+    assert_eq!(
+        text(fp::inst_repr_file_path_lam(s("a/b").into_obj(), &n(1024))),
+        "(FilePath.mk \"a/b\")"
+    );
+    assert_eq!(
+        (
+            io::inst_max_task_state_lam(0, 2),
+            io::inst_min_task_state_lam(0, 2)
+        ),
+        (2, 0)
+    );
+    let some_c = |c: char| Obj::new_ctor(1, [Obj::boxed(c as usize)], 0).finish();
+    assert_eq!(
+        (
+            fp::option_char_beq_spec(&some_c(':'), &some_c(':')),
+            fp::option_char_beq_spec(&some_c(':'), &n(0))
+        ),
+        (1, 0)
+    );
+}

@@ -211,3 +211,9 @@ pub fn name_maybe_pseudo_syntax(n: &Name) -> bool {
 pub fn name_to_string_with_token_no_tokens(n: lean_obj::Obj, escape: u8) -> lean_obj::Obj {
     name_to_string(Name::from_obj(n), escape != 0).into_obj()
 }
+
+/// `Lean.Name.instToString`'s `toString n` (`_lam_0`): `n.toString` (escaped).
+pub fn name_inst_to_string_lam(n: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    name_to_string(Name::from_obj(n), true).into_obj()
+}

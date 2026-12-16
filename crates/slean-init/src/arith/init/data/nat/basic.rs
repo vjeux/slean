@@ -51,3 +51,13 @@ mod tests {
         assert_eq!(Nat::from_obj(r).to_u64(), Some(9));
     }
 }
+
+/// `Nat.instMax`'s `max` (`_lam_0`, Init/Data/Nat/Basic.lean): `if x ≤ y then y else x`
+/// (spec 002 FR28; frontend, at the coordinator's request).
+pub fn nat_inst_max_lam(x: &Obj, y: &Obj) -> Obj {
+    if Nat::cast_ref(x) <= Nat::cast_ref(y) {
+        y.clone()
+    } else {
+        x.clone()
+    }
+}

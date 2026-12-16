@@ -495,7 +495,6 @@ pub fn profile_collide(ps: LArray<Profile>) -> LOption<Profile> {
 lean_obj::import! {
     pap fn float_of_scientific_pap() -> lean_obj::closure::Closure = "l_Float_ofScientific___boxed" / 3;
     pap fn float_to_json_pap() -> lean_obj::closure::Closure = "l_Lean_Float_toJson___boxed" / 1;
-    pap fn float_add_pap() -> lean_obj::closure::Closure = "l_Float_add___boxed" / 2;
 }
 
 /// A `Float → Float` closure scaling by `k` (`fun s => .mk (s * k)`).
@@ -536,9 +535,15 @@ pub fn inst_from_json_milliseconds() -> Obj {
     from_json_float_closure()
 }
 
-/// `instance : Add Milliseconds where add x y := ⟨x.ms + y.ms⟩`.
+/// `instance : Add Milliseconds where add x y := ⟨x.ms + y.ms⟩`: `Float.add` (`lean_float_add`)
+/// over the two values, in Rust (spec 002 FR28: no compiled `Float.add` boxed form).
 pub fn inst_add_milliseconds() -> Obj {
-    float_add_pap().into_obj()
+    crate::data::lsp::closure_fn(2, |a| {
+        let x = Boxed::<f64>::from_obj(a[0].clone()).get();
+        let y = Boxed::<f64>::from_obj(a[1].clone()).get();
+        Boxed::new(x + y).into_obj()
+    })
+    .into_obj()
 }
 
 /// `instance : Coe Float Microseconds := ⟨fun s => .mk (s * 1000000)⟩`.

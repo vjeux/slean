@@ -994,3 +994,8 @@ pub fn join_sep(inst: ToFormat<lean_obj::Obj>, xs: List<lean_obj::Obj>, sep: For
         Format::append(Format::append(acc, sep.clone()), format_with(&inst, x))
     })
 }
+
+/// `Std.instToFormatFormat`'s `format f` (`_lam_0`): `f`.
+pub fn inst_to_format_format_lam(f: &lean_obj::Obj) -> lean_obj::Obj {
+    f.clone()
+}
