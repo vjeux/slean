@@ -236,6 +236,21 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         log_native(args);
         return Ok(code);
     }
+    // spec 031 FR50, FR51: `lake query` builds through the loaded workspace, and `lake self-check`
+    // reads the installations as Lake detects them, inside Lean's `main`.
+    if let Some(cmd @ ("query" | "self-check")) = inv.command.as_deref() {
+        let Some(lean) = super::offer::loader() else {
+            return Err(Delegated::in_lean());
+        };
+        let code = if cmd == "query" {
+            lean.query(args)
+        } else {
+            lean.self_check(args)
+        };
+        let code = code.ok_or_else(|| format!("{cmd}: options"))?;
+        log_native(args);
+        return Ok(code);
+    }
     if inv.command.as_deref() == Some("translate-config") {
         let code = super::translate::run(&mut inv)?;
         log_native(args);

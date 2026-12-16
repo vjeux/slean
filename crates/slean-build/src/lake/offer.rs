@@ -60,6 +60,21 @@ pub trait InProcess: Sync {
         let _ = args;
         None
     }
+
+    /// spec 031 FR50: `lake <args>`'s `lake query` on the workspace loaded in this process: its
+    /// exit code, or `None` for a command line the loader declines.
+    fn query(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
+
+    /// spec 031 FR51: `lake <args>`'s `lake self-check` (the installations Lake detects, and its
+    /// check of their Lean commit): its exit code, or `None` for a command line the loader
+    /// declines.
+    fn self_check(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
 }
 
 /// spec 031 FR39: the root package to load (`LakeOptions.mkLoadConfig`).

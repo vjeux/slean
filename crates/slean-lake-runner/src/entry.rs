@@ -96,7 +96,7 @@ pub struct Invocation {
     /// `-o` (`outputsFile?`) and `--package` (`package?`).
     pub outputs_file: Option<String>,
     pub package: Option<String>,
-    /// `build`, `setup-file` or `shake`.
+    /// `build`, `setup-file`, `shake`, `query` or `self-check`.
     pub command: String,
     /// spec 031 FR40: `Shake.Args`' bytes as the options set them (`keepImplied`, `keepPrefix`,
     /// `keepPublic`, `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`), `--only`'s
@@ -106,6 +106,8 @@ pub struct Invocation {
     pub only_mods: Vec<String>,
     pub add_downstream: Option<(String, bool)>,
     pub shake_twice: bool,
+    /// `--json`/`-J` (`OutFormat.json`), `--text` (`.text`, the default): `lake query`'s output.
+    pub json: bool,
     /// The command's arguments: `build`'s target specifications, `setup-file`'s file and header.
     pub targets: Vec<String>,
     pub rest: Vec<String>,
@@ -124,15 +126,12 @@ impl Invocation {
 
 /// Options without an argument that change neither the load nor the build (Lake/CLI/Main.lean,
 /// `lakeLongOption`), and slean's own.
-const PLAIN_LONG: [&str; 8] = [
-    "--text",
-    "--json",
+const PLAIN_LONG: [&str; 5] = [
     "--offline",
     "--no-overwrite",
     "--force-overwrite",
     "--no-cdn",
     "--olean",
-    "-J",
 ];
 
 /// `LogLevel.ofString?`.
@@ -258,6 +257,8 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
                     inv.add_downstream = Some((m, o == "--add-public-downstream"));
                 }
             }
+            "--json" | "-J" => inv.json = true,
+            "--text" => inv.json = false,
             o if PLAIN_LONG.contains(&o) => {}
             o if o.starts_with('-') && o.len() > 1 => return None,
             _ if command.is_none() => command = Some(a.clone()),
@@ -265,7 +266,11 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
         }
     }
     inv.command = command?;
-    matches!(inv.command.as_str(), "build" | "setup-file" | "shake").then_some(inv)
+    matches!(
+        inv.command.as_str(),
+        "build" | "setup-file" | "shake" | "query" | "self-check"
+    )
+    .then_some(inv)
 }
 
 /// `Lake.setConfigOpt kvPair`'s split: `key[=value]` (the value empty without one).
@@ -618,6 +623,14 @@ impl slean_build::lake::offer::InProcess for Loader {
         shake_cmd(args).map(|c| c as i32)
     }
 
+    fn query(&self, args: &[String]) -> Option<i32> {
+        query_cmd(args).map(|c| c as i32)
+    }
+
+    fn self_check(&self, args: &[String]) -> Option<i32> {
+        self_check_cmd(args).map(|c| c as i32)
+    }
+
     fn config_string(
         &self,
         root: &slean_build::lake::offer::RootLoad,
@@ -851,6 +864,144 @@ fn shake_cmd(list: &[String]) -> Option<u32> {
     }
 }
 
+lean_obj::import! {
+    /// `Lake.querySpecs specs fmt`, partially applied (`FetchM`).
+    pap fn query_specs_pap(specs: Obj, fmt: Obj) -> Closure = "l_Lake_querySpecs___boxed" / 9;
+    /// `repr (i : ElanInstall)` (the derived instance's; the precedence unused).
+    fn repr_elan_install(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprElanInstall_repr";
+    /// `repr (i : LeanInstall)`.
+    fn repr_lean_install(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprLeanInstall_repr";
+    /// `repr (i : LakeInstall)`.
+    fn repr_lake_install(x: Obj, prec: &Nat) -> Obj = "l_Lake_instReprLakeInstall_repr";
+}
+
+lean_obj::global! {
+    /// `Lean.githash`: the commit this Lake was built from.
+    pub static LEAN_GITHASH: LString = "l_Lean_githash";
+}
+
+/// `IO.println s` on Lean's standard output.
+fn println(s: &str) {
+    let out = lean_calls::init::system::io::get_stdout();
+    drop(slean_init::system::init::system::io::stream_put_str_ln(
+        out,
+        LString::new(s),
+    ));
+}
+
+/// spec 031 FR50: `lake query [<target>...]` (Lake/CLI/Main.lean's `lake.query`) on the workspace
+/// loaded in this process: the targets' specifications parsed, built with `querySpecs` in the
+/// output format (`--json`/`-J`, else text) under `mkBuildConfig opts` (its log on standard
+/// error), each result printed on its line. Its exit code; `None` for a command line the loader
+/// declines.
+fn query_cmd(list: &[String]) -> Option<u32> {
+    let inv = parse(list)?;
+    if inv.command != "query" {
+        return None;
+    }
+    if inv.deprecated_u {
+        let w = "the '-U' shorthand for '--update' is deprecated";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, w), 1, 0);
+    }
+    let cfg = load_config(&inv, &inv.rest)?;
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        return Some(1);
+    };
+    let specs = match parse_target_specs(&ws, &string_list(&inv.targets)) {
+        Ok(s) => s,
+        Err(e) => return Some(main_error(cli_error_to_string(e).as_str())),
+    };
+    // `OutFormat`: `text` (0), `json` (1).
+    let build = query_specs_pap(specs.into_obj(), Obj::boxed(usize::from(inv.json))).into_obj();
+    match workspace_run_build(Obj::boxed(0), ws, build, setup_file_config(&inv)) {
+        Ok(results) => {
+            for r in LArray::<LString>::cast_ref(&results).iter() {
+                println(r.as_str());
+            }
+            Some(0)
+        }
+        Err(e) => Some(main_error(
+            slean_init::system::init::system::io_error::to_string(e).as_str(),
+        )),
+    }
+}
+
+/// spec 031 FR51: `lake self-check` (Lake/CLI/Main.lean's `verifyInstall`): the installations
+/// `findInstall?` detects, each `repr`'d (`Option`'s: `none`, or `some` and the structure), then
+/// Lake's errors for a missing Lean or Lake installation or a Lean commit other than Lake's. Its
+/// exit code; `None` for a command line the loader declines.
+fn self_check_cmd(list: &[String]) -> Option<u32> {
+    let inv = parse(list)?;
+    if inv.command != "self-check" {
+        return None;
+    }
+    if inv.deprecated_u {
+        let w = "the '-U' shorthand for '--update' is deprecated";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, w), 1, 0);
+    }
+    if !inv.targets.is_empty() {
+        return Some(main_error(&format!(
+            "unexpected arguments: {}",
+            inv.targets.join(" ")
+        )));
+    }
+    // `(elan?, lean?, lake?)`: nested pairs.
+    let installs = find_install_q();
+    let c = installs.ctor().expect("a Prod");
+    let elan = c.field(0).clone();
+    let rest = c.field(1).ctor().expect("a Prod");
+    let (lean, lake) = (rest.field(0).clone(), rest.field(1).clone());
+    let pretty = |f: Obj| -> String {
+        let f = lean_types::init::data::format::basic::Format::from_obj(f);
+        let w = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get();
+        slean_init::core_data::init::data::format::basic::pretty(
+            f,
+            w,
+            Nat::from_u64(0),
+            Nat::from_u64(0),
+        )
+        .as_str()
+        .to_string()
+    };
+    // `Option.repr`: `none`, or `Repr.addAppParen ("some " ++ reprArg a) prec` (no parentheses at
+    // precedence 0).
+    let repr_q = |x: &Obj, repr: fn(Obj, &Nat) -> Obj| -> String {
+        match x.ctor() {
+            None => "none".to_string(),
+            Some(s) => format!(
+                "some {}",
+                pretty(repr(s.field(0).clone(), &Nat::from_u64(1024)))
+            ),
+        }
+    };
+    println(&format!("Elan:\n{}", repr_q(&elan, repr_elan_install)));
+    println(&format!("Lean:\n{}", repr_q(&lean, repr_lean_install)));
+    println(&format!("Lake:\n{}", repr_q(&lake, repr_lake_install)));
+    let Some(lean) = lean.ctor().map(|s| s.field(0).clone()) else {
+        return Some(main_error("could not detect a Lean installation"));
+    };
+    if lake.ctor().is_none() {
+        return Some(main_error(
+            "could not detect the configuration of the Lake installation",
+        ));
+    }
+    // `LeanInstall.githash` (field 1).
+    let gh = LString::cast_ref(lean.ctor().expect("a LeanInstall").field(1)).clone();
+    let lean_gh = LEAN_GITHASH.get();
+    if gh.as_str() != lean_gh.as_str() {
+        let got = if gh.as_str().is_empty() {
+            "nothing"
+        } else {
+            gh.as_str()
+        };
+        return Some(main_error(&format!(
+            "expected Lean commit {}, but got {got}",
+            lean_gh.as_str()
+        )));
+    }
+    Some(0)
+}
+
 /// spec 031 FR34: `ws.runLakeT do ws.packages.forM (·.runPostUpdateHooks)` (Lake/Load/Resolve.lean)
 /// on the workspace an update's command line `args` loads from its new manifest: each package's
 /// hooks after `<package>: running post-update hooks`, each hook's log replayed. Its exit code.
@@ -931,7 +1082,8 @@ impl slean_build::lake::offer::Session for Loaded {
 /// code then. A command line the loader declines goes to Lake's own CLI; a failed load printed its
 /// errors.
 fn load(args: &[String]) -> Result<(String, Loaded), u32> {
-    let Some(inv) = parse(args).filter(|i| i.command != "shake") else {
+    let Some(inv) = parse(args).filter(|i| matches!(i.command.as_str(), "build" | "setup-file"))
+    else {
         return Err(lake_cli(string_list(args)));
     };
     // `-U`'s deprecation, logged as its option is processed (`MainM`'s logger).

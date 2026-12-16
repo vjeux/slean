@@ -46,7 +46,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       build Lake runs after slean described the workspace must refresh its region archive; and
       `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
       `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
-      Lake's own do; and `lake shake` must report and fix as Lake's own does.
+      Lake's own do; and `lake shake` must report and fix, `lake query` answer and `lake
+      self-check` report as Lake's own do.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -3720,6 +3721,89 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake shake natively, as Lake's own (FR40)",
         shk_wrong.is_empty(),
         shk_wrong.join("\n\n"),
+    );
+    // 43. `lake query` natively (spec 031 FR50: in this process, inside Lean's `main`), against
+    // Lake's own in copies of Lake's own test workspace (tests/lake/tests/query: a custom target,
+    // module, package and library facets, an executable, dependencies), each with its library
+    // built first: text and `--json` results, the default targets, several targets, an unknown
+    // target (Lake's error); the same output, exit code and log (durations cut).
+    let q_src = repo_root().join("target/lean4/tests/lake/tests/query");
+    let q = scratch.join("query");
+    let _ = std::fs::remove_dir_all(&q);
+    let mut q_wrong = Vec::new();
+    if q_src.join("lakefile.lean").exists() {
+        let (n, o) = (q.join("n"), q.join("o"));
+        copy_tree(&q_src, &n)?;
+        copy_tree(&q_src, &o)?;
+        let own = [native_env[0], ("SLEAN_OFF", "lake-native")];
+        run_in(&n, &lake, &["build", "lib"], &[native_env[0]])?;
+        run_in(&o, &lake, &["build", "lib"], &own)?;
+        for args in [
+            &["query", "foo"][..],
+            &["query", "foo", "--json"],
+            &["query", "+A:imports"],
+            &["query", "+A:transImports", "--json"],
+            &["query", "+A:setup", "--json"],
+            &["query", "+A:depHash"],
+            &["query", ":deps"],
+            &["query", ":transDeps", "--json"],
+            &["query"],
+            &["query", "lib:modules"],
+            &["query", "a"],
+            &["query", "a", "b"],
+            &["query", "nosuchtarget"],
+        ] {
+            let rn = without_durations(&run_in(&n, &lake, args, &[native_env[0]])?, &n);
+            let ro = without_durations(&run_in(&o, &lake, args, &own)?, &o);
+            if rn != ro {
+                q_wrong.push(format!(
+                    "lake {}: natively {rn:?}, Lake's own {ro:?}",
+                    args.join(" ")
+                ));
+            }
+        }
+    } else {
+        q_wrong.push(format!("{}: missing", q_src.display()));
+    }
+    step(
+        43,
+        "lake query natively, as Lake's own (FR50)",
+        q_wrong.is_empty(),
+        q_wrong.join("\n\n"),
+    );
+    // 44. `lake self-check` natively (spec 031 FR51): the installations and the Lean commit check
+    // as Lake's own prints them, with arguments (Lake's error) and options.
+    let mut sc_wrong = Vec::new();
+    for args in [
+        &["self-check"][..],
+        &["self-check", "extra"],
+        &["-q", "self-check", "--json"],
+    ] {
+        let rn = run_in(&scratch, &lake, args, &[native_env[0]])?;
+        let ro = run_in(
+            &scratch,
+            &lake,
+            args,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (rn.code, &rn.out, &rn.err) != (ro.code, &ro.out, &ro.err) {
+            sc_wrong.push(format!(
+                "lake {}: natively exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                args.join(" "),
+                rn.code,
+                rn.out,
+                rn.err,
+                ro.code,
+                ro.out,
+                ro.err
+            ));
+        }
+    }
+    step(
+        44,
+        "lake self-check natively, as Lake's own (FR51)",
+        sc_wrong.is_empty(),
+        sc_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())
