@@ -511,7 +511,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     if tests_ran && failing.is_empty() && !ok {
         println!(
-            "post-merge: {head}: the landing gate failed beyond its tests (a startup gate, above)"
+            "post-merge: {head}: the landing gate failed beyond its tests (its errors above: a startup gate or the selftests)"
         );
     }
     // Each culprit with the new failures it caused (spec 004 FR6).
