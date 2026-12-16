@@ -795,18 +795,12 @@ lean_obj::export! {
     module lean_server_codeactions_provider = "Lean.Server.CodeActions.Provider";
     initializers runtime_initialize_Lean_Server_CodeActions_Provider, meta_initialize_Lean_Server_CodeActions_Provider, initialize_Lean_Server_CodeActions_Provider;
     imports [
-        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
-        Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
-        Init_Control_Lawful_Basic: runtime_initialize_Init_Control_Lawful_Basic, initialize_Init_Control_Lawful_Basic;
-        Init_Control_StateRef: runtime_initialize_Init_Control_StateRef, initialize_Init_Control_StateRef;
-        Init_WFExtrinsicFix: runtime_initialize_Init_WFExtrinsicFix, initialize_Init_WFExtrinsicFix;
-        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
-        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
         Lean_Elab_BuiltinTerm: runtime_initialize_Lean_Elab_BuiltinTerm, initialize_Lean_Elab_BuiltinTerm;
         Lean_Elab_BuiltinNotation: runtime_initialize_Lean_Elab_BuiltinNotation, initialize_Lean_Elab_BuiltinNotation;
         Lean_Server_CodeActions_Attr: runtime_initialize_Lean_Server_CodeActions_Attr, initialize_Lean_Server_CodeActions_Attr;
     ];
-    phases runtime [runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Control_Lawful_Basic, runtime_initialize_Init_Control_StateRef, runtime_initialize_Init_WFExtrinsicFix, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_Elab_BuiltinTerm, runtime_initialize_Lean_Elab_BuiltinNotation, runtime_initialize_Lean_Server_CodeActions_Attr] meta [];
     forward [
     ];
     aliases [];
