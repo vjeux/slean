@@ -402,17 +402,53 @@ pub fn scan_jobs(
     Prod::new(Prod::new(running, still), state_obj(s))
 }
 
-fn sleep_core(ctx: &Ctx, s: &mut State) {
+/// The rest of the update period (`updateFrequency` since the last update), in milliseconds.
+fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
     let now = lean_calls::init::system::io::mono_ms_now();
     let elapsed = now
         .to_u64()
         .unwrap_or(u64::MAX)
         .saturating_sub(s.last_update.to_u64().unwrap_or(0));
-    let sleep = ctx.update_frequency.saturating_sub(elapsed);
+    ctx.update_frequency.saturating_sub(elapsed)
+}
+
+fn sleep_core(ctx: &Ctx, s: &mut State) {
+    let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
         let _ = slean_init::system::init::system::io::sleep(sleep as u32);
     }
     s.last_update = lean_calls::init::system::io::mono_ms_now();
+}
+
+/// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
+fn all_finished(jobs: &LArray<Obj>) -> bool {
+    jobs.iter().all(|j| {
+        lean_calls::init::system::io::get_task_state(lean_types::Task::<Obj>::cast_ref(field(
+            j, 0,
+        ))) == 2
+    })
+}
+
+/// `Monitor.sleep` in the monitor's loop: the rest of the update period, cut short once every
+/// unfinished job is done (checked every millisecond: spec 031 FR85 step 2.3). Waiting out the
+/// whole period made every build, a no-op's jobs done in milliseconds included, last at least
+/// one period (100 ms). The output is a stock Lake's: the same reports, the finished jobs'
+/// printed at the next scan as after any period.
+fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
+    sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
+    s.last_update = lean_calls::init::system::io::mono_ms_now();
+}
+
+/// Sleeps `ms` milliseconds, or until `done()` holds (checked every millisecond).
+fn sleep_until(ms: u64, done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while !done() {
+        let now = std::time::Instant::now();
+        if now >= deadline {
+            break;
+        }
+        std::thread::sleep((deadline - now).min(std::time::Duration::from_millis(1)));
+    }
 }
 
 /// `_private.Lake.Build.Run.0.Lake.Monitor.sleep`: wait out the rest of the update period.
@@ -440,7 +476,7 @@ fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &m
         }
         if !unfinished.is_empty() {
             render_progress_core(&running, &unfinished, ctx, s);
-            sleep_core(ctx, s);
+            sleep_until_done_core(ctx, s, &unfinished);
             new = drain_queue_core(ctx, s);
         } else {
             new = drain_queue_core(ctx, s);
@@ -1097,4 +1133,37 @@ pub fn lake_run_build(
     ctx: &Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     workspace_run_build(ctx.clone(), build, cfg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sleep_until;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::{Duration, Instant};
+
+    /// spec 031 FR85 step 2.3: the monitor's sleep ends once every unfinished job is done, not
+    /// at the end of its update period (a no-op build lasted at least one period, 100 ms); it
+    /// still waits the period out while a job runs.
+    #[test]
+    fn the_monitor_wakes_when_the_jobs_are_done() {
+        let t = Instant::now();
+        sleep_until(10_000, || true);
+        assert!(t.elapsed() < Duration::from_secs(1), "done jobs end the sleep at once");
+
+        let t = Instant::now();
+        sleep_until(30, || false);
+        assert!(t.elapsed() >= Duration::from_millis(30), "running jobs wait the period");
+
+        let done = Arc::new(AtomicBool::new(false));
+        let flag = done.clone();
+        let finisher = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            flag.store(true, Ordering::SeqCst);
+        });
+        let t = Instant::now();
+        sleep_until(10_000, || done.load(Ordering::SeqCst));
+        assert!(t.elapsed() < Duration::from_secs(5), "a job finishing mid-period ends it");
+        finisher.join().unwrap();
+    }
 }

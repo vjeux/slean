@@ -23,9 +23,11 @@ fn path(f: &FilePath) -> PathBuf {
     PathBuf::from(f.to_string().as_str())
 }
 
-/// The toolchain's root: `LEAN_SYSROOT`, else the toolchain this binary is in.
+/// The toolchain's root: `LEAN_SYSROOT`, else the toolchain this binary is in (asked once: spec
+/// 031 FR85 step 2.1, `held` asks for every module three times a build).
 fn toolchain_root() -> Option<PathBuf> {
-    match std::env::var_os("LEAN_SYSROOT") {
+    static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
+    ROOT.get_or_init(|| match std::env::var_os("LEAN_SYSROOT") {
         Some(r) => Some(PathBuf::from(r)),
         None => Some(
             std::env::current_exe()
@@ -34,7 +36,8 @@ fn toolchain_root() -> Option<PathBuf> {
                 .parent()?
                 .to_path_buf(),
         ),
-    }
+    })
+    .clone()
 }
 
 /// The toolchain's library directory (where its core store, a delta's base, is).
@@ -44,8 +47,19 @@ fn toolchain_lib_dir() -> Option<PathBuf> {
 
 /// The search path's directories, as the workspace's layout gives them: the library directory
 /// `lib` (`<package>/.lake/build/lib/lean`), the workspace root's and each of its packages', and
-/// the toolchain's.
+/// the toolchain's. Listed once per library directory and process (spec 031 FR85 step 2.1: a
+/// build's packages do not change while it runs, and `held` asks for every module three times).
 fn search_dirs(lib: &Path) -> Vec<PathBuf> {
+    static DIRS: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
+        std::sync::Mutex::new(None);
+    let mut g = DIRS.lock().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert_with(Default::default)
+        .entry(lib.to_path_buf())
+        .or_insert_with(|| list_search_dirs(lib))
+        .clone()
+}
+
+fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
     let mut dirs = vec![lib.to_path_buf()];
     if let Some(pkg) = lib.ancestors().nth(4) {
         let in_packages = pkg

@@ -452,6 +452,35 @@ fn hash_file(file: &FilePath) -> FilePath {
     path(&format!("{}.hash", path_string(file)))
 }
 
+/// `Hash.load? hashFile` (`ofHex? <$> IO.FS.readFile hashFile`, `none` on any error), read into a
+/// buffer: one `open`, one `read` and one `close` for the 16 bytes of a hash (spec 031 FR85 step
+/// 2.1; Lean's `readFile` asks the file's status three times and reads twice). A file of any other
+/// length holds no hash (`ofHex?` takes 16 hex digits only); a short first read is read on.
+pub(crate) fn load_hash_file(hash_file: &str) -> std::option::Option<u64> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(hash_file).ok()?;
+    let mut buf = [0u8; 17];
+    let mut n = 0;
+    loop {
+        match f.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => {
+                n += k;
+                // A full hash read whole (a regular file reads short only at its end), or more.
+                if n >= 16 {
+                    break;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+    }
+    if n != 16 {
+        return None;
+    }
+    trace::of_hex_opt(&buf[..16])
+}
+
 /// `Lake.writeFileHash file hash`: `file.hash` holds the hash.
 pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     let hf = hash_file(&file);
@@ -480,12 +509,12 @@ pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {
 }
 
 fn fetch_hash_in(m: &mut JobM<'_>, file: &FilePath, text: bool) -> Result<u64, Failed> {
-    let hf = hash_file(file);
-    if m.trust_hash() {
-        if let Some(h) = trace::load_q(&hf).get() {
-            return Ok(h.get());
-        }
+    if m.trust_hash()
+        && let Some(h) = load_hash_file(&format!("{}.hash", file.to_string().as_str()))
+    {
+        return Ok(h);
     }
+    let hf = hash_file(file);
     let hash = m.log.io(trace::compute_file_hash(file, text))?;
     m.log.io(create_parent_dirs(hf.clone()))?;
     m.log.io(slean_init::system::init::system::io::write_file(
