@@ -3365,29 +3365,42 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let rv_plain = rv.join("plain");
     self::write(&rv_plain.join("lakefile.toml"), "name = \"plain\"\n")?;
+    // A `lakefile.lean` root, loaded through Lake's loader in this process (FR35).
+    let rv_lean = rv.join("lean");
+    self::write(
+        &rv_lean.join("lakefile.lean"),
+        "import Lake\nopen Lake DSL\n\npackage rl where\n  version := v!\"1.2.3\"\n  description := \"a lean root\"\n  keywords := #[\"a\", \"b\"]\n\nlean_lib Rl\n",
+    )?;
+    self::write(&rv_lean.join("Rl.lean"), "def rl := 1\n")?;
     let rv_log = rv.join("native.log");
     let rv_log_arg = format!("lake-native={}", rv_log.to_string_lossy());
     let mut rv_wrong = Vec::new();
     for (d, cmd) in [
-        (&rv_full, "version-tags"),
-        (&rv_full, "reservoir-config"),
-        (&rv_plain, "version-tags"),
-        (&rv_plain, "reservoir-config"),
+        (&rv_full, &["version-tags"][..]),
+        (&rv_full, &["reservoir-config"]),
+        (&rv_full, &["reservoir-config", "1.0.0"]),
+        (&rv_plain, &["version-tags"]),
+        (&rv_plain, &["reservoir-config"]),
+        (&rv_lean, &["reservoir-config"]),
+        (&rv_lean, &["-f", "lakefile.lean", "version-tags"]),
     ] {
         let _ = std::fs::remove_file(&rv_log);
+        let _ = std::fs::remove_dir_all(d.join(".lake"));
         let native = run_in(
             d,
             &lake,
-            &[cmd],
+            cmd,
             &[native_env[0], ("SLEAN_LOG", rv_log_arg.as_str())],
         )?;
         let path = std::fs::read_to_string(&rv_log).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(d.join(".lake"));
         let own = run_in(
             d,
             &lake,
-            &[cmd],
+            cmd,
             &[native_env[0], ("SLEAN_OFF", "lake-native")],
         )?;
+        let cmd = cmd.join(" ");
         if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
             || !path
                 .lines()
@@ -3473,6 +3486,12 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["cache", "add", "a.jsonl", "--service=bogus"],
         &["cache", "unstage", "dir", "--repo=o/r"],
         &["cache", "services", "--service=x"],
+        &["cache", "add", "missing.jsonl"],
+        &["-d", "nonexist", "clean"],
+        &["-f", "x.toml", "clean"],
+        &["-f", "x.foo", "test"],
+        &["-f", "x", "serve"],
+        &["-f", "lakefile.toml", "clean", "nope"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(
@@ -3496,6 +3515,49 @@ pub fn run(args: &Args) -> Result<(), String> {
         {
             er_wrong.push(format!(
                 "lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    // The same without a configuration (Lake's `resolveConfigFile` errors; `cache stage` uses the
+    // system cache, then fails to open its mappings).
+    let er_empty = er.join("empty");
+    std::fs::create_dir_all(&er_empty).map_err(|e| e.to_string())?;
+    for cmd in [
+        &["clean"][..],
+        &["test"],
+        &["cache", "stage", "a", "b"],
+        &["cache", "add", "a"],
+        &["version-tags"],
+    ] {
+        let _ = std::fs::remove_file(&er_log);
+        let native = run_in(
+            &er_empty,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", er_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&er_log).unwrap_or_default();
+        let own = run_in(
+            &er_empty,
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            er_wrong.push(format!(
+                "(no configuration) lake {}: {path}native exit {}:\n{}{}\nLake's own exit {}:\n{}{}",
                 cmd.join(" "),
                 native.code,
                 native.out,

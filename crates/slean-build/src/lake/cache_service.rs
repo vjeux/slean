@@ -153,7 +153,7 @@ pub fn artifact_url(hash: Hash, s: &Service, scope: &Scope) -> String {
 
 /// `StdVer.parse` then `toString`: `major.minor.patch` (each a natural number, printed without
 /// leading zeros), with an optional `-<special>` of letters, digits, `.` and `-`.
-fn std_ver(s: &str) -> Option<String> {
+pub fn std_ver(s: &str) -> Option<String> {
     let (core, special) = match s.split_once('-') {
         Some((c, sp)) => (c, Some(sp)),
         None => (s, None),

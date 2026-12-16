@@ -28,6 +28,60 @@ fn is_hash(s: &str) -> bool {
 /// `CacheMap.load`: the mapping file's entries, a later one replacing an earlier one for the same
 /// input hash. `Err` for anything Lake would warn about or fail on: no schema version, an older
 /// or unreadable one, a line that is not `[<hash>, <output>]`.
+/// Lean's `IO.Error.toString` of an I/O error on `file` (`fopenErrorToString`): the kinds a file
+/// open gives; `None` for another, which Lake reports its own way.
+pub fn lean_io_error(e: &std::io::Error, file: &str) -> Option<String> {
+    let code = e.raw_os_error()?;
+    let gist = match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            "no such file or directory (error code: {code})".to_string()
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            "permission denied (error code: {code})".to_string()
+        }
+        _ if code == 21 => "inappropriate type (error code: {code}, is a directory)".to_string(),
+        _ => return None,
+    };
+    Some(format!(
+        "{}\n  file: {file}",
+        gist.replace("{code}", &code.to_string())
+    ))
+}
+
+/// Why a mappings file did not load: Lake's error (`CacheMap.load`'s), or a file Lake would read
+/// differently (warning about it: its messages are Lean's JSON parser's).
+pub enum MapError {
+    Lake(String),
+    Other(String),
+}
+
+impl std::fmt::Display for MapError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MapError::Lake(m) | MapError::Other(m) => f.write_str(m),
+        }
+    }
+}
+
+/// [`load_map`] with Lake's errors told apart: a file that does not open ("failed to open
+/// file") and one with no first line ("expected schema version on line 1").
+pub fn load_map_lake(file: &Path) -> Result<Vec<Entry>, MapError> {
+    match std::fs::read_to_string(file) {
+        Err(e) => {
+            let name = file.display().to_string();
+            Err(match lean_io_error(&e, &name) {
+                Some(io) => MapError::Lake(format!("{name}: failed to open file: {io}")),
+                None => MapError::Other(format!("{name}: {e}")),
+            })
+        }
+        Ok(text) if text.is_empty() => Err(MapError::Lake(format!(
+            "{}: expected schema version on line 1",
+            file.display()
+        ))),
+        Ok(_) => load_map(file).map_err(MapError::Other),
+    }
+}
+
 pub fn load_map(file: &Path) -> Result<Vec<Entry>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut lines = text.split_inclusive('\n');

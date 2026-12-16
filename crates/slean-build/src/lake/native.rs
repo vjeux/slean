@@ -476,9 +476,7 @@ fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     // Lake reports a missing target its way.
     let Some((spec, exe_args)) = inv.args.split_first() else {
         return Err("exe: no executable target".into());
@@ -499,13 +497,33 @@ fn load_recorded_or_toml(
     what: &str,
 ) -> Result<(Workspace, Toolchain, bool), Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if needs_lake_loader(&dir) {
+    check_root_config(inv)?;
+    // `-f lakefile.toml` is the default configuration.
+    let default_config = match inv.opts.config_file.as_deref() {
+        None => true,
+        Some(rel) => {
+            rel.ends_with(".toml")
+                && std::fs::canonicalize(dir.join(rel)).ok()
+                    == std::fs::canonicalize(dir.join("lakefile.toml")).ok()
+        }
+    };
+    if default_config && !needs_lake_loader(&dir) {
+        // Every package by `lakefile.toml`: decoded here. Whatever that decoding leaves to Lake
+        // (a dependency's `lakefile.lean`, a configuration error) goes to the loader below.
+        match load_toml_workspace(&dir) {
+            Ok(loaded) => return Ok(loaded),
+            Err(d) if d.error.is_some() || d.in_lean || d.ran.is_some() => return Err(d),
+            Err(_) => {}
+        }
+    }
+    {
         let sysroot = lake_sysroot().ok_or_else(|| format!("{what}: no sysroot"))?;
-        let changes_load = inv
-            .opts
-            .other
-            .iter()
-            .any(|o| matches!(o.as_str(), "-K" | "-R" | "--reconfigure"));
+        let changes_load = inv.opts.config_file.is_some()
+            || inv
+                .opts
+                .other
+                .iter()
+                .any(|o| matches!(o.as_str(), "-K" | "-R" | "--reconfigure"));
         let offer = if changes_load {
             super::offer::offer(args)
         } else {
@@ -519,9 +537,52 @@ fn load_recorded_or_toml(
                 Ok((ws, toolchain, false))
             }
         }
-    } else {
-        load_toml_workspace(&dir)
     }
+}
+
+/// spec 031 FR45: Lake's `mkLoadConfig` and `resolveConfigFile` errors for the root: a missing
+/// workspace directory (`-d`), a missing configuration file, one with an unsupported extension
+/// (`-f`), and none with a supported one.
+fn check_root_config(inv: &Invocation) -> Result<(), Delegated> {
+    let root = inv.opts.root_dir.as_deref().unwrap_or(".");
+    let Ok(ws_dir) = std::fs::canonicalize(root) else {
+        return Err(Delegated::cli(format!(
+            "workspace directory not found: {root}"
+        )));
+    };
+    let rel = inv.opts.config_file.as_deref().unwrap_or("lakefile");
+    let file = ws_dir.join(rel);
+    match std::path::Path::new(rel)
+        .extension()
+        .and_then(|e| e.to_str())
+    {
+        Some(ext) => {
+            let Ok(real) = std::fs::canonicalize(&file) else {
+                return Err(Delegated::cli(format!(
+                    "[root]: configuration file not found: {}",
+                    file.display()
+                )));
+            };
+            if ext != "lean" && ext != "toml" {
+                return Err(Delegated::cli(format!(
+                    "[root]: configuration has unsupported file extension: {}",
+                    real.display()
+                )));
+            }
+        }
+        None => {
+            let lean = file.with_extension("lean");
+            let toml = file.with_extension("toml");
+            if !lean.exists() && !toml.exists() {
+                return Err(Delegated::cli(format!(
+                    "[root]: no configuration file with a supported extension:\n{}\n{}",
+                    lean.display(),
+                    toml.display()
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// [`lake_exe`]'s build and run of the executable `spec` (`exe` or `pkg/exe`) with `exe_args`,
@@ -717,9 +778,7 @@ fn lake_cache(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             _ => return Err(format!("option {o}").into()),
         }
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     let (sub, rest) = match inv.args.split_first() {
         Some((s, r)) => (s.to_string(), r.to_vec()),
         None => return Err(Delegated::cli("missing command")),
@@ -987,7 +1046,7 @@ fn lake_cache_files(
     package: Option<String>,
     co: &super::cache_service::Opts,
 ) -> Result<i32, Delegated> {
-    use super::cache_cmd::{Copied, copy_file, load_map, output_descrs, write_map_as};
+    use super::cache_cmd::{Copied, copy_file, output_descrs, write_map_as};
     // `unstage` and `add`: `--scope`/`--repo` need `--service`, a service of the system
     // configuration (checked after the workspace's load, as Lake does).
     let service_check =
@@ -1030,14 +1089,45 @@ fn lake_cache_files(
         )));
     }
     let root = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if super::config::find_config_file(&root, None).is_none() {
-        return Err(format!("cache {sub}: no workspace configuration").into());
-    }
-    let cache = workspace_cache_dir(&root);
+    // `stage` needs only a cache: the workspace's when it has a configuration (its root's, not
+    // loaded further), else the system's; `unstage` and `add` load the workspace.
+    let cache = if sub == "stage" {
+        if std::fs::canonicalize(&root).is_err() {
+            return Err(Delegated::cli(format!(
+                "workspace directory not found: {}",
+                root.display()
+            )));
+        }
+        let rel = inv.opts.config_file.as_deref().unwrap_or("lakefile");
+        let file = root.join(rel);
+        let exists = if std::path::Path::new(rel).extension().is_some() {
+            file.exists()
+        } else {
+            file.with_extension("lean").exists() || file.with_extension("toml").exists()
+        };
+        if exists {
+            workspace_cache_dir(&root)
+        } else if let Some(c) = lake_env_cache(&env_var) {
+            c
+        } else {
+            return Err(Delegated::cli(
+                "no workspace configuration found and no system cache detected",
+            ));
+        }
+    } else {
+        check_root_config(inv)?;
+        workspace_cache_dir(&root)
+    };
+    let load_map = |f: &std::path::Path| -> Result<Vec<super::cache_cmd::Entry>, Delegated> {
+        super::cache_cmd::load_map_lake(f).map_err(|e| match e {
+            super::cache_cmd::MapError::Lake(m) => Delegated::cli(m),
+            super::cache_cmd::MapError::Other(m) => format!("cache {sub}: {m}").into(),
+        })
+    };
     match (sub, rest) {
         ("stage", [mappings, staging]) if package.is_none() => {
             let (mappings, staging) = (PathBuf::from(mappings), PathBuf::from(staging));
-            let entries = load_map(&mappings).map_err(|e| format!("cache stage: {e}"))?;
+            let entries = load_map(&mappings)?;
             let descrs = output_descrs(&entries).map_err(|e| format!("cache stage: {e}"))?;
             log_native(args);
             std::fs::create_dir_all(&staging).map_err(|e| format!("cache stage: {e}"))?;
@@ -1076,8 +1166,7 @@ fn lake_cache_files(
             let scope = scope_of(&ws, pkg.first())?;
             let service = service_check(&ws, manifest_missing)?;
             let staging = PathBuf::from(staging);
-            let entries = load_map(&staging.join("outputs.jsonl"))
-                .map_err(|e| format!("cache unstage: {e}"))?;
+            let entries = load_map(&staging.join("outputs.jsonl"))?;
             let descrs = output_descrs(&entries).map_err(|e| format!("cache unstage: {e}"))?;
             if manifest_missing {
                 create_manifest(&root, ws.root())?;
@@ -1131,8 +1220,7 @@ fn lake_cache_files(
             let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "cache add")?;
             let scope = scope_of(&ws, package.as_ref())?;
             let service = service_check(&ws, manifest_missing)?;
-            let entries =
-                load_map(&PathBuf::from(mappings)).map_err(|e| format!("cache add: {e}"))?;
+            let entries = load_map(&PathBuf::from(mappings))?;
             if manifest_missing {
                 create_manifest(&root, ws.root())?;
             }
@@ -1179,9 +1267,7 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     // The check commands' `noArgsRem` comes after `loadPackage`, which prints nothing.
     if cmd != "clean" && !inv.args.is_empty() {
         let _ = load_recorded_or_toml(inv, args, &cmd)?;
@@ -1251,34 +1337,84 @@ fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Del
 fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let cmd = inv.command.clone().unwrap_or_default();
     inv.process_options()?;
-    if let Some(o) = unhandled_option(&inv.opts.other) {
+    // `-K key[=value]` (the root's `lakeOpts`) and `-R` are the load's.
+    let mut kopts: Vec<(String, String)> = Vec::new();
+    let mut rest_opts = Vec::new();
+    let mut other = std::mem::take(&mut inv.opts.other).into_iter();
+    while let Some(o) = other.next() {
+        match o.as_str() {
+            "-R" | "--reconfigure" => {}
+            "-K" => {
+                let kv = other.next().unwrap_or_default();
+                let (k, v) = kv.split_once('=').unwrap_or((kv.as_str(), ""));
+                kopts.retain(|(k2, _)| k2 != k);
+                kopts.push((k.to_string(), v.to_string()));
+            }
+            _ => rest_opts.push(o),
+        }
+    }
+    if let Some(o) = unhandled_option(&rest_opts) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
-    // `version-tags`: `noArgsRem` before the load; `reservoir-config`: a schema version is
-    // Lake's (`StdVer.parse`), then `noArgsRem`.
-    if cmd == "version-tags" && !inv.args.is_empty() {
+    // `version-tags`: `noArgsRem` before the load; `reservoir-config`: a schema version
+    // (`StdVer.parse`, which only Lake's messages report), then `noArgsRem`.
+    let extra = if cmd == "reservoir-config" {
+        if let Some(v) = inv.args.first()
+            && super::cache_service::std_ver(v).is_none()
+        {
+            return Err(format!("{cmd}: a schema version Lake reports").into());
+        }
+        inv.args.get(1..).unwrap_or_default()
+    } else {
+        &inv.args[..]
+    };
+    if !extra.is_empty() {
         return Err(Delegated::cli(format!(
             "unexpected arguments: {}",
-            inv.args.join(" ")
+            extra.join(" ")
         )));
     }
-    if !inv.args.is_empty() {
-        return Err(format!("{cmd}: a schema version").into());
-    }
+    check_root_config(inv)?;
+    // `loadPackage`: the root package alone; a `lakefile.lean` (or one `-f` names) through Lake's
+    // loader in this process, which prints its log (spec 031 FR35).
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
-    if needs_lake_loader(&dir) || !dir.join("lakefile.toml").is_file() {
-        return Err(format!("{cmd}: not a lakefile.toml root").into());
-    }
-    // `loadPackage`: the root package alone.
     let root = std::fs::canonicalize(&dir).map_err(|e| format!("{cmd}: {e}"))?;
     let lake = std::env::current_exe()
         .map_err(|e| format!("{cmd}: {e}"))?
         .with_file_name("lake");
-    let cfg = super::config::load_config(&root.join("lakefile.toml"), &lake)
-        .map_err(|e| format!("{cmd}: {}", e.0))?;
+    let default_toml = inv.opts.config_file.is_none()
+        && !dir.join("lakefile.lean").exists()
+        && dir.join("lakefile.toml").is_file();
+    let decoded = if default_toml {
+        super::config::load_config(&root.join("lakefile.toml"), &lake).ok()
+    } else {
+        None
+    };
+    let cfg = match decoded {
+        Some(cfg) => cfg,
+        None => {
+            let Some(lean) = super::offer::loader() else {
+                return Err(Delegated::in_lean());
+            };
+            let log = super::init::Logger::new(inv);
+            let load = super::offer::RootLoad {
+                dir: root.clone(),
+                config_file: inv
+                    .opts
+                    .config_file
+                    .clone()
+                    .unwrap_or_else(|| "lakefile".to_string()),
+                opts: kopts,
+                out_lv: log.out_rank(),
+                ansi: log.ansi_mode(),
+            };
+            let Ok((_, text)) = lean.config_string(&load, 1) else {
+                log_native(args);
+                return Ok(1);
+            };
+            super::config::parse_toml_config(&text).map_err(|e| format!("{cmd}: {}", e.0))?
+        }
+    };
     let cfg = &cfg;
     if cfg.version_tags_set {
         return Err(format!("{cmd}: versionTags").into());
@@ -1485,9 +1621,7 @@ fn lake_pack(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     if cfg!(target_os = "macos") {
         return Err(format!("{cmd}: macOS").into());
     }
@@ -1597,15 +1731,37 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     // `noArgsRem`, before the workspace is loaded.
     if !inv.args.is_empty() {
         return Err(Delegated::cli(format!(
             "unexpected arguments: {}",
             inv.args.join(" ")
         )));
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("serve: {e}"))?;
+    let lean = exe
+        .with_file_name(if cfg!(windows) { "lean.exe" } else { "lean" })
+        .to_string_lossy()
+        .into_owned();
+    // `serve`: a workspace that fails to load (its log replayed) falls back to a plain server
+    // with `Env.baseVars` and `LAKE_INVALID_CONFIG` (Lake/CLI/Serve.lean).
+    if let Err(d) = check_root_config(inv) {
+        let Some(msg) = d.error else {
+            return Err(d);
+        };
+        let line = format!("error: {msg}");
+        eprintln!("{line}");
+        eprintln!(
+            "warning: package configuration has errors, falling back to plain `lean --server`"
+        );
+        let mut vars = augmented_env(None).ok_or("serve: environment")?;
+        vars.truncate(16);
+        vars.push(("LAKE_INVALID_CONFIG", Some(format!("{line}\n"))));
+        let mut server_args = vec!["--server".to_string()];
+        server_args.extend(sub_args);
+        log_native(args);
+        return Ok(spawn_with_env(&lean, &server_args, &vars));
     }
     let (ws, _, manifest_missing) = load_recorded_or_toml(inv, args, "serve")?;
     let vars = augmented_env(Some(&ws)).ok_or("serve: environment")?;
@@ -1614,11 +1770,6 @@ fn lake_serve(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
         create_manifest(&dir, ws.root())?;
     }
-    let exe = std::env::current_exe().map_err(|e| format!("serve: {e}"))?;
-    let lean = exe
-        .with_file_name(if cfg!(windows) { "lean.exe" } else { "lean" })
-        .to_string_lossy()
-        .into_owned();
     let mut server_args = vec!["--server".to_string()];
     server_args.extend(ws.root().config.more_global_server_args.iter().cloned());
     server_args.extend(sub_args);
@@ -1640,9 +1791,7 @@ fn lake_test(inv: &mut Invocation, args: &[String], lint: bool) -> Result<i32, D
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
-    }
+    // A later `-h` and `-J` are ignored, as Lake ignores them; `-f` is the load's.
     let loaded = load_recorded_or_toml(inv, args, what)?;
     // spec 031 FR45: Lake's errors after `loadWorkspace` (a missing manifest created first, as it
     // says).
