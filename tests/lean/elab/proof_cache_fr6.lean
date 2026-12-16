@@ -25,7 +25,11 @@ again, so the deprecation warning shows. Another edits a definition after the pr
 was stored: the kernel rejects the cached proof, and the theorem is elaborated again. Three last
 files are modules, the last one's theorems
 proved by `simp` with a lemma another module tagged: their elaboration records module uses
-(`extraModUses`, in the `.olean.private`), which a cached proof replays.
+(`extraModUses`, in the `.olean.private`), which a cached proof replays. A fourth module sets
+`doc.verso`: its theorem's docstring is elaborated after the body in the same name generator, and
+its `{given}` variables, named after the names the body made, are written to the module (the
+`versoDocStringExt` entry, in the `.olean.server`); such a file elaborates every proof, so the
+cached run writes the uncached run's three parts.
 -/
 
 def child : String := "\n".intercalate [
@@ -111,6 +115,17 @@ def modB : String := "\n".intercalate [
   "  first",
   "  | (simp only [pcFr6Two]; fail)",
   "  | omega"
+] ++ "\n"
+
+/-- A `doc.verso` module whose theorem's docstring is elaborated after its `omega` body. -/
+def modD : String := "\n".intercalate [
+  "module",
+  "set_option doc.verso true",
+  "/--",
+  "For any {given}`a : Nat` and {given}`b : Nat` with {lean}`a < b`, {lean}`a + 1 ≤ b`.",
+  "-/",
+  "public theorem pcFr6Verso (a b : Nat) (h : a < b) : a + 1 ≤ b := by",
+  "  omega"
 ] ++ "\n"
 
 /-- What a child `lean` prints compiling the module `file` (rooted here, with this directory on
@@ -214,4 +229,13 @@ def entries : IO (Array System.FilePath) := do
   IO.println s!"module-uses run prints the same: {modCached.1 == modPlain.1}"
   let same := modCached.2.map (·.data) == modPlain.2.map (·.data)
   IO.println s!"module-uses run writes the same .olean parts: {same}"
+  -- A Verso docstring elaborated after the body: the cached run writes the same parts.
+  IO.FS.writeFile "ProofCacheFr6D.lean" modD
+  let versoPlain ← runModule (some "0") "ProofCacheFr6D.lean" "proof_cache_fr6_d.olean"
+  let _ ← runModule (some cacheDir.toString) "ProofCacheFr6D.lean" "proof_cache_fr6_d.olean"
+  let versoCached ←
+    runModule (some cacheDir.toString) "ProofCacheFr6D.lean" "proof_cache_fr6_d.olean"
+  IO.println s!"verso-docstring run prints the same: {versoCached.1 == versoPlain.1}"
+  let same := versoCached.2.map (·.data) == versoPlain.2.map (·.data)
+  IO.println s!"verso-docstring run writes the same .olean parts: {same}"
   try IO.FS.removeDirAll cacheDir catch _ => pure ()

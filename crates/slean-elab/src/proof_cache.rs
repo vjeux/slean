@@ -154,6 +154,7 @@ fn precheck() -> bool {
 slean_core::static_name! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
+    DOC_VERSO = "doc.verso";
     // `false` turns the cache's hits off where it is set (a REPL command asking for info trees, a
     // deferred body elaborated again for the editor): an internal option, set by slean only.
     PROOF_CACHE_HITS = "slean.proofCacheHits";
@@ -1932,6 +1933,15 @@ pub fn probe(
         // unless it only reads the cache: then the body is elaborated again when a request needs
         // its info trees ([`deferred_body`]).
         if !read_only() && slean_data::data::options::get_bool(&opts, ELAB_IN_SERVER.get(), false) {
+            return None;
+        }
+        // Under `doc.verso` a docstring's elaborated terms are written to the module (Verso
+        // `ElabInline`/`ElabBlock` payloads, `versoDocStringExt`) with their free variables,
+        // named by the name generators in the state the elaboration so far left them: a hit
+        // makes other names than the body would (and realizes at another time), so every later
+        // docstring would name its variables otherwise. Such files elaborate every proof.
+        if slean_data::data::options::get_bool(&opts, DOC_VERSO.get(), false) {
+            log("skip-verso", decl, 0);
             return None;
         }
     }
