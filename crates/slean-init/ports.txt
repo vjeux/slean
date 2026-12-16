@@ -2178,6 +2178,7 @@ Std.Sat.AIG.RefVec.ite.go = sat::lean_std::sat::aig::r#if::ref_vec_ite_go
 # Init modules whose compiled initializers have steps of their own (computed constants, [init]):
 # elaborator core's whole-module swaps went (Dec 16, spec 002 FR29: pure Rust needs no Init/Std
 # initializer but Init.Data.Random's and those whose globals Rust reads); perf-jit's lane keeps:
+# initializer but Init.Data.Random's and those whose globals Rust reads).
 # owns: Init.Data.Range.Polymorphic.SInt
 # owns: Init.Data.Range.Polymorphic.UInt
 # owns: Std.Tactic.BVDecide.LRAT.Internal.Assignment
