@@ -170,9 +170,9 @@ jobs:
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
       # version's tag (target/lean4 for 4.36.0, target/lean4-<minor> for another version).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
-        run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
+        run: rm -rf target/lean4 && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.36.0'
-        run: git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
+        run: rm -rf "target/lean4-${LEAN%.*}" && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
       # Every version's Lean code comes from its release, with no Lean build (spec 004 FR30): another
       # version than 4.36.0 links Lean's unported modules, whose C the release's `lean --c` generates
       # and slean compiles; that version's interface is generated (spec 036 FR2).
