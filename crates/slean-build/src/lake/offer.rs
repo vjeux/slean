@@ -75,6 +75,14 @@ pub trait InProcess: Sync {
         let _ = args;
         None
     }
+
+    /// spec 031 FR52: `lake <args>`'s `lake lean`, `lake samply`, `lake check`, `lake comparator`
+    /// or `lake query-kind` in this process: its exit code, or `None` for a command line the
+    /// loader declines.
+    fn lean_bound(&self, args: &[String]) -> Option<i32> {
+        let _ = args;
+        None
+    }
 }
 
 /// spec 031 FR39: the root package to load (`LakeOptions.mkLoadConfig`).

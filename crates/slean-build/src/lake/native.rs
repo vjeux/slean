@@ -238,6 +238,20 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
     }
     // spec 031 FR50, FR51: `lake query` builds through the loaded workspace, and `lake self-check`
     // reads the installations as Lake detects them, inside Lean's `main`.
+    // spec 031 FR52: `lake lean`, `samply`, `check`, `comparator` and `query-kind`, inside Lean's
+    // `main`.
+    if let Some(cmd @ ("lean" | "samply" | "check" | "comparator" | "query-kind")) =
+        inv.command.as_deref()
+    {
+        let Some(lean) = super::offer::loader() else {
+            return Err(Delegated::in_lean());
+        };
+        let code = lean
+            .lean_bound(args)
+            .ok_or_else(|| format!("{cmd}: options"))?;
+        log_native(args);
+        return Ok(code);
+    }
     if let Some(cmd @ ("query" | "self-check")) = inv.command.as_deref() {
         let Some(lean) = super::offer::loader() else {
             return Err(Delegated::in_lean());

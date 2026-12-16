@@ -46,8 +46,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       build Lake runs after slean described the workspace must refresh its region archive; and
       `lake new` and `lake init` must create, natively, what Lake's own CLI creates; and
       `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
-      Lake's own do; and `lake shake` must report and fix, `lake query` answer and `lake
-      self-check` report as Lake's own do.
+      Lake's own do; and `lake shake` must report and fix, `lake query` answer, `lake
+      self-check` report, and `lake lean`, `query-kind`, `comparator`, `check` and
+      `samply` run as Lake's own do.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -3804,6 +3805,115 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake self-check natively, as Lake's own (FR51)",
         sc_wrong.is_empty(),
         sc_wrong.join("\n\n"),
+    );
+    // 45. `lake lean`, `lake query-kind`, `lake comparator`, `lake check` and `lake samply`
+    // natively (spec 031 FR52: in this process, inside Lean's `main`), against Lake's own in
+    // copies of Lake's own test workspaces (tests/lake/tests/{lean,kinds,challenge-simple-match,
+    // check-multi,samply}; the sandbox `fake-bwrap.sh`, as their tests use): the same output, exit
+    // code and log (durations and temporary files' names cut).
+    let lb_tests = repo_root().join("target/lean4/tests/lake/tests");
+    let lb = scratch.join("lean-bound");
+    let _ = std::fs::remove_dir_all(&lb);
+    let mut lb_wrong = Vec::new();
+    let bwrap = lb_tests.join("fake-bwrap.sh");
+    let bwrap = bwrap.to_string_lossy().to_string();
+    let cut_tmp = |s: &str| -> String {
+        // `/tmp/tmp.XXXXXXXX`: `lean --setup`'s temporary file.
+        let mut out = String::new();
+        let mut rest = s;
+        while let Some(i) = rest.find("/tmp/tmp.") {
+            out.push_str(&rest[..i]);
+            out.push_str("/tmp/<tmp>");
+            rest = rest[i + "/tmp/tmp.".len()..]
+                .trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+        }
+        out.push_str(rest);
+        out
+    };
+    let cases: &[(&str, &[&[&str]])] = &[
+        (
+            "lean",
+            &[
+                &["lean", "Test.lean"],
+                &["lean", "Test.lean", "--", "--run", "Test.lean", "Bob"],
+                &["-v", "lean", "Lib/Basic.lean"],
+                &["lean"],
+                &["lean", "Test.lean", "extra"],
+                &["lean", "NoSuch.lean"],
+            ],
+        ),
+        (
+            "kinds",
+            &[
+                &["query-kind", "exe"],
+                &["query-kind", "Lib:shared"],
+                &[
+                    "query-kind",
+                    "inFile",
+                    "inDir",
+                    "pathTarget",
+                    "dynlibTarget",
+                ],
+                &["query-kind", "a:b:c:d"],
+            ],
+        ),
+        (
+            "challenge-simple-match",
+            &[
+                &["comparator", "--config", "config.json"],
+                &["resolve-deps"],
+                &["comparator", "--config", "config.json"],
+                &["comparator", "extra"],
+            ],
+        ),
+        ("check-multi", &[&["resolve-deps"], &["check"]]),
+        ("samply", &[&["samply"], &["samply", "nosuch"]]),
+    ];
+    for (test, runs) in cases {
+        let src = lb_tests.join(test);
+        if !src.is_dir() {
+            lb_wrong.push(format!("{}: missing", src.display()));
+            continue;
+        }
+        let (n, o) = (lb.join(test).join("n"), lb.join(test).join("o"));
+        copy_tree(&src, &n)?;
+        copy_tree(&src, &o)?;
+        if *test == "kinds" {
+            for d in [&n, &o] {
+                std::fs::create_dir_all(d.join("files")).map_err(|e| e.to_string())?;
+                for (f, text) in [
+                    ("Lib.lean", ""),
+                    ("exe.lean", "def main : IO Unit := pure ()\n"),
+                    ("test.txt", ""),
+                ] {
+                    std::fs::write(d.join("files").join(f), text).map_err(|e| e.to_string())?;
+                }
+            }
+        }
+        let env_n = [native_env[0], ("COMPARATOR_BWRAP", bwrap.as_str())];
+        let env_o = [
+            native_env[0],
+            ("COMPARATOR_BWRAP", bwrap.as_str()),
+            ("SLEAN_OFF", "lake-native"),
+        ];
+        for args in *runs {
+            let rn = without_durations(&run_in(&n, &lake, args, &env_n)?, &n);
+            let ro = without_durations(&run_in(&o, &lake, args, &env_o)?, &o);
+            let rn = (rn.0, cut_tmp(&rn.1), cut_tmp(&rn.2));
+            let ro = (ro.0, cut_tmp(&ro.1), cut_tmp(&ro.2));
+            if rn != ro {
+                lb_wrong.push(format!(
+                    "{test}: lake {}: natively {rn:?}, Lake's own {ro:?}",
+                    args.join(" ")
+                ));
+            }
+        }
+    }
+    step(
+        45,
+        "lake lean/query-kind/comparator/check/samply natively, as Lake's own (FR52)",
+        lb_wrong.is_empty(),
+        lb_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

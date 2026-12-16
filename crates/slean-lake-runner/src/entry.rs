@@ -96,7 +96,8 @@ pub struct Invocation {
     /// `-o` (`outputsFile?`) and `--package` (`package?`).
     pub outputs_file: Option<String>,
     pub package: Option<String>,
-    /// `build`, `setup-file`, `shake`, `query` or `self-check`.
+    /// `build`, `setup-file`, `shake`, `query`, `self-check`, `lean`, `samply`, `check`,
+    /// `comparator` or `query-kind`.
     pub command: String,
     /// spec 031 FR40: `Shake.Args`' bytes as the options set them (`keepImplied`, `keepPrefix`,
     /// `keepPublic`, `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`), `--only`'s
@@ -108,6 +109,19 @@ pub struct Invocation {
     pub shake_twice: bool,
     /// `--json`/`-J` (`OutFormat.json`), `--text` (`.text`, the default): `lake query`'s output.
     pub json: bool,
+    /// What follows `--` (`subArgs`): `lake lean`'s and `lake samply`'s arguments.
+    pub sub_args: Vec<String>,
+    /// spec 031 FR52: `lake samply`'s `--raw` and `--no-serve`; `lake check`'s and `lake
+    /// comparator`'s `--config`, `--from-export`, `--challenge-from-export`,
+    /// `--solution-from-export`, `--paranoid` and `--inadvisably-no-sandbox`.
+    pub samply_raw: bool,
+    pub samply_no_serve: bool,
+    pub comparator_config: Option<String>,
+    pub check_from_export: Option<String>,
+    pub challenge_from_export: Option<String>,
+    pub solution_from_export: Option<String>,
+    pub paranoid: bool,
+    pub no_sandbox: bool,
     /// The command's arguments: `build`'s target specifications, `setup-file`'s file and header.
     pub targets: Vec<String>,
     pub rest: Vec<String>,
@@ -197,7 +211,7 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
             if command.is_none() {
                 return None;
             }
-            inv.targets.extend(tail);
+            inv.sub_args = tail;
             break;
         }
         let mut arg = |rest: &mut Vec<String>| -> Option<String> {
@@ -258,6 +272,14 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
                 }
             }
             "--json" | "-J" => inv.json = true,
+            "--raw" => inv.samply_raw = true,
+            "--no-serve" => inv.samply_no_serve = true,
+            "--config" => inv.comparator_config = Some(arg(&mut inv.rest)?),
+            "--from-export" => inv.check_from_export = Some(arg(&mut inv.rest)?),
+            "--challenge-from-export" => inv.challenge_from_export = Some(arg(&mut inv.rest)?),
+            "--solution-from-export" => inv.solution_from_export = Some(arg(&mut inv.rest)?),
+            "--paranoid" => inv.paranoid = true,
+            "--inadvisably-no-sandbox" => inv.no_sandbox = true,
             "--text" => inv.json = false,
             o if PLAIN_LONG.contains(&o) => {}
             o if o.starts_with('-') && o.len() > 1 => return None,
@@ -268,7 +290,16 @@ pub fn parse(args: &[String]) -> Option<Invocation> {
     inv.command = command?;
     matches!(
         inv.command.as_str(),
-        "build" | "setup-file" | "shake" | "query" | "self-check"
+        "build"
+            | "setup-file"
+            | "shake"
+            | "query"
+            | "self-check"
+            | "lean"
+            | "samply"
+            | "check"
+            | "comparator"
+            | "query-kind"
     )
     .then_some(inv)
 }
@@ -629,6 +660,10 @@ impl slean_build::lake::offer::InProcess for Loader {
 
     fn self_check(&self, args: &[String]) -> Option<i32> {
         self_check_cmd(args).map(|c| c as i32)
+    }
+
+    fn lean_bound(&self, args: &[String]) -> Option<i32> {
+        lean_bound_cmd(args).map(|c| c as i32)
     }
 
     fn config_string(
@@ -998,6 +1033,332 @@ fn self_check_cmd(list: &[String]) -> Option<u32> {
             "expected Lean commit {}, but got {got}",
             lean_gh.as_str()
         )));
+    }
+    Some(0)
+}
+
+lean_obj::import! {
+    /// `Lake.Workspace.evalLeanFile ws file args cfg` (`IO UInt32`).
+    fn ws_eval_lean_file(ws: Obj, file: FilePath, args: LArray<LString>, cfg: Obj) -> Result<u32, IoError> = "l_Lake_Workspace_evalLeanFile";
+    /// `Lake.parseExeTargetSpec ws spec` (`Except CliError LeanExe`).
+    fn parse_exe_target_spec(ws: &Obj, spec: LString) -> Obj = "l_Lake_parseExeTargetSpec";
+    /// `Lake.LeanExe.fetch exe`, partially applied (`FetchM`).
+    pap fn lean_exe_fetch_pap(exe: Obj) -> Closure = "l_Lake_LeanExe_fetch___boxed" / 8;
+    /// `Lake.Workspace.augmentedEnvVars ws`.
+    fn ws_augmented_env_vars(ws: Obj) -> Obj = "l_Lake_Workspace_augmentedEnvVars";
+    /// `Lake.Samply.run binary passthrough output? port raw serve env` (`IO String`).
+    fn samply_run(binary: LString, passthrough: LArray<LString>, output: Obj, port: Nat, is_raw: bool, do_serve: bool, env: Obj) -> Result<LString, IoError> = "l_Lake_Samply_run";
+    /// `Lake.PartialBuildKey.parse spec` (`Except String PartialBuildKey`).
+    fn partial_build_key_parse(spec: LString) -> Obj = "l_Lake_PartialBuildKey_parse";
+    /// `Lake.PartialBuildKey.toString key`.
+    fn partial_build_key_to_string(key: Obj) -> LString = "l_Lake_PartialBuildKey_toString";
+    /// `Lake.PartialBuildKey.fetchInCore pkg key` (`FetchM`, unfolded).
+    fn partial_build_key_fetch_in_core(pkg: Obj, key: Obj, fetch: Obj, cur_pkg: &Obj, stack: &Obj, store: &Obj, ctx: &Obj, log: Obj) -> Obj = "l_Lake_PartialBuildKey_fetchInCore";
+    /// `Job.toOpaque job`.
+    fn job_to_opaque(job: Obj) -> Obj = "l_Lake_Job_toOpaque___redArg";
+    /// `Lake.maybeRegisterJob caption job` (`FetchM`, unfolded).
+    fn maybe_register_job(erased: Obj, caption: LString, job: Obj, fetch: &Obj, cur_pkg: &Obj, stack: &Obj, store: &Obj, ctx: &Obj, log: Obj) -> Obj = "l_Lake_maybeRegisterJob";
+    /// `Lake.Workspace.runFetchM ws x cfg caption` (`IO`).
+    fn ws_run_fetch_m(ws: Obj, x: Obj, cfg: Obj, caption: LString) -> Result<Obj, IoError> = "l_Lake_Workspace_runFetchM___redArg";
+}
+
+// `Lake.Check.runComparator` and `runCheck` take one more argument from v4.37: `json`
+// (`opts.outFormat matches .json`).
+slean_version::if_lt_4_37! {
+    lean_obj::import! {
+        /// `Lake.Check.runComparator` (`IO UInt32`).
+        fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
+        /// `Lake.Check.runCheck` (`IO UInt32`).
+        fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
+        check_run_comparator_c(config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir)
+    }
+    fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, _json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> {
+        check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
+    }
+}
+slean_version::if_ge_4_37! {
+    lean_obj::import! {
+        /// `Lake.Check.runComparator` (`IO UInt32`), v4.37: with `json`.
+        fn check_run_comparator(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
+        /// `Lake.Check.runCheck` (`IO UInt32`), v4.37: with `json`.
+        fn check_run_check(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
+    }
+}
+
+/// `-U`'s deprecation, logged as Lake processes the option.
+fn warn_deprecated_u(inv: &Invocation) {
+    if inv.deprecated_u {
+        let w = "the '-U' shorthand for '--update' is deprecated";
+        out_stream_log_entry(&Obj::boxed(1), &entry(2, w), 1, 0);
+    }
+}
+
+/// `noArgsRem`: Lake's error for arguments left over, as `main_error` ends on it.
+fn unexpected_arguments(args: &[String]) -> Option<u32> {
+    (!args.is_empty()).then(|| main_error(&format!("unexpected arguments: {}", args.join(" "))))
+}
+
+/// `opts.getInstall`: the Lean and Lake installations `findInstall?` detects, or Lake's error for
+/// the one missing (`main_error`'s exit code).
+fn get_install() -> Result<(Obj, Obj), u32> {
+    let installs = find_install_q();
+    let rest = installs.ctor().expect("a Prod").field(1).clone();
+    let c = rest.ctor().expect("a Prod");
+    let lean = c.field(0).ctor().map(|s| s.field(0).clone());
+    let lake = c.field(1).ctor().map(|s| s.field(0).clone());
+    let Some(lean) = lean else {
+        return Err(main_error("could not detect a Lean installation"));
+    };
+    let Some(lake) = lake else {
+        return Err(main_error(
+            "could not detect the configuration of the Lake installation",
+        ));
+    };
+    Ok((lean, lake))
+}
+
+/// `opt.map path`: an `Option FilePath`.
+fn path_q(p: &Option<String>) -> Obj {
+    p.as_deref().map_or_else(none, |p| some(path(p).into_obj()))
+}
+
+/// spec 031 FR52: `lake lean <file> [-- <args>...]` (Lake/CLI/Main.lean's `lake.lean`): the
+/// workspace loaded in this process, then `Workspace.evalLeanFile` of the file with the arguments
+/// after `--` under `mkBuildConfig opts`; its exit code. `lake samply <exe> [-- <args>...]`
+/// (`lake.samply`): the executable built (no outputs file), then `Samply.run` on it with the
+/// arguments after `--`, `-o`'s file, `--raw`, `--no-serve` and the workspace's environment.
+/// `lake check` (`lake.check`) and `lake comparator` (`lake.comparator`): the installations, the
+/// workspace's directory (its configuration not loaded) and `Check.runCheck`/`runComparator`
+/// with their options. `lake query-kind [<key>...]` (`lake.queryKind`): each key parsed and
+/// fetched in one job computation, its data kind printed, then each job awaited. Each one's exit
+/// code; `None` for a command line the loader declines (`lake check` under `LAKE_CHECK_EXPORT`
+/// included).
+fn lean_bound_cmd(list: &[String]) -> Option<u32> {
+    let inv = parse(list)?;
+    let cmd = inv.command.clone();
+    if !matches!(
+        cmd.as_str(),
+        "lean" | "samply" | "check" | "comparator" | "query-kind"
+    ) {
+        return None;
+    }
+    if cmd == "check" && std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
+        return None;
+    }
+    warn_deprecated_u(&inv);
+    match cmd.as_str() {
+        "lean" => {
+            let Some((file, rest)) = inv.targets.split_first() else {
+                return Some(main_error("missing Lean file"));
+            };
+            if let Some(code) = unexpected_arguments(rest) {
+                return Some(code);
+            }
+            let cfg = load_config(&inv, &inv.rest)?;
+            let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+                return Some(1);
+            };
+            let args = LArray::from_vec(inv.sub_args.iter().map(|a| LString::new(a)).collect());
+            Some(
+                match ws_eval_lean_file(ws, path(file), args, setup_file_config(&inv)) {
+                    Ok(rc) => rc,
+                    Err(e) => main_error(
+                        slean_init::system::init::system::io_error::to_string(e).as_str(),
+                    ),
+                },
+            )
+        }
+        "samply" => {
+            let Some(spec) = inv.targets.first() else {
+                return Some(main_error("missing executable target"));
+            };
+            let cfg = load_config(&inv, &inv.rest)?;
+            let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+                return Some(1);
+            };
+            let r = parse_exe_target_spec(&ws, LString::new(spec));
+            let rc = r.ctor().expect("an Except");
+            if rc.tag() == 0 {
+                return Some(main_error(
+                    cli_error_to_string(rc.field(0).clone()).as_str(),
+                ));
+            }
+            let exe = rc.field(0).clone();
+            // `{mkBuildConfig opts with outputsFile? := none}` (none already: no outputs package).
+            let cfg = setup_file_config(&inv);
+            let build = lean_exe_fetch_pap(exe).into_obj();
+            let exe_file = match workspace_run_build(Obj::boxed(0), ws.clone(), build, cfg) {
+                Ok(f) => FilePath::from_obj(f),
+                Err(e) => {
+                    return Some(main_error(
+                        slean_init::system::init::system::io_error::to_string(e).as_str(),
+                    ));
+                }
+            };
+            let passthrough =
+                LArray::from_vec(inv.sub_args.iter().map(|a| LString::new(a)).collect());
+            let output = inv
+                .outputs_file
+                .as_deref()
+                .map_or_else(none, |f| some(LString::new(f).into_obj()));
+            let env = ws_augmented_env_vars(ws);
+            Some(
+                match samply_run(
+                    exe_file.to_string().clone(),
+                    passthrough,
+                    output,
+                    Nat::from_u64(3756),
+                    inv.samply_raw,
+                    !inv.samply_no_serve,
+                    env,
+                ) {
+                    Ok(_) => 0,
+                    Err(e) => main_error(
+                        slean_init::system::init::system::io_error::to_string(e).as_str(),
+                    ),
+                },
+            )
+        }
+        "check" | "comparator" => {
+            if let Some(code) = unexpected_arguments(&inv.targets) {
+                return Some(code);
+            }
+            let (lean, lake) = match get_install() {
+                Ok(i) => i,
+                Err(code) => return Some(code),
+            };
+            // `mkLoadConfig opts`'s `wsDir` (field 2), the configuration not loaded.
+            let cfg = load_config(&inv, &inv.rest)?;
+            let ws_dir = FilePath::cast_ref(cfg.ctor().expect("a LoadConfig").field(2)).clone();
+            let r = if cmd == "check" {
+                check_run_check(
+                    path_q(&inv.check_from_export),
+                    inv.paranoid,
+                    inv.no_sandbox,
+                    inv.json,
+                    lean,
+                    &lake,
+                    ws_dir,
+                )
+            } else {
+                check_run_comparator(
+                    &path_q(&inv.comparator_config),
+                    path_q(&inv.challenge_from_export),
+                    path_q(&inv.solution_from_export),
+                    inv.paranoid,
+                    inv.no_sandbox,
+                    inv.json,
+                    lean,
+                    &lake,
+                    ws_dir,
+                )
+            };
+            Some(match r {
+                Ok(rc) => rc,
+                Err(e) => {
+                    main_error(slean_init::system::init::system::io_error::to_string(e).as_str())
+                }
+            })
+        }
+        _ => query_kind(&inv),
+    }
+}
+
+/// `lake query-kind`'s body (`lake.queryKind`) for [`lean_bound_cmd`].
+fn query_kind(inv: &Invocation) -> Option<u32> {
+    let cfg = load_config(inv, &inv.rest)?;
+    let Ok(ws) = load_workspace(cfg, &recording_logger(inv.out_lv(), inv.ansi)) else {
+        return Some(1);
+    };
+    // `IO.ofExcept <| PartialBuildKey.parse spec`: a failure is a user error.
+    let mut keys = Vec::new();
+    for spec in &inv.targets {
+        let r = partial_build_key_parse(LString::new(spec));
+        let rc = r.ctor().expect("an Except");
+        if rc.tag() == 0 {
+            return Some(main_error(LString::cast_ref(rc.field(0)).as_str()));
+        }
+        keys.push(lean_obj::Shared::new(rc.field(0).clone()));
+    }
+    let root = lean_obj::Shared::new(workspace_root(ws.clone()));
+    // `keys.mapM fun key => do ...` (`FetchM`): the fetch function, four contexts, the log, the
+    // world.
+    let action = Closure::from_fn(7, move |args| {
+        let [fetch, pkg, stack, store, ctx, mut log, _world]: [Obj; 7] =
+            args.try_into().expect("a FetchM action's arguments");
+        let mut out = Vec::new();
+        for key in keys.iter().map(|k| k.get()) {
+            let r = partial_build_key_fetch_in_core(
+                root.get().clone(),
+                key.clone(),
+                fetch.clone(),
+                &pkg,
+                &stack,
+                &store,
+                &ctx,
+                log,
+            );
+            let rc = r.ctor().expect("an EResult");
+            if rc.tag() != 0 {
+                return r;
+            }
+            // `⟨_, job⟩`: the dependent pair's second; `job.kind` (a trivial structure: its name).
+            let job = rc.field(0).ctor().expect("a Sigma").field(1).clone();
+            log = rc.field(1).clone();
+            let kind = job.ctor().expect("a Job").field(1).clone();
+            let caption = partial_build_key_to_string(key.clone());
+            let r = maybe_register_job(
+                Obj::boxed(0),
+                caption,
+                job_to_opaque(job),
+                &fetch,
+                &pkg,
+                &stack,
+                &store,
+                &ctx,
+                log,
+            );
+            let rc = r.ctor().expect("an EResult");
+            if rc.tag() != 0 {
+                return r;
+            }
+            log = rc.field(1).clone();
+            out.push(Obj::new_ctor(0, [kind, rc.field(0).clone()], 0).finish());
+        }
+        Obj::new_ctor(0, [LArray::from_vec(out).into_obj(), log], 0).finish()
+    });
+    let r = match ws_run_fetch_m(
+        ws,
+        action.into_obj(),
+        setup_file_config(inv),
+        LString::new("job computation"),
+    ) {
+        Ok(r) => r,
+        Err(e) => {
+            return Some(main_error(
+                slean_init::system::init::system::io_error::to_string(e).as_str(),
+            ));
+        }
+    };
+    let pairs: Vec<Obj> = LArray::<Obj>::cast_ref(&r).iter().cloned().collect();
+    for p in &pairs {
+        let kind = lean_types::init::prelude::Name::cast_ref(p.ctor().expect("a Prod").field(0));
+        println(
+            slean_init::core_data::init::data::to_string::name::name_to_string(kind.clone(), true)
+                .as_str(),
+        );
+    }
+    for p in &pairs {
+        // `job.wait?`: the task's result, `none` for a failure.
+        let job = p.ctor().expect("a Prod").field(1).clone();
+        let task = lean_types::Task::<Obj>::from_obj(job.ctor().expect("a Job").field(0).clone());
+        let res: Obj = lean_calls::init::system::io::io_wait(task);
+        if res.ctor().expect("a JobResult").tag() != 0 {
+            return Some(main_error("build failed"));
+        }
     }
     Some(0)
 }
