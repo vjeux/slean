@@ -206,7 +206,10 @@ fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
             crate::nbe_bridge::census(|| (q.label().into(), format!("declined: {why}")));
             crate::exception::other(
                 &kenv,
-                &format!("slean-kernel cannot answer {} ({why})", q.label()),
+                &format!(
+                    "slean: unsupported: slean-kernel cannot answer {} ({why})",
+                    q.label()
+                ),
             )
             .into_except()
         }

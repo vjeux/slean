@@ -235,6 +235,14 @@ fn decide(
     speculated: impl FnOnce() -> Option<Environment>,
 ) -> R<Environment> {
     let kind = decl_kind(d);
+    // Lean's kernel counts heartbeats from where this thread's are: past the scope's limit already
+    // (`addDecl` adding a declaration whose check timed out as an axiom, on the same thread), its
+    // first step stops with a deterministic timeout (spec 014 FR31).
+    if heartbeats_spent() {
+        return Err(Box::new(
+            crate::exception::KernelError::DeterministicTimeout,
+        ));
+    }
     // Under `diagnostics`, the port checks the declaration, counting its unfoldings as Lean's
     // kernel counts them (spec 014 FR15).
     if env.get_diag().is_enabled() {
@@ -279,6 +287,12 @@ fn decide(
         // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
         _ => by_port(env, d),
     }
+}
+
+/// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
+/// kernel would stop at its first step.
+fn heartbeats_spent() -> bool {
+    crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
 }
 
 /// The diagnostics of `env` with `counts`, the unfoldings of a check, recorded.
@@ -340,12 +354,16 @@ fn rejected(env: &Environment, d: &Obj, m: String) -> R<Environment> {
 }
 
 /// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
-/// library meets (the census, spec 014 FR15).
+/// library meets (the census, spec 014 FR15), marked `slean: unsupported:` (spec 040 FR3: the
+/// oracle declines an item that meets one, a difference DIFFERENCES.md records).
 fn declined(env: &Environment, d: &Obj, why: &str) -> R<Environment> {
     census(|| (decl_label(d), format!("declined: {why}")));
     Err(crate::exception::other(
         env,
-        &format!("slean-kernel cannot check '{}' ({why})", decl_label(d)),
+        &format!(
+            "slean: unsupported: slean-kernel cannot check '{}' ({why})",
+            decl_label(d)
+        ),
     ))
 }
 
@@ -2437,7 +2455,9 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
         let outcome = {
             let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
             // This thread's own stack: a check that needs more declines.
-            tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
+            tc.set_stack_room(
+                crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN),
+            );
             lean_limits(&mut tc);
             if unfolds {
                 tc.unfolds = Some(FxHashMap::default());
@@ -2505,6 +2525,9 @@ fn nbe_inductive(env: &Environment, d: &Obj, unfolds: bool) -> IndOutcome {
                 }
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     IndOutcome::Rejected(e.msg.clone())
+                }
+                Err(e) if out_of_stack(&e) => {
+                    IndOutcome::Stopped(Box::new(crate::exception::KernelError::DeepRecursion))
                 }
                 Err(e) => IndOutcome::Declined(one_line(&e.msg)),
             }
@@ -2607,11 +2630,10 @@ pub(crate) fn kernel_query(
         let theorems = known.theorems;
         let env_ref = &known.env;
         let kvt = &known.kvt;
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
         let run = || -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
-            if room < slean_kernel::tc::STACK_MARGIN {
-                return Err("no stack".into());
+            if room == 0 {
+                return Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion)));
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
@@ -2701,6 +2723,9 @@ pub(crate) fn kernel_query(
                     encode_rejection(env, None, &tc.st, &e.msg, rej, (by_id, kvs, kvt), base)
                         .map(Err)
                         .ok_or_else(|| "a term not given back".into())
+                }
+                Err(e) if out_of_stack(&e) => {
+                    Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion)))
                 }
                 Err(e) => Err(format!("declined: {}", e.msg)),
             }
@@ -2934,6 +2959,22 @@ fn port_reject(
     }
 }
 
+/// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
+/// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
+/// thread has, and past it reports `deepRecursion` ([`DEEP_RECURSION_DECLINE`]; spec 014 FR31). The
+/// evaluation-based kernel keeps `STACK_MARGIN` (32 MiB) and declines below it, for the port.
+const PORT_STACK_MARGIN: usize = 1 << 20;
+
+/// slean-kernel's decline when a check would recurse past its stack room: Lean's kernel's stack
+/// check raises `deepRecursion` there.
+const DEEP_RECURSION_DECLINE: &str = "deep recursion";
+
+/// Whether `e` is slean-kernel's decline at its stack room, which Lean's kernel reports as
+/// `deepRecursion`.
+fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
+    e.failure == slean_kernel::Failure::Decline && e.msg == DEEP_RECURSION_DECLINE
+}
+
 /// What [`port_check`] is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PortUse {
@@ -2983,11 +3024,12 @@ fn port_check(
         ));
         let env_ref = &known.env;
         let kvt = &known.kvt;
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
         let run = || -> Result<Port, String> {
-            if room < slean_kernel::tc::STACK_MARGIN {
-                return Err("no stack room".into());
+            if room == 0 {
+                return Ok(Port::Rejects(Box::new(
+                    crate::exception::KernelError::DeepRecursion,
+                )));
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
@@ -3050,6 +3092,11 @@ fn port_check(
                 }
                 Err(e) => e,
             };
+            if out_of_stack(&e) {
+                return Ok(Port::Rejects(Box::new(
+                    crate::exception::KernelError::DeepRecursion,
+                )));
+            }
             if e.failure != slean_kernel::Failure::Reject {
                 return Err(format!(
                     "the reference port declines ({})",
@@ -3204,6 +3251,21 @@ pub(crate) fn speculate_check(env: &Environment, d: &Obj) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR31: slean-kernel's decline at its stack room is Lean's `deepRecursion`, no other
+    /// decline or rejection is, and the port keeps only a small buffer below it.
+    #[test]
+    fn the_port_out_of_stack_room_is_deep_recursion() {
+        let e = |r: slean_kernel::R<()>| r.expect_err("an error");
+        assert!(out_of_stack(&e(slean_kernel::tc::decline(
+            DEEP_RECURSION_DECLINE
+        ))));
+        assert!(!out_of_stack(&e(slean_kernel::tc::decline("unsupported"))));
+        assert!(!out_of_stack(&e(slean_kernel::tc::reject(
+            DEEP_RECURSION_DECLINE
+        ))));
+        assert!(PORT_STACK_MARGIN < slean_kernel::tc::STACK_MARGIN);
+    }
 
     /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the
     /// evaluation-based kernel's (v4.37), slean-kernel's reference port decides, following that
