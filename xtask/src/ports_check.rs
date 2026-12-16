@@ -154,6 +154,60 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             overridden.join("\n")
         ));
     }
+    // spec 016 FR66: a move keeps its declarations' version rules and generated states.
+    let mut ports = std::collections::BTreeMap::new();
+    let mut compat = std::collections::BTreeMap::new();
+    if let Ok(dirs) = std::fs::read_dir(root.join("crates")) {
+        for d in dirs.flatten().map(|d| d.path()) {
+            let krate = d
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+            if let Ok(t) = std::fs::read_to_string(d.join("ports.txt")) {
+                ports.insert(krate.clone(), t);
+            }
+            if let Ok(t) = std::fs::read_to_string(d.join("ports-compat.txt")) {
+                compat.insert(krate, t);
+            }
+        }
+    }
+    // The base is where the pushed commits fork from origin/main: a newer main's own changes
+    // are not the push's.
+    let base_ref = std::process::Command::new("git")
+        .args(["merge-base", "HEAD", "origin/main"])
+        .current_dir(&root)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let has_base = !base_ref.is_empty();
+    let mut moved = vec![];
+    if has_base {
+        let base: std::collections::BTreeMap<String, String> = ports
+            .keys()
+            .filter_map(|k| {
+                let o = std::process::Command::new("git")
+                    .args(["show", &format!("{base_ref}:crates/{k}/ports.txt")])
+                    .current_dir(&root)
+                    .output()
+                    .ok()?;
+                o.status
+                    .success()
+                    .then(|| (k.clone(), String::from_utf8_lossy(&o.stdout).to_string()))
+            })
+            .collect();
+        moved.extend(compat_rules_left_behind(&ports, &compat, Some(&base)));
+        moved.extend(generated_states_lost(&base, &ports));
+    }
+    if !moved.is_empty() {
+        return Err(format!(
+            "ports-check: {} declaration(s) lost what their move should have carried (spec 016 FR66):\n{}",
+            moved.len(),
+            moved.join("\n")
+        ));
+    }
     let head = std::process::Command::new("git")
         .args(["rev-parse", "--short=8", "HEAD"])
         .current_dir(&root)
@@ -248,6 +302,152 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             partly.join("\n")
         ))
     }
+}
+
+/// The declarations a `ports.txt` text names on any entry line: active, `# pending (…)`, hand
+/// or generated (the left side of ` = `).
+pub fn named_decls(text: &str) -> BTreeSet<String> {
+    text.lines()
+        .filter_map(|l| {
+            let l = match l.strip_prefix("# pending (") {
+                Some(r) => r.split_once("): ")?.1,
+                None if l.starts_with('#') => return None,
+                None => l,
+            };
+            Some(l.split_once(" = ")?.0.trim().to_string())
+        })
+        .filter(|d| !d.is_empty())
+        .collect()
+}
+
+/// The declarations of a `ports.txt` text's active hand-written entries (before its first
+/// generated section).
+pub fn active_hand_decls(text: &str) -> BTreeSet<String> {
+    text.lines()
+        .take_while(|l| !l.starts_with("# ---- "))
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| Some(l.split_once(" = ")?.0.trim().to_string()))
+        .filter(|d| !d.is_empty())
+        .collect()
+}
+
+/// The version rules of a `ports-compat.txt` text (`<=4.35 D = …`, `>=4.37 D = …`, `==4.34 D =
+/// …`): (line number, declaration).
+pub fn compat_rule_decls(text: &str) -> Vec<(usize, String)> {
+    text.lines()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            let rest = ["<=", ">=", "=="].iter().find_map(|p| l.strip_prefix(p))?;
+            let (_version, rule) = rest.split_once(' ')?;
+            let decl = rule.split_once(" = ")?.0.trim();
+            (!decl.is_empty()).then(|| (i + 1, decl.to_string()))
+        })
+        .collect()
+}
+
+/// spec 016 FR66: a crate's version rules hold its own ports. A rule whose declaration this
+/// crate's `ports.txt` does not name but another crate's ports (actively, by hand) was left
+/// behind by a move: the rule never applies there, and on that version the port's crate exports
+/// the v4.36 form (the Meta.Tactic move's throwApplyError on v4.35, Dec 15). `ports` maps each
+/// crate to its `ports.txt` text, `compat` to its `ports-compat.txt` text.
+pub fn compat_rules_left_behind(
+    ports: &std::collections::BTreeMap<String, String>,
+    compat: &std::collections::BTreeMap<String, String>,
+    base: Option<&std::collections::BTreeMap<String, String>>,
+) -> Vec<String> {
+    let named_at_base: std::collections::BTreeMap<&String, BTreeSet<String>> = base
+        .map(|b| b.iter().map(|(c, t)| (c, named_decls(t))).collect())
+        .unwrap_or_default();
+    let named: std::collections::BTreeMap<&String, BTreeSet<String>> =
+        ports.iter().map(|(c, t)| (c, named_decls(t))).collect();
+    let hand: std::collections::BTreeMap<&String, BTreeSet<String>> = ports
+        .iter()
+        .map(|(c, t)| (c, active_hand_decls(t)))
+        .collect();
+    let mut out = vec![];
+    for (krate, text) in compat {
+        for (line, decl) in compat_rule_decls(text) {
+            if named.get(krate).is_some_and(|s| s.contains(&decl)) {
+                continue;
+            }
+            // With a base, only a port that left this crate since (a move): an older mismatch is
+            // the version track's to settle, not every pusher's.
+            if base.is_some() && !named_at_base.get(krate).is_some_and(|s| s.contains(&decl)) {
+                continue;
+            }
+            if let Some((owner, _)) = hand.iter().find(|(c, s)| *c != &krate && s.contains(&decl)) {
+                out.push(format!(
+                    "crates/{krate}/ports-compat.txt:{line}: the rule for {decl}, whose port is crates/{owner}'s (move the rule, and any compat_entries function it names, with the port)"
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The entries the generator turned off by itself (`# pending (derived instances, off until
+/// their landing gate)`, `(generated constants, …)`, `(init! would interpret)`) in a `ports.txt`
+/// text's generated sections, and the ones active there: (off, active).
+pub fn generated_states(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
+    let (mut off, mut on) = (BTreeSet::new(), BTreeSet::new());
+    let mut inside = false;
+    for l in text.lines() {
+        if l.starts_with("# ---- derived instances: generated")
+            || l.starts_with("# ---- generated constants:")
+        {
+            inside = true;
+            continue;
+        }
+        if l.starts_with("# ---- end of derived instances")
+            || l.starts_with("# ---- end of generated constants")
+        {
+            inside = false;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let generator_off = [
+            "# pending (derived instances, off until their landing gate): ",
+            "# pending (generated constants, off until their landing gate): ",
+            "# pending (init! would interpret): ",
+        ]
+        .iter()
+        .find_map(|p| l.strip_prefix(p));
+        if let Some(e) = generator_off {
+            if let Some((d, _)) = e.split_once(" = ") {
+                off.insert(d.trim().to_string());
+            }
+        } else if !l.starts_with('#') {
+            if let Some((d, _)) = l.split_once(" = ") {
+                on.insert(d.trim().to_string());
+            }
+        }
+    }
+    (off, on)
+}
+
+/// spec 016 FR66: moving a module keeps its generated entries' on/off state. The generator
+/// carries an entry's state only within one crate's section: an entry active at `base` (any
+/// crate) that the generator turned off at the head (any crate) lost it in a move, and its
+/// derived instance or constant runs compiled again (the Html and Meta.Tactic moves, Dec 15: 94
+/// entries). Carry the active line into the new crate's section.
+pub fn generated_states_lost(
+    base: &std::collections::BTreeMap<String, String>,
+    head: &std::collections::BTreeMap<String, String>,
+) -> Vec<String> {
+    let was_on: BTreeSet<String> = base.values().flat_map(|t| generated_states(t).1).collect();
+    let mut out = vec![];
+    for (krate, text) in head {
+        for d in generated_states(text).0 {
+            if was_on.contains(&d) {
+                out.push(format!(
+                    "crates/{krate}/ports.txt: {d} is off (the generator's default) but was active at the base: its state did not move with its module (activate its line)"
+                ));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -382,5 +582,84 @@ mod glue_tests {
             assert!(d.contains(&s.to_string()), "{s}: {d:?}");
         }
         assert!(!d.contains(&"l_Lean_M_not".to_string()));
+    }
+}
+
+#[cfg(test)]
+mod move_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn map(items: &[(&str, &str)]) -> BTreeMap<String, String> {
+        items
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    /// spec 016 FR66: a version rule left in the crate a port moved out of is reported, naming
+    /// the port's crate (positive control: a rule for a port of its own crate, and a rule for a
+    /// declaration no crate ports, a v4.37 addition, are not).
+    #[test]
+    fn a_compat_rule_left_behind_is_reported() {
+        let ports = map(&[
+            (
+                "slean-meta",
+                "Lean.Meta.throwApplyError = meta_tactic::apply::exports::throw_apply_error\n",
+            ),
+            (
+                "slean-tactic",
+                "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
+            ),
+        ]);
+        let compat = map(&[(
+            "slean-tactic",
+            "# rules\n<=4.35 Lean.Meta.throwApplyError = compat_entries::throw_apply_error\n<=4.35 Lean.MVarId.applyRfl = hold\n>=4.37 Lean.Meta.newIn437 = meta::x\n",
+        )]);
+        let out = compat_rules_left_behind(&ports, &compat, None);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].starts_with("crates/slean-tactic/ports-compat.txt:2: the rule for Lean.Meta.throwApplyError, whose port is crates/slean-meta's"));
+        // Against a base where slean-tactic already did not port it, the mismatch predates the
+        // push and is not this push's to fix.
+        let base = map(&[(
+            "slean-tactic",
+            "Lean.MVarId.applyRfl = meta::tactic::rfl::apply_rfl\n",
+        )]);
+        assert!(compat_rules_left_behind(&ports, &compat, Some(&base)).is_empty());
+        let base = map(&[(
+            "slean-tactic",
+            "Lean.Meta.throwApplyError = meta::tactic::apply::exports::throw_apply_error\n",
+        )]);
+        assert_eq!(
+            compat_rules_left_behind(&ports, &compat, Some(&base)).len(),
+            1
+        );
+    }
+
+    /// spec 016 FR66: an entry active at the base that the generator turned off at the head is
+    /// reported (positive control: one switched off for a reason of its own, and one that was
+    /// already off at the base, are not).
+    #[test]
+    fn a_generated_state_lost_in_a_move_is_reported() {
+        let section = |body: &str| {
+            format!(
+                "Lean.X.f = x::f\n# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n{body}# ---- end of derived instances ----\n"
+            )
+        };
+        let base = map(&[(
+            "slean-data",
+            &section(
+                "Lean.Html.Syntax.instBEqInterpView = derived::a\nLean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
+            ),
+        )]);
+        let head = map(&[(
+            "slean-elab",
+            &section(
+                "# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instBEqInterpView = derived::a\n# pending (perf: +2%): Lean.Html.Syntax.instReprView = derived::b\n# pending (derived instances, off until their landing gate): Lean.Html.Syntax.instC = derived::c\n",
+            ),
+        )]);
+        let out = generated_states_lost(&base, &head);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].contains("Lean.Html.Syntax.instBEqInterpView is off"));
     }
 }
