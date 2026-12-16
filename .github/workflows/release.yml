@@ -116,17 +116,13 @@ jobs:
       # format for Rust and C).
       - if: runner.os != 'Windows' && env.PROFILE == 'pgo'
         run: cargo xtask release llvm --out "$RUNNER_TEMP/llvm" >> "$GITHUB_PATH"
-      # Windows: LLVM-MinGW UCRT toolchain (clang, ld.lld, llvm-ar, llvm-objcopy, llvm-strip,
-      # libntdll.a, libsynchronization.a), matching stock Windows Lean v4.36.0 (spec 035 FR11, DEC-8).
+      # Windows: single pinned LLVM-MinGW UCRT toolchain for both build and bundle (spec 035 FR11, DEC-9).
       - if: runner.os == 'Windows'
         name: Install LLVM-MinGW UCRT & zstd
         shell: pwsh
         run: |
-          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip"
-          $zip = "$env:RUNNER_TEMP\llvm-mingw.zip"
-          Invoke-WebRequest -Uri $url -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\llvm-mingw-root" -Force
-          $bin = (Get-ChildItem "$env:RUNNER_TEMP\llvm-mingw-root" -Directory | Select-Object -First 1).FullName + "\bin"
+          $bin = (cargo xtask release llvm-mingw --out "$env:RUNNER_TEMP\llvm-mingw" | Select-Object -Last 1).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$bin\clang.exe")) { throw "release llvm-mingw failed: $bin" }
           "$bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           "CC_x86_64_pc_windows_gnullvm=$bin\clang.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "CXX_x86_64_pc_windows_gnullvm=$bin\clang++.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
@@ -199,7 +195,11 @@ jobs:
           cargo xtask abi-gen --exports --encoders --lean-version $env:LEAN
           cargo xtask abi-gen --exports --decoders --lean-version $env:LEAN
           cargo xtask abi-gen --exports --lean-version $env:LEAN
-      - if: runner.os != 'Windows'
+      # v4.36.0 Linux/macOS releases assemble with zero stock toolchain (spec 035 FR4, DEC-9);
+      # non-default versions still pass `--stock "$LEAN_SYSROOT"`.
+      - if: runner.os != 'Windows' && inputs.lean_version == '4.36.0'
+        run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --jobs 3
+      - if: runner.os != 'Windows' && inputs.lean_version != '4.36.0'
         run: cargo xtask release build --tag "$TAG" --profile "$PROFILE" $CORE_STORE --stock "$LEAN_SYSROOT" --jobs 3
       - if: runner.os != 'Windows'
         run: cargo xtask release verify target/slean-release/slean-*-"$PLATFORM".tar.zst
