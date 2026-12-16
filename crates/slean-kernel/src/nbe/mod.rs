@@ -3004,6 +3004,33 @@ mod buffers_tests {
     }
 
     /// spec 014 FR30: a region's rollback carries what it found about older values (a memo field
+    /// spec 014 FR30: a big number a region made and its result names is moved across the
+    /// rollback: the same number, its digits counted once.
+    #[test]
+    fn a_region_s_big_result_is_moved_across_its_rollback() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let old = w.mk_nat_small(1);
+        let x = w.mk_app(w.w.nat_succ, old);
+        let before = w.big_bytes;
+        let m = w.region_mark();
+        for i in 0..20 {
+            w.mk_nat_owned(num_bigint::BigUint::from(3u8) << (200 + i));
+        }
+        let big = num_bigint::BigUint::from(5u8) << 100_000u32;
+        let r = w.mk_nat_owned(big.clone());
+        // Twice: the result, and a memo field of an older value.
+        w.memo_mut(x).whnf = r;
+        let r = w.region_close(m, Ok(r)).expect("a result");
+        assert_eq!(w.region_rollbacks, 1, "rolled back");
+        let n = w.node(r);
+        assert_eq!(n.tag, Tag::NatBig);
+        assert_eq!(w.big_nats[n.a as usize], big);
+        assert_eq!(w.memo(x).whnf, r, "the memo field names the same value");
+        assert_eq!(w.big_bytes, before + (big.bits() as usize).div_ceil(8) + 16);
+    }
+
     /// spec 014 FR30: regions open in a session of few values holding many big numbers' digits,
     /// and a region that made big numbers of many digits is rolled back, few values as it made.
     #[test]

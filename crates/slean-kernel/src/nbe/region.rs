@@ -112,9 +112,16 @@ pub(super) enum Undo {
 enum Carry {
     Old(V),
     Node(Node),
-    Big(num_bigint::BigUint),
+    /// A big number the region made, by its index: moved across the rollback, not copied (a
+    /// certificate of numbers of 10^5 digits spent a tenth of its time copying and hashing
+    /// them again).
+    Big(u32),
     App(V, SmallVec<[V; 8]>),
 }
+
+/// The big numbers carried across a rollback: index, digits (until made again), hash, and the
+/// value made again.
+type Moved = SmallVec<[(u32, Option<num_bigint::BigUint>, u64, V); 2]>;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
@@ -198,15 +205,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             // A free variable in scope that the region made (a local declaration from before it,
             // opened again in it): its value would go.
             && !self.scope.iter().any(|v| v.0 >= m.vals)
-            && let Some(c) = self.carry(v, m.vals)
+            && let Some(c) = self.carry(v, &m)
             && let Some(memos) = self.carry_memos(&m)
         {
             self.region_rollbacks += 1;
             self.region_freed += (self.vals.len() - m.vals as usize) as u64;
+            let mut moved = Moved::new();
+            self.take_big(&c, &mut moved);
+            for (_, _, c) in &memos {
+                self.take_big(c, &mut moved);
+            }
             self.rollback(&m);
-            out = Ok(self.recreate(c));
+            out = Ok(self.recreate(c, &mut moved));
             for (x, field, c) in memos {
-                let r = self.recreate(c);
+                let r = self.recreate(c, &mut moved);
                 let mm = self.memo_mut(V(x));
                 match field {
                     0 => mm.whnf_core = r,
@@ -250,21 +262,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if out.len() >= MAX_CARRIED_MEMOS {
                     return None;
                 }
-                out.push((x, field, self.carry(f, m.vals)?));
+                out.push((x, field, self.carry(f, m)?));
             }
         }
         Some(out)
     }
 
     /// What of `v` a rollback to `mark` values keeps, if it can.
-    fn carry(&self, v: V, mark: u32) -> Option<Carry> {
+    fn carry(&self, v: V, m: &RegionMark) -> Option<Carry> {
+        let mark = m.vals;
         if v.0 < mark {
             return Some(Carry::Old(v));
         }
         let n = self.node(v);
         match n.tag {
             Tag::Nat | Tag::Str | Tag::Sort | Tag::Const => Some(Carry::Node(n)),
-            Tag::NatBig => Some(Carry::Big(self.big_nats[n.a as usize].clone())),
+            Tag::NatBig if n.a < m.bigs => Some(Carry::Node(n)),
+            Tag::NatBig => Some(Carry::Big(n.a)),
             Tag::App => {
                 let args = &self.spine[n.b as usize..(n.b + n.c) as usize];
                 (n.a < mark && args.iter().all(|a| a.0 < mark))
@@ -274,11 +288,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn recreate(&mut self, c: Carry) -> V {
+    /// Takes the digits of the big number `c` carries out of the session, before the rollback
+    /// drops them.
+    fn take_big(&mut self, c: &Carry, moved: &mut Moved) {
+        if let Carry::Big(i) = *c
+            && !moved.iter().any(|e| e.0 == i)
+        {
+            let b = std::mem::take(&mut self.big_nats[i as usize]);
+            // The rollback gives back the rest (`push_big`'s 16).
+            self.big_bytes -= (b.bits() as usize).div_ceil(8);
+            moved.push((i, Some(b), self.big_hashes[i as usize], V::NONE));
+        }
+    }
+
+    fn recreate(&mut self, c: Carry, moved: &mut Moved) -> V {
         match c {
             Carry::Old(v) => v,
             Carry::Node(n) => self.intern(n),
-            Carry::Big(b) => self.mk_nat_owned(b),
+            Carry::Big(i) => {
+                let e = moved
+                    .iter_mut()
+                    .find(|e| e.0 == i)
+                    .expect("a big number taken");
+                if e.3 == V::NONE {
+                    let (b, h) = (e.1.take().expect("its digits"), e.2);
+                    let id = match self.find_big(&b, h) {
+                        Some(id) => id,
+                        None => self.push_big(b, h),
+                    };
+                    e.3 = self.intern(Node::new(Tag::NatBig, false, id, 0, 0, 0));
+                }
+                e.3
+            }
             Carry::App(head, args) => self.mk_apps(head, &args),
         }
     }
