@@ -2583,6 +2583,8 @@ dependencies = [
  "memchr",
  "nix",
  "object",
+ "proc-macro2",
+ "quote",
  "rayon",
  "rustc-hash",
  "serde",
@@ -2599,6 +2601,7 @@ dependencies = [
  "slean-snapshot-client",
  "slean-term",
  "slean-version",
+ "syn",
  "tar",
  "wait4",
 ]

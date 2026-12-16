@@ -16,6 +16,7 @@ mod compiler_diff;
 mod core_selftest;
 mod corpus;
 mod daemon_check;
+mod dead_code;
 mod direct_calls;
 mod direct_calls_classify;
 mod direct_calls_unwrap;
@@ -181,6 +182,7 @@ fn usage() -> String {
         pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        dead_code::USAGE,
         lake_precompile_check::USAGE,
         nightly::USAGE,
         bench_summary::USAGE,
@@ -295,6 +297,7 @@ fn main() {
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("dead-code") => dead_code::run_cmd(args),
         Some("import-orders") => import_orders::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("nightly") => nightly::run(args),

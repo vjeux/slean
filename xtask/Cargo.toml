@@ -35,6 +35,10 @@ lean-abi-gen = { path = "../crates/lean-abi-gen" }
 tar = { workspace = true }
 sha2 = { workspace = true }
 memchr = { workspace = true }
+# `cargo xtask dead-code`: items located in their sources by the positions rustc reports.
+syn = { workspace = true, features = ["full"] }
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+quote = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 wait4 = { workspace = true }

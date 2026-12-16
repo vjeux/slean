@@ -38,7 +38,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR9 | `review: every verified user-facing feature is on by default with an explicit opt-out` | review |
 | FR10 | `review: public docs describe published features only and cite out-of-the-box, same-release, same-input linked results` | review |
 | FR12 | `review: builds on shared machines run with CARGO_INCREMENTAL=0, and landed work's worktrees are deleted` | review |
-| FR11 | `review: each finished migration deleted the old path, its fallback flag, duplicate crates and their scaffolding on every platform and Lean version` | review |
+| FR11 | `review: each finished migration deleted the old path, its fallback flag, duplicate crates and their scaffolding on every platform and Lean version`; the dead code a migration leaves, deleted by `xtask dead-code`: `dead_items_go_with_their_doc_comments`, `dead_macro_entries_go`, `dead_pairs_go_with_their_commas`, `unused_names_leave_their_use_trees`, `empty_modules_go_with_their_declarations`, `a_test_of_deleted_code_goes_with_it` | review, unit |
 
 ## Decision log
 
