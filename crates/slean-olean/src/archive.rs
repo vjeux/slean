@@ -164,6 +164,19 @@ const MAGIC: &[u8; 8] = b"SLREGION";
 const VERSION: u32 = 1;
 const HEADER: usize = PAGE as usize;
 const RECORD: usize = 80;
+/// The archives with at least this many regions look their names up through a hash index
+/// ([`Archive::find`]).
+const INDEXED: usize = 64;
+/// A name hash two of an archive's names share, in its index: those are found by binary search.
+const COLLIDED: u32 = u32::MAX;
+
+/// The hash of a region's name in an archive's index.
+fn name_hash(name: &[u8]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = rustc_hash::FxHasher::default();
+    name.hash(&mut h);
+    h.finish()
+}
 /// The page/allocation granularity the regions and tables are aligned to, so that each maps at
 /// its offset: Apple Silicon's 16 KiB (spec 035 FR7), Windows' 64 KiB `MapViewOfFileEx`
 /// granularity (spec 035 FR11), 4096 bytes elsewhere. Lean aligns region base addresses to 64 KiB
@@ -313,6 +326,9 @@ pub struct Archive {
     /// Where its regions end (its tables start): a record whose region would pass it (a damaged
     /// table) maps nothing, rather than pages past the end of the file.
     regions_end: u64,
+    /// The hash index of a large archive's names ([`Self::find`]): a name's hash to its record, or
+    /// [`COLLIDED`] for a hash two names share.
+    index: std::sync::OnceLock<rustc_hash::FxHashMap<u64, u32>>,
 }
 
 /// An archive's record and name tables: mapped, or read (a content-addressed archive's, a few
@@ -389,6 +405,7 @@ impl Archive {
             content,
             id: FileId::of_metadata(&meta),
             regions_end: rec_off,
+            index: std::sync::OnceLock::new(),
         })
     }
 
@@ -484,8 +501,34 @@ impl Archive {
         self.content.then_some(self.id)
     }
 
-    /// The entry of `rel` (a path relative to the archive's directory).
+    /// The entry of `rel` (a path relative to the archive's directory). A large archive (a library
+    /// directory's: Mathlib's holds 44,000 regions, each looked up by an import) answers through a
+    /// hash index of its names built on its first lookup (the binary search was 2.6% of an `import
+    /// Mathlib` image hit, the name comparisons more); a small one (a region cache entry's) by binary
+    /// search.
     pub fn find(&self, rel: &[u8]) -> Option<Entry> {
+        if self.count < INDEXED {
+            return self.find_sorted(rel);
+        }
+        let index = self.index.get_or_init(|| {
+            let mut m =
+                rustc_hash::FxHashMap::with_capacity_and_hasher(self.count, Default::default());
+            for i in 0..self.count {
+                m.entry(name_hash(self.name(i)))
+                    .and_modify(|v| *v = COLLIDED)
+                    .or_insert(i as u32);
+            }
+            m
+        });
+        match index.get(&name_hash(rel)) {
+            Some(&COLLIDED) => self.find_sorted(rel),
+            Some(&i) => (self.name(i as usize) == rel).then(|| self.entry(i as usize)),
+            None => None,
+        }
+    }
+
+    /// [`Self::find`] by binary search of the names (sorted when the archive was written).
+    fn find_sorted(&self, rel: &[u8]) -> Option<Entry> {
         let (mut lo, mut hi) = (0usize, self.count);
         while lo < hi {
             let mid = (lo + hi) / 2;
@@ -1377,6 +1420,49 @@ mod refresh_tests {
             let b = a.read_at(&e, 0, len).unwrap();
             assert_eq!(b[len - 1], fill, "{rel}");
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 038 FR7: a large archive finds each of its regions by name through its hash index, the
+    /// same entries the binary search finds, and no entry for a name it does not hold.
+    #[test]
+    fn a_large_archive_finds_its_regions_by_name() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-index-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Sub")).unwrap();
+        let n = INDEXED as u64 * 2 + 3;
+        for i in 0..n {
+            let rel = if i % 2 == 0 {
+                format!("M{i}.olean")
+            } else {
+                format!("Sub/M{i}.ir")
+            };
+            region(&dir.join(rel), (i + 1) << 32, i as u8, 200 + i as usize);
+        }
+        assert_eq!(
+            refresh(&dir, Policy::Always).unwrap().map(|s| s.regions),
+            Some(n as usize)
+        );
+        let a = Archive::open(&dir).unwrap();
+        assert!(a.len() >= INDEXED);
+        for i in 0..n {
+            let rel = if i % 2 == 0 {
+                format!("M{i}.olean")
+            } else {
+                format!("Sub/M{i}.ir")
+            };
+            let e = a
+                .find(rel.as_bytes())
+                .unwrap_or_else(|| panic!("{rel} not found"));
+            assert_eq!(e.base_addr, (i + 1) << 32, "{rel}");
+            assert_eq!(e.size, 200 + i, "{rel}");
+            assert_eq!(
+                e.base_addr,
+                a.find_sorted(rel.as_bytes()).unwrap().base_addr
+            );
+        }
+        assert!(a.find(b"Missing.olean").is_none());
+        assert!(a.find(b"Sub/M0.olean").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
