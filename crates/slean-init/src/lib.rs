@@ -45,8 +45,8 @@
 //!   frontend's first batch). `abi-gen --exports --constants` builds the closed ones as partial
 //!   applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
 //!   SLEAN_LOG=image=/tmp/img.log lean empty.lean` logs a save, then a hit on the next run.
-//! - **The cold tail** (spec 002 FR30): what Rust reaches but no one runs hot is compiled from its
-//!   IR (perf-jit's cold tail); port what is hot or cheap.
+//! - **No `.ir`** (spec 002 FR30, DEC-15): every Init and Std declaration Rust reaches is ported to
+//!   Rust here; nothing of Lean's compiled `.ir` stands in for it, linked or resolved at run time.
 //!
 //! # Dependencies
 //!

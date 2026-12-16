@@ -30,15 +30,7 @@ pub const USAGE: &str = "  link-check [--init-std] [--run-tests | --startup-gap 
       target/link-check/; --keep keeps it, the all-Rust toolchains it builds included.
       --init-std also leaves out Init's and Std's compiled code (libInit.a, libStd.a,
       libInitStdOriginals.a): the unresolved symbols are the zero-C work left, by slean-init lane
-      (spec 002 FR29).
-
-  link-check --hits FILE... [--built DIR] [--ports-from DIR]
-      spec 002 FR30: the Init and Std functions a traced zero-C run executed from the cold tail
-      (`xtask slean --cold-tail --cold-tail-trace`, files from `SLEAN_LOG=cold-tail-trace=<file>`),
-      by lane and module, into target/link-check/bootstrap.tsv. --built DIR (a library build's
-      lib/lean): only those first run before their module's .slean was written there, the
-      bootstrap closure a build without a stage0 must port. --ports-from DIR counts another
-      checkout's ports as ported (what a branch leaves of the closure).";
+      (spec 002 FR29).";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
 /// assignments and the arguments.
@@ -461,14 +453,9 @@ impl NoImplLink {
 fn left_out(a: &str, init_std: bool) -> bool {
     a.ends_with("/libLean.a")
         || (init_std
-            && [
-                "/libInit.a",
-                "/libStd.a",
-                "/libInitStdOriginals.a",
-                "/libInitStdIR.a",
-            ]
-            .iter()
-            .any(|l| a.ends_with(l)))
+            && ["/libInit.a", "/libStd.a", "/libInitStdOriginals.a"]
+                .iter()
+                .any(|l| a.ends_with(l)))
 }
 
 /// spec 040 FR27: the members of libLeanOriginals.a (its response file, one quoted object path per
@@ -1577,269 +1564,6 @@ fn startup_gap_report(
     Ok(())
 }
 
-/// One hit of a cold-tail trace.
-#[derive(Debug, PartialEq)]
-struct Hit {
-    sym: String,
-    /// The first run, CLOCK_REALTIME ns (0 when the trace has no time).
-    ns: u128,
-    /// The process (0 when the trace has no pid).
-    pid: u32,
-    /// The archive module initializer running then (its module), if any.
-    init: Option<String>,
-}
-
-/// The hit lines of a cold-tail trace: `symbol`, then optionally `<TAB>ns`, `<TAB>pid` and
-/// `<TAB>initializing module` (`-` for none); `#` lines are process headers.
-fn parse_hits(text: &str) -> Vec<Hit> {
-    text.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
-            let mut f = l.split('\t');
-            let sym = f.next().unwrap_or_default().to_string();
-            let ns = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
-            let pid = f.next().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
-            let init = f
-                .next()
-                .map(str::trim)
-                .filter(|m| !m.is_empty() && *m != "-")
-                .map(String::from);
-            Hit { sym, ns, pid, init }
-        })
-        .collect()
-}
-
-/// The process headers of a cold-tail trace (`#<pid><TAB><argv>`): pid -> the module the process
-/// elaborated, from the first `.lean` argument (`.../Init/Prelude.lean` is `Init.Prelude`, a
-/// Lake source under `lake/` is named from below it).
-fn trace_modules(text: &str) -> BTreeMap<u32, String> {
-    let mut out = BTreeMap::new();
-    for l in text.lines() {
-        let Some(rest) = l.strip_prefix('#') else {
-            continue;
-        };
-        let Some((pid, argv)) = rest.split_once('\t') else {
-            continue;
-        };
-        let Ok(pid) = pid.trim().parse::<u32>() else {
-            continue;
-        };
-        let Some(file) = argv.split_whitespace().find(|a| a.ends_with(".lean")) else {
-            continue;
-        };
-        out.insert(pid, module_of_source(file));
-    }
-    out
-}
-
-/// The module of a library source path: the part below the last `src/lean/` (or `lake/`, for
-/// Lake's sources), dots for slashes, without `.lean`.
-fn module_of_source(file: &str) -> String {
-    let rel = file
-        .rsplit_once("/lake/")
-        .or_else(|| file.rsplit_once("/src/lean/"))
-        .or_else(|| file.rsplit_once("/src/"))
-        .map_or(file, |(_, r)| r);
-    rel.trim_end_matches(".lean").replace('/', ".")
-}
-
-/// The symbols Rust ports define: those a `port` block of a crate's export glue names (the full
-/// form, `_redArg` and boxed wrappers alike).
-fn ported_symbols(root: &Path) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
-        return out;
-    };
-    for dir in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(dir.path().join("src/gen/exports.rs")) else {
-            continue;
-        };
-        out.extend(ported_in(&text));
-    }
-    out
-}
-
-/// [`ported_symbols`] of one export glue file: in each `port "<declaration>" = … { … }` block, the
-/// symbol each line defines: `fn <symbol>(…)` (an `l_` name, or the declaration's `@[export]`
-/// name), `red_arg <symbol>(…)` and `boxed <symbol>;` (the reduced-arity and boxed entries the
-/// glue generates with the port).
-fn ported_in(text: &str) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    let mut depth: Option<usize> = None;
-    for line in text.lines() {
-        let indent = line.len() - line.trim_start().len();
-        let t = line.trim();
-        match depth {
-            None if t.starts_with("port \"") && t.ends_with('{') => depth = Some(indent),
-            Some(d) if t == "}" && indent == d => depth = None,
-            Some(_) => {
-                let Some((kw, rest)) = t.split_once(' ') else {
-                    continue;
-                };
-                if !matches!(kw, "fn" | "red_arg" | "boxed") {
-                    continue;
-                }
-                let end = rest
-                    .find(|c: char| !(c.is_alphanumeric() || c == '_'))
-                    .unwrap_or(rest.len());
-                if end > 0 {
-                    out.insert(rest[..end].to_string());
-                }
-            }
-            None => {}
-        }
-    }
-    out
-}
-
-/// The symbols of `hits` (one per line in the trace files; an original's `slean_lean_<symbol>`
-/// counted as `<symbol>`) grouped by lane and module through `index` (symbol -> module).
-fn group_hits(
-    hits: &BTreeSet<String>,
-    index: &BTreeMap<String, (String, char)>,
-) -> BTreeMap<String, BTreeMap<String, Vec<String>>> {
-    let mut out: BTreeMap<String, BTreeMap<String, Vec<String>>> = BTreeMap::new();
-    for h in hits {
-        let s = h.strip_prefix("slean_lean_").unwrap_or(h);
-        let (owner, module) = match index.get(s) {
-            Some((m, _)) => (crate::porting::owner(m).to_string(), m.clone()),
-            None => ("(not Init's or Std's)".to_string(), "-".to_string()),
-        };
-        out.entry(owner)
-            .or_default()
-            .entry(module)
-            .or_default()
-            .push(s.to_string());
-    }
-    out
-}
-
-/// spec 002 FR30: `link-check --hits FILE...`: the Init and Std functions a traced zero-C run
-/// executed from the cold tail (`xtask slean --cold-tail --cold-tail-trace`, its files
-/// `SLEAN_LOG=cold-tail-trace=<file>.<pid>`), by lane and module, written to
-/// target/link-check/bootstrap.tsv (owner, module, symbol).
-fn hits_report(
-    root: &Path,
-    ports_from: Option<&Path>,
-    files: &[PathBuf],
-    built: Option<&Path>,
-) -> Result<(), String> {
-    if files.is_empty() {
-        return Err("link-check --hits: name the trace files".into());
-    }
-    // symbol -> its earliest first run (CLOCK_REALTIME ns; 0 when the trace has no time) outside
-    // the process elaborating the symbol's own module, whose in-memory IR serves it (a macro, a
-    // splitter or a specialization run right after its definition).
-    let lib = root.join("target/slean/lib");
-    let index = symbol_index(
-        &["libInit.rsp", "libStd.rsp", "libInitStdOriginals.rsp"]
-            .map(|r| lib.join(r))
-            .into_iter()
-            .filter(|r| r.is_file())
-            .collect::<Vec<_>>(),
-    )?;
-    // --ports-from DIR: another checkout's ports (what a branch would leave of this closure).
-    let ported = ported_symbols(ports_from.unwrap_or(root));
-    let mut first: BTreeMap<String, u128> = BTreeMap::new();
-    let (mut own, mut already, mut in_init) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for f in files {
-        let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        let modules = trace_modules(&text);
-        for Hit { sym, ns, pid, init } in parse_hits(&text) {
-            // Run by an archive module initializer: a module a stage0-free build leaves unported
-            // has no initializer, its constants coming from its IR when first used.
-            if init.is_some() {
-                in_init.insert(sym);
-                continue;
-            }
-            let base = sym.strip_prefix("slean_lean_").unwrap_or(&sym);
-            let base = base.strip_suffix("___boxed").unwrap_or(base);
-            if ported.contains(base) {
-                already.insert(sym);
-                continue;
-            }
-            let module = index.get(base).map(|(m, _)| m.as_str());
-            if module.is_some() && modules.get(&pid).map(String::as_str) == module {
-                own.insert(sym);
-                continue;
-            }
-            let e = first.entry(sym).or_insert(ns);
-            *e = (*e).min(ns);
-        }
-    }
-    own.retain(|s| !first.contains_key(s));
-    in_init.retain(|s| !first.contains_key(s) && !already.contains(s) && !own.contains(s));
-    println!(
-        "link-check --hits: {} already ported, {} run only in their own module's process (its in-memory IR serves them), {} only by archive module initializers",
-        already.len(),
-        own.len(),
-        in_init.len()
-    );
-    let mut hits: BTreeSet<String> = first.keys().cloned().collect();
-    // --built DIR (the library build's `lib/lean`): only the functions first run before their
-    // module's `.slean` was written, which the build's own IR could not have served.
-    if let Some(dir) = built {
-        let all = hits.len();
-        hits.retain(|h| {
-            let s = h.strip_prefix("slean_lean_").unwrap_or(h);
-            let Some((m, _)) = index.get(s) else {
-                return true;
-            };
-            let path = dir.join(format!("{}.slean", m.replace('.', "/")));
-            let Ok(written) = std::fs::metadata(&path).and_then(|md| md.modified()) else {
-                return true;
-            };
-            let written = written
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos());
-            first.get(h).is_none_or(|&ns| ns < written)
-        });
-        println!(
-            "link-check --hits: {} of {all} executed functions ran before their module's .slean was written ({})",
-            hits.len(),
-            dir.display()
-        );
-    }
-    let grouped = group_hits(&hits, &index);
-    let total: usize = grouped
-        .values()
-        .flat_map(|m| m.values())
-        .map(Vec::len)
-        .sum();
-    println!(
-        "link-check --hits: {total} functions of the cold tail executed ({} trace files)\n\n| owner | functions | modules | most |\n|---|--:|--:|---|",
-        files.len()
-    );
-    let mut rows: Vec<_> = grouped.iter().collect();
-    rows.sort_by_key(|(_, m)| std::cmp::Reverse(m.values().map(Vec::len).sum::<usize>()));
-    let mut tsv = String::new();
-    for (owner, mods) in rows {
-        let mut top: Vec<(&String, usize)> = mods.iter().map(|(m, v)| (m, v.len())).collect();
-        top.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-        println!(
-            "| {owner} | {} | {} | {} |",
-            mods.values().map(Vec::len).sum::<usize>(),
-            mods.len(),
-            top.iter()
-                .take(3)
-                .map(|(m, n)| format!("{m} {n}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-        for (m, syms) in mods {
-            for s in syms {
-                tsv.push_str(&format!("{owner}\t{m}\t{s}\n"));
-            }
-        }
-    }
-    let out = root.join("target/link-check");
-    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    std::fs::write(out.join("bootstrap.tsv"), tsv).map_err(|e| e.to_string())?;
-    println!("\nlink-check --hits: target/link-check/bootstrap.tsv");
-    Ok(())
-}
-
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let value = |flag: &str| {
@@ -1855,22 +1579,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
         let refs_out = value("--refs-out").map(PathBuf::from);
         return downstream_report(&root, Path::new(&dir), &lean_c, refs_out.as_deref());
-    }
-    // spec 002 FR30: `--hits FILE...`: the cold-tail functions a traced run executed
-    // (`--cold-tail-trace`), by lane and module: the bootstrap closure a stage0-free build ports.
-    if let Some(i) = args.iter().position(|a| a == "--hits") {
-        let files: Vec<PathBuf> = args[i + 1..]
-            .iter()
-            .take_while(|a| !a.starts_with("--"))
-            .map(PathBuf::from)
-            .collect();
-        let root = crate::util::repo_root();
-        return hits_report(
-            &root,
-            value("--ports-from").map(PathBuf::from).as_deref(),
-            &files,
-            value("--built").map(PathBuf::from).as_deref(),
-        );
     }
     let run_tests = args.iter().any(|a| a == "--run-tests");
     let discover = args.iter().any(|a| a == "--discover");
@@ -2231,42 +1939,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    /// spec 002 FR30: a cold-tail trace line is a symbol and, after a tab, its first run.
-    #[test]
-    fn a_trace_line_is_a_symbol_and_its_first_run() {
-        let hit = |sym: &str, ns, pid, init: Option<&str>| super::Hit {
-            sym: sym.into(),
-            ns,
-            pid,
-            init: init.map(String::from),
-        };
-        assert_eq!(
-            super::parse_hits(
-                "#7\tlean /s/src/lean/Init/Core.lean\nl_a\t17\t7\t-\nl_c\t18\t7\tInit.Data.Float\nl_b\n\n"
-            ),
-            vec![
-                hit("l_a", 17, 7, None),
-                hit("l_c", 18, 7, Some("Init.Data.Float")),
-                hit("l_b", 0, 0, None)
-            ]
-        );
-        let m = super::trace_modules(
-            "#7\tlean -R /s/src/lean /s/src/lean/Init/Core.lean -o x\n#8\tlean /s/src/lean/lake/Lake/Load.lean\n",
-        );
-        assert_eq!(m[&7], "Init.Core");
-        assert_eq!(m[&8], "Lake.Load");
-    }
-
-    /// spec 002 FR30: the symbols a `port` block of the export glue names are Rust's; a forwarded
-    /// one is not.
-    #[test]
-    fn a_port_block_names_the_symbols_rust_defines() {
-        let glue = "export! {\n    module m = \"M\";\n    forward [\n        l_fwd(x0: O) -> O,\n    ]\n    port \"f\" = crate::f {\n        fn l_f(x0: _ O) -> _ O;\n        red_arg l_f___redArg(x0);\n        boxed l_f___boxed;\n    }\n    port \"String.Internal.trimImpl\" = crate::trim {\n        fn lean_string_trim(x0: O) -> O;\n    }\n}\n";
-        let p = super::ported_in(glue);
-        let want = ["l_f", "l_f___redArg", "l_f___boxed", "lean_string_trim"];
-        assert_eq!(p, want.into_iter().map(String::from).collect(), "{p:?}");
-    }
-
     /// spec 002 FR29: only the symbols Rust code names count (a forwarder only originals call has no
     /// caller in an all-Rust binary).
     #[test]
@@ -2342,32 +2014,6 @@ mod tests {
         super::index_unprefixed(&mut index);
         assert_eq!(index["l_Array_instFunctor"].0, "Init.Data.Array.Basic");
         assert_eq!(index["l_Nat_gcd"].0, "Rust");
-    }
-
-    /// spec 002 FR30: traced cold-tail functions group by lane and module; an original's
-    /// `slean_lean_` name counts as its symbol, and an unknown one is not Init's or Std's.
-    #[test]
-    fn traced_functions_group_by_lane_and_module() {
-        let index: BTreeMap<String, (String, char)> = [
-            ("l_List_foldl", "Init.Prelude"),
-            ("l_Nat_gcd", "Init.Data.Nat.Gcd"),
-        ]
-        .into_iter()
-        .map(|(s, m)| (s.to_string(), (m.to_string(), 'T')))
-        .collect();
-        let hits: BTreeSet<String> = ["slean_lean_l_List_foldl", "l_Nat_gcd", "lean_foo"]
-            .into_iter()
-            .map(String::from)
-            .collect();
-        let g = super::group_hits(&hits, &index);
-        let prelude = crate::porting::owner("Init.Prelude");
-        assert_eq!(g[prelude]["Init.Prelude"], vec!["l_List_foldl".to_string()]);
-        let gcd = crate::porting::owner("Init.Data.Nat.Gcd");
-        assert_eq!(g[gcd]["Init.Data.Nat.Gcd"], vec!["l_Nat_gcd".to_string()]);
-        assert_eq!(
-            g["(not Init's or Std's)"]["-"],
-            vec!["lean_foo".to_string()]
-        );
     }
 
     use super::*;

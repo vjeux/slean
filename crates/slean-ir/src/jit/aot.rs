@@ -67,18 +67,6 @@ pub struct Unit {
     /// The declarations defined under a name of `renamed`, which calls in this object reach
     /// through their own symbol, not their renamed definition.
     renamed_decls: std::collections::HashSet<FnId>,
-    /// Whether the reference runs this module natively ([`CompileOptions::native`]): no heartbeats
-    /// charged for boxing.
-    native: bool,
-}
-
-/// spec 002 FR30: whether object code records each function's first run (`slean_cold_tail_hit`), for
-/// `xtask slean --cold-tail-trace`: set once by the process compiling the archive.
-static TRACE_ENTRIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Has the object code compiled from now on record each function's first run.
-pub fn set_trace_entries(on: bool) {
-    TRACE_ENTRIES.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// How [`compile_modules_with`] compiles: per module (by name), the symbols it defines under
@@ -88,10 +76,6 @@ pub fn set_trace_entries(on: bool) {
 pub struct CompileOptions {
     pub renamed: HashMap<Name, HashMap<String, String>>,
     pub function_sections: bool,
-    /// spec 002 FR30: the reference runs these modules natively (Lean's own code, the cold tail), so
-    /// their calls box nothing and charge no heartbeats: [`boxing_heartbeats`] is for the packages
-    /// the reference interprets, whose calls into native code go through boxed wrappers.
-    pub native: bool,
 }
 
 /// A constant (nullary declaration) defined by this module.
@@ -104,9 +88,6 @@ struct LocalConst {
     once: Option<(DataId, FuncId)>,
     ty: IrType,
     closed: bool,
-    /// Rust's variable of the constant's plain name, when Rust defines it (the constant is renamed)
-    /// and it is an object: read first, as the C original's code reads it (spec 002 FR30).
-    rust: Option<DataId>,
 }
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
@@ -370,7 +351,7 @@ impl Translator<'_, '_> {
     /// Charges `n` heartbeats (`lean_inc_heartbeat`, as many allocations) when the library's
     /// charging switch is on.
     pub(super) fn charge_heartbeats(&mut self, n: usize) -> Result<(), String> {
-        if n == 0 || self.jit.unit().native {
+        if n == 0 {
             return Ok(());
         }
         let flag = self.jit.charge_flag()?;
@@ -400,29 +381,11 @@ impl Translator<'_, '_> {
         let ty = cl_ty(t);
         let id = intern(f);
         if let Some(c) = self.jit.unit().consts.get(&id).cloned() {
-            // spec 002 FR30: a constant Rust defines is Rust's variable once that is set, as for
-            // the C original's code (see `LocalConst::rust`).
-            let rust_set = c.rust.map(|rust| {
-                let addr = self.data_addr(rust);
-                let v = self.b.ins().load(types::I64, NOTRAP, addr, 0);
-                let own = self.b.create_block();
-                let join = self.b.create_block();
-                let r = self.b.append_block_param(join, ty);
-                self.b.ins().brif(v, join, &[v.into()], own, &[]);
-                self.b.switch_to_block(own);
-                (join, r)
-            });
             let value = self.data_addr(c.value);
-            let own = match c.once {
-                None => self.b.ins().load(ty, NOTRAP, value, 0),
-                Some((cell, init)) => self.once(value, cell, init, &c.ty),
+            let Some((cell, init)) = c.once else {
+                return Ok(self.b.ins().load(ty, NOTRAP, value, 0));
             };
-            let Some((join, r)) = rust_set else {
-                return Ok(own);
-            };
-            self.b.ins().jump(join, &[own.into()]);
-            self.b.switch_to_block(join);
-            return Ok(r);
+            return Ok(self.once(value, cell, init, &c.ty));
         }
         let Some(decl) = self.jit.env.decl(f) else {
             // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
@@ -530,29 +493,6 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
-    }
-
-    /// spec 002 FR30: at the function's entry, its first run calls `slean_cold_tail_hit(symbol)`
-    /// (a cold branch behind a byte of its own), for `xtask slean --cold-tail-trace`.
-    pub(super) fn trace_entry(&mut self, sym: &str) -> Result<(), String> {
-        let flag = self
-            .jit
-            .declare_data(&format!("_slean_hit_{sym}"), Linkage::Local, 1, true)?;
-        let addr = self.data_addr(flag);
-        let hit = self.b.ins().uload8(types::I32, NOTRAP, addr, 0);
-        let first = self.b.create_block();
-        let cont = self.b.create_block();
-        self.b.set_cold_block(first);
-        self.b.ins().brif(hit, cont, &[], first, &[]);
-        self.b.switch_to_block(first);
-        let one = self.b.ins().iconst(types::I8, 1);
-        self.b.ins().store(NOTRAP, one, addr, 0);
-        let name = self.jit.cstring(sym)?;
-        let p = self.data_addr(name);
-        self.c_call("slean_cold_tail_hit", &[types::I64], types::INVALID, &[p]);
-        self.b.ins().jump(cont, &[]);
-        self.b.switch_to_block(cont);
-        Ok(())
     }
 
     /// A literal in object code, built as the C backend builds it (`emitLit`).
@@ -683,7 +623,7 @@ pub fn compile_module(
     info: Arc<ModuleInfo>,
     out: &Path,
 ) -> Result<Stats, String> {
-    compile_module_opts(env, info, out, HashMap::new(), false, false, None)
+    compile_module_opts(env, info, out, HashMap::new(), false, None)
 }
 
 /// [`compile_module`] with the symbols it defines under another name and per-function sections
@@ -694,7 +634,6 @@ fn compile_module_opts(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
-    native: bool,
     summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let rec = Arc::new(Recording {
@@ -702,15 +641,8 @@ fn compile_module_opts(
         local: info.decls.iter().cloned().collect(),
         reads: Default::default(),
     });
-    let mut stats = compile_module_with(
-        rec.clone(),
-        info,
-        out,
-        renamed,
-        function_sections,
-        native,
-        summary,
-    )?;
+    let mut stats =
+        compile_module_with(rec.clone(), info, out, renamed, function_sections, summary)?;
     let reads = std::mem::take(&mut *rec.reads.lock().unwrap());
     stats.reads = reads
         .into_iter()
@@ -725,7 +657,6 @@ fn compile_module_with(
     out: &Path,
     renamed: HashMap<String, String>,
     function_sections: bool,
-    native: bool,
     batch_summary: Option<Arc<super::escape::Summary>>,
 ) -> Result<Stats, String> {
     let isa = super::host_isa(true)?;
@@ -754,7 +685,6 @@ fn compile_module_with(
             win_unwind: Vec::new(),
             renamed,
             renamed_decls: Default::default(),
-            native,
         })),
         fctx: FunctionBuilderContext::new(),
         env: jit_env,
@@ -764,7 +694,6 @@ fn compile_module_with(
         inline_rc: true,
         counts_runs: false,
         counter: None,
-        trace_sym: None,
         stack_ctors: Default::default(),
         stack_checks: Default::default(),
         alloc_charges: Default::default(),
@@ -815,15 +744,6 @@ fn compile_module_with(
                 None => (sym.clone(), Linkage::Export),
             };
             let value = jit.declare_data(&data_sym, linkage, size_of(&ty), true)?;
-            // The C original's zero-initialized global is weak, so its code reads Rust's variable,
-            // which Rust's init steps set: this module's code reads it too when it is set, and its
-            // own storage (set by its initializer, or computed on first use) only while it is not.
-            // (An object's variable is null until set; a scalar's cannot tell, and keeps its own.)
-            let rust = if data_sym != sym && !ty.is_scalar() {
-                Some(jit.declare_data(&sym, Linkage::Import, 8, false)?)
-            } else {
-                None
-            };
             // A regular `[init]` initializer always sets the variable; a `[builtin_init]` one only
             // when the module is initialized as builtin, else the constant is computed from its
             // body when used, as the interpreter does for imported modules.
@@ -848,7 +768,6 @@ fn compile_module_with(
                     once,
                     ty,
                     closed,
-                    rust,
                 },
             );
             stats.constants += 1;
@@ -905,9 +824,6 @@ fn compile_module_with(
         } else {
             None
         };
-        jit.trace_sym = TRACE_ENTRIES
-            .load(std::sync::atomic::Ordering::Relaxed)
-            .then(|| jit.c_name(d));
         let d = match planned {
             // The escape analysis's check: allocated as usual, asserted exclusive where they die.
             Some((_, stack)) if slean_config::env::debug("stack-sentinel") => {
@@ -1456,7 +1372,6 @@ fn init_fn(
     jit.ctx = ctx;
     jit.fctx = fctx;
     let _ = env;
-    traced_init_wrapper(jit, &def_sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -1557,7 +1472,6 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    traced_init_wrapper(jit, &def_sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -1658,7 +1572,6 @@ fn static_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    traced_init_wrapper(jit, &sym, func, &info.name.to_string())?;
     Ok(())
 }
 
@@ -1756,31 +1669,6 @@ pub fn compile_modules(
     compile_modules_with(env, mods, dir, jobs, &CompileOptions::default())
 }
 
-/// spec 002 FR30: the global symbols the object code of module `info` defines, before any rename:
-/// each function's and each constant's C name (closed terms stay local) and the module's
-/// initializers, one per phase. A swapped module's renames are those of these that Rust defines.
-pub fn module_symbols(env: &dyn JitEnv, info: &ModuleInfo) -> std::collections::BTreeSet<String> {
-    let mut out = std::collections::BTreeSet::new();
-    for n in &info.decls {
-        let Some(d) = env.decl(n) else { continue };
-        if !matches!(&*d, Decl::Fdecl { .. }) {
-            continue;
-        }
-        if d.params().is_empty() && is_closed_term(n) {
-            continue;
-        }
-        out.insert(super::c_name_of(env, &d));
-    }
-    for phases in [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime] {
-        out.insert(module_init_fn_name(
-            &info.name,
-            info.package.as_deref(),
-            phases,
-        ));
-    }
-    out
-}
-
 /// [`compile_modules`] with [`CompileOptions`] (spec 002 FR30's whole-module archive of Init and
 /// Std: ported modules' originals renamed, functions in sections of their own).
 pub fn compile_modules_with(
@@ -1829,7 +1717,6 @@ pub fn compile_modules_with(
                             &out,
                             renamed.clone(),
                             opts.function_sections,
-                            opts.native,
                             summary.clone(),
                         )
                     })
@@ -3158,86 +3045,9 @@ mod tests {
     }
 }
 
-/// Declares the module initializer `sym` (signature `sig`): under the archive trace
-/// (`set_trace_entries`) its body is a local function that [`traced_init_wrapper`] wraps.
+/// Declares the module initializer `sym` (signature `sig`).
 fn declare_init(jit: &mut Jit, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
-    let (name, linkage) = if TRACE_ENTRIES.load(std::sync::atomic::Ordering::Relaxed) {
-        (format!("{sym}$traced"), Linkage::Local)
-    } else {
-        (sym.to_string(), Linkage::Export)
-    };
     jit.m()
-        .declare_function(&name, linkage, sig)
+        .declare_function(sym, Linkage::Export, sig)
         .map_err(|e| format!("{sym}: {e}"))
-}
-
-/// spec 002 FR30: under the archive trace, the module initializer `outer` runs its body `inner`
-/// between `slean_cold_tail_init_enter(module)` and `slean_cold_tail_init_exit()`, so a function's
-/// first run inside an archive initializer names that module (elaborator core's bootstrap set:
-/// a stage0-free build initializes no unported module at startup).
-fn traced_init_wrapper(
-    jit: &mut Jit,
-    outer: &str,
-    inner: FuncId,
-    module: &str,
-) -> Result<(), String> {
-    if !TRACE_ENTRIES.load(std::sync::atomic::Ordering::Relaxed) {
-        return Ok(());
-    }
-    let sig = jit
-        .m()
-        .declarations()
-        .get_function_decl(inner)
-        .signature
-        .clone();
-    let func = jit
-        .m()
-        .declare_function(outer, Linkage::Export, &sig)
-        .map_err(|e| format!("{outer}: {e}"))?;
-    let target = jit.m_ref().target_config();
-    let mut fctx = std::mem::take(&mut jit.fctx);
-    let fresh = jit.m_ref().make_context();
-    let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
-    ctx.func.signature = sig;
-    ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
-    {
-        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
-        let entry = b.create_block();
-        b.append_block_params_for_function_params(entry);
-        b.switch_to_block(entry);
-        let params = b.block_params(entry).to_vec();
-        let mut t = Translator {
-            jit: &mut *jit,
-            b,
-            vars: HashMap::new(),
-            self_id: intern(&Name::from_dotted(module)),
-            params: Vec::new(),
-            header: None,
-            callees: HashMap::new(),
-        };
-        let name = t.jit.cstring(module)?;
-        let p = t.data_addr(name);
-        t.c_call(
-            "slean_cold_tail_init_enter",
-            &[types::I64],
-            types::INVALID,
-            &[p],
-        );
-        let fr = t.jit.m().declare_func_in_func(inner, t.b.func);
-        let call = t.b.ins().call(fr, &params);
-        let results = t.b.inst_results(call).to_vec();
-        t.c_call("slean_cold_tail_init_exit", &[], types::INVALID, &[]);
-        t.b.ins().return_(&results);
-        let Translator { mut b, .. } = t;
-        b.seal_all_blocks();
-        b.finalize(target);
-    }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| format!("{outer}: {e:?}"))?;
-    jit.record_unwind(func, &ctx)?;
-    jit.m().clear_context(&mut ctx);
-    jit.ctx = ctx;
-    jit.fctx = fctx;
-    Ok(())
 }

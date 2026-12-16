@@ -446,8 +446,7 @@ pub fn literal_bits(v: &LitVal, t: Ty) -> Result<u64, String> {
     abi::without_heartbeats(|| literal_bits_core(v, t))
 }
 
-/// spec 002 FR30: a numeric literal's bits without Lean's runtime (`cargo xtask cold-tail` compiles in
-/// a process that has none), where the runtime's conversion is exact: a number to a fixed-width
+/// A numeric literal's bits in a process without Lean's runtime, where the runtime's conversion is exact: a number to a fixed-width
 /// integer (its low 64 bits, as `lean_uint64_of_nat` and `lean_usize_of_nat` wrap), and one below
 /// 2^53 to a float (every such number is a float exactly). `None` otherwise (strings and objects are
 /// the object file's literals, built at its initialization).

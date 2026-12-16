@@ -246,10 +246,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each symbol B0 (a slean linked without Init/Std C, spec 002 FR30) resolves from the IR, once per process: symbol, CLOCK_REALTIME ns, pid, `-`; each process first writes `#pid argv` (the cold-tail trace's format).",
     ),
     e(
-        "cold-tail-trace",
-        "Each function of the IR archive (`xtask slean --cold-tail-trace`) at its first run: symbol, CLOCK_REALTIME ns, pid, the archive initializer running (or -); each process first writes `#pid argv`.",
-    ),
-    e(
         "cdn",
         "What the CDN installed, or why not: into the file only (never stdout or stderr; spec 037 FR5).",
     ),

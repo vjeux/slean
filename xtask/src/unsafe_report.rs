@@ -313,8 +313,8 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("slean-olean", 15),
     // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
     // native calls (SAFETY.md tier 1: JIT/AOT execution).
-    // +1 (perf-jit, spec 002 FR30): capi::slean_cold_tail_hit reads the symbol the traced object
-    // code passes.
+    // (perf-jit, spec 002 FR30, DEC-15: the cold tail's trace hook, capi::slean_cold_tail_hit, and its
+    // one block are deleted with the cold tail: -1.)
     // +7 (windows-port, spec 035 FR11): Win32 LoadLibraryW/GetProcAddress/GetModuleHandleExW/
     // GetModuleInformation/GetCurrentThreadStackLimits and RtlAddFunctionTable SEH JIT unwind.
     // +7 (perf-jit, spec 002 FR30, B0): capi::slean_resolve_stub and slean_b0_resolve read the
@@ -326,7 +326,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // persistent, as run_init does.
     // +1 (perf-daemon, Dec 15, vjeux's unsafe cleanup): abi::initialize_runtime_module, the safe
     // call of the idempotent runtime initialization, which was slean-build's one block.
-    ("slean-ir", 105),
+    ("slean-ir", 104),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

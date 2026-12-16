@@ -1,7 +1,7 @@
-//! spec 010 FR25, spec 002 FR30: `lean.h`'s `static inline` functions that compiled Init and Std
-//! code calls as externs, exported as symbols. Lean's C build inlines them from `lean.h`; object
-//! code that slean's AOT backend compiles from Init's and Std's IR (`cargo xtask cold-tail`) calls
-//! them by name, so the runtime defines each one, with `lean.h`'s semantics (Lean v4.36.0), on top
+//! spec 010 FR25: `lean.h`'s `static inline` functions that compiled Lean code calls as externs,
+//! exported as symbols. Lean's C build inlines them from `lean.h`; slean-ir's JIT and AOT code for
+//! user Lean code (never Lean's own `.ir`, spec 002 FR30) calls them by name, so the runtime defines
+//! each one, with `lean.h`'s semantics (Lean v4.36.0), on top
 //! of the Rust twins `lean.rs` gives where they exist.
 //!
 //! The scalar families (fixed-width integers, floats, booleans) are safe functions of plain values;

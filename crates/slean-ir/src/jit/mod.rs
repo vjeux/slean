@@ -107,9 +107,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_aot_resolve",
-    "slean_cold_tail_hit",
-    "slean_cold_tail_init_enter",
-    "slean_cold_tail_init_exit",
     "slean_ir_rt_stack_escape",
     "slean_ir_throw",
 ];
@@ -705,9 +702,6 @@ pub struct Jit {
     /// The run count of the function being defined, when it counts them: never freed, as compiled
     /// code is not.
     counter: Option<&'static std::sync::atomic::AtomicU32>,
-    /// spec 002 FR30: the symbol of the function being defined, when object code records its
-    /// first run (`aot::set_trace_entries`).
-    trace_sym: Option<String>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
     stack_ctors: std::collections::HashSet<VarId>,
     /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
@@ -1036,7 +1030,6 @@ impl Jit {
             inline_rc: true,
             counts_runs: quick,
             counter: None,
-            trace_sym: None,
             stack_ctors: Default::default(),
             extern_boxed: false,
             stack_checks: Default::default(),
@@ -1912,9 +1905,6 @@ impl Translator<'_, '_> {
         self.header = Some(header);
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
-        }
-        if let Some(sym) = self.jit.trace_sym.clone() {
-            self.trace_entry(&sym)?;
         }
         let mut work: Vec<(ir::Block, &FnBody, JpScope)> = Vec::new();
         self.body(body, JpScope::new(), &mut work)?;

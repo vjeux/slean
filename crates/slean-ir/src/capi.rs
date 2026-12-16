@@ -863,50 +863,6 @@ mod version_abi_tests {
     }
 }
 
-/// spec 002 FR30: called by a function of the IR archive compiled for `xtask slean
-/// --cold-tail-trace` at its first run: appends `symbol<TAB>CLOCK_REALTIME nanoseconds<TAB>pid<TAB>module`
-/// (the innermost archive initializer running, else `-`) to the file
-/// `SLEAN_LOG=cold-tail-trace=<file>` names (one write per line, so processes can share it; a
-/// process's first hit first writes `#<pid><TAB><argv joined by spaces>`), for
-/// the set of Init/Std functions a run executes.
-///
-/// # Safety
-/// `symbol` is a NUL-terminated string (the object code's own constant).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn slean_cold_tail_hit(symbol: *const std::ffi::c_char) {
-    static LOG: std::sync::OnceLock<Option<slean_config::env::LogTarget>> =
-        std::sync::OnceLock::new();
-    let Some(log) = LOG.get_or_init(|| {
-        let log = slean_config::env::log("cold-tail-trace");
-        // The process's header: its pid and command line (which module a `lean` elaborates).
-        if let Some(l) = &log {
-            let argv: Vec<String> = std::env::args().collect();
-            l.write(&format!("#{}\t{}\n", std::process::id(), argv.join(" ")));
-        }
-        log
-    }) else {
-        return;
-    };
-    let init = INITIALIZING.with(|s| s.borrow().last().copied());
-    // SAFETY: the object code passes its own NUL-terminated constants (the symbol, and the module
-    // name `slean_cold_tail_init_enter` received).
-    let (s, init) = unsafe {
-        (
-            std::ffi::CStr::from_ptr(symbol),
-            init.map(|m| std::ffi::CStr::from_ptr(m as *const std::ffi::c_char)),
-        )
-    };
-    let init = init.map_or("-".into(), |m| m.to_string_lossy());
-    let ns = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    log.write(&format!(
-        "{}\t{ns}\t{}\t{init}\n",
-        s.to_string_lossy(),
-        std::process::id()
-    ));
-}
-
 /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: object code calls it where a constructor the
 /// escape analysis would keep on the stack dies while something else still holds it, which would
 /// be a use after free with the stack allocation: a bug of spec 015 FR24's analysis.
@@ -916,27 +872,6 @@ pub extern "C" fn slean_ir_rt_stack_escape() {
         "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
     );
     std::process::abort();
-}
-
-std::thread_local! {
-    /// The archive module initializers running on this thread, innermost last (their names'
-    /// addresses: the object code's constants), for `slean_cold_tail_hit`'s fourth field.
-    static INITIALIZING: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// spec 002 FR30: a traced archive's module initializer starts (`module`: its NUL-terminated name,
-/// a constant of the object code).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_cold_tail_init_enter(module: *const std::ffi::c_char) {
-    INITIALIZING.with(|s| s.borrow_mut().push(module as usize));
-}
-
-/// spec 002 FR30: the innermost running archive module initializer returns.
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_cold_tail_init_exit() {
-    INITIALIZING.with(|s| {
-        s.borrow_mut().pop();
-    });
 }
 
 /// spec 002 FR30: what a link-time stub of an unported Init/Std function calls once, with the

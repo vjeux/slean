@@ -80,7 +80,7 @@ lean_obj::export! {
     native fn lean_string_utf8_extract_fast(s: &lean_obj::LString, b: &lean_obj::Nat, e: &lean_obj::Nat) -> lean_obj::LString = crate::string::utf8_extract_fast_nat;
     native fn lean_slice_hash(s: &lean_types::init::data::string::defs::Slice) -> u64 = crate::string::slice_hash_obj;
     // lean.h's inline behind `Expr.data`'s `@[extern]`, as a symbol for the code that calls an extern
-    // by name: the Lean package compiled from its IR (zero C on another Lean version), the JIT.
+    // by name: slean-ir's JIT and AOT code for user Lean code (spec 010 FR25).
     native fn lean_expr_data(e: &lean_obj::Obj) -> u64 = crate::expr_data;
     native fn lean_big_usize_to_nat(n: usize) -> lean_obj::Nat = crate::nat::big_usize_to_nat;
     native fn lean_big_uint64_to_nat(n: u64) -> lean_obj::Nat = crate::nat::big_u64_to_nat;

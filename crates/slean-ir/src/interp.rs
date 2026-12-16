@@ -1801,11 +1801,8 @@ impl Interp {
                     Ty::Obj => *(n.addr as *const Obj) as u64,
                 }
             };
-            // spec 002 FR30: a null object was never initialized natively. C emits closed
-            // constants as static data, which no initializer computes; Init and Std compiled from
-            // their IR (`xtask slean --cold-tail`) compute them in their module's initializer,
-            // which a ported module's Rust steps replace: such a constant is computed from its IR
-            // below.
+            // A null object was never initialized natively (a constant of a module whose
+            // initializer has not run): such a constant is computed from its IR below.
             if v != 0 || t.is_scalar() {
                 return Ok(v);
             }

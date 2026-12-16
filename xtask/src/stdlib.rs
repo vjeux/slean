@@ -172,13 +172,9 @@ pub const USAGE: &str =
       toolchain's lib/lean in place of the release's module files (spec 004 FR31);
       --library-src DIR builds it from a release's `src` directory at hand instead (a
       toolchain's `src/lean`).
-      Zero-C (spec 002 FR30): on Linux the default Lean version links Init, Std and Lake compiled
-      from the release's IR by slean's AOT backend (the cold tail, target/slean/lib/
-      libInitStdIR.a), no C of theirs; --c-init-std links Init's and Std's C archives instead (as
-      macOS and Windows still do by default); --cold-tail asks for the cold tail anywhere,
-      --cold-tail-packages P,... adds packages to it (Lake), --cold-tail-ir-from DIR compiles
-      it from a slean-built library's .slean files, --cold-tail-trace records each function's
-      first run (`SLEAN_LOG=cold-tail-trace`).
+      No `.ir` (spec 002 FR30, DEC-15): nothing of Lean's compiled `.ir` is linked; the Init/Std
+      symbols Rust still calls come from the C the release's `lean --c` generates, until each is
+      ported to Rust (spec 002 FR29).
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
       Linux only: Mach-O executables on Apple Silicon are position-independent).
@@ -240,67 +236,58 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "jobs",
         "runtime",
         "pgo-use",
-        "cold-tail-packages",
-        "cold-tail-ir-from",
     ];
     let args = Args::parse(args, &flags)?;
     args.check(
         &[
             &flags[..],
-            &[
-                "coverage",
-                "memcheck",
-                "asan",
-                "pgo-generate",
-                "cold-tail",
-                "cold-tail-trace",
-                "c-init-std",
-            ],
+            &["coverage", "memcheck", "asan", "pgo-generate"],
         ]
         .concat(),
     )?;
     compile(&args, &BTreeSet::new()).map(|_| ())
 }
 
+/// The options `cargo xtask slean` takes with a value.
+const SLEAN_FLAGS: &[&str] = &[
+    "lean-version",
+    "include",
+    "out",
+    "cc",
+    "ar",
+    "jobs",
+    "toolchain-base",
+    "runtime",
+    "pgo-use",
+    "library-src",
+];
+
+/// The switches `cargo xtask slean` takes. None links Lean's compiled `.ir` (spec 002 FR30, DEC-15:
+/// the cold tail's `--cold-tail*` and `--c-init-std` are gone).
+const SLEAN_SWITCHES: &[&str] = &[
+    "coverage",
+    "memcheck",
+    "asan",
+    "lto",
+    "pgo-generate",
+    "pgo",
+    "prune-pgo-gen",
+    "debuginfo",
+    "library-from-source",
+    "no-stock",
+];
+
+/// `cargo xtask slean`'s arguments, checked.
+fn slean_args(raw: &[String]) -> Result<Args, String> {
+    let args = Args::parse(raw.iter().cloned(), SLEAN_FLAGS)?;
+    args.check(&[SLEAN_FLAGS, SLEAN_SWITCHES].concat())?;
+    Ok(args)
+}
+
 /// `cargo xtask slean`: `stdlib`, then `cargo build --release -p slean-cli` linking its output.
 pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let flags = [
-        "lean-version",
-        "include",
-        "out",
-        "cc",
-        "ar",
-        "jobs",
-        "toolchain-base",
-        "runtime",
-        "pgo-use",
-        "cold-tail-packages",
-        "cold-tail-ir-from",
-        "library-src",
-    ];
     let raw: Vec<String> = args.collect();
-    let args = Args::parse(raw.iter().cloned(), &flags)?;
-    args.check(
-        &[
-            &flags[..],
-            &[
-                "coverage",
-                "memcheck",
-                "asan",
-                "lto",
-                "pgo-generate",
-                "pgo",
-                "prune-pgo-gen",
-                "debuginfo",
-                "library-from-source",
-                "cold-tail",
-                "cold-tail-trace",
-                "c-init-std",
-                "no-stock",
-            ],
-        ]
-        .concat(),
-    )?;
+    let args = slean_args(&raw)?;
     let minor = parse_minor(&args)?;
     let no_stock = args.has("no-stock");
     if no_stock && !minor.is_default() {
@@ -1504,13 +1491,13 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
     Ok(())
 }
 
-/// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C or IR, its
+/// spec 004 FR30: the stock toolchain the build takes Lean's code from (its sources' C, its
 /// archives' symbols, its CaDiCaL and system libraries): `--toolchain-base` when given and usable,
 /// else elan's release of the Lean version when it can serve ([`crate::stock_lean::usable`]); there
 /// is no Lean build. Another Lean version links Lean's unported modules, which slean compiles
 /// itself, from the C the release's `lean --c` generates for every package (against its own
-/// `lean.h`, with the functions Rust replaces weak) or with zero C from the release's IR
-/// (`--cold-tail`, spec 002 FR30): the release's objects are never linked.
+/// `lean.h`, with the functions Rust replaces weak): the release's objects are never linked, and no
+/// `.ir` is (spec 002 FR30).
 fn stock_toolchain(args: &Args, minor: slean_version::LeanMinor) -> Result<PathBuf, String> {
     if let Some(base) = args.value("toolchain-base").map(PathBuf::from)
         && crate::stock_lean::usable(&base)
@@ -1851,34 +1838,22 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         });
     let jobs = util::jobs(args);
 
-    // spec 002 FR30 (zero C): with the cold tail on and Lean's code from the stock toolchain, the
-    // cold tail's packages (Init and Std) and the drivers are compiled from their IR only: no C is
-    // generated or compiled for them. Their modules' symbols, which decide the swaps, are read from
-    // the release's archives, whose objects are never linked. Another Lean version links Lean's
-    // unported modules too: with zero C every package is compiled from the IR, none from the
-    // release's objects (built by Lean's own build, they let clang assume the original bodies of
-    // functions Rust replaces: spec 004 FR30).
-    let zero_c = cold_tail_on(args, minor);
-    let cold_pkgs = cold_packages(args, minor, zero_c);
     // spec 004 FR30: the packages whose C slean generates from the stock toolchain's sources and
-    // compiles itself: Init's and Std's on the default Lean version, whose other packages are ported
-    // or compiled from their IR; every package on another version, which links Lean's unported
-    // modules (never the release's objects, built without the replaced functions weak).
+    // compiles itself: Init's and Std's on the default Lean version, whose other packages are
+    // ported; every package on another version, which links Lean's unported modules (never the
+    // release's objects, built without the replaced functions weak). Never their `.ir` (spec 002
+    // FR30, DEC-15).
     let generated_pkgs: &[&str] = if minor.is_default() {
         crate::stock_lean::GENERATED
     } else {
         PACKAGES
     };
     // The C files, laid out as a Lean build's `lib/temp` (spec 004 FR30: generated by the stock
-    // toolchain's `lean --c` for those packages and the drivers; none with zero C).
+    // toolchain's `lean --c` for those packages and the drivers).
     let temp = out.join("lean-c");
-    if !zero_c {
-        crate::stock_lean::generate_c(&stock, &temp, jobs, generated_pkgs)?;
-    }
+    crate::stock_lean::generate_c(&stock, &temp, jobs, generated_pkgs)?;
     let mut files = Vec::new();
-    if !zero_c {
-        util::walk(&temp, &mut files);
-    }
+    util::walk(&temp, &mut files);
     let mut units = Vec::new();
     for c in files {
         if c.extension().is_none_or(|e| e != "c") {
@@ -1915,7 +1890,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let packages: Vec<&'static str> = PACKAGES
             .iter()
             .copied()
-            .filter(|p| zero_c || !generated_pkgs.contains(p))
+            .filter(|p| !generated_pkgs.contains(p))
             .collect();
         let modules = crate::stock_lean::modules(s, &packages)?;
         for package in packages {
@@ -2112,19 +2087,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         started.elapsed().as_secs_f64()
     );
 
-    // spec 002 FR30 (zero C): the drivers compiled from their IR instead.
-    let ir_drivers = if zero_c {
-        Some(ir_drivers(args, &out, &stock, jobs)?)
-    } else {
-        None
-    };
     // `LakeMain`, Lake's driver, for slean's `lake`: its C `main` becomes `slean_lake_main`.
     let lake_main_c = temp.join("LakeMain.c");
-    let lake_main_o = match &ir_drivers {
-        Some(d) => d.lake.clone(),
-        None => out.join("obj/LakeMain.o"),
-    };
-    if ir_drivers.is_none() && !lake_main_c.exists() {
+    let lake_main_o = out.join("obj/LakeMain.o");
+    if !lake_main_c.exists() {
         return Err(format!("{}: missing", lake_main_c.display()));
     }
     let lake_key = content_key(&[
@@ -2132,9 +2098,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         b"-Dmain=slean_lake_main",
         &std::fs::read(&lake_main_c).unwrap_or_default(),
     ]);
-    if ir_drivers.is_none()
-        && std::fs::read_to_string(side(&lake_main_o)).ok().as_deref() != Some(lake_key.as_str())
-    {
+    if std::fs::read_to_string(side(&lake_main_o)).ok().as_deref() != Some(lake_key.as_str()) {
         let _ = std::fs::remove_file(side(&lake_main_o));
         let o = cc_command(&cc)
             .args(&flags)
@@ -2160,11 +2124,8 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // Its references (some to other modules' specializations) are left out of the ported modules'
     // required symbols: what Rust does not define stays in the originals it links.
     let leanchecker_main_c = temp.join("LeanChecker.c");
-    let leanchecker_main_o = match &ir_drivers {
-        Some(d) => d.leanchecker.clone(),
-        None => out.join("obj/LeanCheckerMain.o"),
-    };
-    if ir_drivers.is_none() && !leanchecker_main_c.exists() {
+    let leanchecker_main_o = out.join("obj/LeanCheckerMain.o");
+    if !leanchecker_main_c.exists() {
         return Err(format!("{}: missing", leanchecker_main_c.display()));
     }
     let leanchecker_key = content_key(&[
@@ -2172,11 +2133,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         b"-Dmain=slean_leanchecker_main",
         &std::fs::read(&leanchecker_main_c).unwrap_or_default(),
     ]);
-    if ir_drivers.is_none()
-        && std::fs::read_to_string(side(&leanchecker_main_o))
-            .ok()
-            .as_deref()
-            != Some(leanchecker_key.as_str())
+    if std::fs::read_to_string(side(&leanchecker_main_o))
+        .ok()
+        .as_deref()
+        != Some(leanchecker_key.as_str())
     {
         let _ = std::fs::remove_file(side(&leanchecker_main_o));
         let o = cc_command(&cc)
@@ -2202,9 +2162,7 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     // `slean_leanexport_main` (the object is left out of the archives, as it defines `main`).
     // Absent in Lean <= v4.34 (LeanExport was added in v4.35; spec 036 FR4).
     let leanexport_main_c = temp.join("LeanExport.c");
-    let leanexport_main_o = if let Some(d) = &ir_drivers {
-        d.leanexport.clone()
-    } else if leanexport_main_c.exists() {
+    let leanexport_main_o = if leanexport_main_c.exists() {
         let o_path = out.join("obj/LeanExportMain.o");
         let leanexport_key = content_key(&[
             header_hash.as_bytes(),
@@ -2464,16 +2422,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 unset.join(" ")
             );
         }
-        // spec 002 FR30 (zero C): a module the IR archive compiles has no C original; its renames
-        // come from its IR (`cold_tail::renames_from_ir`), and stale originals are dropped.
-        if zero_c && cold_pkgs.iter().any(|p| p == u.package) {
-            for ext in ["o", "syms", "objcopy", "src"] {
-                let _ =
-                    std::fs::remove_file(lib_dir.join("orig").join(format!("{}.{ext}", u.module)));
-            }
-            ported.insert(&u.module);
-            continue;
-        }
         let orig = lib_dir.join("orig").join(format!("{}.o", u.module));
         let map = lib_dir.join("orig").join(format!("{}.syms", u.module));
         let opts = lib_dir.join("orig").join(format!("{}.objcopy", u.module));
@@ -2596,10 +2544,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     let mut archives = Vec::new();
     let mut groups: Vec<(String, Vec<PathBuf>)> = Vec::new();
     for pkg in PACKAGES {
-        // spec 002 FR30 (zero C): the IR archive stands for the cold tail's packages.
-        if zero_c && cold_pkgs.iter().any(|p| p == pkg) {
-            continue;
-        }
         let mut members = Vec::new();
         let mut any_unit = false;
         for u in units.iter().filter(|u| u.package == *pkg) {
@@ -2747,25 +2691,6 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     driver_specs.push(("leanchecker", leanchecker_main_o.as_path()));
     let drivers = multicall_drivers(&out, &driver_specs)?;
     let mut link: Vec<String> = drivers.iter().map(|p| p.display().to_string()).collect();
-    // spec 002 FR30 (zero C): the cold tail's archive, linked whole in place of its packages' C
-    // archives, which were never made. Its IR is the release's (this Lean version's), unless
-    // `--cold-tail-ir-from` names a library.
-    if zero_c {
-        let ir = match args.value("cold-tail-ir-from") {
-            Some(d) => crate::cold_tail::ir_source(Some(std::path::Path::new(d)), &cold_pkgs)?,
-            None => stock.join("lib/lean"),
-        };
-        archives.push(crate::cold_tail::build(
-            &out,
-            &ir,
-            &cold_pkgs,
-            Some(&ported),
-            Some(replaced),
-            args.has("cold-tail-trace"),
-            &ar,
-            jobs,
-        )?);
-    }
     // spec 035 FR11: PE32+ caps export ordinals at 65,535 (`u16::MAX`), whereas slean defines
     // ~117k Lean/C ABI symbols. On Windows, generate an in-process sorted symbol table exporting a
     // single PE function `slean_win_symtab_lookup(const char *)`, queried first by slean-rt-core
@@ -2782,99 +2707,10 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
     link.extend(linker.whole_archives(archives.iter().map(|a| a.display().to_string())));
     link.extend(tail);
     let link_file = out.join("link-args.txt");
-    let mut text = link.join("\n") + "\n";
-    // spec 002 FR30: Init and Std compiled from their IR in place of their C archives (with zero C,
-    // above: those archives were never made).
-    if cold_tail_on(args, minor) && !zero_c {
-        let pkgs = crate::cold_tail::packages(args.value("cold-tail-packages"));
-        let archive = crate::cold_tail::build(
-            &out,
-            &crate::cold_tail::ir_source(
-                args.value("cold-tail-ir-from").map(std::path::Path::new),
-                &pkgs,
-            )?,
-            &pkgs,
-            Some(&ported),
-            Some(replaced),
-            args.has("cold-tail-trace"),
-            &ar,
-            jobs,
-        )?;
-        text = crate::cold_tail::replace_archives(&text, &archive, &pkgs);
-    }
+    let text = link.join("\n") + "\n";
     write_if_changed(&link_file, &text)?;
     eprintln!("stdlib: wrote {}", link_file.display());
     Ok(link_file)
-}
-
-/// The tools' drivers compiled from their IR (spec 002 FR30, zero C): one object each.
-struct IrDrivers {
-    lake: PathBuf,
-    leanchecker: PathBuf,
-    /// Absent in Lean <= v4.34 (LeanExport was added in v4.35).
-    leanexport: Option<PathBuf>,
-}
-
-/// spec 002 FR30 (zero C): the tools' drivers (`LakeMain`, `LeanChecker`, `LeanExport`) compiled from
-/// their IR by slean's AOT backend, one object each, which [`multicall_drivers`] then leaves only
-/// their initializers global, as it does the C drivers' objects (their `main`s are never called:
-/// slean's tools run them in Rust). Nothing is renamed: as in the C drivers, a definition Rust also
-/// has stays the driver's own. Their IR comes from `--cold-tail-ir-from` when it holds them, else
-/// from the stock toolchain.
-fn ir_drivers(args: &Args, out: &Path, stock: &Path, jobs: usize) -> Result<IrDrivers, String> {
-    let stock_lib = stock.join("lib/lean");
-    let mut modules = vec!["LakeMain".to_string(), "LeanChecker".to_string()];
-    if crate::cold_tail::ir_file(&stock_lib, "LeanExport").is_file() {
-        modules.push("LeanExport".to_string());
-    }
-    let lib = args
-        .value("cold-tail-ir-from")
-        .and_then(|d| crate::cold_tail::ir_source(Some(Path::new(d)), &modules).ok())
-        .filter(|l| {
-            modules
-                .iter()
-                .all(|m| crate::cold_tail::ir_file(l, m).is_file())
-        })
-        .unwrap_or(stock_lib);
-    let (objs, _) = crate::cold_tail::compile_modules(
-        out,
-        &lib,
-        "Drivers",
-        &modules,
-        None,
-        Some(&BTreeSet::new()),
-        false,
-        jobs,
-    )?;
-    Ok(IrDrivers {
-        lake: objs[0].clone(),
-        leanchecker: objs[1].clone(),
-        leanexport: objs.get(2).cloned(),
-    })
-}
-
-/// spec 002 FR30: whether Init and Std are linked compiled from their IR (the cold tail) in place of
-/// their C archives: with `--cold-tail`, and by default for the default Lean version on Linux
-/// (vjeux, Dec 15: zero-C, the C-linked build only with `--c-init-std`). macOS and Windows keep
-/// the C archives by default until the cold tail is measured there.
-fn cold_tail_on(args: &Args, minor: slean_version::LeanMinor) -> bool {
-    args.has("cold-tail") || (cold_tail_default(minor) && !args.has("c-init-std"))
-}
-
-/// spec 002 FR30: the packages the cold tail compiles from their IR: `--cold-tail-packages` (Init and
-/// Std by default), but every package with zero C on another Lean version, which links Lean's
-/// unported modules too: none of the release's objects is linked.
-fn cold_packages(args: &Args, minor: slean_version::LeanMinor, zero_c: bool) -> Vec<String> {
-    if zero_c && !minor.is_default() {
-        PACKAGES.iter().map(|p| p.to_string()).collect()
-    } else {
-        crate::cold_tail::packages(args.value("cold-tail-packages"))
-    }
-}
-
-/// Whether [`cold_tail_on`] holds without a flag: the default Lean version on Linux.
-fn cold_tail_default(minor: slean_version::LeanMinor) -> bool {
-    minor.is_default() && cfg!(target_os = "linux")
 }
 
 /// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
@@ -3347,81 +3183,18 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    /// spec 002 FR30: zero C on another Lean version compiles every package from its IR (none of the
-    /// release's objects linked); the default version's cold tail is `--cold-tail-packages`, Init
-    /// and Std by default.
+    /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the
+    /// cold tail's switches and options, which are gone with it.
     #[test]
-    fn zero_c_on_another_version_compiles_every_package() {
-        use slean_version::LeanMinor;
-        let args = |v: &[&str]| {
-            crate::util::Args::parse(v.iter().map(|s| s.to_string()), &["cold-tail-packages"])
-                .unwrap()
-        };
-        let all: Vec<String> = super::PACKAGES.iter().map(|p| p.to_string()).collect();
-        assert_eq!(
-            super::cold_packages(&args(&[]), LeanMinor::V4_37, true),
-            all
-        );
-        assert_eq!(
-            super::cold_packages(
-                &args(&["--cold-tail-packages", "Init,Std"]),
-                LeanMinor::V4_37,
-                true
-            ),
-            all
-        );
-        assert_eq!(
-            super::cold_packages(&args(&[]), LeanMinor::V4_36, true),
-            ["Init", "Std"]
-        );
-        assert_eq!(
-            super::cold_packages(
-                &args(&["--cold-tail-packages", "Init,Std,Lake"]),
-                LeanMinor::V4_36,
-                true
-            ),
-            ["Init", "Std", "Lake"]
-        );
-    }
-
-    /// spec 002 FR30 (zero C): the tools' drivers compile from their IR, one object each defining its
-    /// initializer; [`multicall_drivers`] then leaves the initializers global and makes the rest
-    /// (`main` and its helpers, which every driver defines) private, as it does the C drivers'.
-    #[test]
-    fn the_drivers_compile_from_their_ir() {
-        let Some(stock) = crate::cold_tail::lib_lean()
-            .ok()
-            .and_then(|l| l.parent()?.parent().map(std::path::Path::to_path_buf))
-            .filter(|s| s.join("lib/lean/LakeMain.ir").is_file())
-        else {
-            eprintln!("skipped: no stock Lean (LEAN_SYSROOT, elan)");
-            return;
-        };
-        let out = std::env::temp_dir().join(format!("slean-ir-drivers-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&out);
-        let args = crate::util::Args::parse(std::iter::empty(), &[]).unwrap();
-        let d = super::ir_drivers(&args, &out, &stock, 4).unwrap();
-        let symbols = crate::symbols::defines;
-        assert!(symbols(&d.lake, "initialize_LakeMain").unwrap());
-        assert!(symbols(&d.leanchecker, "initialize_LeanChecker").unwrap());
-        let leanexport = d.leanexport.as_deref().unwrap();
-        assert!(symbols(leanexport, "initialize_LeanExport").unwrap());
-        assert!(symbols(leanexport, "l_main").unwrap());
-        let objs = super::multicall_drivers(
-            &out,
-            &[
-                ("lake", d.lake.as_path()),
-                ("leanchecker", d.leanchecker.as_path()),
-                ("leanexport", leanexport),
-            ],
-        )
-        .unwrap();
-        assert!(symbols(&objs[0], "initialize_LakeMain").unwrap());
-        assert!(symbols(&objs[0], "runtime_initialize_LakeMain").unwrap());
-        assert!(symbols(&objs[1], "initialize_LeanChecker").unwrap());
-        assert!(symbols(&objs[2], "initialize_LeanExport").unwrap());
-        assert!(!symbols(&objs[2], "l_main").unwrap());
-        let _ = std::fs::remove_dir_all(&out);
+    fn the_ir_flags_are_gone() {
+        let raw = |v: &[&str]| -> Vec<String> { v.iter().map(|s| s.to_string()).collect() };
+        assert!(super::slean_args(&raw(&["--lto"])).is_ok());
+        for gone in ["--cold-tail", "--cold-tail-trace", "--c-init-std"] {
+            assert!(super::slean_args(&raw(&[gone])).is_err(), "{gone}");
+        }
+        for gone in ["--cold-tail-packages", "--cold-tail-ir-from"] {
+            assert!(super::slean_args(&raw(&[gone, "x"])).is_err(), "{gone}");
+        }
     }
 
     /// spec 004 FR30: every Lean version builds from its release (a usable `--toolchain-base`, else
@@ -3462,27 +3235,6 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&base);
-    }
-
-    /// spec 002 FR30: zero-C is the default build of the default Lean version on Linux;
-    /// `--c-init-std` links the C archives instead; another Lean version keeps them unless
-    /// `--cold-tail` asks.
-    #[test]
-    fn the_cold_tail_is_the_default_linux_build() {
-        use slean_version::LeanMinor;
-        let args =
-            |v: &[&str]| crate::util::Args::parse(v.iter().map(|s| s.to_string()), &[]).unwrap();
-        let linux = cfg!(target_os = "linux");
-        assert_eq!(super::cold_tail_on(&args(&[]), LeanMinor::V4_36), linux);
-        assert!(!super::cold_tail_on(
-            &args(&["--c-init-std"]),
-            LeanMinor::V4_36
-        ));
-        assert!(!super::cold_tail_on(&args(&[]), LeanMinor::V4_37));
-        assert!(super::cold_tail_on(
-            &args(&["--cold-tail"]),
-            LeanMinor::V4_37
-        ));
     }
 
     /// spec 036 FR4: another Lean version's initFn aliases reach each linker in its own form: a linker

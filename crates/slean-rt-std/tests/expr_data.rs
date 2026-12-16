@@ -1,6 +1,5 @@
-//! spec 002 FR30: `lean_expr_data`, lean.h's inline behind `Expr.data`, is a symbol for the code that
-//! calls an extern by name. With zero C on another Lean version, the Lean package compiled from its
-//! IR calls it (the v4.37 link failed on `undefined symbol: lean_expr_data`, Dec 15).
+//! spec 010 FR25: `lean_expr_data`, lean.h's inline behind `Expr.data`, is a symbol for the code that
+//! calls an extern by name (slean-ir's JIT and AOT code for user Lean code).
 
 use slean_rt::lean::*;
 use slean_rt_full as _;
@@ -15,7 +14,7 @@ unsafe extern "C" {
     fn lean_expr_data(e: *mut lean_object) -> u64;
 }
 
-/// spec 002 FR30: the data of an `Expr` constructor is the first scalar after its object fields,
+/// spec 010 FR25: the data of an `Expr` constructor is the first scalar after its object fields,
 /// whatever their number (`Expr.bvar` has none, `Expr.app` two), through the safe function and its
 /// C symbol alike.
 #[test]

@@ -285,25 +285,7 @@ pub fn heartbeats() -> u64 {
 /// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
 /// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
 /// values), so that heartbeat limits behave exactly as with Lean.
-/// spec 002 FR30: whether this process only compiles object code for another (`cargo xtask
-/// cold-tail`): it runs no Lean code, so it has no heartbeats to keep, nor needs Lean's runtime to
-/// export the functions that read them.
-static COMPILE_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Marks this process as only compiling object code ([`COMPILE_ONLY`]).
-pub fn set_compile_only() {
-    COMPILE_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// Whether this process only compiles object code ([`COMPILE_ONLY`]).
-pub fn compile_only() -> bool {
-    COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
-    if COMPILE_ONLY.load(std::sync::atomic::Ordering::Relaxed) && cxx_fns().0.is_none() {
-        return f();
-    }
     struct Restore(SetHeartbeats, u64);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -520,17 +502,6 @@ pub const LIBM_NATIVES: &[&str] = &[
     "sinf", "sinh", "sinhf", "sqrt", "sqrtf", "tan", "tanf", "tanh", "tanhf",
 ];
 
-/// spec 002 FR30: whether a C name is one of Lean's or slean's own, which a process compiling
-/// object code without Lean's runtime takes as defined by the binary it links into. Lean's `lake_`
-/// exports count (`@[export lake_environment_add]` in Lean.Environment, the C name of Lake's
-/// `@[extern]` `addToEnv`): taking one as missing sends its callers to the extern's boxed
-/// wrapper, and the boxed wrapper of `addToEnv` then calls itself.
-fn is_own_c_name(name: &str) -> bool {
-    ["lean_", "l_", "initialize_", "slean_", "lake_"]
-        .iter()
-        .any(|p| name.starts_with(p))
-}
-
 /// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
 /// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
 /// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
@@ -539,18 +510,6 @@ fn is_own_c_name(name: &str) -> bool {
 /// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
 /// file must not reach. A refusal is noted in the probe log (`native-refused`).
 pub fn lookup_native(name: &str) -> *mut c_void {
-    // spec 002 FR30: compiling object code for the slean binary in a process without Lean's runtime
-    // (`cargo xtask cold-tail`), every C function is the binary's runtime's or its Init/Std archive's:
-    // object code calls it by symbol, and the binary's link fails on one neither defines. (A
-    // non-null marker, never called: only object code is compiled in such a process.) Still only
-    // Lean's and slean's own names and libm's (spec 003 FR14): never another C library function.
-    if compile_only() && !runtime_loaded() {
-        return if is_own_c_name(name) || LIBM_NATIVES.contains(&name) {
-            std::ptr::NonNull::<c_void>::dangling().as_ptr()
-        } else {
-            std::ptr::null_mut()
-        };
-    }
     let p = lookup_symbol(name);
     if p.is_null()
         || LIBM_NATIVES.contains(&name)
@@ -1609,24 +1568,6 @@ scalar_accessors! {
 
 #[cfg(test)]
 mod native_tests {
-    /// spec 002 FR30: compiling object code without Lean's runtime, Lean's own C names (Lake's
-    /// `lake_environment_add` among them) are taken as the binary's, never another C library's.
-    #[test]
-    fn lean_s_own_c_names_include_lake_s_exports() {
-        for own in [
-            "lean_nat_add",
-            "l_Lake_cli",
-            "initialize_Lake",
-            "slean_x",
-            "lake_environment_add",
-        ] {
-            assert!(super::is_own_c_name(own), "{own}");
-        }
-        for other in ["system", "memcpy", "lakeside", "dlsym"] {
-            assert!(!super::is_own_c_name(other), "{other}");
-        }
-    }
-
     /// spec 003 FR14 (gap 6): a name chosen by IR reaches no function of the C library but the
     /// math functions Lean's own `Float` externs use, nor one of the dynamic loader: the process
     /// has `system`, `execve`, `memcpy` and `dlsym`, and `lookup_native` gives none of them.
