@@ -21,6 +21,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 - **FR9 — User-facing features ship on by default.** *(review)* Every user-facing feature and optimization MUST be enabled by default out of the box once verified, keeping explicit opt-out controls (`=0`, `--no-...`, `--olean`, `SLEAN_KERNEL=ref`) for offline use, debugging, or strict oracle parity (DEC-5). A feature gated behind an opt-in environment variable is incomplete until its default-on flip lands.
 - **FR10 — Credible, out-of-the-box, apples-to-apples performance reporting.** *(review)* Public-facing documentation (`README.md`, release notes, website, user summaries) MUST describe only features and Lean versions that users can install and run today, and every performance number MUST come from one published release binary run with out-of-the-box defaults (zero extra flags or environment-variable modifiers) comparing identical end-to-end inputs on the same machine, linked directly to its exact raw reproducible results table without redundant or ambiguous summary rows (DEC-6).
 - **FR11 — A migration ends when the old path is deleted.** *(review)* Turning a new path on behind a fallback flag is a checkpoint, not the end (vjeux, Dec 15: "when you do something, you do it all the way to the end where the old thing is deleted"). A migration stays open, and its owner on it, until the replaced code path, its fallback flag, any duplicate crate and the scaffolding only it needed (CI steps, xtask commands) are deleted, on every supported platform and Lean version.
+- **FR12 — Shared boxes stay lean.** *(review)* On a machine other agents share, builds run with `CARGO_INCREMENTAL=0` (incremental caches grow by gigabytes a build: IR freed 124 GB of them on the post-merge box, Dec 15), and an agent deletes its worktrees and their target directories once their work has landed.
 
 ## Verification plan
 
@@ -36,6 +37,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR8 | `review: no upstream activity without a recorded approval` | review |
 | FR9 | `review: every verified user-facing feature is on by default with an explicit opt-out` | review |
 | FR10 | `review: public docs describe published features only and cite out-of-the-box, same-release, same-input linked results` | review |
+| FR12 | `review: builds on shared machines run with CARGO_INCREMENTAL=0, and landed work's worktrees are deleted` | review |
 | FR11 | `review: each finished migration deleted the old path, its fallback flag, duplicate crates and their scaffolding on every platform and Lean version` | review |
 
 ## Decision log
