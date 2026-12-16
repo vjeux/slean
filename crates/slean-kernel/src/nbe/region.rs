@@ -117,7 +117,30 @@ enum Carry {
     /// them again).
     Big(u32),
     App(V, SmallVec<[V; 8]>),
+    /// A memo field's data values the region made (literals, constants, big numbers, neutral
+    /// applications and projections), children first: what a region found about an older value
+    /// (a list a `List.set` brought to a constructor, over values it made) carried with it.
+    Graph(Vec<Fresh>),
 }
+
+/// A value a region made that a carried memo field names: its children are older values or
+/// earlier ones.
+enum Fresh {
+    Node(Node),
+    Big(u32),
+    App(Ref, SmallVec<[Ref; 4]>),
+    Proj(u32, u32, Ref),
+}
+
+/// A child of a [`Fresh`] value: an older value, or a fresh one by its index.
+#[derive(Clone, Copy)]
+enum Ref {
+    Old(V),
+    New(u32),
+}
+
+/// The fresh values a carried memo field may name, at most.
+const MAX_CARRY: usize = 64;
 
 /// The big numbers carried across a rollback: index, digits (until made again), hash, and the
 /// value made again.
@@ -262,7 +285,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if out.len() >= MAX_CARRIED_MEMOS {
                     return None;
                 }
-                out.push((x, field, self.carry(f, m)?));
+                let c = match self.carry(f, m) {
+                    Some(c) => c,
+                    None => self.carry_graph(f, m)?,
+                };
+                out.push((x, field, c));
             }
         }
         Some(out)
@@ -291,6 +318,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Takes the digits of the big number `c` carries out of the session, before the rollback
     /// drops them.
     fn take_big(&mut self, c: &Carry, moved: &mut Moved) {
+        if let Carry::Graph(g) = c {
+            for f in g {
+                if let Fresh::Big(i) = *f {
+                    self.take_big(&Carry::Big(i), moved);
+                }
+            }
+            return;
+        }
         if let Carry::Big(i) = *c
             && !moved.iter().any(|e| e.0 == i)
         {
@@ -321,7 +356,96 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 e.3
             }
             Carry::App(head, args) => self.mk_apps(head, &args),
+            Carry::Graph(g) => {
+                let mut made: Vec<V> = Vec::with_capacity(g.len());
+                let get = |made: &Vec<V>, r: Ref| match r {
+                    Ref::Old(v) => v,
+                    Ref::New(i) => made[i as usize],
+                };
+                for f in g {
+                    let v = match f {
+                        Fresh::Node(n) => self.intern(n),
+                        Fresh::Big(i) => self.recreate(Carry::Big(i), moved),
+                        Fresh::App(head, args) => {
+                            let h = get(&made, head);
+                            let args: SmallVec<[V; 8]> =
+                                args.iter().map(|&a| get(&made, a)).collect();
+                            self.mk_apps(h, &args)
+                        }
+                        Fresh::Proj(s, i, x) => {
+                            let x = get(&made, x);
+                            let open = self.open(x);
+                            self.intern(Node::new(Tag::Proj, open, s, i, x.0, 0))
+                        }
+                    };
+                    made.push(v);
+                }
+                *made.last().expect("a carried value")
+            }
         }
+    }
+
+    /// The data values the region made that `v` is, children first ([`Carry::Graph`]), if there
+    /// are at most [`MAX_CARRY`] and none is a closure or a free variable.
+    fn carry_graph(&self, v: V, m: &RegionMark) -> Option<Carry> {
+        let mut out: Vec<Fresh> = Vec::new();
+        let mut index: FxHashMap<u32, u32> = FxHashMap::default();
+        match self.carry_value(v, m, &mut out, &mut index)? {
+            Ref::Old(v) => Some(Carry::Old(v)),
+            Ref::New(_) => Some(Carry::Graph(out)),
+        }
+    }
+
+    fn carry_value(
+        &self,
+        v: V,
+        m: &RegionMark,
+        out: &mut Vec<Fresh>,
+        index: &mut FxHashMap<u32, u32>,
+    ) -> Option<Ref> {
+        if v.0 < m.vals {
+            return Some(Ref::Old(v));
+        }
+        if let Some(&i) = index.get(&v.0) {
+            return Some(Ref::New(i));
+        }
+        if out.len() >= MAX_CARRY {
+            return None;
+        }
+        // A value the region brought to its normal form is carried as that form: a copy of the
+        // value would have no memo, and computing it again for each use made a certificate of
+        // `Fin` steps 22 times the instructions.
+        let w = self.memo(v).whnf;
+        if w != V::NONE && w != v {
+            let r = self.carry_value(w, m, out, index)?;
+            if let Ref::New(i) = r {
+                index.insert(v.0, i);
+            }
+            return Some(r);
+        }
+        let n = self.node(v);
+        let f = match n.tag {
+            Tag::Nat | Tag::Str | Tag::Sort | Tag::Const => Fresh::Node(n),
+            Tag::NatBig if n.a < m.bigs => Fresh::Node(n),
+            Tag::NatBig => Fresh::Big(n.a),
+            Tag::App => {
+                let head = self.carry_value(V(n.a), m, out, index)?;
+                let mut args = SmallVec::new();
+                for i in n.b..n.b + n.c {
+                    args.push(self.carry_value(self.spine[i as usize], m, out, index)?);
+                }
+                Fresh::App(head, args)
+            }
+            Tag::Proj => Fresh::Proj(n.a, n.b, self.carry_value(V(n.c), m, out, index)?),
+            _ => return None,
+        };
+        if out.len() >= MAX_CARRY {
+            return None;
+        }
+        let i = out.len() as u32;
+        out.push(f);
+        index.insert(v.0, i);
+        Some(Ref::New(i))
     }
 
     /// Rolls back to `m`: undoes the log newest first, removes the index entries of what was
