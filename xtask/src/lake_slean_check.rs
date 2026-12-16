@@ -2259,6 +2259,86 @@ pub fn run(args: &Args) -> Result<(), String> {
         td_wrong.is_empty(),
         td_wrong.join("\n\n"),
     );
+    // 52. `lake clean` and the `check-*` commands natively (spec 031 FR30): each answers as Lake's
+    // own does (output and exit code), natively; `lake clean dep` removes only the dependency's
+    // build directory, `lake clean` every package's.
+    let cl = scratch.join("clean");
+    let cl_dep = cl.join("dep");
+    self::write(
+        &cl_dep.join("lakefile.toml"),
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    self::write(&cl_dep.join("Dep.lean"), "def d := 1\n")?;
+    let mut cl_wrong = Vec::new();
+    let cl_log = cl.join("native.log");
+    let cl_log_arg = format!("lake-native={}", cl_log.to_string_lossy());
+    let mut roots = Vec::new();
+    for side in ["native", "own"] {
+        let d = cl.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"root\"\ndefaultTargets = [\"R\"]\ntestDriver = \"R\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+        )?;
+        self::write(&d.join("R.lean"), "import Dep\ndef r := d\n")?;
+        run_in(&d, &lake, &["update"], &native_env)?;
+        roots.push(d);
+    }
+    for cmd in [
+        &["check-build"][..],
+        &["check-test"],
+        &["check-lint"],
+        &["clean", "dep"],
+        &["clean"],
+    ] {
+        // Built first, so that there is something to clean.
+        for d in &roots {
+            run_in(d, &lake, &["build"], &native_env)?;
+        }
+        let dep_build = cl_dep.join(".lake/build");
+        let _ = std::fs::remove_file(&cl_log);
+        let native = run_in(
+            &roots[0],
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_LOG", cl_log_arg.as_str())],
+        )?;
+        let path = std::fs::read_to_string(&cl_log).unwrap_or_default();
+        let after_native = (roots[0].join(".lake/build").exists(), dep_build.exists());
+        for d in &roots {
+            run_in(d, &lake, &["build"], &native_env)?;
+        }
+        let own = run_in(
+            &roots[1],
+            &lake,
+            cmd,
+            &[native_env[0], ("SLEAN_OFF", "lake-native")],
+        )?;
+        let after_own = (roots[1].join(".lake/build").exists(), dep_build.exists());
+        if (native.code, &native.out, &native.err) != (own.code, &own.out, &own.err)
+            || after_native != after_own
+            || !path
+                .lines()
+                .last()
+                .is_some_and(|l| l.starts_with("native:"))
+        {
+            cl_wrong.push(format!(
+                "lake {}: {path}native exit {} (root build, dep build after: {after_native:?}):\n{}{}\nLake's own exit {} ({after_own:?}):\n{}{}",
+                cmd.join(" "),
+                native.code,
+                native.out,
+                native.err,
+                own.code,
+                own.out,
+                own.err
+            ));
+        }
+    }
+    step(
+        52,
+        "lake clean and the check commands natively, as Lake's own (FR30)",
+        cl_wrong.is_empty(),
+        cl_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

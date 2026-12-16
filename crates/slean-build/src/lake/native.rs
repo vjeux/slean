@@ -114,6 +114,12 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         let lint = inv.command.as_deref() == Some("lint");
         return lake_test(&mut inv, args, lint);
     }
+    if matches!(
+        inv.command.as_deref(),
+        Some("clean" | "check-build" | "check-test" | "check-lint")
+    ) {
+        return lake_clean_or_check(&mut inv, args);
+    }
     if inv.command.as_deref() != Some("build") {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
@@ -361,6 +367,64 @@ fn run_exe_target(
         return Ok(code);
     }
     Ok(spawn_with_env(&file, exe_args, &vars))
+}
+
+/// `lake clean [pkg...]` (`Workspace.clean`, `Package.clean`: each package's build directory
+/// removed, every package's without arguments) and `lake check-build`, `lake check-test`,
+/// `lake check-lint` (exit 0 when the root package has default targets, a test driver, a lint
+/// driver or builtin linting; else 1), natively (spec 031 FR30). A workspace without its manifest
+/// (Lake creates it, saying so), an unknown package, or a `lakefile.lean` workspace without a
+/// recorded description go to Lake.
+fn lake_clean_or_check(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let cmd = inv.command.clone().unwrap_or_default();
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    if cmd != "clean" && !inv.args.is_empty() {
+        return Err(format!("{cmd}: arguments").into());
+    }
+    let (ws, _, manifest_missing) = load_recorded_or_toml(inv, &cmd)?;
+    if manifest_missing && !ws.root().config.requires.is_empty() {
+        return Err(format!("{cmd}: no manifest").into());
+    }
+    let root = ws.root();
+    let code = match cmd.as_str() {
+        "check-build" => i32::from(root.config.default_targets.is_empty()),
+        "check-test" => i32::from(root.config.test_driver.is_empty()),
+        "check-lint" => {
+            i32::from(root.config.lint_driver.is_empty() && root.config.builtin_lint != Some(true))
+        }
+        _ => {
+            let pkgs: Vec<&super::workspace::Package> = if inv.args.is_empty() {
+                ws.packages.iter().collect()
+            } else {
+                let mut out = Vec::new();
+                for spec in &inv.args {
+                    let name = super::config::legal_or_simple_name(spec);
+                    match ws.packages.iter().find(|p| p.base_name == name) {
+                        Some(p) => out.push(p),
+                        None => return Err(format!("clean: unknown package {spec}").into()),
+                    }
+                }
+                out
+            };
+            for p in pkgs {
+                let dir = p.build_dir();
+                if let Err(e) = std::fs::remove_dir_all(&dir)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    return Err(format!("clean: {}: {e}", dir.display()).into());
+                }
+            }
+            0
+        }
+    };
+    log_native(args);
+    Ok(code)
 }
 
 /// `lake test` and `lake lint` (Lake/CLI/Main.lean, `Package.test`/`Package.lint` in
