@@ -271,8 +271,19 @@ pub struct Workspace {
 impl Workspace {
     /// Loads the workspace rooted at `root_dir`.
     pub fn load(root_dir: &Path, lake: &Path) -> Result<Workspace, ConfigError> {
+        Workspace::load_rooted(root_dir, None, lake)
+    }
+
+    /// [`Workspace::load`] with the root's configuration file `root_config` (relative to
+    /// `root_dir`, as `-f` names it) when given.
+    pub fn load_rooted(
+        root_dir: &Path,
+        root_config: Option<&Path>,
+        lake: &Path,
+    ) -> Result<Workspace, ConfigError> {
         Workspace::load_with(
             root_dir,
+            root_config,
             &|file: &Path| config::load_config(file, lake),
             lake,
         )
@@ -283,6 +294,17 @@ impl Workspace {
     /// (what `translate-config` writes for it), and `lakefile.toml` files are decoded as usual.
     pub fn load_described(
         root_dir: &Path,
+        d: &super::offer::Description,
+        lake: &Path,
+    ) -> Result<Workspace, ConfigError> {
+        Workspace::load_described_rooted(root_dir, None, d, lake)
+    }
+
+    /// [`Workspace::load_described`] with the root's configuration file `root_config` (relative
+    /// to `root_dir`, as `-f` names it) when given.
+    pub fn load_described_rooted(
+        root_dir: &Path,
+        root_config: Option<&Path>,
         d: &super::offer::Description,
         lake: &Path,
     ) -> Result<Workspace, ConfigError> {
@@ -307,18 +329,19 @@ impl Workspace {
                 ))),
             }
         };
-        Workspace::load_with(root_dir, &config_of, lake)
+        Workspace::load_with(root_dir, root_config, &config_of, lake)
     }
 
     fn load_with(
         root_dir: &Path,
+        root_config: Option<&Path>,
         config_of: &dyn Fn(&Path) -> Result<PackageConfig, ConfigError>,
         lake: &Path,
     ) -> Result<Workspace, ConfigError> {
         let root_dir = std::fs::canonicalize(root_dir)
             .map_err(|e| ConfigError(format!("{}: {e}", root_dir.display())))?;
         let manifest = Manifest::load(&root_dir)?;
-        let root_cfg_file = config::find_config_file(&root_dir, None).ok_or_else(|| {
+        let root_cfg_file = config::find_config_file(&root_dir, root_config).ok_or_else(|| {
             ConfigError(format!(
                 "{}: no lakefile.lean or lakefile.toml",
                 root_dir.display()

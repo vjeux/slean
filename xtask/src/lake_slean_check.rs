@@ -3366,6 +3366,51 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let rv_plain = rv.join("plain");
     self::write(&rv_plain.join("lakefile.toml"), "name = \"plain\"\n")?;
+    // Configured `versionTags` patterns (Lake's `StrPat`: `*`, presets, `not`/`any`/`all`, lists,
+    // `startsWith`/`endsWith`), each in a repository with the same tags.
+    let mut rv_patterns = Vec::new();
+    for (i, pat) in [
+        "\"*\"",
+        "{preset = \"default\"}",
+        "{startsWith = \"v1\"}",
+        "{endsWith = \"rc\"}",
+        "[\"foo\", \"vX\"]",
+        "{not = {preset = \"verLike\"}}",
+        "{any = [{startsWith = \"f\"}, [\"1.2\"]]}",
+        "{all = [{startsWith = \"v\"}, {not = {endsWith = \"rc\"}}]}",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let d = rv.join(format!("pattern{i}"));
+        self::write(
+            &d.join("lakefile.toml"),
+            &format!("name = \"pat\"\nversionTags = {pat}\n"),
+        )?;
+        let git_in = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&d)
+                .output()
+                .map_err(|e| e.to_string())
+        };
+        git_in(&["init", "-q"])?;
+        git_in(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@e",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "init",
+        ])?;
+        for tag in ["v1.0.0", "v2", "foo", "1.2", "vX", "v10-rc"] {
+            git_in(&["tag", tag])?;
+        }
+        rv_patterns.push(d);
+    }
     // A `lakefile.lean` root, loaded through Lake's loader in this process (FR35).
     let rv_lean = rv.join("lean");
     self::write(
@@ -3384,7 +3429,12 @@ pub fn run(args: &Args) -> Result<(), String> {
         (&rv_plain, &["reservoir-config"]),
         (&rv_lean, &["reservoir-config"]),
         (&rv_lean, &["-f", "lakefile.lean", "version-tags"]),
-    ] {
+        (&rv_full, &["reservoir-config", "1.x"]),
+        (&rv_full, &["reservoir-config", "1.0.0-"]),
+    ]
+    .into_iter()
+    .chain(rv_patterns.iter().map(|d| (d, &["version-tags"][..])))
+    {
         let _ = std::fs::remove_file(&rv_log);
         let _ = std::fs::remove_dir_all(d.join(".lake"));
         let native = run_in(
@@ -3442,6 +3492,10 @@ pub fn run(args: &Args) -> Result<(), String> {
         "name = \"root\"\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
     )?;
     self::write(&er_root.join("R.lean"), "def r := 1\n")?;
+    self::write(
+        &er_root.join("lint-true.toml"),
+        "name = \"root\"\nbuiltinLint = true\n\n[[require]]\nname = \"dep\"\npath = \"../dep\"\n\n[[lean_lib]]\nname = \"R\"\n",
+    )?;
     run_in(&er_root, &lake, &["update"], &native_env)?;
     let er_log = er.join("native.log");
     let er_log_arg = format!("lake-native={}", er_log.to_string_lossy());
@@ -3512,6 +3566,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             "LAKE_NO_CACHE",
         ],
         &["serve", "--no-cache", "x"],
+        &["exe", "/nope"],
+        &["-f", "lint-true.toml", "check-lint"],
+        &["-f", "lint-true.toml", "check-test"],
     ] {
         let _ = std::fs::remove_file(&er_log);
         let native = run_in(

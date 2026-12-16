@@ -294,6 +294,38 @@ pub enum DependencySrc {
     },
 }
 
+/// `StrPat` (Lake/Config/Pattern.lean): a declarative string pattern, as `versionTags` takes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StrPat {
+    /// `isVerLike`: a `v` followed by a digit (the `verLike` and `default` presets).
+    VerLike,
+    Not(Box<StrPat>),
+    /// Every pattern matches (`"*"` is `all` of none).
+    All(Vec<StrPat>),
+    Any(Vec<StrPat>),
+    Mem(Vec<String>),
+    StartsWith(String),
+    EndsWith(String),
+}
+
+impl StrPat {
+    /// `Pattern.matches`.
+    pub fn matches(&self, s: &str) -> bool {
+        match self {
+            StrPat::VerLike => {
+                let b = s.as_bytes();
+                b.len() >= 2 && b[0] == b'v' && b[1].is_ascii_digit()
+            }
+            StrPat::Not(p) => !p.matches(s),
+            StrPat::All(ps) => ps.iter().all(|p| p.matches(s)),
+            StrPat::Any(ps) => ps.iter().any(|p| p.matches(s)),
+            StrPat::Mem(xs) => xs.iter().any(|x| x == s),
+            StrPat::StartsWith(a) => s.starts_with(a.as_str()),
+            StrPat::EndsWith(a) => s.ends_with(a.as_str()),
+        }
+    }
+}
+
 /// A package configuration (`Lake.PackageConfig` plus the target declarations).
 #[derive(Clone, Debug)]
 pub struct PackageConfig {
@@ -336,6 +368,8 @@ pub struct PackageConfig {
     pub readme_file: Option<String>,
     pub reservoir: bool,
     pub version_tags_set: bool,
+    /// `versionTags` as configured (`None`: Lake's default, `isVerLike`).
+    pub version_tags: Option<StrPat>,
     /// spec 031 FR54: the names of a `lakefile.lean` package's scripts (`Package.scripts`, from
     /// Lake's description; a TOML package has none).
     pub scripts: Vec<String>,

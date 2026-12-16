@@ -529,14 +529,11 @@ fn load_recorded_or_toml(
 ) -> Result<(Workspace, Toolchain, bool), Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     check_root_config(inv)?;
-    // `-f lakefile.toml` is the default configuration.
-    let default_config = match inv.opts.config_file.as_deref() {
-        None => true,
-        Some(rel) => {
-            rel.ends_with(".toml")
-                && std::fs::canonicalize(dir.join(rel)).ok()
-                    == std::fs::canonicalize(dir.join("lakefile.toml")).ok()
-        }
+    // A `-f` TOML file is decoded here as `lakefile.toml` is.
+    let toml_root = match inv.opts.config_file.as_deref() {
+        None => (!needs_lake_loader(&dir)).then_some(None),
+        Some(rel) if rel.ends_with(".toml") => Some(Some(rel)),
+        Some(_) => None,
     };
     let updates = inv.opts.other.iter().any(|o| {
         matches!(
@@ -544,10 +541,12 @@ fn load_recorded_or_toml(
             "--update" | "-U" | "--packages" | "--keep-toolchain"
         )
     });
-    if default_config && !updates && !needs_lake_loader(&dir) {
+    if let Some(root_config) = toml_root
+        && !updates
+    {
         // Every package by `lakefile.toml`: decoded here. Whatever that decoding leaves to Lake
         // (a dependency's `lakefile.lean`, a configuration error) goes to the loader below.
-        match load_toml_workspace(&dir) {
+        match load_toml_workspace_as(&dir, root_config) {
             Ok(loaded) => return Ok(loaded),
             Err(d) if d.error.is_some() || d.in_lean || d.ran.is_some() => return Err(d),
             Err(_) => {}
@@ -565,7 +564,15 @@ fn load_recorded_or_toml(
             super::offer::Offer::Ran(code) => Err(Delegated::ran(code)),
             super::offer::Offer::InLean => Err(Delegated::in_lean()),
             super::offer::Offer::Described(p) => {
-                let (ws, toolchain) = described_workspace(&p.description)?;
+                // The root's configuration is the one `-f` names, if any.
+                let toolchain = lake_toolchain(&p.description.root)?;
+                let ws = Workspace::load_described_rooted(
+                    &p.description.root,
+                    inv.opts.config_file.as_deref().map(std::path::Path::new),
+                    &p.description,
+                    &toolchain.lake,
+                )
+                .map_err(|e| format!("workspace: {e}"))?;
                 Ok((ws, toolchain, false))
             }
         }
@@ -721,8 +728,7 @@ fn run_exe_target(
         }
         [pkg, e] => {
             let pkg = pkg.strip_prefix('@').unwrap_or(pkg);
-            let pname = super::config::legal_or_simple_name(pkg);
-            let Some(p) = ws.packages.iter().find(|p| p.base_name == pname) else {
+            let Some(p) = parse_package_spec(&ws, pkg) else {
                 return Err(after_load(&ws, format!("unknown package `{pkg}`")));
             };
             let name = super::config::legal_or_simple_name(e);
@@ -1105,8 +1111,8 @@ fn lake_cache_transfer(
     let pkg = match &co.package {
         None => None,
         Some(spec) => {
-            let name = super::config::legal_or_simple_name(spec);
-            match ws.packages.iter().position(|p| p.base_name == name) {
+            let found = parse_package_spec(&ws, spec).map(|p| p.ws_idx);
+            match found {
                 Some(i) => Some(i),
                 None => {
                     if manifest_missing {
@@ -1382,17 +1388,22 @@ fn lake_cache_files(
     }
 }
 
+/// `parsePackageSpec` (Lake/CLI/Build.lean): the root for an empty spec, else the package of that
+/// legal name.
+fn parse_package_spec<'w>(ws: &'w Workspace, spec: &str) -> Option<&'w super::workspace::Package> {
+    if spec.is_empty() {
+        return Some(ws.root());
+    }
+    let name = super::config::legal_or_simple_name(spec);
+    ws.packages.iter().find(|p| p.base_name == name)
+}
+
 /// `Package.cacheScope` of the package `spec` names (`parsePackageSpec`), else the root's.
 fn scope_of(ws: &Workspace, spec: Option<&String>) -> Result<String, Delegated> {
     let pkg = match spec {
         None => ws.root(),
-        Some(s) => {
-            let name = super::config::legal_or_simple_name(s);
-            ws.packages
-                .iter()
-                .find(|p| p.base_name == name)
-                .ok_or_else(|| Delegated::cli(format!("unknown package `{s}`")))?
-        }
+        Some(s) => parse_package_spec(ws, s)
+            .ok_or_else(|| Delegated::cli(format!("unknown package `{s}`")))?,
     };
     Ok(super::workspace::display_unescaped(&pkg.base_name))
 }
@@ -1498,13 +1509,19 @@ fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegate
     if let Some(o) = foreign_option(&rest_opts, OptUse::Load) {
         return Err(format!("option {o}").into());
     }
-    // `version-tags`: `noArgsRem` before the load; `reservoir-config`: a schema version
-    // (`StdVer.parse`, which only Lake's messages report), then `noArgsRem`.
+    // `mkLoadConfig`'s workspace directory first; then `reservoir-config`'s schema version
+    // (`StdVer.parse`, Lake's messages); then `noArgsRem`, before the load.
+    let root_dir = inv.opts.root_dir.as_deref().unwrap_or(".");
+    if std::fs::canonicalize(root_dir).is_err() {
+        return Err(Delegated::cli(format!(
+            "workspace directory not found: {root_dir}"
+        )));
+    }
     let extra = if cmd == "reservoir-config" {
         if let Some(v) = inv.args.first()
-            && super::cache_service::std_ver(v).is_none()
+            && let Err(e) = super::toml::decode::parse_std_ver(v)
         {
-            return Err(format!("{cmd}: a schema version Lake reports").into());
+            return Err(Delegated::cli(format!("invalid target version: {e}")));
         }
         inv.args.get(1..).unwrap_or_default()
     } else {
@@ -1558,9 +1575,6 @@ fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegate
         }
     };
     let cfg = &cfg;
-    if cfg.version_tags_set {
-        return Err(format!("{cmd}: versionTags").into());
-    }
     // `GitRepo.getTags`: `git tag`'s lines (none when Git fails).
     let tags: Vec<String> = std::process::Command::new("git")
         .args(["tag"])
@@ -1576,12 +1590,12 @@ fn lake_reservoir(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegate
                 .collect()
         })
         .unwrap_or_default();
-    // `isVerLike`.
-    let ver_like = |s: &str| {
-        let b = s.as_bytes();
-        b.len() >= 2 && b[0] == b'v' && b[1].is_ascii_digit()
-    };
-    let version_tags: Vec<String> = tags.into_iter().filter(|t| ver_like(t)).collect();
+    // `Package.versionTags` (Lake's default: `isVerLike`).
+    let pattern = cfg
+        .version_tags
+        .clone()
+        .unwrap_or(super::config::StrPat::VerLike);
+    let version_tags: Vec<String> = tags.into_iter().filter(|t| pattern.matches(t)).collect();
     log_native(args);
     if cmd == "version-tags" {
         for t in &version_tags {
@@ -2323,7 +2337,17 @@ fn lake_dynlibs_fresh(plan: &Plan) -> Result<(), String> {
 /// Loads the workspace at `dir` when every package is configured by `lakefile.toml`: the
 /// workspace, its toolchain, and whether the manifest is missing (to create, as Lake does).
 fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, bool), Delegated> {
-    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
+    load_toml_workspace_as(dir, None)
+}
+
+/// [`load_toml_workspace`] with the root's configuration `-f` names (a `.toml` file).
+fn load_toml_workspace_as(
+    dir: &std::path::Path,
+    root_config: Option<&str>,
+) -> Result<(Workspace, Toolchain, bool), Delegated> {
+    if root_config.is_none()
+        && (dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file())
+    {
         return Err("lakefile.lean".into());
     }
     let manifest_missing = !dir.join("lake-manifest.json").is_file();
@@ -2333,7 +2357,8 @@ fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, b
         return Err("dependency lakefile.lean".into());
     }
     let toolchain = lake_toolchain(dir)?;
-    let ws = Workspace::load(dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
+    let ws = Workspace::load_rooted(dir, root_config.map(std::path::Path::new), &toolchain.lake)
+        .map_err(|e| format!("workspace: {e}"))?;
     if ws
         .packages
         .iter()

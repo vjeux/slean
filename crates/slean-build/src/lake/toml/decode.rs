@@ -7,7 +7,7 @@
 use super::elab::{Table, Value};
 use crate::lake::config::{
     BuildType, Dependency, DependencySrc, Glob, LeanConfig, LeanExeConfig, LeanLibConfig,
-    LeanOptions, OptionValue, PackageConfig, legal_or_simple_name,
+    LeanOptions, OptionValue, PackageConfig, StrPat, legal_or_simple_name,
 };
 use crate::lake::hash::{Name, NamePart};
 use std::path::PathBuf;
@@ -445,14 +445,24 @@ impl D {
     }
 
     /// `StrPat` with the version-tag presets (`decodeVersionTags`).
-    fn version_tags(&mut self, v: &Value) -> E<()> {
+    /// `decodeVersionTags` (`Pattern.decodeToml` with `versionTagPresets`): `"*"`, a preset
+    /// (`verLike` and `default` are both `isVerLike`), or a `PatternDescr`.
+    fn version_tags(&mut self, v: &Value) -> E<StrPat> {
+        self.str_pattern(v, true)
+    }
+
+    /// `Pattern.decodeToml`; only the top level has the presets (`PatternDescr.decodeToml` decodes
+    /// the patterns within with none).
+    fn str_pattern(&mut self, v: &Value, presets: bool) -> E<StrPat> {
         match v {
-            Value::String(_, s) if s == "*" => Ok(()),
+            Value::String(_, s) if s == "*" => Ok(StrPat::All(Vec::new())),
             Value::Table(r, t) => match self.opt(t, "preset", |d, v| d.name(v))? {
                 Some(n)
-                    if n == Name::from_dotted("verLike") || n == Name::from_dotted("default") =>
+                    if presets
+                        && (n == Name::from_dotted("verLike")
+                            || n == Name::from_dotted("default")) =>
                 {
-                    Ok(())
+                    Ok(StrPat::VerLike)
                 }
                 Some(n) => self.err(r.start, format!("unknown preset '{}'", n)),
                 None => self.pattern_descr(v),
@@ -461,26 +471,36 @@ impl D {
         }
     }
 
-    /// `PatternDescr.decodeToml` over `StrPatDescr`.
-    fn pattern_descr(&mut self, v: &Value) -> E<()> {
+    /// `PatternDescr.decodeToml` over `StrPatDescr`: `not` (a pattern), `any`/`all` (an array of
+    /// patterns), else a `StrPatDescr`.
+    fn pattern_descr(&mut self, v: &Value) -> E<StrPat> {
         if let Value::Table(_, t) = v {
-            for k in ["not", "any", "all"] {
-                if self.opt(t, k, |d, v| d.version_tags(v))?.is_some() {
-                    return Ok(());
-                }
+            if let Some(p) = self.opt(t, "not", |d, v| d.str_pattern(v, false))? {
+                return Ok(StrPat::Not(Box::new(p)));
+            }
+            let patterns = |d: &mut Self, v: &Value| match v {
+                Value::Array(_, vs) => d.each(vs, |d, v| d.str_pattern(v, false)),
+                v => d.err(v.range().start, "expected array"),
+            };
+            if let Some(ps) = self.opt(t, "any", patterns)? {
+                return Ok(StrPat::Any(ps));
+            }
+            if let Some(ps) = self.opt(t, "all", patterns)? {
+                return Ok(StrPat::All(ps));
             }
         }
         self.str_pat_descr(v)
     }
 
-    fn str_pat_descr(&mut self, v: &Value) -> E<()> {
+    /// `StrPatDescr.decodeToml`: an array of strings (`mem`), `startsWith` or `endsWith`.
+    fn str_pat_descr(&mut self, v: &Value) -> E<StrPat> {
         match v {
-            Value::Array(_, vs) => self.each(vs, |d, v| d.string(v)).map(drop),
+            Value::Array(_, vs) => self.each(vs, |d, v| d.string(v)).map(StrPat::Mem),
             Value::Table(r, t) => {
-                if self.opt(t, "startsWith", |d, v| d.string(v))?.is_some()
-                    || self.opt(t, "endsWith", |d, v| d.string(v))?.is_some()
-                {
-                    Ok(())
+                if let Some(a) = self.opt(t, "startsWith", |d, v| d.string(v))? {
+                    Ok(StrPat::StartsWith(a))
+                } else if let Some(a) = self.opt(t, "endsWith", |d, v| d.string(v))? {
+                    Ok(StrPat::EndsWith(a))
                 } else {
                     self.err(r.start, "expected string pattern")
                 }
@@ -534,9 +554,9 @@ impl D {
                         return Ok(());
                     }
                 }
-                self.str_pat_descr(v)
+                self.str_pat_descr(v).map(drop)
             }
-            v => self.str_pat_descr(v),
+            v => self.str_pat_descr(v).map(drop),
         }
     }
 
@@ -742,7 +762,9 @@ impl D {
                     }
                 }
                 "versionTags" => {
-                    let _ = self.version_tags(v);
+                    if let Ok(pat) = self.version_tags(v) {
+                        p.version_tags = Some(pat);
+                    }
                     p.version_tags_set = true;
                 }
                 "enableArtifactCache" | "enableArtifactCache?" => {
@@ -1223,6 +1245,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
         readme_file: None,
         reservoir: true,
         version_tags_set: false,
+        version_tags: None,
         scripts: Vec::new(),
         builtin_lint: None,
         lint_driver: String::new(),
