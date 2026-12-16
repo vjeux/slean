@@ -684,3 +684,104 @@ pub fn init_fn_olean_root_cache_ref()
             .clone(),
     )
 }
+
+/// `FilePath.extension p`: the file name's text after its last `.`, unless that `.` starts it.
+fn extension(s: &str) -> Option<&str> {
+    file_name(s).and_then(|f| match f.rfind('.') {
+        Some(0) | None => None,
+        Some(i) => Some(&f[i + 1..]),
+    })
+}
+
+/// `liftM` of an `IO` action computing `io arg`, through the `MonadLiftT IO m` instance (its one
+/// method, `monadLift`).
+fn lift_io(
+    inst_lift: &lean_obj::Obj,
+    arg: lean_obj::Obj,
+    io: fn(&lean_obj::Obj) -> Result<lean_obj::Obj, lean_obj::Obj>,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    let act = Closure::from_fn_with(vec![arg], 1, move |c, _| {
+        lean_obj::closure::est_out(io(&c[0]))
+    });
+    Closure::cast_ref(inst_lift).apply2(lean_obj::Obj::boxed(0), act.into_obj())
+}
+
+/// `Lean.forEachModuleInDir dir f` (Lean/Util/Path.lean; its `_redArg`, given its monad's `Monad`
+/// and `MonadLiftT IO` instances): for each entry of `dir` (`readDir`), in order, a directory's
+/// modules (`forEachModuleInDir entry.path (f <| n ++ ·)`, `n` the directory's name), or a
+/// `.lean` file's module (`f` of the file name without its extension, as a name).
+pub fn for_each_module_in_dir_red_arg(
+    inst_monad: lean_obj::Obj,
+    inst_lift: lean_obj::Obj,
+    dir: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use crate::monad::Dict;
+    use lean_obj::Value as _;
+    let d = Dict::of(&inst_monad);
+    let read = lift_io(&inst_lift, dir, |dir| {
+        lean_calls::init::system::io::read_dir(FilePath::cast_ref(dir))
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj)
+    });
+    d.bind_with(read, vec![d.inst(), inst_lift, f], |c, entries| {
+        Dict::of(&c[0]).fold_with(
+            lean_obj::LArray::<lean_obj::Obj>::from_obj(entries),
+            0,
+            lean_obj::Obj::boxed(0),
+            vec![c[1].clone(), c[2].clone()],
+            module_entry_step,
+        )
+    })
+}
+
+/// One entry of [`for_each_module_in_dir_red_arg`]'s loop (its captures: the `MonadLiftT IO m`
+/// instance and `f`); an `IO.FS.DirEntry` is its root and its file name.
+fn module_entry_step(
+    d: &crate::monad::Dict,
+    c: &[lean_obj::Obj],
+    _acc: lean_obj::Obj,
+    entry: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use crate::monad::Dict;
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    let e = entry.ctor().expect("an IO.FS.DirEntry");
+    let root = FilePath::cast_ref(e.field(0))
+        .to_string()
+        .as_str()
+        .to_owned();
+    let path = fp(&join(&root, LString::cast_ref(e.field(1)).as_str())).into_obj();
+    let dir_q = lift_io(&c[0], path.clone(), |p| {
+        Ok(lean_obj::Obj::boxed(usize::from(is_dir(
+            FilePath::cast_ref(p),
+        ))))
+    });
+    let caps = vec![d.inst(), c[0].clone(), c[1].clone(), entry.clone(), path];
+    d.bind_with(dir_q, caps, |c, is_dir_b| {
+        let (inst_lift, f, path) = (&c[1], &c[2], &c[4]);
+        let file_name = LString::cast_ref(c[3].ctor().expect("an IO.FS.DirEntry").field(1));
+        if is_dir_b.unbox() == Some(1) {
+            let n = Name::str(Name::anonymous(), file_name.clone());
+            let g = Closure::from_fn_with(vec![f.clone(), n.into_obj()], 1, |c, mut args| {
+                let x = Name::from_obj(args.remove(0));
+                let m = lean_calls::init::prelude::name_append(Name::from_obj(c[1].clone()), x);
+                Closure::cast_ref(&c[0]).apply1(m.into_obj())
+            });
+            for_each_module_in_dir_red_arg(
+                c[0].clone(),
+                inst_lift.clone(),
+                path.clone(),
+                g.into_obj(),
+            )
+        } else if extension(FilePath::cast_ref(path).to_string().as_str()) == Some("lean") {
+            let stem = with_extension(file_name.as_str(), "");
+            Closure::cast_ref(f)
+                .apply1(Name::str(Name::anonymous(), LString::new(&stem)).into_obj())
+        } else {
+            Dict::of(&c[0]).pure(lean_obj::Obj::boxed(0))
+        }
+    })
+}

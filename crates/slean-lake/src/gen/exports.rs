@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4a97210d7ce6d415
+//! ports.txt fingerprint: 4c274c5473bea4f7
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8768,6 +8768,9 @@ lean_obj::export! {
     port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lake.instInhabitedPackage.default.spec_1" = crate::config::package::target_decl_map_fold {
         fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.insert._at_.Lake.instInhabitedPackage.default.spec_0._redArg" = crate::config::package::target_decl_map_insert {
+        fn l_Std_DTreeMap_Internal_Impl_insert___at___00Lake_instInhabitedPackage_default_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lake_Package_instBEq = crate::config::package::package_inst_beq;
     global l_Lake_Package_instHashable = crate::config::package::package_inst_hashable;
