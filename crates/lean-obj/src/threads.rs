@@ -200,6 +200,91 @@ mod tests {
         drop(s);
     }
 
+    /// spec 003 FR13: a `from_static_fn` closure applies its function to its captures, then its
+    /// arguments, partially applied or not, from 1 to 14 of them together, and leaves its
+    /// captures' counts balanced.
+    #[test]
+    fn static_fn_closures_apply_their_captures_then_their_arguments() {
+        use crate::closure::Closure;
+        fn list(caps: &[Obj], args: &[Obj]) -> Obj {
+            let mut s = String::new();
+            for o in caps.iter().chain(args) {
+                match o.unbox() {
+                    Some(n) => s.push_str(&n.to_string()),
+                    None => s.push_str(LString::cast_ref(o).as_str()),
+                }
+                s.push(',');
+            }
+            LString::new(&s).into_obj()
+        }
+        let cap = LString::new("c").into_obj();
+        let probe = cap.clone();
+        let c = Closure::from_static_fn(list, [cap, Obj::boxed(7)], 2);
+        let r = c.apply2(Obj::boxed(1), LString::new("a").into_obj());
+        assert_eq!(LString::from_obj(r).as_str(), "c,7,1,a,");
+        let p = Closure::from_obj(c.apply1(Obj::boxed(2)));
+        assert_eq!(
+            LString::from_obj(p.apply1(Obj::boxed(3))).as_str(),
+            "c,7,2,3,"
+        );
+        drop((c, p));
+        assert_eq!(rc(&probe), 1, "the capture's references are balanced");
+        fn counts(caps: &[Obj], args: &[Obj]) -> Obj {
+            Obj::boxed(100 * caps.len() + args.len())
+        }
+        let one = Closure::from_static_fn(counts, [], 1);
+        assert_eq!(one.apply1(Obj::boxed(0)).unbox(), Some(1));
+        let most = Closure::from_static_fn(counts, [Obj::boxed(0), Obj::boxed(0)], 12);
+        assert_eq!(
+            most.apply((0..12).map(Obj::boxed).collect()).unbox(),
+            Some(212)
+        );
+    }
+
+    /// spec 003 FR13: a `from_static_fn` closure takes at most 14 captures and arguments together
+    /// (16 parameters with its function and capture count, Lean's `LEAN_CLOSURE_MAX_ARGS`).
+    #[test]
+    #[should_panic(expected = "15 captures and arguments")]
+    fn static_fn_closures_take_at_most_fourteen_captures_and_arguments() {
+        fn f(_: &[Obj], _: &[Obj]) -> Obj {
+            Obj::boxed(0)
+        }
+        let _ = crate::closure::Closure::from_static_fn(f, [Obj::boxed(0)], 14);
+    }
+
+    /// spec 003 FR13: a `from_static_fn` closure's captures are marked with it, and eight threads
+    /// applying it 100,000 times each leave them with balanced counts.
+    #[test]
+    fn static_fn_closure_captures_cross_threads_with_balanced_counts() {
+        use crate::closure::Closure;
+        fn first(caps: &[Obj], _args: &[Obj]) -> Obj {
+            caps[0].clone()
+        }
+        let cap = LString::new("captured").into_obj();
+        let probe = cap.clone();
+        let c = Shared::new(Closure::from_static_fn(first, [cap], 1));
+        assert!(
+            rc(&probe) < 0,
+            "the capture is marked multi-threaded with the closure"
+        );
+        let threads: Vec<_> = (0..8)
+            .map(|_| {
+                let c = c.clone();
+                std::thread::spawn(move || {
+                    for i in 0..100_000usize {
+                        let r = c.get().apply1(Obj::boxed(i));
+                        assert_eq!(LString::from_obj(r).as_str(), "captured");
+                    }
+                })
+            })
+            .collect();
+        for t in threads {
+            t.join().unwrap();
+        }
+        drop(c);
+        assert_eq!(rc(&probe), -1);
+    }
+
     /// spec 003 FR13: a closure over a captured value, shared by eight threads that each apply it
     /// and drop the result 100,000 times, leaves the capture with balanced counts.
     #[test]

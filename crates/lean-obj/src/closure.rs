@@ -13,7 +13,7 @@ use slean_rt::lean::{
     lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
     lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
     lean_ctor_set_tag, lean_external_class, lean_get_external_data, lean_inc, lean_object,
-    lean_register_external_class,
+    lean_register_external_class, lean_unbox,
 };
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -135,7 +135,128 @@ trampolines! {
     tramp15(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15);
 }
 
+/// The function of a [`Closure::from_static_fn`] closure: its captures, then its arguments, both
+/// borrowed. A plain `fn` captures nothing, so every Lean value it uses comes through the two
+/// slices.
+pub type StaticFn = fn(&[Obj], &[Obj]) -> Obj;
+
+/// The trampolines of [`Closure::from_static_fn`] closures, one per parameter count: Lean applies
+/// such a closure with its fixed arguments (the boxed function and capture count, then the
+/// captures) and its own arguments, all owned (the boxed calling convention). Each lends the
+/// function the captures and the arguments, then releases them.
+macro_rules! static_trampolines {
+    ($($name:ident($($a:ident),*);)*) => {$(
+        unsafe extern "C" fn $name(
+            f: *mut lean_object,
+            ncaps: *mut lean_object,
+            $($a: *mut lean_object),*
+        ) -> *mut lean_object {
+            let rest = [$($a),*];
+            // SAFETY: `f` and `ncaps` are the boxed scalars `from_static_fn` stored: a
+            // `StaticFn`'s address (which `lean_box` keeps, checked there) and the number of
+            // captures, at most `rest.len()`; each of `rest` is an owned reference, and `Obj` is
+            // `#[repr(transparent)]` over the pointer, so they are `Obj`s in place, lent to the
+            // function and released after it returns.
+            unsafe {
+                let f = std::mem::transmute::<usize, StaticFn>(lean_unbox(f));
+                let all = std::slice::from_raw_parts(rest.as_ptr() as *const Obj, rest.len());
+                let (caps, args) = all.split_at(lean_unbox(ncaps));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(caps, args)));
+                for o in rest {
+                    drop(Obj::from_raw(o));
+                }
+                match r {
+                    Ok(v) => v.into_raw(),
+                    // Panics never unwind into C (spec 003 FR9).
+                    Err(e) => abort_on_panic(e),
+                }
+            }
+        }
+    )*};
+}
+
+static_trampolines! {
+    static1(a1);
+    static2(a1, a2);
+    static3(a1, a2, a3);
+    static4(a1, a2, a3, a4);
+    static5(a1, a2, a3, a4, a5);
+    static6(a1, a2, a3, a4, a5, a6);
+    static7(a1, a2, a3, a4, a5, a6, a7);
+    static8(a1, a2, a3, a4, a5, a6, a7, a8);
+    static9(a1, a2, a3, a4, a5, a6, a7, a8, a9);
+    static10(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10);
+    static11(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11);
+    static12(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12);
+    static13(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13);
+    static14(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14);
+}
+
 impl Closure {
+    /// A function of `arity` arguments over captured Lean values, as one Lean closure object: its
+    /// fixed arguments are `f`'s address and the number of captures (boxed scalars), then the
+    /// captures, and its code is a trampoline for its parameter count, so making it allocates
+    /// nothing else (no external object, boxed Rust closure or vector, which
+    /// [`Closure::from_fn_with`] makes) and applying it allocates nothing either. Marking it
+    /// multi-threaded or persistent marks the captures, as for a pap's (spec 003 FR13); `f`, a
+    /// plain function, holds no Lean value of its own:
+    ///
+    /// ```compile_fail
+    /// use lean_obj::closure::Closure;
+    /// let o = lean_obj::LString::new("captured");
+    /// let _ = Closure::from_static_fn(|_caps, args| { let _ = &o; args[0].clone() }, [], 1);
+    /// ```
+    ///
+    /// `f` gets the captures and the arguments borrowed (the trampoline releases them after it
+    /// returns: clone one to keep it) and returns an owned result; a panic aborts (spec 003 FR9).
+    /// The captures and arguments are at most 14 together (16 parameters, Lean's
+    /// `LEAN_CLOSURE_MAX_ARGS`), `arity` at least 1. Like every Rust closure, it never enters an
+    /// import image (whose closures run exported Lean functions), so `f`'s address never leaves
+    /// the process.
+    pub fn from_static_fn<const N: usize>(
+        f: StaticFn,
+        captures: [Obj; N],
+        arity: usize,
+    ) -> Closure {
+        assert!(arity >= 1, "Closure::from_static_fn: no arguments");
+        let fun: *const c_void = match N + arity {
+            1 => static1 as *const _,
+            2 => static2 as *const _,
+            3 => static3 as *const _,
+            4 => static4 as *const _,
+            5 => static5 as *const _,
+            6 => static6 as *const _,
+            7 => static7 as *const _,
+            8 => static8 as *const _,
+            9 => static9 as *const _,
+            10 => static10 as *const _,
+            11 => static11 as *const _,
+            12 => static12 as *const _,
+            13 => static13 as *const _,
+            14 => static14 as *const _,
+            n => panic!("Closure::from_static_fn: {n} captures and arguments (1 to 14 supported)"),
+        };
+        let addr = f as usize;
+        // `lean_box` keeps 63 bits: a code address does (user space is far below 2^63).
+        assert!(
+            addr >> 63 == 0,
+            "Closure::from_static_fn: a code address above 2^63"
+        );
+        // SAFETY: a closure of `N + arity + 2` parameters whose first `N + 2`, fixed, are `f`'s
+        // address and `N` (boxed scalars, which own nothing) and the captures (each moving its
+        // owned reference into the closure); the trampoline takes exactly `N + arity + 2`
+        // arguments, and `arity >= 1` leaves one unfixed, as `lean_alloc_closure` requires.
+        unsafe {
+            let c = lean_alloc_closure(fun as *mut c_void, (N + arity + 2) as u32, (N + 2) as u32);
+            lean_closure_set(c, 0, lean_box(addr));
+            lean_closure_set(c, 1, lean_box(N));
+            for (i, o) in captures.into_iter().enumerate() {
+                lean_closure_set(c, (i + 2) as u32, o.into_raw());
+            }
+            Closure(Obj::from_raw(c))
+        }
+    }
+
     fn from_boxed(arity: usize, f: BoxedFn) -> Closure {
         Closure::from_boxed_in(class(), Vec::new(), arity, f)
     }
