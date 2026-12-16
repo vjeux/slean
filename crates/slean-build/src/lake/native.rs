@@ -350,32 +350,84 @@ fn try_native(args: &[String]) -> Result<i32, Delegated> {
         return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
     }
     inv.process_options()?;
+    // spec 031 FR58: `--update` (`-U`) updates the manifest as the workspace loads (`loadWorkspace`
+    // with `updateDeps`), as `lake resolve-deps --update` does (`--keep-toolchain` read then); the
+    // build follows, its delegation relayed without the update.
+    let updates = inv.opts.other.iter().any(|o| o == "--update" || o == "-U");
+    if !updates {
+        return native_build(&mut inv, args, args);
+    }
+    if let Some(o) = unhandled_option(
+        &inv.opts
+            .other
+            .iter()
+            .filter(|o| !matches!(o.as_str(), "--update" | "-U" | "--keep-toolchain"))
+            .cloned()
+            .collect::<Vec<_>>(),
+    ) {
+        return Err(format!("option {o}").into());
+    }
+    let mut up = inv.clone();
+    up.args.clear();
+    let code = super::update::run(&mut up, args, true)?;
+    if code != 0 {
+        return Ok(code);
+    }
+    let dropped = |a: &String| !matches!(a.as_str(), "--update" | "-U" | "--keep-toolchain");
+    inv.opts.other.retain(dropped);
+    let build_args: Vec<String> = args.iter().filter(|a| dropped(a)).cloned().collect();
+    native_build(&mut inv, &build_args, args).map_err(|mut d| {
+        if d.args.is_none() {
+            d.args = Some(build_args.clone());
+        }
+        d
+    })
+}
+
+/// `lake build` natively once its options are processed: `args` the command line a delegation
+/// runs (without what already ran), `logged` the one the native log names.
+fn native_build(
+    inv: &mut Invocation,
+    args: &[String],
+    logged: &[String],
+) -> Result<i32, Delegated> {
     if let Some(o) = unhandled_option(&inv.opts.other) {
         return Err(format!("option {o}").into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
+    if inv.opts.wants_help {
+        return Err("option -h".into());
     }
+    // (`-J` is `query`'s alone: `build` ignores it.)
     // A terminal gets Lake's ANSI mode natively (spec 031 FR23: `BuildOptions::ansi`).
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    // spec 031 FR58: Lake's errors for the workspace directory and the root's configuration file
+    // (`mkLoadConfig`, `resolveConfigFile`), then the root's configuration: `-f`'s, whose
+    // extension gives its language, else `lakefile.lean` before `lakefile.toml`.
+    check_root_config(inv)?;
     // spec 037 FR9: the CDN's assets fetched while the workspace is described.
     let _prefetch = (!inv.opts.no_build).then(|| super::cdn::prefetch(&dir));
-    if needs_lake_loader(&dir) {
-        return build_through_lake(&inv, args);
-    }
-    let (ws, toolchain, manifest_missing) = load_toml_workspace(&dir)?;
+    let Some(root_config) = toml_root_config(inv, &dir) else {
+        return build_through_lake(inv, args);
+    };
+    let (ws, toolchain, manifest_missing) =
+        match load_toml_workspace_as(&dir, root_config.as_deref()) {
+            Ok(loaded) => loaded,
+            Err(d) if d.error.is_some() || d.in_lean || d.ran.is_some() => return Err(d),
+            // A dependency's `lakefile.lean`: Lake's loader describes the workspace.
+            Err(_) => return build_through_lake(inv, args),
+        };
     if !inv.opts.no_build {
         super::cdn::fill_workspace(&ws, &toolchain);
     }
-    let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(&inv).as_ref())
+    let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(inv).as_ref())
         .map_err(|e| format!("plan: {e}"))?;
     artifact_cache_unconsulted(&plan)?;
     lake_dynlibs_fresh(&plan)?;
     if manifest_missing {
         create_manifest(&dir, plan.ws.root())?;
     }
-    log_native(args);
-    Ok(run_build(&plan, &inv))
+    log_native(logged);
+    Ok(run_build(&plan, inv))
 }
 
 /// spec 031 FR29: the build caches a build fetches first (Lake's `extraDep` jobs), unless it is
@@ -648,6 +700,22 @@ fn changes_load(inv: &Invocation) -> bool {
             "-K" | "-R" | "--reconfigure" | "--update" | "-U" | "--packages" | "--keep-toolchain"
         )
     })
+}
+
+/// spec 031 FR58: the root's configuration when it is a `lakefile.toml` (`resolveConfigFile`): `-f`'s
+/// file when its extension is `.toml` (or, without one, when `<f>.lean` does not exist: `<f>.toml`),
+/// `Some(None)` for the default `lakefile.toml` (no `lakefile.lean`); `None` for a `lakefile.lean`
+/// root, which Lake's loader reads. [`check_root_config`] has reported a missing one.
+fn toml_root_config(inv: &Invocation, dir: &std::path::Path) -> Option<Option<String>> {
+    match inv.opts.config_file.as_deref() {
+        None => (!needs_lake_loader(dir)).then_some(None),
+        Some(f) => match std::path::Path::new(f).extension().and_then(|e| e.to_str()) {
+            Some("toml") => Some(Some(f.to_string())),
+            Some(_) => None,
+            None if dir.join(format!("{f}.lean")).exists() => None,
+            None => Some(Some(format!("{f}.toml"))),
+        },
+    }
 }
 
 /// spec 031 FR45: Lake's `mkLoadConfig` and `resolveConfigFile` errors for the root: a missing
@@ -2495,8 +2563,17 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     if !inv.opts.other.is_empty() {
         return Err(format!("option {}", inv.opts.other[0]).into());
     }
-    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
-        return Err("option -h/-J/-f".into());
+    if inv.opts.wants_help {
+        return Err("option -h".into());
+    }
+    // spec 031 FR58: `-f`'s configuration (with an extension Lake supports); `-J` is `query`'s.
+    if let Some(f) = inv.opts.config_file.as_deref()
+        && !matches!(
+            std::path::Path::new(f).extension().and_then(|e| e.to_str()),
+            None | Some("lean" | "toml")
+        )
+    {
+        return Err("option -f".into());
     }
     // Verbose adds `file identified as module` and every job; a terminal gets ANSI progress.
     if inv.opts.verbose {
@@ -2516,7 +2593,8 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
     let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     // A `lakefile.lean` workspace is set up inside Lean's `main` (its loader): go there before a
     // header is read from standard input, which a rerun could not read again.
-    if needs_lake_loader(&dir) && super::offer::loader().is_none() {
+    let toml_root = toml_root_config(inv, &dir);
+    if toml_root.is_none() && super::offer::loader().is_none() {
         return Err(Delegated::in_lean());
     }
     let mut relayed: Option<Vec<String>> = None;
@@ -2555,11 +2633,11 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
         error: None,
         ran: None,
     };
-    if needs_lake_loader(&dir) {
+    if toml_root.is_none() {
         // spec 031 FR55: `setupFile`'s answers before any load (`realConfigFile`: the
         // configuration itself, `LAKE_INVALID_CONFIG`), once the header is read as Lake reads it;
         // then Lake's loader, given the header line read from standard input (its relay).
-        if let Some(code) = setup_file_answer(&dir, &file, args)? {
+        if let Some(code) = setup_file_answer(&dir, inv.opts.config_file.as_deref(), &file, args)? {
             return Ok(code);
         }
         let through = relayed.clone().unwrap_or_else(|| args.to_vec());
@@ -2571,7 +2649,15 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
             }
         });
     }
-    run_setup_file(&dir, &file, header, inv, args).map_err(|d| {
+    run_setup_file(
+        &dir,
+        toml_root.flatten().as_deref(),
+        &file,
+        header,
+        inv,
+        args,
+    )
+    .map_err(|d| {
         if d.error.is_some() || d.ran.is_some() {
             d
         } else {
@@ -2588,14 +2674,18 @@ fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
 /// loaded.
 fn setup_file_answer(
     dir: &std::path::Path,
+    config_file: Option<&str>,
     file: &str,
     args: &[String],
 ) -> Result<Option<i32>, Delegated> {
-    let lean = dir.join("lakefile.lean");
-    let config = if lean.exists() {
-        std::fs::canonicalize(&lean).ok()
+    // `realConfigFile`: `-f`'s file (its real path), else `<f>.lean` before `<f>.toml`.
+    let cfg = dir.join(config_file.unwrap_or("lakefile"));
+    let config = if cfg.extension().is_some() {
+        std::fs::canonicalize(&cfg).ok()
+    } else if cfg.with_extension("lean").exists() {
+        std::fs::canonicalize(cfg.with_extension("lean")).ok()
     } else {
-        std::fs::canonicalize(dir.join("lakefile.toml")).ok()
+        std::fs::canonicalize(cfg.with_extension("toml")).ok()
     };
     let Some(config) = config else {
         log_native(args);
@@ -2637,12 +2727,13 @@ fn setup_file_answer(
 /// [`setup_file`] once its arguments and header are read.
 fn run_setup_file(
     dir: &std::path::Path,
+    root_config: Option<&str>,
     file: &str,
     header: Option<super::header::Header>,
     inv: &Invocation,
     args: &[String],
 ) -> Result<i32, Delegated> {
-    if let Some(code) = setup_file_answer(dir, file, args)? {
+    if let Some(code) = setup_file_answer(dir, inv.opts.config_file.as_deref(), file, args)? {
         return Ok(code);
     }
     // `resolvePath`: the file's real path, relative to the working directory.
@@ -2651,7 +2742,7 @@ fn run_setup_file(
         Some(h) => h,
         None => file_header(&path)?,
     };
-    let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
+    let (ws, toolchain, manifest_missing) = load_toml_workspace_as(dir, root_config)?;
     artifact_cache_unused(&ws)?;
     let (plan, edited) = prepare_setup(ws, toolchain, path, file, header)?;
     lake_dynlibs_fresh(&plan)?;
@@ -2777,6 +2868,25 @@ fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Tool
     Ok((ws, toolchain))
 }
 
+/// [`described_workspace`] whose root's configuration is the file `-f` names, if any.
+fn described_workspace_rooted(
+    d: &super::offer::Description,
+    config_file: Option<&str>,
+) -> Result<(Workspace, Toolchain), String> {
+    let Some(f) = config_file else {
+        return described_workspace(d);
+    };
+    let toolchain = lake_toolchain(&d.root)?;
+    let ws = Workspace::load_described_rooted(
+        &d.root,
+        Some(std::path::Path::new(f)),
+        d,
+        &toolchain.lake,
+    )
+    .map_err(|e| format!("workspace: {e}"))?;
+    Ok((ws, toolchain))
+}
+
 /// Lake's probes of the plan's libraries whose `extraDep` only Lake evaluates (spec 031 FR20),
 /// through `probe` (Lake's loader in this process, or the warm daemon's Lake), applied to the plan;
 /// `Err` when a probe is stale, Lake's own build deciding then.
@@ -2830,7 +2940,7 @@ fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegate
         super::offer::Offer::InLean => return Err(Delegated::in_lean()),
         super::offer::Offer::Described(p) => p,
     };
-    let planned = described_workspace(&pending.description)
+    let planned = described_workspace_rooted(&pending.description, inv.opts.config_file.as_deref())
         .and_then(|(ws, tc)| {
             if !inv.opts.no_build {
                 super::cdn::fill_workspace(&ws, &tc);
@@ -2873,7 +2983,8 @@ fn setup_file_through_lake(
         Some(h) => header_json(&h.to_string()).ok_or_else(|| "header JSON".to_string()),
     };
     let prepared = header.and_then(|h| {
-        let (ws, tc) = described_workspace(&pending.description)?;
+        let (ws, tc) =
+            described_workspace_rooted(&pending.description, inv.opts.config_file.as_deref())?;
         artifact_cache_unused(&ws)?;
         let (mut plan, edited) = prepare_setup(ws, tc, path, file, h).map_err(|d| d.why)?;
         // (`setupFile` builds the file's imports: what only Lake builds is built too.)

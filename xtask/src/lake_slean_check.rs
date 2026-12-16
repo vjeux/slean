@@ -5033,6 +5033,137 @@ pub fn run(args: &Args) -> Result<(), String> {
         lt_wrong.is_empty(),
         lt_wrong.join("\n\n"),
     );
+    // 73. `lake build` and `lake setup-file` with the root's configuration options natively (spec
+    // 031 FR58): `-f` naming a TOML file (with and without its extension) or a `lakefile.lean`, a
+    // missing one, an unsupported extension, a missing `-d` directory, `-J` (which only `query`
+    // reads), `setup-file` of a file and of the configuration itself under `-f`, and `build
+    // --update`/`-U` (the manifest updated as the workspace loads, then the build). Each natively
+    // (`SLEAN_LOG`), with Lake's own output, exit code and manifest.
+    let rf = scratch.join("root-options");
+    let _ = std::fs::remove_dir_all(&rf);
+    let mut rf_wrong = Vec::new();
+    let rf_log = rf.join("native.log");
+    let rf_log_arg = format!("lake-native={}", rf_log.to_string_lossy());
+    let toml_cfg = "name = \"t\"\ndefaultTargets = [\"A\"]\n[[lean_lib]]\nname = \"A\"\n";
+    let lean_cfg = "import Lake\nopen Lake DSL\npackage t\n@[default_target] lean_lib A\n";
+    let dep_cfg = "name = \"t\"\ndefaultTargets = [\"A\"]\n[[require]]\nname = \"dep\"\npath = \"dep\"\n[[lean_lib]]\nname = \"A\"\n";
+    let rf_cases: Vec<(&str, Vec<(&str, &str)>, Vec<&str>)> = vec![
+        (
+            "-f a TOML file",
+            vec![("other.toml", toml_cfg)],
+            vec!["-f", "other.toml", "build"],
+        ),
+        (
+            "-f without an extension",
+            vec![("cfg.toml", toml_cfg)],
+            vec!["-f", "cfg", "build"],
+        ),
+        (
+            "-f a lakefile.lean",
+            vec![("other.lean", lean_cfg)],
+            vec!["-f", "other.lean", "build"],
+        ),
+        (
+            "-f a missing file",
+            vec![],
+            vec!["-f", "nofile.toml", "build"],
+        ),
+        (
+            "-f an unsupported extension",
+            vec![("x.json", "{}\n")],
+            vec!["-f", "x.json", "build"],
+        ),
+        (
+            "-d a missing directory",
+            vec![],
+            vec!["-d", "nodir", "build"],
+        ),
+        ("-J", vec![("lakefile.toml", toml_cfg)], vec!["-J", "build"]),
+        (
+            "setup-file -f TOML",
+            vec![("other.toml", toml_cfg)],
+            vec!["-f", "other.toml", "setup-file", "A.lean"],
+        ),
+        (
+            "setup-file -f Lean",
+            vec![("other.lean", lean_cfg)],
+            vec!["-f", "other.lean", "setup-file", "A.lean"],
+        ),
+        (
+            "setup-file of the -f configuration",
+            vec![("other.toml", toml_cfg)],
+            vec!["-f", "other.toml", "setup-file", "other.toml"],
+        ),
+        (
+            "build --update",
+            vec![("lakefile.toml", dep_cfg)],
+            vec!["build", "--update"],
+        ),
+        (
+            "build -U with a target",
+            vec![("lakefile.toml", dep_cfg)],
+            vec!["build", "-U", "A"],
+        ),
+        (
+            "-f build --update",
+            vec![("other.toml", dep_cfg)],
+            vec!["-f", "other.toml", "build", "--update"],
+        ),
+    ];
+    for (label, files, args) in &rf_cases {
+        let mut seen = Vec::new();
+        let mut how = String::new();
+        for side in ["n", "o"] {
+            let d = rf.join(label.replace(' ', "-")).join(side);
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("A.lean"), "import Dep\ndef a := d\n")?;
+            self::write(
+                &d.join("dep").join("lakefile.toml"),
+                "name = \"dep\"\n[[lean_lib]]\nname = \"Dep\"\n",
+            )?;
+            self::write(&d.join("dep").join("Dep.lean"), "def d := 1\n")?;
+            if !files.iter().any(|(_, c)| c.contains("require")) {
+                self::write(&d.join("A.lean"), "def a := 1\n")?;
+            }
+            for (f, text) in files {
+                self::write(&d.join(f), text)?;
+            }
+            let _ = std::fs::remove_file(&rf_log);
+            let env: Vec<(&str, &str)> = if side == "n" {
+                vec![native_env[0], ("SLEAN_LOG", rf_log_arg.as_str())]
+            } else {
+                vec![native_env[0], ("SLEAN_OFF", "lake-native")]
+            };
+            let r = run_in(&d, &lake, args, &env)?;
+            if side == "n" {
+                how = std::fs::read_to_string(&rf_log).unwrap_or_default();
+            }
+            let manifest =
+                std::fs::read_to_string(d.join("lake-manifest.json")).unwrap_or_default();
+            let (code, out, err) = without_durations(&r, &d);
+            seen.push((
+                code,
+                out,
+                err,
+                manifest.replace(&*d.to_string_lossy(), "<ws>"),
+            ));
+        }
+        if seen[0] != seen[1] || !how.contains("native:") {
+            rf_wrong.push(format!(
+                "{label} (lake {}): natively {:?} ({}), Lake's own {:?}",
+                args.join(" "),
+                seen[0],
+                how.trim(),
+                seen[1]
+            ));
+        }
+    }
+    step(
+        73,
+        "build and setup-file with -f, -J and --update natively, as Lake's own (FR58)",
+        rf_wrong.is_empty(),
+        rf_wrong.join("\n\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
