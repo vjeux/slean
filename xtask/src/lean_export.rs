@@ -34,6 +34,19 @@ pub(crate) struct FnSite {
     pub attr: Option<((usize, usize), ExportArgs)>,
     /// The file's `use … as …` renames and `type … = …;` aliases (name → original name).
     pub renames: std::sync::Arc<HashMap<String, String>>,
+    /// A function a crate's own macro writes (`mbe`): its attribute is written in the
+    /// invocation, inline before the function's name there.
+    pub inline: Option<Inline>,
+}
+
+/// Where a macro-written function's attribute is, in its macro's invocation.
+#[derive(Clone)]
+pub(crate) struct Inline {
+    /// The function's name in the invocation: its line (1-based) and column; `None` when the
+    /// macro writes the name itself (no attribute can go before it in the invocation).
+    pub at: Option<(usize, usize)>,
+    /// Its `#[lean_export]`'s first and last positions (line, column), if it has one.
+    pub attr: Option<((usize, usize), (usize, usize))>,
 }
 
 impl FnSite {
@@ -414,16 +427,19 @@ fn foreign_fn(root: &Path, path: &str) -> Result<FnSite, String> {
             let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
             let mut renames = HashMap::new();
             collect_renames(&parsed.items, &mut renames);
+            let mut macros = HashMap::new();
+            collect_macros(&parsed.items, &mut macros);
             let lines: Vec<&str> = text.lines().collect();
             let mut found = CrateSource::default();
-            walk(
-                &parsed.items,
-                &module[..k].join("::"),
-                &f,
-                &lines,
-                &std::sync::Arc::new(renames),
-                &mut found,
-            )?;
+            let cx = WalkCtx {
+                file: &f,
+                lines: &lines,
+                renames: &std::sync::Arc::new(renames),
+                macros: &macros,
+                depth: 0,
+                invocation: None,
+            };
+            walk(&parsed.items, &module[..k].join("::"), &cx, &mut found)?;
             if let Some(mut site) = found.fns.into_iter().find(|s| s.rust == local) {
                 site.rust = path.to_string();
                 return Ok(site);
@@ -484,24 +500,76 @@ fn fn_start(f: &syn::ItemFn, lines: &[&str]) -> (usize, String) {
     (line, indent)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// What a walk over one file's items reads besides the items: the file, its lines, its renames,
+/// its own macros (`macro_rules!`, expanded where invoked), and whether the items are a macro's
+/// expansion (how deep).
+struct WalkCtx<'a> {
+    file: &'a Path,
+    lines: &'a [&'a str],
+    renames: &'a std::sync::Arc<HashMap<String, String>>,
+    macros: &'a HashMap<String, std::rc::Rc<crate::mbe::Macro>>,
+    depth: usize,
+    /// The outermost invocation being expanded: its first and last positions (line, column).
+    invocation: Option<((usize, usize), (usize, usize))>,
+}
+
+/// The `macro_rules!` a file defines (at any module depth), by name.
+fn collect_macros(items: &[syn::Item], out: &mut HashMap<String, std::rc::Rc<crate::mbe::Macro>>) {
+    for item in items {
+        match item {
+            syn::Item::Macro(m) if m.mac.path.is_ident("macro_rules") => {
+                if let Some(id) = &m.ident
+                    && let Ok(def) = crate::mbe::parse_macro_rules(m.mac.tokens.clone())
+                {
+                    out.insert(id.to_string(), std::rc::Rc::new(def));
+                }
+            }
+            syn::Item::Mod(md) => {
+                if let Some((_, items)) = &md.content {
+                    collect_macros(items, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 fn walk(
     items: &[syn::Item],
     module: &str,
-    file: &Path,
-    lines: &[&str],
-    renames: &std::sync::Arc<HashMap<String, String>>,
+    cx: &WalkCtx,
     out: &mut CrateSource,
 ) -> Result<(), String> {
+    let file = cx.file;
     for item in items {
         match item {
             syn::Item::Fn(f) => {
-                let (line, indent) = fn_start(f, lines);
                 let name = f.sig.ident.to_string();
                 let rust = if module.is_empty() {
                     name
                 } else {
                     format!("{module}::{name}")
+                };
+                // A macro-written function: its attribute goes inline in the invocation, before
+                // its name there.
+                let inside = |s: proc_macro2::LineColumn| {
+                    cx.invocation
+                        .is_some_and(|(a, b)| (s.line, s.column) >= a && (s.line, s.column) <= b)
+                };
+                // A function written out in a macro's invocation (`lean_items! { pub fn … }`) is
+                // edited as written; one the macro writes takes its attribute inline before its
+                // name, when the name is the invocation's (the macro's own name takes none).
+                let written_out = cx.depth == 0 || inside(f.sig.fn_token.span.start());
+                let (line, indent, at) = if written_out {
+                    let (l, i) = fn_start(f, cx.lines);
+                    (l, i, None)
+                } else {
+                    let s = f.sig.ident.span().start();
+                    (
+                        s.line,
+                        String::new(),
+                        Some(inside(s).then_some((s.line, s.column))),
+                    )
                 };
                 // One site per `#[lean_export]` (a function may port several declarations: its
                 // own and its `_redArg`'s, each its own C entry); one with none.
@@ -514,20 +582,35 @@ fn walk(
                             a.span().start().line
                         )
                     })?;
-                    attrs.push(Some(((a.span().start().line, a.span().end().line), args)));
+                    let (s, e) = if !written_out {
+                        // A forwarded attribute's `#[ ]` are the macro's own tokens; its meta is
+                        // the invocation's (`edited_texts` widens it to the `#[…]` there).
+                        (a.meta.span().start(), a.meta.span().end())
+                    } else {
+                        (a.span().start(), a.span().end())
+                    };
+                    attrs.push(Some((
+                        ((s.line, e.line), args),
+                        ((s.line, s.column), (e.line, e.column)),
+                    )));
                 }
                 if attrs.is_empty() {
                     attrs.push(None);
                 }
                 for attr in attrs {
+                    let inline = at.map(|at| Inline {
+                        at,
+                        attr: attr.as_ref().map(|(_, cols)| *cols),
+                    });
                     out.fns.push(FnSite {
                         file: file.to_path_buf(),
                         rust: rust.clone(),
                         line,
                         indent: indent.clone(),
                         sig: f.sig.clone(),
-                        attr,
-                        renames: renames.clone(),
+                        attr: attr.map(|(a, _)| a),
+                        renames: cx.renames.clone(),
+                        inline,
                     });
                 }
             }
@@ -582,30 +665,150 @@ fn walk(
                     } else {
                         format!("{module}::{}", m.ident)
                     };
-                    walk(items, &sub, file, lines, renames, out)?;
+                    walk(items, &sub, cx, out)?;
                 }
             }
             syn::Item::Macro(m) => {
-                if m.mac
-                    .path
-                    .segments
-                    .last()
-                    .is_some_and(|s| s.ident == "lean_ports")
-                {
+                let last = m.mac.path.segments.last().map(|s| s.ident.to_string());
+                if last.as_deref() == Some("lean_ports") {
                     parse_table(m.mac.tokens.clone(), &mut out.table)
                         .map_err(|e| format!("{}: {e}", file.display()))?;
-                } else if on_default_version(&m.mac.path)
-                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                {
-                    // A macro of items (`lean_items! { … }`, `if_ge_4_35! { … }`) the default
-                    // version compiles.
-                    walk(&f.items, module, file, lines, renames, out)?;
+                } else if m.ident.is_some() {
+                    // A `macro_rules!` definition (collected before the walk).
+                } else if let Some(branch) = version_branch(&m.mac) {
+                    // `if_else_ge_4_36!({ … } else { … })`: the default version's branch.
+                    if let Ok(f) = syn::parse2::<syn::File>(branch) {
+                        walk(&f.items, module, cx, out)?;
+                    }
+                } else if is_version_gate(&m.mac.path) {
+                    if on_default_version(&m.mac.path)
+                        && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
+                    {
+                        walk(&f.items, module, cx, out)?;
+                    }
+                } else if let Some(def) = macro_named(&m.mac.path, cx) {
+                    // An invocation of a crate's own macro (this file's, this crate's, or another
+                    // workspace crate's exported one): the items it writes, as rustc would expand
+                    // them (a macro that expands to another stops at a depth of 8).
+                    if cx.depth < 8
+                        && let Some(ts) = crate::mbe::expand(&def, &m.mac.tokens)
+                        && let Ok(f) = syn::parse2::<syn::File>(ts)
+                    {
+                        let span = m.mac.delimiter.span().join();
+                        let deeper = WalkCtx {
+                            depth: cx.depth + 1,
+                            invocation: cx.invocation.or(Some((
+                                (span.start().line, span.start().column),
+                                (span.end().line, span.end().column),
+                            ))),
+                            ..*cx
+                        };
+                        walk(&f.items, module, &deeper, out)?;
+                    }
+                } else if let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
+                    // A macro of items it writes as they are (`lean_items! { … }`).
+                    walk(&f.items, module, cx, out)?;
                 }
             }
             _ => {}
         }
     }
     Ok(())
+}
+
+/// Whether a macro is one of slean-version's gates (`if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`,
+/// `if_else_ge_4_36!`).
+fn is_version_gate(path: &syn::Path) -> bool {
+    path.segments.last().is_some_and(|s| {
+        let n = s.ident.to_string();
+        ["if_ge_4_", "if_lt_4_", "if_4_", "if_else_"]
+            .iter()
+            .any(|p| n.starts_with(p))
+    })
+}
+
+/// The branch the default version compiles of `if_else_ge_4_N!({ then } else { els })` (also
+/// `if_else_lt_4_N!`, `if_else_4_N!`).
+fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
+    let name = mac.path.segments.last()?.ident.to_string();
+    let rest = name.strip_prefix("if_else_")?;
+    let default = slean_version::LeanMinor::ALL
+        .iter()
+        .find(|m| m.is_default())
+        .map_or(0, |m| m.minor());
+    let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
+    let then = if let Some(n) = v("ge_4_") {
+        default >= n
+    } else if let Some(n) = v("lt_4_") {
+        default < n
+    } else {
+        default == v("4_")?
+    };
+    let toks: Vec<proc_macro2::TokenTree> = mac.tokens.clone().into_iter().collect();
+    match toks.as_slice() {
+        [
+            proc_macro2::TokenTree::Group(a),
+            proc_macro2::TokenTree::Ident(e),
+            proc_macro2::TokenTree::Group(b),
+        ] if e == "else" => Some(if then { a.stream() } else { b.stream() }),
+        _ => None,
+    }
+}
+
+thread_local! {
+    /// Every crate's own `macro_rules!`, by crate directory, read once (`macro_named`).
+    static CRATE_MACROS: std::cell::RefCell<
+        HashMap<PathBuf, std::rc::Rc<HashMap<String, std::rc::Rc<crate::mbe::Macro>>>>,
+    > = Default::default();
+}
+
+/// The macros a crate's sources define, by name (`#[macro_export]` ones included).
+fn crate_macros(dir: &Path) -> std::rc::Rc<HashMap<String, std::rc::Rc<crate::mbe::Macro>>> {
+    CRATE_MACROS.with(|c| {
+        c.borrow_mut()
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| {
+                let mut out = HashMap::new();
+                for f in default_files(&dir.join("src")) {
+                    if let Ok(text) = std::fs::read_to_string(&f)
+                        && text.contains("macro_rules!")
+                        && let Ok(parsed) = syn::parse_file(&text)
+                    {
+                        collect_macros(&parsed.items, &mut out);
+                    }
+                }
+                std::rc::Rc::new(out)
+            })
+            .clone()
+    })
+}
+
+/// The macro an invocation names: the file's own, its crate's (`name!`, `crate::name!`), or a
+/// workspace crate's (`slean_data::builtin_options!`).
+fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<std::rc::Rc<crate::mbe::Macro>> {
+    let segs: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+    // The crate the file is in: the directory above its `src`.
+    let own = cx
+        .file
+        .ancestors()
+        .find(|p| p.file_name().is_some_and(|n| n == "src"))
+        .and_then(Path::parent)?;
+    match segs.as_slice() {
+        [name] => cx
+            .macros
+            .get(name)
+            .cloned()
+            .or_else(|| crate_macros(own).get(name).cloned()),
+        [k, name] if k == "crate" => crate_macros(own).get(name).cloned(),
+        [k, name] => {
+            let dir = own.parent()?.join(k.replace('_', "-"));
+            dir.join("src")
+                .is_dir()
+                .then(|| crate_macros(&dir).get(name).cloned())
+                .flatten()
+        }
+        _ => None,
+    }
 }
 
 /// The source files of a crate that only another Lean version compiles: a module declared inside a
@@ -665,6 +868,15 @@ fn default_files(src: &Path) -> Vec<PathBuf> {
 
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
+    scan_overlay(dir, &HashMap::new())
+}
+
+/// [`scan`], reading a file's text from `overlay` when it holds one (a migration's edits before
+/// they are written).
+pub(crate) fn scan_overlay(
+    dir: &Path,
+    overlay: &HashMap<PathBuf, String>,
+) -> Result<CrateSource, String> {
     let src = dir.join("src");
     let files = default_files(&src);
     let mut out = CrateSource::default();
@@ -673,19 +885,25 @@ pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
         let Some(module) = module_of(rel) else {
             continue;
         };
-        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let text = match overlay.get(&f) {
+            Some(t) => t.clone(),
+            None => std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?,
+        };
         let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", f.display()))?;
         let mut renames = HashMap::new();
         collect_renames(&parsed.items, &mut renames);
+        let mut macros = HashMap::new();
+        collect_macros(&parsed.items, &mut macros);
         let lines: Vec<&str> = text.lines().collect();
-        walk(
-            &parsed.items,
-            &module,
-            &f,
-            &lines,
-            &std::sync::Arc::new(renames),
-            &mut out,
-        )?;
+        let cx = WalkCtx {
+            file: &f,
+            lines: &lines,
+            renames: &std::sync::Arc::new(renames),
+            macros: &macros,
+            depth: 0,
+            invocation: None,
+        };
+        walk(&parsed.items, &module, &cx, &mut out)?;
     }
     // Another crate's table may name one of these functions (its module is that crate's): it is
     // that crate's port, not this one's.
@@ -1420,33 +1638,103 @@ pub(crate) fn apply_port_list(dir: &Path, text: &str) -> Result<(), String> {
 /// Rewrites each function's `#[lean_export]` to its new arguments (inserting one where it has
 /// none).
 pub(crate) fn set_attributes(edits: &[(FnSite, ExportArgs)]) -> Result<(), String> {
+    for (file, text) in edited_texts(edits)? {
+        std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
+}
+
+/// The files `set_attributes` would write, with their new text. A written function's attribute
+/// takes whole lines above it; a macro-written function's goes inline in the invocation, before
+/// its name there (`#[lean_obj::lean_export(..)] name => …`).
+pub(crate) fn edited_texts(
+    edits: &[(FnSite, ExportArgs)],
+) -> Result<HashMap<PathBuf, String>, String> {
     let mut by_file: BTreeMap<&Path, Vec<&(FnSite, ExportArgs)>> = BTreeMap::new();
     for e in edits {
         by_file.entry(e.0.file.as_path()).or_default().push(e);
     }
-    for (file, mut es) in by_file {
+    let mut out = HashMap::new();
+    for (file, es) in by_file {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let mut lines: Vec<String> = text.lines().map(String::from).collect();
-        // Bottom up, so each edit's line numbers stay valid.
-        es.sort_by_key(|(f, _)| std::cmp::Reverse(f.line));
+        // Each line's byte offset; a (line, column) position's.
+        let starts: Vec<usize> = std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+            .collect();
+        let at = |(line, col): (usize, usize)| -> usize {
+            let s = starts.get(line - 1).copied().unwrap_or(text.len());
+            let l = &text[s..];
+            s + l.char_indices().nth(col).map_or(l.len(), |(i, _)| i)
+        };
+        let line_start = |line: usize| starts.get(line - 1).copied().unwrap_or(text.len());
+        // (start, end, replacement), applied from the last.
+        let mut spans: Vec<(usize, usize, String)> = Vec::new();
         for (f, a) in es {
-            let new: Vec<String> = a.attribute(&f.indent).lines().map(String::from).collect();
-            match &f.attr {
-                Some(((l0, l1), _)) => {
-                    lines.splice(l0 - 1..*l1, new);
+            match &f.inline {
+                Some(inl) => {
+                    let attr = format!("#[lean_obj::lean_export({})]", a.render());
+                    match inl.attr {
+                        // The meta's span, widened to the `#[` before it and the `]` after.
+                        Some((s, e)) => {
+                            let (s, e) = (at(s), at(e));
+                            let open = text[..s]
+                                .trim_end()
+                                .strip_suffix('[')
+                                .map(|t| t.trim_end())
+                                .and_then(|t| t.strip_suffix('#'))
+                                .map(str::len);
+                            let close = text[e..]
+                                .find(|c: char| !c.is_whitespace())
+                                .filter(|&i| text[e + i..].starts_with(']'));
+                            match (open, close) {
+                                (Some(o), Some(c)) => spans.push((o, e + c + 1, attr)),
+                                _ => {
+                                    return Err(format!(
+                                        "{}: no `#[…]` around {}'s attribute in its macro's invocation",
+                                        file.display(),
+                                        a.lean
+                                    ));
+                                }
+                            }
+                        }
+                        None => {
+                            let Some(p) = inl.at.map(at) else {
+                                return Err(format!(
+                                    "{}: {} ({}): its macro writes its name itself: its attribute cannot go in the invocation",
+                                    file.display(),
+                                    a.lean,
+                                    f.rust
+                                ));
+                            };
+                            spans.push((p, p, format!("{attr} ")));
+                        }
+                    }
                 }
                 None => {
-                    lines.splice(f.line - 1..f.line - 1, new);
+                    let mut new = a.attribute(&f.indent);
+                    if !new.ends_with('\n') {
+                        new.push('\n');
+                    }
+                    match &f.attr {
+                        Some(((l0, l1), _)) => {
+                            spans.push((line_start(*l0), line_start(l1 + 1), new))
+                        }
+                        None => {
+                            let p = line_start(f.line);
+                            spans.push((p, p, new));
+                        }
+                    }
                 }
             }
         }
-        let mut out = lines.join("\n");
-        if text.ends_with('\n') {
-            out.push('\n');
+        spans.sort_by_key(|s| std::cmp::Reverse((s.0, s.1)));
+        let mut t = text.clone();
+        for (s, e, r) in spans {
+            t.replace_range(s..e, &r);
         }
-        std::fs::write(file, out).map_err(|e| format!("{}: {e}", file.display()))?;
+        out.insert(file.to_path_buf(), t);
     }
-    Ok(())
+    Ok(out)
 }
 
 /// spec 016 FR67: a generator's section of an attributed crate (the derived instances', the
@@ -1940,6 +2228,28 @@ pub(crate) fn migrate(dir: &Path) -> Result<(), String> {
         }
         edits.push((site, args));
     }
+    // A macro-written function's attribute goes in its invocation: its macro must forward it to
+    // the function (`$(#[$m:meta])*`), read back from the edited sources before anything is
+    // written.
+    if edits.iter().any(|(f, _)| f.inline.is_some()) {
+        let overlay = edited_texts(&edits)?;
+        let after = scan_overlay(dir, &overlay)?;
+        let got: std::collections::HashSet<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        for (f, a) in &edits {
+            if f.inline.is_some() && !got.contains(&(f.rust.as_str(), a.lean.as_str())) {
+                errors.push(format!(
+                    "{} ({}, {}:{}): its macro does not forward the attribute to the function (`$(#[$m:meta])*` before the name in its matcher, `$(#[$m])*` before its `fn`)",
+                    a.lean,
+                    f.rust,
+                    f.file.display(),
+                    f.line
+                ));
+            }
+        }
+    }
     if !errors.is_empty() {
         return Err(format!(
             "migrate-ports-to-macro: {} entr{} cannot move (nothing written):\n  {}",
@@ -2023,6 +2333,58 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    /// spec 016 FR67: a function the crate's own macro writes is scanned from the macro's
+    /// expansion; its attribute is written inline in the invocation, before its name, and read
+    /// back when the macro forwards it — not when it does not.
+    #[test]
+    fn a_macro_written_function_takes_its_attribute_in_the_invocation() {
+        let root = std::env::temp_dir().join(format!("lean-mbe-{}", std::process::id()));
+        let src = root.join("crates/c/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let lib = src.join("lib.rs");
+        std::fs::write(
+            &lib,
+            "macro_rules! infos {\n    ($($(#[$m:meta])* $f:ident => $v:expr),* $(,)?) => {\n        $( $(#[$m])* pub fn $f(t: &Obj) -> Obj { t.clone() } )*\n    };\n}\n\ninfos!(a => 1, b => 2);\n\nmacro_rules! plain {\n    ($($f:ident),*) => { $( pub fn $f(t: Obj) -> Obj { t } )* };\n}\n\nplain!(c);\n",
+        )
+        .unwrap();
+        let dir = root.join("crates/c");
+        let c = scan(&dir).unwrap();
+        let names: Vec<&str> = c.fns.iter().map(|f| f.rust.as_str()).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(c.fns[0].inline.as_ref().map(|i| i.at), Some(Some((7, 7))));
+        let edit = |f: &FnSite, lean: &str| {
+            (
+                f.clone(),
+                ExportArgs {
+                    lean: lean.into(),
+                    ..Default::default()
+                },
+            )
+        };
+        let edits = [edit(&c.fns[0], "X.a"), edit(&c.fns[2], "X.c")];
+        let texts = edited_texts(&edits).unwrap();
+        assert!(
+            texts[&lib].contains("infos!(#[lean_obj::lean_export(\"X.a\")] a => 1, b => 2);"),
+            "{}",
+            texts[&lib]
+        );
+        let after = scan_overlay(&dir, &texts).unwrap();
+        let leans: Vec<(&str, &str)> = after
+            .exports()
+            .map(|f| (f.rust.as_str(), f.args().lean.as_str()))
+            .collect();
+        // `plain!` forwards no attribute: its invocation no longer matches, `c` is gone.
+        assert_eq!(leans, [("a", "X.a")]);
+        assert!(!after.fns.iter().any(|f| f.rust == "c"));
+        // An inline attribute is replaced in place.
+        std::fs::write(&lib, &texts[&lib]).unwrap();
+        let c = scan(&dir).unwrap();
+        let a = c.exports().next().unwrap();
+        let texts = edited_texts(&[edit(a, "X.a2")]).unwrap();
+        assert!(texts[&lib].contains("infos!(#[lean_obj::lean_export(\"X.a2\")] a => 1"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     fn site(src: &str) -> FnSite {
         let f: syn::ItemFn = syn::parse_str(src).unwrap();
         FnSite {
@@ -2033,6 +2395,7 @@ mod tests {
             sig: f.sig,
             attr: None,
             renames: Default::default(),
+            inline: None,
         }
     }
 

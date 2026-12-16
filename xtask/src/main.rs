@@ -54,6 +54,7 @@ mod library_src;
 mod link_check;
 mod lint_exceptions;
 mod lsp_replay;
+mod mbe;
 mod merge_lines;
 mod merge_queue;
 mod migrate_types;
