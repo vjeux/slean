@@ -2998,7 +2998,7 @@ fn derive_induction_structural_body(
                     &larray(xs),
                     larray(ys),
                 );
-                lean_calls::lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_info(
+                slean_elab::pre_definition::structural::find_rec_arg::get_rec_arg_info(
                     m,
                     info_name.clone(),
                     p.clone(),
