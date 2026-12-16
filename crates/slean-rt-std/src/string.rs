@@ -145,9 +145,10 @@ pub fn get_max_ctor_fields(_u: lean_obj::Obj) -> Nat {
     Nat::small(256)
 }
 
-/// `lean_get_max_ctor_scalars_size` (<= v4.35 `lean.h`, `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`;
-/// spec 036 FR3): `Lean.IR.Checker`'s `getMaxCtorScalarsSize`, which v4.34's compiled checker
-/// calls at its module's initialization (the v4.34 `leanchecker` aborted without it).
+/// `lean_get_max_ctor_scalars_size` (`lean.h`'s `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`; spec 036
+/// FR3): `Lean.IR.Checker`'s `getMaxCtorScalarsSize`, which v4.34's compiled checker calls at its
+/// module's initialization (the v4.34 `leanchecker` aborted without it); exported on <= v4.34 only,
+/// slean-core's checker ports export it from v4.35.
 pub fn get_max_ctor_scalars_size(_u: lean_obj::Obj) -> Nat {
     Nat::small(1024)
 }

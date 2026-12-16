@@ -17,11 +17,19 @@ slean_version::if_else_ge_4_36!({
         native fn lean_string_data(s: lean_obj::LString) -> lean_types::List<lean_types::Boxed<u32>> = crate::string::data;
         native fn lean_decode_lossy_utf8(a: &lean_obj::LByteArray) -> lean_obj::LString = crate::string::decode_lossy_utf8;
         native fn lean_get_max_ctor_fields(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_fields;
+    }
+});
+
+// `Lean.IR.Checker`'s other limits: on v4.35 and v4.36 slean-core exports them (ports of the
+// checker's `@[extern]` declarations); v4.33 and v4.34 hold those, and their compiled checker calls
+// the symbols when its module initializes, so slean-rt-std exports them there.
+slean_version::if_lt_4_35! {
+    lean_obj::export! {
         native fn lean_get_max_ctor_scalars_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_scalars_size;
         native fn lean_get_max_ctor_tag(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_tag;
         native fn lean_get_usize_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_usize_size;
     }
-});
+}
 
 // - `lean_slice_dec_lt`: `LEAN_EXPORT` in <= v4.36 (gone in v4.37).
 // - v4.37 adds `lean_nat_big_shiftl` (`lean_nat_shiftl` became lean.h's `static inline`, calling it past
