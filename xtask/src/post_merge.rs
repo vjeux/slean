@@ -47,6 +47,20 @@ struct State {
     version_rotation: usize,
     #[serde(default)]
     version_failing: std::collections::BTreeMap<String, Vec<String>>,
+    /// spec 004 FR6: the last head whose lean-tests ran (its failures are `failing`): every new
+    /// failure passed there.
+    #[serde(default)]
+    last_tested: Option<String>,
+}
+
+/// spec 004 FR6: where a bisection of new failures starts: the last tested head, at which each of
+/// them passed, else the last green one (Dec 16, cycle 213: from the last green head, tests/lake/
+/// tests/ltar was blamed on its first break, which a fix had cleared before it broke again).
+fn bisect_base(state: &State) -> Option<String> {
+    state
+        .last_tested
+        .clone()
+        .or_else(|| state.last_green.clone())
 }
 
 fn state_path() -> std::path::PathBuf {
@@ -473,7 +487,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
         && !args.iter().any(|a| a == "--no-bisect")
-        && let Some(green) = state.last_green.clone()
+        && let Some(green) = bisect_base(&state)
     {
         let list = git(
             &root,
@@ -683,6 +697,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         state.last_green = Some(head.clone());
     }
     state.failing = failing;
+    state.last_tested = Some(head.clone());
     save(&state);
     if !fresh.is_empty() {
         return Err(format!(
@@ -2158,6 +2173,20 @@ mod tests {
         assert!(
             a.contains(&"--no-default-features".to_string()) && a.contains(&"--lib".to_string())
         );
+    }
+
+    /// spec 004 FR6: a bisection of new failures starts at the last tested head, where they all
+    /// passed, not at the older last green head; with no tested head yet, at the green one.
+    #[test]
+    fn new_failures_are_bisected_from_the_last_tested_head() {
+        let mut s = super::State {
+            last_green: Some("green".into()),
+            ..Default::default()
+        };
+        assert_eq!(super::bisect_base(&s).as_deref(), Some("green"));
+        s.last_tested = Some("tested".into());
+        assert_eq!(super::bisect_base(&s).as_deref(), Some("tested"));
+        assert_eq!(super::bisect_base(&super::State::default()), None);
     }
 
     /// spec 004 FR6: failures from different commits get each their own culprit: a step where
