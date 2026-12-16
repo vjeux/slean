@@ -541,7 +541,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     phases.start("fmt");
-    cargo(&["fmt", "--all", "--check"])?;
+    // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): the Rust files the pushed
+    // commits change, each with its crate's edition, not all of the workspace's (15 s a land).
+    fmt_changed(&base_ref)?;
     phases.start("gen");
     // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
     // their generators. The lander regenerates and commits them before its one check
@@ -560,46 +562,53 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
         }
     }
-    // The checks that take seconds run before the build that takes minutes (the coordinator,
-    // Dec 11: a spec-check failure after a 22-minute build failed two unions in a row).
-    // specs/README.md "The check" (a citation that doesn't resolve, an Active spec with an
-    // open requirement): CI runs it too.
+    // The checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
+    // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
+    // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
-    eprintln!("pre-push: spec-check");
-    crate::specs::run(std::iter::empty())?;
-    // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
-    eprintln!("pre-push: unsafe-report --check");
-    crate::unsafe_report::run(&["--check".to_string()])?;
-    // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
-    eprintln!("pre-push: byname-check --check");
-    crate::byname::check(&crate::util::repo_root())?;
-    // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
-    eprintln!("pre-push: direct-calls --check");
-    crate::direct_calls::check_crossings(&crate::util::repo_root(), &base_ref)?;
-    // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed (seconds).
-    eprintln!("pre-push: env-check");
-    crate::env_check::check(&crate::util::repo_root())?;
-    // spec 004 FR20: verify every crate's ports.txt has no stale marks or overridden perf holds.
-    eprintln!("pre-push: ports-check");
-    crate::ports_check::run(std::iter::empty())?;
-    // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR (seconds).
-    eprintln!("pre-push: abi-verify");
-    crate::lean_export::verify_cmd(std::iter::empty())?;
+    let checks_base = base_ref.clone();
+    let checks = std::thread::spawn(move || -> Result<(), String> {
+        eprintln!("pre-push: spec-check");
+        crate::specs::run(std::iter::empty())?;
+        // spec 003 FR1–FR3 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
+        eprintln!("pre-push: unsafe-report --check");
+        crate::unsafe_report::run(&["--check".to_string()])?;
+        // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
+        eprintln!("pre-push: byname-check --check");
+        crate::byname::check(&crate::util::repo_root())?;
+        // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
+        eprintln!("pre-push: direct-calls --check");
+        crate::direct_calls::check_crossings(&crate::util::repo_root(), &checks_base)?;
+        // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
+        eprintln!("pre-push: env-check");
+        crate::env_check::check(&crate::util::repo_root())?;
+        // spec 004 FR20: every crate's ports.txt has no stale marks or overridden perf holds.
+        eprintln!("pre-push: ports-check");
+        crate::ports_check::run(std::iter::empty())?;
+        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR.
+        eprintln!("pre-push: abi-verify");
+        crate::lean_export::verify_cmd(std::iter::empty())?;
+        Ok(())
+    });
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
     // generation) instead of building: the full pre-push before the lock built the pushed commits,
     // and CI builds the result after the push.
     phases.start("build");
     // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
     // tests, CI builds main; a union needs no code generation or linking.
-    if incoming.is_some()
+    let built = if incoming.is_some()
         || sides.is_some()
         || args.has("check-only")
         || std::env::var_os("SLEAN_CHECK_ONLY").is_some()
     {
-        cargo(&["check", "--workspace", "--all-targets"])?;
+        cargo(&["check", "--workspace", "--all-targets"])
     } else {
-        cargo(&["build", "--workspace", "--all-targets"])?;
-    }
+        cargo(&["build", "--workspace", "--all-targets"])
+    };
+    checks
+        .join()
+        .map_err(|_| "pre-push: the checks beside the build panicked".to_string())??;
+    built?;
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
@@ -619,6 +628,78 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     phases.ok = true;
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
+}
+
+/// spec 004 DEC-7: `rustfmt --check` on the Rust files the commits since `base` add, modify,
+/// rename or copy (those still present), each group with its crate's edition: a land formats
+/// its own files, not the workspace's 11,500 (15 s a land).
+fn fmt_changed(base: &str) -> Result<(), String> {
+    let names = git(&[
+        "diff",
+        "--name-only",
+        "--diff-filter=AMRC",
+        &format!("{base}..HEAD"),
+    ])?;
+    let groups = rust_files_by_edition(&names, |f| std::path::Path::new(f).is_file(), edition_of);
+    if groups.is_empty() {
+        eprintln!("pre-push: no Rust file changed: nothing to format");
+        return Ok(());
+    }
+    for (edition, files) in &groups {
+        for chunk in files.chunks(400) {
+            let st = Command::new("rustfmt")
+                .args(["--check", "--edition", edition])
+                .args(chunk)
+                .status()
+                .map_err(|e| format!("rustfmt: {e}"))?;
+            if !st.success() {
+                return Err(
+                    "pre-push: rustfmt --check: the files above are not formatted (cargo fmt --all)"
+                        .into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// spec 004 DEC-7: the `.rs` files among `names` (one path a line) that `exists`, grouped by
+/// `edition_of`.
+pub fn rust_files_by_edition(
+    names: &str,
+    exists: impl Fn(&str) -> bool,
+    edition_of: impl Fn(&str) -> String,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for f in names
+        .lines()
+        .map(str::trim)
+        .filter(|f| f.ends_with(".rs") && exists(f))
+    {
+        out.entry(edition_of(f)).or_default().push(f.to_string());
+    }
+    out
+}
+
+/// The edition of the crate holding `file`: its nearest Cargo.toml's `edition = "…"`, else the
+/// workspace's (2024; a crate with `edition.workspace = true` has none of its own).
+fn edition_of(file: &str) -> String {
+    let mut dir = std::path::Path::new(file).parent();
+    while let Some(d) = dir {
+        if let Ok(t) = std::fs::read_to_string(d.join("Cargo.toml")) {
+            return t
+                .lines()
+                .find_map(|l| {
+                    l.trim()
+                        .strip_prefix("edition = \"")
+                        .and_then(|r| r.strip_suffix('"'))
+                        .map(String::from)
+                })
+                .unwrap_or_else(|| "2024".into());
+        }
+        dir = d.parent();
+    }
+    "2024".into()
 }
 
 /// The untracked Rust sources and manifests in `git status --porcelain --untracked-files=all`
@@ -806,6 +887,30 @@ mod tests {
             None
         );
         assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
+    }
+
+    /// spec 004 DEC-7: a land format-checks only the Rust files it changes, each with its crate's
+    /// edition; files it removed and other files are left out (positive control: no file, no
+    /// check).
+    #[test]
+    fn only_changed_rust_files_are_format_checked() {
+        let names =
+            "crates/a/src/lib.rs\ncrates/leantar/src/main.rs\nspecs/x.md\ncrates/a/src/gone.rs\n";
+        let g = super::rust_files_by_edition(
+            names,
+            |f| f != "crates/a/src/gone.rs",
+            |f| {
+                if f.contains("leantar") {
+                    "2021".into()
+                } else {
+                    "2024".into()
+                }
+            },
+        );
+        assert_eq!(g["2024"], ["crates/a/src/lib.rs"]);
+        assert_eq!(g["2021"], ["crates/leantar/src/main.rs"]);
+        assert_eq!(g.len(), 2);
+        assert!(super::rust_files_by_edition("", |_| true, |_| "2024".into()).is_empty());
     }
 
     /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are

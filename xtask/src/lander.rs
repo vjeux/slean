@@ -641,8 +641,10 @@ fn bounce(dir: &Path, b: &Branch, why: &str) {
 
 /// Composes `set` onto origin/main in `dir` (main's side for generated-only conflicts); the
 /// branch whose rebase stops on a source conflict, with git's output.
-fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
+fn compose(dir: &Path, set: &[&Branch]) -> Result<bool, (usize, String)> {
     let e = |s: String| (usize::MAX, s);
+    // Whether a generated conflict took main's side, which only a regeneration makes right.
+    let mut generated_conflict = false;
     let _ = git(dir, &["rebase", "--abort"]);
     git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
     // Untracked leftovers of an interrupted attempt (a regeneration killed midway) go too, so the
@@ -670,6 +672,7 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
                 return Err((i, conflict_note(&out)));
             }
             Ok((pending, files)) => {
+                generated_conflict |= !pending.is_empty() || !files.is_empty();
                 // Main's side of a generated conflict is only right if the union regenerates it.
                 // A toolchain-only box (no Lean build: target/slean/obj) cannot run the exports
                 // generators, so main's side would silently drop the branch's exports (Dec 11:
@@ -693,7 +696,7 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
         }
         git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
     }
-    Ok(())
+    Ok(generated_conflict)
 }
 
 /// spec 004 FR20: a bounce for a rebase conflict leads with the hand-written files that
@@ -743,7 +746,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     );
     let t_compose = std::time::Instant::now();
     set_phase(&set, "compose", 600);
-    match compose(dir, &set) {
+    let generated_conflict = match compose(dir, &set) {
         Err((i, why)) if i < set.len() => {
             bounce(
                 dir,
@@ -762,8 +765,8 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             println!("lander: composing failed: {why}");
             return 0;
         }
-        Ok(()) => {}
-    }
+        Ok(c) => c,
+    };
     let names: Vec<&str> = set.iter().map(|b| b.holder.as_str()).collect();
     println!(
         "lander: checking and pushing the union of {}",
@@ -801,18 +804,37 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     if set.iter().any(|b| touches_generator(dir, b)) {
         gen_args.push("--all");
     }
-    let regen = run_with_budget(
-        Command::new("cargo").args(&gen_args).current_dir(dir),
-        std::time::Duration::from_secs(1200),
-    )
-    .map(|(o, in_time)| {
-        if !in_time {
-            println!("lander: the regeneration overran its 20-minute budget and was killed (spec 004 FR19)");
-        }
-        o
-    });
+    // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): one branch whose rebase
+    // took no generated file's side, changing no generator code, where main's commits since the
+    // branch left it and the branch's own do not both touch a generator's inputs or outputs,
+    // lands with the generated sources it brought: each side's stay what that side regenerated,
+    // and a regeneration (7 to 11 minutes) would only reproduce them.
+    let skip_regen = set.len() == 1
+        && !generated_conflict
+        && !touches_generator(dir, set[0])
+        && generated_sides_disjoint(dir, set[0]);
+    let regen = if skip_regen {
+        println!(
+            "lander: the regeneration is skipped: one branch, no generated conflict, and no generator input changed on both sides (spec 004 DEC-7)"
+        );
+        None
+    } else {
+        Some(
+            run_with_budget(
+                Command::new("cargo").args(&gen_args).current_dir(dir),
+                std::time::Duration::from_secs(1200),
+            )
+            .map(|(o, in_time)| {
+                if !in_time {
+                    println!("lander: the regeneration overran its 20-minute budget and was killed (spec 004 FR19)");
+                }
+                o
+            }),
+        )
+    };
     let gen_out = regen
         .as_ref()
+        .and_then(|r| r.as_ref().ok())
         .map(|o| {
             format!(
                 "{}{}",
@@ -821,7 +843,9 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             )
         })
         .unwrap_or_default();
-    let gen_ok = regen.as_ref().is_ok_and(|o| o.status.success());
+    let gen_ok = regen
+        .as_ref()
+        .is_none_or(|r| r.as_ref().is_ok_and(|o| o.status.success()));
     // spec 004 FR19: where the regeneration's time went, generator by generator (the coordinator,
     // Dec 15: a union that touches ports.txt regenerates for 7 to 9 minutes).
     let timings = generator_timings(&gen_out);
@@ -878,26 +902,6 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             .unwrap_or_default();
     }
     let gen_s = t_gen.elapsed().as_secs();
-    // spec 004 FR19: spec-check (seconds) before the push's build, whatever pre-push order the
-    // composed tree has (Dec 11: unions failed spec-check after 15- and 22-minute builds).
-    if pre_fail.is_none() {
-        set_phase(&set, "spec-check", 300);
-        if let Ok((o, _)) = run_with_budget(
-            Command::new("cargo")
-                .args(["xtask", "spec-check"])
-                .current_dir(dir),
-            std::time::Duration::from_secs(300),
-        ) && !o.status.success()
-        {
-            let msg = format!(
-                "pre-push failed: spec-check:\n{}{}",
-                String::from_utf8_lossy(&o.stdout),
-                String::from_utf8_lossy(&o.stderr)
-            );
-            println!("lander: spec-check failed before the build");
-            pre_fail = Some(msg);
-        }
-    }
     let t_push = std::time::Instant::now();
     let o = match &pre_fail {
         Some(m) => Err(std::io::Error::other(m.clone())),
@@ -1295,11 +1299,12 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                         );
                         attempt_docs(&dir, b)
                     } else {
-                        // Generator code lands alone (a full serial regeneration); plain
-                        // branches go together, at most five, oldest first (spec 004 FR19: a
-                        // short union build). The older of the two queues goes first.
+                        // The Lean ABI generator's own code lands alone (spec 004 DEC-7,
+                        // `forces_solo`); every other branch goes in unions of at most five,
+                        // oldest first (spec 004 FR19: a short union build). The older of the
+                        // two queues goes first.
                         let (mut generator, mut plain): (Vec<&Branch>, Vec<&Branch>) =
-                            set.iter().partition(|b| touches_generator(&dir, b));
+                            set.iter().partition(|b| forces_solo(&dir, b));
                         plain.sort_by_key(|b| b.time);
                         generator.sort_by_key(|b| b.time);
                         let generator_first = match (generator.first(), plain.first()) {
@@ -1429,6 +1434,58 @@ fn touches_generator(dir: &Path, b: &Branch) -> bool {
             .any(|f| GENERATOR_SOURCES.iter().any(|p| f.starts_with(p)))
     })
     .unwrap_or(false)
+}
+
+/// spec 004 DEC-7 (vjeux, Dec 16): whether a branch lands alone, outside any union: only for a
+/// change to the Lean ABI generator itself (`crates/lean-abi-gen/src/`), whose regeneration of
+/// everything a failure would charge to every branch beside it; the generator's xtask drivers
+/// join unions (which then regenerate everything, `touches_generator`).
+fn forces_solo(dir: &Path, b: &Branch) -> bool {
+    git(
+        dir,
+        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
+    )
+    .map(|(_, out)| solo_files(&out.lines().collect::<Vec<_>>()))
+    .unwrap_or(false)
+}
+
+/// spec 004 DEC-7: whether changed `files` make a branch land alone ([`forces_solo`]).
+pub fn solo_files(files: &[&str]) -> bool {
+    files
+        .iter()
+        .any(|f| f.starts_with("crates/lean-abi-gen/src/"))
+}
+
+/// spec 004 DEC-7: whether main's commits since `b` left it and `b`'s own do not both concern a
+/// generator (an input or an output of one): then each side's generated sources stay what that
+/// side regenerated, and the union needs no regeneration.
+fn generated_sides_disjoint(dir: &Path, b: &Branch) -> bool {
+    let Ok((true, base)) = git(dir, &["merge-base", "origin/main", &b.tip]) else {
+        return false;
+    };
+    let base = base.trim();
+    let files = |range: String| -> Vec<String> {
+        git(dir, &["diff", "--name-only", &range])
+            .map(|(_, s)| s.lines().map(String::from).collect())
+            .unwrap_or_default()
+    };
+    let main_side = files(format!("{base}..origin/main"));
+    let branch_side = files(format!("{base}..{}", b.tip));
+    sides_disjoint(
+        &crate::gen_check::generators(dir),
+        &main_side.iter().map(String::as_str).collect::<Vec<_>>(),
+        &branch_side.iter().map(String::as_str).collect::<Vec<_>>(),
+    )
+}
+
+/// spec 004 DEC-7: whether at most one of two sides' changed files concerns any of `generators`.
+pub fn sides_disjoint(
+    generators: &[crate::gen_check::Generator],
+    main_side: &[&str],
+    branch_side: &[&str],
+) -> bool {
+    crate::gen_check::selected(generators, main_side).is_empty()
+        || crate::gen_check::selected(generators, branch_side).is_empty()
 }
 
 /// The lines after `# ---- end of …` markers in every crate's ports.txt: hand-written lines that a
@@ -2247,6 +2304,39 @@ mod main_fault_tests {
             "an edited vendored tree is checked: {edited:?}"
         );
         let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    /// spec 004 DEC-7: only the Lean ABI generator's own code lands alone, and a land needs no
+    /// regeneration when at most one side touches a generator's inputs or outputs (positive
+    /// control: both sides changing a ports.txt regenerate).
+    #[test]
+    fn lands_skip_the_work_that_cannot_change_anything() {
+        assert!(super::solo_files(&["crates/lean-abi-gen/src/lib.rs"]));
+        assert!(!super::solo_files(&[
+            "xtask/src/abi_gen.rs",
+            "xtask/src/lander.rs"
+        ]));
+        let g = vec![crate::gen_check::Generator {
+            name: "port exports".into(),
+            args: vec![],
+            inputs: vec!["/ports.txt".into()],
+            outputs: vec!["/src/gen/exports.rs".into()],
+        }];
+        assert!(super::sides_disjoint(
+            &g,
+            &["crates/a/ports.txt"],
+            &["crates/b/src/lib.rs"]
+        ));
+        assert!(super::sides_disjoint(
+            &g,
+            &["specs/x.md"],
+            &["crates/b/ports.txt"]
+        ));
+        assert!(!super::sides_disjoint(
+            &g,
+            &["crates/a/ports.txt"],
+            &["crates/b/ports.txt"]
+        ));
     }
 
     /// spec 004 FR32: a local deny-rules file's terms (comments and blank lines left out, case
