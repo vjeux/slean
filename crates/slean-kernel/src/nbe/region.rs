@@ -340,8 +340,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.undo.extend(relog.into_iter().rev());
         for id in (m.vals..self.vals.len() as u32).rev() {
-            let h = val_hash32(&self.vals[id as usize]);
+            let n = self.vals[id as usize];
+            let h = val_hash32(&n);
             self.val_index.remove(h, id);
+            // An application over older values whose normal form the region computed: a later
+            // check that builds it again asks for it again.
+            if n.tag == Tag::App
+                && !self.memo[id as usize].whnf.is_none()
+                && n.a < m.vals
+                && self.spine[n.b as usize..(n.b + n.c) as usize]
+                    .iter()
+                    .all(|a| a.0 < m.vals)
+            {
+                self.forget(u64::from(h));
+            }
         }
         for id in (m.envs..self.envs.len() as u32).rev() {
             let h = env_hash32(&self.envs[id as usize], &self.frame_vals);
@@ -731,5 +743,62 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         ] {
             val(v, "a well-known value");
         }
+    }
+}
+
+/// The bits of [`Vk::forgotten`] (2^20: 128 KiB).
+const FORGOTTEN_BITS: usize = 1 << 20;
+
+/// The steps of computing again what a rollback forgot past which the session rolls back no
+/// more regions.
+pub(super) const RECOMPUTE_STEPS: u64 = 1 << 16;
+
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Vk<'a, OVERLAY, FLAT, L>
+{
+    /// Records `h` (a node's hash, or an evaluation key's) as forgotten by a rollback.
+    fn forget(&mut self, h: u64) {
+        if self.forgotten.is_empty() {
+            self.forgotten = vec![0; FORGOTTEN_BITS / 64];
+        }
+        for b in [h, h.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15)] {
+            let i = (b as usize) & (FORGOTTEN_BITS - 1);
+            self.forgotten[i / 64] |= 1 << (i % 64);
+        }
+    }
+
+    /// Whether `h` may have been forgotten by a rollback (a Bloom filter: a false positive only
+    /// keeps regions).
+    fn forgotten_has(&self, h: u64) -> bool {
+        !self.forgotten.is_empty()
+            && [h, h.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15)]
+                .iter()
+                .all(|&b| {
+                    let i = (b as usize) & (FORGOTTEN_BITS - 1);
+                    self.forgotten[i / 64] & (1 << (i % 64)) != 0
+                })
+    }
+
+    /// A check asked again for what a rollback forgot, and computing it again took the steps
+    /// since `s0` (spec 014 FR30): a cheap one (a predicate's instance over each element) is
+    /// the price of rollbacks; one of [`RECOMPUTE_STEPS`] or more means rollbacks are making a
+    /// computation over shared values exponential, and the open regions keep what they make and
+    /// the session rolls back no more. Without it, a CFSG declaration of matrix products
+    /// (functions, whose entries' memos are what make the product polynomial) took over 1,800 s
+    /// for 2.1 s.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn recomputed(&mut self, s0: u64) {
+        if self.step_count().saturating_sub(s0) >= RECOMPUTE_STEPS {
+            self.region_recomputes += 1;
+            self.region_keep();
+            self.region_from = usize::MAX;
+        }
+    }
+
+    /// At a miss of the weak head normal form of `n`: whether a rollback forgot it.
+    #[inline]
+    pub(super) fn whnf_forgotten(&self, n: &Node) -> bool {
+        !self.forgotten.is_empty() && self.forgotten_has(u64::from(val_hash32(n)))
     }
 }

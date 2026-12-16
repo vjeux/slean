@@ -689,6 +689,13 @@ pub(crate) struct Vk<
     undo: Vec<region::Undo>,
     pub(crate) region_rollbacks: u64,
     pub(crate) region_freed: u64,
+    /// What the session's rollbacks forgot that a later check could ask for again (spec 014
+    /// FR30): a Bloom filter of the nodes of applications over older values whose normal form a
+    /// region computed.
+    forgotten: Vec<u64>,
+    /// The session's checks that asked again for what a rollback forgot, each keeping the regions
+    /// open then.
+    pub(crate) region_recomputes: u64,
 }
 
 /// Values the checker refers to.
@@ -1030,6 +1037,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             undo: Vec::new(),
             region_rollbacks: 0,
             region_freed: 0,
+            forgotten: Vec::new(),
+            region_recomputes: 0,
         };
         vk.start_session();
         vk.set_stack_room(4 << 20);
@@ -1072,6 +1081,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.spine.clear();
         self.big_nats.clear();
         self.big_bytes = 0;
+        if !self.forgotten.is_empty() {
+            self.forgotten.clear();
+        }
+        self.region_from = region::region_from();
         self.big_hashes.clear();
         self.big_index.clear();
         self.envs.clear();
@@ -3100,6 +3113,42 @@ mod buffers_tests {
         w.region_close(m, Ok(old)).expect("a result");
         assert_eq!(w.region_rollbacks, 1, "kept");
         assert_eq!(w.memo(x).ty, lam);
+    }
+
+    /// spec 014 FR30: a rollback remembers the applications over older values whose normal form
+    /// its region computed; a check that asks for one again and computes it at length stops the
+    /// session's rollbacks, a cheap one does not.
+    #[test]
+    fn computing_again_what_a_rollback_forgot_at_length_stops_rollbacks() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.region_from = 0;
+        let x = w.mk_nat_small(1);
+        let m = w.region_mark();
+        for i in 0..20 {
+            w.mk_nat_small(100 + i);
+        }
+        let app = w.mk_app(w.w.nat_succ, x);
+        let two = w.mk_nat_small(2);
+        w.memo_mut(app).whnf = two;
+        let n = w.node(app);
+        w.region_close(m, Ok(x)).expect("a result");
+        assert_eq!(w.region_rollbacks, 1);
+        assert!(
+            w.whnf_forgotten(&n),
+            "the application is remembered as forgotten"
+        );
+        let s0 = w.step_count();
+        w.recomputed(s0);
+        assert_eq!(w.region_from, 0, "computed again cheaply: rollbacks go on");
+        w.steps += super::region::RECOMPUTE_STEPS;
+        w.recomputed(s0);
+        assert_eq!(
+            w.region_from,
+            usize::MAX,
+            "computed again at length: no more rollbacks"
+        );
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
