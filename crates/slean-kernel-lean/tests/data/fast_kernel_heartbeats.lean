@@ -20,3 +20,12 @@ run_meta do
   let type ← mkEq (← mkAppM ``fib #[mkNatLit 10]) (mkNatLit 56)
   let value ← mkEqRefl (mkNatLit 56)
   addDecl <| .thmDecl { name := `fib_small, levelParams := [], type, value }
+
+-- An inductive block whose check runs past the limit (its field's type reduces `fib 10000`).
+def MyFun (α : Type) : Type := if fib 10000 = 0 then α else α
+
+run_meta do
+  let t := mkConst `T
+  let ctor : Constructor := { name := `T.mk, type := mkForall `f .default (mkApp (mkConst ``MyFun) t) t }
+  let ty : InductiveType := { name := `T, type := mkSort Level.one, ctors := [ctor] }
+  addDecl (.inductDecl [] 0 [ty] false)

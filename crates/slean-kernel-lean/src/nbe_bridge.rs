@@ -388,6 +388,9 @@ pub(crate) fn add_checked(
                 match nbe_inductive_caught(env, d) {
                     IndOutcome::Added(e) => Ok(Ok(e)),
                     IndOutcome::Rejected(m) => Err(Some(m)),
+                    IndOutcome::TimedOut => Ok(Err(Box::new(
+                        crate::exception::KernelError::DeterministicTimeout,
+                    ))),
                     IndOutcome::Unknown => {
                         census(|| (decl_label(d), "inductive (no answer)".into()));
                         Err(None)
@@ -2656,6 +2659,8 @@ enum IndOutcome {
     Added(Environment),
     /// Rejected, with slean-kernel's message.
     Rejected(String),
+    /// Stopped past the heartbeat limit: a deterministic timeout, as Lean's kernel's.
+    TimedOut,
     /// Left to the reference kernel.
     Unknown,
 }
@@ -2698,6 +2703,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
             let mut tc = slean_kernel::Checker::with_loader(frozen, &known.env, &loading);
             // This thread's own stack: a check that needs more declines.
             tc.set_stack_room(crate::interrupt::stack_available().saturating_sub(1 << 20));
+            heartbeats_from_here(&mut tc);
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
@@ -2717,6 +2723,8 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                     ind.expect("an inductive block")
                 })
             };
+            // Past the heartbeat limit, a deterministic timeout (spec 014 FR31).
+            let timed_out = heartbeats_back(&tc).is_some();
             let r = if too_deep_for_the_reference(depth.get()) {
                 slean_kernel::tc::decline("a term nested near the reference's depth limit")
             } else if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
@@ -2725,6 +2733,7 @@ fn nbe_inductive(env: &Environment, d: &Obj) -> IndOutcome {
                 r
             };
             match r {
+                _ if timed_out => IndOutcome::TimedOut,
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
                     enc.mdatas = std::mem::take(&mut kvs);
@@ -2797,6 +2806,11 @@ pub(crate) fn add_unchecked(env: &Environment, d: &Obj) -> R<Environment> {
         if mode() == Mode::Nbe && !env.get_diag().is_enabled() {
             match nbe_inductive_caught(env, d) {
                 IndOutcome::Added(e) => return Ok(e),
+                IndOutcome::TimedOut => {
+                    return Err(Box::new(
+                        crate::exception::KernelError::DeterministicTimeout,
+                    ));
+                }
                 IndOutcome::Rejected(m) => {
                     // spec 014 FR31: Lean's exception, as the reference raises it.
                     if let Some(ex) = lean_rejection(env, d) {

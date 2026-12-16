@@ -787,7 +787,8 @@ fn the_fast_kernel_forgets_freed_regions() {
 
 /// spec 014 FR31: a rejection whose report runs past the scope's heartbeat limit, counted as Lean's
 /// kernel counts its heartbeats, is a deterministic timeout, and one within it a type mismatch,
-/// both reported as the reference reports them (none left to it).
+/// both reported as the reference reports them (none left to it); so is an inductive block
+/// whose check runs past the limit.
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -811,7 +812,10 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census.lines() {
-        assert!(!l.contains("fib_"), "{census}");
+        assert!(
+            !l.contains("fib_") && !l.contains("reference: T "),
+            "{census}"
+        );
     }
 }
 
