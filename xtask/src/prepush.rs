@@ -630,9 +630,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 004 DEC-7: `rustfmt --check` on the Rust files the commits since `base` add, modify,
-/// rename or copy (those still present), each group with its crate's edition: a land formats
-/// its own files, not the workspace's 11,500 (15 s a land).
+/// spec 004 DEC-7: `cargo fmt --check` on the packages whose Rust files the commits since `base`
+/// add, modify, rename or copy (those still present): cargo fmt's own reading of them, not the
+/// workspace's 11,500 files (15 s a land); a file in no package checks the whole workspace.
+/// (Dec 16: rustfmt run on the changed files themselves formats some modules differently from
+/// cargo fmt, and bounced perf-kernel's crate merge for code `cargo fmt --check` accepts.)
 fn fmt_changed(base: &str) -> Result<(), String> {
     let names = git(&[
         "diff",
@@ -640,66 +642,59 @@ fn fmt_changed(base: &str) -> Result<(), String> {
         "--diff-filter=AMRC",
         &format!("{base}..HEAD"),
     ])?;
-    let groups = rust_files_by_edition(&names, |f| std::path::Path::new(f).is_file(), edition_of);
-    if groups.is_empty() {
+    let files: Vec<&str> = names
+        .lines()
+        .map(str::trim)
+        .filter(|f| f.ends_with(".rs") && std::path::Path::new(f).is_file())
+        .collect();
+    if files.is_empty() {
         eprintln!("pre-push: no Rust file changed: nothing to format");
         return Ok(());
     }
-    for (edition, files) in &groups {
-        for chunk in files.chunks(400) {
-            let st = Command::new("rustfmt")
-                .args(["--check", "--edition", edition])
-                .args(chunk)
-                .status()
-                .map_err(|e| format!("rustfmt: {e}"))?;
-            if !st.success() {
-                return Err(
-                    "pre-push: rustfmt --check: the files above are not formatted (cargo fmt --all)"
-                        .into(),
-                );
+    let args: Vec<String> = match packages_of(&files, package_name) {
+        Some(pkgs) => {
+            let mut a = vec!["fmt".to_string(), "--check".into()];
+            for p in pkgs {
+                a.push("-p".into());
+                a.push(p);
             }
+            a
         }
-    }
-    Ok(())
+        None => vec!["fmt".into(), "--all".into(), "--check".into()],
+    };
+    cargo(&args.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
-/// spec 004 DEC-7: the `.rs` files among `names` (one path a line) that `exists`, grouped by
-/// `edition_of`.
-pub fn rust_files_by_edition(
-    names: &str,
-    exists: impl Fn(&str) -> bool,
-    edition_of: impl Fn(&str) -> String,
-) -> std::collections::BTreeMap<String, Vec<String>> {
-    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for f in names
-        .lines()
-        .map(str::trim)
-        .filter(|f| f.ends_with(".rs") && exists(f))
-    {
-        out.entry(edition_of(f)).or_default().push(f.to_string());
+/// spec 004 DEC-7: the packages holding `files` (by `package_of`), sorted, each once; `None` when
+/// one of them is in no package.
+pub fn packages_of(
+    files: &[&str],
+    package_of: impl Fn(&str) -> Option<String>,
+) -> Option<Vec<String>> {
+    let mut out = std::collections::BTreeSet::new();
+    for f in files {
+        out.insert(package_of(f)?);
     }
-    out
+    Some(out.into_iter().collect())
 }
 
-/// The edition of the crate holding `file`: its nearest Cargo.toml's `edition = "…"`, else the
-/// workspace's (2024; a crate with `edition.workspace = true` has none of its own).
-fn edition_of(file: &str) -> String {
+/// The package holding `file`: its nearest Cargo.toml's `[package]` name (`None` under a
+/// workspace manifest, which has none).
+fn package_name(file: &str) -> Option<String> {
     let mut dir = std::path::Path::new(file).parent();
     while let Some(d) = dir {
         if let Ok(t) = std::fs::read_to_string(d.join("Cargo.toml")) {
-            return t
-                .lines()
-                .find_map(|l| {
-                    l.trim()
-                        .strip_prefix("edition = \"")
-                        .and_then(|r| r.strip_suffix('"'))
-                        .map(String::from)
-                })
-                .unwrap_or_else(|| "2024".into());
+            let package = t.split("[package]").nth(1)?;
+            return package.lines().find_map(|l| {
+                l.trim()
+                    .strip_prefix("name = \"")
+                    .and_then(|r| r.strip_suffix('"'))
+                    .map(String::from)
+            });
         }
         dir = d.parent();
     }
-    "2024".into()
+    None
 }
 
 /// The untracked Rust sources and manifests in `git status --porcelain --untracked-files=all`
@@ -889,28 +884,33 @@ mod tests {
         assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
     }
 
-    /// spec 004 DEC-7: a land format-checks only the Rust files it changes, each with its crate's
-    /// edition; files it removed and other files are left out (positive control: no file, no
-    /// check).
+    /// spec 004 DEC-7: a land format-checks the packages holding the Rust files it changes, each
+    /// once; a file in no package falls back to the whole workspace (positive control: two
+    /// files of one package name it once).
     #[test]
-    fn only_changed_rust_files_are_format_checked() {
-        let names =
-            "crates/a/src/lib.rs\ncrates/leantar/src/main.rs\nspecs/x.md\ncrates/a/src/gone.rs\n";
-        let g = super::rust_files_by_edition(
-            names,
-            |f| f != "crates/a/src/gone.rs",
-            |f| {
-                if f.contains("leantar") {
-                    "2021".into()
-                } else {
-                    "2024".into()
-                }
-            },
+    fn only_the_changed_packages_are_format_checked() {
+        let package = |f: &str| -> Option<String> {
+            if f.starts_with("crates/a/") {
+                Some("a".into())
+            } else if f.starts_with("crates/b/") {
+                Some("b".into())
+            } else {
+                None
+            }
+        };
+        assert_eq!(
+            super::packages_of(
+                &[
+                    "crates/b/src/x.rs",
+                    "crates/a/src/lib.rs",
+                    "crates/a/src/y.rs"
+                ],
+                package
+            ),
+            Some(vec!["a".to_string(), "b".to_string()])
         );
-        assert_eq!(g["2024"], ["crates/a/src/lib.rs"]);
-        assert_eq!(g["2021"], ["crates/leantar/src/main.rs"]);
-        assert_eq!(g.len(), 2);
-        assert!(super::rust_files_by_edition("", |_| true, |_| "2024".into()).is_empty());
+        assert_eq!(super::packages_of(&["build.rs"], package), None);
+        assert_eq!(super::packages_of(&[], package), Some(vec![]));
     }
 
     /// spec 004 FR12: untracked Rust sources (built when a module names them, never pushed) are
