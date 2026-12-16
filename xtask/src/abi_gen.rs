@@ -264,6 +264,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         write_calls_compat_overlays(&args)?;
         return write_globals_compat_overlays(&args);
     }
+    if do_safe && args.iter().any(|a| a == "--write-derived-compat") {
+        return write_derived_compat_overlays();
+    }
     if do_safe && args.iter().any(|a| a == "--write-compat-overlays") {
         return write_types_compat_overlays(&args);
     }
@@ -1888,9 +1891,13 @@ fn write_exports(
             let abi_base = abi_out_dir(minor);
             // The declarations this version's ports-compat holds (`= pending`).
             let held = held_by_compat(&read_ports_compat(&dir, minor)?);
-            if let Ok(d) =
+            let tag = format!("v{}", minor.minor_str().replace('.', "_"));
+            let checked_in_derived_entries = PathBuf::from(format!(
+                "crates/slean-version/compat/{tag}/derived/{krate}.entries.txt"
+            ));
+            if let Ok(d) = std::fs::read_to_string(&checked_in_derived_entries).or_else(|_| {
                 std::fs::read_to_string(abi_base.join(format!("derived/{krate}.entries.txt")))
-            {
+            }) {
                 append_filtered(&mut base, &d, &mut base_decls);
             }
             if !constants {
@@ -3333,9 +3340,9 @@ fn write_globals_compat_overlays(args: &[String]) -> Result<(), String> {
 
     let compat_root = PathBuf::from("crates/slean-version/compat");
     let files_root = compat_root.join("files/lean_globals");
-    if compat_root.exists() {
-        std::fs::remove_dir_all(&compat_root)
-            .map_err(|e| format!("{}: {e}", compat_root.display()))?;
+    if files_root.exists() {
+        std::fs::remove_dir_all(&files_root)
+            .map_err(|e| format!("{}: {e}", files_root.display()))?;
     }
     std::fs::create_dir_all(&files_root).map_err(|e| format!("{}: {e}", files_root.display()))?;
 
@@ -4997,6 +5004,176 @@ fn write_types_compat_overlays(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 036 FR2: generate checked-in per-module deduplicated
+/// `crates/slean-version/compat/v4_3X/derived/<krate>.rs` overlays across all 4 non-default minors
+/// (`4.35`, `4.34`, `4.33`, `4.37`) reusing identical per-module derived files from
+/// `crates/<krate>/src/gen/derived/<mod>.rs` via `#[path]`.
+fn write_derived_compat_overlays() -> Result<(), String> {
+    let minors = [
+        slean_version::LeanMinor::V4_35,
+        slean_version::LeanMinor::V4_34,
+        slean_version::LeanMinor::V4_33,
+        slean_version::LeanMinor::V4_37,
+    ];
+    let compat_root = PathBuf::from("crates/slean-version/compat");
+    let files_root = compat_root.join("files/derived");
+    if files_root.exists() {
+        std::fs::remove_dir_all(&files_root)
+            .map_err(|e| format!("{}: {e}", files_root.display()))?;
+    }
+    std::fs::create_dir_all(&files_root).map_err(|e| format!("{}: {e}", files_root.display()))?;
+
+    let results: Vec<Result<(), String>> = std::thread::scope(|s| {
+        let hs: Vec<_> = minors
+            .iter()
+            .map(|&minor| {
+                s.spawn(move || -> Result<(), String> {
+                    let sysroot = resolve_abi_sysroot(minor, true)?;
+                    let stage = abi_out_dir(minor).join("derived-split");
+                    if stage.exists() {
+                        std::fs::remove_dir_all(&stage)
+                            .map_err(|e| format!("{}: {e}", stage.display()))?;
+                    }
+                    std::fs::create_dir_all(&stage)
+                        .map_err(|e| format!("{}: {e}", stage.display()))?;
+                    let lib = sysroot.join("lib").join("lean");
+                    let mut tdb = TypeDb::load(&lib)?;
+                    tdb.find_derived(&[lib.clone()])?;
+                    let updates_file = std::path::Path::new("crates/lean-abi-gen/updates.txt");
+                    if let Ok(text) = std::fs::read_to_string(updates_file) {
+                        tdb.updates = text
+                            .lines()
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                            .map(String::from)
+                            .collect();
+                    }
+                    let mut with_set: rustc_hash::FxHashSet<String> = Default::default();
+                    if let Ok(text) = std::fs::read_to_string(WITH_USED) {
+                        with_set.extend(
+                            text.lines()
+                                .map(str::trim)
+                                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                                .map(String::from),
+                        );
+                    }
+                    with_set.extend(crate::types_used::withs_in_workspace(
+                        std::path::Path::new("."),
+                    )?);
+                    tdb.keep_withs = Some(with_set);
+                    let mut type_set: rustc_hash::FxHashSet<String> = Default::default();
+                    if let Ok(text) = std::fs::read_to_string(TYPES_USED) {
+                        type_set.extend(
+                            text.lines()
+                                .map(str::trim)
+                                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                                .map(String::from),
+                        );
+                    }
+                    let names = tdb.safe_view_names();
+                    let views_idx = crate::types_used::Views::new(&names);
+                    type_set.extend(crate::types_used::named_in_workspace(
+                        std::path::Path::new("."),
+                        &views_idx,
+                    )?);
+                    tdb.keep_types = Some(type_set);
+                    let _ = tdb.emit_safe_views(&|_: &str| true);
+                    derived_exports(&tdb, &lib, minor, Some(&stage))
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err("derived thread panicked".into()))
+            })
+            .collect()
+    });
+    for r in results {
+        r?;
+    }
+
+    let mut dedup: std::collections::HashMap<(String, String), String> = Default::default();
+    let mut total_reused = 0usize;
+    let mut total_unique = 0usize;
+    for minor in minors {
+        let tag = format!("v{}", minor.minor_str().replace('.', "_"));
+        let stage = abi_out_dir(minor).join("derived-split");
+        let dst_dir = compat_root.join(&tag).join("derived");
+        std::fs::create_dir_all(&dst_dir).map_err(|e| format!("{}: {e}", dst_dir.display()))?;
+        let mut crates_list: Vec<PathBuf> = std::fs::read_dir(&stage)
+            .map_err(|e| format!("{}: {e}", stage.display()))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_dir())
+            .collect();
+        crates_list.sort();
+        for cdir in crates_list {
+            let c = cdir.file_name().unwrap().to_string_lossy().into_owned();
+            let meta_uses = std::fs::read_to_string(cdir.join("_uses.txt"))
+                .map_err(|e| format!("{}: {e}", cdir.display()))?;
+            let meta_rest = std::fs::read_to_string(cdir.join("_rest.rs")).unwrap_or_default();
+            let entries_txt =
+                std::fs::read_to_string(cdir.join("_entries.txt")).unwrap_or_default();
+            let mut mod_files: Vec<PathBuf> = std::fs::read_dir(&cdir)
+                .map_err(|e| format!("{}: {e}", cdir.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| {
+                    p.extension().is_some_and(|e| e == "rs")
+                        && !p.file_name().unwrap().to_string_lossy().starts_with('_')
+                })
+                .collect();
+            mod_files.sort();
+            let mut mods = String::new();
+            for mf in mod_files {
+                let f = mf.file_stem().unwrap().to_string_lossy().into_owned();
+                let body =
+                    std::fs::read_to_string(&mf).map_err(|e| format!("{}: {e}", mf.display()))?;
+                let base_file = PathBuf::from(format!("crates/{c}/src/gen/derived/{f}.rs"));
+                if let Ok(base_text) = std::fs::read_to_string(&base_file)
+                    && base_text == body
+                {
+                    mods.push_str(&format!(
+                        "#[path = \"../../../../{c}/src/gen/derived/{f}.rs\"]\nmod {f};\npub use {f}::*;\n"
+                    ));
+                    total_reused += 1;
+                } else {
+                    let key = (c.clone(), body.clone());
+                    let rel = if let Some(existing) = dedup.get(&key) {
+                        existing.clone()
+                    } else {
+                        let rel = format!("{tag}/{c}/{f}.rs");
+                        let dst = files_root.join(&rel);
+                        std::fs::create_dir_all(dst.parent().unwrap())
+                            .map_err(|e| e.to_string())?;
+                        std::fs::write(&dst, &body)
+                            .map_err(|e| format!("{}: {e}", dst.display()))?;
+                        dedup.insert(key, rel.clone());
+                        total_unique += 1;
+                        rel
+                    };
+                    mods.push_str(&format!(
+                        "#[path = \"../../files/derived/{rel}\"]\nmod {f};\npub use {f}::*;\n"
+                    ));
+                }
+            }
+            let idx = format!(
+                "// Generated by `cargo xtask abi-gen --safe --write-derived-compat` for Lean {}; do not edit (spec 036 FR2).\n{meta_uses}{mods}{meta_rest}",
+                minor.minor_str()
+            );
+            std::fs::write(dst_dir.join(format!("{c}.rs")), idx)
+                .map_err(|e| format!("{}: {e}", dst_dir.display()))?;
+            std::fs::write(dst_dir.join(format!("{c}.entries.txt")), entries_txt)
+                .map_err(|e| format!("{}: {e}", dst_dir.display()))?;
+        }
+        let _ = std::fs::remove_dir_all(&stage);
+    }
+    eprintln!(
+        "abi-gen --safe --write-derived-compat: {total_reused} reused per-module references, {total_unique} unique overlay files under {}",
+        compat_root.display()
+    );
+    Ok(())
+}
+
 fn safe_views(
     sysroot: &std::path::Path,
     minor: slean_version::LeanMinor,
@@ -5346,7 +5523,9 @@ fn safe_views(
         out.display(),
         t0.elapsed().as_secs_f64()
     );
-    derived_exports(&tdb, &lib, minor)?;
+    if !prune_compat {
+        derived_exports(&tdb, &lib, minor, None)?;
+    }
     if !is_default {
         write_abi_stamp(minor, sysroot)?;
     }
@@ -5416,6 +5595,7 @@ fn derived_exports(
     tdb: &TypeDb,
     lib: &std::path::Path,
     minor: slean_version::LeanMinor,
+    stage_split: Option<&std::path::Path>,
 ) -> Result<(), String> {
     let is_default = minor.is_default();
     {
@@ -7246,6 +7426,34 @@ fn derived_exports(
         }
     }
     if !is_default {
+        if let Some(stage_root) = stage_split {
+            for c in derived_crates.iter().map(|s| s.as_str()) {
+                let cdir = stage_root.join(c);
+                std::fs::create_dir_all(&cdir).map_err(|e| format!("{}: {e}", cdir.display()))?;
+                let rt = runtime[c];
+                let files = &code[c];
+                let uses = format!(
+                    "#[allow(unused_imports)]\nuse {rt}::derive_rt::{{Rt, except}};\n#[allow(unused_imports)]\nuse lean_types::derive::{{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson}};\n"
+                );
+                std::fs::write(cdir.join("_uses.txt"), &uses)
+                    .map_err(|e| format!("{}: {e}", cdir.display()))?;
+                let rest = compact_items(files.get("").map(String::as_str).unwrap_or_default());
+                std::fs::write(cdir.join("_rest.rs"), rest)
+                    .map_err(|e| format!("{}: {e}", cdir.display()))?;
+                std::fs::write(cdir.join("_entries.txt"), entries[c].join("\n") + "\n")
+                    .map_err(|e| format!("{}: {e}", cdir.display()))?;
+                for (module, text) in files.iter().filter(|(m, _)| !m.is_empty()) {
+                    let f = derived_file_name(module);
+                    let text = compact_items(text);
+                    let body = format!(
+                        "// Generated by `cargo xtask abi-gen --safe`; do not edit.\n//! The exported functions of `{module}`'s derived instances (spec 002 FR17).\n\n#[allow(unused_imports)]\nuse super::*;\n{uses}{text}"
+                    );
+                    std::fs::write(cdir.join(format!("{f}.rs")), body)
+                        .map_err(|e| format!("{}: {e}", cdir.display()))?;
+                }
+            }
+            return Ok(());
+        }
         let derived_dir = abi_out_dir(minor).join("derived");
         std::fs::create_dir_all(&derived_dir)
             .map_err(|e| format!("{}: {e}", derived_dir.display()))?;
@@ -8506,6 +8714,7 @@ fn derived_free_references(crates: &std::path::Path) -> std::collections::BTreeS
         let p = f.to_string_lossy().replace('\\', "/");
         f.extension().is_some_and(|e| e == "rs")
             && !p.contains("/src/gen/derived/")
+            && !p.contains("/compat/")
             && !p.ends_with("/src/gen/exports.rs")
     }) {
         let Ok(text) = std::fs::read_to_string(f) else {
@@ -8535,7 +8744,10 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
     // (gen/constants.rs, whose callees it closes over in the same run), lean-derive's (gen/derived/,
     // whose compiler-made callees its derived pass translates) and the export blocks.
     for f in files.iter().filter(|f| {
-        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+        f.extension().is_some_and(|e| e == "rs")
+            && !f
+                .components()
+                .any(|c| c.as_os_str() == "gen" || c.as_os_str() == "compat")
     }) {
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;

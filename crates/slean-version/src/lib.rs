@@ -679,6 +679,10 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_33")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod derived = $abi_rel:literal;) => {
+        #[path = concat!("../../slean-version/compat/v4_33/", $abi_rel)]
+        $vis mod derived;
+    };
     ($vis:vis mod lean_globals = $abi_rel:literal;) => {
         $vis mod lean_globals {
             include!(concat!("../../slean-version/compat/v4_33/", $abi_rel));
@@ -693,6 +697,10 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_34")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod derived = $abi_rel:literal;) => {
+        #[path = concat!("../../slean-version/compat/v4_34/", $abi_rel)]
+        $vis mod derived;
+    };
     ($vis:vis mod lean_globals = $abi_rel:literal;) => {
         $vis mod lean_globals {
             include!(concat!("../../slean-version/compat/v4_34/", $abi_rel));
@@ -707,6 +715,10 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_35")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod derived = $abi_rel:literal;) => {
+        #[path = concat!("../../slean-version/compat/v4_35/", $abi_rel)]
+        $vis mod derived;
+    };
     ($vis:vis mod lean_globals = $abi_rel:literal;) => {
         $vis mod lean_globals {
             include!(concat!("../../slean-version/compat/v4_35/", $abi_rel));
@@ -721,6 +733,10 @@ macro_rules! abi_non_default_leaf_mod {
 #[cfg(feature = "lean_4_37")]
 #[macro_export]
 macro_rules! abi_non_default_leaf_mod {
+    ($vis:vis mod derived = $abi_rel:literal;) => {
+        #[path = concat!("../../slean-version/compat/v4_37/", $abi_rel)]
+        $vis mod derived;
+    };
     ($vis:vis mod lean_globals = $abi_rel:literal;) => {
         $vis mod lean_globals {
             include!(concat!("../../slean-version/compat/v4_37/", $abi_rel));
