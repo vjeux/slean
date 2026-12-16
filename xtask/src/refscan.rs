@@ -165,13 +165,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         dirs.sort();
         for d in dirs {
             let p = d.join("ports.txt");
-            let Ok(text) = std::fs::read_to_string(&p) else {
+            // spec 016 FR67: an attributed crate's port list is its attributes and table.
+            let Ok(text) = crate::lean_export::ports_text(&d) else {
                 continue;
             };
             let (kept, n) = drop_stale_marks(&text);
             if n > 0 {
-                std::fs::write(&p, kept).map_err(|e| format!("{}: {e}", p.display()))?;
-                println!("{}: {n} stale mark(s) dropped", p.display());
+                if crate::lean_export::is_attributed(&d) {
+                    crate::lean_export::apply_port_list(&d, &kept)?;
+                } else {
+                    std::fs::write(&p, kept).map_err(|e| format!("{}: {e}", p.display()))?;
+                }
+                println!("{}: {n} stale mark(s) dropped", d.display());
                 total += n;
             }
         }
@@ -1001,7 +1006,9 @@ fn mark_unreferenced(root: &Path, module: &str, names: &[String]) -> Result<(), 
         .map_err(|e| format!("git rev-parse: {e}"))?;
     let commit = String::from_utf8_lossy(&out.stdout).trim().to_string();
     let path = dir.join("ports.txt");
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // spec 016 FR67: an attributed crate's port list is its attributes and table.
+    let text =
+        crate::lean_export::ports_text(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // The lines go above the first generated block (`# ---- …`): the lander's tails guard (spec
     // 004 FR20) bounces a hand line after or inside one, which a regeneration would drop. Marks
     // already below that header are moved up with them.
@@ -1034,7 +1041,11 @@ fn mark_unreferenced(root: &Path, module: &str, names: &[String]) -> Result<(), 
         out.push('\n');
     }
     if out != text {
-        std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+        if crate::lean_export::is_attributed(&dir) {
+            crate::lean_export::apply_port_list(&dir, &out)?;
+        } else {
+            std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
     }
     eprintln!(
         "refscan --mark: {} line(s) added, {} moved above the generated blocks in {}",

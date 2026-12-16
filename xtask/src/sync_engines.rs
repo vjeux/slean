@@ -18,6 +18,8 @@ pub const USAGE: &str = "  sync-engines --to <branch> [--from <ref>] [--dry-run]
 pub const ENGINE_CRATES: &[&str] = &[
     "lean-containers",
     "lean-derive",
+    "lean-export-abi",
+    "lean-layout",
     "lean-obj",
     "lean-obj-macros",
     "slean-build",

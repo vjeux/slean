@@ -122,7 +122,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let dirs = std::fs::read_dir(root.join("crates")).map_err(|e| e.to_string())?;
     for d in dirs.flatten() {
         let path = d.path().join("ports.txt");
-        let Ok(text) = std::fs::read_to_string(&path) else {
+        // spec 016 FR67: an attributed crate's port list is its attributes and table.
+        let Ok(text) = crate::lean_export::ports_text(&d.path()) else {
             continue;
         };
         let name = d.file_name().to_string_lossy().to_string();
@@ -176,7 +177,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             out.push_str(line);
         }
         if changed {
-            std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+            if crate::lean_export::is_attributed(&d.path()) {
+                crate::lean_export::apply_port_list(&d.path(), &out)?;
+            } else {
+                std::fs::write(&path, out).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
         }
     }
     let (mut p, mut q, mut r) = (0, 0, 0);
