@@ -1922,6 +1922,8 @@ StdGen
 String.Pos
 String.Pos.Raw
 String.Slice
+String.Slice.Pattern.ForwardPattern
+String.Slice.Subslice
 Substring.Raw
 Subtype
 Sum

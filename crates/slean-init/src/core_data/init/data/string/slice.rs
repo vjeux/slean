@@ -165,3 +165,28 @@ pub fn slice_inst_ord_lam_0(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
         std::cmp::Ordering::Greater => 2,
     }
 }
+
+/// `String.Slice.subslice! s newStart newEnd` (Init/Data/String/Subslice.lean): the subslice
+/// between the two positions; when `newStart > newEnd`, its panic and `default` (the end position
+/// twice).
+pub fn subslice_bang(
+    s: &Slice,
+    new_start: SlicePos,
+    new_end: SlicePos,
+) -> lean_types::init::data::string::subslice::Subslice {
+    use lean_types::init::data::string::subslice::Subslice;
+    if offset(new_start.as_obj()) <= offset(new_end.as_obj()) {
+        return Subslice::from_obj(
+            lean_obj::Obj::new_ctor(0, [new_start.into_obj(), new_end.into_obj()], 0).finish(),
+        );
+    }
+    let end = pos(bytes(s).len());
+    let default = lean_obj::Obj::new_ctor(0, [end.clone(), end], 0).finish();
+    Subslice::from_obj(lean_obj::lean_h::panic_fn_borrowed(
+        &default,
+        LString::new(
+            "PANIC at String.Slice.subslice! Init.Data.String.Subslice:128:4: Trying to construct \
+             a degenerate subslice",
+        ),
+    ))
+}
