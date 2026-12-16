@@ -4,8 +4,8 @@
 //! same files, messages, streams and exit codes as Lake's.
 //!
 //! A math template pins Mathlib in the new package's manifest with Lake's `updateManifest` unless
-//! `--offline`; until `lake update` is native (FR34), such a command goes to Lake, before anything
-//! is written.
+//! `--offline`: the native `lake update` (FR34; spec 031 FR53: Mathlib's Reservoir requirement),
+//! inside Lean's `main` for a `lakefile.lean`.
 
 use super::cli_args::Invocation;
 use super::config::legal_or_simple_name;
@@ -356,8 +356,11 @@ pub(super) fn run(inv: &mut Invocation, new: bool) -> Result<i32, Delegated> {
     if !rest.is_empty() {
         return Ok(log.error(&format!("unexpected arguments: {}", rest.join(" "))));
     }
-    if tmp.is_math() && !offline {
-        return Err("math template: pins Mathlib with `lake update`".into());
+    // spec 031 FR53: a math template's update (`updateManifest`, the toolchain kept) runs natively,
+    // inside Lean's `main` as the native `lake update` does (its dependencies' `lakefile.lean`s and
+    // post-update hooks are run in process).
+    if tmp.is_math() && !offline && super::offer::loader().is_none() {
+        return Err(super::native::Delegated::in_lean());
     }
     let cwd = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
     let name = if !new && name == "." {
@@ -397,9 +400,32 @@ pub(super) fn run(inv: &mut Invocation, new: bool) -> Result<i32, Delegated> {
         return Ok(log.error(&io_error(&e)));
     }
     Ok(match init_pkg(&dir, &pkg_name, tmp, lang, &log) {
+        Ok(()) if tmp.is_math() && !offline => update_new_package(inv, &dir, &log),
         Ok(()) => 0,
         Err(e) => log.error(&e),
     })
+}
+
+/// spec 031 FR53: `initPkg`'s last step for a math template (`updateManifest {lakeEnv, wsDir :=
+/// dir, updateToolchain := false}`): the new package's dependencies resolved and its manifest
+/// written by the native `lake update` (its post-update hooks run on the same command line),
+/// logged as the `init` command's options say.
+fn update_new_package(inv: &Invocation, dir: &Path, log: &Logger) -> i32 {
+    let dir = dir.display().to_string();
+    let mut up = inv.clone();
+    up.command = Some("update".into());
+    up.args.clear();
+    up.opts.root_dir = Some(dir.clone());
+    up.opts.config_file = None;
+    up.opts.other = vec!["--keep-toolchain".into()];
+    let args: Vec<String> = ["-d", dir.as_str(), "update", "--keep-toolchain"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    match super::update::run(&mut up, &args, false) {
+        Ok(code) => code,
+        Err(d) => log.error(&format!("could not update the new package: {}", d.why())),
+    }
 }
 
 /// An IO error as Lake's `IO.Error.toString` shows it (best effort: the OS's message).

@@ -48,7 +48,8 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       `lake update`, `lake resolve-deps` and `lake translate-config` must run natively as
       Lake's own do; and `lake shake` must report and fix, `lake query` answer, `lake
       self-check` report, and `lake lean`, `query-kind`, `comparator`, `check` and
-      `samply` run as Lake's own do.
+      `samply` run as Lake's own do; and a Reservoir requirement must update as Lake's own
+      does.
       BIN is a
       slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
@@ -3921,6 +3922,154 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lake lean/query-kind/comparator/check/samply natively, as Lake's own (FR52)",
         lb_wrong.is_empty(),
         lb_wrong.join("\n\n"),
+    );
+    // 46. Reservoir requirements natively (spec 031 FR53), against Lake's own, with a mock
+    // Reservoir (`RESERVOIR_API_URL` a `file://` directory `curl` reads: a package whose Git source
+    // is a local repository, Reservoir's 404, a server error, invalid JSON, JSON that is not a package, and a package it has no
+    // file for, `curl`'s failure). `lake update` of a `lakefile.toml` root requiring the package at
+    // a `rev` and at its default branch, of the missing, failing, broken and absent ones, of a
+    // `lakefile.lean` root requiring it `@ git`, and `lake new` with the math templates
+    // (`updateManifest` of Mathlib, here the mock's): each the same exit code, output (the copies'
+    // directory names aside) and manifest.
+    let rsv = scratch.join("reservoir");
+    let _ = std::fs::remove_dir_all(&rsv);
+    let rsv_s = rsv.to_string_lossy().to_string();
+    let mut rsv_wrong = Vec::new();
+    let rsv_git = |dir: &Path, args: &[&str]| -> Result<(), String> {
+        let s = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "init.defaultBranch=master",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_CEILING_DIRECTORIES", &rsv_s)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("git: {e}"))?;
+        if s.success() {
+            Ok(())
+        } else {
+            Err(format!("git {}: {s}", args.join(" ")))
+        }
+    };
+    let rsv_repo = |name: &str, tags: &[&str]| -> Result<PathBuf, String> {
+        let d = rsv.join("repos").join(name);
+        self::write(
+            &d.join("lakefile.toml"),
+            &format!("name = \"{name}\"\n\n[[lean_lib]]\nname = \"Lib{name}\"\n"),
+        )?;
+        self::write(&d.join(format!("Lib{name}.lean")), "def x := 1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        rsv_git(&d, &["init", "-q"])?;
+        rsv_git(&d, &["add", "-A"])?;
+        rsv_git(&d, &["commit", "-qm", "one"])?;
+        for t in tags {
+            rsv_git(&d, &["tag", t])?;
+        }
+        Ok(d)
+    };
+    let dep_repo = rsv_repo("dep", &["v1"])?;
+    let math_repo = rsv_repo("mathlib", &["v4.36.0"])?;
+    let api = rsv.join("api");
+    let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
+        format!(
+            "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}\n",
+            repo.display()
+        )
+    };
+    self::write(
+        &api.join("packages/acme/dep"),
+        &pkg_json("dep", "acme", &dep_repo),
+    )?;
+    self::write(
+        &api.join("packages/leanprover-community/mathlib"),
+        &pkg_json("mathlib", "leanprover-community", &math_repo),
+    )?;
+    self::write(
+        &api.join("packages/acme/missing"),
+        "{\"error\": {\"status\": 404, \"message\": \"not found\"}}\n",
+    )?;
+    self::write(
+        &api.join("packages/acme/failing"),
+        "{\"error\": {\"status\": 500, \"message\": \"internal error\"}}\n",
+    )?;
+    self::write(&api.join("packages/acme/broken"), "not json\n")?;
+    self::write(
+        &api.join("packages/acme/odd"),
+        "{\"data\": {\"name\": \"odd\", \"fullName\": \"acme/odd\", \"sources\": [1]}}\n",
+    )?;
+    let api_url = format!("file://{}", api.display());
+    let toml_req = |name: &str, rev: Option<&str>| -> String {
+        let rev = rev.map_or(String::new(), |r| format!("rev = \"{r}\"\n"));
+        format!("name = \"w\"\n\n[[require]]\nname = \"{name}\"\nscope = \"acme\"\n{rev}")
+    };
+    let rsv_cases: Vec<(&str, &str, String, Vec<&str>)> =
+        vec![
+        ("rev", "lakefile.toml", toml_req("dep", Some("v1")), vec!["update"]),
+        ("default-branch", "lakefile.toml", toml_req("dep", None), vec!["update"]),
+        ("missing", "lakefile.toml", toml_req("missing", Some("v1")), vec!["update"]),
+        ("failing", "lakefile.toml", toml_req("failing", None), vec!["update"]),
+        ("broken", "lakefile.toml", toml_req("broken", None), vec!["update"]),
+        ("odd", "lakefile.toml", toml_req("odd", None), vec!["update"]),
+        ("absent", "lakefile.toml", toml_req("absent", None), vec!["update"]),
+        (
+            "lean-root",
+            "lakefile.lean",
+            "import Lake\nopen Lake DSL\n\npackage w\n\nrequire \"acme\" / \"dep\" @ git \"v1\"\n"
+                .to_string(),
+            vec!["update"],
+        ),
+        ("new-math", "", String::new(), vec!["new", "m", "math"]),
+        ("new-math-toml", "", String::new(), vec!["new", "m", "math.toml"]),
+    ];
+    for (case, cfg_file, cfg, args) in &rsv_cases {
+        let mut seen = Vec::new();
+        for side in ["n", "o"] {
+            let d = rsv.join(case).join(side);
+            std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+            if !cfg_file.is_empty() {
+                self::write(&d.join(cfg_file), cfg)?;
+                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            }
+            let mut env = vec![
+                native_env[0],
+                ("RESERVOIR_API_URL", api_url.as_str()),
+                ("GIT_CEILING_DIRECTORIES", rsv_s.as_str()),
+            ];
+            if side == "o" {
+                env.push(("SLEAN_OFF", "lake-native"));
+            }
+            let r = run_in(&d, &lake, args, &env)?;
+            let ws = if case.starts_with("new") {
+                d.join("m")
+            } else {
+                d.clone()
+            };
+            let manifest =
+                std::fs::read_to_string(ws.join("lake-manifest.json")).unwrap_or_default();
+            let dir = d.to_string_lossy().to_string();
+            let same = |s: &str| s.replace(&dir, "<ws>");
+            seen.push((r.code, same(&r.out), same(&r.err), same(&manifest)));
+        }
+        if seen[0] != seen[1] {
+            rsv_wrong.push(format!(
+                "{case} (lake {}): natively {:?}\nLake's own {:?}",
+                args.join(" "),
+                seen[0],
+                seen[1]
+            ));
+        }
+    }
+    step(
+        46,
+        "Reservoir requirements natively, as Lake's own (FR53)",
+        rsv_wrong.is_empty(),
+        rsv_wrong.join("\n\n"),
     );
     if failures.is_empty() {
         Ok(())

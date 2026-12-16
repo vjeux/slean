@@ -989,6 +989,7 @@ impl D {
         let scope = self
             .try_opt(t, "scope", |d, v| d.string(v))
             .unwrap_or_default();
+        let version = t.get("version").is_some();
         if let Some(ver) = t.get("version") {
             let _ = self.input_ver(ver);
         }
@@ -1014,6 +1015,7 @@ impl D {
             src,
             opts: opts.unwrap_or_default(),
             copy,
+            version,
         })
     }
 

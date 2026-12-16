@@ -12,6 +12,7 @@ use super::config::{Dependency, DependencySrc, PackageConfig};
 use super::hash::Name;
 mod git;
 mod manifest;
+mod reservoir;
 mod toolchain;
 
 use git::{Failed, Log, Repo, filter_url, materialize_git_repo};
@@ -220,52 +221,125 @@ impl Ws<'_> {
                     true,
                 )
             }
-            Some(DependencySrc::Git { url, sub_dir }) => {
-                let remote_url = filter_url(url).unwrap_or_default();
-                let rel_git_dir = join_rel(&self.rel_pkgs_dir, &pretty);
-                let repo = Repo {
-                    dir: PathBuf::from(join_rel(&self.dir.display().to_string(), &rel_git_dir)),
-                };
-                let git_url = self
-                    .url_map
-                    .get(&pretty)
-                    .cloned()
-                    .unwrap_or_else(|| url.clone());
-                materialize_git_repo(&pretty, &repo, &git_url, dep.rev.as_deref(), self.log)?;
-                let Some(rev) = repo.head_revision() else {
-                    return Err(self.error(&format!(
-                        "{}: could not resolve 'HEAD' to a commit; the repository may be corrupt, so you may need to remove it and try again",
-                        repo.dir.display()
-                    )));
-                };
-                let rel_pkg_dir = match sub_dir {
-                    Some(s) => join_rel(&rel_git_dir, s),
-                    None => rel_git_dir,
-                };
-                self.mk_dep(
-                    &pretty,
-                    &rel_pkg_dir,
-                    remote_url,
-                    Entry {
-                        name: dep.name.clone(),
-                        scope: dep.scope.clone(),
-                        inherited,
-                        config_file: "lakefile".into(),
-                        manifest_file: None,
-                        src: EntrySrc::Git {
-                            url: git_url,
-                            rev,
-                            input_rev: dep.rev.clone(),
-                            sub_dir: sub_dir.clone(),
-                        },
-                    },
-                    true,
-                )
-            }
-            None => Err(self.error(&format!(
-                "{pretty}: Reservoir dependencies are left to Lake"
-            ))),
+            Some(DependencySrc::Git { url, sub_dir }) => self.materialize_git(
+                dep,
+                inherited,
+                &pretty,
+                join_rel(&self.rel_pkgs_dir, &pretty),
+                url,
+                filter_url(url).unwrap_or_default(),
+                dep.rev.clone(),
+                sub_dir.clone(),
+            ),
+            None => self.materialize_reservoir(dep, inherited, &pretty),
         }
+    }
+
+    /// spec 031 FR53: `Dependency.materialize` of a requirement with no source: the package
+    /// Reservoir knows under the requirement's scope and name, cloned from its Git source into the
+    /// packages directory under Reservoir's name, at the requirement's `rev` (`InputVer.git`), else
+    /// (`InputVer.none`) the source's default branch. A `version` range is Lake's.
+    fn materialize_reservoir(
+        &self,
+        dep: &Dependency,
+        inherited: bool,
+        pretty: &str,
+    ) -> Result<MatDep, Failed> {
+        if dep.scope.is_empty() {
+            return Err(self.error(&format!(
+                "{pretty}: ill-formed dependency: dependency is missing a source and is missing a scope for Reservoir"
+            )));
+        }
+        let full = format!("{}/{pretty}", dep.scope);
+        if dep.version {
+            return Err(self.error(&format!(
+                "{full}: a version range is resolved by Lake, not slean's native update"
+            )));
+        }
+        let pkg = match reservoir::fetch_pkg(&dep.scope, pretty, self.log) {
+            Ok(Some(p)) => p,
+            Ok(None) => {
+                return Err(self.error(&pkg_not_indexed(&full, pretty, dep.rev.as_deref())));
+            }
+            Err(Failed) => {
+                return Err(self.error(&format!(
+                    "{full}: could not materialize package: this may be a transient error or a bug in Lake or Reservoir"
+                )));
+            }
+        };
+        let Some(src) = pkg.git_src.clone() else {
+            return Err(self.error(&format!(
+                "{}: Git source not found on Reservoir",
+                pkg.full_name
+            )));
+        };
+        let rev = dep.rev.clone().or_else(|| src.default_branch.clone());
+        self.materialize_git(
+            dep,
+            inherited,
+            &pkg.full_name,
+            join_rel(&self.rel_pkgs_dir, &pkg.name),
+            &src.url,
+            src.github_url.clone().unwrap_or_default(),
+            rev,
+            src.sub_dir.clone(),
+        )
+    }
+
+    /// `materializeGit name relPkgDir gitUrl remoteUrl inputRev? subDir?` (`Dependency.materialize`'s
+    /// helper): the repository cloned or updated at the input revision (the URL `LAKE_PKG_URL_MAP`
+    /// maps the dependency to, else `git_url`), then its entry at the revision checked out.
+    #[allow(clippy::too_many_arguments)]
+    fn materialize_git(
+        &self,
+        dep: &Dependency,
+        inherited: bool,
+        name: &str,
+        rel_git_dir: String,
+        git_url: &str,
+        remote_url: String,
+        input_rev: Option<String>,
+        sub_dir: Option<String>,
+    ) -> Result<MatDep, Failed> {
+        let pretty = super::workspace::display_unescaped(&dep.name);
+        let repo = Repo {
+            dir: PathBuf::from(join_rel(&self.dir.display().to_string(), &rel_git_dir)),
+        };
+        let git_url = self
+            .url_map
+            .get(&pretty)
+            .cloned()
+            .unwrap_or_else(|| git_url.to_string());
+        materialize_git_repo(name, &repo, &git_url, input_rev.as_deref(), self.log)?;
+        let Some(rev) = repo.head_revision() else {
+            return Err(self.error(&format!(
+                "{}: could not resolve 'HEAD' to a commit; the repository may be corrupt, so you may need to remove it and try again",
+                repo.dir.display()
+            )));
+        };
+        let rel_pkg_dir = match &sub_dir {
+            Some(s) => join_rel(&rel_git_dir, s),
+            None => rel_git_dir,
+        };
+        self.mk_dep(
+            name,
+            &rel_pkg_dir,
+            remote_url,
+            Entry {
+                name: dep.name.clone(),
+                scope: dep.scope.clone(),
+                inherited,
+                config_file: "lakefile".into(),
+                manifest_file: None,
+                src: EntrySrc::Git {
+                    url: git_url,
+                    rev,
+                    input_rev,
+                    sub_dir,
+                },
+            },
+            true,
+        )
     }
 
     /// `PackageEntry.materialize`.
@@ -867,8 +941,9 @@ pub(super) fn run(
             std::fs::read_to_string(dir.join("lakefile.toml")).map_err(|_| "lakefile.toml")?;
         let config = super::toml::decode::load_toml_config(&text, "lakefile.toml")
             .map_err(|_| "lakefile.toml errors")?;
-        if config.requires.iter().any(|d| d.src.is_none()) {
-            return Err("a Reservoir requirement".into());
+        // spec 031 FR53: a Reservoir requirement's `version` range is Lake's.
+        if config.requires.iter().any(|d| d.src.is_none() && d.version) {
+            return Err("a Reservoir version range".into());
         }
         Some(config)
     } else {
@@ -920,8 +995,8 @@ pub(super) fn run(
                 return Err("the root's description".into());
             };
             // (Its load is cached: Lake's own loads it again silently.)
-            if c.requires.iter().any(|d| d.src.is_none()) {
-                return Err("a Reservoir requirement".into());
+            if c.requires.iter().any(|d| d.src.is_none() && d.version) {
+                return Err("a Reservoir version range".into());
             }
             (c, hooks, "lakefile.lean")
         }
@@ -1047,4 +1122,23 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// `pkgNotIndexed dep` (Lake/Load/Materialize.lean): a requirement Reservoir does not know, with
+/// the Git source to add instead (its `rev`, an `InputVer.git`, kept).
+fn pkg_not_indexed(full: &str, pretty: &str, rev: Option<&str>) -> String {
+    let scope = full
+        .strip_suffix(pretty)
+        .and_then(|s| s.strip_suffix('/'))
+        .unwrap_or(full);
+    let (lean_ver, toml_ver) = match rev {
+        None => (String::new(), String::new()),
+        Some(r) => {
+            let q = super::lean_json_parse::quote(r);
+            (format!(" @ {q}"), format!("\n    rev = {q}"))
+        }
+    };
+    format!(
+        "{full}: package not found on Reservoir.\n\n  If the package is on GitHub, you can add a Git source. For example:\n\n    require ...\n      from git \"https://github.com/{scope}/{pretty}\"{lean_ver}\n\n  or, if using TOML:\n\n    [[require]]\n    git = \"https://github.com/{scope}/{pretty}\"{toml_ver}\n    ...\n"
+    )
 }

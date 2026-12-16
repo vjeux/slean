@@ -46,6 +46,7 @@ pub mod hash;
 pub mod header;
 pub mod init;
 pub mod lean_json;
+pub mod lean_json_parse;
 pub mod mangle;
 pub mod native;
 pub mod offer;

@@ -158,7 +158,7 @@ pub fn uri_encode(s: &str) -> String {
 
 /// `Lake.Env.reservoirApiUrl`: `RESERVOIR_API_URL`, else `RESERVOIR_API_BASE_URL` (default
 /// `https://reservoir.lean-lang.org/api`) with `/v1`, a trailing `/` dropped (`normalizeUrl`).
-fn reservoir_api_url() -> String {
+pub(crate) fn reservoir_api_url() -> String {
     let get = |var: &str| {
         std::env::var(var)
             .ok()
@@ -193,7 +193,7 @@ pub fn barrel_url(p: &Package, toolchain: &str) -> Result<String, String> {
 }
 
 /// `Reservoir.lakeHeaders`.
-const RESERVOIR_HEADERS: [&str; 2] = [
+pub(crate) const RESERVOIR_HEADERS: [&str; 2] = [
     "X-Reservoir-Api-Version:1.0.0",
     "X-Lake-Registry-Api-Version:0.1.0",
 ];

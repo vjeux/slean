@@ -64,6 +64,11 @@ pub(super) struct Delegated {
 }
 
 impl Delegated {
+    /// Why the invocation is not run natively.
+    pub(super) fn why(&self) -> &str {
+        &self.why
+    }
+
     /// The loader is needed, and it runs only inside Lean's `main`.
     pub(super) fn in_lean() -> Delegated {
         Delegated {
