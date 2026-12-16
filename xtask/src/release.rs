@@ -830,6 +830,20 @@ fn build(args: &Args) -> Result<(), String> {
             wrote.join(", ")
         );
     }
+    // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
+    // and its executables' manifest library built from Lean's sources, not the stock copy's.
+    if platform == Platform::Windows && tag.lean == LEAN_VERSION {
+        let mingw = crate::release_src::llvm_mingw()?;
+        let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
+        eprintln!(
+            "release: the C toolchain, {n} files, from {} (pinned)",
+            crate::release_src::LLVM_MINGW.root
+        );
+        if cfg!(windows) {
+            crate::release_src::build_manifest_lib(&stage, &lean_source, &mingw)?;
+            eprintln!("release: lib/lean/libleanmanifest.a built from Lean's src/shell");
+        }
+    }
     // spec 035 FR4, DEC-9: a toolchain whose library slean built from Lean's sources
     // (`xtask slean --library-from-source`) gives the release its core, every module's `.slean`
     // and `.ilean`, in place of the stock copy's.

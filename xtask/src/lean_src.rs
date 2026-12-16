@@ -136,6 +136,7 @@ pub fn is_verified(dir: &Path, expected_sha256: &str) -> bool {
         && dir.join("src/lake/Lake.lean").is_file()
         // spec 035 FR4: an extraction from before the release files were extracted too is extracted again.
         && dir.join("src/lean.mk.in").is_file()
+        && dir.join("src/shell/manifest.rc").is_file()
 }
 
 /// Whether a relative path inside the Lean repository should be extracted for zero-elan builds
@@ -166,6 +167,9 @@ fn wanted_rel(rel: &Path) -> bool {
         || s == "src/lean.mk.in"
         || s == "src/bin"
         || s == "src/bin/leanmake"
+        || s == "src/shell"
+        || s == "src/shell/manifest.rc"
+        || s == "src/shell/app.manifest"
         || (s.starts_with("src/") && s.ends_with(".md"))
 }
 
@@ -429,6 +433,11 @@ mod tests {
                     "lean4-4.36.0/LICENSES",
                     tar::EntryType::Regular,
                     b"third parties\n",
+                ),
+                (
+                    "lean4-4.36.0/src/shell/manifest.rc",
+                    tar::EntryType::Regular,
+                    b"1 24 \"app.manifest\"",
                 ),
             ],
         );

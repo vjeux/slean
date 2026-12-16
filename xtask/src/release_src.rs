@@ -313,7 +313,8 @@ pub fn third_party(lean: &str, platform: Platform) -> Result<[Placed; 2], String
 
 /// `asset`'s member, from its archive fetched (with curl) and verified into `cache`, or found
 /// there verified; extracted with `tar` (which reads zip archives too on macOS and Windows).
-fn fetch(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
+/// `asset`'s archive, fetched (with curl) and verified into `cache`, or found there verified.
+fn fetch_archive(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
     let dir = cache.join(asset.sha256);
     let name = asset.url.rsplit('/').next().unwrap_or("asset");
     let archive = dir.join(name);
@@ -336,27 +337,54 @@ fn fetch(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
         }
         std::fs::rename(&part, &archive).map_err(|e| format!("{}: {e}", archive.display()))?;
     }
-    let out = dir.join("x");
+    Ok(archive)
+}
+
+/// `asset`'s member, from its archive ([`fetch_archive`]) extracted beside it: a zip with
+/// [`extract_zip`], a tarball with `tar`.
+fn fetch(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
+    let archive = fetch_archive(asset, cache)?;
+    let out = archive.with_file_name("x");
     let member = out.join(asset.member);
     if !member.is_file() {
-        std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-        let st = std::process::Command::new("tar")
-            .arg("-xf")
-            .arg(&archive)
-            .arg("-C")
-            .arg(&out)
-            .arg(asset.member)
-            .status()
-            .map_err(|e| format!("tar: {e}"))?;
-        if !st.success() || !member.is_file() {
+        if asset.url.ends_with(".zip") {
+            extract_zip(&archive, &out, &[asset.member.to_string()])?;
+        } else {
+            std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+            let st = std::process::Command::new("tar")
+                .arg("-xf")
+                .arg(&archive)
+                .arg("-C")
+                .arg(&out)
+                .arg(asset.member)
+                .status()
+                .map_err(|e| format!("tar: {e}"))?;
+            if !st.success() {
+                return Err(format!(
+                    "tar -xf {} {}: {st}",
+                    archive.display(),
+                    asset.member
+                ));
+            }
+        }
+        if !member.is_file() {
             return Err(format!(
-                "tar -xf {} {}: {st}",
+                "{}: no {} (spec 035 FR4)",
                 archive.display(),
                 asset.member
             ));
         }
     }
     Ok(member)
+}
+
+/// Where the pinned assets of other projects are kept: `~/.cache/slean/release-deps` (`HOME`, or on
+/// Windows `USERPROFILE` when no `HOME` is set).
+fn deps_cache() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .ok_or("neither HOME nor USERPROFILE is set")?;
+    Ok(PathBuf::from(home).join(".cache/slean/release-deps"))
 }
 
 /// spec 035 FR4, DEC-9: writes into `stage` what a release of Lean `lean` on `platform` takes from
@@ -367,8 +395,7 @@ pub fn install_third_party(
     lean: &str,
     platform: Platform,
 ) -> Result<Vec<&'static str>, String> {
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let cache = PathBuf::from(home).join(".cache/slean/release-deps");
+    let cache = deps_cache()?;
     let mut wrote = Vec::new();
     for p in third_party(lean, platform)? {
         let from = fetch(&p.asset, &cache)?;
@@ -387,9 +414,376 @@ pub fn install_third_party(
     Ok(wrote)
 }
 
+/// spec 035 FR4, FR11, DEC-9: LLVM-MinGW's UCRT release for x86_64 (mstorsjo/llvm-mingw, LLVM
+/// 23.1.7), pinned: the C compiler, linker and archiver a Windows release bundles, the MinGW-w64 C
+/// runtime and import libraries they link with, and clang's headers and builtins, in place of the
+/// stock toolchain's (which Lean's build takes from leanprover/lean-llvm and MSYS2's clang64).
+pub struct Bundle {
+    pub url: &'static str,
+    pub sha256: &'static str,
+    /// The archive's top-level directory.
+    pub root: &'static str,
+}
+
+pub const LLVM_MINGW: Bundle = Bundle {
+    url: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip",
+    sha256: "89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158",
+    root: "llvm-mingw-20261202-ucrt-x86_64",
+};
+
+/// LLVM-MinGW's binaries a Windows release carries (`from`, `to`): the driver, linker and archiver
+/// and the DLLs they load (their import tables: libc++, libclang-cpp, libLLVM-23, libunwind).
+const MINGW_BIN: [(&str, &str); 7] = [
+    ("bin/clang-23.exe", "bin/clang.exe"),
+    ("bin/ld.lld.exe", "bin/ld.lld.exe"),
+    ("bin/llvm-ar.exe", "bin/llvm-ar.exe"),
+    ("bin/libc++.dll", "bin/libc++.dll"),
+    ("bin/libclang-cpp.dll", "bin/libclang-cpp.dll"),
+    ("bin/libLLVM-23.dll", "bin/libLLVM-23.dll"),
+    ("bin/libunwind.dll", "bin/libunwind.dll"),
+];
+
+/// LLVM-MinGW's `x86_64-w64-mingw32/lib` files a Windows release carries in `lib`, where leanc's
+/// `--sysroot ROOT -L ROOT/lib` finds them: the C runtime's objects and every library slean's link
+/// lines name or MinGW's driver adds (the stock release's, without GMP, libuv and OpenSSL, which
+/// slean links none of, and with `libntdll.a` and `libsynchronization.a`, FR11).
+const MINGW_LIBS: [&str; 31] = [
+    "crt2.o",
+    "crtbegin.o",
+    "crtend.o",
+    "dllcrt2.o",
+    "libadvapi32.a",
+    "libbcrypt.a",
+    "libc++.a",
+    "libc++abi.a",
+    "libcrypt32.a",
+    "libdbghelp.a",
+    "libgdi32.a",
+    "libicu.a",
+    "libiphlpapi.a",
+    "libkernel32.a",
+    "libm.a",
+    "libmingw32.a",
+    "libmingwex.a",
+    "libmoldname.a",
+    "libmsvcrt.a",
+    "libntdll.a",
+    "libole32.a",
+    "libpsapi.a",
+    "libpthread.a",
+    "libpthread.dll.a",
+    "libshell32.a",
+    "libsynchronization.a",
+    "libucrtbase.a",
+    "libunwind.a",
+    "libuser32.a",
+    "libuserenv.a",
+    "libws2_32.a",
+];
+
+/// clang's compiler-rt builtins, where clang looks for them beside its `bin`.
+const MINGW_BUILTINS: &str = "lib/clang/23/lib/windows/libclang_rt.builtins-x86_64.a";
+
+/// clang's headers `lean.h` includes (Lean's `script/prepare-llvm-mingw.sh`:
+/// `{std*,__std*,limits,float,__float*}.h`), found in this directory of LLVM-MinGW.
+const MINGW_HEADERS: &str = "lib/clang/23/include";
+
+/// `include/clang/windows.h`: the one Windows declaration `lean.h` needs, as Lean's
+/// `script/prepare-llvm-mingw.sh` writes it (Lean v4.36.0, Apache 2.0).
+const WINDOWS_H: &str = "
+// https://docs.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-seterrormode
+#define SEM_FAILCRITICALERRORS 0x0001
+__declspec(dllimport) __stdcall unsigned int SetErrorMode(unsigned int uMode);
+// https://docs.microsoft.com/en-us/windows/console/setconsoleoutputcp
+#define CP_UTF8 65001
+__declspec(dllimport) __stdcall int SetConsoleOutputCP(unsigned int wCodePageID);
+";
+
+/// The tools of LLVM-MinGW a Windows release build runs and does not ship (the manifest library's
+/// resource compiler).
+const MINGW_BUILD_TOOLS: [&str; 2] = ["bin/llvm-windres.exe", "bin/llvm-rc.exe"];
+
+/// Whether `name` is one of the headers Lean's script copies from clang's.
+fn wanted_header(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".h") else {
+        return false;
+    };
+    stem.starts_with("std")
+        || stem.starts_with("__std")
+        || stem == "limits"
+        || stem == "float"
+        || stem.starts_with("__float")
+}
+
+/// spec 035 FR4, FR11, DEC-9: a Windows `stage`'s C toolchain from LLVM-MinGW, extracted at `root`
+/// (its top-level directory): what a stock copy bundled is removed (the compiler, linker,
+/// archiver and their DLLs, zlib, every file of `lib` itself, clang's headers and runtime, and the
+/// third-party tools stock Lean bundles) and LLVM-MinGW's files go in its place. Returns how many
+/// files were written.
+pub fn layout_llvm_mingw(root: &Path, stage: &Path) -> Result<usize, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    for b in [
+        "clang.exe",
+        "ld.lld.exe",
+        "lld.exe",
+        "llvm-ar.exe",
+        "libc++.dll",
+        "libclang-cpp.dll",
+        "libLLVM-23.dll",
+        "zlib1.dll",
+        "lean4lean.exe",
+        "nanoda_bin.exe",
+        "con-leche.exe",
+        "con-ron.exe",
+        "leanchecker-paranoid.exe",
+    ] {
+        let p = stage.join("bin").join(b);
+        if p.symlink_metadata().is_ok() {
+            std::fs::remove_file(&p).map_err(|e| io(&p, e))?;
+        }
+    }
+    for d in ["include/clang", "lib/clang"] {
+        let p = stage.join(d);
+        if p.exists() {
+            std::fs::remove_dir_all(&p).map_err(|e| io(&p, e))?;
+        }
+    }
+    let lib = stage.join("lib");
+    if lib.is_dir() {
+        for e in std::fs::read_dir(&lib).map_err(|e| io(&lib, e))? {
+            let p = e.map_err(|e| io(&lib, e))?.path();
+            if !p.is_dir() {
+                std::fs::remove_file(&p).map_err(|e| io(&p, e))?;
+            }
+        }
+    }
+    let mut written = 0;
+    for (from, to) in MINGW_BIN {
+        copy(&root.join(from), &stage.join(to))?;
+        written += 1;
+    }
+    for l in MINGW_LIBS {
+        copy(
+            &root.join("x86_64-w64-mingw32/lib").join(l),
+            &stage.join("lib").join(l),
+        )?;
+        written += 1;
+    }
+    copy(&root.join(MINGW_BUILTINS), &stage.join(MINGW_BUILTINS))?;
+    written += 1;
+    let headers = root.join(MINGW_HEADERS);
+    let mut names: Vec<String> = std::fs::read_dir(&headers)
+        .map_err(|e| io(&headers, e))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_file())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| wanted_header(n))
+        .collect();
+    names.sort();
+    if !names.iter().any(|n| n == "stdint.h") {
+        return Err(format!(
+            "{}: no stdint.h (spec 035 FR11)",
+            headers.display()
+        ));
+    }
+    for n in &names {
+        copy(&headers.join(n), &stage.join("include/clang").join(n))?;
+        written += 1;
+    }
+    write(&stage.join("include/clang/windows.h"), WINDOWS_H)?;
+    Ok(written + 1)
+}
+
+/// Extracts `members` (paths in the archive; a directory's whole contents) of the zip `archive`
+/// into `out`: with Windows' own `tar` (bsdtar, which reads zip; not a POSIX shell's GNU tar), or
+/// `unzip` elsewhere.
+fn extract_zip(archive: &Path, out: &Path, members: &[String]) -> Result<(), String> {
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut cmd = if cfg!(windows) {
+        let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+        let mut c = std::process::Command::new(format!(r"{sys}\System32\tar.exe"));
+        c.arg("-xf").arg(archive).arg("-C").arg(out).args(members);
+        c
+    } else {
+        let mut c = std::process::Command::new("unzip");
+        c.args(["-q", "-o"]).arg(archive);
+        // A member whose last component has no extension is a directory: its contents.
+        c.args(members.iter().map(|m| {
+            if m.rsplit('/').next().is_some_and(|last| last.contains('.')) {
+                m.clone()
+            } else {
+                format!("{m}/*")
+            }
+        }));
+        c.arg("-d").arg(out);
+        c
+    };
+    let st = cmd
+        .status()
+        .map_err(|e| format!("extracting {}: {e}", archive.display()))?;
+    if !st.success() {
+        return Err(format!("extracting {}: {st}", archive.display()));
+    }
+    Ok(())
+}
+
+/// spec 035 FR4, FR11, DEC-9: LLVM-MinGW fetched (pinned, cached under
+/// `~/.cache/slean/release-deps`) and extracted; returns its top-level directory.
+pub fn llvm_mingw() -> Result<PathBuf, String> {
+    let cache = deps_cache()?;
+    let b = &LLVM_MINGW;
+    let asset = Asset {
+        url: b.url,
+        sha256: b.sha256,
+        member: "",
+    };
+    let archive = fetch_archive(&asset, &cache)?;
+    let out = archive.with_extension("x");
+    let root = out.join(b.root);
+    if !root.join(MINGW_BUILTINS).is_file() {
+        let mut members: Vec<String> = MINGW_BIN
+            .iter()
+            .map(|(f, _)| f.to_string())
+            .chain(MINGW_BUILD_TOOLS.iter().map(|f| f.to_string()))
+            .chain(
+                MINGW_LIBS
+                    .iter()
+                    .map(|l| format!("x86_64-w64-mingw32/lib/{l}")),
+            )
+            .chain([MINGW_BUILTINS.to_string(), MINGW_HEADERS.to_string()])
+            .collect();
+        for m in members.iter_mut() {
+            *m = format!("{}/{m}", b.root);
+        }
+        extract_zip(&archive, &out, &members)?;
+    }
+    Ok(root)
+}
+
+/// spec 035 FR11, DEC-9: `lib/lean/libleanmanifest.a`, the manifest resource every Windows
+/// executable leanc links gets (its UTF-8 code page), built as Lean's build does from its sources
+/// (`src/shell/manifest.rc`, `app.manifest`) with LLVM-MinGW's resource compiler and archiver, in
+/// place of a stock copy's.
+pub fn build_manifest_lib(stage: &Path, lean_source: &Path, mingw: &Path) -> Result<(), String> {
+    let shell = lean_source.join("src/shell");
+    let tmp = stage.with_extension("manifest");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let obj = tmp.join("manifest.o");
+    let run = |exe: &Path, args: &[&std::ffi::OsStr], cwd: &Path| -> Result<(), String> {
+        let st = std::process::Command::new(exe)
+            .args(args)
+            .current_dir(cwd)
+            .status()
+            .map_err(|e| format!("{}: {e}", exe.display()))?;
+        if st.success() {
+            Ok(())
+        } else {
+            Err(format!("{}: {st}", exe.display()))
+        }
+    };
+    run(
+        &mingw.join("bin/llvm-windres.exe"),
+        &[
+            "--no-preprocess".as_ref(),
+            "--target=x86_64-w64-mingw32".as_ref(),
+            "-O".as_ref(),
+            "coff".as_ref(),
+            "-i".as_ref(),
+            "manifest.rc".as_ref(),
+            "-o".as_ref(),
+            obj.as_os_str(),
+        ],
+        &shell,
+    )?;
+    let lib = stage.join("lib/lean/libleanmanifest.a");
+    let _ = std::fs::remove_file(&lib);
+    run(
+        &mingw.join("bin/llvm-ar.exe"),
+        &["rcs".as_ref(), lib.as_os_str(), obj.as_os_str()],
+        &tmp,
+    )?;
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain is LLVM-MinGW's: its driver (as
+    /// `clang.exe`), linker, archiver and their DLLs, the C runtime's objects and the libraries in
+    /// `lib`, clang's builtins and the headers Lean's script picks (no others), and Lean's
+    /// `windows.h`. The stock copy's compiler, lld, zlib, every file of `lib` itself, clang's old
+    /// headers and the third-party tools go; slean's tools, `lib/lean` and `include/lean` stay.
+    #[test]
+    fn a_windows_release_takes_its_c_toolchain_from_llvm_mingw() {
+        let base = std::env::temp_dir().join(format!("slean-mingw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (root, stage) = (base.join("llvm-mingw"), base.join("stage"));
+        for (from, _) in MINGW_BIN {
+            write(&root.join(from), from).unwrap();
+        }
+        for l in MINGW_LIBS {
+            write(&root.join("x86_64-w64-mingw32/lib").join(l), l).unwrap();
+        }
+        write(&root.join(MINGW_BUILTINS), "builtins").unwrap();
+        for h in [
+            "stdint.h",
+            "stddef.h",
+            "__stddef_size_t.h",
+            "limits.h",
+            "float.h",
+            "__float_float.h",
+            "immintrin.h",
+            "arm_neon.h",
+        ] {
+            write(&root.join(MINGW_HEADERS).join(h), h).unwrap();
+        }
+        for f in [
+            "bin/clang.exe",
+            "bin/lld.exe",
+            "bin/zlib1.dll",
+            "bin/lean4lean.exe",
+            "bin/lean.exe",
+            "lib/libgmp.a",
+            "lib/libkernel32.a",
+            "lib/lean/libInit.a",
+            "include/clang/old.h",
+            "include/lean/lean.h",
+        ] {
+            write(&stage.join(f), "stock").unwrap();
+        }
+        let n = layout_llvm_mingw(&root, &stage).unwrap();
+        assert_eq!(n, MINGW_BIN.len() + MINGW_LIBS.len() + 1 + 6 + 1);
+        let read = |f: &str| std::fs::read_to_string(stage.join(f)).ok();
+        assert_eq!(read("bin/clang.exe").as_deref(), Some("bin/clang-23.exe"));
+        assert_eq!(read("lib/libkernel32.a").as_deref(), Some("libkernel32.a"));
+        assert_eq!(read("lib/libntdll.a").as_deref(), Some("libntdll.a"));
+        assert_eq!(read(MINGW_BUILTINS).as_deref(), Some("builtins"));
+        assert_eq!(
+            read("include/clang/__float_float.h").as_deref(),
+            Some("__float_float.h")
+        );
+        assert_eq!(read("include/clang/windows.h").as_deref(), Some(WINDOWS_H));
+        for gone in [
+            "bin/lld.exe",
+            "bin/zlib1.dll",
+            "bin/lean4lean.exe",
+            "lib/libgmp.a",
+            "include/clang/old.h",
+            "include/clang/immintrin.h",
+            "include/clang/arm_neon.h",
+        ] {
+            assert!(read(gone).is_none(), "{gone}");
+        }
+        for kept in ["bin/lean.exe", "lib/lean/libInit.a", "include/lean/lean.h"] {
+            assert_eq!(read(kept).as_deref(), Some("stock"), "{kept}");
+        }
+        std::fs::remove_file(root.join(MINGW_HEADERS).join("stdint.h")).unwrap();
+        assert!(layout_llvm_mingw(&root, &stage).is_err(), "no stdint.h");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// spec 035 FR4, DEC-9: the upstream assets a v4.36.0 release carries are the ones Lean's own
     /// build downloads (leantar v0.1.20 for each platform, mimalloc v3.4.5's header), pinned; the
