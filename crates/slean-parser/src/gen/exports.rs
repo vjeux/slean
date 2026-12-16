@@ -13,13 +13,8 @@ lean_obj::export! {
         Lean_DocString_Types: runtime_initialize_Lean_DocString_Types, initialize_Lean_DocString_Types;
         Lean_DocString_DeferredCheck: runtime_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
         Init_Data_String_Extra: runtime_initialize_Init_Data_String_Extra, initialize_Init_Data_String_Extra;
-        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
-        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
-        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Lean_PrivateName: runtime_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     ];
-    phases runtime [runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Omega, runtime_initialize_Lean_PrivateName] meta [];
+    phases runtime [runtime_initialize_Lean_DeclarationRange, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Init_Data_String_Extra] meta [];
     forward [
     ];
     aliases [];
@@ -392,11 +387,9 @@ lean_obj::export! {
     imports [
         Lean_PrettyPrinter_Formatter: runtime_initialize_Lean_PrettyPrinter_Formatter, initialize_Lean_PrettyPrinter_Formatter;
         Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
-        Init_Data_Range_Polymorphic_GetElemTactic: runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic, initialize_Init_Data_Range_Polymorphic_GetElemTactic;
         Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
     ];
-    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Data_Range_Polymorphic_GetElemTactic];
+    phases runtime [runtime_initialize_Lean_PrettyPrinter_Formatter, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [runtime_initialize_Init_Core, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_RCases, runtime_initialize_Init_Data_Bool, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Init_Data_ToString_Extra, runtime_initialize_Init_Data_Range_Basic];
     forward [
     ];
     aliases [];
@@ -462,13 +455,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_DocString_Links, meta_initialize_Lean_DocString_Links, initialize_Lean_DocString_Links;
     imports [
         Lean_Syntax: runtime_initialize_Lean_Syntax, initialize_Lean_Syntax;
-        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
-        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
     ];
-    phases runtime [runtime_initialize_Lean_Syntax, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_While, runtime_initialize_Init_Data_String_Length] meta [];
+    phases runtime [runtime_initialize_Lean_Syntax] meta [];
     forward [
     ];
     aliases [];
@@ -510,13 +498,8 @@ lean_obj::export! {
         Lean_DocString_Types: runtime_initialize_Lean_DocString_Types, initialize_Lean_DocString_Types;
         Lean_DocString_Extension: runtime_initialize_Lean_DocString_Extension, initialize_Lean_DocString_Extension;
         Lean_CoreM: runtime_initialize_Lean_CoreM, initialize_Lean_CoreM;
-        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
-        Init_Data_String_Search: runtime_initialize_Init_Data_String_Search, initialize_Init_Data_String_Search;
-        Init_Data_String_Length: runtime_initialize_Init_Data_String_Length, initialize_Init_Data_String_Length;
-        Init_Data_ToString_Macro: runtime_initialize_Init_Data_ToString_Macro, initialize_Init_Data_ToString_Macro;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
     ];
-    phases runtime [runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_CoreM, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Length, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_While] meta [];
+    phases runtime [runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_CoreM] meta [];
     forward [
     ];
     aliases [];
@@ -723,11 +706,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_DocString_Parser, meta_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
     imports [
         Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
-        Init_Data_String_Csimp: runtime_initialize_Init_Data_String_Csimp, initialize_Init_Data_String_Csimp;
     ];
-    phases runtime [runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Init_While, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_String_Csimp] meta [];
+    phases runtime [runtime_initialize_Lean_DocString_Syntax] meta [];
     forward [
     ];
     aliases [];
@@ -1462,9 +1442,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_DocString_Syntax, meta_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
     imports [
         Lean_Parser_Term_Basic: runtime_initialize_Lean_Parser_Term_Basic, initialize_Lean_Parser_Term_Basic;
-        Lean_DocString_Types: runtime_initialize_Lean_DocString_Types, initialize_Lean_DocString_Types;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Term_Basic, runtime_initialize_Lean_DocString_Types] meta [runtime_initialize_Lean_Parser_Term_Basic];
+    phases runtime [runtime_initialize_Lean_Parser_Term_Basic] meta [runtime_initialize_Lean_Parser_Term_Basic];
     forward [
     ];
     aliases [];
@@ -3773,10 +3752,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Parser_Module, meta_initialize_Lean_Parser_Module, initialize_Lean_Parser_Module;
     imports [
         Lean_Parser_Module_Syntax: runtime_initialize_Lean_Parser_Module_Syntax, initialize_Lean_Parser_Module_Syntax;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-        Lean_Parser_Extra: runtime_initialize_Lean_Parser_Extra, initialize_Lean_Parser_Extra;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Module_Syntax, runtime_initialize_Init_While] meta [runtime_initialize_Lean_Parser_Module_Syntax, runtime_initialize_Lean_Parser_Extra];
+    phases runtime [runtime_initialize_Lean_Parser_Module_Syntax] meta [runtime_initialize_Lean_Parser_Module_Syntax];
     forward [
     ];
     aliases [];
@@ -3928,9 +3905,8 @@ lean_obj::export! {
     imports [
         Lean_Data_Trie: runtime_initialize_Lean_Data_Trie, initialize_Lean_Data_Trie;
         Lean_DocString_Extension: runtime_initialize_Lean_DocString_Extension, initialize_Lean_DocString_Extension;
-        Init_Data_String_OrderInstances: runtime_initialize_Init_Data_String_OrderInstances, initialize_Init_Data_String_OrderInstances;
     ];
-    phases runtime [runtime_initialize_Lean_Data_Trie, runtime_initialize_Lean_DocString_Extension, runtime_initialize_Init_Data_String_OrderInstances] meta [];
+    phases runtime [runtime_initialize_Lean_Data_Trie, runtime_initialize_Lean_DocString_Extension] meta [];
     forward [
     ];
     aliases [];

@@ -10,9 +10,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_AuxRecursor, meta_initialize_Lean_AuxRecursor, initialize_Lean_AuxRecursor;
     imports [
         Lean_EnvExtension: runtime_initialize_Lean_EnvExtension, initialize_Lean_EnvExtension;
-        Init_Data_String_TakeDrop: runtime_initialize_Init_Data_String_TakeDrop, initialize_Init_Data_String_TakeDrop;
     ];
-    phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Init_Data_String_TakeDrop] meta [];
+    phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
     forward [
     ];
     aliases [];
@@ -273,9 +272,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_PrivateName, meta_initialize_Lean_PrivateName, initialize_Lean_PrivateName;
     imports [
         Init_Notation: runtime_initialize_Init_Notation, initialize_Init_Notation;
-        Init_Data_Option_Coe: runtime_initialize_Init_Data_Option_Coe, initialize_Init_Data_Option_Coe;
     ];
-    phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Init_Data_Option_Coe] meta [];
+    phases runtime [runtime_initialize_Init_Notation] meta [];
     forward [
     ];
     aliases [];

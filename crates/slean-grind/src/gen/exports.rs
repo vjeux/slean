@@ -12,51 +12,25 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Attr: runtime_initialize_Lean_Meta_Tactic_Grind_Attr, initialize_Lean_Meta_Tactic_Grind_Attr;
         Lean_Meta_Tactic_Grind_MarkAccessible: runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, initialize_Lean_Meta_Tactic_Grind_MarkAccessible;
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Tactic_Grind_Cases: runtime_initialize_Lean_Meta_Tactic_Grind_Cases, initialize_Lean_Meta_Tactic_Grind_Cases;
         Lean_Meta_Tactic_Grind_Injection: runtime_initialize_Lean_Meta_Tactic_Grind_Injection, initialize_Lean_Meta_Tactic_Grind_Injection;
         Lean_Meta_Tactic_Grind_Core: runtime_initialize_Lean_Meta_Tactic_Grind_Core, initialize_Lean_Meta_Tactic_Grind_Core;
-        Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
-        Lean_Meta_Tactic_Grind_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Inv, initialize_Lean_Meta_Tactic_Grind_Inv;
-        Lean_Meta_Tactic_Grind_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Proof, initialize_Lean_Meta_Tactic_Grind_Proof;
         Lean_Meta_Tactic_Grind_Propagate: runtime_initialize_Lean_Meta_Tactic_Grind_Propagate, initialize_Lean_Meta_Tactic_Grind_Propagate;
         Lean_Meta_Tactic_Grind_PropagateChar: runtime_initialize_Lean_Meta_Tactic_Grind_PropagateChar, initialize_Lean_Meta_Tactic_Grind_PropagateChar;
         Lean_Meta_Tactic_Grind_BitVec: runtime_initialize_Lean_Meta_Tactic_Grind_BitVec, initialize_Lean_Meta_Tactic_Grind_BitVec;
-        Lean_Meta_Tactic_Grind_PP: runtime_initialize_Lean_Meta_Tactic_Grind_PP, initialize_Lean_Meta_Tactic_Grind_PP;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
-        Lean_Meta_Tactic_Grind_Ctor: runtime_initialize_Lean_Meta_Tactic_Grind_Ctor, initialize_Lean_Meta_Tactic_Grind_Ctor;
         Lean_Meta_Tactic_Grind_Parser: runtime_initialize_Lean_Meta_Tactic_Grind_Parser, initialize_Lean_Meta_Tactic_Grind_Parser;
-        Lean_Meta_Tactic_Grind_EMatchTheorem: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, initialize_Lean_Meta_Tactic_Grind_EMatchTheorem;
         Lean_Meta_Tactic_Grind_EMatch: runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, initialize_Lean_Meta_Tactic_Grind_EMatch;
         Lean_Meta_Tactic_Grind_Main: runtime_initialize_Lean_Meta_Tactic_Grind_Main, initialize_Lean_Meta_Tactic_Grind_Main;
-        Lean_Meta_Tactic_Grind_CasesMatch: runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, initialize_Lean_Meta_Tactic_Grind_CasesMatch;
         Lean_Meta_Tactic_Grind_Arith: runtime_initialize_Lean_Meta_Tactic_Grind_Arith, initialize_Lean_Meta_Tactic_Grind_Arith;
-        Lean_Meta_Tactic_Grind_Ext: runtime_initialize_Lean_Meta_Tactic_Grind_Ext, initialize_Lean_Meta_Tactic_Grind_Ext;
-        Lean_Meta_Tactic_Grind_MatchCond: runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, initialize_Lean_Meta_Tactic_Grind_MatchCond;
-        Lean_Meta_Tactic_Grind_MatchDiscrOnly: runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly;
-        Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
-        Lean_Meta_Tactic_Grind_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, initialize_Lean_Meta_Tactic_Grind_MBTC;
         Lean_Meta_Tactic_Grind_Lookahead: runtime_initialize_Lean_Meta_Tactic_Grind_Lookahead, initialize_Lean_Meta_Tactic_Grind_Lookahead;
-        Lean_Meta_Tactic_Grind_LawfulEqCmp: runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp;
-        Lean_Meta_Tactic_Grind_ReflCmp: runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, initialize_Lean_Meta_Tactic_Grind_ReflCmp;
-        Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
         Lean_Meta_Tactic_Grind_AC: runtime_initialize_Lean_Meta_Tactic_Grind_AC, initialize_Lean_Meta_Tactic_Grind_AC;
-        Lean_Meta_Tactic_Grind_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_VarRename, initialize_Lean_Meta_Tactic_Grind_VarRename;
-        Lean_Meta_Tactic_Grind_ProofUtil: runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, initialize_Lean_Meta_Tactic_Grind_ProofUtil;
-        Lean_Meta_Tactic_Grind_PropagateInj: runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj, initialize_Lean_Meta_Tactic_Grind_PropagateInj;
         Lean_Meta_Tactic_Grind_Order: runtime_initialize_Lean_Meta_Tactic_Grind_Order, initialize_Lean_Meta_Tactic_Grind_Order;
         Lean_Meta_Tactic_Grind_Homomorphism: runtime_initialize_Lean_Meta_Tactic_Grind_Homomorphism, initialize_Lean_Meta_Tactic_Grind_Homomorphism;
-        Lean_Meta_Tactic_Grind_Anchor: runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, initialize_Lean_Meta_Tactic_Grind_Anchor;
-        Lean_Meta_Tactic_Grind_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Action, initialize_Lean_Meta_Tactic_Grind_Action;
-        Lean_Meta_Tactic_Grind_EMatchTheoremParam: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam, initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam;
-        Lean_Meta_Tactic_Grind_EMatchAction: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchAction, initialize_Lean_Meta_Tactic_Grind_EMatchAction;
         Lean_Meta_Tactic_Grind_Filter: runtime_initialize_Lean_Meta_Tactic_Grind_Filter, initialize_Lean_Meta_Tactic_Grind_Filter;
         Lean_Meta_Tactic_Grind_CollectParams: runtime_initialize_Lean_Meta_Tactic_Grind_CollectParams, initialize_Lean_Meta_Tactic_Grind_CollectParams;
-        Lean_Meta_Tactic_Grind_Finish: runtime_initialize_Lean_Meta_Tactic_Grind_Finish, initialize_Lean_Meta_Tactic_Grind_Finish;
         Lean_Meta_Tactic_Grind_RegisterCommand: runtime_initialize_Lean_Meta_Tactic_Grind_RegisterCommand, initialize_Lean_Meta_Tactic_Grind_RegisterCommand;
         Lean_Meta_Tactic_Grind_BVDecide: runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide, initialize_Lean_Meta_Tactic_Grind_BVDecide;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Attr, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Cases, runtime_initialize_Lean_Meta_Tactic_Grind_Injection, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Tactic_Grind_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Propagate, runtime_initialize_Lean_Meta_Tactic_Grind_PropagateChar, runtime_initialize_Lean_Meta_Tactic_Grind_BitVec, runtime_initialize_Lean_Meta_Tactic_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Ctor, runtime_initialize_Lean_Meta_Tactic_Grind_Parser, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Arith, runtime_initialize_Lean_Meta_Tactic_Grind_Ext, runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Lookahead, runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_AC, runtime_initialize_Lean_Meta_Tactic_Grind_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj, runtime_initialize_Lean_Meta_Tactic_Grind_Order, runtime_initialize_Lean_Meta_Tactic_Grind_Homomorphism, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchAction, runtime_initialize_Lean_Meta_Tactic_Grind_Filter, runtime_initialize_Lean_Meta_Tactic_Grind_CollectParams, runtime_initialize_Lean_Meta_Tactic_Grind_Finish, runtime_initialize_Lean_Meta_Tactic_Grind_RegisterCommand, runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Attr, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Injection, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_Propagate, runtime_initialize_Lean_Meta_Tactic_Grind_PropagateChar, runtime_initialize_Lean_Meta_Tactic_Grind_BitVec, runtime_initialize_Lean_Meta_Tactic_Grind_Parser, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Arith, runtime_initialize_Lean_Meta_Tactic_Grind_Lookahead, runtime_initialize_Lean_Meta_Tactic_Grind_AC, runtime_initialize_Lean_Meta_Tactic_Grind_Order, runtime_initialize_Lean_Meta_Tactic_Grind_Homomorphism, runtime_initialize_Lean_Meta_Tactic_Grind_Filter, runtime_initialize_Lean_Meta_Tactic_Grind_CollectParams, runtime_initialize_Lean_Meta_Tactic_Grind_RegisterCommand, runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide] meta [];
     forward [
     ];
     aliases [];
@@ -270,16 +244,10 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_AC_Var: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Var, initialize_Lean_Meta_Tactic_Grind_AC_Var;
         Lean_Meta_Tactic_Grind_AC_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Internalize, initialize_Lean_Meta_Tactic_Grind_AC_Internalize;
         Lean_Meta_Tactic_Grind_AC_Eq: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Eq, initialize_Lean_Meta_Tactic_Grind_AC_Eq;
-        Lean_Meta_Tactic_Grind_AC_Seq: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
-        Lean_Meta_Tactic_Grind_AC_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, initialize_Lean_Meta_Tactic_Grind_AC_Proof;
-        Lean_Meta_Tactic_Grind_AC_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr;
-        Lean_Meta_Tactic_Grind_AC_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, initialize_Lean_Meta_Tactic_Grind_AC_ToExpr;
-        Lean_Meta_Tactic_Grind_AC_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, initialize_Lean_Meta_Tactic_Grind_AC_VarRename;
         Lean_Meta_Tactic_Grind_AC_PP: runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, initialize_Lean_Meta_Tactic_Grind_AC_PP;
-        Lean_Meta_Tactic_Grind_AC_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv, initialize_Lean_Meta_Tactic_Grind_AC_Inv;
         Lean_Meta_Tactic_Grind_AC_Action: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Action, initialize_Lean_Meta_Tactic_Grind_AC_Action;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Var, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Eq, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Action] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Var, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Eq, runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Action] meta [];
     forward [
     ];
     aliases [];
@@ -398,11 +366,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_AC_Util: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, initialize_Lean_Meta_Tactic_Grind_AC_Util;
         Lean_Meta_Tactic_Grind_AC_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr;
         Lean_Meta_Tactic_Grind_AC_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, initialize_Lean_Meta_Tactic_Grind_AC_Proof;
-        Lean_Meta_Tactic_Grind_AC_Seq: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
         Lean_Meta_Tactic_Grind_AC_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv, initialize_Lean_Meta_Tactic_Grind_AC_Inv;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv] meta [];
     forward [
     ];
     aliases [];
@@ -485,9 +451,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Inv, meta_initialize_Lean_Meta_Tactic_Grind_AC_Inv, initialize_Lean_Meta_Tactic_Grind_AC_Inv;
     imports [
         Lean_Meta_Tactic_Grind_AC_Util: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, initialize_Lean_Meta_Tactic_Grind_AC_Util;
-        Lean_Meta_Tactic_Grind_AC_Seq: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util] meta [];
     forward [
     ];
     aliases [];
@@ -534,9 +499,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_AC_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_DenoteExpr] meta [];
     forward [
     ];
     aliases [];
@@ -555,15 +519,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Proof, meta_initialize_Lean_Meta_Tactic_Grind_AC_Proof, initialize_Lean_Meta_Tactic_Grind_AC_Proof;
     imports [
         Lean_Meta_Tactic_Grind_AC_Util: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, initialize_Lean_Meta_Tactic_Grind_AC_Util;
-        Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_ProofUtil: runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, initialize_Lean_Meta_Tactic_Grind_ProofUtil;
         Lean_Meta_Tactic_Grind_AC_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, initialize_Lean_Meta_Tactic_Grind_AC_ToExpr;
         Lean_Meta_Tactic_Grind_AC_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, initialize_Lean_Meta_Tactic_Grind_AC_VarRename;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Grind_AC_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename] meta [];
     forward [
     ];
     aliases [];
@@ -644,10 +605,27 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, meta_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
     imports [
         Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
-        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_List_BasicAux: runtime_initialize_Init_Data_List_BasicAux, initialize_Init_Data_List_BasicAux;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
+        Init_BinderPredicates: runtime_initialize_Init_BinderPredicates, initialize_Init_BinderPredicates;
+        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
+        Init_Data_Int_DivMod_Basic: runtime_initialize_Init_Data_Int_DivMod_Basic, initialize_Init_Data_Int_DivMod_Basic;
+        Init_Data_Int_Order: runtime_initialize_Init_Data_Int_Order, initialize_Init_Data_Int_Order;
+        Init_Omega_IntList: runtime_initialize_Init_Omega_IntList, initialize_Init_Omega_IntList;
+        Init_Omega_LinearCombo: runtime_initialize_Init_Omega_LinearCombo, initialize_Init_Omega_LinearCombo;
+        Init_Omega_Constraint: runtime_initialize_Init_Omega_Constraint, initialize_Init_Omega_Constraint;
+        Init_Data_Array_Lemmas: runtime_initialize_Init_Data_Array_Lemmas, initialize_Init_Data_Array_Lemmas;
+        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_System_Platform: runtime_initialize_Init_System_Platform, initialize_Init_System_Platform;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Data_Ord, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_List_BasicAux, runtime_initialize_Init_Data_List_Control, runtime_initialize_Init_BinderPredicates, runtime_initialize_Init_TacticsExtra, runtime_initialize_Init_Data_Int_DivMod_Basic, runtime_initialize_Init_Data_Int_Order, runtime_initialize_Init_Omega_IntList, runtime_initialize_Init_Omega_LinearCombo, runtime_initialize_Init_Omega_Constraint, runtime_initialize_Init_Data_Array_Lemmas, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_System_Platform, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_Vector_Basic] meta [];
     forward [
     ];
     aliases [];
@@ -802,11 +780,21 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, meta_initialize_Lean_Meta_Tactic_Grind_AC_Types, initialize_Lean_Meta_Tactic_Grind_AC_Types;
     imports [
         Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
-        Std_Data_HashMap: runtime_initialize_Std_Data_HashMap, initialize_Std_Data_HashMap;
+        Std_Data_HashMap_Basic: runtime_initialize_Std_Data_HashMap_Basic, initialize_Std_Data_HashMap_Basic;
+        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Data_Vector_Basic: runtime_initialize_Init_Data_Vector_Basic, initialize_Init_Data_Vector_Basic;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_AC_Seq: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq, initialize_Lean_Meta_Tactic_Grind_AC_Seq;
     ];
-    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Std_Data_HashMap, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq] meta [];
+    phases runtime [runtime_initialize_Init_Grind_AC, runtime_initialize_Std_Data_HashMap_Basic, runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Data_Vector_Basic, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_AC_Seq] meta [];
     forward [
     ];
     aliases [];
@@ -962,9 +950,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_AC_Types: runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, initialize_Lean_Meta_Tactic_Grind_AC_Types;
         Lean_Meta_Tactic_Grind_ProveEq: runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, initialize_Lean_Meta_Tactic_Grind_ProveEq;
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_AC_Types, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId] meta [];
     forward [
     ];
     aliases [];
@@ -1237,9 +1224,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons] meta [];
     forward [
     ];
     aliases [];
@@ -1297,11 +1283,10 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing;
         Lean_Meta_Tactic_Grind_Arith_Linear: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear, initialize_Lean_Meta_Tactic_Grind_Arith_Linear;
         Lean_Meta_Tactic_Grind_Arith_Cutsat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat;
-        Lean_Meta_Tactic_Grind_Arith_Simproc: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, initialize_Lean_Meta_Tactic_Grind_Arith_Simproc;
         Lean_Meta_Tactic_Grind_Arith_Propagate: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Propagate, initialize_Lean_Meta_Tactic_Grind_Arith_Propagate;
         Lean_Meta_Tactic_Grind_Arith_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Model;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Propagate, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Model] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Propagate, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Model] meta [];
     forward [
     ];
     aliases [];
@@ -1317,20 +1302,12 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_CommRing_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types;
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_RingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
         Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv;
         Lean_Meta_Tactic_Grind_Arith_CommRing_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Power: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power] meta [];
     forward [
     ];
     aliases [];
@@ -1467,12 +1444,11 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
         Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly] meta [];
     forward [
     ];
     aliases [];
@@ -1684,10 +1660,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util] meta [];
     forward [
     ];
     aliases [];
@@ -1724,9 +1699,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, meta_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv;
     imports [
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM;
-        Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM] meta [];
     forward [
     ];
     aliases [];
@@ -1913,11 +1887,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, meta_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
         Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr] meta [];
     forward [
     ];
     aliases [];
@@ -1964,12 +1936,25 @@ lean_obj::export! {
     module lean_meta_tactic_grind_arith_commring_power = "Lean.Meta.Tactic.Grind.Arith.CommRing.Power";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power, meta_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power;
     imports [
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
         Lean_Meta_Tactic_Grind_Arith_Simproc: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, initialize_Lean_Meta_Tactic_Grind_Arith_Simproc;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     ];
-    phases runtime [runtime_initialize_Init_Grind, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -1989,16 +1974,12 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
         Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM;
         Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM;
-        Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_ProofUtil: runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, initialize_Lean_Meta_Tactic_Grind_ProofUtil;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
         Lean_Meta_Sym_Arith_ToExpr: runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, initialize_Lean_Meta_Sym_Arith_ToExpr;
         Lean_Meta_Sym_Arith_VarRename: runtime_initialize_Lean_Meta_Sym_Arith_VarRename, initialize_Lean_Meta_Sym_Arith_VarRename;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Arith_VarRename] meta [];
     forward [
     ];
     aliases [];
@@ -2209,9 +2190,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_CommRing_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types;
         Lean_Meta_Sym_Arith_Functions: runtime_initialize_Lean_Meta_Sym_Arith_Functions, initialize_Lean_Meta_Sym_Arith_Functions;
         Lean_Meta_Sym_Arith_MonadVar: runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
-        Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar] meta [];
     forward [
     ];
     aliases [];
@@ -2360,11 +2340,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, meta_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly;
     imports [
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM;
-        Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
         Lean_Meta_Sym_Arith_SafePoly: runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, initialize_Lean_Meta_Sym_Arith_SafePoly;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Sym_Arith_Poly, runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Sym_Arith_SafePoly] meta [];
     forward [
     ];
     aliases [];
@@ -2510,10 +2488,9 @@ lean_obj::export! {
     imports [
         Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
         Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
     forward [
     ];
     aliases [];
@@ -2651,21 +2628,11 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Search: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action] meta [];
     forward [
     ];
     aliases [];
@@ -2792,10 +2759,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
         Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly] meta [];
     forward [
     ];
     aliases [];
@@ -2828,19 +2794,13 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
-        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
-        Init_Data_Nat_Dvd: runtime_initialize_Init_Data_Nat_Dvd, initialize_Init_Data_Nat_Dvd;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Init_Data_Nat_Dvd] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -2881,21 +2841,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr] meta [];
     forward [
     ];
     aliases [];
@@ -3043,15 +2994,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
-        Lean_Meta_Tactic_Simp_Arith_Int: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int, initialize_Lean_Meta_Tactic_Simp_Arith_Int;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm] meta [];
     forward [
     ];
     aliases [];
@@ -3188,11 +3135,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_NatInstTesters] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
     forward [
     ];
     aliases [];
@@ -3233,9 +3178,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Norm;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Lean_Meta_IntInstTesters: runtime_initialize_Lean_Meta_IntInstTesters, initialize_Lean_Meta_IntInstTesters;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_IntInstTesters] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util] meta [];
     forward [
     ];
     aliases [];
@@ -3253,20 +3197,14 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_ProofUtil: runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, initialize_Lean_Meta_Tactic_Grind_ProofUtil;
-        Lean_Meta_Tactic_Simp_Arith_Int_Simp: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename;
         Lean_Meta_Sym_Arith_VarRename: runtime_initialize_Lean_Meta_Sym_Arith_VarRename, initialize_Lean_Meta_Sym_Arith_VarRename;
         Lean_Meta_Sym_Arith_ToExpr: runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, initialize_Lean_Meta_Sym_Arith_ToExpr;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr] meta [];
     forward [
     ];
     extern_boxed [
@@ -3331,11 +3269,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv] meta [];
     forward [
     ];
     aliases [];
@@ -3391,13 +3327,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM;
-        Lean_Meta_Tactic_Simp_Arith_Int_Simp: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_ReorderVars: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_ReorderVars, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_ReorderVars;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
-        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_ReorderVars, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_ReorderVars] meta [];
     forward [
     ];
     aliases [];
@@ -3984,9 +3917,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
-        Lean_Meta_Tactic_Simp_Arith_Int_Simp: runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types] meta [];
     forward [
     ];
     extern_boxed [
@@ -4232,9 +4164,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
-        Lean_Meta_IntInstTesters: runtime_initialize_Lean_Meta_IntInstTesters, initialize_Lean_Meta_IntInstTesters;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_IntInstTesters] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat] meta [];
     forward [
     ];
     extern_boxed [
@@ -4318,13 +4249,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum, meta_initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum, initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum;
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
-        Init_Grind_FieldNormNum: runtime_initialize_Init_Grind_FieldNormNum, initialize_Init_Grind_FieldNormNum;
         Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
-        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Grind_FieldNormNum, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Util_SafeExponentiation] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance] meta [];
     forward [
     ];
     aliases [];
@@ -4380,10 +4307,6 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Linear_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var;
         Lean_Meta_Tactic_Grind_Arith_Linear_StructId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId;
         Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify;
-        Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr;
-        Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof;
         Lean_Meta_Tactic_Grind_Arith_Linear_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM;
         Lean_Meta_Tactic_Grind_Arith_Linear_Search: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search;
         Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq;
@@ -4392,11 +4315,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Linear_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP;
         Lean_Meta_Tactic_Grind_Arith_Linear_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv;
         Lean_Meta_Tactic_Grind_Arith_Linear_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC;
-        Lean_Meta_Tactic_Grind_Arith_Linear_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename;
-        Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule;
         Lean_Meta_Tactic_Grind_Arith_Linear_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action] meta [];
     forward [
     ];
     aliases [];
@@ -4592,14 +4513,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
-        Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
         Lean_Meta_Tactic_Grind_Arith_Linear_StructId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util;
         Lean_Meta_Tactic_Grind_Arith_Linear_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, runtime_initialize_Init_Grind_Module_Envelope, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify] meta [];
     forward [
     ];
     aliases [];
@@ -4760,9 +4677,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, initialize_Lean_Meta_Tactic_Grind_MBTC;
         Lean_Meta_Tactic_Grind_Arith_ModelUtil: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil;
         Lean_Meta_Tactic_Grind_Arith_Linear_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model;
-        Lean_Meta_Tactic_Grind_Arith_Linear_LinearM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model] meta [];
     forward [
     ];
     aliases [];
@@ -4800,9 +4716,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Linear_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types;
         Lean_Meta_Tactic_Grind_Arith_Linear_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify;
         Lean_Meta_Tactic_Grind_Arith_ModelUtil: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil, runtime_initialize_Init_Grind_Module_Envelope] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_ModelUtil] meta [];
     forward [
     ];
     aliases [];
@@ -4835,16 +4750,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Linear_LinearM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM;
-        Init_Grind_Module_OfNatModule: runtime_initialize_Init_Grind_Module_OfNatModule, initialize_Init_Grind_Module_OfNatModule;
-        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
         Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
-        Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Init_Grind_Module_OfNatModule, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas, runtime_initialize_Lean_Data_RArray] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr] meta [];
     forward [
     ];
     aliases [];
@@ -4910,10 +4820,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Arith_Linear_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types;
         Lean_Meta_Tactic_Grind_Arith_Linear_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model;
-        Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model] meta [];
     forward [
     ];
     aliases [];
@@ -4935,7 +4843,6 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof;
     imports [
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
-        Init_Grind_Module_OfNatModule: runtime_initialize_Init_Grind_Module_OfNatModule, initialize_Init_Grind_Module_OfNatModule;
         Lean_Data_RArray: runtime_initialize_Lean_Data_RArray, initialize_Lean_Data_RArray;
         Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
@@ -4945,10 +4852,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Linear_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename;
         Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr;
         Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule;
-        Init_Data_Nat_Order: runtime_initialize_Init_Data_Nat_Order, initialize_Init_Data_Nat_Order;
-        Init_Data_Order_Lemmas: runtime_initialize_Init_Data_Order_Lemmas, initialize_Init_Data_Order_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Init_Grind_Module_OfNatModule, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule] meta [];
     forward [
     ];
     aliases [];
@@ -5052,9 +4957,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Linear_Den: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Den, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Den;
         Lean_Meta_Tactic_Grind_Arith_Linear_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify;
         Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Den, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Den, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr] meta [];
     forward [
     ];
     aliases [];
@@ -5147,9 +5051,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Arith_Linear_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM;
         Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr;
-        Lean_Meta_Tactic_Grind_Arith_Linear_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr] meta [];
     forward [
     ];
     aliases [];
@@ -5274,10 +5177,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
         Lean_Meta_Tactic_Grind_Arith_Linear_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var;
-        Lean_Meta_Sym_Arith_Insts: runtime_initialize_Lean_Meta_Sym_Arith_Insts, initialize_Lean_Meta_Sym_Arith_Insts;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, runtime_initialize_Lean_Meta_Sym_Arith_Insts, runtime_initialize_Init_Grind_Module_Envelope] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var] meta [];
     forward [
     ];
     aliases [];
@@ -5566,9 +5467,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Arith_Linear_LinearM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM;
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
-        Init_Data_Int_Gcd: runtime_initialize_Init_Data_Int_Gcd, initialize_Init_Data_Int_Gcd;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Init_Data_Int_Gcd] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_LinearM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util] meta [];
     forward [
     ];
     aliases [];
@@ -5816,9 +5716,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_Arith_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Util;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Init_Grind_Module_Envelope] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util] meta [];
     forward [
     ];
     aliases [];
@@ -5851,13 +5750,27 @@ lean_obj::export! {
     module lean_meta_tactic_grind_arith_propagate = "Lean.Meta.Tactic.Grind.Arith.Propagate";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Propagate, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Propagate, initialize_Lean_Meta_Tactic_Grind_Arith_Propagate;
     imports [
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
         Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM;
         Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     ];
-    phases runtime [runtime_initialize_Init_Grind, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -5911,13 +5824,9 @@ lean_obj::export! {
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
         Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util;
-        Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
-        Init_Grind_Ring_Field: runtime_initialize_Init_Grind_Ring_Field, initialize_Init_Grind_Ring_Field;
-        Lean_Meta_DecLevel: runtime_initialize_Lean_Meta_DecLevel, initialize_Lean_Meta_DecLevel;
         Lean_Meta_Tactic_Grind_Arith_FieldNormNum: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum, initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum;
-        Lean_Util_SafeExponentiation: runtime_initialize_Lean_Util_SafeExponentiation, initialize_Lean_Util_SafeExponentiation;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Init_Grind_Ring_Field, runtime_initialize_Lean_Meta_DecLevel, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum, runtime_initialize_Lean_Util_SafeExponentiation] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_FieldNormNum] meta [];
     forward [
     ];
     aliases [];
@@ -6172,12 +6081,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Injective: runtime_initialize_Lean_Meta_Tactic_Grind_Injective, initialize_Lean_Meta_Tactic_Grind_Injective;
         Lean_Meta_Tactic_Grind_Cases: runtime_initialize_Lean_Meta_Tactic_Grind_Cases, initialize_Lean_Meta_Tactic_Grind_Cases;
         Lean_Meta_Tactic_Grind_ExtAttr: runtime_initialize_Lean_Meta_Tactic_Grind_ExtAttr, initialize_Lean_Meta_Tactic_Grind_ExtAttr;
-        Lean_Meta_Tactic_Simp_Attr: runtime_initialize_Lean_Meta_Tactic_Simp_Attr, initialize_Lean_Meta_Tactic_Simp_Attr;
         Lean_Meta_Tactic_Grind_Homo: runtime_initialize_Lean_Meta_Tactic_Grind_Homo, initialize_Lean_Meta_Tactic_Grind_Homo;
-        Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
-        Lean_ExtraModUses: runtime_initialize_Lean_ExtraModUses, initialize_Lean_ExtraModUses;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Injective, runtime_initialize_Lean_Meta_Tactic_Grind_Cases, runtime_initialize_Lean_Meta_Tactic_Grind_ExtAttr, runtime_initialize_Lean_Meta_Tactic_Simp_Attr, runtime_initialize_Lean_Meta_Tactic_Grind_Homo, runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_ExtraModUses] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Injective, runtime_initialize_Lean_Meta_Tactic_Grind_Cases, runtime_initialize_Lean_Meta_Tactic_Grind_ExtAttr, runtime_initialize_Lean_Meta_Tactic_Grind_Homo] meta [];
     forward [
     ];
     aliases [];
@@ -6315,10 +6221,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, meta_initialize_Lean_Meta_Tactic_Grind_BVDecide_Types, initialize_Lean_Meta_Tactic_Grind_BVDecide_Types;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_Sym_Simp_SimpM] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
     ];
     aliases [];
@@ -6380,14 +6284,26 @@ lean_obj::export! {
     module lean_meta_tactic_grind_bitvec = "Lean.Meta.Tactic.Grind.BitVec";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_BitVec, meta_initialize_Lean_Meta_Tactic_Grind_BitVec, initialize_Lean_Meta_Tactic_Grind_BitVec;
     imports [
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
-        Init_Data_BitVec_Basic: runtime_initialize_Init_Data_BitVec_Basic, initialize_Init_Data_BitVec_Basic;
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
         Lean_Meta_LitValues: runtime_initialize_Lean_Meta_LitValues, initialize_Lean_Meta_LitValues;
-        Lean_ToExpr: runtime_initialize_Lean_ToExpr, initialize_Lean_ToExpr;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     ];
-    phases runtime [runtime_initialize_Init_Grind, runtime_initialize_Init_Data_BitVec_Basic, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Lean_Meta_LitValues, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -6582,9 +6498,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Util: runtime_initialize_Lean_Meta_Tactic_Util, initialize_Lean_Meta_Tactic_Util;
         Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Match_MatcherApp: runtime_initialize_Lean_Meta_Match_MatcherApp, initialize_Lean_Meta_Match_MatcherApp;
-        Lean_Meta_Tactic_Cases: runtime_initialize_Lean_Meta_Tactic_Cases, initialize_Lean_Meta_Tactic_Cases;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Match_MatcherApp, runtime_initialize_Lean_Meta_Tactic_Cases] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Match_MatcherApp] meta [];
     forward [
     ];
     aliases [];
@@ -6606,10 +6521,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, meta_initialize_Lean_Meta_Tactic_Grind_CastLike, initialize_Lean_Meta_Tactic_Grind_CastLike;
     imports [
         Lean_Expr: runtime_initialize_Lean_Expr, initialize_Lean_Expr;
-        Init_Grind_Ring_Envelope: runtime_initialize_Init_Grind_Ring_Envelope, initialize_Init_Grind_Ring_Envelope;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
     ];
-    phases runtime [runtime_initialize_Lean_Expr, runtime_initialize_Init_Grind_Ring_Envelope, runtime_initialize_Init_Grind_Module_Envelope] meta [];
+    phases runtime [runtime_initialize_Lean_Expr] meta [];
     forward [
     ];
     aliases [];
@@ -6635,7 +6548,6 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_CheckResult, meta_initialize_Lean_Meta_Tactic_Grind_CheckResult, initialize_Lean_Meta_Tactic_Grind_CheckResult;
     imports [
         Init_Data_Repr: runtime_initialize_Init_Data_Repr, initialize_Init_Data_Repr;
-        Init_MetaTypes: runtime_initialize_Init_MetaTypes, initialize_Init_MetaTypes;
     ];
     phases runtime [runtime_initialize_Init_Data_Repr] meta [runtime_initialize_Init_MetaTypes];
     forward [
@@ -6724,15 +6636,12 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Inv, initialize_Lean_Meta_Tactic_Grind_Inv;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_PP: runtime_initialize_Lean_Meta_Tactic_Grind_PP, initialize_Lean_Meta_Tactic_Grind_PP;
         Lean_Meta_Tactic_Grind_Ctor: runtime_initialize_Lean_Meta_Tactic_Grind_Ctor, initialize_Lean_Meta_Tactic_Grind_Ctor;
         Lean_Meta_Tactic_Grind_Beta: runtime_initialize_Lean_Meta_Tactic_Grind_Beta, initialize_Lean_Meta_Tactic_Grind_Beta;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, initialize_Lean_Meta_Tactic_Grind_Internalize;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Ctor, runtime_initialize_Lean_Meta_Tactic_Grind_Beta, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Ctor, runtime_initialize_Lean_Meta_Tactic_Grind_Beta, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize] meta [];
     forward [
     ];
     aliases [];
@@ -6803,10 +6712,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_CtorIdx, meta_initialize_Lean_Meta_Tactic_Grind_CtorIdx, initialize_Lean_Meta_Tactic_Grind_CtorIdx;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Constructions_CtorIdx: runtime_initialize_Lean_Meta_Constructions_CtorIdx, initialize_Lean_Meta_Constructions_CtorIdx;
         Lean_Meta_CtorIdxHInj: runtime_initialize_Lean_Meta_CtorIdxHInj, initialize_Lean_Meta_CtorIdxHInj;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Constructions_CtorIdx, runtime_initialize_Lean_Meta_CtorIdxHInj] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_CtorIdxHInj] meta [];
     forward [
     ];
     aliases [];
@@ -6824,9 +6732,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, meta_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Lemmas] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
     ];
     aliases [];
@@ -6863,19 +6770,12 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, meta_initialize_Lean_Meta_Tactic_Grind_EMatch, initialize_Lean_Meta_Tactic_Grind_EMatch;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Util_CollectLevelMVars: runtime_initialize_Lean_Util_CollectLevelMVars, initialize_Lean_Util_CollectLevelMVars;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_CasesMatch: runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, initialize_Lean_Meta_Tactic_Grind_CasesMatch;
         Lean_Meta_Tactic_Grind_MatchDiscrOnly: runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly;
         Lean_Meta_Tactic_Grind_ProveEq: runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, initialize_Lean_Meta_Tactic_Grind_ProveEq;
         Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
-        Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Lean_Meta_HasAssignableMVar: runtime_initialize_Lean_Meta_HasAssignableMVar, initialize_Lean_Meta_HasAssignableMVar;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Util_CollectLevelMVars, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Omega, runtime_initialize_Lean_Meta_HasAssignableMVar] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance] meta [];
     forward [
     ];
     aliases [];
@@ -6991,9 +6891,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_EMatch: runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, initialize_Lean_Meta_Tactic_Grind_EMatch;
         Lean_Meta_Tactic_Grind_EMatchTheoremParam: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam, initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam;
         Lean_Meta_Tactic_Grind_EMatchTheoremPtr: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr, initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr;
-        Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Util_ParamMinimizer, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Util_ParamMinimizer, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremParam, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheoremPtr] meta [];
     forward [
     ];
     aliases [];
@@ -7031,9 +6930,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics, meta_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics, initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Data_List_Sort: runtime_initialize_Init_Data_List_Sort, initialize_Init_Data_List_Sort;
+        Init_Data_List_Sort_Impl: runtime_initialize_Init_Data_List_Sort_Impl, initialize_Init_Data_List_Sort_Impl;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Data_List_Sort] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Data_List_Sort_Impl] meta [];
     forward [
     ];
     aliases [];
@@ -7058,10 +6957,9 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Extension: runtime_initialize_Lean_Meta_Tactic_Grind_Extension, initialize_Lean_Meta_Tactic_Grind_Extension;
         Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_TryThis: runtime_initialize_Lean_Meta_Tactic_TryThis, initialize_Lean_Meta_Tactic_TryThis;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
         Lean_Meta_Sym_Eta: runtime_initialize_Lean_Meta_Sym_Eta, initialize_Lean_Meta_Sym_Eta;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Extension, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Eta] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Extension, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Meta_Sym_Eta] meta [];
     forward [
     ];
     aliases [];
@@ -7951,11 +7849,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, meta_initialize_Lean_Meta_Tactic_Grind_ForallAnd, initialize_Lean_Meta_Tactic_Grind_ForallAnd;
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Lean_Meta_InferType: runtime_initialize_Lean_Meta_InferType, initialize_Lean_Meta_InferType;
         Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Grind_Norm, runtime_initialize_Lean_Meta_InferType, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_InferType, runtime_initialize_Lean_Meta_AppBuilder] meta [];
     forward [
     ];
     aliases [];
@@ -7974,16 +7871,12 @@ lean_obj::export! {
     imports [
         Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
         Lean_Meta_Tactic_Grind_ForallAnd: runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, initialize_Lean_Meta_Tactic_Grind_ForallAnd;
         Lean_Meta_Tactic_Grind_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, initialize_Lean_Meta_Tactic_Grind_Internalize;
         Lean_Meta_Tactic_Grind_Anchor: runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, initialize_Lean_Meta_Tactic_Grind_Anchor;
         Lean_Meta_Tactic_Grind_EqResolution: runtime_initialize_Lean_Meta_Tactic_Grind_EqResolution, initialize_Lean_Meta_Tactic_Grind_EqResolution;
-        Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
-        Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Simproc, runtime_initialize_Init_Grind_Norm, runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_EqResolution, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Init_Grind_Lemmas] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Simproc, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_EqResolution] meta [];
     forward [
     ];
     aliases [];
@@ -8027,9 +7920,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_Sym_Simp_Attr: runtime_initialize_Lean_Meta_Sym_Simp_Attr, initialize_Lean_Meta_Sym_Simp_Attr;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Attr, runtime_initialize_Lean_Meta_AppBuilder] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Sym_Simp_Attr] meta [];
     forward [
     ];
     aliases [];
@@ -8112,16 +8004,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Homomorphism, meta_initialize_Lean_Meta_Tactic_Grind_Homomorphism, initialize_Lean_Meta_Tactic_Grind_Homomorphism;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Tactic_Grind_Homo: runtime_initialize_Lean_Meta_Tactic_Grind_Homo, initialize_Lean_Meta_Tactic_Grind_Homo;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Init_Grind_Homo_Extra: runtime_initialize_Init_Grind_Homo_Extra, initialize_Init_Grind_Homo_Extra;
-        Lean_Meta_NatInstTesters: runtime_initialize_Lean_Meta_NatInstTesters, initialize_Lean_Meta_NatInstTesters;
-        Lean_Meta_Sym_LitValues: runtime_initialize_Lean_Meta_Sym_LitValues, initialize_Lean_Meta_Sym_LitValues;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
         Lean_Meta_Sym_Simp_EvalGround: runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, initialize_Lean_Meta_Sym_Simp_EvalGround;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Homo, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Init_Grind_Homo_Extra, runtime_initialize_Lean_Meta_NatInstTesters, runtime_initialize_Lean_Meta_Sym_LitValues, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround] meta [];
     forward [
     ];
     aliases [];
@@ -8223,10 +8110,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
         Lean_Meta_Tactic_Clear: runtime_initialize_Lean_Meta_Tactic_Clear, initialize_Lean_Meta_Tactic_Clear;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
-        Lean_Meta_CtorRecognizer: runtime_initialize_Lean_Meta_CtorRecognizer, initialize_Lean_Meta_CtorRecognizer;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_Clear, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_CtorRecognizer] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Tactic_Clear] meta [];
     forward [
     ];
     aliases [];
@@ -8244,10 +8129,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Injective, meta_initialize_Lean_Meta_Tactic_Grind_Injective, initialize_Lean_Meta_Tactic_Grind_Injective;
     imports [
         Lean_Meta_Tactic_Grind_EMatchTheorem: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, initialize_Lean_Meta_Tactic_Grind_EMatchTheorem;
-        Init_Data_Function: runtime_initialize_Init_Data_Function, initialize_Init_Data_Function;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, runtime_initialize_Init_Data_Function, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem] meta [];
     forward [
     ];
     aliases [];
@@ -8282,18 +8165,11 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_Arith_IsRelevant: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_IsRelevant, initialize_Lean_Meta_Tactic_Grind_Arith_IsRelevant;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_Beta: runtime_initialize_Lean_Meta_Tactic_Grind_Beta, initialize_Lean_Meta_Tactic_Grind_Beta;
         Lean_Meta_Tactic_Grind_MatchCond: runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, initialize_Lean_Meta_Tactic_Grind_MatchCond;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
-        Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
         Lean_Meta_Tactic_Grind_PropagateInj: runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj, initialize_Lean_Meta_Tactic_Grind_PropagateInj;
-        Lean_Util_CollectLevelParams: runtime_initialize_Lean_Util_CollectLevelParams, initialize_Lean_Util_CollectLevelParams;
-        Lean_Util_ForEachExpr: runtime_initialize_Lean_Util_ForEachExpr, initialize_Lean_Util_ForEachExpr;
-        Lean_Meta_Tactic_Grind_EMatchTheorem: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, initialize_Lean_Meta_Tactic_Grind_EMatchTheorem;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_IsRelevant, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Beta, runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj, runtime_initialize_Lean_Util_CollectLevelParams, runtime_initialize_Lean_Util_ForEachExpr, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchTheorem, runtime_initialize_Init_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_IsRelevant, runtime_initialize_Lean_Meta_Tactic_Grind_Beta, runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj] meta [];
     forward [
     ];
     aliases [];
@@ -8340,18 +8216,14 @@ lean_obj::export! {
     module lean_meta_tactic_grind_intro = "Lean.Meta.Tactic.Grind.Intro";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Intro, meta_initialize_Lean_Meta_Tactic_Grind_Intro, initialize_Lean_Meta_Tactic_Grind_Intro;
     imports [
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
         Lean_Meta_Tactic_Grind_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Action, initialize_Lean_Meta_Tactic_Grind_Action;
-        Lean_Meta_Tactic_Apply: runtime_initialize_Lean_Meta_Tactic_Apply, initialize_Lean_Meta_Tactic_Apply;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_CasesMatch: runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, initialize_Lean_Meta_Tactic_Grind_CasesMatch;
         Lean_Meta_Tactic_Grind_Injection: runtime_initialize_Lean_Meta_Tactic_Grind_Injection, initialize_Lean_Meta_Tactic_Grind_Injection;
         Lean_Meta_Tactic_Grind_Core: runtime_initialize_Lean_Meta_Tactic_Grind_Core, initialize_Lean_Meta_Tactic_Grind_Core;
-        Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_MarkAccessible: runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, initialize_Lean_Meta_Tactic_Grind_MarkAccessible;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Lemmas, runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Apply, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Injection, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Init_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Injection, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible] meta [];
     forward [
     ];
     aliases [];
@@ -8416,11 +8288,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Inv, meta_initialize_Lean_Meta_Tactic_Grind_Inv, initialize_Lean_Meta_Tactic_Grind_Inv;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Sym_Canon] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
     ];
     aliases [];
@@ -8454,10 +8323,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, meta_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance] meta [];
     forward [
     ];
     aliases [];
@@ -8528,31 +8396,19 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Main, meta_initialize_Lean_Meta_Tactic_Grind_Main, initialize_Lean_Meta_Tactic_Grind_Main;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Closure: runtime_initialize_Lean_Meta_Closure, initialize_Lean_Meta_Closure;
-        Lean_PrettyPrinter: runtime_initialize_Lean_PrettyPrinter, initialize_Lean_PrettyPrinter;
-        Lean_Meta_Tactic_ExposeNames: runtime_initialize_Lean_Meta_Tactic_ExposeNames, initialize_Lean_Meta_Tactic_ExposeNames;
-        Lean_Meta_Tactic_Simp_Diagnostics: runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, initialize_Lean_Meta_Tactic_Simp_Diagnostics;
-        Lean_Meta_Tactic_Simp_Rewrite: runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, initialize_Lean_Meta_Tactic_Simp_Rewrite;
         Lean_Meta_Tactic_Grind_MarkAccessible: runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, initialize_Lean_Meta_Tactic_Grind_MarkAccessible;
         Lean_Meta_Tactic_Grind_Proj: runtime_initialize_Lean_Meta_Tactic_Grind_Proj, initialize_Lean_Meta_Tactic_Grind_Proj;
         Lean_Meta_Tactic_Grind_ForallProp: runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, initialize_Lean_Meta_Tactic_Grind_ForallProp;
         Lean_Meta_Tactic_Grind_CtorIdx: runtime_initialize_Lean_Meta_Tactic_Grind_CtorIdx, initialize_Lean_Meta_Tactic_Grind_CtorIdx;
         Lean_Meta_Tactic_Grind_Intro: runtime_initialize_Lean_Meta_Tactic_Grind_Intro, initialize_Lean_Meta_Tactic_Grind_Intro;
         Lean_Meta_Tactic_Grind_Solve: runtime_initialize_Lean_Meta_Tactic_Grind_Solve, initialize_Lean_Meta_Tactic_Grind_Solve;
-        Lean_Meta_Tactic_Grind_EMatch: runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, initialize_Lean_Meta_Tactic_Grind_EMatch;
-        Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
-        Lean_Meta_Tactic_Grind_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, initialize_Lean_Meta_Tactic_Grind_Internalize;
         Lean_Meta_Tactic_Grind_SimpUtil: runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, initialize_Lean_Meta_Tactic_Grind_SimpUtil;
         Lean_Meta_Tactic_Grind_Normalizer: runtime_initialize_Lean_Meta_Tactic_Grind_Normalizer, initialize_Lean_Meta_Tactic_Grind_Normalizer;
         Lean_Meta_Tactic_Grind_LawfulEqCmp: runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp;
         Lean_Meta_Tactic_Grind_ReflCmp: runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, initialize_Lean_Meta_Tactic_Grind_ReflCmp;
-        Lean_Meta_Tactic_Grind_PP: runtime_initialize_Lean_Meta_Tactic_Grind_PP, initialize_Lean_Meta_Tactic_Grind_PP;
-        Lean_Meta_Tactic_Grind_Core: runtime_initialize_Lean_Meta_Tactic_Grind_Core, initialize_Lean_Meta_Tactic_Grind_Core;
         Lean_Meta_Tactic_Grind_EMatchDiagnostics: runtime_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics, initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics;
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Closure, runtime_initialize_Lean_PrettyPrinter, runtime_initialize_Lean_Meta_Tactic_ExposeNames, runtime_initialize_Lean_Meta_Tactic_Simp_Diagnostics, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Lean_Meta_Tactic_Grind_Proj, runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, runtime_initialize_Lean_Meta_Tactic_Grind_CtorIdx, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Solve, runtime_initialize_Lean_Meta_Tactic_Grind_EMatch, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Normalizer, runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, runtime_initialize_Lean_Meta_Tactic_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Core, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics, runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, runtime_initialize_Lean_Meta_Tactic_Grind_Proj, runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, runtime_initialize_Lean_Meta_Tactic_Grind_CtorIdx, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Solve, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Normalizer, runtime_initialize_Lean_Meta_Tactic_Grind_LawfulEqCmp, runtime_initialize_Lean_Meta_Tactic_Grind_ReflCmp, runtime_initialize_Lean_Meta_Tactic_Grind_EMatchDiagnostics] meta [];
     forward [
     ];
     aliases [];
@@ -8680,9 +8536,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, meta_initialize_Lean_Meta_Tactic_Grind_MarkAccessible, initialize_Lean_Meta_Tactic_Grind_MarkAccessible;
     imports [
         Lean_Meta_Tactic_Revert: runtime_initialize_Lean_Meta_Tactic_Revert, initialize_Lean_Meta_Tactic_Revert;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Revert, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Revert] meta [];
     forward [
     ];
     aliases [];
@@ -8707,11 +8562,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, meta_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
     ];
     aliases [];
@@ -8740,12 +8592,26 @@ lean_obj::export! {
     module lean_meta_tactic_grind_matchcond = "Lean.Meta.Tactic.Grind.MatchCond";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_MatchCond, meta_initialize_Lean_Meta_Tactic_Grind_MatchCond, initialize_Lean_Meta_Tactic_Grind_MatchCond;
     imports [
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
         Lean_Meta_Tactic_Contradiction: runtime_initialize_Lean_Meta_Tactic_Contradiction, initialize_Lean_Meta_Tactic_Contradiction;
         Lean_Meta_Tactic_Grind_ProveEq: runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, initialize_Lean_Meta_Tactic_Grind_ProveEq;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     ];
-    phases runtime [runtime_initialize_Init_Grind, runtime_initialize_Lean_Meta_Tactic_Contradiction, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Lean_Meta_Tactic_Contradiction, runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -8783,11 +8649,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, meta_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly;
     imports [
         Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
         Lean_Meta_Tactic_Simp_Rewrite: runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, initialize_Lean_Meta_Tactic_Simp_Rewrite;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite] meta [];
     forward [
     ];
     aliases [];
@@ -8821,26 +8686,17 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_NormSym, meta_initialize_Lean_Meta_Tactic_Grind_NormSym, initialize_Lean_Meta_Tactic_Grind_NormSym;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
-        Lean_Meta_Sym_Simp_Theorems: runtime_initialize_Lean_Meta_Sym_Simp_Theorems, initialize_Lean_Meta_Sym_Simp_Theorems;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_SimpUtil: runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, initialize_Lean_Meta_Tactic_Grind_SimpUtil;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Sym_Simp_Main: runtime_initialize_Lean_Meta_Sym_Simp_Main, initialize_Lean_Meta_Sym_Simp_Main;
-        Lean_Meta_Sym_Simp_Simproc: runtime_initialize_Lean_Meta_Sym_Simp_Simproc, initialize_Lean_Meta_Sym_Simp_Simproc;
         Lean_Meta_Sym_Simp_Rewrite: runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, initialize_Lean_Meta_Sym_Simp_Rewrite;
         Lean_Meta_Sym_Simp_EvalGround: runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, initialize_Lean_Meta_Sym_Simp_EvalGround;
-        Lean_Meta_Sym_Simp_Forall: runtime_initialize_Lean_Meta_Sym_Simp_Forall, initialize_Lean_Meta_Sym_Simp_Forall;
         Lean_Meta_Sym_Simp_Arith: runtime_initialize_Lean_Meta_Sym_Simp_Arith, initialize_Lean_Meta_Sym_Simp_Arith;
-        Lean_Meta_Sym_Simp_Discharger: runtime_initialize_Lean_Meta_Sym_Simp_Discharger, initialize_Lean_Meta_Sym_Simp_Discharger;
         Lean_Meta_Tactic_Grind_NormSymProcs: runtime_initialize_Lean_Meta_Tactic_Grind_NormSymProcs, initialize_Lean_Meta_Tactic_Grind_NormSymProcs;
         Lean_Meta_Sym_Simp_Reduce: runtime_initialize_Lean_Meta_Sym_Simp_Reduce, initialize_Lean_Meta_Sym_Simp_Reduce;
         Lean_Meta_Sym_DSimp: runtime_initialize_Lean_Meta_Sym_DSimp, initialize_Lean_Meta_Sym_DSimp;
         Lean_Meta_Sym_Simp_ControlFlow: runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, initialize_Lean_Meta_Sym_Simp_ControlFlow;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_DiscrTree: runtime_initialize_Lean_Meta_DiscrTree, initialize_Lean_Meta_DiscrTree;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_Simp_Simproc, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, runtime_initialize_Lean_Meta_Sym_Simp_Forall, runtime_initialize_Lean_Meta_Sym_Simp_Arith, runtime_initialize_Lean_Meta_Sym_Simp_Discharger, runtime_initialize_Lean_Meta_Tactic_Grind_NormSymProcs, runtime_initialize_Lean_Meta_Sym_Simp_Reduce, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_DiscrTree] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Sym_Simp_Rewrite, runtime_initialize_Lean_Meta_Sym_Simp_EvalGround, runtime_initialize_Lean_Meta_Sym_Simp_Arith, runtime_initialize_Lean_Meta_Tactic_Grind_NormSymProcs, runtime_initialize_Lean_Meta_Sym_Simp_Reduce, runtime_initialize_Lean_Meta_Sym_DSimp, runtime_initialize_Lean_Meta_Sym_Simp_ControlFlow] meta [];
     forward [
     ];
     aliases [];
@@ -8885,20 +8741,10 @@ lean_obj::export! {
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
         Lean_Meta_Sym_Simp_Result: runtime_initialize_Lean_Meta_Sym_Simp_Result, initialize_Lean_Meta_Sym_Simp_Result;
         Lean_Meta_Sym_Simp_App: runtime_initialize_Lean_Meta_Sym_Simp_App, initialize_Lean_Meta_Sym_Simp_App;
-        Lean_Meta_Match_MatcherInfo: runtime_initialize_Lean_Meta_Match_MatcherInfo, initialize_Lean_Meta_Match_MatcherInfo;
-        Lean_Meta_Sym_AlphaShareBuilder: runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, initialize_Lean_Meta_Sym_AlphaShareBuilder;
-        Lean_Meta_Sym_InstantiateS: runtime_initialize_Lean_Meta_Sym_InstantiateS, initialize_Lean_Meta_Sym_InstantiateS;
-        Lean_Meta_Sym_InferType: runtime_initialize_Lean_Meta_Sym_InferType, initialize_Lean_Meta_Sym_InferType;
         Lean_Meta_Sym_SynthInstance: runtime_initialize_Lean_Meta_Sym_SynthInstance, initialize_Lean_Meta_Sym_SynthInstance;
-        Lean_Meta_AppBuilder: runtime_initialize_Lean_Meta_AppBuilder, initialize_Lean_Meta_AppBuilder;
         Lean_Meta_Tactic_Grind_ForallAnd: runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, initialize_Lean_Meta_Tactic_Grind_ForallAnd;
-        Lean_Meta_CtorRecognizer: runtime_initialize_Lean_Meta_CtorRecognizer, initialize_Lean_Meta_CtorRecognizer;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Match_MatcherInfo, runtime_initialize_Lean_Meta_Sym_AlphaShareBuilder, runtime_initialize_Lean_Meta_Sym_InstantiateS, runtime_initialize_Lean_Meta_Sym_InferType, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd, runtime_initialize_Lean_Meta_CtorRecognizer, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Grind_Lemmas, runtime_initialize_Init_ByCases] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_ForallAnd] meta [];
     forward [
     ];
     aliases [];
@@ -8964,11 +8810,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_SimpUtil: runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, initialize_Lean_Meta_Tactic_Grind_SimpUtil;
         Lean_Meta_Tactic_Grind_NormSym: runtime_initialize_Lean_Meta_Tactic_Grind_NormSym, initialize_Lean_Meta_Tactic_Grind_NormSym;
-        Lean_Meta_Sym_Simp_Main: runtime_initialize_Lean_Meta_Sym_Simp_Main, initialize_Lean_Meta_Sym_Simp_Main;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_NormSym, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_SimpUtil, runtime_initialize_Lean_Meta_Tactic_Grind_NormSym] meta [];
     forward [
     ];
     aliases [];
@@ -8987,12 +8830,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Order_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types, initialize_Lean_Meta_Tactic_Grind_Order_Types;
         Lean_Meta_Tactic_Grind_Order_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Internalize, initialize_Lean_Meta_Tactic_Grind_Order_Internalize;
-        Lean_Meta_Tactic_Grind_Order_StructId: runtime_initialize_Lean_Meta_Tactic_Grind_Order_StructId, initialize_Lean_Meta_Tactic_Grind_Order_StructId;
-        Lean_Meta_Tactic_Grind_Order_OrderM: runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, initialize_Lean_Meta_Tactic_Grind_Order_OrderM;
-        Lean_Meta_Tactic_Grind_Order_Assert: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert, initialize_Lean_Meta_Tactic_Grind_Order_Assert;
-        Lean_Meta_Tactic_Grind_Order_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, initialize_Lean_Meta_Tactic_Grind_Order_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Order_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Internalize] meta [];
     forward [
     ];
     aliases [];
@@ -9062,13 +8901,11 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert, meta_initialize_Lean_Meta_Tactic_Grind_Order_Assert, initialize_Lean_Meta_Tactic_Grind_Order_Assert;
     imports [
         Lean_Meta_Tactic_Grind_Order_OrderM: runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, initialize_Lean_Meta_Tactic_Grind_Order_OrderM;
-        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
-        Init_Grind_Order: runtime_initialize_Init_Grind_Order, initialize_Init_Grind_Order;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
         Lean_Meta_Tactic_Grind_Order_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, initialize_Lean_Meta_Tactic_Grind_Order_Util;
         Lean_Meta_Tactic_Grind_Order_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Proof, initialize_Lean_Meta_Tactic_Grind_Order_Proof;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Order, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Proof] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Proof] meta [];
     forward [
     ];
     aliases [];
@@ -9161,20 +8998,15 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Order_Internalize, meta_initialize_Lean_Meta_Tactic_Grind_Order_Internalize, initialize_Lean_Meta_Tactic_Grind_Order_Internalize;
     imports [
         Lean_Meta_Tactic_Grind_Order_OrderM: runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, initialize_Lean_Meta_Tactic_Grind_Order_OrderM;
-        Init_Data_Int_OfNat: runtime_initialize_Init_Data_Int_OfNat, initialize_Init_Data_Int_OfNat;
-        Init_Grind_Module_Envelope: runtime_initialize_Init_Grind_Module_Envelope, initialize_Init_Grind_Module_Envelope;
-        Init_Grind_Order: runtime_initialize_Init_Grind_Order, initialize_Init_Grind_Order;
         Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
-        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
         Lean_Meta_Tactic_Grind_Arith_CommRing_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
         Lean_Meta_Tactic_Grind_Order_StructId: runtime_initialize_Lean_Meta_Tactic_Grind_Order_StructId, initialize_Lean_Meta_Tactic_Grind_Order_StructId;
         Lean_Meta_Tactic_Grind_Order_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, initialize_Lean_Meta_Tactic_Grind_Order_Util;
         Lean_Meta_Tactic_Grind_Order_Assert: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert, initialize_Lean_Meta_Tactic_Grind_Order_Assert;
-        Lean_Meta_Tactic_Grind_Order_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Proof, initialize_Lean_Meta_Tactic_Grind_Order_Proof;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Init_Grind_Module_Envelope, runtime_initialize_Init_Grind_Order, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Order_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Proof] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SafePoly, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Order_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Order_Assert] meta [];
     forward [
     ];
     aliases [];
@@ -9220,9 +9052,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, meta_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, initialize_Lean_Meta_Tactic_Grind_Order_OrderM;
     imports [
         Lean_Meta_Tactic_Grind_Order_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types, initialize_Lean_Meta_Tactic_Grind_Order_Types;
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_Types] meta [];
     forward [
     ];
     aliases [];
@@ -9311,9 +9142,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Order_OrderM: runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, initialize_Lean_Meta_Tactic_Grind_Order_OrderM;
         Lean_Meta_Tactic_Grind_Arith_CommRing_RingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM;
-        Init_Grind_Order: runtime_initialize_Init_Grind_Order, initialize_Init_Grind_Order;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Init_Grind_Order] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Order_OrderM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM] meta [];
     forward [
     ];
     aliases [];
@@ -9638,17 +9468,13 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_PP, meta_initialize_Lean_Meta_Tactic_Grind_PP, initialize_Lean_Meta_Tactic_Grind_PP;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Init_Grind_Injective: runtime_initialize_Init_Grind_Injective, initialize_Init_Grind_Injective;
-        Init_Grind_PP: runtime_initialize_Init_Grind_PP, initialize_Init_Grind_PP;
         Lean_Meta_Tactic_Grind_Arith_CommRing_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP;
         Lean_Meta_Tactic_Grind_Arith_Linear_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP;
         Lean_Meta_Tactic_Grind_AC_PP: runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, initialize_Lean_Meta_Tactic_Grind_AC_PP;
         Lean_Meta_Tactic_Grind_CastLike: runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, initialize_Lean_Meta_Tactic_Grind_CastLike;
         Lean_Meta_Tactic_Grind_Arith_Cutsat_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Grind_Injective, runtime_initialize_Init_Grind_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, runtime_initialize_Lean_Meta_Tactic_Grind_AC_PP, runtime_initialize_Lean_Meta_Tactic_Grind_CastLike, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model] meta [];
     forward [
     ];
     aliases [];
@@ -9899,10 +9725,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Proof, meta_initialize_Lean_Meta_Tactic_Grind_Proof, initialize_Lean_Meta_Tactic_Grind_Proof;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Lemmas, runtime_initialize_Init_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
     ];
     aliases [];
@@ -9951,13 +9775,27 @@ lean_obj::export! {
     module lean_meta_tactic_grind_propagate = "Lean.Meta.Tactic.Grind.Propagate";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Propagate, meta_initialize_Lean_Meta_Tactic_Grind_Propagate, initialize_Lean_Meta_Tactic_Grind_Propagate;
     imports [
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
+        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
+        Init_NotationExtra: runtime_initialize_Init_NotationExtra, initialize_Init_NotationExtra;
+        Init_Data_Int_Linear: runtime_initialize_Init_Data_Int_Linear, initialize_Init_Data_Int_Linear;
+        Init_Data_Rat_Basic: runtime_initialize_Init_Data_Rat_Basic, initialize_Init_Data_Rat_Basic;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
+        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
+        Init_Grind_Ring_CommSolver: runtime_initialize_Init_Grind_Ring_CommSolver, initialize_Init_Grind_Ring_CommSolver;
+        Init_Grind_Ring_FieldSolver: runtime_initialize_Init_Grind_Ring_FieldSolver, initialize_Init_Grind_Ring_FieldSolver;
+        Init_Grind_Ring_CommSemiringAdapter: runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, initialize_Init_Grind_Ring_CommSemiringAdapter;
+        Init_Grind_Module_NatModuleNorm: runtime_initialize_Init_Grind_Module_NatModuleNorm, initialize_Init_Grind_Module_NatModuleNorm;
+        Init_Grind_AC: runtime_initialize_Init_Grind_AC, initialize_Init_Grind_AC;
+        Init_Grind_Lint: runtime_initialize_Init_Grind_Lint, initialize_Init_Grind_Lint;
+        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
+        Init_Data_String_Compare: runtime_initialize_Init_Data_String_Compare, initialize_Init_Data_String_Compare;
+        Init_Data_String_Lemmas_Decode: runtime_initialize_Init_Data_String_Lemmas_Decode, initialize_Init_Data_String_Lemmas_Decode;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
         Lean_Meta_Tactic_Grind_Ext: runtime_initialize_Lean_Meta_Tactic_Grind_Ext, initialize_Lean_Meta_Tactic_Grind_Ext;
         Lean_Meta_Tactic_Grind_Diseq: runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, initialize_Lean_Meta_Tactic_Grind_Diseq;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     ];
-    phases runtime [runtime_initialize_Init_Grind, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Ext, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
+    phases runtime [runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_NotationExtra, runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Init_Data_Rat_Basic, runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ring_FieldSolver, runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Init_Grind_Module_NatModuleNorm, runtime_initialize_Init_Grind_AC, runtime_initialize_Init_Grind_Lint, runtime_initialize_Init_Data_SInt_Basic, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Data_String_Lemmas_Decode, runtime_initialize_Lean_Meta_Tactic_Grind_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Ext, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr] meta [];
     forward [
     ];
     aliases [];
@@ -10096,12 +9934,10 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_PropagateInj, meta_initialize_Lean_Meta_Tactic_Grind_PropagateInj, initialize_Lean_Meta_Tactic_Grind_PropagateInj;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Propagator: runtime_initialize_Init_Grind_Propagator, initialize_Init_Grind_Propagator;
-        Init_Grind_Injective: runtime_initialize_Init_Grind_Injective, initialize_Init_Grind_Injective;
         Lean_Meta_Tactic_Grind_PropagatorAttr: runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Propagator, runtime_initialize_Init_Grind_Injective, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
     forward [
     ];
     aliases [];
@@ -10127,9 +9963,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, meta_initialize_Lean_Meta_Tactic_Grind_PropagatorAttr, initialize_Lean_Meta_Tactic_Grind_PropagatorAttr;
     imports [
         Lean_Meta_Tactic_Grind_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Proof, initialize_Lean_Meta_Tactic_Grind_Proof;
-        Init_Grind: runtime_initialize_Init_Grind, initialize_Init_Grind;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Proof, runtime_initialize_Init_Grind] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Proof] meta [];
     forward [
     ];
     aliases [];
@@ -10176,10 +10011,9 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_ProveEq, meta_initialize_Lean_Meta_Tactic_Grind_ProveEq, initialize_Lean_Meta_Tactic_Grind_ProveEq;
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
         Lean_Meta_Tactic_Grind_Simp: runtime_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Simp] meta [];
     forward [
     ];
     aliases [];
@@ -10202,9 +10036,8 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
         Lean_Meta_Tactic_Grind_SynthInstance: runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, initialize_Lean_Meta_Tactic_Grind_SynthInstance;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance, runtime_initialize_Lean_Meta_Tactic_Grind_Util] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_SynthInstance] meta [];
     forward [
     ];
     aliases [];
@@ -10242,17 +10075,15 @@ lean_obj::export! {
     module lean_meta_tactic_grind_simp = "Lean.Meta.Tactic.Grind.Simp";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Simp, meta_initialize_Lean_Meta_Tactic_Grind_Simp, initialize_Lean_Meta_Tactic_Grind_Simp;
     imports [
-        Init_Grind_Lemmas: runtime_initialize_Init_Grind_Lemmas, initialize_Init_Grind_Lemmas;
+        Init_Grind_Ring_Basic: runtime_initialize_Init_Grind_Ring_Basic, initialize_Init_Grind_Ring_Basic;
         Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
         Lean_Meta_Tactic_Grind_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
         Lean_Meta_Tactic_Grind_MatchDiscrOnly: runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly;
         Lean_Meta_Tactic_Grind_MarkNestedSubsingletons: runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
         Lean_Meta_Sym_Simp_Main: runtime_initialize_Lean_Meta_Sym_Simp_Main, initialize_Lean_Meta_Sym_Simp_Main;
         Lean_Meta_Sym_DSimp_Main: runtime_initialize_Lean_Meta_Sym_DSimp_Main, initialize_Lean_Meta_Sym_DSimp_Main;
     ];
-    phases runtime [runtime_initialize_Init_Grind_Lemmas, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_DSimp_Main] meta [];
+    phases runtime [runtime_initialize_Init_Grind_Ring_Basic, runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_MarkNestedSubsingletons, runtime_initialize_Lean_Meta_Sym_Simp_Main, runtime_initialize_Lean_Meta_Sym_DSimp_Main] meta [];
     forward [
     ];
     aliases [];
@@ -10321,14 +10152,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Arith_Simproc: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, initialize_Lean_Meta_Tactic_Grind_Arith_Simproc;
         Lean_Meta_Tactic_Simp_BuiltinSimprocs_List: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List;
         Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core: runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Init_Grind_Norm: runtime_initialize_Init_Grind_Norm, initialize_Init_Grind_Norm;
-        Init_Grind_Config: runtime_initialize_Init_Grind_Config, initialize_Init_Grind_Config;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Lean_Meta_Tactic_Simp_Main: runtime_initialize_Lean_Meta_Tactic_Simp_Main, initialize_Lean_Meta_Tactic_Simp_Main;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Init_Grind_Norm, runtime_initialize_Init_Grind_Config, runtime_initialize_Init_ByCases, runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Lean_Meta_Tactic_Grind_MatchDiscrOnly, runtime_initialize_Lean_Meta_Tactic_Grind_ForallProp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Simproc, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_List, runtime_initialize_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Core] meta [];
     forward [
     ];
     aliases [];
@@ -10414,14 +10239,8 @@ lean_obj::export! {
         Lean_Meta_Tactic_Grind_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Action, initialize_Lean_Meta_Tactic_Grind_Action;
         Lean_Meta_Tactic_Grind_Anchor: runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, initialize_Lean_Meta_Tactic_Grind_Anchor;
         Lean_Meta_Tactic_Grind_Intro: runtime_initialize_Lean_Meta_Tactic_Grind_Intro, initialize_Lean_Meta_Tactic_Grind_Intro;
-        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
-        Lean_Meta_Tactic_Grind_CasesMatch: runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, initialize_Lean_Meta_Tactic_Grind_CasesMatch;
-        Lean_Meta_Tactic_Grind_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, initialize_Lean_Meta_Tactic_Grind_Internalize;
-        Init_Data_List_MapIdx: runtime_initialize_Init_Data_List_MapIdx, initialize_Init_Data_List_MapIdx;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_Intro, runtime_initialize_Lean_Meta_Tactic_Grind_Util, runtime_initialize_Lean_Meta_Tactic_Grind_CasesMatch, runtime_initialize_Lean_Meta_Tactic_Grind_Internalize, runtime_initialize_Init_Data_List_MapIdx, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Anchor, runtime_initialize_Lean_Meta_Tactic_Grind_Intro] meta [];
     forward [
     ];
     aliases [];
@@ -10541,11 +10360,9 @@ lean_obj::export! {
     imports [
         Lean_HeadIndex: runtime_initialize_Lean_HeadIndex, initialize_Lean_HeadIndex;
         Lean_Meta_Basic: runtime_initialize_Lean_Meta_Basic, initialize_Lean_Meta_Basic;
-        Init_Data_Range_Polymorphic_RangeIterator: runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, initialize_Init_Data_Range_Polymorphic_RangeIterator;
         Lean_Meta_Eqns: runtime_initialize_Lean_Meta_Eqns, initialize_Lean_Meta_Eqns;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
     ];
-    phases runtime [runtime_initialize_Lean_HeadIndex, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
+    phases runtime [runtime_initialize_Lean_HeadIndex, runtime_initialize_Lean_Meta_Basic, runtime_initialize_Lean_Meta_Eqns] meta [];
     forward [
     ];
     aliases [];
@@ -10683,22 +10500,15 @@ lean_obj::export! {
     module lean_meta_tactic_grind_types = "Lean.Meta.Tactic.Grind.Types";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Types, meta_initialize_Lean_Meta_Tactic_Grind_Types, initialize_Lean_Meta_Tactic_Grind_Types;
     imports [
-        Init_Data_Queue: runtime_initialize_Init_Data_Queue, initialize_Init_Data_Queue;
-        Init_Grind_Config: runtime_initialize_Init_Grind_Config, initialize_Init_Grind_Config;
+        Init_Data_List_Control: runtime_initialize_Init_Data_List_Control, initialize_Init_Data_List_Control;
         Lean_Meta_Sym_SymM: runtime_initialize_Lean_Meta_Sym_SymM, initialize_Lean_Meta_Sym_SymM;
         Lean_Meta_Tactic_Grind_Attr: runtime_initialize_Lean_Meta_Tactic_Grind_Attr, initialize_Lean_Meta_Tactic_Grind_Attr;
         Lean_Meta_Tactic_Grind_CheckResult: runtime_initialize_Lean_Meta_Tactic_Grind_CheckResult, initialize_Lean_Meta_Tactic_Grind_CheckResult;
         Lean_Meta_Sym_Canon: runtime_initialize_Lean_Meta_Sym_Canon, initialize_Lean_Meta_Sym_Canon;
         Lean_Meta_Sym_Simp_SimpM: runtime_initialize_Lean_Meta_Sym_Simp_SimpM, initialize_Lean_Meta_Sym_Simp_SimpM;
         Lean_Meta_Sym_DSimp_DSimpM: runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, initialize_Lean_Meta_Sym_DSimp_DSimpM;
-        Init_Data_String_Basic: runtime_initialize_Init_Data_String_Basic, initialize_Init_Data_String_Basic;
-        Lean_Meta_AbstractNestedProofs: runtime_initialize_Lean_Meta_AbstractNestedProofs, initialize_Lean_Meta_AbstractNestedProofs;
-        Lean_Meta_Match_MatchEqsExt: runtime_initialize_Lean_Meta_Match_MatchEqsExt, initialize_Lean_Meta_Match_MatchEqsExt;
-        Init_Data_Nat_Internal_Linear: runtime_initialize_Init_Data_Nat_Internal_Linear, initialize_Init_Data_Nat_Internal_Linear;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Lean_Util_ShareCommon: runtime_initialize_Lean_Util_ShareCommon, initialize_Lean_Util_ShareCommon;
     ];
-    phases runtime [runtime_initialize_Init_Data_Queue, runtime_initialize_Init_Grind_Config, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_Grind_Attr, runtime_initialize_Lean_Meta_Tactic_Grind_CheckResult, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM, runtime_initialize_Lean_Meta_AbstractNestedProofs, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega, runtime_initialize_Lean_Util_ShareCommon] meta [runtime_initialize_Init_Data_String_Basic];
+    phases runtime [runtime_initialize_Init_Data_List_Control, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_Grind_Attr, runtime_initialize_Lean_Meta_Tactic_Grind_CheckResult, runtime_initialize_Lean_Meta_Sym_Canon, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_DSimp_DSimpM] meta [runtime_initialize_Init_Data_String_Basic];
     forward [
     ];
     extern_boxed [
@@ -11850,13 +11660,9 @@ lean_obj::export! {
     imports [
         Lean_Meta_Tactic_Simp_Simproc: runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, initialize_Lean_Meta_Tactic_Simp_Simproc;
         Init_Simproc: runtime_initialize_Init_Simproc, initialize_Init_Simproc;
-        Lean_Meta_Tactic_Clear: runtime_initialize_Lean_Meta_Tactic_Clear, initialize_Lean_Meta_Tactic_Clear;
         Lean_Meta_Sym_Util: runtime_initialize_Lean_Meta_Sym_Util, initialize_Lean_Meta_Sym_Util;
-        Init_Grind_Config: runtime_initialize_Init_Grind_Config, initialize_Init_Grind_Config;
-        Init_Grind_Util: runtime_initialize_Init_Grind_Util, initialize_Init_Grind_Util;
-        Lean_Structure: runtime_initialize_Lean_Structure, initialize_Lean_Structure;
     ];
-    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Tactic_Clear, runtime_initialize_Lean_Meta_Sym_Util, runtime_initialize_Init_Grind_Config, runtime_initialize_Init_Grind_Util, runtime_initialize_Lean_Structure] meta [];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Simproc, runtime_initialize_Init_Simproc, runtime_initialize_Lean_Meta_Sym_Util] meta [];
     forward [
     ];
     extern_boxed [
@@ -11951,11 +11757,18 @@ lean_obj::export! {
     module lean_meta_tactic_grind_varrename = "Lean.Meta.Tactic.Grind.VarRename";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_VarRename, meta_initialize_Lean_Meta_Tactic_Grind_VarRename, initialize_Lean_Meta_Tactic_Grind_VarRename;
     imports [
-        Init_Data_Array_QSort: runtime_initialize_Init_Data_Array_QSort, initialize_Init_Data_Array_QSort;
-        Std_Data_HashSet: runtime_initialize_Std_Data_HashSet, initialize_Std_Data_HashSet;
-        Init_Data_Hashable: runtime_initialize_Init_Data_Hashable, initialize_Init_Data_Hashable;
+        Init_Data_Array_QSort_Basic: runtime_initialize_Init_Data_Array_QSort_Basic, initialize_Init_Data_Array_QSort_Basic;
+        Std_Data_HashSet_Basic: runtime_initialize_Std_Data_HashSet_Basic, initialize_Std_Data_HashSet_Basic;
+        Init_Data_Range_Basic: runtime_initialize_Init_Data_Range_Basic, initialize_Init_Data_Range_Basic;
+        Init_Data_Slice_Basic: runtime_initialize_Init_Data_Slice_Basic, initialize_Init_Data_Slice_Basic;
+        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
+        Init_Internal_Order_Basic: runtime_initialize_Init_Internal_Order_Basic, initialize_Init_Internal_Order_Basic;
+        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
+        Std_Data_Iterators_Consumers_Set: runtime_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
+        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
+        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
     ];
-    phases runtime [runtime_initialize_Init_Data_Array_QSort, runtime_initialize_Std_Data_HashSet, runtime_initialize_Init_Data_Hashable] meta [];
+    phases runtime [runtime_initialize_Init_Data_Array_QSort_Basic, runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Init_Data_Range_Basic, runtime_initialize_Init_Data_Slice_Basic, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Init_Internal_Order_Basic, runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Std_Data_Iterators_Consumers_Set, runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Raw_Basic] meta [];
     forward [
     ];
     aliases [];

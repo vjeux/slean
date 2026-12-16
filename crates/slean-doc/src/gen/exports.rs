@@ -11,12 +11,10 @@ lean_obj::export! {
     imports [
         Lean_DocString_Extension: runtime_initialize_Lean_DocString_Extension, initialize_Lean_DocString_Extension;
         Lean_DocString_Markdown: runtime_initialize_Lean_DocString_Markdown, initialize_Lean_DocString_Markdown;
-        Lean_DocString_Links: runtime_initialize_Lean_DocString_Links, initialize_Lean_DocString_Links;
         Lean_Parser_Tactic_Doc: runtime_initialize_Lean_Parser_Tactic_Doc, initialize_Lean_Parser_Tactic_Doc;
         Lean_Parser_Term_Doc: runtime_initialize_Lean_Parser_Term_Doc, initialize_Lean_Parser_Term_Doc;
-        Lean_ResolveName: runtime_initialize_Lean_ResolveName, initialize_Lean_ResolveName;
     ];
-    phases runtime [runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_DocString_Markdown, runtime_initialize_Lean_DocString_Links, runtime_initialize_Lean_Parser_Tactic_Doc, runtime_initialize_Lean_Parser_Term_Doc, runtime_initialize_Lean_ResolveName] meta [];
+    phases runtime [runtime_initialize_Lean_DocString_Extension, runtime_initialize_Lean_DocString_Markdown, runtime_initialize_Lean_Parser_Tactic_Doc, runtime_initialize_Lean_Parser_Term_Doc] meta [];
     forward [
     ];
     aliases [];
@@ -34,12 +32,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_DocString_Add, meta_initialize_Lean_DocString_Add, initialize_Lean_DocString_Add;
     imports [
         Lean_Elab_DocString: runtime_initialize_Lean_Elab_DocString, initialize_Lean_Elab_DocString;
-        Lean_DocString_DeferredCheck: runtime_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
-        Lean_DocString_Types: runtime_initialize_Lean_DocString_Types, initialize_Lean_DocString_Types;
-        Lean_DocString_Parser: runtime_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
-        Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_DocString, runtime_initialize_Lean_DocString_DeferredCheck, runtime_initialize_Lean_DocString_Types, runtime_initialize_Lean_DocString_Parser, runtime_initialize_Lean_Elab_Term_TermElabM] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_DocString] meta [];
     forward [
     ];
     aliases [];
@@ -147,9 +141,8 @@ lean_obj::export! {
         Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
         Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
         Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
-        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
     ];
-    phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_Options] meta [];
+    phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Data_OpenDecl] meta [];
     forward [
     ];
     aliases [];
@@ -213,14 +206,8 @@ lean_obj::export! {
     imports [
         Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
         Lean_Elab_Command_Scope: runtime_initialize_Lean_Elab_Command_Scope, initialize_Lean_Elab_Command_Scope;
-        Lean_DocString_Markdown: runtime_initialize_Lean_DocString_Markdown, initialize_Lean_DocString_Markdown;
-        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
-        Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
-        Lean_DocString_Parser: runtime_initialize_Lean_DocString_Parser, initialize_Lean_DocString_Parser;
-        Lean_BuiltinDocAttr: runtime_initialize_Lean_BuiltinDocAttr, initialize_Lean_BuiltinDocAttr;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM, runtime_initialize_Lean_Elab_Command_Scope, runtime_initialize_Lean_DocString_Markdown, runtime_initialize_Lean_DocString_View, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_Parser, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM, runtime_initialize_Lean_Elab_Command_Scope] meta [];
     forward [
     ];
     aliases [];
@@ -740,7 +727,6 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_DocString_Builtin, meta_initialize_Lean_Elab_DocString_Builtin, initialize_Lean_Elab_DocString_Builtin;
     imports [
         Lean_Elab_DocString_Builtin_Parsing: runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
-        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
         Lean_Elab_DocString_Builtin_Scopes: runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, initialize_Lean_Elab_DocString_Builtin_Scopes;
         Lean_Elab_DocString_Builtin_Postponed: runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
         Lean_Elab_Open: runtime_initialize_Lean_Elab_Open, initialize_Lean_Elab_Open;
@@ -749,9 +735,8 @@ lean_obj::export! {
         Lean_Data_EditDistance: runtime_initialize_Lean_Data_EditDistance, initialize_Lean_Data_EditDistance;
         Lean_Elab_DocString_Builtin_Keywords: runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, initialize_Lean_Elab_DocString_Builtin_Keywords;
         Lean_Elab_InfoTree_Util: runtime_initialize_Lean_Elab_InfoTree_Util, initialize_Lean_Elab_InfoTree_Util;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_DocString_View, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Data_EditDistance, runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, runtime_initialize_Lean_Elab_InfoTree_Util, runtime_initialize_Init_Omega] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_Elab_Open, runtime_initialize_Lean_Meta_Reduce, runtime_initialize_Lean_Elab_Tactic_Doc, runtime_initialize_Lean_Data_EditDistance, runtime_initialize_Lean_Elab_DocString_Builtin_Keywords, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
     forward [
     ];
     aliases [];
@@ -1179,13 +1164,10 @@ lean_obj::export! {
         Lean_Elab_DocString_Builtin_Parsing: runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, initialize_Lean_Elab_DocString_Builtin_Parsing;
         Lean_Elab_DocString_Builtin_Scopes: runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, initialize_Lean_Elab_DocString_Builtin_Scopes;
         Lean_Elab_DocString_Builtin_Postponed: runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
-        Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
-        Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
         Lean_Elab_InfoTree: runtime_initialize_Lean_Elab_InfoTree, initialize_Lean_Elab_InfoTree;
         Lean_Parser: runtime_initialize_Lean_Parser, initialize_Lean_Parser;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View, runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Lean_Parser, runtime_initialize_Init_Omega] meta [runtime_initialize_Lean_Elab_DocString_Builtin_Postponed];
+    phases runtime [runtime_initialize_Lean_Elab_DocString_Builtin_Parsing, runtime_initialize_Lean_Elab_DocString_Builtin_Scopes, runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Lean_Parser] meta [runtime_initialize_Lean_Elab_DocString_Builtin_Postponed];
     forward [
     ];
     aliases [];
@@ -1243,11 +1225,8 @@ lean_obj::export! {
         Lean_Parser_Extension: runtime_initialize_Lean_Parser_Extension, initialize_Lean_Parser_Extension;
         Lean_DocString_Syntax: runtime_initialize_Lean_DocString_Syntax, initialize_Lean_DocString_Syntax;
         Lean_DocString_View: runtime_initialize_Lean_DocString_View, initialize_Lean_DocString_View;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-        Init_Data_Array_Attach: runtime_initialize_Init_Data_Array_Attach, initialize_Init_Data_Array_Attach;
-        Init_Data_Array_Mem: runtime_initialize_Init_Data_Array_Mem, initialize_Init_Data_Array_Mem;
     ];
-    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View, runtime_initialize_Init_While, runtime_initialize_Init_Data_Array_Attach, runtime_initialize_Init_Data_Array_Mem] meta [];
+    phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_DocString_Syntax, runtime_initialize_Lean_DocString_View] meta [];
     forward [
     ];
     aliases [];
@@ -1281,9 +1260,8 @@ lean_obj::export! {
     initializers runtime_initialize_Lean_Elab_DocString_Builtin_Postponed, meta_initialize_Lean_Elab_DocString_Builtin_Postponed, initialize_Lean_Elab_DocString_Builtin_Postponed;
     imports [
         Lean_Elab_Term_TermElabM: runtime_initialize_Lean_Elab_Term_TermElabM, initialize_Lean_Elab_Term_TermElabM;
-        Lean_DocString_DeferredCheck: runtime_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
     ];
-    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM, runtime_initialize_Lean_DocString_DeferredCheck] meta [];
+    phases runtime [runtime_initialize_Lean_Elab_Term_TermElabM] meta [];
     forward [
     ];
     aliases [];
