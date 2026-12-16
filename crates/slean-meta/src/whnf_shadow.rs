@@ -1727,7 +1727,6 @@ fn shadow_at(
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.
     let after = m.mctx();
-    let assign_synthetic_opaque = cfg.assign_synthetic_opaque();
     let mctx = mctx.unwrap_or_else(|| after.clone());
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
@@ -1741,7 +1740,6 @@ fn shadow_at(
         let t0 = std::time::Instant::now();
         let mut dec = Dec::new(&lctx);
         dec.mctx = Some(mctx.clone());
-        dec.assign_synthetic_opaque = assign_synthetic_opaque;
         let Some(id) = dec.expr(&mut chk.st, input.as_obj()) else {
             return Outcome::Skipped;
         };
@@ -1781,14 +1779,13 @@ fn shadow_at(
             decls.push(slean_meta_arena::MVarDecl {
                 term: i.term,
                 ty: i.ty,
-                assignable: i.assignable,
                 scope,
                 kind: match i.kind {
                     0 => slean_meta_arena::MVarKind::Natural,
                     1 => slean_meta_arena::MVarKind::Synthetic,
                     _ => slean_meta_arena::MVarKind::SyntheticOpaque,
                 },
-                depth_ok: i.depth_ok,
+                depth: i.depth,
                 num_scope_args: i.num_scope_args,
                 instance_typed: i.instance_typed,
             });
@@ -1799,11 +1796,32 @@ fn shadow_at(
             .into_iter()
             .map(|i| slean_meta_arena::LMVarDecl {
                 level: i.level,
-                assignable: i.assignable,
                 depth: i.depth,
             })
-            .collect();
-        chk.ctx.arena = slean_meta_arena::MCtx::new(decls, ldecls);
+            .collect::<Vec<_>>();
+        // The context's depths, and what was assigned before the call (the base).
+        let (depth, level_assign_depth) = {
+            use lean_types::lean::metavar_context::MetavarContextApi as _;
+            (
+                mctx.depth().to_u64().unwrap_or(0) as u32,
+                mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+            )
+        };
+        let base = (
+            std::mem::take(&mut dec.eassigned),
+            std::mem::take(&mut dec.lassigned),
+        );
+        let fresh_ctx = move || {
+            slean_meta_arena::MCtx::new(
+                depth,
+                level_assign_depth,
+                decls.clone(),
+                ldecls.clone(),
+                base.0.clone(),
+                base.1.clone(),
+            )
+        };
+        chk.ctx.arena = fresh_ctx();
         chk.ctx.mvar_ids = ids;
         chk.ctx.mvar_lctxs = lctxs;
         let decode_ns = t0.elapsed().as_nanos() as u64;
@@ -1818,37 +1836,50 @@ fn shadow_at(
             let native_ns = t1.elapsed().as_nanos() as u64;
             // Both true with metavariables: each one decoded unassigned has the same value on
             // both sides afterwards (none, or equal up to metadata maps once instantiated).
+            // The engine's steps on a differing question, redone from the decoded context.
+            let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
+                if class != Class::DefEqMVars {
+                    return String::new();
+                }
+                chk.ctx.arena = fresh_ctx();
+                chk.clear_caches();
+                let (_, steps) = slean_meta_arena::with_trace(60, || {
+                    slean_meta_arena::defeq::is_def_eq(chk, id, rid)
+                });
+                let lines: Vec<String> = steps.into_iter().map(clip).collect();
+                format!("\n    STEPS:\n      {}", lines.join("\n      "))
+            };
             if class == Class::DefEqMVars
                 && real
                 && matches!(res, Ok(true))
                 && let Some(diff) = assignment_differs(chk, &mut dec, &after)
             {
-                return Outcome::Differ {
-                    decode_ns,
-                    sample: samples.then(|| {
-                        format!(
-                            "IN {} =?= {} | ASSIGN {diff}",
-                            clip(chk.pp(id)),
-                            clip(chk.pp(rid))
-                        )
-                    }),
-                };
+                let sample = samples.then(|| {
+                    let head = format!(
+                        "IN {} =?= {} | ASSIGN {diff}",
+                        clip(chk.pp(id)),
+                        clip(chk.pp(rid))
+                    );
+                    head + &steps(chk)
+                });
+                return Outcome::Differ { decode_ns, sample };
             }
             return match res {
                 Ok(b) if b == real => Outcome::Agree {
                     decode_ns,
                     native_ns,
                 },
-                Ok(b) => Outcome::Differ {
-                    decode_ns,
-                    sample: samples.then(|| {
-                        format!(
+                Ok(b) => {
+                    let sample = samples.then(|| {
+                        let head = format!(
                             "IN {} =?= {} | REAL {real} | NATIVE {b}",
                             clip(chk.pp(id)),
                             clip(chk.pp(rid))
-                        )
-                    }),
-                },
+                        );
+                        head + &steps(chk)
+                    });
+                    Outcome::Differ { decode_ns, sample }
+                }
                 Err(_) => Outcome::Declined { decode_ns },
             };
         }
@@ -2040,28 +2071,27 @@ struct Dec<'l> {
     fvar_objs: Vec<Obj>,
     /// Universe parameters replaced while decoding (a definition's value at its levels).
     lsubst: Vec<(Name, LevelId)>,
-    /// The metavariable context: an assigned metavariable is decoded as its value (read, never
-    /// written back), an unassigned one as itself, its type kept for [`MetaCtx::mvar_type`].
+    /// The metavariable context: a metavariable is decoded as itself, its declaration kept
+    /// ([`MVarInfo`], [`LMVarInfo`]) and its value, when assigned, decoded into
+    /// [`Dec::eassigned`] ([`Dec::lassigned`]): Meta instantiates where it does, and so does the
+    /// engine.
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
-    /// Meta's `assignSyntheticOpaque`.
-    assign_synthetic_opaque: bool,
     mvars: Vec<MVarInfo>,
     lmvars: Vec<LMVarInfo>,
+    eassigned: FxHashMap<ExprId, ExprId>,
+    lassigned: FxHashMap<LevelId, LevelId>,
 }
 
 /// An unassigned expression metavariable the shadow decoded.
 struct MVarInfo {
     term: ExprId,
     ty: ExprId,
-    /// Not read-only (its depth is the context's) and not synthetic opaque (Meta's
-    /// `isAssignable`).
-    assignable: bool,
     lctx: lean_types::lean::local_context::LocalContext,
     id: lean_types::lean::expr::MVarId,
-    /// `MetavarKind` (0 natural, 1 synthetic, 2 syntheticOpaque), depth the context's,
-    /// `numScopeArgs`, `isInstanceTyped`.
+    /// `MetavarKind` (0 natural, 1 synthetic, 2 syntheticOpaque), `depth`, `numScopeArgs`,
+    /// `isInstanceTyped`.
     kind: u8,
-    depth_ok: bool,
+    depth: u32,
     num_scope_args: u32,
     instance_typed: bool,
 }
@@ -2069,7 +2099,6 @@ struct MVarInfo {
 /// An unassigned universe metavariable the shadow decoded.
 struct LMVarInfo {
     level: LevelId,
-    assignable: bool,
     depth: u32,
 }
 
@@ -2084,9 +2113,10 @@ impl<'l> Dec<'l> {
             fvar_objs: Vec::new(),
             lsubst: Vec::new(),
             mctx: None,
-            assign_synthetic_opaque: false,
             mvars: Vec::new(),
             lmvars: Vec::new(),
+            eassigned: FxHashMap::default(),
+            lassigned: FxHashMap::default(),
         }
     }
 
@@ -2135,36 +2165,23 @@ impl<'l> Dec<'l> {
                 TLevelView::Param(self.name(st, a0.as_obj()))
             }
             LevelView::Mvar { a0 } => {
-                let assigned = self.mctx.as_ref().and_then(|mctx| {
-                    use lean_containers::PersistentHashMapExt as _;
-                    use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    mctx.l_assignment().find(a0).cloned()
-                });
-                if let Some(v) = assigned {
-                    let id = self.level(st, &v);
-                    self.levels.insert(l.as_obj().addr(), id);
-                    return id;
-                }
                 let v = TLevelView::MVar(self.name(st, a0.as_obj()));
                 let id = st.intern_level(v);
-                if let Some(mctx) = &self.mctx
+                self.levels.insert(l.as_obj().addr(), id);
+                if let Some(mctx) = self.mctx.clone()
                     && !self.lmvars.iter().any(|i| i.level == id)
                 {
+                    use lean_containers::PersistentHashMapExt as _;
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    // `LMVarId.isReadOnly`: its depth below the level-assignment depth.
-                    let depth = slean_data::vocab::metavar_context::find_level_depth_q(mctx, a0)
+                    let depth = slean_data::vocab::metavar_context::find_level_depth_q(&mctx, a0)
                         .get()
-                        .cloned();
-                    let assignable = depth
-                        .as_ref()
-                        .is_some_and(|d| *d >= *mctx.level_assign_depth());
-                    self.lmvars.push(LMVarInfo {
-                        level: id,
-                        assignable,
-                        depth: depth.map_or(0, |d| d.to_u64().unwrap_or(0) as u32),
-                    });
+                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                    self.lmvars.push(LMVarInfo { level: id, depth });
+                    if let Some(v) = mctx.l_assignment().find(a0).cloned() {
+                        let vid = self.level(st, &v);
+                        self.lassigned.insert(id, vid);
+                    }
                 }
-                self.levels.insert(l.as_obj().addr(), id);
                 return id;
             }
         };
@@ -2237,14 +2254,9 @@ impl<'l> Dec<'l> {
                 ExprView::Mvar { mvar_id } => {
                     let mctx = self.mctx.clone();
                     if let Some(mctx) = &mctx {
-                        if let Some(v) = crate::meta_basic::mctx_expr_assignment(mctx, mvar_id) {
-                            let id = self.expr(st, v.as_obj())?;
-                            self.exprs.insert(o.addr(), id);
-                            done.push(id);
-                            continue;
-                        }
                         let m = TExprView::MVar(self.name(st, mvar_id.as_obj()));
                         let mid = st.intern_expr(m);
+                        self.exprs.insert(o.addr(), mid);
                         // A delayed-assigned metavariable gets no declaration: the engine declines
                         // at it (`expandDelayedAssigned?`).
                         if !self.mvars.iter().any(|i| i.term == mid)
@@ -2254,28 +2266,25 @@ impl<'l> Dec<'l> {
                             use lean_types::lean::metavar_context::MetavarContextApi as _;
                             use lean_types::lean::metavar_context::MetavarDeclApi as _;
                             let ty = d.r#type().clone();
-                            // `MVarId.isReadOnlyOrSyntheticOpaque` (kind 2: syntheticOpaque).
-                            let read_only = d.depth() != mctx.depth();
-                            let kind = d.kind() as u8;
-                            let opaque = kind == 2 && !self.assign_synthetic_opaque;
-                            let info_lctx = d.lctx().clone();
-                            let num_scope_args = d.num_scope_args().to_u64().unwrap_or(0) as u32;
-                            let instance_typed = mctx.instance_typed_m_vars().contains(mvar_id);
-                            if let Some(tid) = self.expr(st, ty.as_obj()) {
-                                self.mvars.push(MVarInfo {
-                                    term: mid,
-                                    ty: tid,
-                                    assignable: !read_only && !opaque,
-                                    lctx: info_lctx,
-                                    id: mvar_id.clone(),
-                                    kind,
-                                    depth_ok: !read_only,
-                                    num_scope_args,
-                                    instance_typed,
-                                });
+                            let info = MVarInfo {
+                                term: mid,
+                                ty: mid,
+                                lctx: d.lctx().clone(),
+                                id: mvar_id.clone(),
+                                kind: d.kind() as u8,
+                                depth: d.depth().to_u64().unwrap_or(0) as u32,
+                                num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
+                                instance_typed: mctx.instance_typed_m_vars().contains(mvar_id),
+                            };
+                            let k = self.mvars.len();
+                            self.mvars.push(info);
+                            self.mvars[k].ty = self.expr(st, ty.as_obj())?;
+                            if let Some(v) = crate::meta_basic::mctx_expr_assignment(mctx, mvar_id)
+                            {
+                                let vid = self.expr(st, v.as_obj())?;
+                                self.eassigned.insert(mid, vid);
                             }
                         }
-                        self.exprs.insert(o.addr(), mid);
                         done.push(mid);
                         continue;
                     }
@@ -2443,24 +2452,59 @@ fn assignment_differs(
     dec: &mut Dec<'_>,
     after: &lean_types::lean::metavar_context::MetavarContext,
 ) -> Option<String> {
-    let mvars: Vec<(ExprId, lean_types::lean::expr::MVarId)> = chk.ctx.mvar_ids.clone();
-    // Meta's values, decoded with its context afterwards (their own metavariables instantiated).
+    // The metavariables unassigned before the call: what either side may have assigned.
+    let arena = &chk.ctx.arena;
+    let mvars: Vec<(ExprId, lean_types::lean::expr::MVarId)> = chk
+        .ctx
+        .mvar_ids
+        .iter()
+        .filter(|(t, _)| arena.value(*t).is_none() || arena.engine_assigned().contains(t))
+        .cloned()
+        .collect();
+    // The engine's values, instantiated with its context.
+    let native: Vec<Option<ExprId>> = mvars
+        .iter()
+        .map(|(t, _)| {
+            chk.ctx
+                .arena
+                .value(*t)
+                .map(|v| slean_meta_arena::inst(chk, v))
+        })
+        .collect();
+    // Meta's values, decoded with its context afterwards and instantiated with it.
     dec.mctx = Some(after.clone());
     dec.exprs.clear();
-    for (term, id) in mvars {
-        let real = crate::meta_basic::mctx_expr_assignment(after, &id).cloned();
-        let delayed = crate::meta_basic::mctx_delayed_assignment(after, &id).is_some();
-        let native = chk.ctx.arena.value(term);
-        let real = match real {
-            Some(v) => match dec.expr(&mut chk.st, v.as_obj()) {
-                Some(x) => Some(x),
-                None => return None,
-            },
-            None if delayed => return Some(format!("{}: REAL delayed", chk.pp(term))),
+    dec.levels.clear();
+    dec.mvars.clear();
+    dec.lmvars.clear();
+    dec.eassigned.clear();
+    dec.lassigned.clear();
+    let mut real = Vec::with_capacity(mvars.len());
+    for (term, id) in &mvars {
+        let v = crate::meta_basic::mctx_expr_assignment(after, id).cloned();
+        let delayed = crate::meta_basic::mctx_delayed_assignment(after, id).is_some();
+        real.push(match v {
+            Some(v) => Some(dec.expr(&mut chk.st, v.as_obj())?),
+            None if delayed => return Some(format!("{}: REAL delayed", chk.pp(*term))),
             None => None,
-        };
-        let native = native.map(|v| slean_meta_arena::inst(chk, v));
-        match (real, native) {
+        });
+    }
+    let after_ctx = slean_meta_arena::MCtx::new(
+        0,
+        0,
+        Vec::new(),
+        Vec::new(),
+        std::mem::take(&mut dec.eassigned),
+        std::mem::take(&mut dec.lassigned),
+    );
+    let engine_ctx = std::mem::replace(&mut chk.ctx.arena, after_ctx);
+    let real: Vec<Option<ExprId>> = real
+        .into_iter()
+        .map(|v| v.map(|v| slean_meta_arena::inst(chk, v)))
+        .collect();
+    chk.ctx.arena = engine_ctx;
+    for (((term, _), r), n) in mvars.iter().zip(real).zip(native) {
+        match (r, n) {
             (None, None) => {}
             (Some(r), Some(n)) if r == n || eq_mod_mdata(&chk.st, r, n) => {}
             (r, n) => {
@@ -2469,7 +2513,7 @@ fn assignment_differs(
                 };
                 return Some(format!(
                     "{}: REAL {} | NATIVE {}",
-                    chk.pp(term),
+                    chk.pp(*term),
                     show(chk, r),
                     show(chk, n)
                 ));

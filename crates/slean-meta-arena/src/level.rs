@@ -107,6 +107,33 @@ fn is_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     matches!(chk.st.level_view(l), LevelView::Zero)
 }
 
+/// `Level.isNeverZero`
+fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
+    match chk.st.level_view(l) {
+        LevelView::Succ(_) => true,
+        LevelView::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),
+        LevelView::IMax(_, b) => is_never_zero(chk, b),
+        _ => false,
+    }
+}
+
+/// `mkLevelIMax' u v` (cheap simplifications, else `imax u v`).
+pub(crate) fn mk_level_imax_prime<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    u: LevelId,
+    v: LevelId,
+) -> LevelId {
+    if is_never_zero(chk, v) {
+        mk_level_max_prime(chk, u, v)
+    } else if is_zero(chk, v) || is_zero(chk, u) {
+        v
+    } else if u == v {
+        u
+    } else {
+        chk.st.mk_imax(u, v)
+    }
+}
+
 /// `mkLevelMax' u v` (`mkLevelMaxCore`'s cheap simplifications, else `max u v`).
 pub(crate) fn mk_level_max_prime<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -152,7 +179,7 @@ enum LB {
 fn solve<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
-            if !chk.ctx.mctx().level_decl_depth_ok(u) {
+            if chk.ctx.mctx().level_read_only(u) {
                 return Ok(LB::Undef);
             }
             if is_mvar(chk, v) && chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {

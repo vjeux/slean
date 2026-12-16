@@ -152,9 +152,49 @@ pub struct ProjInfo {
     pub from_class: bool,
 }
 
+thread_local! {
+    static TRACE: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` recording the engine's steps (a debugging aid of the shadow): its result and the
+/// steps, at most `limit` of them.
+pub fn with_trace<T>(limit: usize, f: impl FnOnce() -> T) -> (T, Vec<String>) {
+    TRACE.with(|t| *t.borrow_mut() = Some(Vec::with_capacity(limit.min(1024))));
+    let r = f();
+    let mut v = TRACE.with(|t| t.borrow_mut().take()).unwrap_or_default();
+    v.truncate(limit);
+    (r, v)
+}
+
+/// Whether steps are being recorded.
+pub(crate) fn tracing() -> bool {
+    TRACE.with(|t| t.borrow().is_some())
+}
+
+/// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
+/// not).
+pub(crate) fn is_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> bool {
+    let aso = chk.ctx.config().assign_synthetic_opaque;
+    let mctx = chk.ctx.mctx();
+    mctx.decl(m)
+        .is_some_and(|d| !mctx.read_only_or_synthetic_opaque(d, aso))
+}
+
+/// Records a step (when tracing).
+pub(crate) fn trace(msg: impl FnOnce() -> String) {
+    TRACE.with(|t| {
+        if let Some(v) = t.borrow_mut().as_mut()
+            && v.len() < 4096
+        {
+            v.push(msg());
+        }
+    });
+}
+
 /// A question the engine cannot answer as Lean would (outside its subset): the caller answers it
 /// the Lean way.
 pub fn decline<T>(why: &'static str) -> R<T> {
+    trace(|| format!("DECLINE {why}"));
     Err(Box::new(KernelError {
         failure: Failure::Decline,
         msg: why.to_string(),
@@ -169,16 +209,13 @@ pub struct MVarDecl {
     pub term: ExprId,
     /// Its type.
     pub ty: ExprId,
-    /// Meta's `isAssignable`: not read-only (its depth is the context's) and not synthetic
-    /// opaque (unless `assignSyntheticOpaque`).
-    pub assignable: bool,
     /// The foreign free variables (their indices, without [`FOREIGN_FVAR`]) of its local
     /// context: the ones a value may mention.
     pub scope: FxHashSet<u32>,
     /// Its kind.
     pub kind: MVarKind,
-    /// Its depth is the context's (not read-only).
-    pub depth_ok: bool,
+    /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
+    pub depth: u32,
     /// `numScopeArgs`
     pub num_scope_args: u32,
     /// Its type is a class (`MVarId.isInstanceTyped`).
@@ -190,23 +227,26 @@ pub struct MVarDecl {
 pub struct LMVarDecl {
     /// The metavariable as a level of the checker's overlay.
     pub level: LevelId,
-    /// Not read-only (`LMVarId.isReadOnly`: its depth below `levelAssignDepth`).
-    pub assignable: bool,
-    /// Its depth (`LMVarId.getLevel`).
+    /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`].
     pub depth: u32,
 }
 
-/// The metavariable context of one question: its unassigned metavariables and what the engine
-/// assigned them, newest last.
+/// The metavariable context of one question: its metavariables (append-only), what was assigned
+/// before the engine ran (the base) and what the engine assigned, newest last.
 #[derive(Default, Debug)]
 pub struct MCtx {
+    /// `MetavarContext.depth`
+    pub depth: u32,
+    /// `MetavarContext.levelAssignDepth`
+    pub level_assign_depth: u32,
     mvars: Vec<MVarDecl>,
     lmvars: Vec<LMVarDecl>,
     by_term: FxHashMap<ExprId, usize>,
     by_level: FxHashMap<LevelId, usize>,
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
-    /// The assigned metavariables in order: [`MCtx::rollback`] unassigns a suffix.
+    /// The metavariables the engine assigned, in order: [`MCtx::rollback`] unassigns a suffix
+    /// (the base is not on it).
     etrail: Vec<ExprId>,
     ltrail: Vec<LevelId>,
     /// The fresh names Meta would have taken from its name generator so far (free variables of
@@ -217,6 +257,9 @@ pub struct MCtx {
     pub ngen: NameGen,
     /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
     pub mvar_counter: u64,
+    /// The `getFunInfoNArgs` keys (transparency, function, arguments) this question computed:
+    /// Meta's cache holds them afterwards (it outlives rollbacks and snapshots).
+    pub(crate) fun_info_done: FxHashSet<(Transparency, ExprId, u32)>,
     instance_typed: FxHashSet<ExprId>,
 }
 
@@ -243,8 +286,16 @@ pub struct Snap {
 }
 
 impl MCtx {
-    /// A context of the given unassigned metavariables, nothing assigned.
-    pub fn new(mvars: Vec<MVarDecl>, lmvars: Vec<LMVarDecl>) -> Self {
+    /// A context at `depth` and `level_assign_depth` of the given metavariables and their base
+    /// assignments (what was assigned before the engine ran: never rolled back).
+    pub fn new(
+        depth: u32,
+        level_assign_depth: u32,
+        mvars: Vec<MVarDecl>,
+        lmvars: Vec<LMVarDecl>,
+        evalue: impl IntoIterator<Item = (ExprId, ExprId)>,
+        lvalue: impl IntoIterator<Item = (LevelId, LevelId)>,
+    ) -> Self {
         let by_term = mvars.iter().enumerate().map(|(i, d)| (d.term, i)).collect();
         let by_level = lmvars
             .iter()
@@ -252,15 +303,41 @@ impl MCtx {
             .map(|(i, d)| (d.level, i))
             .collect();
         MCtx {
+            depth,
+            level_assign_depth,
             mvars,
             lmvars,
             by_term,
             by_level,
+            evalue: evalue.into_iter().collect(),
+            lvalue: lvalue.into_iter().collect(),
             ..Default::default()
         }
     }
 
-    /// The unassigned expression metavariables the context was made with.
+    /// The metavariables the engine assigned (not the base), in order.
+    pub fn engine_assigned(&self) -> &[ExprId] {
+        &self.etrail
+    }
+
+    /// `MVarId.isReadOnly`: its depth is not the context's.
+    pub fn read_only(&self, d: &MVarDecl) -> bool {
+        d.depth != self.depth
+    }
+
+    /// `MVarId.isReadOnlyOrSyntheticOpaque` under Meta's `assignSyntheticOpaque` setting.
+    pub fn read_only_or_synthetic_opaque(
+        &self,
+        d: &MVarDecl,
+        assign_synthetic_opaque: bool,
+    ) -> bool {
+        match d.kind {
+            MVarKind::SyntheticOpaque => !assign_synthetic_opaque,
+            _ => self.read_only(d),
+        }
+    }
+
+    /// The metavariables the context has, in creation order.
     pub fn decls(&self) -> &[MVarDecl] {
         &self.mvars
     }
@@ -287,7 +364,7 @@ impl MCtx {
 
     /// Whether nothing is assigned.
     pub fn nothing_assigned(&self) -> bool {
-        self.etrail.is_empty() && self.ltrail.is_empty()
+        self.evalue.is_empty() && self.lvalue.is_empty()
     }
 
     /// The assigned expression metavariables, oldest first.
@@ -350,10 +427,9 @@ impl MCtx {
         self.mvars.push(MVarDecl {
             term,
             ty,
-            assignable: kind != MVarKind::SyntheticOpaque,
             scope,
             kind,
-            depth_ok: true,
+            depth: self.depth,
             num_scope_args,
             instance_typed: false,
         });
@@ -367,8 +443,7 @@ impl MCtx {
         self.by_level.insert(level, self.lmvars.len());
         self.lmvars.push(LMVarDecl {
             level,
-            assignable: true,
-            depth: 0,
+            depth: self.depth,
         });
         level
     }
@@ -410,18 +485,19 @@ impl MCtx {
     }
 
     fn level_assignable(&self, l: LevelId) -> bool {
-        !self.lvalue.contains_key(&l) && self.level_decl_depth_ok(l)
+        !self.lvalue.contains_key(&l) && !self.level_read_only(l)
     }
 
-    /// The universe metavariable `l` is not read-only.
-    fn level_decl_depth_ok(&self, l: LevelId) -> bool {
+    /// `LMVarId.isReadOnly`: the universe metavariable `l`'s depth is below
+    /// `levelAssignDepth` (an unknown one is read-only).
+    fn level_read_only(&self, l: LevelId) -> bool {
         self.by_level
             .get(&l)
-            .is_some_and(|&i| self.lmvars[i].assignable)
+            .is_none_or(|&i| self.lmvars[i].depth < self.level_assign_depth)
     }
 
     /// The depth of universe metavariable `l` (0 when unknown).
-    fn level_depth(&self, l: LevelId) -> u32 {
+    pub fn level_depth(&self, l: LevelId) -> u32 {
         self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)
     }
 }
@@ -474,6 +550,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// engine reaches is then declined.
     fn may_unify_by_hint(chk: &mut Checker<'_, Self>, t: ExprId, s: ExprId) -> bool;
 
+    /// Whether Meta's FunInfo cache (`Meta.Cache.funInfo`) holds `getFunInfoNArgs f nargs` (or
+    /// `getFunInfo f`, `nargs` none) at the current transparency: a hit mints no names.
+    fn fun_info_cached(_chk: &mut Checker<'_, Self>, _f: ExprId, _nargs: Option<u32>) -> bool {
+        false
+    }
+
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
@@ -506,12 +588,13 @@ pub trait ArenaCtx: ReduceCtx {
     }
 }
 
-/// `f.betaRev args.reverse` (`Expr.betaRev`, no zeta, metadata dropped): `f` applied to `args`,
-/// its leading `fun`s instantiated.
-pub(crate) fn beta_rev<C: ReduceCtx>(
+/// `f.betaRev args.reverse (useZeta := zeta)` (`Expr.betaRev`, metadata dropped): `f` applied to
+/// `args`, its leading `fun`s instantiated (and its `let`s among them, with `zeta`).
+pub fn beta_rev<C: ReduceCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     args: &[ExprId],
+    zeta: bool,
 ) -> ExprId {
     let mut v = f;
     let mut i = 0;
@@ -521,6 +604,7 @@ pub(crate) fn beta_rev<C: ReduceCtx>(
                 v = chk.instantiate_body(body, args[i]);
                 i += 1;
             }
+            ExprView::Let(_, _, val, body, _) if zeta => v = chk.instantiate_body(body, val),
             ExprView::MData(_, x) => v = x,
             _ => break,
         }
@@ -530,32 +614,43 @@ pub(crate) fn beta_rev<C: ReduceCtx>(
 
 /// `instantiateLevelMVars` with the context's universe assignments.
 pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
-    if chk.ctx.mctx().ltrail.is_empty() || !chk.st.level(l).has_mvar() {
+    if chk.ctx.mctx().lvalue.is_empty() || !chk.st.level(l).has_mvar() {
         return l;
     }
+    // `updateSucc!`, `updateMax!` and `updateIMax!`: rebuilt only when a child changed, a
+    // `max` or `imax` then through `mkLevelMax'`/`mkLevelIMax'` (their simplifications).
     match chk.st.level_view(l) {
         LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
             Some(v) => inst_level(chk, v),
             None => l,
         },
         LevelView::Succ(a) => {
-            let a = inst_level(chk, a);
-            chk.st.mk_succ(a)
+            let a2 = inst_level(chk, a);
+            if a2 == a { l } else { chk.st.mk_succ(a2) }
         }
         LevelView::Max(a, b) => {
-            let (a, b) = (inst_level(chk, a), inst_level(chk, b));
-            chk.st.mk_max(a, b)
+            let (a2, b2) = (inst_level(chk, a), inst_level(chk, b));
+            if (a2, b2) == (a, b) {
+                l
+            } else {
+                level::mk_level_max_prime(chk, a2, b2)
+            }
         }
         LevelView::IMax(a, b) => {
-            let (a, b) = (inst_level(chk, a), inst_level(chk, b));
-            chk.st.mk_imax(a, b)
+            let (a2, b2) = (inst_level(chk, a), inst_level(chk, b));
+            if (a2, b2) == (a, b) {
+                l
+            } else {
+                level::mk_level_imax_prime(chk, a2, b2)
+            }
         }
         _ => l,
     }
 }
 
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
-/// its arguments, as Meta's is (`instantiateMVars` uses `betaRev` on an assigned head).
+/// its arguments (`betaRev` with zeta), as Meta's is, and universes are instantiated by
+/// [`inst_level`].
 pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() {
         return e;
@@ -600,7 +695,7 @@ fn inst_rec<C: ArenaCtx>(
             let args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
             if let Some(v) = chk.ctx.mctx().value(f) {
                 let v = inst_rec(chk, v, memo);
-                beta_rev(chk, v, &args)
+                beta_rev(chk, v, &args, true)
             } else {
                 let f = inst_rec(chk, f, memo);
                 chk.st.mk_apps(f, &args)

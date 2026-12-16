@@ -180,8 +180,9 @@ fn check_assignment<C: ArenaCtx>(
                     return decline("checkAssignment: a metavariable the question did not decode");
                 };
                 if !C::lctx_sub_prefix(chk, j, idx, xs) {
-                    let d = &chk.ctx.mctx().decls()[j];
-                    if !d.depth_ok || d.kind == crate::MVarKind::SyntheticOpaque {
+                    let mctx = chk.ctx.mctx();
+                    let d = &mctx.decls()[j];
+                    if mctx.read_only(d) || d.kind == crate::MVarKind::SyntheticOpaque {
                         return Ok(Checked::Fail);
                     }
                     return decline(
@@ -268,7 +269,7 @@ pub(crate) fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Exp
     if args.is_empty() || !is_head_beta_target_fn(chk, f) {
         return e;
     }
-    beta_rev(chk, f, &args)
+    beta_rev(chk, f, &args, false)
 }
 
 /// `isHeadBetaTargetFn false f`
@@ -349,6 +350,10 @@ fn check_types_and_assign<C: ArenaCtx>(
     mvar: ExprId,
     v: ExprId,
 ) -> R<bool> {
+    if crate::tracing() {
+        let (a, b) = (chk.pp(mvar), chk.pp(v));
+        crate::trace(|| format!("  assign? {a} := {b}"));
+    }
     let Some(d) = chk.ctx.mctx().decl(mvar).cloned() else {
         return Ok(false);
     };
@@ -387,7 +392,7 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     }
     match chk.st.expr_view(e) {
         ExprView::MVar(_) => match chk.ctx.mctx().decl(e) {
-            Some(d) => Ok(d.instance_typed || !d.assignable),
+            Some(d) => Ok(d.instance_typed || !crate::is_assignable(chk, e)),
             None => decline("spineMVarsAdmissible: an unknown metavariable"),
         },
         ExprView::App(f, _) => spine_mvars_admissible(chk, f),
@@ -585,10 +590,11 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     let Some(d) = chk.ctx.mctx().decl(mvar) else {
         return Ok(false);
     };
-    if !d.assignable || chk.ctx.mctx().value(mvar).is_some() {
+    let d_scope_args = d.num_scope_args;
+    if !crate::is_assignable(chk, mvar) || chk.ctx.mctx().value(mvar).is_some() {
         return Ok(false);
     }
-    if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {
+    if d_scope_args as usize == a1.len() || chk.ctx.config().const_approx {
         return decline("isDefEqMVarSelf: assignConst with an auxiliary metavariable");
     }
     Ok(false)

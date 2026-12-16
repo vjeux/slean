@@ -117,12 +117,17 @@ fn at_least<C: ArenaCtx, T>(
     C::with_config(chk, cfg, f)
 }
 
-/// `unfoldDefinition? e`
+/// `unfoldDefinition? e`: the value applied to the arguments, `betaRev` with zeta
+/// (`deltaBetaDefinition`).
 pub(crate) fn unfold_definition<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> R<Option<ExprId>> {
-    chk.unfold_definition_ctx(e)
+    let Some(r) = chk.unfold_definition_ctx(e)? else {
+        return Ok(None);
+    };
+    let (h, args) = spine(chk, r);
+    Ok(Some(crate::beta_rev(chk, h, &args, true)))
 }
 
 /// `whnfCore e`
@@ -177,6 +182,24 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     if d > MAX_DEPTH {
         return decline("isDefEq: too deep");
     }
+    if crate::tracing() {
+        let (a, b) = (chk.pp(t), chk.pp(s));
+        crate::trace(|| format!("{:w$}{a} =?= {b}", "", w = d as usize));
+        let r = is_expr_def_eq_aux_go(chk, t, s);
+        crate::trace(|| {
+            format!(
+                "{:w$}=> {r:?}",
+                "",
+                w = d as usize,
+                r = r.as_ref().map_err(|e| e.msg.clone())
+            )
+        });
+        return r;
+    }
+    is_expr_def_eq_aux_go(chk, t, s)
+}
+
+fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     if !has_mvar(chk, t) && !has_mvar(chk, s) {
         // No metavariable: nothing to assign, the checker's verdict.
         let r = chk.is_def_eq(t, s)?;
@@ -345,9 +368,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if tmv && smv && tf == sf {
         return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
     }
-    let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| {
-        mv && chk.ctx.mctx().decl(f).is_some_and(|d| d.assignable)
-    };
+    let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| mv && crate::is_assignable(chk, f);
     let t_ok = assignable(chk, tf, tmv);
     let s_ok = assignable(chk, sf, smv);
     match (t_ok, s_ok) {
@@ -523,10 +544,7 @@ fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -
     match chk.st.expr_view(e) {
         ExprView::Lam(_, _, b, _) => is_abstracted_unassigned_mvar(chk, b),
         ExprView::App(f, _) => is_abstracted_unassigned_mvar(chk, f),
-        ExprView::MVar(_) => {
-            chk.ctx.mctx().decl(e).is_some_and(|d| d.assignable)
-                && chk.ctx.mctx().value(e).is_none()
-        }
+        ExprView::MVar(_) => crate::is_assignable(chk, e) && chk.ctx.mctx().value(e).is_none(),
         _ => false,
     }
 }
@@ -535,8 +553,7 @@ fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -
 fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     match eta_expanded(chk, e) {
         Some(m) if is_mvar(chk, m) => {
-            chk.ctx.mctx().decl(m).is_some_and(|d| d.assignable)
-                && chk.ctx.mctx().value(m).is_none()
+            crate::is_assignable(chk, m) && chk.ctx.mctx().value(m).is_none()
         }
         _ => false,
     }
@@ -874,22 +891,57 @@ fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     }
 }
 
-/// `Meta.synthPending m` would try instance synthesis for a synthetic metavariable: declined.
-fn synth_pending_declines<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> bool {
-    chk.ctx
-        .mctx()
-        .decl(m)
-        .is_none_or(|d| d.kind == MVarKind::Synthetic)
+/// `Meta.synthPending m` (`synthPendingImp`) would run instance synthesis: for any metavariable
+/// but a synthetic opaque one whose type may be a class (`isClass?`; a head that may unfold to a
+/// class or is not known counts): declined.
+fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    let Some(d) = chk.ctx.mctx().decl(m) else {
+        return Ok(true);
+    };
+    if d.kind == MVarKind::SyntheticOpaque {
+        return Ok(false);
+    }
+    let ty = d.ty;
+    if crate::funinfo::is_class_type(chk, ty)?.is_some() {
+        return Ok(true);
+    }
+    // `isClass?` answered no only for a head that is not a class and cannot become one.
+    let mut t = crate::inst(chk, ty);
+    loop {
+        match chk.st.expr_view(t) {
+            ExprView::Pi(_, _, b, _) | ExprView::MData(_, b) => t = b,
+            _ => break,
+        }
+    }
+    let head = chk.st.app_head(t);
+    Ok(match chk.st.expr_view(head) {
+        ExprView::Sort(_) => false,
+        ExprView::Const(c, _) => !matches!(
+            chk.find_or_load_const(c).as_deref(),
+            Some(
+                slean_term::decl::ConstantInfo::Induct(_)
+                    | slean_term::decl::ConstantInfo::Axiom(_)
+                    | slean_term::decl::ConstantInfo::Ctor(_)
+                    | slean_term::decl::ConstantInfo::Rec(_)
+                    | slean_term::decl::ConstantInfo::Quot(_)
+            )
+        ),
+        _ => true,
+    })
 }
 
 /// `unstuckMVar e successK failK`, `synthPending` answering `false` (natural metavariables).
 fn unstuck_mvar_fails<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
-        if synth_pending_declines(chk, m) {
+        if synth_pending_declines(chk, m)? {
             return decline("isDefEqOnFailure: synthPending of a stuck metavariable");
         }
         if chk.ctx.config().is_def_eq_stuck_ex
-            && chk.ctx.mctx().decl(m).is_some_and(|d| !d.depth_ok)
+            && chk
+                .ctx
+                .mctx()
+                .decl(m)
+                .is_some_and(|d| chk.ctx.mctx().read_only(d))
         {
             return decline("isDefEqOnFailure: stuck (isDefEqStuckEx)");
         }
@@ -910,7 +962,7 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
 /// `trySynthPending e`: `false` unless instance synthesis would run (declined).
 fn try_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     if let Some(m) = get_stuck_mvar(chk, e)?
-        && synth_pending_declines(chk, m)
+        && synth_pending_declines(chk, m)?
     {
         return decline("isDefEqArgs: trySynthPending");
     }
@@ -1085,7 +1137,7 @@ fn is_def_eq_singleton<C: ArenaCtx>(
     if !is_mvar(chk, sf) {
         return Ok(false);
     }
-    if !chk.ctx.mctx().decl(sf).is_some_and(|d| d.assignable) {
+    if !crate::is_assignable(chk, sf) {
         return Ok(false);
     }
     let ctor_e = chk.st.mk_const(ctor, ls);

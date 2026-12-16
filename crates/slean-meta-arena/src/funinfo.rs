@@ -95,20 +95,32 @@ impl LooseBVars for ExprId {
 }
 
 /// `getFunInfoNArgs f n`: one entry per parameter of `f`'s type up to `n` (fewer when the type
-/// has fewer binders after `whnf`).
+/// has fewer binders after `whnf`). Meta's cache (`checkFunInfoCache`, keyed by the transparency,
+/// `f` and `n`) decides whether the telescope runs and takes fresh names: a key Meta holds
+/// ([`ArenaCtx::fun_info_cached`]) or this question computed takes none.
 pub(crate) fn fun_info<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
 ) -> R<Vec<ParamInfo>> {
     let mut cfg = chk.ctx.config();
+    let key = (cfg.transparency, f, n as u32);
+    let mint =
+        !chk.ctx.mctx().fun_info_done.contains(&key) && !C::fun_info_cached(chk, f, Some(n as u32));
     if cfg.transparency < Transparency::Default {
         cfg.transparency = Transparency::Default;
     }
-    C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n))
+    let r = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, mint))?;
+    chk.ctx.mctx_mut().fun_info_done.insert(key);
+    Ok(r)
 }
 
-fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<Vec<ParamInfo>> {
+fn fun_info_at<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+    mint: bool,
+) -> R<Vec<ParamInfo>> {
     let mut ty = chk.infer(f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut types: Vec<ExprId> = Vec::new();
@@ -126,7 +138,9 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
             unreachable!()
         };
         // `forallBoundedTelescope` mints a fresh free variable per binder.
-        chk.ctx.mctx_mut().bump_fresh();
+        if mint {
+            chk.ctx.mctx_mut().bump_fresh();
+        }
         let x = chk.mk_local_decl(name, dom, bi);
         let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
         let class = is_class_type(chk, dom)?;
