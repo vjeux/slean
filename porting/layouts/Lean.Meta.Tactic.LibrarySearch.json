@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.LibrarySearch", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.LibrarySearch":2},"ctor":"Lean.Meta.LibrarySearch.DeclMod.mp","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.LibrarySearch":3,"Lean.Meta.Tactic.Try.Collect":1}},{"built_by":{"Lean.Meta.Tactic.LibrarySearch":2},"ctor":"Lean.Meta.LibrarySearch.DeclMod.mpr","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.LibrarySearch":3,"Lean.Meta.Tactic.Try.Collect":1}},{"built_by":{"Lean.Meta.Tactic.LibrarySearch":4},"ctor":"Lean.Meta.LibrarySearch.DeclMod.none","field_reads":{},"fields":[],"matched_by":{"Lean.Meta.Tactic.LibrarySearch":3,"Lean.Meta.Tactic.Try.Collect":1}}],"type":"Lean.Meta.LibrarySearch.DeclMod"}
+]}

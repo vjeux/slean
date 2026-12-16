@@ -1,0 +1,9 @@
+[package]
+name = "slean-hash"
+description = "The hash functions slean shares, one copy each: Lean's own (`mixHash` and `String.hash`, bit for bit) and a const FNV-1a for keys computed at compile time or recorded in files; a leaf crate with no dependencies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

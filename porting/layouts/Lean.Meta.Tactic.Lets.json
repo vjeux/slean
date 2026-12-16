@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Lets", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Lets":2},"ctor":"Lean.Meta.ExtractLets.LocalDecl'.mk","field_reads":{"decl":{"Lean.Meta.Tactic.Lets":8},"isLet":{"Lean.Meta.Tactic.Lets":1}},"fields":["decl","isLet"],"matched_by":{"Lean.Meta.Tactic.Lets":8}}],"type":"Lean.Meta.ExtractLets.LocalDecl'"},
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Lets":12},"ctor":"Lean.Meta.ExtractLets.State.mk","field_reads":{"decls":{"Lean.Meta.Tactic.Lets":9},"givenNames":{"Lean.Meta.Tactic.Lets":8},"valueMap":{"Lean.Meta.Tactic.Lets":7}},"fields":["givenNames","decls","valueMap"],"matched_by":{"Lean.Meta.Tactic.Lets":12}}],"type":"Lean.Meta.ExtractLets.State"}
+]}

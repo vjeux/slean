@@ -1,0 +1,86 @@
+//! spec 038 FR2: a file slean serves that the file system lacks (a store-only release's Lean core:
+//! the module part files `findOLean` names) has a real path and metadata, through the hook
+//! slean-env sets: this binary links slean-rt-core alone, with a hook serving one fake path.
+#![cfg(feature = "abi")]
+
+use slean_rt_core::io::{VirtualFile, lean_io_metadata, lean_io_realpath, set_virtual_file_hook};
+use slean_rt_core::lean::*;
+// the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
+use slean_init as _;
+
+/// slean-rt-std's big-integer constructor, which `IO.FS.Metadata`'s times reference: this binary
+/// links slean-rt-core alone, and the times here are small integers, so it is never called.
+#[unsafe(no_mangle)]
+extern "C" fn lean_big_int64_to_int(_: i64) -> lean_obj_res {
+    unreachable!("the test's times are small integers")
+}
+
+const SIZE: u64 = 1234;
+const MTIME: (i64, u32) = (1_700_000_000, 5);
+
+/// Serves `<anything>/Fake/Module.olean`, a directory and file that do not exist.
+fn hook(path: &[u8], need_size: bool) -> Option<VirtualFile> {
+    std::str::from_utf8(path)
+        .ok()?
+        .ends_with("/Fake/Module.olean")
+        .then_some(VirtualFile {
+            size: if need_size { SIZE } else { 0 },
+            mtime_sec: MTIME.0,
+            mtime_nsec: MTIME.1,
+        })
+}
+
+/// A Lean string of `s` (owned).
+fn mk(s: &str) -> lean_obj_res {
+    let c = std::ffi::CString::new(s).unwrap();
+    // SAFETY: a NUL-terminated UTF-8 string; the result is a fresh owned string.
+    unsafe { slean_rt_core::string::lean_mk_string(c.as_ptr()) }
+}
+
+/// spec 038 FR2: `IO.FS.realPath` of a served path is its nearest existing ancestor's real path
+/// followed by the rest, and `IO.FS.metadata` a regular file of the served size and time; a path
+/// the hook does not serve stays missing.
+#[test]
+fn a_served_path_has_a_real_path_and_metadata() {
+    set_virtual_file_hook(hook);
+    let dir = std::env::temp_dir().join(format!("slean-virtual-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let real_dir = std::fs::canonicalize(&dir).unwrap();
+    let fake = dir.join("Fake").join("Module.olean");
+    let other = dir.join("Fake").join("Other.olean");
+    // SAFETY: each string is owned and passed as each runtime function takes it (`realPath`
+    // consumes its argument, `metadata` borrows it, released here); each IO result is owned,
+    // inspected while alive, and released.
+    unsafe {
+        let r = lean_io_realpath(mk(fake.to_str().unwrap()));
+        assert!(lean_io_result_is_ok(r), "a served path has a real path");
+        let s = lean_io_result_get_value(r);
+        let got = std::ffi::CStr::from_ptr(lean_string_cstr(s).cast())
+            .to_str()
+            .unwrap();
+        assert_eq!(
+            std::path::Path::new(got),
+            real_dir.join("Fake").join("Module.olean")
+        );
+        lean_dec(r);
+
+        let p = mk(fake.to_str().unwrap());
+        let m = lean_io_metadata(p);
+        assert!(lean_io_result_is_ok(m), "a served path has metadata");
+        let md = lean_io_result_get_value(m);
+        assert_eq!(lean_ctor_get_uint64(md, 16), SIZE, "byteSize");
+        assert_eq!(lean_ctor_get_uint8(md, 32), 1, "a regular file");
+        lean_dec(m);
+        lean_dec(p);
+
+        let r = lean_io_realpath(mk(other.to_str().unwrap()));
+        assert!(!lean_io_result_is_ok(r), "a path not served stays missing");
+        lean_dec(r);
+        let p = mk(other.to_str().unwrap());
+        let m = lean_io_metadata(p);
+        assert!(!lean_io_result_is_ok(m));
+        lean_dec(m);
+        lean_dec(p);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

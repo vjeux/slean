@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.BuiltinDo.Let", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.BuiltinDo.Let":1},"ctor":"Lean.Elab.Do.LetOrReassign.have","field_reads":{},"fields":[],"matched_by":{"Lean.Elab.BuiltinDo.Let":1}},{"built_by":{"Lean.Elab.BuiltinDo.Let":3},"ctor":"Lean.Elab.Do.LetOrReassign.let","field_reads":{"erased":{"Lean.Elab.BuiltinDo.Let":3},"mutTk?":{"Lean.Elab.BuiltinDo.Let":2}},"fields":["mutTk?","erased"],"matched_by":{"Lean.Elab.BuiltinDo.Let":4}},{"built_by":{"Lean.Elab.BuiltinDo.Let":2},"ctor":"Lean.Elab.Do.LetOrReassign.reassign","field_reads":{},"fields":[],"matched_by":{"Lean.Elab.BuiltinDo.Let":4}}],"type":"Lean.Elab.Do.LetOrReassign"}
+]}

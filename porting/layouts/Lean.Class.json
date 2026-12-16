@@ -1,0 +1,4 @@
+{"module": "Lean.Class", "types": [
+{"ctors":[{"built_by":{"Lean.Class":2},"ctor":"Lean.ClassEntry.mk","field_reads":{"name":{"Lean.Class":3},"outLevelParams":{"Lean.Class":1},"outParams":{"Lean.Class":1}},"fields":["name","outParams","outLevelParams"],"matched_by":{"Lean.Class":3}}],"type":"Lean.ClassEntry"},
+{"ctors":[{"built_by":{"Lean.Class":5},"ctor":"Lean.ClassState.mk","field_reads":{"outLevelParamMap":{"Lean.Class":3},"outParamMap":{"Lean.Class":4}},"fields":["outParamMap","outLevelParamMap"],"matched_by":{"Lean.Class":5}}],"type":"Lean.ClassState"}
+]}

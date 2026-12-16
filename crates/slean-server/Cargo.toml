@@ -1,0 +1,48 @@
+[package]
+name = "slean-server"
+description = "Lean's language server (Lean.Server, Lean.Widget) in Rust on lean-obj's safe API (PORT-DESIGN.md; server track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# spec 002 FR29: the Init ports slean-init holds, called directly.
+slean-init = { path = "../slean-init" }
+slean-config = { path = "../slean-config" }
+slean-version = { path = "../slean-version" }
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+# Typed calls into compiled Lean: the server's unported definitions and the LSP, JSON and
+# runtime functions its ports call.
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# The fast report (spec 030 FR24): the daemon's reuse decisions, on recorded reads.
+slean-reuse = { path = "../slean-reuse" }
+slean-record = { path = "../slean-record", features = ["keyed"] }
+# MetaOps (instantiateMVars, inferType, withLocalDecl, ...) for the widget and request ports.
+slean-meta = { path = "../slean-meta" }
+# `liftMetaTactic1` for the `suggestions` tactic (Lean.LibrarySuggestions.Basic).
+slean-tactic = { path = "../slean-tactic" }
+# Syntax quotations (`slean_elab::quot`) for the deriving handler.
+slean-elab = { path = "../slean-elab" }
+# `trace[cls] msg` over the elaborator monads.
+slean-core = { path = "../slean-core" }
+# `Lean.Compiler.IR.EmitLLVM`'s EmitUtil (isTailCallTo, collectUsedDecls, usesModuleFrom) and NormIds.
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+# The `Monad` dictionary of monad-generic code (`slean_data::monad::Dict`).
+slean-data = { path = "../slean-data" }
+# The attributes' helpers and `registerPersistentEnvExtension` (code action attributes' startup).
+slean-env = { path = "../slean-env" }
+# JSON of the proof-state snapshot RPC's parameters and results (spec 032).
+serde_json = { workspace = true }
+slean-linter = { path = "../slean-linter" }
+slean-parser = { path = "../slean-parser" }
+slean-pp = { path = "../slean-pp" }
+slean-compiler = { path = "../slean-compiler" }
+slean-doc = { path = "../slean-doc" }
+slean-grammar = { path = "../slean-grammar" }

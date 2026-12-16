@@ -1,0 +1,252 @@
+//! Shapes the evaluation-based kernel must check without an avoidable blowup (spec 014 FR14).
+//!
+//! `let-fold.ndjson.zst` is the Lean Kernel Arena's (github.com/leanprover/lean-kernel-arena,
+//! Apache License 2.0) `perf/let-fold` test, lean4export's output (Lean v4.36.0) of its
+//! `tests/perf/let-fold.lean` with `n` raised from 16 to 60, compressed with zstd:
+//! `let d := bits #n 0; (rfl : d + 0 = Nat.add d 0)`, where `bits #n 0` makes 2^n recursive
+//! calls to evaluate (never ending, at 60) and the comparison needs only `HAdd.hAdd` unfolded.
+
+use slean_kernel::nbe::check_export_nbe;
+use slean_kernel::{CheckOptions, Failure};
+use std::sync::mpsc;
+use std::time::Duration;
+
+const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
+
+/// The evaluation-based kernel's verdict on `text`, which must come within `limit`.
+fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let ex = slean_ndjson::read_bytes(&text, 2).expect("read the export");
+        let opts = CheckOptions {
+            threads: 1,
+            ..CheckOptions::default()
+        };
+        tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+            .ok();
+    });
+    rx.recv_timeout(limit)
+        .expect("the check ends within the time limit")
+}
+
+/// An export of axioms `T : Type`, `z : T`, `f : T → T → T` and the definition
+/// `ladder : T := (fun x₁ => … (fun xₙ => f x₁ (f x₂ (… (f xₙ z)))) z …) z`: `n` beta redexes
+/// over a body that reads every binder (the arena's `perf/beta-ladder`, without `Nat`).
+fn beta_ladder(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "z", "f", "x", "ladder"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":2}"#.into());
+    line(r#"{"const":{"name":3,"us":[]},"ie":3}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":1,"name":4,"type":1},"ie":4}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":4,"name":4,"type":1},"ie":5}"#.into());
+    let mut next = 6u32;
+    let mut mk = |line: &mut dyn FnMut(String), body: String| {
+        let id = next;
+        next += 1;
+        line(body.replace("$ID", &id.to_string()));
+        id
+    };
+    // The body, innermost first: `f #i b`.
+    let mut b = 2u32;
+    for i in 0..n {
+        let v = mk(&mut line, format!(r#"{{"bvar":{i},"ie":$ID}}"#));
+        let fv = mk(
+            &mut line,
+            format!(r#"{{"app":{{"arg":{v},"fn":3}},"ie":$ID}}"#),
+        );
+        b = mk(
+            &mut line,
+            format!(r#"{{"app":{{"arg":{b},"fn":{fv}}},"ie":$ID}}"#),
+        );
+    }
+    // The redexes, innermost first: `(fun x : T => e) z`.
+    let mut e = b;
+    for _ in 0..n {
+        let l = mk(
+            &mut line,
+            format!(
+                r#"{{"ie":$ID,"lam":{{"binderInfo":"default","body":{e},"name":4,"type":1}}}}"#
+            ),
+        );
+        e = mk(
+            &mut line,
+            format!(r#"{{"app":{{"arg":2,"fn":{l}}},"ie":$ID}}"#),
+        );
+    }
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":3,"type":5}}"#.into());
+    line(format!(
+        r#"{{"def":{{"all":[5],"hints":"opaque","levelParams":[],"name":5,"safety":"safe","type":1,"value":{e}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR14: a ladder of beta redexes is checked with a linear number of inferences:
+/// the type a lambda's body was checked at is the lambda's type wherever it is applied
+/// (before, the body was inferred again below every redex: 4.5 s for the arena's 2,000
+/// redexes, quadratic; now well under the limit for 4,000 in a debug build).
+#[test]
+fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
+    let r = verdict(beta_ladder(4000), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR14: a `let`'s body is checked with its variable free and bound to its value, so
+/// a comparison that needs only unfolding does not evaluate the value: the arena's `let-fold`
+/// is accepted at once (it evaluated `bits #n 0` before, 2^n calls, which at n = 60 never ends).
+#[test]
+fn a_let_value_is_not_evaluated_for_a_comparison() {
+    let text = zstd::decode_all(LET_FOLD).expect("decompress the export");
+    let r = verdict(text, Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled
+/// every few thousand counted steps), declining either way: the kernel on `addDecl` then leaves
+/// the declaration to the reference, which times out or stops as Lean does. A small budget is
+/// polled as soon as it runs out.
+#[test]
+fn a_check_declines_past_its_step_budget_or_when_cancelled() {
+    let text = beta_ladder(100);
+    let run = move |steps: Option<u64>, cancel: Option<fn() -> bool>| {
+        let text = text.clone();
+        std::thread::Builder::new()
+            .stack_size(512 << 20)
+            .spawn(move || {
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                w.set_stack_room(512 << 20);
+                w.set_limits(steps, cancel);
+                (0..ex.decls.len())
+                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .find(|r| r.is_err())
+                    .unwrap_or(Ok(()))
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread")
+    };
+    // Positive controls: no bound, and bounds the check stays within.
+    assert_eq!(run(None, None), Ok(()));
+    assert_eq!(run(Some(u64::MAX / 2), Some(|| false)), Ok(()));
+    assert_eq!(
+        run(Some(1), None),
+        Err((Failure::Decline, "step budget exhausted".to_string()))
+    );
+    assert_eq!(
+        run(Some(1), Some(|| true)),
+        Err((Failure::Decline, "cancelled".to_string()))
+    );
+}
+
+/// An export of axioms `T : Type`, `z : T`, `f : T → T` and the definition
+/// `deep : T := f (f (… (f z)))`, `n` applications deep.
+fn deep_chain(n: u32) -> Vec<u8> {
+    let mut s = String::new();
+    for (i, name) in ["T", "z", "f", "deep"].iter().enumerate() {
+        s.push_str(&format!(
+            "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{name}\"}}}}\n",
+            i + 1
+        ));
+    }
+    s.push_str("{\"il\":1,\"succ\":0}\n{\"ie\":0,\"sort\":1}\n");
+    for c in 1..=3 {
+        s.push_str(&format!(
+            "{{\"const\":{{\"name\":{c},\"us\":[]}},\"ie\":{c}}}\n"
+        ));
+    }
+    s.push_str(
+        "{\"forallE\":{\"binderInfo\":\"default\",\"body\":1,\"name\":1,\"type\":1},\"ie\":4}\n",
+    );
+    let mut e = 2;
+    for id in 5..5 + n {
+        s.push_str(&format!(
+            "{{\"app\":{{\"arg\":{e},\"fn\":3}},\"ie\":{id}}}\n"
+        ));
+        e = id;
+    }
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n");
+    s.push_str("{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":3,\"type\":4}}\n");
+    s.push_str(&format!(
+        "{{\"def\":{{\"all\":[4],\"hints\":\"opaque\",\"levelParams\":[],\"name\":4,\"safety\":\"safe\",\"type\":1,\"value\":{e}}}}}\n"
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR6: a term nested deeper than the worker's stack has room for is declined
+/// ("deep recursion"), not checked into a stack overflow; the same term a thousand
+/// applications deep is accepted.
+#[test]
+fn a_term_nested_past_the_stack_is_declined() {
+    let run = |n: u32| {
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let text = deep_chain(n);
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                w.set_stack_room(64 << 20);
+                (0..ex.decls.len())
+                    .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .find(|r| r.is_err())
+                    .unwrap_or(Ok(()))
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread")
+    };
+    assert_eq!(run(1_000), Ok(()));
+    assert_eq!(
+        run(2_000_000),
+        Err((Failure::Decline, "deep recursion".to_string()))
+    );
+}
+
+/// spec 014 FR1: a worker that reads its store's expressions straight from their contiguous
+/// block (`Worker<_, true>`, as `slean check` does on an export read in one block) gives the
+/// verdicts of one that reads them through the table (`Worker<_, false>`, as on a store built
+/// term by term), on accepted declarations and on declined ones.
+#[test]
+fn flat_and_table_reads_give_the_same_verdicts() {
+    for text in [beta_ladder(50), deep_chain(1_000), deep_chain(2_000_000)] {
+        let (flat, table) = std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(move || {
+                let ex = slean_ndjson::read_bytes(&text, 1).expect("read the export");
+                assert!(ex.store.expr_table().flat().is_some(), "one block");
+                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+                let mut flat = slean_kernel::nbe::Worker::<false, true>::new(&ex.store, &env);
+                let mut table = slean_kernel::nbe::Worker::<false, false>::new(&ex.store, &env);
+                flat.set_stack_room(64 << 20);
+                table.set_stack_room(64 << 20);
+                let n = ex.decls.len();
+                let a: Vec<_> = (0..n)
+                    .map(|k| flat.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .collect();
+                let b: Vec<_> = (0..n)
+                    .map(|k| table.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
+                    .collect();
+                (a, b)
+            })
+            .expect("spawn")
+            .join()
+            .expect("the check thread");
+        assert_eq!(flat, table);
+    }
+}

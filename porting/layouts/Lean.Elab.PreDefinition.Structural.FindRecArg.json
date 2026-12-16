@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.Structural.FindRecArg", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1},"ctor":"Lean.Elab.Structural.RecArgCandidate.mk","field_reads":{"comb":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1},"group":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1}},"fields":["group","comb"],"matched_by":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1}}],"type":"Lean.Elab.Structural.RecArgCandidate"},
+{"ctors":[{"built_by":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1},"ctor":"Lean.Elab.Structural.RecArgCandidates.mk","field_reads":{"candidates":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1},"report":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1}},"fields":["candidates","report"],"matched_by":{"Lean.Elab.PreDefinition.Structural.FindRecArg":1}}],"type":"Lean.Elab.Structural.RecArgCandidates"}
+]}

@@ -1,0 +1,83 @@
+# Differences from Lean 4
+
+slean is a drop-in replacement for Lean `v4.36.0`. On valid Lean programs it gives the same results as stock Lean: the same accepted and rejected declarations, the same messages and the same build outputs. An oracle checks this against stock Lean on every change, over Lean's own test suite, benchmarks and all of Mathlib.
+
+This page lists every intentional difference. Any other difference from stock Lean is a bug: please [report it](https://github.com/vjeux/slean/issues).
+
+## Loading files never runs code from them
+
+Files slean loads from disk are data, never code: loading a file cannot lead to arbitrary code execution. [SECURITY.md](SECURITY.md) has the details.
+
+- **Validated `.olean` files.** Stock Lean maps an `.olean` file and follows the pointers stored in it. slean checks every region structurally before reading through it (pointer bounds, alignment, object tags and sizes, big numbers, strings and arrays). A malformed file is refused with an error, never a crash.
+- **No native code from files.** A pure-Lean library built with `precompileModules` runs through slean's own Cranelift JIT/AOT compiler. Stock Lean instead compiles it to a shared library and loads that library with `dlopen`.
+- **Downloaded build archives keep no native code.** When Lake fetches a package's prebuilt build archive (a GitHub release, including with `preferReleaseBuild`, or Reservoir), slean deletes every native binary in it (shared libraries, object files, executables). Lake then rebuilds from the package's sources whatever needs native code.
+- **Authenticated caches.** The caches slean reads back (import images, its record of validated files, the libraries its compiler built) are sealed with a per-user key. Write access to a cache directory is not enough to make slean trust a file.
+
+This is not a sandbox. As with stock Lean, building a project runs its code: `lakefile.lean`, metaprograms, tactics, `#eval` and `initialize` blocks run with your permissions.
+
+## File formats and caches
+
+- **`.slean` module files.** For each module, Lake writes one `.slean` file, where stock Lean writes `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`. The parts inside a `.slean` file are byte for byte the files stock Lean writes. With `SLEAN_OLEAN=1`, slean reads and writes `.olean` files as stock Lean does: use it for tools or scripts that open `.olean` files directly.
+- **Lake's artifact cache is not written for a dependency.** Where Lake copies each module's artifacts into its artifact cache (`~/.cache/lake`) and records the module's input-to-output mapping for a dependency that sets its own `enableArtifactCache` (even for a module already up to date), slean's native `lake build` writes nothing there: its modules are `.slean` files, kept by slean's own caches (the CDN, the proof-term cache). A workspace that asks for the cache itself (the root package's `enableArtifactCache`, or `LAKE_ARTIFACT_CACHE`) still builds through Lake, which writes it; and reading is unchanged: a build whose out-of-date module Lake would restore from the cache goes to Lake (spec 031 FR15).
+- **The core library as one store.** A release ships the Lean core (`Init`, `Std`, `Lean`, `Lake`) as a single pointer-free store, `lib/lean/.store.slean`, read in place, instead of thousands of `.olean` files. Code that looks for a core module's files at their usual paths (`findOLean`) still finds them: `IO.FS.realPath`, `IO.FS.metadata` and `pathExists` report them as present (a regular file, of the part's size, with the store's modification time) and `readModuleData` reads them from the store, in `lean` and in programs built against slean's library. Opening one, reading its bytes or listing its directory finds no file.
+- **Proof-term cache.** Batch elaboration (`lean` on a file, `lake build`) keeps the kernel-checked proof of each theorem in `~/.cache/slean/proofs`, and reuses it when the same theorem elaborates again in the same context. `SLEAN_PROOF_CACHE=0` or `--no-proof-cache` turns it off, and `SLEAN_PROOF_CACHE=<dir>` moves it.
+- **Import images.** After a run imports a set of modules (such as `import Mathlib`), slean saves a snapshot of the imported environment and maps it on later runs, so the import takes a fraction of the time. `SLEAN_IMAGES=0` turns them off.
+- **One cache budget.** slean's caches under `~/.cache/slean` share a 25 GiB budget, least recently used entries going first. `SLEAN_TUNE=cache-max-gb=<GiB>` changes it, and `slean gc` trims every cache to its budget right away.
+- **Prebuilt Mathlib from slean's CDN.** `lake` fetches compact `.slean` stores of Mathlib and its dependencies from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn), in place of `lake exe cache get`'s `.olean` archives. It is on by default, and `SLEAN_CDN=0` turns it off.
+
+## Module files are equivalent, not identical
+
+The `.olean` files slean writes hold the same module as stock Lean's: the same declarations, types, definitions' values and extension entries. Their bytes can differ: objects can be laid out or shared differently (slean writes a big number once where it occurs several times), and theorem proofs can differ (below). Stock Lean reads them and stock `leanchecker` accepts them. `.ilean` and `.ir` files are byte for byte stock Lean's.
+
+## Opt-in proof shortcuts
+
+- **omega case-split pruning.** With `SLEAN_TUNE=omega-pruning=on`, `omega` in a theorem's proof does not explore the other branch of a case split when one branch proves the goal without its case hypothesis, where stock Lean explores both. The theorems are the same, with the same statements and axioms, but their proofs, and the `.olean` files holding them, can differ, and the unused-variables linter can report a hypothesis that only the skipped branch used.
+
+## Kernel
+
+- **Same verdicts.** slean's kernel accepts and rejects exactly the declarations stock Lean's kernel accepts and rejects, except for the unsound ones of the next item.
+- **No proofs of `False` through look-alike constants.** Stock Lean's kernel trusts some constants by name. slean refuses what that lets through:
+  - **Literals need the real `Nat` and `String`.** In a `prelude` file that declares its own `Nat` or `String` (a proposition, an `unsafe` type), stock Lean types a literal of it, so `unsafe def String : Prop := False` makes `theorem bad : False := "x"` pass. `slean check` rejects such a literal, and computes `Nat.succ` and the `Nat` operations on literals only for the built-ins (`lean` keeps stock's verdict, which its port of Lean's kernel gives).
+  - **The quotient package's names in `slean check`.** In an export that holds the quotient package, a constant named `Quot`, `Quot.mk`, `Quot.lift` or `Quot.ind` that is not the package's is rejected. Lean cannot produce such an environment, since it adds the four at once.
+  - **The anonymous name never resolves in `slean check`.** The checker's placeholder for an unused variable is the constant of the anonymous name, so a constant of that name (Lean's parser recovery makes one) is checked as stock Lean checks it, but a later declaration that names it is rejected (stock Lean accepts one, which only metaprograms can write), and an inductive type, constructor or recursor of that name is rejected. On `addDecl`, the kernel decodes that constant under a name of its own and resolves it as stock Lean does.
+  Files that import `Init` are unaffected.
+- **A faster kernel by default.** By default, a faster kernel checks definitional equality by evaluation. A declaration it rejects is reported as stock Lean reports it: slean's port of Lean's type checker checks it again and raises the same exception, with the same terms and local context; when that port cannot report it so, slean's port of Lean's own kernel checks it again, and that verdict and message stand. `SLEAN_KERNEL=ref` uses only the port of Lean's kernel.
+- **Kernel messages and timeouts.** The wording of a kernel error (`(kernel) …`) can differ from stock Lean's, and so can the point at which a long kernel check hits its deterministic timeout.
+- **`Bool.true` with universe levels.** Stock Lean's kernel takes a proof by reflection to `Bool.true` whatever the universe levels of the constant named `Bool.true`, so a file without `Init` that declares a universe-polymorphic `Bool.true.{u}` can prove `False`. slean's kernel takes only `Bool.true` with no universe levels, and rejects such a proof.
+
+- **Lean 4.38's exports.** `slean check` also reads the exports of Lean 4.38 (lean4export 3.1 and 3.2), whose inductive types declare `isImpredicative`, `isK`, `hasProjections`, `hasEta` and `hasLargeElim`, and checks them as Lean 4.38's kernel does: the flags are checked against each declaration and obeyed (projections, eta and large elimination only where declared), and a structure whose fields are all propositions or unit-like is unit-like, as on Lean's master. Stock Lean v4.36 cannot read these files. Exports from Lean v4.36 are checked as before.
+
+## Heartbeats
+
+`maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command. The replay memos of `whnf` and unification on terms with free variables (spec 027 FR12, FR13) charge a replayed call the heartbeats its recorded run took; under a limit they replay only while at least an eighth of it is left, so near the limit real work decides where it is hit (`SLEAN_TUNE=whnf-memo-limited=0` keeps them to commands without a limit).
+
+## Errors in interpreted code called from compiled code
+
+Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
+
+## Packaging and tools
+
+- **One binary.** A single multi-call binary provides `lean`, `lake`, `leanc`, `leanchecker`, `leanexport` and `leanir`, as well as `cadical`, the SAT solver `bv_decide` calls.
+- **A built-in REPL.** `lake env lean repl` speaks the JSON protocol of the [community Lean REPL](https://github.com/leanprover-community/repl). It adds proof-state snapshots and a `--serve` mode, where several clients share one imported environment.
+- **Rust runtime libraries.** On Linux, a toolchain's Lean libraries are slean's own: `lib/lean/libleanshared.so` and the static runtime `lib/lean/libslean_rt_static.a`, with no stock Lean C++ runtime, GMP or libuv. Programs compiled with `leanc` or Lake link against them.
+- **Version.** `lean --slean-version` prints slean's release, and `lean --version` prints the Lean version slean implements.
+- **Reading exports.** `leanchecker --from-export` reads a lean4export file with slean's own reader of the format, the one `slean check` uses. Every export `leanexport` writes reads as in stock Lean. A malformed file's error is worded differently; a record with a field the format does not have is refused, where stock Lean ignores the field; and a `letE` without `nondep`, an `mdata` without `data` and a natural number literal written as a JSON number are accepted, where stock Lean refuses them.
+- **Executables need their own `main`.** Stock Lean's `leanc` links every program against `libLeanExport.a`, the library behind `leanexport`, which defines a `main`. So an executable whose root module defines no `main` (an empty `Main.lean`, say) links in stock Lean, and running it runs `leanexport`. slean does not link that library: such a link fails with `undefined symbol: main`.
+- **Lake as a plugin next to precompiled libraries.** A module elaborated with Lake's shared library as a plugin (`--plugin <sysroot>/lib/lean/libLake_shared.so`, which verso-manual's lakefile passes so that Lake's builtin attributes are available) that imports precompiled libraries (Verso's use `precompileLibrary`) fails in stock Lean with `invalid environment extension, 'Lake.packageAttr' has already been used`, because Lake's initializers run twice in the process. slean runs precompiled libraries through its own compiler instead of loading their native code, and such modules elaborate.
+
+## Environment variables
+
+slean reads its settings from `SLEAN_*` variables, which stock Lean ignores:
+
+- **Single settings:** `SLEAN_OLEAN`, `SLEAN_PROOF_CACHE`, `SLEAN_CDN`, `SLEAN_IMAGES`, `SLEAN_KERNEL`, `SLEAN_JIT`, `SLEAN_DAEMON` and `SLEAN_REPL_SERVER`.
+- **Lists, comma-separated:**
+  - `SLEAN_OFF=<feature>` turns off an optimization.
+  - `SLEAN_LOG=<area>[=<file>]` writes a log for an area.
+  - `SLEAN_TUNE=<key>=<value>` sets a tuning value.
+  - `SLEAN_DEBUG=<flag>` enables a debugging check.
+
+Lean v4.37's experimental `LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS=true` (the language server reads memory-backed `.ilean.mmap` files) is not supported: the server reads each `.ilean` itself, with the same references, and prints no summary of failed memory-backed loads.
+
+slean's Lean v4.33 and v4.34 toolchains elaborate `do` blocks with v4.35's rules for the experimental intrinsic-verification syntax: the loop clauses (`invariant`, which v4.35 renamed `doLoopInvariant` and extended with `decreasing`) and v4.35's `erased` mutable variables. Ordinary `do` blocks elaborate as in those versions.
+
+slean's Lean v4.33–v4.35 toolchains elaborate opt-in Verso doc strings (`set_option doc.verso true`) with v4.36's Verso doc-string elaborator and attributes (`doc_role`, `doc_directive`, `doc_code_block`, `doc_command` and their suggestion and builtin forms), which v4.36 rewrote over its new Verso parser. Markdown doc strings, the default, are unaffected.

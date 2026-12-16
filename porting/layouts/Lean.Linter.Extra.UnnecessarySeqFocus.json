@@ -1,0 +1,3 @@
+{"module": "Lean.Linter.Extra.UnnecessarySeqFocus", "types": [
+{"ctors":[{"built_by":{"Lean.Linter.Extra.UnnecessarySeqFocus":3},"ctor":"Lean.Linter.Extra.UnnecessarySeqFocus.Entry.mk","field_reads":{"stx":{"Lean.Linter.Extra.UnnecessarySeqFocus":3},"used":{"Lean.Linter.Extra.UnnecessarySeqFocus":1}},"fields":["stx","used"],"matched_by":{"Lean.Linter.Extra.UnnecessarySeqFocus":3}}],"type":"Lean.Linter.Extra.UnnecessarySeqFocus.Entry"}
+]}

@@ -1,0 +1,1517 @@
+//! The commands slean's `lake` runs natively (PORT-DESIGN.md: Lake's CLI in plain Rust on
+//! slean-build's engine), each only when the Rust path gives Lake's output; any other invocation,
+//! and any workspace the Rust path does not cover, goes to Lean's compiled Lake unchanged.
+
+use super::build::{BuildOptions, Plan, Toolchain};
+use super::cli_args::Invocation;
+use super::workspace::Workspace;
+use std::path::PathBuf;
+
+/// Whether every package of the manifest in `dir` has a `lakefile.toml` and no `lakefile.lean`
+/// (path packages at their `dir`, others under the manifest's `packagesDir`).
+fn all_packages_toml(dir: &std::path::Path) -> bool {
+    manifest_packages(dir).is_some_and(|pkgs| {
+        pkgs.iter()
+            .all(|p| p.join("lakefile.toml").is_file() && !p.join("lakefile.lean").exists())
+    })
+}
+
+/// The directories of the packages the manifest in `dir` lists (`None` without a readable
+/// manifest, or with an entry naming no directory).
+fn manifest_packages(dir: &std::path::Path) -> Option<Vec<PathBuf>> {
+    let text = std::fs::read_to_string(dir.join("lake-manifest.json")).ok()?;
+    let m: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let packages_dir = m["packagesDir"].as_str().unwrap_or(".lake/packages");
+    let Some(pkgs) = m["packages"].as_array() else {
+        return Some(Vec::new());
+    };
+    pkgs.iter()
+        .map(
+            |p| match (p["type"].as_str(), p["dir"].as_str(), p["name"].as_str()) {
+                (Some("path"), Some(d), _) => Some(dir.join(d)),
+                (_, _, Some(n)) => Some(dir.join(packages_dir).join(n)),
+                _ => None,
+            },
+        )
+        .collect()
+}
+
+/// What slean's `lake` does with an invocation.
+pub enum Lake {
+    /// It ran natively, with this exit code.
+    Ran(i32),
+    /// Lean's compiled Lake runs it: with the original arguments, or with these when the native
+    /// path already consumed input the arguments now carry (`setup-file -`'s header line).
+    Delegate(Option<Vec<String>>),
+}
+
+/// Why an invocation goes to Lean's Lake (logged), and its replacement arguments, if any.
+struct Delegated {
+    why: String,
+    args: Option<Vec<String>>,
+}
+
+impl From<String> for Delegated {
+    fn from(why: String) -> Delegated {
+        Delegated { why, args: None }
+    }
+}
+
+impl From<&str> for Delegated {
+    fn from(why: &str) -> Delegated {
+        why.to_string().into()
+    }
+}
+
+/// Runs `lake <args>` natively when covered, else says how Lean's Lake gets it. Covered so far:
+/// `lake build [lib targets]` and `lake setup-file` (see `setup_file`), with Lake's monitor
+/// output, in workspaces whose plan slean-build supports (no executables, custom targets or
+/// native code): configured by `lakefile.toml` (decoded with Lake's exact messages), or by
+/// `lakefile.lean` through Lake's own loader (see `offer`); and `lake env [cmd args...]` (see
+/// `lake_env`).
+pub fn try_lake(args: &[String]) -> Lake {
+    // On by default since Lake's tests pass with it (95 of 95, the same build outputs as Lean's
+    // Lake gives); `SLEAN_OFF=lake-native` turns it off.
+    if slean_config::off("lake-native") {
+        return Lake::Delegate(None);
+    }
+    // The native Lake follows Lean v4.36's (spec 036 FR2): v4.37's Lake changed the builds it
+    // covers (a source changed during the build is an error, module-system imports, traces), so
+    // there every command goes to that version's own Lake.
+    if slean_version::TARGET.minor() >= 37 {
+        return Lake::Delegate(None);
+    }
+    // The child side of `offer`: Lean's Lake, unchanged.
+    if super::offer::is_child(args) {
+        return Lake::Delegate(None);
+    }
+    match try_native(args) {
+        Ok(code) => Lake::Ran(code),
+        Err(d) => {
+            log_line(&format!("delegated ({}): lake {}", d.why, args.join(" ")));
+            Lake::Delegate(d.args)
+        }
+    }
+}
+
+/// The native run's exit code, or why the invocation goes to Lean's Lake.
+fn try_native(args: &[String]) -> Result<i32, Delegated> {
+    let mut inv = Invocation::parse(args).map_err(|_| "arguments")?;
+    if inv.command.as_deref() == Some("env")
+        && inv.opts.other.is_empty()
+        && !inv.opts.wants_help
+        && inv.opts.config_file.is_none()
+    {
+        return lake_env(&inv).ok_or_else(|| "env: not covered".into());
+    }
+    if inv.command.as_deref() == Some("setup-file") {
+        return setup_file(&mut inv, args);
+    }
+    if matches!(inv.command.as_deref(), Some("exe" | "exec")) {
+        return lake_exe(&inv, args);
+    }
+    if inv.command.as_deref() != Some("build") {
+        return Err(format!("command {}", inv.command.as_deref().unwrap_or("none")).into());
+    }
+    inv.process_options().map_err(|_| "arguments")?;
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // A terminal gets Lake's ANSI mode natively (spec 031 FR23: `BuildOptions::ansi`).
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    // spec 037 FR9: the CDN's assets fetched while the workspace is described.
+    let _prefetch = (!inv.opts.no_build).then(|| super::cdn::prefetch(&dir));
+    if needs_lake_loader(&dir) {
+        return build_through_lake(&inv, args);
+    }
+    let (ws, toolchain, manifest_missing) = load_toml_workspace(&dir)?;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
+    let plan = Plan::new_with(ws, toolchain, &inv.args, fetch_opts(&inv).as_ref())
+        .map_err(|e| format!("plan: {e}"))?;
+    artifact_cache_unconsulted(&plan)?;
+    lake_dynlibs_fresh(&plan)?;
+    if manifest_missing {
+        create_manifest(&dir, plan.ws.root())?;
+    }
+    log_native(args);
+    Ok(run_build(&plan, &inv))
+}
+
+/// spec 031 FR29: the build caches a build fetches first (Lake's `extraDep` jobs), unless it is
+/// a `--no-build` run, which fetches nothing.
+fn fetch_opts(inv: &Invocation) -> Option<super::build::FetchOpts> {
+    (!inv.opts.no_build).then(|| super::build::FetchOpts {
+        lean_toolchain: lean_toolchain(),
+        wfail: inv.opts.fail_level.unwrap_or(3) <= 2,
+    })
+}
+
+/// Builds `plan` as `lake build` does: its exit code.
+fn run_build(plan: &Plan, inv: &Invocation) -> i32 {
+    run_build_as(plan, inv, false)
+}
+
+/// [`run_build`], or, for `exe`, as `lake exe` builds its executable: `mkBuildConfig`'s defaults,
+/// the monitor on standard error (Lake's `AnsiMode` then follows standard error) and no success
+/// summary (`showSuccess := false`).
+fn run_build_as(plan: &Plan, inv: &Invocation, exe: bool) -> i32 {
+    // `lake build` with no targets where the root package has no default targets: Lake warns
+    // (unless `--allow-empty`), fails when warnings fail (`failLv`), else builds nothing
+    // ("Nothing to build.", the empty plan's summary).
+    if !exe
+        && inv.args.is_empty()
+        && plan.ws.root().config.default_targets.is_empty()
+        && !inv.opts.allow_empty
+    {
+        let out_rank = inv.opts.log_level.unwrap_or(if inv.opts.verbose {
+            0
+        } else if inv.opts.quiet {
+            2
+        } else {
+            1
+        });
+        if out_rank <= 2 {
+            let ansi = inv.opts.ansi.unwrap_or_else(|| {
+                use std::io::IsTerminal;
+                std::io::stderr().is_terminal()
+            });
+            let level = if ansi {
+                super::ansi::chalk("33", "warning:")
+            } else {
+                "warning:".to_string()
+            };
+            eprintln!(
+                "{level} no targets specified and no default targets configured\n  Note: This will be an error in a future version of Lake.\n  Hint: This warning (or error) can be suppressed with '--allow-empty'."
+            );
+        }
+        if inv.opts.fail_level.unwrap_or(3) <= 2 {
+            return 1;
+        }
+    }
+    // Phase 2a's fork-server bases for this plan (Space memory slean/in-process-lake-build-audit.md).
+    if let Some(target) = slean_config::log("import-bases") {
+        target.write(&super::bases::report(plan, 8));
+    }
+    // spec 037 FR4: dependencies never built here come from the CDN when `SLEAN_CDN` names a
+    // channel (a `--no-build` run fetches nothing).
+    if !inv.opts.no_build {
+        super::cdn::fill(plan);
+    }
+    let opts = BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: inv.opts.rehash,
+        no_build: inv.opts.no_build,
+        verbose: inv.opts.verbose,
+        quiet: inv.opts.quiet,
+        dry_run: false,
+        silent: false,
+        lake_output: true,
+        lake_stderr: exe,
+        // spec 031 FR23: Lake's `AnsiMode`: forced by `--ansi`/`--no-ansi`, else on for a
+        // terminal.
+        ansi: inv.opts.ansi.unwrap_or_else(|| {
+            use std::io::IsTerminal;
+            if exe {
+                std::io::stderr().is_terminal()
+            } else {
+                std::io::stdout().is_terminal()
+            }
+        }),
+        fail_lv: inv.opts.fail_level.unwrap_or(3),
+        out_lv: inv.opts.log_level,
+        runner: None,
+    };
+    let report = plan.build(&opts);
+    // spec 038 FR7: the library directories it built into get their region archives (when cheap).
+    if report.ok() && report.built > 0 && !opts.no_build {
+        crate::cli::refresh_region_archives(plan);
+    }
+    if exe && report.ok() {
+        return 0;
+    }
+    crate::cli::lake_summary(plan, &opts, &report)
+}
+
+/// `lake exe <exe> [args...]` (spec 031 FR27, Lake/CLI/Main.lean `exe`): the executable built
+/// as `lake build` builds it (`run_build_as`), then run with the arguments after it, verbatim,
+/// under the workspace's augmented environment (`Lake.env`); Lake's exit code is its. A
+/// `lakefile.lean` workspace is planned from its recorded description (FR26) only: Lake's `exe`
+/// does not describe its workspace, so without a record Lake runs the whole command.
+fn lake_exe(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
+    if let Some(o) = unhandled_option(&inv.opts.other) {
+        return Err(format!("option {o}").into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // Lake reports a missing target its way.
+    let Some((spec, exe_args)) = inv.args.split_first() else {
+        return Err("exe: no executable target".into());
+    };
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let (ws, toolchain, manifest_missing) = if needs_lake_loader(&dir) {
+        // `-K`/`-R` change what the elaboration makes: not the recorded load's.
+        if !inv.opts.other.is_empty() {
+            return Err("exe: lakefile.lean with -K/-R".into());
+        }
+        let sysroot = lake_sysroot().ok_or("exe: no sysroot")?;
+        let key = super::describe_cache::key(&dir, &sysroot).ok_or("exe: no description key")?;
+        let text = super::describe_cache::lookup(&key).ok_or("exe: no recorded description")?;
+        let d =
+            super::offer::parse_description(&text).map_err(|e| format!("exe: description: {e}"))?;
+        let (ws, toolchain) = described_workspace(&d)?;
+        (ws, toolchain, false)
+    } else {
+        load_toml_workspace(&dir)?
+    };
+    // `parseExeTargetSpec`: `exe` or `pkg/exe`, an executable target (Lake reports anything else).
+    let is_exe = match spec.split_once('/') {
+        Some((pkg, e)) => ws.packages.iter().any(|p| {
+            p.base_name.to_string() == pkg
+                && p.config.lean_exes.iter().any(|x| x.name.to_string() == e)
+        }),
+        None => ws.packages.iter().any(|p| {
+            p.config
+                .lean_exes
+                .iter()
+                .any(|x| x.name.to_string() == *spec)
+        }),
+    };
+    if !is_exe {
+        return Err(format!("exe: {spec} is not an executable target").into());
+    }
+    let vars = augmented_env(Some(&ws)).ok_or("exe: environment")?;
+    if !inv.opts.no_build {
+        super::cdn::fill_workspace(&ws, &toolchain);
+    }
+    let plan = Plan::new_with(
+        ws,
+        toolchain,
+        std::slice::from_ref(spec),
+        fetch_opts(inv).as_ref(),
+    )
+    .map_err(|e| format!("plan: {e}"))?;
+    artifact_cache_unconsulted(&plan)?;
+    lake_dynlibs_fresh(&plan)?;
+    let [exe] = plan.exes.as_slice() else {
+        return Err("exe: not one executable planned".into());
+    };
+    let file = path_str(&exe.file);
+    if manifest_missing {
+        create_manifest(&dir, plan.ws.root())?;
+    }
+    log_native(args);
+    let code = run_build_as(&plan, inv, true);
+    if code != 0 {
+        return Ok(code);
+    }
+    Ok(spawn_with_env(&file, exe_args, &vars))
+}
+
+/// The toolchain of slean's `lake`: the Lean installed next to it (Lake's co-located install),
+/// unless `LEAN_SYSROOT` names one.
+fn lake_toolchain(dir: &std::path::Path) -> Result<Toolchain, String> {
+    match lake_sysroot() {
+        Some(sysroot) => toolchain_at(sysroot).map_err(|e| format!("toolchain: {e}")),
+        None => Toolchain::detect(dir).map_err(|e| format!("toolchain: {e}")),
+    }
+}
+
+/// The sysroot of [`lake_toolchain`]: `LEAN_SYSROOT`, else the directory above this executable's.
+fn lake_sysroot() -> Option<PathBuf> {
+    if let Some(s) = std::env::var_os("LEAN_SYSROOT") {
+        return Some(PathBuf::from(s));
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().and_then(|b| b.parent()).map(PathBuf::from))
+}
+
+/// The stamp of a file: size, modification time and inode.
+type Stamp = (u64, i64, i64, u64);
+
+/// The last toolchain [`toolchain_at`] found, with its sysroot and the stamp of its `lean`.
+static TOOLCHAIN: std::sync::Mutex<Option<(PathBuf, Stamp, Toolchain)>> =
+    std::sync::Mutex::new(None);
+
+/// [`Toolchain::at_sysroot`], remembered while the sysroot's `lean` keeps its stamp: `lean
+/// --version` (most of a no-op's time) runs once per process.
+fn toolchain_at(sysroot: PathBuf) -> Result<Toolchain, String> {
+    let lean_name = if cfg!(windows) { "lean.exe" } else { "lean" };
+    let stamp = std::fs::metadata(sysroot.join("bin").join(lean_name))
+        .ok()
+        .map(|m| {
+            let id = slean_olean::archive::FileId::of_metadata(&m);
+            (id.size, id.mtime, id.mtime_ns as i64, id.ino)
+        });
+    let mut memo = TOOLCHAIN.lock().unwrap_or_else(|e| e.into_inner());
+    if let (Some(s), Some((root, st, tc))) = (stamp, memo.as_ref())
+        && *root == sysroot
+        && *st == s
+    {
+        return Ok(tc.clone());
+    }
+    let tc = Toolchain::at_sysroot(sysroot.clone())?;
+    if let Some(s) = stamp {
+        *memo = Some((sysroot, s, tc.clone()));
+    }
+    Ok(tc)
+}
+
+/// Whether Lake's artifact cache can change what this build does: written by it for every package
+/// (`LAKE_ARTIFACT_CACHE` true), or holding artifacts Lake would restore instead of building (it
+/// reads the cache by default, `Package.isArtifactCacheReadable`). What Lake writes for a
+/// dependency of its own `enableArtifactCache` a native build does not write (DIFFERENCES.md: its
+/// modules are `.slean` files, kept by slean's own caches). The cache is Lake's
+/// `lakeCache`: `LAKE_CACHE_DIR` (empty: the workspace's `.lake/cache`), else the toolchain's
+/// directory under elan, else the system cache's `lake`, else the workspace's.
+fn artifact_cache_use(root: &std::path::Path, scopes: Option<&[String]>) -> CacheUse {
+    artifact_cache_use_with(root, scopes, &env_var)
+}
+
+/// What Lake's artifact cache means for a build (spec 031 FR15).
+#[derive(Debug, PartialEq)]
+enum CacheUse {
+    /// Nothing Lake would restore, and nothing Lake writes.
+    None,
+    /// Lake writes the cache for every package (`LAKE_ARTIFACT_CACHE`), or, without the
+    /// workspace's scopes, the cache holds artifacts: the build is Lake's.
+    Lake,
+    /// Mappings under these of the workspace's scopes (their indexes), which Lake reads for the
+    /// jobs it would run in those packages.
+    Scopes(Vec<usize>),
+}
+
+/// The cache scopes of `ws`'s packages (`Package.cacheScope`: each one's name, unescaped), under
+/// which Lake's cache holds a package's input-to-output mappings.
+fn cache_scopes(ws: &Workspace) -> Vec<String> {
+    ws.packages
+        .iter()
+        .map(|p| super::workspace::display_unescaped(&p.base_name))
+        .collect()
+}
+
+/// [`artifact_cache_use`] with `env` as the environment. With the workspace's `scopes`, only
+/// mappings under them count: Lake looks up a stale artifact's input hash under its package's scope
+/// alone (`Cache.outputsFile scope inputHash`, `getArtifacts?`), so another project's entries
+/// (a package with `enableArtifactCache` built on the same machine) restore nothing here; without
+/// them, any artifact does.
+fn artifact_cache_use_with(
+    root: &std::path::Path,
+    scopes: Option<&[String]>,
+    env_var: &dyn Fn(&str) -> Option<String>,
+) -> CacheUse {
+    if env_var("LAKE_ARTIFACT_CACHE")
+        .as_deref()
+        .and_then(env_to_bool)
+        == Some(true)
+    {
+        return CacheUse::Lake;
+    }
+    let mut dirs: Vec<PathBuf> = vec![root.join(".lake").join("cache")];
+    match env_var("LAKE_CACHE_DIR") {
+        Some(d) if !d.is_empty() => dirs.push(PathBuf::from(d)),
+        Some(_) => {}
+        None => {
+            let home = env_var("HOME").map(PathBuf::from);
+            let elan = env_var("ELAN_HOME")
+                .map(PathBuf::from)
+                .or_else(|| home.as_ref().map(|h| h.join(".elan")));
+            let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
+            if let Some(e) = elan {
+                // `ElanInstall.toolchainDir`: the name with `/` as `--` and `:` as `---`.
+                let dir = toolchain.replace('/', "--").replace(':', "---");
+                dirs.push(e.join("toolchains").join(dir).join("lake").join("cache"));
+            }
+            let cache_home = env_var("XDG_CACHE_HOME")
+                .map(PathBuf::from)
+                .or_else(|| home.map(|h| h.join(".cache")));
+            if let Some(c) = cache_home {
+                dirs.push(c.join("lake"));
+            }
+        }
+    }
+    let non_empty =
+        |d: PathBuf| std::fs::read_dir(d).is_ok_and(|mut entries| entries.next().is_some());
+    match scopes {
+        Some(scopes) => {
+            let used: Vec<usize> = (0..scopes.len())
+                .filter(|&i| {
+                    dirs.iter()
+                        .any(|d| non_empty(d.join("outputs").join(&scopes[i])))
+                })
+                .collect();
+            if used.is_empty() {
+                CacheUse::None
+            } else {
+                CacheUse::Scopes(used)
+            }
+        }
+        None if dirs.iter().any(|d| non_empty(d.join("artifacts"))) => CacheUse::Lake,
+        None => CacheUse::None,
+    }
+}
+
+/// spec 031 FR15: the workspace `ws` goes to Lake when Lake's artifact cache holds mappings under
+/// any of its packages' scopes (a command that plans no dry run: `setup-file`).
+fn artifact_cache_unused(ws: &Workspace) -> Result<(), String> {
+    match artifact_cache_use(&ws.root_dir, Some(&cache_scopes(ws))) {
+        CacheUse::None => Ok(()),
+        _ => Err("artifact cache".into()),
+    }
+}
+
+/// spec 031 FR15: Lake consults its artifact cache only for a job it runs (`getArtifacts?`, after
+/// the saved trace's check), so mappings under a package's scope send the build to Lake only when
+/// one of that package's modules is out of date, which a silent dry run of `plan` tells (the CDN
+/// has filled the dependencies by then), or, for the root package's mappings, when any other job
+/// of the plan is: on a machine where some project wrote Mathlib's mappings, a workspace whose
+/// Mathlib is built stays native.
+fn artifact_cache_unconsulted(plan: &Plan) -> Result<(), String> {
+    let scopes = cache_scopes(&plan.ws);
+    let used = match artifact_cache_use(&plan.ws.root_dir, Some(&scopes)) {
+        CacheUse::None => return Ok(()),
+        CacheUse::Lake => return Err("artifact cache".into()),
+        CacheUse::Scopes(used) => used,
+    };
+    let report = plan.build(&silent_dry_run());
+    let pkg_of: std::collections::HashMap<String, usize> = plan
+        .modules
+        .iter()
+        .map(|m| (m.name.to_string(), m.pkg))
+        .collect();
+    let stale: std::collections::BTreeSet<usize> = report
+        .failed
+        .iter()
+        .filter_map(|n| pkg_of.get(&n.to_string()).copied())
+        .collect();
+    if let Some(&p) = used.iter().find(|p| stale.contains(p)) {
+        return Err(format!(
+            "artifact cache: {} has modules to build",
+            scopes[p]
+        ));
+    }
+    if used.contains(&0) && !report.failed_jobs.is_empty() {
+        return Err("artifact cache: the root package has jobs to build".into());
+    }
+    Ok(())
+}
+
+/// A build that builds nothing and prints nothing: which modules and jobs a build would build
+/// (its report's failures).
+fn silent_dry_run() -> BuildOptions {
+    BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: false,
+        no_build: false,
+        verbose: false,
+        quiet: true,
+        dry_run: true,
+        silent: true,
+        lake_output: false,
+        lake_stderr: false,
+        ansi: false,
+        fail_lv: 3,
+        out_lv: None,
+        runner: None,
+    }
+}
+
+/// spec 015 FR21, spec 031 FR18: a plan whose traces mix in shared libraries Lake built
+/// (`Plan::lake_dynlib_libs`) stays native only while none of those libraries' modules needs
+/// building (a silent dry run): Lake would link the library again, and its importers' traces
+/// would mix in the new library's hash, which a native build cannot know.
+fn lake_dynlibs_fresh(plan: &Plan) -> Result<(), String> {
+    if plan.lake_dynlib_libs.is_empty() {
+        return Ok(());
+    }
+    let report = plan.build(&silent_dry_run());
+    let stale = report.failed.iter().find(|n| {
+        plan.by_name.get(*n).is_some_and(|&i| {
+            let m = &plan.modules[i];
+            plan.lake_dynlib_libs.contains(&(m.pkg, m.lib))
+        })
+    });
+    match stale {
+        Some(n) => Err(format!(
+            "{n}: a module of a library whose shared libraries Lake built needs building"
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Loads the workspace at `dir` when every package is configured by `lakefile.toml`: the
+/// workspace, its toolchain, and whether the manifest is missing (to create, as Lake does).
+fn load_toml_workspace(dir: &std::path::Path) -> Result<(Workspace, Toolchain, bool), Delegated> {
+    if dir.join("lakefile.lean").exists() || !dir.join("lakefile.toml").is_file() {
+        return Err("lakefile.lean".into());
+    }
+    let manifest_missing = !dir.join("lake-manifest.json").is_file();
+    // Every package must be configured by `lakefile.toml`: checked from the manifest before
+    // loading, since loading a `lakefile.lean` would elaborate it (and write its `.olean`).
+    if !manifest_missing && !all_packages_toml(dir) {
+        return Err("dependency lakefile.lean".into());
+    }
+    let toolchain = lake_toolchain(dir)?;
+    let ws = Workspace::load(dir, &toolchain.lake).map_err(|e| format!("workspace: {e}"))?;
+    if ws
+        .packages
+        .iter()
+        .any(|p| p.config_file.extension().and_then(|e| e.to_str()) != Some("toml"))
+    {
+        return Err("dependency lakefile.lean".into());
+    }
+    Ok((ws, toolchain, manifest_missing))
+}
+
+/// A `Lean.ModuleHeader` as its derived `FromJson` reads it, every field present; `None` for
+/// anything else (Lake then reports its own error).
+fn header_json(s: &str) -> Option<super::header::Header> {
+    let v: serde_json::Value = serde_json::from_str(s).ok()?;
+    let o = v.as_object()?;
+    let imports = o
+        .get("imports")?
+        .as_array()?
+        .iter()
+        .map(|i| {
+            let i = i.as_object()?;
+            let module = i.get("module")?.as_str()?;
+            // Escaped components (`«a.b»`) and the anonymous name read differently.
+            if module.is_empty() || module.contains(['«', '»']) || module.starts_with('[') {
+                return None;
+            }
+            Some(super::header::Import {
+                module: super::hash::Name::from_dotted(module),
+                import_all: i.get("importAll")?.as_bool()?,
+                is_exported: i.get("isExported")?.as_bool()?,
+                is_meta: i.get("isMeta")?.as_bool()?,
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(super::header::Header {
+        imports,
+        is_module: o.get("isModule")?.as_bool()?,
+    })
+}
+
+/// `lake setup-file <file> [header]` (`Lake.CLI.Serve.setupFile`), which the Lean server runs
+/// for each file it opens: builds the file's imports, reporting jobs on stderr (Lake's
+/// `mkBuildConfig` default), and prints the file's `ModuleSetup` as compressed JSON on stdout.
+/// The header is the file's own, or JSON given as the second argument, or a line on stdin for
+/// `-`. Once that line is read, a delegated invocation passes it as the argument instead, which
+/// Lake reads the same way.
+/// The first of a build's options (`Options::other`) the native path does not handle. `-K` and
+/// `-R`/`--reconfigure` are handled: they change only how a `lakefile.lean` is elaborated (its
+/// `get_config?`, its `.olean`), which Lake's describing child does with the same arguments
+/// (FR14); a `lakefile.toml` reads neither.
+fn unhandled_option(other: &[String]) -> Option<&str> {
+    let mut rest = other.iter();
+    while let Some(o) = rest.next() {
+        match o.as_str() {
+            "-R" | "--reconfigure" => {}
+            "-K" => {
+                rest.next()?;
+            }
+            o => return Some(o),
+        }
+    }
+    None
+}
+
+fn setup_file(inv: &mut Invocation, args: &[String]) -> Result<i32, Delegated> {
+    inv.process_options().map_err(|_| "arguments")?;
+    if !inv.opts.other.is_empty() {
+        return Err(format!("option {}", inv.opts.other[0]).into());
+    }
+    if inv.opts.wants_help || inv.opts.json || inv.opts.config_file.is_some() {
+        return Err("option -h/-J/-f".into());
+    }
+    // Verbose adds `file identified as module` and every job; a terminal gets ANSI progress.
+    if inv.opts.verbose {
+        return Err("option -v".into());
+    }
+    {
+        use std::io::IsTerminal;
+        if std::io::stderr().is_terminal() {
+            return Err("terminal".into());
+        }
+    }
+    let (file, header_arg) = match inv.args.as_slice() {
+        [f] => (f.clone(), None),
+        [f, h] => (f.clone(), Some(h.clone())),
+        _ => return Err("arguments".into()),
+    };
+    if std::env::var_os("LAKE_INVALID_CONFIG").is_some() {
+        return Err("LAKE_INVALID_CONFIG".into());
+    }
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    if needs_lake_loader(&dir) {
+        // Lake reads the header (and stdin) itself.
+        return setup_file_through_lake(inv, args, &file);
+    }
+    let mut relayed: Option<Vec<String>> = None;
+    let header = match header_arg.as_deref() {
+        None => None,
+        Some("-") => {
+            // `IO.getStdin >>= (·.getLine)`: one line, with its newline.
+            let mut line = String::new();
+            if std::io::stdin().read_line(&mut line).is_err() {
+                return Err("stdin".into());
+            }
+            let mut a = args.to_vec();
+            if let Some(p) = a.iter().rposition(|x| x == "-") {
+                a[p] = line.clone();
+            }
+            relayed = Some(a);
+            match header_json(&line) {
+                Some(h) => Some(h),
+                None => {
+                    return Err(Delegated {
+                        why: "header JSON".into(),
+                        args: relayed,
+                    });
+                }
+            }
+        }
+        Some(h) => Some(header_json(h).ok_or("header JSON")?),
+    };
+    let relay = |why: String| Delegated {
+        why,
+        args: relayed.clone(),
+    };
+    run_setup_file(&dir, &file, header, inv, args).map_err(|d| relay(d.why))
+}
+
+/// [`setup_file`] once its arguments and header are read.
+fn run_setup_file(
+    dir: &std::path::Path,
+    file: &str,
+    header: Option<super::header::Header>,
+    inv: &Invocation,
+    args: &[String],
+) -> Result<i32, Delegated> {
+    // `realConfigFile`: without a configuration, exit silently with `noConfigFileCode`.
+    let config = dir.join("lakefile.toml");
+    if !config.is_file() {
+        log_native(args);
+        return Ok(2);
+    }
+    // `resolvePath`: the file's real path, relative to the working directory.
+    let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
+    let toolchain = lake_toolchain(dir)?;
+    if std::fs::canonicalize(&config).ok().as_ref() == Some(&path) {
+        // The configuration itself: Lake's shared library as its plugin
+        // (`LakeInstall.ofLean`, Lake being co-located with Lean).
+        if !toolchain.sysroot.join("bin").join("lean").exists() {
+            return Err("lake not next to lean".into());
+        }
+        let lib = toolchain
+            .sysroot
+            .join("lib")
+            .join("lean")
+            .join(format!("libLake_shared{}", std::env::consts::DLL_SUFFIX));
+        let setup = serde_json::json!({"name": "lakefile", "isModule": false, "importArts": {},
+            "dynlibs": [], "plugins": [{"path": path_str(&lib)}], "options": {}});
+        log_native(args);
+        println!("{}", super::lean_json::compress(&setup));
+        return Ok(0);
+    }
+    let header = match header {
+        Some(h) => h,
+        None => file_header(&path)?,
+    };
+    let (ws, toolchain, manifest_missing) = load_toml_workspace(dir)?;
+    artifact_cache_unused(&ws)?;
+    let (plan, edited) = prepare_setup(ws, toolchain, path, header)?;
+    lake_dynlibs_fresh(&plan)?;
+    if manifest_missing {
+        create_manifest(dir, plan.ws.root())?;
+    }
+    log_native(args);
+    Ok(build_setup(&plan, &edited, inv))
+}
+
+/// `setupServerModule`'s header when none is given: the file's own (`Lean.parseImports'`).
+fn file_header(path: &std::path::Path) -> Result<super::header::Header, Delegated> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("read: {e}"))?;
+    Ok(super::header::parse_header(&text).map_err(|_| "header syntax")?)
+}
+
+/// The plan that builds the imports of the file at `path` with `header`, and the file as the
+/// build sees it (`setupEditedModule` when it is one of the workspace's modules, else
+/// `setupExternalModule`).
+fn prepare_setup(
+    ws: Workspace,
+    toolchain: Toolchain,
+    path: PathBuf,
+    header: super::header::Header,
+) -> Result<(Plan, super::build::EditedFile), Delegated> {
+    let module = super::build::find_module_by_src(&ws, &path);
+    let core_lib = toolchain.sysroot.join("lib").join("lean");
+    let mut roots = Vec::new();
+    for imp in &header.imports {
+        match ws.find_modules(&imp.module).as_slice() {
+            [] => {
+                // Lean's own modules need no build; anything else is Lake's error to report.
+                let olean = imp
+                    .module
+                    .to_string()
+                    .split('.')
+                    .fold(core_lib.clone(), |p, c| p.join(c))
+                    .with_extension("olean");
+                if !olean.is_file() {
+                    return Err(format!("unknown import {}", imp.module).into());
+                }
+            }
+            [(pi, li)] => roots.push((*pi, *li, imp.module.clone())),
+            _ => return Err("import provided by several packages".into()),
+        }
+    }
+    let mut plan = Plan::from_roots(ws, toolchain, roots).map_err(|e| format!("plan: {e}"))?;
+    // The `setup-file` job itself.
+    plan.lake_targets = 1;
+    let edited = super::build::EditedFile {
+        file: path,
+        header,
+        module,
+    };
+    Ok((plan, edited))
+}
+
+/// Builds the imports of `edited` and prints its setup, as `lake setup-file` does: its exit code.
+fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation) -> i32 {
+    let opts = BuildOptions {
+        jobs: std::thread::available_parallelism().map_or(4, |n| n.get()),
+        rehash: inv.opts.rehash,
+        no_build: inv.opts.no_build,
+        verbose: false,
+        quiet: inv.opts.quiet,
+        dry_run: false,
+        silent: false,
+        lake_output: true,
+        lake_stderr: true,
+        ansi: false,
+        fail_lv: 3,
+        out_lv: None,
+        runner: None,
+    };
+    let mut setup = None;
+    let report = plan.build_for(&opts, Some(edited), &mut setup);
+    if !report.ok() {
+        super::build::lake_write(&opts, &crate::cli::lake_failures(&report));
+        if opts.no_build {
+            return 3;
+        }
+        eprintln!("Failed to build module dependencies.");
+        return 1;
+    }
+    match setup {
+        Some(Ok(v)) => {
+            println!("{}", super::lean_json::compress(&v));
+            0
+        }
+        other => {
+            // Lake computes the setup once the imports are built; failing here is slean's bug.
+            let e = match other {
+                Some(Err(e)) => e,
+                _ => "no setup computed".into(),
+            };
+            eprintln!("error: slean: {e}");
+            eprintln!("Failed to build module dependencies.");
+            1
+        }
+    }
+}
+
+/// Whether the workspace at `dir` needs Lake's own loader: a `lakefile.lean` at the root, or in a
+/// dependency the manifest lists.
+fn needs_lake_loader(dir: &std::path::Path) -> bool {
+    dir.join("lakefile.lean").exists()
+        || (dir.join("lake-manifest.json").is_file() && !all_packages_toml(dir))
+}
+
+/// The workspace Lake described, loaded with its configurations, and its toolchain.
+fn described_workspace(d: &super::offer::Description) -> Result<(Workspace, Toolchain), String> {
+    let toolchain = lake_toolchain(&d.root)?;
+    let ws = Workspace::load_described(&d.root, d, &toolchain.lake)
+        .map_err(|e| format!("workspace: {e}"))?;
+    Ok((ws, toolchain))
+}
+
+/// Lake's probes of the plan's libraries whose `extraDep` only Lake evaluates (spec 031 FR20),
+/// through `probe` (the child's files, or the warm daemon's Lake in-process), applied to the plan;
+/// `Err` when a probe is stale, Lake's own build deciding then.
+pub fn probe_plan(
+    plan: &mut Plan,
+    probe: &mut dyn FnMut(
+        &[(PathBuf, String)],
+    ) -> Result<Vec<(PathBuf, super::build::LakeProbe)>, String>,
+) -> Result<(), String> {
+    let needed = plan.probes_needed();
+    if needed.is_empty() {
+        return Ok(());
+    }
+    let probes = probe(&needed)?;
+    plan.apply_probes(probes).map_err(|e| format!("plan: {e}"))
+}
+
+/// A child Lake ran the command (`why` names the reason): logged as delegated.
+fn ran_through_lake(why: &str, args: &[String], code: i32) -> Result<i32, Delegated> {
+    log_line(&format!(
+        "delegated (lake loader: {why}): lake {}",
+        args.join(" ")
+    ));
+    Ok(code)
+}
+
+/// `lake build` of a workspace that needs Lake's loader (spec 031 FR14): Lake loads it in a child
+/// and describes it, unless its description is recorded and up to date (FR26); slean builds when
+/// it plans the described workspace, else Lake runs the command (the one it already loaded).
+fn build_through_lake(inv: &Invocation, args: &[String]) -> Result<i32, Delegated> {
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    // The record holds what a plain load reads (FR26): an option that changes what Lake loads
+    // (`-K`, `-R`, `--packages`, `-f`, ...) always loads through the child.
+    let plain_load = inv.opts.other.is_empty() && inv.opts.config_file.is_none();
+    let offered = match lake_sysroot().filter(|_| plain_load) {
+        Some(sysroot) => super::offer::offer_cached(args, &dir, &sysroot),
+        None => super::offer::offer(args),
+    };
+    let mut pending = match offered? {
+        super::offer::Offer::Ran(code) => {
+            if code == 0 && !inv.opts.no_build {
+                refresh_region_archives_in(&package_lib_dirs(&dir, None));
+            }
+            return ran_through_lake("not described", args, code);
+        }
+        super::offer::Offer::Described(p) => p,
+    };
+    let planned = described_workspace(&pending.description)
+        .and_then(|(ws, tc)| {
+            if !inv.opts.no_build {
+                super::cdn::fill_workspace(&ws, &tc);
+            }
+            Plan::new_with(ws, tc, &inv.args, fetch_opts(inv).as_ref())
+                .map_err(|e| format!("plan: {e}"))
+        })
+        .and_then(|mut plan| {
+            probe_plan(&mut plan, &mut |libs| {
+                pending.probe(libs, !inv.opts.no_build)
+            })?;
+            artifact_cache_unconsulted(&plan)?;
+            lake_dynlibs_fresh(&plan)?;
+            Ok(plan)
+        });
+    let plan = match planned {
+        Ok(plan) => plan,
+        Err(why) => {
+            let dirs = package_lib_dirs(&dir, Some(&pending.description));
+            let code = pending.lake_runs();
+            if code == 0 && !inv.opts.no_build {
+                refresh_region_archives_in(&dirs);
+            }
+            return ran_through_lake(&why, args, code);
+        }
+    };
+    if let Err(code) = pending.native() {
+        return ran_through_lake("lake exited", args, code);
+    }
+    log_native(args);
+    Ok(run_build(&plan, inv))
+}
+
+/// The library directories of a workspace's packages, for spec 038 FR7's refresh after a build
+/// Lake ran: from Lake's description when there is one, else slean's own load (a `lakefile.toml`
+/// workspace); none when neither reads the workspace (the refresh is best effort).
+fn package_lib_dirs(
+    dir: &std::path::Path,
+    description: Option<&super::offer::Description>,
+) -> Vec<PathBuf> {
+    let ws = match description {
+        Some(d) => described_workspace(d).map(|(ws, _)| ws),
+        None => lake_toolchain(dir)
+            .and_then(|tc| Workspace::load(dir, &tc.lake).map_err(|e| format!("workspace: {e}"))),
+    };
+    let mut dirs: Vec<PathBuf> = ws
+        .map(|ws| ws.packages.iter().map(|p| p.lean_lib_dir()).collect())
+        .unwrap_or_default();
+    dirs.sort();
+    dirs.dedup();
+    dirs
+}
+
+/// spec 038 FR7: after a `lake build` that Lake ran, each workspace package's library directory
+/// gets its region archive brought up to date when that is cheap, as after a native build
+/// ([`crate::cli::refresh_region_archives`]). Lake never reads the archive, so no trace changes; a
+/// failure is reported and the build's exit code stays Lake's.
+fn refresh_region_archives_in(dirs: &[PathBuf]) {
+    for d in dirs.iter().filter(|d| d.is_dir()) {
+        if let Err(e) = slean_olean::archive::refresh(d, slean_olean::archive::Policy::WhenCheap) {
+            eprintln!("warning: region archive of {}: {e}", d.display());
+        }
+    }
+}
+
+/// `lake setup-file` of a workspace that needs Lake's loader: as [`build_through_lake`], with
+/// the header Lake read (`-` is Lake's to read from stdin).
+fn setup_file_through_lake(
+    inv: &Invocation,
+    args: &[String],
+    file: &str,
+) -> Result<i32, Delegated> {
+    let mut pending = match super::offer::offer(args)? {
+        super::offer::Offer::Ran(code) => return ran_through_lake("not described", args, code),
+        super::offer::Offer::Described(p) => p,
+    };
+    let path = std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file));
+    let header = match &pending.description.header {
+        None => file_header(&path).map_err(|d| d.why),
+        Some(h) => header_json(&h.to_string()).ok_or_else(|| "header JSON".to_string()),
+    };
+    let prepared = header.and_then(|h| {
+        let (ws, tc) = described_workspace(&pending.description)?;
+        artifact_cache_unused(&ws)?;
+        let (mut plan, edited) = prepare_setup(ws, tc, path, h).map_err(|d| d.why)?;
+        // (`setupFile` builds the file's imports: what only Lake builds is built too.)
+        probe_plan(&mut plan, &mut |libs| pending.probe(libs, true))?;
+        lake_dynlibs_fresh(&plan)?;
+        Ok((plan, edited))
+    });
+    let (plan, edited) = match prepared {
+        Ok(p) => p,
+        Err(why) => return ran_through_lake(&why, args, pending.lake_runs()),
+    };
+    if let Err(code) = pending.native() {
+        return ran_through_lake("lake exited", args, code);
+    }
+    log_native(args);
+    Ok(build_setup(&plan, &edited, inv))
+}
+
+/// What Lake does on a workspace's first load when the root requires nothing
+/// (`Workspace.updateAndMaterialize`, Lake.Load.Resolve): it reports the missing manifest and the
+/// toolchain check (`updateToolchain`: with no dependencies, the root's `lean-toolchain` is the
+/// only candidate), then writes the manifest (`Manifest.save`: `Json.pretty`, whose objects list
+/// their keys in reverse order, and a newline). Roots with requirements, and names or paths that
+/// JSON or `Name.toString` would escape, are left to Lake.
+fn create_manifest(dir: &std::path::Path, root: &super::workspace::Package) -> Result<(), String> {
+    let cfg = &root.config;
+    if !cfg.requires.is_empty() {
+        return Err("no manifest".into());
+    }
+    let simple = |s: &str| {
+        let mut c = s.chars();
+        c.next()
+            .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
+            && c.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+    };
+    let name = root.base_name.to_string();
+    // `Name.toString` (the manifest's name, and the info line's `prettyName`) escapes other names.
+    if !name.split('.').all(simple) {
+        return Err("no manifest: the name needs escaping".into());
+    }
+    let toolchain = match std::fs::read_to_string(dir.join("lean-toolchain")) {
+        Ok(_) => "already up-to-date",
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "no toolchain information found",
+        Err(_) => return Err("no manifest: unreadable lean-toolchain".into()),
+    };
+    let json = super::lean_json::pretty(&serde_json::json!({
+        "version": "1.3.0",
+        "fixedToolchain": cfg.fixed_toolchain,
+        "name": name,
+        "lakeDir": ".lake",
+        "packagesDir": cfg.packages_dir,
+        "packages": [],
+    })) + "\n";
+    eprintln!("info: {name}: no previous manifest, creating one from scratch");
+    eprintln!("info: toolchain not updated; {toolchain}");
+    std::fs::write(dir.join("lake-manifest.json"), json)
+        .map_err(|e| format!("writing lake-manifest.json: {e}"))
+}
+
+/// Writes the invocation to the `lake-native` log, when on (a record of what ran natively).
+fn log_native(args: &[String]) {
+    log_line(&format!("native: lake {}", args.join(" ")));
+}
+
+/// Writes a line to the `lake-native` log (`SLEAN_LOG=lake-native[=<file>]`), when on: `native: …`
+/// for the invocations the Rust path ran, `delegated: …` for those it handed to Lean's Lake.
+fn log_line(line: &str) {
+    slean_config::logln!("lake-native", "{line}");
+}
+
+/// `Lean.toolchain` of the Lean release slean implements (`Init/Meta/Defs.lean`: the origin, `:v`
+/// and the release, `leanprover/lean4:v4.36.0`, `leanprover/lean4:v4.37.0-rc2`; no `v` before
+/// v4.36.0), which Lake reports when it is collocated with its Lean.
+fn lean_toolchain() -> String {
+    let v = if slean_version::HAS_TOOLCHAIN_V_PREFIX {
+        "v"
+    } else {
+        ""
+    };
+    format!("leanprover/lean4:{v}{}", slean_version::LEAN_RELEASE_STR)
+}
+
+/// `Lean.githash` of the Lean release slean implements.
+const LEAN_GITHASH: &str = slean_version::LEAN_GITHASH;
+
+fn env_var(k: &str) -> Option<String> {
+    std::env::var(k).ok()
+}
+
+/// `envToBool?` (`Lake.Config.InstallPath`).
+pub(crate) fn env_to_bool(s: &str) -> Option<bool> {
+    match s.to_ascii_lowercase().as_str() {
+        "y" | "yes" | "t" | "true" | "on" | "1" => Some(true),
+        "n" | "no" | "f" | "false" | "off" | "0" => Some(false),
+        _ => None,
+    }
+}
+
+/// Lake's `joinRelative` (`Lake.Util.FilePath`), the `/` of Lake's paths: either side `.` gives
+/// the other; otherwise `FilePath.join` (an absolute right side replaces the left).
+fn join_rel(a: &str, b: &str) -> String {
+    if b == "." {
+        a.to_string()
+    } else if a == "." || b.starts_with('/') {
+        b.to_string()
+    } else {
+        format!("{a}/{b}")
+    }
+}
+
+/// `getSearchPath`: the variable split at `:`, empty entries kept (`SearchPath.parse`).
+fn search_path(k: &str) -> Vec<String> {
+    env_var(k)
+        .map(|v| v.split(':').map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn path_str(p: &std::path::Path) -> String {
+    p.display().to_string()
+}
+
+/// `lake env` (`Lake.CLI.Main`'s `lake.env`, `Lake.Env.vars` without a configuration and
+/// `Workspace.augmentedEnvVars` with one): the variables printed as `VAR=value`, or the command
+/// run with them (an unset value removes the variable). Covered: slean's `lake` collocated with
+/// its `lean` (Lake's joint home), in a directory without a configuration, a `lakefile.toml`
+/// workspace with a manifest whose packages all use `lakefile.toml`, or a workspace that needs
+/// Lake's loader whose plain load is recorded (spec 031 FR26: the description a build recorded,
+/// as `lake exe` reads it).
+fn lake_env(inv: &Invocation) -> Option<i32> {
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?;
+    let dir = PathBuf::from(inv.opts.root_dir.as_deref().unwrap_or("."));
+    let ws = if needs_lake_loader(&dir) {
+        let sysroot = lake_sysroot()?;
+        let key = super::describe_cache::key(&dir, &sysroot)?;
+        let text = super::describe_cache::lookup(&key)?;
+        let d = super::offer::parse_description(&text).ok()?;
+        Some(described_workspace(&d).ok()?.0)
+    } else if dir.join("lakefile.toml").exists() {
+        if !dir.join("lake-manifest.json").is_file() || !all_packages_toml(&dir) {
+            return None;
+        }
+        Some(Workspace::load(&dir, &bin.join("lake")).ok()?)
+    } else {
+        None
+    };
+    let vars = augmented_env(ws.as_ref())?;
+    let mut args = vec!["env".to_string()];
+    args.extend(inv.args.iter().cloned());
+    log_native(&args);
+    if let Some((cmd, rest)) = inv.args.split_first() {
+        return Some(spawn_with_env(cmd, rest, &vars));
+    }
+    let mut out = String::new();
+    for (k, v) in &vars {
+        out.push_str(&format!("{k}={}\n", v.as_deref().unwrap_or("")));
+    }
+    use std::io::Write;
+    let _ = std::io::stdout().lock().write_all(out.as_bytes());
+    Some(0)
+}
+
+/// Runs `cmd` with `rest` under Lake's augmented environment `vars` (`Lake.env`: each variable set,
+/// or unset for `None`): its exit code (128 plus the signal that ended it).
+fn spawn_with_env(cmd: &str, rest: &[String], vars: &[(&str, Option<String>)]) -> i32 {
+    let mut c = std::process::Command::new(cmd);
+    c.args(rest);
+    for (k, v) in vars {
+        match v {
+            Some(v) => c.env(k, v),
+            None => c.env_remove(k),
+        };
+    }
+    match c.status() {
+        Ok(st) => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::ExitStatusExt;
+                st.code()
+                    .or_else(|| st.signal().map(|s| 128 + s))
+                    .unwrap_or(1)
+            }
+            #[cfg(not(unix))]
+            {
+                st.code().unwrap_or(1)
+            }
+        }
+        // What Lean's runtime prints when `IO.Process.spawn` cannot execute the command.
+        Err(_) => {
+            eprintln!("could not execute external process '{cmd}'");
+            255
+        }
+    }
+}
+
+/// Lake's augmented environment for `ws` (none outside a workspace): `Lake.Env.vars`, what
+/// `lake env` prints and every command Lake runs gets; `None` when Lake must compute it (an
+/// overridden `lean`, a package URL map, a bootstrap root, no `lean` beside this `lake`).
+fn augmented_env(ws: Option<&Workspace>) -> Option<Vec<(&'static str, Option<String>)>> {
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?;
+    let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
+    if !bin.join(lean_bin).exists()
+        || env_var("LAKE_OVERRIDE_LEAN")
+            .as_deref()
+            .and_then(env_to_bool)
+            .unwrap_or(false)
+        // Lake parses it (and reports invalid JSON its way).
+        || env_var("LAKE_PKG_URL_MAP").is_some()
+    {
+        return None;
+    }
+    let sys = path_str(bin.parent()?);
+    // A bootstrap root (Lean's own) takes its cache from elsewhere; Lake reports it.
+    if ws.is_some_and(|w| w.root().config.bootstrap) {
+        return None;
+    }
+    // `findElanInstall?`.
+    let elan = match env_var("ELAN_HOME") {
+        Some(home) => {
+            let elan = env_var("ELAN").unwrap_or_else(|| "elan".into());
+            if elan.trim().is_empty() {
+                None
+            } else {
+                Some((elan, home))
+            }
+        }
+        None => None,
+    };
+    let toolchain = env_var("ELAN_TOOLCHAIN").unwrap_or_else(lean_toolchain);
+    let home = env_var("HOME");
+    // `Env.compute.addCacheDirs`: `lakeCache?`.
+    let lake_cache: Option<String> = match env_var("LAKE_CACHE_DIR") {
+        Some(d) if d.is_empty() => None,
+        Some(d) => Some(d),
+        None => match &elan {
+            Some((_, h)) if !toolchain.is_empty() => {
+                // `ElanInstall.toolchainDir` with `toolchain2Dir`.
+                let t = toolchain.replace('/', "--").replace(':', "---");
+                Some(join_rel(
+                    &join_rel(&join_rel(&join_rel(h, "toolchains"), &t), "lake"),
+                    "cache",
+                ))
+            }
+            _ => env_var("XDG_CACHE_HOME")
+                .or_else(|| home.as_ref().map(|h| join_rel(h, ".cache")))
+                .map(|c| join_rel(&c, "lake")),
+        },
+    };
+    let bin_dir = join_rel(&sys, "bin");
+    // `LeanInstall.get`: `ar` and `cc` (`leanCc?` is set only for a custom compiler).
+    let ar = env_var("LEAN_AR").unwrap_or_else(|| {
+        let a = join_rel(&bin_dir, "llvm-ar");
+        if std::path::Path::new(&a).exists() {
+            a
+        } else {
+            env_var("AR").unwrap_or_else(|| "ar".into())
+        }
+    });
+    let lean_cc = match env_var("LEAN_CC") {
+        Some(cc) => Some(cc),
+        None if std::path::Path::new(&join_rel(&bin_dir, "clang")).exists() => None,
+        None => Some(env_var("CC").unwrap_or_else(|| "cc".into())),
+    };
+    let trim_url = |u: String| u.strip_suffix('/').map(str::to_string).unwrap_or(u);
+    let lean_lib_dir = join_rel(&join_rel(&sys, "lib"), "lean");
+    // `Env.baseVars`.
+    let mut vars: Vec<(&'static str, Option<String>)> = vec![
+        ("ELAN", elan.as_ref().map(|e| e.0.clone())),
+        ("ELAN_HOME", elan.as_ref().map(|e| e.1.clone())),
+        (
+            "ELAN_TOOLCHAIN",
+            Some(toolchain.clone()).filter(|t| !t.is_empty()),
+        ),
+        ("LAKE", Some(join_rel(&bin_dir, "lake"))),
+        ("LAKE_HOME", Some(sys.clone())),
+        (
+            "LAKE_CONFIG",
+            Some(
+                env_var("LAKE_CONFIG")
+                    .or_else(|| {
+                        home.as_ref()
+                            .map(|h| join_rel(&join_rel(h, ".lake"), "config.toml"))
+                    })
+                    .unwrap_or_default(),
+            ),
+        ),
+        ("LAKE_PKG_URL_MAP", Some("{}".into())),
+        (
+            "LAKE_NO_CACHE",
+            Some(
+                env_var("LAKE_NO_CACHE")
+                    .as_deref()
+                    .and_then(env_to_bool)
+                    .unwrap_or(false)
+                    .to_string(),
+            ),
+        ),
+        (
+            "LAKE_CACHE_KEY",
+            env_var("LAKE_CACHE_KEY").map(|k| k.trim().to_string()),
+        ),
+        (
+            "LAKE_CACHE_ARTIFACT_ENDPOINT",
+            env_var("LAKE_CACHE_ARTIFACT_ENDPOINT").map(trim_url),
+        ),
+        (
+            "LAKE_CACHE_REVISION_ENDPOINT",
+            env_var("LAKE_CACHE_REVISION_ENDPOINT").map(trim_url),
+        ),
+        (
+            "LAKE_CACHE_SERVICE",
+            env_var("LAKE_CACHE_SERVICE").map(|k| k.trim().to_string()),
+        ),
+        ("LEAN", Some(join_rel(&bin_dir, "lean"))),
+        ("LEAN_SYSROOT", Some(sys.clone())),
+        ("LEAN_AR", Some(ar)),
+        ("LEAN_CC", lean_cc),
+    ];
+    let env_bool = |k: &str| env_var(k).as_deref().and_then(env_to_bool);
+    let show_bool = |b: Option<bool>| Some(b.map(|b| b.to_string()).unwrap_or_default());
+    // The workspace's directories (`Workspace.binPath`, `leanPath`, `leanSrcPath`,
+    // `sharedLibPath`): Lake's folds put the last package first except for shared libraries.
+    let (mut ws_bin, mut ws_lib, mut ws_src, mut ws_shared) = (vec![], vec![], vec![], vec![]);
+    if let Some(ws) = ws {
+        for p in ws.packages.iter().rev() {
+            let dir = path_str(&p.dir);
+            let build = join_rel(&dir, &path_str(&p.config.build_dir));
+            ws_bin.push(join_rel(&build, &path_str(&p.config.bin_dir)));
+            ws_lib.push(join_rel(&build, &path_str(&p.config.lean_lib_dir)));
+            let src = join_rel(&dir, &path_str(&p.config.src_dir));
+            for l in &p.config.lean_libs {
+                ws_src.push(join_rel(&src, &path_str(&l.src_dir)));
+            }
+        }
+        for p in &ws.packages {
+            let build = join_rel(&path_str(&p.dir), &path_str(&p.config.build_dir));
+            ws_shared.push(join_rel(&build, &path_str(&p.config.native_lib_dir)));
+        }
+    }
+    let root = ws.map(|w| w.root());
+    let (cache_dir, artifact_cache, restore_artifacts) = match root {
+        // `Workspace.lakeCache` and the root package's settings under the environment's.
+        Some(r) => (
+            Some(
+                lake_cache
+                    .unwrap_or_else(|| join_rel(&join_rel(&path_str(&r.dir), ".lake"), "cache")),
+            ),
+            show_bool(env_bool("LAKE_ARTIFACT_CACHE").or(r.config.enable_artifact_cache)),
+            show_bool(env_bool("LAKE_RESTORE_ARTIFACTS").or(r.config.restore_all_artifacts)),
+        ),
+        None => (
+            Some(lake_cache.unwrap_or_default()),
+            show_bool(env_bool("LAKE_ARTIFACT_CACHE")),
+            show_bool(env_bool("LAKE_RESTORE_ARTIFACTS")),
+        ),
+    };
+    let mut lean_path = ws_lib;
+    lean_path.push(lean_lib_dir.clone());
+    lean_path.extend(search_path("LEAN_PATH"));
+    let mut src_path = ws_src;
+    src_path.push(join_rel(&join_rel(&join_rel(&sys, "src"), "lean"), "lake"));
+    src_path.extend(search_path("LEAN_SRC_PATH"));
+    let mut path = ws_bin;
+    path.push(bin_dir.clone());
+    path.extend(search_path("PATH"));
+    let mut shared = vec![lean_lib_dir, join_rel(&sys, "lib")];
+    shared.extend(ws_shared);
+    shared.extend(search_path("LD_LIBRARY_PATH"));
+    let githash = env_var("LEAN_GITHASH")
+        .filter(|g| !g.is_empty())
+        .unwrap_or_else(|| LEAN_GITHASH.into());
+    let bootstrap = root.is_some_and(|r| r.config.bootstrap);
+    vars.push(("LAKE_CACHE_DIR", cache_dir));
+    vars.push(("LAKE_ARTIFACT_CACHE", artifact_cache));
+    vars.push(("LAKE_RESTORE_ARTIFACTS", restore_artifacts));
+    vars.push(("LEAN_PATH", Some(lean_path.join(":"))));
+    vars.push(("LEAN_SRC_PATH", Some(src_path.join(":"))));
+    vars.push(("LEAN_GITHASH", if bootstrap { None } else { Some(githash) }));
+    vars.push(("PATH", Some(path.join(":"))));
+    vars.push(("LD_LIBRARY_PATH", Some(shared.join(":"))));
+    Some(vars)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 031 FR10: Lake's paths as release `lake env` prints them for these configurations.
+    #[test]
+    fn join_relative_as_lake() {
+        // `srcDir = "./x"`, library `srcDir = "lib"`: `/tmp/srcd/./x/lib`.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "./x"), "lib"),
+            "/tmp/srcd/./x/lib"
+        );
+        // `srcDir = "x/."`, library `srcDir = "./lib"`: `/tmp/srcd/x/././lib`.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "x/."), "./lib"),
+            "/tmp/srcd/x/././lib"
+        );
+        // Defaults (`.` twice): the package directory itself.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/archtest", "."), "."),
+            "/tmp/archtest"
+        );
+        // `buildDir = "b/"`: `/tmp/srcd/b//lib/lean`; an absolute library `srcDir` replaces.
+        assert_eq!(
+            join_rel(&join_rel("/tmp/srcd", "b/"), "lib/lean"),
+            "/tmp/srcd/b//lib/lean"
+        );
+        assert_eq!(join_rel("/tmp/srcd", "/abs"), "/abs");
+        assert_eq!(join_rel(".", "x"), "x");
+    }
+
+    /// spec 031 FR10: the toolchain and commit Lake's environment names by default are those of the
+    /// Lean release slean is built for, not a fixed one.
+    #[test]
+    fn lake_env_names_the_target_toolchain() {
+        let t = lean_toolchain();
+        assert_eq!(
+            slean_version::LeanMinor::parse(&t),
+            Ok(slean_version::TARGET),
+            "{t}"
+        );
+        assert!(t.ends_with(slean_version::LEAN_RELEASE_STR), "{t}");
+        if slean_version::TARGET == slean_version::LeanMinor::V4_36 {
+            assert_eq!(t, "leanprover/lean4:v4.36.0");
+            assert_eq!(LEAN_GITHASH, "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9");
+        }
+    }
+
+    /// spec 031 FR10: `envToBool?`.
+    #[test]
+    fn env_to_bool_as_lake() {
+        for s in ["y", "YES", "t", "True", "on", "1"] {
+            assert_eq!(env_to_bool(s), Some(true));
+        }
+        for s in ["n", "No", "f", "FALSE", "off", "0"] {
+            assert_eq!(env_to_bool(s), Some(false));
+        }
+        assert_eq!(env_to_bool(""), None);
+        assert_eq!(env_to_bool("2"), None);
+    }
+
+    /// spec 031 FR12: `setup-file` reads a header natively only as Lean's derived `FromJson`
+    /// would read it, every field present; anything else goes to Lake, which reports it.
+    #[test]
+    fn setup_file_headers_as_lake_reads_them() {
+        let h = header_json(
+            "{\"isModule\":true,\"imports\":[{\"module\":\"Foo.A\",\"isMeta\":false,\"isExported\":true,\"importAll\":true}]}\n",
+        )
+        .unwrap();
+        assert!(h.is_module);
+        assert_eq!(h.imports.len(), 1);
+        assert_eq!(h.imports[0].module.to_string(), "Foo.A");
+        assert!(h.imports[0].import_all && h.imports[0].is_exported && !h.imports[0].is_meta);
+        assert!(header_json("{\"isModule\":false,\"imports\":[]}").is_some());
+        // A missing field, a wrong type, escaped names, truncated JSON: Lake's to report.
+        assert!(header_json("{\"imports\":[]}").is_none());
+        assert!(header_json("{\"isModule\":1,\"imports\":[]}").is_none());
+        assert!(header_json("{\"isModule\":false,\"imports\":[{\"module\":\"Foo\"}]}").is_none());
+        assert!(header_json(
+            "{\"isModule\":false,\"imports\":[{\"module\":\"«a.b»\",\"isMeta\":false,\"isExported\":true,\"importAll\":false}]}"
+        )
+        .is_none());
+        assert!(header_json("{\"isModule\":tru").is_none());
+    }
+
+    /// spec 031 FR1: `-K` and `-R` are a native build's options (they change only a `lakefile.lean`'s
+    /// elaboration, which Lake's describing child does); any other unhandled option is not.
+    #[test]
+    fn config_options_are_native() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(unhandled_option(&s(&[])), None);
+        assert_eq!(
+            unhandled_option(&s(&["-R", "-K", "env=dev", "--reconfigure"])),
+            None
+        );
+        assert_eq!(unhandled_option(&s(&["-K", "a=b", "--old"])), Some("--old"));
+        assert_eq!(unhandled_option(&s(&["-U"])), Some("-U"));
+    }
+
+    /// spec 031 FR15: Lake's artifact cache, when Lake writes it for every package
+    /// (`LAKE_ARTIFACT_CACHE`, tests/lake/tests/cache) or holds what Lake would restore in the
+    /// cache it reads (`LAKE_CACHE_DIR`, empty for the workspace's own): any artifact without the
+    /// scopes sends the build to Lake (tests/lake/tests/ltar); with the workspace's scopes, the
+    /// scopes holding mappings, which a dry run of the plan then weighs.
+    #[test]
+    fn artifact_caches_go_to_lake() {
+        let root = std::env::temp_dir().join(format!("slean-artcache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                vars.iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        let local = env(&[("LAKE_CACHE_DIR", "")]);
+        let written = env(&[("LAKE_CACHE_DIR", ""), ("LAKE_ARTIFACT_CACHE", "true")]);
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::None);
+        assert_eq!(
+            artifact_cache_use_with(&root, None, &written),
+            CacheUse::Lake
+        );
+        let arts = root.join(".lake/cache/artifacts");
+        std::fs::create_dir_all(&arts).unwrap();
+        // An empty artifact directory holds nothing to restore.
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::None);
+        std::fs::write(arts.join("0123.olean"), "x").unwrap();
+        assert_eq!(artifact_cache_use_with(&root, None, &local), CacheUse::Lake);
+        // spec 031 FR15: with the workspace's scopes, only their mappings count (Lake looks a
+        // stale artifact up under its package's scope alone): another project's leave it native.
+        let scopes = ["root".to_string(), "dep".to_string()];
+        let outputs = root.join(".lake/cache/outputs");
+        std::fs::create_dir_all(outputs.join("other")).unwrap();
+        std::fs::write(outputs.join("other/12ab.json"), "{}").unwrap();
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::None
+        );
+        std::fs::create_dir_all(outputs.join("dep")).unwrap();
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::None,
+            "an empty scope"
+        );
+        std::fs::write(outputs.join("dep/34cd.json"), "{}").unwrap();
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes), &local),
+            CacheUse::Scopes(vec![1])
+        );
+        assert_eq!(
+            artifact_cache_use_with(&root, Some(&scopes[..1]), &written),
+            CacheUse::Lake
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

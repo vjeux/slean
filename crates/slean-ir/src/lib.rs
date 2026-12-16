@@ -1,0 +1,26 @@
+//! Lean's intermediate representation (λRC, `src/Lean/Compiler/IR/Basic.lean`): loading it from
+//! `.ir` files and `.olean` extensions, interpreting it, and compiling it to native code.
+//!
+//! Targets Lean v4.36.0. Ported Lean code names its source file in each module.
+
+pub mod abi;
+#[cfg(feature = "capi")]
+pub mod capi;
+pub mod code;
+pub mod decode;
+pub mod fileenv;
+pub mod format;
+pub mod harness;
+pub mod interp;
+pub mod jit;
+pub mod load;
+pub mod name;
+pub mod precompile;
+pub mod probe;
+// spec 035 FR10: links of programs compiled by Lean's compiler on slean's toolchain.
+pub mod exe_link;
+pub mod types;
+
+pub use name::Name;
+pub use precompile::{custom_externs, custom_externs_in_sources};
+pub use types::*;

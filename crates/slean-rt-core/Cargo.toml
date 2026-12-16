@@ -1,0 +1,74 @@
+[package]
+name = "slean-rt-core"
+description = "The Lean runtime's tier-1 core in Rust, with Lean's C ABI (lean.h): allocator, object headers and reference counts, layouts, closures and apply, thunks, tasks, libuv edges (SAFETY.md tier 1; spec 010)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+slean-hash = { path = "../slean-hash" }
+hashbrown = { workspace = true }
+libc = { workspace = true }
+slean-rt-macros = { path = "../slean-rt-macros" }
+slean-version = { path = "../slean-version" }
+slean-config = { path = "../slean-config" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
+] }
+
+[features]
+# Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt-core is the
+# Rust API only: `slean_rt::lean`'s out-of-line functions are imports bound to whichever Lean
+# runtime is linked (Lean's own C++ runtime, or slean-rt built with `abi`).
+abi = []
+# The parts of Lean's C++ outside the runtime proper that call into Lean's own library (libLean):
+# the `lean` executable's startup (`lean_main`, `lean_initialize`), `profileit` and the LLVM
+# backend's bindings; and no stand-ins for the CaDiCaL bindings, which such a binary links from
+# Lean (`src/runtime/cadical.cpp` with CaDiCaL). Only for binaries that link libLean (slean).
+lean-lib = ["abi"]
+# A debug mode that poisons and quarantines freed blocks and aborts with a report on reference
+# count operations on freed objects, double frees and writes after free (src/memcheck.rs; `cargo
+# xtask slean --memcheck`, which also compiles Lean's C with -DSLEAN_MEMCHECK).
+memcheck = ["abi"]
+# memcheck for an AddressSanitizer build (`cargo xtask slean --asan`): quarantined blocks are also
+# poisoned in ASan's shadow memory, so instrumented code reading or writing them is reported where it
+# happens.
+asan = ["memcheck"]
+lean_4_33 = ["slean-version/lean_4_33"]
+lean_4_34 = ["slean-version/lean_4_34"]
+lean_4_35 = ["slean-version/lean_4_35"]
+lean_4_36 = ["slean-version/lean_4_36"]
+lean_4_37 = ["slean-version/lean_4_37"]
+
+[lints.rust]
+# `cargo xtask slean`'s release (PGO) builds pass `--cfg slean_release` (spec 004 FR23).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_release)", "cfg(slean_no_crosscheck)"] }
+
+[dev-dependencies]
+# The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
+slean-init = { path = "../slean-init" }
+
+# spec 010 FR27: a fork from a quiet task manager, without the test harness's threads.
+[[test]]
+name = "fork_runtime"
+harness = false
+required-features = ["abi"]

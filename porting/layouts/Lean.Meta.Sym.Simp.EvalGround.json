@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.Simp.EvalGround", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Grind.SimprocDSLBuiltin":2,"Lean.Elab.Tactic.Grind.Sym":2,"Lean.Elab.Tactic.VCGen.Frontend":2,"Lean.Meta.Tactic.BVDecide.Normalize.Rewrite":2,"Lean.Meta.Tactic.Cbv.Main":2,"Lean.Meta.Tactic.Grind.Homomorphism":2,"Lean.Meta.Tactic.Grind.NormSym":2},"ctor":"Lean.Meta.Sym.Simp.EvalStepConfig.mk","field_reads":{"bitVecOfNat":{"Lean.Meta.Sym.Simp.EvalGround":3},"maxExponent":{"Lean.Meta.Sym.Simp.EvalGround":2}},"fields":["maxExponent","bitVecOfNat"],"matched_by":{"Lean.Meta.Sym.Simp.EvalGround":5}}],"type":"Lean.Meta.Sym.Simp.EvalStepConfig"}
+]}

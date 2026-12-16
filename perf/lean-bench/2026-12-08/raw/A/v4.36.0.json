@@ -1,0 +1,502 @@
+{
+  "suite": "lean-bench",
+  "format": 1,
+  "toolchain": {
+    "spec": "v4.36.0",
+    "dir": "~/.elan/toolchains/leanprover--lean4---v4.36.0",
+    "version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+  },
+  "machine": {
+    "id": "epyc-genoa-40c",
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "started_utc": "2026-12-08T18:28:43Z",
+  "runs": 3,
+  "elapsed_s": 1733.601612222,
+  "total_wall_s": 202.846357506,
+  "benchmarks": [
+    {
+      "name": "core/simp",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 16.551261859,
+      "user_s": 16.248644,
+      "sys_s": 0.204505,
+      "max_rss_mib": 793.4,
+      "samples": [
+        {
+          "wall_s": 16.877416176,
+          "user_s": 16.467218,
+          "sys_s": 0.294062,
+          "max_rss_mib": 783.6,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 16.956804565,
+          "user_s": 16.597122,
+          "sys_s": 0.24038,
+          "max_rss_mib": 791.6,
+          "major_faults": 10
+        },
+        {
+          "wall_s": 16.551261859,
+          "user_s": 16.248644,
+          "sys_s": 0.204505,
+          "max_rss_mib": 793.4,
+          "major_faults": 2
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/grind",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 10.05917445,
+      "user_s": 9.851283,
+      "sys_s": 0.189226,
+      "max_rss_mib": 730.1,
+      "samples": [
+        {
+          "wall_s": 10.541019486,
+          "user_s": 10.290158,
+          "sys_s": 0.183874,
+          "max_rss_mib": 731.0,
+          "major_faults": 19
+        },
+        {
+          "wall_s": 10.05917445,
+          "user_s": 9.851283,
+          "sys_s": 0.189226,
+          "max_rss_mib": 730.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 10.578101947,
+          "user_s": 10.370089,
+          "sys_s": 0.192462,
+          "max_rss_mib": 726.8,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/omega",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 16.585514804,
+      "user_s": 16.23867,
+      "sys_s": 0.234464,
+      "max_rss_mib": 1479.4,
+      "samples": [
+        {
+          "wall_s": 17.040132187,
+          "user_s": 16.518196,
+          "sys_s": 0.393405,
+          "max_rss_mib": 1478.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.066397756,
+          "user_s": 16.609169,
+          "sys_s": 0.354095,
+          "max_rss_mib": 1478.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 16.585514804,
+          "user_s": 16.23867,
+          "sys_s": 0.234464,
+          "max_rss_mib": 1479.4,
+          "major_faults": 1
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/decide",
+      "category": "kernel",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 18.095487042,
+      "user_s": 17.749124,
+      "sys_s": 0.229364,
+      "max_rss_mib": 1569.9,
+      "samples": [
+        {
+          "wall_s": 18.715707081,
+          "user_s": 18.337711,
+          "sys_s": 0.255254,
+          "max_rss_mib": 1571.0,
+          "major_faults": 2
+        },
+        {
+          "wall_s": 18.804753499,
+          "user_s": 18.440986,
+          "sys_s": 0.244348,
+          "max_rss_mib": 1571.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 18.095487042,
+          "user_s": 17.749124,
+          "sys_s": 0.229364,
+          "max_rss_mib": 1569.9,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/bv-decide",
+      "category": "tactics",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 15.568116116,
+      "user_s": 14.834952,
+      "sys_s": 0.381801,
+      "max_rss_mib": 913.2,
+      "samples": [
+        {
+          "wall_s": 16.958556886,
+          "user_s": 14.758651,
+          "sys_s": 0.430087,
+          "max_rss_mib": 907.3,
+          "major_faults": 452
+        },
+        {
+          "wall_s": 15.676403745,
+          "user_s": 14.883072,
+          "sys_s": 0.377983,
+          "max_rss_mib": 913.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 15.568116116,
+          "user_s": 14.834952,
+          "sys_s": 0.381801,
+          "max_rss_mib": 913.2,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/interpreter",
+      "category": "runtime",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 17.043502908,
+      "user_s": 16.613501,
+      "sys_s": 0.568413,
+      "max_rss_mib": 1745.4,
+      "samples": [
+        {
+          "wall_s": 17.201075444,
+          "user_s": 16.758853,
+          "sys_s": 0.568318,
+          "max_rss_mib": 1751.6,
+          "major_faults": 7
+        },
+        {
+          "wall_s": 17.18612636,
+          "user_s": 16.758799,
+          "sys_s": 0.542209,
+          "max_rss_mib": 1745.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 17.043502908,
+          "user_s": 16.613501,
+          "sys_s": 0.568413,
+          "max_rss_mib": 1745.4,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/compiled",
+      "category": "runtime",
+      "kind": "lake-exe",
+      "ok": true,
+      "wall_s": 12.776384487,
+      "user_s": 12.60283,
+      "sys_s": 0.102348,
+      "max_rss_mib": 503.7,
+      "samples": [
+        {
+          "wall_s": 12.787503089,
+          "user_s": 12.641119,
+          "sys_s": 0.09055,
+          "max_rss_mib": 503.7,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 12.796716254,
+          "user_s": 12.639127,
+          "sys_s": 0.090458,
+          "max_rss_mib": 503.8,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 12.776384487,
+          "user_s": 12.60283,
+          "sys_s": 0.102348,
+          "max_rss_mib": 503.7,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c",
+      "setup_s": 2.075795239
+    },
+    {
+      "name": "core/codegen",
+      "category": "compiler",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 16.294417089,
+      "user_s": 16.087119,
+      "sys_s": 0.159133,
+      "max_rss_mib": 769.1,
+      "samples": [
+        {
+          "wall_s": 16.294417089,
+          "user_s": 16.087119,
+          "sys_s": 0.159133,
+          "max_rss_mib": 769.1,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 18.192262547,
+          "user_s": 17.860119,
+          "sys_s": 0.229209,
+          "max_rss_mib": 772.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 16.892683849,
+          "user_s": 16.667251,
+          "sys_s": 0.149702,
+          "max_rss_mib": 769.4,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/wf-recursion",
+      "category": "elaboration",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 10.926375,
+      "user_s": 12.085818,
+      "sys_s": 0.371293,
+      "max_rss_mib": 1766.3,
+      "samples": [
+        {
+          "wall_s": 16.958818804,
+          "user_s": 12.045793,
+          "sys_s": 0.663236,
+          "max_rss_mib": 1764.8,
+          "major_faults": 2603
+        },
+        {
+          "wall_s": 10.926375,
+          "user_s": 12.085818,
+          "sys_s": 0.371293,
+          "max_rss_mib": 1766.3,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 10.971112287,
+          "user_s": 12.04693,
+          "sys_s": 0.41,
+          "max_rss_mib": 1766.8,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/structural",
+      "category": "elaboration",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 14.061947184,
+      "user_s": 13.92868,
+      "sys_s": 0.395152,
+      "max_rss_mib": 1855.8,
+      "samples": [
+        {
+          "wall_s": 14.280738703,
+          "user_s": 14.113338,
+          "sys_s": 0.41708,
+          "max_rss_mib": 1856.0,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.061947184,
+          "user_s": 13.92868,
+          "sys_s": 0.395152,
+          "max_rss_mib": 1855.8,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 14.310910431,
+          "user_s": 14.162017,
+          "sys_s": 0.40775,
+          "max_rss_mib": 1854.8,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/deriving",
+      "category": "elaboration",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 14.540510178,
+      "user_s": 14.068439,
+      "sys_s": 0.401843,
+      "max_rss_mib": 1847.9,
+      "samples": [
+        {
+          "wall_s": 14.540510178,
+          "user_s": 14.068439,
+          "sys_s": 0.401843,
+          "max_rss_mib": 1847.9,
+          "major_faults": 2
+        },
+        {
+          "wall_s": 15.05537081,
+          "user_s": 14.613774,
+          "sys_s": 0.408736,
+          "max_rss_mib": 1857.0,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 15.374918388,
+          "user_s": 14.897775,
+          "sys_s": 0.431012,
+          "max_rss_mib": 1850.1,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/parser-macro",
+      "category": "elaboration",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 19.604279548,
+      "user_s": 19.454439,
+      "sys_s": 0.344407,
+      "max_rss_mib": 1182.0,
+      "samples": [
+        {
+          "wall_s": 19.910873087,
+          "user_s": 19.715816,
+          "sys_s": 0.375983,
+          "max_rss_mib": 1181.4,
+          "major_faults": 1
+        },
+        {
+          "wall_s": 20.116537125,
+          "user_s": 19.978459,
+          "sys_s": 0.358413,
+          "max_rss_mib": 1184.9,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 19.604279548,
+          "user_s": 19.454439,
+          "sys_s": 0.344407,
+          "max_rss_mib": 1182.0,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/structures",
+      "category": "elaboration",
+      "kind": "lean",
+      "ok": true,
+      "wall_s": 12.166596628,
+      "user_s": 11.986028,
+      "sys_s": 0.114481,
+      "max_rss_mib": 530.8,
+      "samples": [
+        {
+          "wall_s": 12.166596628,
+          "user_s": 11.986028,
+          "sys_s": 0.114481,
+          "max_rss_mib": 530.8,
+          "major_faults": 1
+        },
+        {
+          "wall_s": 12.295742272,
+          "user_s": 12.095991,
+          "sys_s": 0.141142,
+          "max_rss_mib": 529.4,
+          "major_faults": 0
+        },
+        {
+          "wall_s": 12.191750348,
+          "user_s": 12.013032,
+          "sys_s": 0.126247,
+          "max_rss_mib": 530.5,
+          "major_faults": 0
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    },
+    {
+      "name": "core/lake-parallel",
+      "category": "build",
+      "kind": "lake-build",
+      "ok": true,
+      "wall_s": 8.572790213,
+      "user_s": 188.826976,
+      "sys_s": 10.250349,
+      "max_rss_mib": 618.8,
+      "samples": [
+        {
+          "wall_s": 9.686124309,
+          "user_s": 198.508082,
+          "sys_s": 12.13816,
+          "max_rss_mib": 597.4,
+          "major_faults": 7
+        },
+        {
+          "wall_s": 8.572790213,
+          "user_s": 188.826976,
+          "sys_s": 10.250349,
+          "max_rss_mib": 618.8,
+          "major_faults": 2
+        },
+        {
+          "wall_s": 8.694160359,
+          "user_s": 188.770858,
+          "sys_s": 10.220634,
+          "max_rss_mib": 636.4,
+          "major_faults": 3
+        }
+      ],
+      "machine": "epyc-genoa-40c"
+    }
+  ]
+}

@@ -1,0 +1,1122 @@
+//! Loading a region file: the file handling of `lean_compacted_region_read` (lean4
+//! `src/library/module.cpp`) and `region_reader` (`src/runtime/compact.cpp`), v4.36.0.
+//!
+//! The file is mapped copy-on-write at the base address its header names; when that fails it is
+//! read into a heap buffer. Unless the region and all its dependency regions sit at their base
+//! addresses, every object is then walked and its pointers fixed.
+
+use crate::RegionView;
+use crate::archive::FileId;
+use crate::libs::loaded_libs;
+use crate::validate::{Dep, Policy, Starts, object_starts, validate};
+use slean_rt::lean::*;
+#[cfg(unix)]
+use std::ffi::{CStr, CString};
+use std::sync::OnceLock;
+
+/// `olean_header`'s size: slean-olean's.
+pub use slean_olean::header::HEADER_SIZE;
+
+/// A loaded region: the whole file's bytes at `buffer` (a mapping at `base_addr` when
+/// `is_mmap`), and its root object.
+#[derive(Debug)]
+pub struct Loaded {
+    pub root: *mut lean_object,
+    pub buffer: *mut u8,
+    pub size: usize,
+    pub base_addr: usize,
+    pub is_mmap: bool,
+}
+
+/// The calling thread's `errno` (portable: glibc's `__errno_location`, macOS's `__error`).
+#[cfg(unix)]
+fn errno() -> libc::c_int {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+}
+
+#[cfg(unix)]
+fn strerror() -> String {
+    // SAFETY: `strerror` returns a valid C string.
+    unsafe {
+        CStr::from_ptr(libc::strerror(errno()))
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+/// `readn`: read until `buf` is full, end of file or an error (then -1).
+#[cfg(unix)]
+fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
+    let mut done = 0usize;
+    while done < buf.len() {
+        // SAFETY: the destination range is inside `buf`.
+        let r = unsafe {
+            libc::read(
+                fd,
+                buf.as_mut_ptr().add(done) as *mut libc::c_void,
+                buf.len() - done,
+            )
+        };
+        if r < 0 {
+            if errno() == libc::EINTR {
+                continue;
+            }
+            return -1;
+        }
+        if r == 0 {
+            break;
+        }
+        done += r as usize;
+    }
+    done as isize
+}
+
+#[cfg(unix)]
+struct Fd(libc::c_int);
+
+#[cfg(unix)]
+impl Drop for Fd {
+    fn drop(&mut self) {
+        // SAFETY: our descriptor.
+        unsafe { libc::close(self.0) };
+    }
+}
+
+/// Free the bytes of a loaded region (`lean_compacted_region_free`'s second half).
+///
+/// # Safety
+/// `buffer`/`size`/`is_mmap` must come from one [`read_file_with`], and nothing may use the region's
+/// objects afterwards.
+pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
+    if validated()
+        .lock()
+        .unwrap()
+        .remove(&(buffer as usize))
+        .is_some()
+    {
+        // Cached dependency views that include it no longer hold.
+        let mut c = dep_cache().lock().unwrap();
+        if c.as_ref().is_some_and(|e| e.0.contains(&(buffer as usize))) {
+            *c = None;
+        }
+    }
+    // SAFETY: see the caller's contract.
+    unsafe {
+        if is_mmap {
+            slean_olean::archive::unmap_at(buffer, size);
+        } else {
+            libc::free(buffer as *mut libc::c_void);
+        }
+    }
+}
+
+/// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
+/// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
+/// message.
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
+/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
+/// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
+/// archived regions alike.
+fn known_version(version: u8) -> bool {
+    if slean_version::HAS_OLEAN_V4 {
+        version == 4
+    } else {
+        version == 2 || version == 3
+    }
+}
+
+/// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
+/// its marker, then a version this Lean reads and this build's flags. Its version and base
+/// address, or the message Lean gives, `path` naming the file.
+fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
+    if header.len() < HEADER_SIZE || &header[..5] != b"olean" {
+        return Err(format!("failed to read file '{path}', invalid header"));
+    }
+    if !known_version(header[5]) || header[6] != crate::FLAGS {
+        return Err(format!("failed to read file '{path}', incompatible header"));
+    }
+    let base = u64::from_le_bytes(header[80..88].try_into().unwrap());
+    Ok((header[5], base as usize))
+}
+
+pub unsafe fn read_file_with(
+    path: &str,
+    deps: Vec<RegionView>,
+    policy: Policy,
+) -> Result<Loaded, String> {
+    // An archived region maps from the directory's archive, without opening its file; its header
+    // and the 16 bytes after it read from the archive file first, as a file's are (spec 017 FR26).
+    if let Some((archive, e)) = crate::archive::lookup(path) {
+        let mut first = [0u8; HEADER_SIZE + 16];
+        let want = first.len().min(e.size as usize);
+        let first = (want >= HEADER_SIZE + 8
+            && archive.read_region_bytes(&e, 0, &mut first[..want]))
+        .then_some(first);
+        if let Some(buffer) = archive.map_anywhere(&e)
+            // SAFETY: the mapping holds the region's bytes.
+            && let Some(r) = unsafe { from_archive(path, buffer, &e, deps.clone(), policy, first) }
+        {
+            return r;
+        }
+    }
+    #[cfg(unix)]
+    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
+        let cpath = CString::new(path)
+            .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
+        // SAFETY: a valid C string.
+        let fd = unsafe { libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+        if fd < 0 {
+            return Err(format!("failed to open file '{path}': {}", strerror()));
+        }
+        let fd = Fd(fd);
+        // SAFETY: `st` is written by fstat.
+        let mut st: libc::stat = unsafe { std::mem::zeroed() };
+        if unsafe { libc::fstat(fd.0, &mut st) } == -1 {
+            return Err(format!("failed to stat file '{path}': {}", strerror()));
+        }
+        let file_id = Some(FileId::of_stat(&st));
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), file_id.unwrap());
+        let size = st.st_size as usize;
+        // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
+        // slot): read from the file, not through the mapping, so that loading a region touches none
+        // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
+        // resident memory was the first page of each of its 44,000 region files).
+        let mut header = [0u8; HEADER_SIZE + 16];
+        let n = readn(fd.0, &mut header);
+        if n < 0 {
+            return Err(format!("failed to read file '{path}': {}", strerror()));
+        }
+        let (version, base_addr) = region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
+        // A region file shorter than that (a module's 96-byte `.olean.server` or `.olean.private`:
+        // the root slot alone) gives the bytes it has, the rest zero ([`finish`] reads only those
+        // inside the file).
+        let head: Option<[u8; 16]> = (n as usize >= HEADER_SIZE + 8)
+            .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
+
+        // Map copy-on-write at the base address (slean-olean's mapping, as an archive's regions); the
+        // fixup walk may write into the mapping.
+        let mut buffer = slean_olean::archive::map_at(fd.0, 0, size, base_addr as u64, false)
+            .unwrap_or(std::ptr::null_mut());
+        let is_mmap = !buffer.is_null();
+        if buffer.is_null() {
+            // SAFETY: a heap buffer of `size` bytes, filled from the file.
+            unsafe {
+                buffer = libc::malloc(size.max(1)) as *mut u8;
+                if buffer.is_null() {
+                    return Err(format!("failed to read file '{path}'"));
+                }
+                libc::lseek(fd.0, 0, libc::SEEK_SET);
+                let r = readn(fd.0, std::slice::from_raw_parts_mut(buffer, size));
+                if r < 0 || r as usize != size {
+                    libc::free(buffer as *mut libc::c_void);
+                    return Err(format!("failed to read file '{path}'"));
+                }
+            }
+        }
+        (file_id, size, version, base_addr, buffer, is_mmap, head)
+    };
+    #[cfg(windows)]
+    let (file_id, size, version, base_addr, buffer, is_mmap, head) = {
+        use std::io::{Read, Seek, SeekFrom};
+        use std::os::windows::io::AsRawHandle;
+        let mut file =
+            std::fs::File::open(path).map_err(|e| format!("failed to open file '{path}': {e}"))?;
+        let meta = file
+            .metadata()
+            .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
+        let file_id = Some(FileId::of_metadata(&meta));
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), file_id.unwrap());
+        let size = meta.len() as usize;
+        let mut header = [0u8; HEADER_SIZE];
+        let mut n = 0usize;
+        while n < HEADER_SIZE {
+            let r = file
+                .read(&mut header[n..])
+                .map_err(|e| format!("failed to read file '{path}': {e}"))?;
+            if r == 0 {
+                break;
+            }
+            n += r;
+        }
+        let (version, base_addr) = region_header(path, &header[..n])?;
+        let mut buffer = slean_olean::archive::map_at(
+            file.as_raw_handle() as isize,
+            0,
+            size,
+            base_addr as u64,
+            false,
+        )
+        .unwrap_or(std::ptr::null_mut());
+        let is_mmap = !buffer.is_null();
+        if buffer.is_null() {
+            // SAFETY: allocates a `size`-byte buffer via `libc::malloc`, filled from `file`.
+            unsafe {
+                buffer = libc::malloc(size.max(1)) as *mut u8;
+                if buffer.is_null() {
+                    return Err(format!("failed to read file '{path}'"));
+                }
+                let ok = file.seek(SeekFrom::Start(0)).is_ok()
+                    && file
+                        .read_exact(std::slice::from_raw_parts_mut(buffer, size))
+                        .is_ok();
+                if !ok {
+                    libc::free(buffer as *mut libc::c_void);
+                    return Err(format!("failed to read file '{path}'"));
+                }
+            }
+        }
+        (
+            file_id,
+            size,
+            version,
+            base_addr,
+            buffer,
+            is_mmap,
+            None::<[u8; 16]>,
+        )
+    };
+    // SAFETY: the buffer holds the file's `size` bytes.
+    unsafe {
+        finish(
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, file_id, head,
+        )
+    }
+}
+
+/// spec 038 FR1: a region given as its file's bytes (a part of a `.slean`, decoded in memory),
+/// loaded as [`read_file_with`] loads a file: at its base address in a fresh anonymous mapping when
+/// that address is free, else in a heap buffer that the fixup walk relocates, and validated (spec
+/// 017 FR22) under `policy`, with `path` naming it in messages. Nothing is read from or written to
+/// the disk, and nothing is recorded about it.
+///
+/// # Safety
+/// `deps` must describe regions that stay loaded as long as the result is used.
+pub unsafe fn read_bytes_with(
+    path: &str,
+    bytes: &[u8],
+    deps: Vec<RegionView>,
+    policy: Policy,
+) -> Result<Loaded, String> {
+    let (version, base_addr) = region_header(path, bytes)?;
+    let size = bytes.len();
+    // A fresh private anonymous mapping at the base address (slean-olean's), else a heap buffer.
+    let mut buffer = slean_olean::archive::map_at(-1, 0, size, base_addr as u64, false)
+        .unwrap_or(std::ptr::null_mut());
+    let is_mmap = !buffer.is_null();
+    // SAFETY: the mapping or a heap buffer of `size` bytes, filled with `bytes` before anything
+    // reads it, then owned by `finish` (released on its failure).
+    unsafe {
+        if buffer.is_null() {
+            buffer = libc::malloc(size.max(1)) as *mut u8;
+            if buffer.is_null() {
+                return Err(format!("failed to read file '{path}'"));
+            }
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
+        finish(
+            path, buffer, size, is_mmap, version, base_addr, deps, policy, None, None,
+        )
+    }
+}
+
+/// The identities of the region files read so far (slean-olean's record, which an import's module
+/// summaries are keyed by too).
+fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
+    slean_olean::archive::read_identities()
+}
+
+/// The identity of the region file `path` when it was read, if it was.
+pub fn read_identity(path: &str) -> Option<FileId> {
+    identities().lock().unwrap().get(path.as_bytes()).copied()
+}
+
+/// [`read_identity`] of each path, under one lock.
+pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<FileId>> {
+    let ids = identities().lock().unwrap();
+    paths.map(|p| ids.get(p).copied()).collect()
+}
+
+/// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
+/// checks of a file, then the same processing. `None` when the mapped bytes are not the region
+/// the entry describes (the caller reads the file instead).
+///
+/// # Safety
+/// `buffer` is the start of the archive entry `e`'s `e.size` bytes, mapped at the entry's base
+/// address for the process's life; `deps` are the regions the module's earlier parts were read
+/// into.
+unsafe fn from_archive(
+    path: &str,
+    buffer: *mut u8,
+    e: &crate::archive::Entry,
+    deps: Vec<RegionView>,
+    policy: Policy,
+    first: Option<[u8; HEADER_SIZE + 16]>,
+) -> Option<Result<Loaded, String>> {
+    // SAFETY: the function's contract.
+    unsafe {
+        let size = e.size as usize;
+        // The header read from the archive file when it was (the mapping's pages untouched).
+        let header = match &first {
+            Some(f) => &f[..HEADER_SIZE],
+            None => std::slice::from_raw_parts(buffer, size.min(HEADER_SIZE)),
+        };
+        let ok = region_header(path, header).is_ok_and(|(_, base)| base as u64 == e.base_addr);
+        if !ok {
+            slean_olean::archive::unmap_at(buffer, size);
+            return None;
+        }
+        identities()
+            .lock()
+            .unwrap()
+            .insert(path.as_bytes().into(), e.source);
+        crate::archive::note_hit();
+        let version = header[5];
+        // A content-addressed archive recorded whole (its regions written and validated together)
+        // stands for each of its regions: one seal checked a module (spec 017 FR22).
+        let id = match e.whole {
+            Some(w)
+                if !policy.allow_code
+                    && std::path::Path::new(path).parent().is_some_and(|d| {
+                        crate::valid_cache::known_archive(
+                            &w,
+                            &d.join(slean_olean::archive::FILE_NAME),
+                        )
+                    }) =>
+            {
+                // Recorded, and looked up when its regions are read, without its device and inode.
+                crate::valid_cache::archive_id(&w)
+            }
+            _ => e.source,
+        };
+        Some(finish(
+            path,
+            buffer,
+            size,
+            true,
+            version,
+            e.base_addr as usize,
+            deps,
+            policy,
+            Some(id),
+            first.map(|f| f[HEADER_SIZE..].try_into().expect("16 bytes")),
+        ))
+    }
+}
+
+/// spec 017 FR22: whether the region files `parts` validate as Lean's reader would read them (a
+/// module's `.olean` then its `.olean.server` and `.olean.private`, or its `.ir.sig` then `.ir`:
+/// each with the earlier ones as dependency regions), reading them from disk without mapping
+/// them. A part recorded before ([`crate::valid_cache`]) is not walked unless a later one needs
+/// its object starts; the parts that validate are recorded. Lake counts a module whose files do
+/// not validate as unbuilt, and rebuilds it from its source.
+pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
+    let ids: Vec<Option<FileId>> = parts
+        .iter()
+        .map(|p| FileId::of_path(p.as_bytes()))
+        .collect();
+    if ids.iter().all(|i| {
+        i.as_ref()
+            .is_some_and(|i| crate::valid_cache::known(i, Policy::DATA))
+    }) {
+        return Ok(());
+    }
+    // (data section base, size, object starts) of the parts read so far.
+    let mut deps: Vec<(u64, u64, std::sync::Arc<Starts>)> = Vec::new();
+    for (path, id) in parts.iter().zip(&ids) {
+        let bytes = std::fs::read(path).map_err(|e| format!("failed to read '{path}': {e}"))?;
+        if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
+            return Err(format!("failed to read file '{path}', invalid header"));
+        }
+        let version = bytes[5];
+        let data = if known_version(version) {
+            data_section(&bytes, version)
+        } else {
+            Err(format!(
+                "a version {version} region this Lean does not read"
+            ))
+        }
+        .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
+        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + data.start as u64;
+        let views: Vec<Dep> = deps
+            .iter()
+            .map(|(b, s, st)| Dep {
+                base: *b,
+                size: *s,
+                starts: Some(st.clone()),
+            })
+            .collect();
+        let starts = validate(&bytes[data.clone()], base, &views, Policy::DATA)
+            .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
+        if let Some(i) = id {
+            // With the digest of the bytes only when the change time moved since the last
+            // validation (see `finish`).
+            let d = match crate::valid_cache::known_bytes(i, Policy::DATA, &bytes) {
+                crate::valid_cache::Seen::Moved => crate::valid_cache::digest(&bytes),
+                _ => crate::valid_cache::NO_DIGEST,
+            };
+            crate::valid_cache::note(i, Policy::DATA, &d);
+        }
+        deps.push((base, data.len() as u64, std::sync::Arc::new(starts)));
+    }
+    Ok(())
+}
+
+/// The data section of a region file's `bytes` in format `version`, as Lake's check reads it: from
+/// the header on in format 2 (up to v4.36); in format 4 (v4.37, spec 036 FR3) its length-prefixed
+/// data, whose closure table must be empty (a data region holds no code: spec 017 FR22). Its range
+/// in `bytes`, or why the file has none.
+fn data_section(bytes: &[u8], version: u8) -> Result<std::ops::Range<usize>, String> {
+    match version {
+        2 => Ok(HEADER_SIZE..bytes.len()),
+        4 => {
+            let word = |o: usize, n: usize| bytes.get(o..o + n);
+            let size = word(HEADER_SIZE, 8)
+                .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+                .ok_or("a truncated version 4 header")?;
+            let start = HEADER_SIZE + 8;
+            let end = usize::try_from(size)
+                .ok()
+                .and_then(|s| start.checked_add(s))
+                .filter(|&e| e <= bytes.len())
+                .ok_or("a data size past the end of the file")?;
+            let closures = word(end, 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+                .ok_or("a truncated closure table")?;
+            if closures != 0 {
+                return Err(format!(
+                    "a version 4 region with {closures} closures outside slean's own heap images"
+                ));
+            }
+            Ok(start..end)
+        }
+        v => Err(format!(
+            "a version {v} region outside slean's own heap images"
+        )),
+    }
+}
+
+/// spec 017 FR22: the marker in the message of a region refused by validation (Lake rebuilds the
+/// module from its source when its `.olean` carries it).
+pub const REFUSED: &str = "refused (spec 017 FR22)";
+
+/// A validated region still loaded, for the regions read later with it as a dependency: where
+/// its data section was written, its size, and its object starts (`None`: vouched for by its
+/// reader without a walk).
+#[derive(Clone)]
+struct Validated {
+    data_base: u64,
+    data_size: u64,
+    /// Where the data section's bytes are in memory.
+    data_at: usize,
+    /// The policy it was read under.
+    policy: Policy,
+    starts: StartsOf,
+}
+
+/// What a validated region tells the regions read later with it as a dependency.
+#[derive(Clone)]
+enum StartsOf {
+    /// Its object starts, from its walk.
+    Walked(std::sync::Arc<Starts>),
+    /// Validated in an earlier process (by file identity, [`crate::valid_cache`]): its starts are
+    /// computed when a dependent region first needs them.
+    Cached,
+    /// Vouched for without a walk (a heap image, which slean-image authenticates): a pointer into
+    /// it is only checked to be aligned and inside it.
+    Vouched,
+}
+
+/// The last dependency list views were built for ([`dep_views`]): its regions (by where their
+/// bytes are) and the views. Dropped when one of those regions is released ([`release`]).
+type DepCache = Option<(Vec<usize>, std::sync::Arc<Vec<Dep>>)>;
+
+fn dep_cache() -> &'static std::sync::Mutex<DepCache> {
+    static C: OnceLock<std::sync::Mutex<DepCache>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+static DEP_VIEWS_BUILT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many times dependency views were built rather than reused ([`dep_views`]).
+pub fn dep_views_built() -> u64 {
+    DEP_VIEWS_BUILT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The dependency views of the regions `deps`, sorted by base, for validating a region read with
+/// them: each one's data section and object starts (walked on demand for one validated in an
+/// earlier process). Kept for the last list asked for while none of its regions is released: an
+/// import reads every part, and kernel-perf's library-search slices 11,000 regions, with the same
+/// `header.regions()` (spec 017 FR22). A dependency that was not validated is refused.
+fn dep_views(deps: &[RegionView]) -> Result<std::sync::Arc<Vec<Dep>>, String> {
+    let cache = dep_cache();
+    if let Some((k, v)) = cache.lock().unwrap().as_ref()
+        && k.len() == deps.len()
+        && k.iter().zip(deps).all(|(a, d)| *a == d.begin)
+    {
+        return Ok(v.clone());
+    }
+    let records: Vec<Option<Validated>> = {
+        let v = validated().lock().unwrap();
+        deps.iter().map(|d| v.get(&d.begin).cloned()).collect()
+    };
+    let mut views = Vec::with_capacity(deps.len());
+    for (d, rec) in deps.iter().zip(records) {
+        let Some(r) = rec else {
+            return Err(format!(
+                "a dependency region at {:#x} that was not validated",
+                d.base_addr
+            ));
+        };
+        let starts = starts_of(d.begin, &r).map_err(|e| format!("a dependency region: {e}"))?;
+        views.push(Dep {
+            base: r.data_base,
+            size: r.data_size,
+            starts,
+        });
+    }
+    views.sort_by_key(|d| d.base);
+    let views = std::sync::Arc::new(views);
+    DEP_VIEWS_BUILT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    *cache.lock().unwrap() = Some((deps.iter().map(|d| d.begin).collect(), views.clone()));
+    Ok(views)
+}
+
+/// The object starts of the validated region `r`, computed (and kept) on first need for a region
+/// validated in an earlier process.
+fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>, String> {
+    match &r.starts {
+        StartsOf::Walked(s) => Ok(Some(s.clone())),
+        StartsOf::Vouched => Ok(None),
+        StartsOf::Cached => {
+            // SAFETY: a dependency region stays loaded while the regions read with it are
+            // (`read_file_with`'s contract), and its entry goes before its bytes do (`release`); the
+            // walk reads its headers and sizes, which relocation never writes.
+            let data =
+                unsafe { std::slice::from_raw_parts(r.data_at as *const u8, r.data_size as usize) };
+            let s = std::sync::Arc::new(
+                object_starts(data, r.data_base, r.policy).map_err(|e| e.to_string())?,
+            );
+            if let Some(v) = validated().lock().unwrap().get_mut(&key) {
+                v.starts = StartsOf::Walked(s.clone());
+            }
+            Ok(Some(s))
+        }
+    }
+}
+
+/// The validated regions, by where their bytes are (`RegionView::begin`); an entry goes with its
+/// region ([`release`]).
+fn validated() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
+    static V: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> = OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// The processing common to a region read from its file and from an archive: validation (spec
+/// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`). `head`:
+/// the 16 bytes after the header, read from the file, which the region's pages need not be touched
+/// for.
+#[allow(clippy::too_many_arguments)]
+unsafe fn finish(
+    path: &str,
+    buffer: *mut u8,
+    size: usize,
+    is_mmap: bool,
+    version: u8,
+    base_addr: usize,
+    deps: Vec<RegionView>,
+    policy: Policy,
+    id: Option<FileId>,
+    head: Option<[u8; 16]>,
+) -> Result<Loaded, String> {
+    let fail = |m: String| -> Result<Loaded, String> {
+        // SAFETY: the buffer was set up above and nothing refers to it yet.
+        unsafe { release(buffer, size, is_mmap) };
+        Err(format!("failed to read '{path}': {m}"))
+    };
+    // SAFETY: `buffer` holds `size` bytes.
+    let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
+    let mut data_off = HEADER_SIZE;
+    let mut data_sz = size - HEADER_SIZE;
+    // The closure table (8-byte offsets), read in place: a heap image has one entry per closure.
+    let mut closure_table: &[u8] = &[];
+    let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
+    let mut has_closures = version == 3;
+    // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables (spec 036 FR3).
+    if version >= 3 {
+        let u32_at = |o: usize| {
+            bytes
+                .get(o..o + 4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+        };
+        let u64_at = |o: usize| {
+            head.filter(|_| (HEADER_SIZE..=HEADER_SIZE + 8).contains(&o) && o + 8 <= size)
+                .map(|h| {
+                    u64::from_le_bytes(h[o - HEADER_SIZE..o - HEADER_SIZE + 8].try_into().unwrap())
+                })
+                .or_else(|| {
+                    bytes
+                        .get(o..o + 8)
+                        .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
+                })
+        };
+        let Some(ds) = u64_at(HEADER_SIZE) else {
+            return fail(format!("truncated v{version} header"));
+        };
+        data_off = HEADER_SIZE + 8;
+        data_sz = ds as usize;
+        let mut p = data_off + data_sz;
+        let Some(nc) = u32_at(p) else {
+            return fail("truncated closure table".into());
+        };
+        p += 4;
+        if nc > 0 {
+            has_closures = true;
+            let len = 8 * nc as usize;
+            let Some(t) = p.checked_add(len).and_then(|e| bytes.get(p..e)) else {
+                return fail("truncated closure table".into());
+            };
+            closure_table = t;
+            p += len;
+            let Some(nl) = u32_at(p) else {
+                return fail("truncated library table".into());
+            };
+            p += 4;
+            let current = loaded_libs();
+            for _ in 0..nl {
+                let (Some(old), Some(len)) = (u64_at(p), u32_at(p + 8)) else {
+                    return fail("truncated library table".into());
+                };
+                p += 12;
+                let Some(id) = bytes.get(p..p + len as usize) else {
+                    return fail("truncated library table".into());
+                };
+                let id = String::from_utf8_lossy(id).into_owned();
+                p += len as usize;
+                let Some(lib) = current.iter().find(|l| l.id == id) else {
+                    return fail(format!(
+                        "library required for closure relocation is not loaded in this process: '{id}'"
+                    ));
+                };
+                lib_relocs.push((old as usize, lib.base_addr as isize - old as isize));
+            }
+            lib_relocs.sort();
+        }
+    }
+    // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code pointers:
+    // only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when written) and
+    // unchanged since is read with them, as its own (spec 017 FR22, spec 036 FR3).
+    let policy = if has_closures
+        && !policy.allow_code
+        && id
+            .as_ref()
+            .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
+    {
+        Policy::IMAGE
+    } else {
+        policy
+    };
+    if has_closures && !policy.allow_code {
+        return fail(format!(
+            "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
+        ));
+    }
+    if data_off.checked_add(data_sz).is_none_or(|e| e > size) {
+        return fail("data section out of bounds".into());
+    }
+    // spec 017 FR22: every object and pointer checked before any is read through, whether or not
+    // the region is at its base address.
+    let data_base = (base_addr + data_off) as u64;
+    // A file validated in an earlier process (unchanged since: its identity is the same) is not
+    // walked again, and needs nothing of its dependencies.
+    // One whose change time alone moved (a hard link made or removed) and whose bytes have the
+    // digest recorded with it is not walked either.
+    let seen = match &id {
+        Some(i) if !policy.allow_code && is_mmap => {
+            crate::valid_cache::known_file(i, Policy::DATA, path, bytes)
+        }
+        Some(i) if !policy.allow_code => crate::valid_cache::known_bytes(i, Policy::DATA, bytes),
+        _ => crate::valid_cache::Seen::New,
+    };
+    let cached = seen == crate::valid_cache::Seen::Known;
+    let starts = if policy.allow_code {
+        // A heap image: slean-image authenticates it before reading it (spec 003 FR14's image
+        // gap, runtime's), and no region is read with an image as a dependency.
+        StartsOf::Vouched
+    } else if cached {
+        StartsOf::Cached
+    } else {
+        let views = match dep_views(&deps) {
+            Ok(v) => v,
+            Err(e) => return fail(format!("{REFUSED}: {e}")),
+        };
+        match validate(
+            &bytes[data_off..data_off + data_sz],
+            data_base,
+            &views,
+            policy,
+        ) {
+            Ok(s) => StartsOf::Walked(std::sync::Arc::new(s)),
+            Err(r) => return fail(format!("{REFUSED}: {r}")),
+        }
+    };
+    // Recorded once walked: with the digest of the bytes when the file's change time moved since
+    // it was last validated (taken before the reader relocates them, a region mapped away from
+    // its base address), so that its next move is checked by them; a first walk hashes nothing.
+    let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
+        if seen == crate::valid_cache::Seen::Moved {
+            id.as_ref()
+                .filter(|_| is_mmap)
+                .and_then(|i| crate::valid_cache::digest_file(path, i))
+                .unwrap_or_else(|| crate::valid_cache::digest(bytes))
+        } else {
+            crate::valid_cache::NO_DIGEST
+        }
+    });
+    let mut r = Reader {
+        size: data_sz,
+        // SAFETY: in bounds (checked above).
+        begin: unsafe { buffer.add(data_off) },
+        base: base_addr + data_off,
+        deps,
+        // The root slot, the data section's first word, as read from the file.
+        root: head
+            .filter(|_| data_off + 8 <= (HEADER_SIZE + 16).min(size) && data_sz >= 8)
+            .map(|h| {
+                let o = data_off - HEADER_SIZE;
+                u64::from_le_bytes(h[o..o + 8].try_into().unwrap()) as usize
+            }),
+    };
+    // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): whether it and its dependencies sit at
+    // their base addresses (else the reader fixes its every pointer; a heap image's closures moved
+    // with their library are fixed through its offset table alone), and how it was vouched for.
+    let at_base = r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr);
+    note_read(at_base, matches!(starts, StartsOf::Walked(_)));
+    // A region file walked here, mapped from its file at its base address with each dependency at
+    // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
+    // touched: the walk reads every one, Lean only those it needs, which fault in again from the
+    // page cache (a cold import counted every region of its closure in its resident memory).
+    let release_pages = is_mmap
+        && id.is_some()
+        && matches!(starts, StartsOf::Walked(_))
+        && at_base
+        && lib_relocs.iter().all(|l| l.1 == 0);
+    // SAFETY: the reader stays inside the data section; `madvise` drops only pages of the file's
+    // private mapping that nothing wrote (`release_pages`), which read the file again when touched.
+    match unsafe {
+        let root = r.read(&lib_relocs, closure_table);
+        if release_pages && root.is_ok() {
+            #[cfg(unix)]
+            libc::madvise(buffer.cast(), size, libc::MADV_DONTNEED);
+        }
+        root
+    } {
+        Ok(root) => {
+            validated().lock().unwrap().insert(
+                buffer as usize,
+                Validated {
+                    data_base,
+                    data_size: data_sz as u64,
+                    data_at: buffer as usize + data_off,
+                    policy,
+                    starts,
+                },
+            );
+            if let (Some(d), Some(i)) = (&walked, &id) {
+                crate::valid_cache::note(i, policy, d);
+            }
+            // spec 017 FR27: an IR file at its base address, found by its arrays' addresses
+            // (slean-ir's declaration lookups).
+            if let Some(i) = id
+                && at_base
+                && (path.ends_with(".ir") || path.ends_with(".ir.sig"))
+            {
+                slean_olean::archive::note_ir_region(buffer as usize, size, path.as_bytes(), i);
+            }
+            Ok(Loaded {
+                root,
+                buffer,
+                size,
+                base_addr,
+                is_mmap,
+            })
+        }
+        Err(m) => fail(m),
+    }
+}
+
+/// Regions this process read: all of them, those away from their base address (or with a
+/// dependency away from its), whose every pointer the reader fixed, and those walked to validate
+/// them (spec 017 FR22), the others vouched for by the record of validated files or by their reader.
+static READS: [std::sync::atomic::AtomicU64; 3] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 3];
+
+fn note_read(at_base: bool, walked: bool) {
+    use std::sync::atomic::Ordering::Relaxed;
+    READS[0].fetch_add(1, Relaxed);
+    if !at_base {
+        READS[1].fetch_add(1, Relaxed);
+    }
+    if walked {
+        READS[2].fetch_add(1, Relaxed);
+        // spec 017 FR28: a cold import; the import walk validates the files it discovers ahead.
+        slean_olean::prevalidate::set_validator(parts_validate);
+        slean_olean::prevalidate::note_walk();
+    }
+}
+
+/// What this process's region reads were (spec 038 FR4's `SLEAN_LOG=region-stats`): how many
+/// regions it read, how many of them it relocated (mapped or read away from their base address),
+/// and how many it walked to validate.
+pub fn read_counts() -> (u64, u64, u64) {
+    use std::sync::atomic::Ordering::Relaxed;
+    (
+        READS[0].load(Relaxed),
+        READS[1].load(Relaxed),
+        READS[2].load(Relaxed),
+    )
+}
+
+/// `region_reader` over one data section.
+struct Reader {
+    size: usize,
+    begin: *mut u8,
+    base: usize,
+    deps: Vec<RegionView>,
+    /// The root slot's value, when it was read from the file (the fast path then reads nothing
+    /// through the region's pages).
+    root: Option<usize>,
+}
+
+impl Reader {
+    fn fix(&self, o: *mut lean_object) -> Result<*mut lean_object, String> {
+        if lean_is_scalar(o) {
+            return Ok(o);
+        }
+        let a = o as usize;
+        if a >= self.base && a < self.base + self.size {
+            return Ok(self.begin.wrapping_add(a - self.base) as *mut lean_object);
+        }
+        let i = self.deps.partition_point(|d| d.base_addr <= a);
+        if let Some(d) = i.checked_sub(1).map(|i| &self.deps[i])
+            && a < d.base_addr + d.size
+        {
+            return Ok((d.begin + (a - d.base_addr)) as *mut lean_object);
+        }
+        Err(format!(
+            "pointer {a:#x} is outside the region and its dependencies"
+        ))
+    }
+
+    unsafe fn read(
+        &mut self,
+        lib_relocs: &[(usize, isize)],
+        closure_table: &[u8],
+    ) -> Result<*mut lean_object, String> {
+        if self.size == 0 {
+            return Ok(std::ptr::null_mut());
+        }
+        // Closure code pointers first, through the offset table.
+        if lib_relocs.iter().any(|r| r.1 != 0) {
+            for c in closure_table.chunks_exact(8) {
+                let off = u64::from_le_bytes(c.try_into().unwrap()) as usize;
+                if off + 8 > self.size {
+                    return Err("closure offset out of bounds".into());
+                }
+                // SAFETY: in bounds (checked above).
+                unsafe {
+                    let field = self.begin.add(off) as *mut usize;
+                    let f = field.read_unaligned();
+                    let i = lib_relocs.partition_point(|r| r.0 <= f);
+                    if i > 0 && lib_relocs[i - 1].1 != 0 {
+                        field.write_unaligned((f as isize + lib_relocs[i - 1].1) as usize);
+                    }
+                }
+            }
+        }
+        // Fast path: the region and every dependency are at their base addresses.
+        if self.begin as usize == self.base && self.deps.iter().all(|d| d.begin == d.base_addr) {
+            if let Some(root) = self.root {
+                return Ok(root as *mut lean_object);
+            }
+            // SAFETY: the root slot is the first word of the data section.
+            return Ok(unsafe { (self.begin as *const *mut lean_object).read() });
+        }
+        // Slow path: fix every pointer, object by object.
+        self.deps.sort_by_key(|d| d.base_addr);
+        for w in self.deps.windows(2) {
+            if w[0].base_addr + w[0].size > w[1].base_addr {
+                return Err(
+                    "region_reader: dep regions have overlapping `base_addr` ranges".into(),
+                );
+            }
+        }
+        for d in &self.deps {
+            if self.base < d.base_addr + d.size && d.base_addr < self.base + self.size {
+                return Err(
+                    "region_reader: own region overlaps a dep region's `base_addr` range".into(),
+                );
+            }
+        }
+        // SAFETY: the root slot is in bounds; every object is checked to lie inside the data
+        // section before it is fixed.
+        unsafe {
+            let root = self.fix((self.begin as *const *mut lean_object).read())?;
+            let end = self.size;
+            let mut next = 8usize;
+            while next < end {
+                if next + 8 > end {
+                    return Err("truncated object".into());
+                }
+                let o = self.begin.add(next) as *mut lean_object;
+                let tag = lean_ptr_tag(o);
+                let sz = match tag {
+                    0..=LeanMaxCtorTag => {
+                        let n = lean_ctor_num_objs(o) as usize;
+                        let sz = (*o).m_cs_sz as usize;
+                        if sz < 8 + 8 * n || next + sz > end {
+                            return Err("bad constructor size".into());
+                        }
+                        let fields = lean_ctor_obj_cptr(o);
+                        for i in 0..n {
+                            *fields.add(i) = self.fix(*fields.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanClosure => {
+                        let n = lean_closure_num_fixed(o) as usize;
+                        let sz = 24 + 8 * n;
+                        if next + sz > end {
+                            return Err("bad closure size".into());
+                        }
+                        let args = lean_closure_arg_cptr(o);
+                        for i in 0..n {
+                            *args.add(i) = self.fix(*args.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanArray => {
+                        let cap = (*lean_to_array(o)).m_capacity;
+                        let n = (*lean_to_array(o)).m_size;
+                        let sz = 24usize.saturating_add(cap.saturating_mul(8));
+                        if n > cap || next.saturating_add(sz) > end {
+                            return Err("bad array size".into());
+                        }
+                        let p = lean_array_cptr(o);
+                        for i in 0..n {
+                            *p.add(i) = self.fix(*p.add(i))?;
+                        }
+                        sz
+                    }
+                    LeanScalarArray => {
+                        let cap = (*lean_to_sarray(o)).m_capacity;
+                        24usize.saturating_add(cap.saturating_mul(lean_ptr_other(o) as usize))
+                    }
+                    LeanString => 32usize.saturating_add((*lean_to_string(o)).m_capacity),
+                    LeanMPZ => {
+                        let m = &mut *(o as *mut mpz_object);
+                        let n = m.m_size.unsigned_abs() as usize;
+                        let d = m.m_digits as usize;
+                        m.m_digits = self.begin.wrapping_add(d.wrapping_sub(self.base)) as *mut u64;
+                        24 + 8 * n
+                    }
+                    LeanThunk => {
+                        let t = &*lean_to_thunk(o);
+                        let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
+                        if v.is_null() {
+                            // an unevaluated thunk (heap images): its closure
+                            let c = t.m_closure.load(std::sync::atomic::Ordering::Relaxed);
+                            t.m_closure
+                                .store(self.fix(c)?, std::sync::atomic::Ordering::Relaxed);
+                        } else {
+                            t.m_value
+                                .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        24
+                    }
+                    LeanRef => {
+                        let r = &mut *lean_to_ref(o);
+                        r.m_value = self.fix(r.m_value)?;
+                        16
+                    }
+                    LeanTask => {
+                        let t = &*lean_to_task(o);
+                        let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
+                        t.m_value
+                            .store(self.fix(v)?, std::sync::atomic::Ordering::Relaxed);
+                        24
+                    }
+                    LeanPromise => {
+                        let p = &mut *lean_to_promise(o);
+                        p.m_result =
+                            self.fix(p.m_result as *mut lean_object)? as *mut lean_task_object;
+                        16
+                    }
+                    t => return Err(format!("object with tag {t} in a compacted region")),
+                };
+                if next.saturating_add(sz) > end {
+                    return Err("object out of bounds".into());
+                }
+                next += sz.next_multiple_of(8);
+            }
+            Ok(root)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+
+    struct One;
+    impl ObjGraph for One {
+        type Id = u32;
+        fn node(&self, _: u32) -> slean_olean::Result<Node<'_, u32>> {
+            Ok(Node::String(b"x", 1))
+        }
+    }
+
+    fn part(version: u8) -> Vec<u8> {
+        Compactor::new(0x1000_0000)
+            .write_part(&One, Child::Obj(0), "4.37.0", &"0".repeat(40), 1, version)
+            .unwrap()
+    }
+
+    /// spec 017 FR22, spec 036 FR3: Lake's check of a module's files reads a v4.37 (format 4)
+    /// region's length-prefixed data, which validates, and refuses one whose closure table is not
+    /// empty; a format 2 region's data starts after its header.
+    #[test]
+    fn a_format_4_region_is_checked_on_its_data() {
+        let v4 = part(4);
+        let data = data_section(&v4, 4).unwrap();
+        assert_eq!(data.start, HEADER_SIZE + 8);
+        assert_eq!(
+            v4.len(),
+            data.end + 8,
+            "the closure and library tables follow the data"
+        );
+        let base = u64::from_le_bytes(v4[80..88].try_into().unwrap()) + data.start as u64;
+        assert!(validate(&v4[data], base, &[], Policy::DATA).is_ok());
+        let mut closures = v4.clone();
+        let n = closures.len() - 8;
+        closures[n..n + 4].copy_from_slice(&1u32.to_le_bytes());
+        assert!(
+            data_section(&closures, 4)
+                .unwrap_err()
+                .contains("1 closures")
+        );
+        let v2 = part(2);
+        assert_eq!(data_section(&v2, 2).unwrap(), HEADER_SIZE..v2.len());
+        assert!(data_section(&v2, 3).is_err());
+    }
+}

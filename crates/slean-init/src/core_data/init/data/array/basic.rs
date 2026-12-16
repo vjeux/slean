@@ -1,0 +1,343 @@
+//! Init/Data/Array/Basic.lean (Lean 4, Apache 2.0) (spec 002 FR29).
+
+use crate::core_data::init::data::format::basic::bracket_fill;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::data::repr::{Repr, ReprApi};
+use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+
+/// `Array.append as bs`: `bs` pushed onto `as`.
+pub fn array_append(xs: LArray<Obj>, ys: &LArray<Obj>) -> LArray<Obj> {
+    ys.iter().fold(xs, |acc, y| acc.push(y.clone()))
+}
+
+/// `Array.eraseIdxIfInBounds xs i`: `xs` without its `i`th element, when it has one.
+pub fn array_erase_idx_if_in_bounds(xs: LArray<Obj>, i: Nat) -> LArray<Obj> {
+    match i.to_small() {
+        Some(i) if i < xs.len() => {
+            let mut v: Vec<Obj> = xs.iter().cloned().collect();
+            v.remove(i);
+            LArray::from_vec(v)
+        }
+        _ => xs,
+    }
+}
+
+/// `Array.repr xs`: `#[]`, or `#[a, b, ...]` in a fill group.
+pub fn array_repr(inst: Repr<Obj>, xs: LArray<Obj>) -> Format {
+    if xs.is_empty() {
+        return Format::text(LString::new("#[]"));
+    }
+    let f = Closure::cast_ref(inst.repr_prec());
+    let sep = Format::append(Format::text(LString::new(",")), Format::line());
+    let mut it = xs
+        .iter()
+        .map(|a| Format::from_obj(f.apply2(a.clone(), Nat::small(0).into_obj())));
+    let first = it.next().expect("a non-empty array");
+    let body = it.fold(first, |acc, x| {
+        Format::append(Format::append(acc, sep.clone()), x)
+    });
+    bracket_fill(LString::new("#["), body, LString::new("]"))
+}
+
+// ----- The monadic loops (their `unsafe` implementations, over a `Monad` instance) -----
+
+/// A `Monad` instance's `pure` and `bind`, called as compiled code calls them (the erased type
+/// arguments boxed).
+struct Ops {
+    inst: Obj,
+}
+
+impl Ops {
+    fn of(inst: Monad<Obj>) -> Ops {
+        Ops {
+            inst: inst.into_obj(),
+        }
+    }
+
+    fn monad(&self) -> &Monad<Obj> {
+        Monad::cast_ref(&self.inst)
+    }
+
+    fn pure(&self, a: Obj) -> Obj {
+        let p = self.monad().to_applicative().to_pure().pure();
+        Closure::cast_ref(p).apply2(Obj::boxed(0), a)
+    }
+
+    fn bind(&self, x: Obj, k: Closure) -> Obj {
+        let b = self.monad().to_bind().bind();
+        Closure::cast_ref(b).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+}
+
+fn usize_of(o: &Obj) -> usize {
+    Nat::cast_ref(o).to_small().unwrap_or(usize::MAX)
+}
+
+/// `foldlMUnsafe.fold f as i stop b`: `f` over `as[i:stop]`, each step bound to the next.
+fn foldl_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj) -> Obj {
+    let ops = Ops { inst };
+    if i == stop {
+        return ops.pure(b);
+    }
+    let x = Closure::cast_ref(&f).apply2(b, xs.as_slice()[i].clone());
+    let caps = vec![
+        ops.inst.clone(),
+        f,
+        xs.into_obj(),
+        Nat::small(i + 1).into_obj(),
+        Nat::small(stop).into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        foldl_fold(
+            c[0].clone(),
+            c[1].clone(),
+            LArray::from_obj(c[2].clone()),
+            usize_of(&c[3]),
+            usize_of(&c[4]),
+            args.remove(0),
+        )
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.foldlMUnsafe.fold`.
+pub fn array_foldl_m_unsafe_fold(
+    inst: Monad<Obj>,
+    f: Obj,
+    xs: LArray<Obj>,
+    i: usize,
+    stop: usize,
+    b: Obj,
+) -> Obj {
+    foldl_fold(inst.into_obj(), f, xs, i, stop, b)
+}
+
+/// `Array.foldlM f init as start stop` (`foldlMUnsafe`): the bounds clamped as Lean's do.
+fn foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
+    let n = xs.len();
+    let start = start.to_small().unwrap_or(usize::MAX);
+    let stop = stop.to_small().unwrap_or(usize::MAX);
+    if start < stop {
+        if stop <= n {
+            return foldl_fold(inst.into_obj(), f, xs, start, stop, init);
+        } else if start < n {
+            return foldl_fold(inst.into_obj(), f, xs, start, n, init);
+        }
+    }
+    Ops::of(inst).pure(init)
+}
+
+/// `foldrMUnsafe.fold f as i stop b`: `f` over `as[stop:i]` from the right.
+fn foldr_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj) -> Obj {
+    let ops = Ops { inst };
+    if i == stop {
+        return ops.pure(b);
+    }
+    let x = Closure::cast_ref(&f).apply2(xs.as_slice()[i - 1].clone(), b);
+    let caps = vec![
+        ops.inst.clone(),
+        f,
+        xs.into_obj(),
+        Nat::small(i - 1).into_obj(),
+        Nat::small(stop).into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        foldr_fold(
+            c[0].clone(),
+            c[1].clone(),
+            LArray::from_obj(c[2].clone()),
+            usize_of(&c[3]),
+            usize_of(&c[4]),
+            args.remove(0),
+        )
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.foldrMUnsafe.fold`.
+pub fn array_foldr_m_unsafe_fold(
+    inst: Monad<Obj>,
+    f: Obj,
+    xs: LArray<Obj>,
+    i: usize,
+    stop: usize,
+    b: Obj,
+) -> Obj {
+    foldr_fold(inst.into_obj(), f, xs, i, stop, b)
+}
+
+/// `Array.forM f as start stop`: `as.foldlM (fun _ => f) ⟨⟩ start stop`.
+pub fn array_for_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
+    let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
+        Closure::cast_ref(&c[0]).apply1(args.remove(1))
+    });
+    foldl_m(inst, g.into_obj(), Obj::boxed(0), xs, start, stop)
+}
+
+/// `Array.filterM p as start stop`: the elements of `as[start:stop]` whose `p` is `true`.
+pub fn array_filter_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
+    let inst_obj = inst.clone().into_obj();
+    let g = Closure::from_fn_with(vec![inst_obj, p], 2, |c, mut args| {
+        let a = args.remove(1);
+        let acc = args.remove(0);
+        let ops = Ops { inst: c[0].clone() };
+        let x = Closure::cast_ref(&c[1]).apply1(a.clone());
+        let k = Closure::from_fn_with(vec![c[0].clone(), acc, a], 1, |c, mut args| {
+            let keep = args.remove(0).unbox() == Some(1);
+            let acc = LArray::<Obj>::from_obj(c[1].clone());
+            let acc = if keep { acc.push(c[2].clone()) } else { acc };
+            Ops { inst: c[0].clone() }.pure(acc.into_obj())
+        });
+        ops.bind(x, k)
+    });
+    foldl_m(
+        inst,
+        g.into_obj(),
+        LArray::<Obj>::new().into_obj(),
+        xs,
+        start,
+        stop,
+    )
+}
+
+/// `forIn'Unsafe.loop as f i b`.
+fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, i: usize, b: Obj) -> Obj {
+    let ops = Ops { inst };
+    if i >= xs.len() {
+        return ops.pure(b);
+    }
+    let a = xs.as_slice()[i].clone();
+    let x = Closure::cast_ref(&f).apply3(a, Obj::boxed(0), b);
+    let caps = vec![
+        ops.inst.clone(),
+        xs.into_obj(),
+        f,
+        Nat::small(i + 1).into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let step = args.remove(0);
+        let ctor = step.ctor().expect("a ForInStep");
+        let b = ctor.field(0).clone();
+        if ctor.tag() == 0 {
+            // `ForInStep.done b`
+            Ops { inst: c[0].clone() }.pure(b)
+        } else {
+            for_in_loop(
+                c[0].clone(),
+                LArray::from_obj(c[1].clone()),
+                c[2].clone(),
+                usize_of(&c[3]),
+                b,
+            )
+        }
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.forIn'Unsafe as b f`.
+pub fn array_for_in_prime_unsafe(inst: Monad<Obj>, xs: LArray<Obj>, b: Obj, f: Obj) -> Obj {
+    for_in_loop(inst.into_obj(), xs, f, 0, b)
+}
+
+/// `mapMUnsafe.map f sz i bs`: `bs[i:sz]` replaced by their images.
+fn map_m_map(inst: Obj, f: Obj, sz: usize, i: usize, bs: LArray<Obj>) -> Obj {
+    let ops = Ops { inst };
+    if i >= sz {
+        return ops.pure(bs.into_obj());
+    }
+    let v = bs.as_slice()[i].clone();
+    let bs = bs.set(i, Obj::boxed(0));
+    let x = Closure::cast_ref(&f).apply1(v);
+    let caps = vec![
+        ops.inst.clone(),
+        f,
+        Nat::small(sz).into_obj(),
+        Nat::small(i).into_obj(),
+        bs.into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let i = usize_of(&c[3]);
+        let bs = LArray::<Obj>::from_obj(c[4].clone()).set(i, args.remove(0));
+        map_m_map(c[0].clone(), c[1].clone(), usize_of(&c[2]), i + 1, bs)
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.mapMUnsafe.map`.
+pub fn array_map_m_unsafe_map(
+    inst: Monad<Obj>,
+    f: Obj,
+    sz: usize,
+    i: usize,
+    bs: LArray<lean_types::init::core::NonScalar>,
+) -> Obj {
+    map_m_map(inst.into_obj(), f, sz, i, LArray::from_obj(bs.into_obj()))
+}
+
+/// `Array.mapMUnsafe f as`.
+pub fn array_map_m_unsafe(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>) -> Obj {
+    let sz = xs.len();
+    map_m_map(inst.into_obj(), f, sz, 0, xs)
+}
+
+/// `zipWithMAux as bs f i cs`.
+fn zip_with_m_aux(
+    inst: Obj,
+    xs: LArray<Obj>,
+    ys: LArray<Obj>,
+    f: Obj,
+    i: usize,
+    cs: LArray<Obj>,
+) -> Obj {
+    let ops = Ops { inst };
+    if i >= xs.len() || i >= ys.len() {
+        return ops.pure(cs.into_obj());
+    }
+    let x = Closure::cast_ref(&f).apply2(xs.as_slice()[i].clone(), ys.as_slice()[i].clone());
+    let caps = vec![
+        ops.inst.clone(),
+        xs.into_obj(),
+        ys.into_obj(),
+        f,
+        Nat::small(i + 1).into_obj(),
+        cs.into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let cs = LArray::<Obj>::from_obj(c[5].clone()).push(args.remove(0));
+        zip_with_m_aux(
+            c[0].clone(),
+            LArray::from_obj(c[1].clone()),
+            LArray::from_obj(c[2].clone()),
+            c[3].clone(),
+            usize_of(&c[4]),
+            cs,
+        )
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.zipWithM f as bs`: `zipWithMAux as bs f 0 #[]`.
+pub fn array_zip_with_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, ys: LArray<Obj>) -> Obj {
+    zip_with_m_aux(inst.into_obj(), xs, ys, f, 0, LArray::new())
+}
+
+/// `Array.instFunctor`'s `mapConst b as` (`_lam_1`): `as` with every element replaced by `b`.
+pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
+    let n = LArray::<lean_obj::Obj>::cast_ref(&a).len();
+    LArray::from_vec(vec![b; n]).into_obj()
+}
+
+/// `Array.appendList as bs`: `bs`'s elements pushed onto `as`, in order.
+pub fn array_append_list(xs: LArray<Obj>, bs: lean_types::List<Obj>) -> LArray<Obj> {
+    use lean_types::ListApi as _;
+    let mut v = xs.as_slice().to_vec();
+    v.extend(bs.iter().cloned());
+    LArray::from_vec(v)
+}
+
+/// `Array.appendList._redArg as bs`.
+pub fn array_append_list_red_arg(xs: Obj, bs: Obj) -> Obj {
+    array_append_list(LArray::from_obj(xs), lean_types::List::from_obj(bs)).into_obj()
+}

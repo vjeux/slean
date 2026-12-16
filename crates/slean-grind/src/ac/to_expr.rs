@@ -1,0 +1,88 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/ToExpr.lean` (Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0): `ToExpr` for `AC.Seq` and `AC.Expr`. The instances stay
+//! Lean's globals.
+//!
+//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
+//! `gen/exports.rs`).
+
+use lean_types::List;
+use lean_types::init::grind::ac::{Expr as AcExpr, ExprView, Seq, SeqView};
+use lean_types::init::prelude::Name;
+use lean_types::lean::expr::Expr;
+use lean_types::prelude::*;
+use slean_sym::arith::to_expr::nat_to_expr;
+use slean_sym::name;
+
+name! {
+    SEQ_VAR = "Lean.Grind.AC.Seq.var",
+    SEQ_CONS = "Lean.Grind.AC.Seq.cons",
+    EXPR_VAR = "Lean.Grind.AC.Expr.var",
+    EXPR_OP = "Lean.Grind.AC.Expr.op",
+}
+
+fn konst(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `ofSeq m`.
+pub fn of_seq(m: Seq) -> Expr {
+    seq_expr(&m)
+}
+
+fn seq_expr(m: &Seq) -> Expr {
+    match m.view() {
+        SeqView::Var { x } => Expr::app(konst(SEQ_VAR.get()), nat_to_expr(x)),
+        SeqView::Cons { x, s } => Expr::app(
+            Expr::app(konst(SEQ_CONS.get()), nat_to_expr(x)),
+            seq_expr(s),
+        ),
+    }
+}
+
+/// `ofExpr m`.
+pub fn of_expr(m: AcExpr) -> Expr {
+    ac_expr(&m)
+}
+
+fn ac_expr(m: &AcExpr) -> Expr {
+    match m.view() {
+        ExprView::Var { x } => Expr::app(konst(EXPR_VAR.get()), nat_to_expr(x)),
+        ExprView::Op { lhs, rhs } => {
+            Expr::app(Expr::app(konst(EXPR_OP.get()), ac_expr(lhs)), ac_expr(rhs))
+        }
+    }
+}
+
+mod to_expr_paps {
+    lean_obj::import! {
+        pub pap fn of_seq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_ofSeq" / 1;
+        pub pap fn of_expr() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_ofExpr" / 1;
+    }
+}
+
+fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
+    use lean_obj::Value;
+    let n = ty
+        .iter()
+        .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
+            lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
+        });
+    let t = lean_types::lean::expr::Expr::r#const(n, lean_types::List::nil());
+    lean_obj::Obj::new_ctor(0, [f.into_obj(), t.into_obj()], 0).finish()
+}
+
+/// `AC.instToExprSeq`: `{ toExpr := ofSeq, toTypeExpr := mkConst ``AC.Seq }`, built once.
+pub fn inst_to_expr_seq() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(to_expr_paps::of_seq(), &["Lean", "Grind", "AC", "Seq"])
+    });
+    V.get().clone()
+}
+
+/// `AC.instToExprExpr`: `{ toExpr := ofExpr, toTypeExpr := mkConst ``AC.Expr }`, built once.
+pub fn inst_to_expr_expr() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        to_expr_dict(to_expr_paps::of_expr(), &["Lean", "Grind", "AC", "Expr"])
+    });
+    V.get().clone()
+}
