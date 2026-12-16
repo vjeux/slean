@@ -2390,7 +2390,8 @@ fn finalize_loop(
     };
     // spec 011 FR30: the extensions another import closure's modules registered keep their initial
     // states here
-    let outside = crate::env::environment::defined_outside(crate::env::environment::header(&env).modules());
+    let outside =
+        crate::env::environment::defined_outside(crate::env::environment::header(&env).modules());
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
