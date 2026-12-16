@@ -54,6 +54,18 @@ fn app2(c: Name, a: Expr, b: Expr) -> Expr {
     )
 }
 
+/// `declName ++ `s` (`Name.append`): a hygienic `declName` (an unnamed `builtin_initialize`'s
+/// `initFn._@.M.<n>._hygCtx._hyg.2`) keeps its macro scopes last, `initFn.docString._@…`, as
+/// Lean names the declaration (`Name.str` put the suffix after them, so a library built from
+/// source lacked the release's `_regBuiltin…initFn.docString_1._@…` in the 11 core modules that
+/// document such an initializer: spec 040 FR63).
+fn suffixed(decl_name: &Name, s: &str) -> Name {
+    lean_calls::init::prelude::name_append(
+        decl_name.clone(),
+        Name::str(Name::anonymous(), LString::new(s)),
+    )
+}
+
 /// `declareBuiltinDocStringAndRanges declName`: declares `declName ++ `docString` (adding its
 /// docstring, leading spaces removed) and `declName ++ `declRange` (adding its ranges) as builtins,
 /// for whichever of the two the environment has.
@@ -89,7 +101,7 @@ pub fn declare_builtin_doc_string_and_ranges(
         );
         lean_calls::lean::compiler::init_attr::declare_builtin(
             m,
-            Name::str(decl_name.clone(), LString::new("docString")),
+            suffixed(&decl_name, "docString"),
             value,
         )?;
     }
@@ -107,7 +119,7 @@ pub fn declare_builtin_doc_string_and_ranges(
         );
         lean_calls::lean::compiler::init_attr::declare_builtin(
             m,
-            Name::str(decl_name, LString::new("declRange")),
+            suffixed(&decl_name, "declRange"),
             value,
         )?;
     }

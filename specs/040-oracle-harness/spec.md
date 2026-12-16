@@ -141,7 +141,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR58 | `differing_olean_parts_are_compared_as_modules`; `module_olean_parts_compare_as_modules`; `kept_parts_open_as_a_module` | unit |
 | FR59 | `a_slean_of_another_version_is_refused` | unit |
 | FR60 | `hard_linked_reference_files_are_read_only` | unit |
-| FR63 | `core_modules_are_judged_against_the_release`; `name_differences_are_named` | unit |
+| FR63 | `core_modules_are_judged_against_the_release`; `name_differences_are_named`; `oracle slean-tests` (tests/lean/env/builtin_doc_aux_names.lean: a documented unnamed builtin_initialize's docstring builtin keeps the initFn's macro scopes last) | unit, integration |
 | FR62 | `a_timed_out_program_leaves_its_stacks` | unit |
 | FR61 | `slean_time_is_bounded_by_the_references` | unit |
 | FR30 | `all_held_switches_entries_of_marked_declarations`; `compiled_markers_are_classified`; `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
