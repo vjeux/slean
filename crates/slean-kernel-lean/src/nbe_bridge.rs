@@ -74,13 +74,6 @@ pub enum Mode {
 /// The mode the environment asks for, once read ([`mode_from`]); `None`: the default.
 static ASKED: OnceLock<Option<Mode>> = OnceLock::new();
 
-/// Makes `addDecl` use the reference kernel alone in this process, whatever the environment says:
-/// `leanchecker` checks on the fast kernel without the bridge and replays with the reference
-/// kernel when that check has no answer (spec 014 FR16). Before the first `addDecl`.
-pub fn use_reference_kernel() {
-    let _ = ASKED.set(Some(Mode::Off));
-}
-
 /// The mode: what `SLEAN_KERNEL` and `SLEAN_DEBUG=fast-kernel-check` ask for, else
 /// [`default_mode`].
 pub fn mode() -> Mode {

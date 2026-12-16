@@ -545,9 +545,8 @@ pub fn check_olean(
 /// `main args`: `leanchecker [-v|--verbose] [--fresh] [--silent] [modules…]`, or
 /// `leanchecker --from-export [--silent] <file>`.
 pub fn main(args: List<LString>) -> Result<u32, IoError> {
-    // spec 014 FR16: the fast kernel checks without the `addDecl` bridge; a replay is the
-    // reference's, on the reference kernel.
-    slean_kernel_lean::nbe_bridge::use_reference_kernel();
+    // spec 014 FR16: the fast kernel checks without the `addDecl` bridge; a replay goes through
+    // `addDecl` (the fast kernel there too, its rejections reported as Lean's kernel reports them).
     let (flags, args): (Vec<String>, Vec<String>) = args
         .iter()
         .map(|s| s.as_str().to_string())
